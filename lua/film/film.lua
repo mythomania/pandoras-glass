@@ -273,7 +273,7 @@ local function show(self, worker, request, word, tick, size, done)
 		local numbers = answer.numbers
 		if numbers[5] == 1 then return done(nil) end
 		local px = self.opts.memory.UInt32s(w * h)
-		if not process:read(0, px:bytes()) then return done(nil, "the picture isn't there") end
+		if not process:read(0, px:bytes()) then return done(nil, "the picture can't be read") end
 		if numbers[4] == 1 then multiply(px, w * h) end
 		local at, length = numbers[2] or 0, numbers[3] or -1
 		done({ px = px, w = w, h = h, tick = at, at = at * worker.num / worker.den - self.start,
@@ -373,7 +373,7 @@ local function with_index(self, request, done)
 		local count = answer.numbers[2] or 0
 		local is_right = count >= 0 and count * 8 <= LIMITS.file
 		local ticks = self.opts.memory.Doubles(is_right and count or 0)
-		if not is_right or not process:read(0, ticks:bytes()) then return done(nil, "the times of the pictures aren't there") end
+		if not is_right or not process:read(0, ticks:bytes()) then return done(nil, "the times of the pictures can't be read") end
 		stop(indexer)
 		self.ticks, pictures.count = ticks, count
 		done(ticks)
@@ -397,7 +397,7 @@ function Film:picture_number(n, done, size)
 		if not ticks then return done(nil, why) end
 		if not (n >= 0 and n < ticks:size() and n % 1 == 0) then return done(nil, "there is no picture " .. n) end
 		local tick = ticks:get(n)
-		if tick % 1 ~= 0 then return done(nil, "the times of the pictures aren't right") end
+		if tick % 1 ~= 0 then return done(nil, "the times of the pictures are invalid") end
 		show(self, worker, request, "at", tick, its_size, done)
 	end)
 	return request
@@ -422,7 +422,7 @@ function Film:sound(n, from, count, done)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
 		local floats = self.opts.memory.Floats(size)
-		if not process:read(0, floats:bytes()) then return done(nil, "the sound isn't there") end
+		if not process:read(0, floats:bytes()) then return done(nil, "the sound can't be read") end
 		local ends_at = answer.numbers[2] or -1
 		if ends_at >= 0 then sound.length, sound.is_measured = ends_at / sound.rate, true end
 		done(floats)
@@ -538,7 +538,7 @@ function Film:lines(n, from, to, done)
 		local room = self.opts.memory.Bytes(is_right and size or 0)
 		local all, unpainted = nil, nil
 		if is_right and process:read(0, room) then all, unpainted = read_lines(room, texts, self.start, worker, self.opts.memory.UInt32s(0)) end
-		if not all then return done(nil, "the subtitles aren't there") end
+		if not all then return done(nil, "the subtitles can't be read") end
 		local list = {}
 		--: is(list, List(Line))
 		for _, line in ipairs(all) do
@@ -569,7 +569,7 @@ Reader.__index = Reader
 
 function Reader:text()
 	local text, after = self.all:match("^(%Z*)%z()", self.at)
-	if not text or not after then error("it doesn't say what is in the film", 0) end
+	if not text or not after then error("the decoder returned invalid data", 0) end
 	self.at = after
 	return text
 end
@@ -578,7 +578,7 @@ end
 -- Whole, but maybe larger than any that is exact.
 function Reader:number()
 	local text = self:text()
-	if not text:match("^%-?%d+$") or #text > 20 then error("it doesn't say what is in the film", 0) end
+	if not text:match("^%-?%d+$") or #text > 20 then error("the decoder returned invalid data", 0) end
 	return tonumber(text) or 0
 end
 
@@ -595,7 +595,7 @@ local function read_about(self, all)
 	end
 	--: is_function(seconds, { Number, Number, Number }, { Optional(Number) })
 	local function track(word, number, num, den)
-		if num <= 0 or den <= 0 or number < 0 then error("it doesn't say what is in the film", 0) end
+		if num <= 0 or den <= 0 or number < 0 then error("the decoder returned invalid data", 0) end
 		return worker_for(word, number, num, den)
 	end
 	--: is_function(track, { String, Number, Number, Number }, { Worker })
@@ -630,7 +630,7 @@ local function read_about(self, all)
 					codec = codec, count = nil }
 				self.length = self.length or length
 			else
-				problem("its pictures can't be " .. w .. "x" .. h .. " large")
+				problem("pictures of " .. w .. "x" .. h .. " pixels aren't supported")
 			end
 		elseif kind == "cover" then
 			local worker = track("pictures", reader:number(), reader:number(), reader:number())
@@ -648,7 +648,7 @@ local function read_about(self, all)
 				self.sounds[#self.sounds + 1] = sound
 				self.listening[#self.listening + 1] = worker
 			else
-				problem("a sound can't have " .. sound.rate .. " samples a second")
+				problem("a sound with " .. sound.rate .. " samples per second isn't supported")
 			end
 		elseif kind == "text" then
 			local number, num, den = reader:number(), reader:number(), reader:number()
@@ -665,11 +665,11 @@ local function read_about(self, all)
 			local key = reader:text()
 			self.about[key] = reader:text()
 		else
-			error("it doesn't say what is in the film", 0)
+			error("the decoder returned invalid data", 0)
 		end
 	end
 	if not self.pictures and not self.sounds[1] then
-		if not self.texts[1] then error("there are no pictures, sounds or subtitles in it", 0) end
+		if not self.texts[1] then error("it contains no pictures, sounds or subtitles", 0) end
 		-- A file of subtitles counts from where its film begins, and not from its first line.
 		self.start = 0
 	end
@@ -728,7 +728,7 @@ local function films(opts)
 					local room = memory.Bytes(is_right and size or 0)
 					is_right = is_right and process:read(0, room)
 					local ok, wrong = attempt(function()
-						if not is_right then error("it doesn't say what is in the film", 0) end
+						if not is_right then error("the decoder returned invalid data", 0) end
 						read_about(self, room:text(0, size))
 						return true
 					end)

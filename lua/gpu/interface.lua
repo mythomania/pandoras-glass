@@ -37,7 +37,9 @@ M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
 --   blended: the same, x, y of where the picture of what is behind lies,
 --     and the number of the mode. mixed: it was drawn over a copy of what is
 --     behind, and takes its place as far as the item covers it
-M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7, scaled = 8 }
+--   bent: one level of a distorted group (draw.bend's Bend), drawn on a picture of its own: x, y, cell, across, down, the index of the level;
+--     by; its x, y; where the points are, u and v for each corner; where the index of each cell's level is
+M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7, scaled = 8, bent = 9 }
 M.PIECES = 3
 
 M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge", "color_burn", "hard_light", "soft_light", "difference",

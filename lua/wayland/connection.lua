@@ -4,9 +4,9 @@
 --   connection(socket, close_fd) -> conn
 --     socket: a connected linux.sockets socket; close_fd(fd)
 --   conn:await(): waits until the globals are known. Nothing else can be used
---     before. To do it without blocking, dispatch until conn.is_ready
---   conn:stay(is_wanted): instead of close, for a connection that still has to answer the compositor: it goes on without a window, and closes once
---     is_wanted() is false. conn:serve(): handles what has arrived for such a one, to be called when its socket is readable; nothing for others
+--     before that. To do it without blocking, dispatch until conn.is_ready
+--   conn:stay(is_wanted): used instead of close if the connection still has to answer the compositor, such as for the clipboard. It stays open without a window, and closes when
+--     is_wanted() is false. conn:serve(): processes what has arrived for such a connection; call it when its socket is readable. It does nothing for others
 --   conn.dead: why the connection ended, or nil while it works.
 local libc = require("c.libc")
 local sockets = require("linux.sockets")
@@ -19,18 +19,18 @@ local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 local Connection = {}
 Connection.__index = Connection
 
--- The ids of the objects there are from the start.
+-- The ids of the objects that exist from the start.
 local DISPLAY, REGISTRY = 1, 2
 
--- A new object of this side. handler(opcode, payload, fd) gets its events.
+-- Creates an id for a new object. handler(opcode, payload, fd) receives its events.
 -- fd_events: the set of opcodes of its events that carry a file descriptor,
--- which is the handler's to close; none when nil.
+-- which the handler has to close; nil: none.
 --
--- An id, with its fd_events, stays taken until the compositor confirms it
--- is gone (wl_display.delete_id), so a descriptor sent to an object already
--- destroyed on this side is still taken off the queue. Then it is used
--- again: libwayland's server refuses ids past 15.7 million. It also wants
--- the new ids in order, so the request that makes an object is sent before
+-- An id and its fd_events stay reserved until the compositor confirms that the object
+-- is gone (wl_display.delete_id), so that descriptors for an object that was already
+-- destroyed here are still removed from the queue. After that, the id is
+-- reused, because libwayland's server refuses ids above 15.7 million. It also requires
+-- new ids in order, so the request that creates an object has to be sent before
 -- the next new_id.
 function Connection:new_id(handler, fd_events)
 	--: is(handler, Optional(Function({ Number, String, Optional(Descriptor) }, {})))
@@ -44,8 +44,8 @@ function Connection:new_id(handler, fd_events)
 	return id
 end
 
--- Sets the handler of an object made by an event (a new_id argument), or of
--- one whose handler needs its id.
+-- Sets the handler of an object that was created by an event (a new_id argument), or
+-- whose handler needs its id.
 function Connection:adopt(id, handler)
 	--: is(handler, Function({ Number, String, Optional(Descriptor) }, {}))
 	self.handlers[id] = handler
@@ -68,14 +68,14 @@ function Connection:send(obj, opcode, payload, fds)
 	payload = payload or ""
 	local ok, err = self.socket:send(u32(obj) .. u32((8 + #payload) * 65536 + opcode) .. payload, fds)
 	if not ok then
-		-- A compositor that ended the connection said why before.
+		-- If the compositor ended the connection, it sent the reason before.
 		self.dead = err
 		while self:dispatch(0) do end
 	end
 end
 
 -- Reads and dispatches what arrives within timeout_ms (-1: until something
--- does). Returns whether anything did, and whether descriptors watched by
+-- does). Returns whether anything did, and whether other descriptors watched by
 -- linux.sockets were served meanwhile.
 function Connection:dispatch(timeout_ms)
 	local got, why = self.socket:recv(65536, timeout_ms)
@@ -94,7 +94,7 @@ function Connection:dispatch(timeout_ms)
 		local fd_events = self.fd_events[obj]
 		local fd = fd_events and fd_events[opcode] and table.remove(self.fds, 1) or nil
 		local handler = self.handlers[obj]
-		-- Of a dead connection only why it ended matters.
+		-- For a closed connection, only the reason is relevant.
 		if self.dead and obj ~= DISPLAY then handler = nil end
 		if handler then
 			handler(opcode, payload, fd)
@@ -109,7 +109,7 @@ function Connection:await()
 	while not self.is_ready and not self.dead do self:dispatch(-1) end
 end
 
--- Waits until the compositor has handled everything sent.
+-- Waits until the compositor has processed everything that was sent.
 function Connection:roundtrip()
 	local done = false
 	local callback = self:new_id(function() done = true end)
@@ -117,14 +117,14 @@ function Connection:roundtrip()
 	while not done and not self.dead do self:dispatch(-1) end
 end
 
--- Calls fn once the compositor has handled everything sent, without waiting for it.
+-- Calls fn once the compositor has processed everything that was sent, without waiting.
 function Connection:after_all(fn)
 	--: is(fn, Function({}, {}))
 	local callback = self:new_id(function() fn() end)
 	self:send(DISPLAY, 0, u32(callback)) -- sync
 end
 
--- Binds a global at version or what it has, whichever is lower; returns the
+-- Binds a global with the given version, or the compositor's if that is lower; returns the
 -- object and its version.
 function Connection:bind(global, version, handler)
 	--: is(global, wire.Global)
@@ -142,8 +142,8 @@ function Connection:global(interface)
 	return nil
 end
 
--- Calls added(global) for every global of interface, those there are and
--- those that come, and removed(global) when one goes.
+-- Calls added(global) for every existing and future global of interface,
+-- and removed(global) when one is removed.
 function Connection:each_global(interface, added, removed)
 	--: is(added, Function({ wire.Global }, {}))
 	--: is(removed, Function({ wire.Global }, {}))

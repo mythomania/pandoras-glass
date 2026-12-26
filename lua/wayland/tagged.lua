@@ -1,8 +1,8 @@
--- A toplevel that is pinned to the screen by the tag it has (xdg-toplevel-tag, https://wayland.app/protocols/xdg-toplevel-tag-v1): for GNOME, where the extension in data/gnome/pinning@everything reads it.
+-- Pins a toplevel to the screen through its tag (xdg-toplevel-tag, https://wayland.app/protocols/xdg-toplevel-tag-v1), for GNOME, where the extension in data/gnome/pinning@everything reads it.
 --
---   tagged.BUS_NAME: somebody has that name on the session bus as long as the extension runs
---   tagged.new({ conn, manager, toplevel }, pinned, w, h) -> tagged: before the first commit of the surface; its size comes as with any toplevel. manager: the bound global of tagged.INTERFACE
---   tagged:change(pinned, w, h): the screen has to be the same
+--   tagged.BUS_NAME: this name is owned on the session bus while the extension runs
+--   tagged.new({ conn, manager, toplevel }, pinned, w, h) -> tagged: call it before the first commit of the surface. Its size is configured as for any toplevel. manager: the bound global of tagged.INTERFACE
+--   tagged:change(pinned, w, h): the screen can't be changed
 local connection = require("wayland.connection")
 local json = require("web.json")
 local places = require("window.places")

@@ -1,14 +1,14 @@
 -- Input methods through the compositor (text-input-unstable-v3).
 --
---   text_input(conn, seat, place_of, emit) -> text_input, or nil when the
---     compositor has none
+--   text_input(conn, seat, place_of, emit) -> text_input, or nil if the
+--     compositor doesn't support it
 --     conn: wayland.connection; seat: its wl_seat
---     place_of(surface) -> x, y: the top-left of a wl_surface of the window or
---       its popups, from the window's in logical pixels; nil for any other
---     emit(event): takes the window's ime events
---   text_input:set(state): the focused text field, or nil; state: as the
---     window's set_text_input takes it, with rect in logical pixels from the
---     window's top-left.
+--     place_of(surface) -> x, y: the top left corner of a wl_surface of the window or
+--       its popups, relative to the window in logical pixels; nil for any other
+--     emit(event): receives the window's ime events
+--   text_input:set(state): the focused text field, or nil. state: as for the
+--     window's set_text_input, but with rect in logical pixels relative to the
+--     window's top left corner.
 local libc = require("c.libc")
 local input_methods = require("input.input_method")
 local text_input = require("window.text_input")
@@ -24,7 +24,7 @@ local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_
 --: local Segment = input_methods.Segment
 --: local Event = text_input.Event
 
--- What the compositor has of the state, as it was sent.
+-- The last state that was sent to the compositor.
 --: Sent = { enabled = Optional(Boolean), surrounding = Optional(String), content = Optional(String), rect = Optional(String) }
 
 local TextInput = {}
@@ -34,11 +34,11 @@ TextInput.__index = TextInput
 local PURPOSE_NORMAL, PURPOSE_PASSWORD = 0, 8
 local HINT_MULTILINE, HINT_HIDDEN, HINT_SENSITIVE = 0x200, 0x40, 0x80
 local CAUSE_INPUT_METHOD, CAUSE_OTHER = 0, 1
--- set_surrounding_text's limit (a Wayland message's size bounds it).
+-- The limit for set_surrounding_text, given by the maximum size of a Wayland message.
 local SURROUNDING_MAX = 4000
 
--- The largest piece of text around the cursor (and as much of the
--- selection as fits) within max bytes, cut at code point boundaries;
+-- Shortens the text around the cursor to at most max bytes, at code point
+-- boundaries, with as much of the selection as fits;
 -- returns text, cursor, anchor.
 local function clip_surrounding(text, cursor, anchor, max)
 	--: is(text, String)
@@ -71,7 +71,7 @@ local function nothing_sent()
 end
 --: is_function(nothing_sent, {}, { Sent })
 
--- Also when the surface it is in is about to go.
+-- Also called when its surface is about to be destroyed.
 function TextInput:leave()
 	self.entered, self.sent = false, nothing_sent()
 	if self.preedit and self.state then self.emit(no_event()) end
@@ -92,7 +92,7 @@ function TextInput:event(opcode, payload)
 	elseif opcode == 2 then
 		local text, o = read_string(payload, 0)
 		local b, e = read_i32(payload, o), read_i32(payload, o + 4)
-		-- A cursor range is the part being converted, shown highlighted
+		-- A cursor range marks the part being converted, which is highlighted
 		-- (text-input-v3, preedit_string).
 		local segments = b >= 0 and e >= 0 and b ~= e and { { start = math.min(b, e), finish = math.max(b, e),
 			style = "highlight" } } or nil
@@ -114,14 +114,14 @@ function TextInput:event(opcode, payload)
 			self.since_ime = true
 			self.emit(pending)
 		end
-		-- State changes made while the compositor had not yet seen every
-		-- commit wait for a done that has (text-input-v3, done).
+		-- Changes that were made before the compositor had processed every commit
+		-- are only sent after a `done` for the last one (text-input-v3, done).
 		self.in_sync = read_u32(payload, 0) == self.commits
 		if self.in_sync then self:update() end
 	end
 end
 
--- Sends what changed of the state, then commits.
+-- Sends the parts of the state that have changed, then commits.
 function TextInput:update()
 	if not self.entered then return end
 	local conn, id = self.conn, self.id
@@ -159,7 +159,7 @@ function TextInput:update()
 			conn:send(id, 5, content) -- set_content_type
 			sent.content, changed = content, true
 		end
-		-- set_cursor_rectangle takes places in the surface that was entered.
+		-- set_cursor_rectangle expects coordinates of the surface that was entered.
 		local r, left, top = st.rect, self.place_of(self.surface)
 		local x, y = r.x - (left or 0), r.y - (top or 0)
 		local x0, y0 = math.floor(x), math.floor(y)

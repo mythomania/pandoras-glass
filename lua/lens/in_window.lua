@@ -90,6 +90,7 @@ local function open(inside, kind)
 		if from_x then
 			if e.button == 1 and not e.down then
 				from_x, cursor = nil, "grab"
+				lens:hold(false)
 			end
 			return nil
 		end
@@ -99,6 +100,7 @@ local function open(inside, kind)
 				if e.button ~= 1 then return nil end
 				if part == "rim" then
 					from_x, from_y, cursor = x - lens.x, y - lens.y, "grabbing"
+					lens:hold(true)
 				elseif part == "close" then close()
 				elseif part == "larger" then lens:strengthen(1)
 				elseif part == "smaller" then lens:strengthen(-1) end
@@ -145,6 +147,7 @@ local function open(inside, kind)
 		elseif e.type == "pointer_leave" then
 			if e.popup then return e end
 			from_x, held, cursor = nil, 0, nil
+			lens:hold(false)
 			if is_out then return nil end
 			return e
 		elseif e.type == "resize" then

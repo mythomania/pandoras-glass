@@ -81,8 +81,8 @@ local function add(id, label, most_bytes, language_, endings, names)
 	for one in names:gmatch("%S+") do by_name[one] = own end
 	return own
 end
--- Measured with lists of small records on a Ryzen 9 9900X, reading, changing one value and reading again. JSON is only read where it's looked at, but mistakes are looked for in all of it.
-local JSON, YAML, TOML, INI = 1e6, 4.5e5, 3.5e5, 7.5e5
+-- Measured with lists of small records on a Ryzen 9 9900X, reading, changing one value and reading again. JSON is only read where it's looked at: a change takes 2 ms in 57 MB, but 0.3 s in 4 MB with 70,000 names in one record.
+local JSON, YAML, TOML, INI = 4 * 2 ^ 20, 4.5e5, 3.5e5, 7.5e5
 
 add("json", "JSON", JSON, open_to_others(new_json({ has_lines = false, is_loose = false }), json_inline), "json geojson topojson jsonld webmanifest ipynb har gltf webapp avsc", "flake.lock")
 -- JSON Lines: https://jsonlines.org

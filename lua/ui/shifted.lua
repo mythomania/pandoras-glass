@@ -75,6 +75,13 @@ local function shift(into, ops, x, y)
 			into:text_line({ size = op.size }, op.line, op.x + x, op.y + y, op.color, op.over, op.colors)
 		elseif op.kind == "image" then into:image(op.image, op.x + x, op.y + y, op.x1 - op.x0, op.y1 - op.y0)
 		elseif op.kind == "shape" then into:shape(shape(op.shape, x, y), paint(op.paint, x, y))
+		elseif op.kind == "bent" then
+			local list, at = display.new(), op.at
+			shift(list, op.own.ops, x, y)
+			into:bend(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, function(px, py)
+				local u, v = at(px - x, py - y)
+				return u + x, v + y
+			end, op.is_moving)
 		else
 			local map, cut, list = op.map, op.cut, display.new()
 			-- If the group has a map, only the map is changed.

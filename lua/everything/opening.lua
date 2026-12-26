@@ -1,6 +1,6 @@
--- An Opener for this computer.
+-- An Opener for the files on this computer.
 --
---   opening({ at, kind, home, tools }) -> an Opener. at(path) -> a folder.Folder; kind(path) -> "file", "dir" or nil, as linux.files has it; home: the path of one's own folder
+--   opening({ at, kind, home, tools }) -> an Opener. at(path) -> a folder.Folder. kind(path) -> "file", "dir" or nil, as in linux.files. home: the path of the home folder
 local folders = require("folders.folder")
 local opener = require("everything.opener")
 local results = require("results")

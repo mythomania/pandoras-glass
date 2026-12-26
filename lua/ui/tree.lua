@@ -1,18 +1,18 @@
--- Keeps what a description stands for from one time to the next: who is who, sizes, what is drawn, and which parts have to
--- be made again. It draws. input.lua turns events into calls of what the elements take.
+-- Keeps the state behind a UI description between updates: identities, sizes, drawings, and which parts have to
+-- be rebuilt. It also draws. input.lua dispatches events to the elements.
 --
 --   tree.new(options) -> ui
---   ui:update(now): makes again what has to be. ui:draw(surface) -> the device rectangles it has drawn; the surface holds
---     what the last call left there
---   ui:resize(w, h, scale); ui:set_active(active): whether the window has the keyboard
---   ui:set_focus(path, by_key); ui:point(hovered, pressed): paths of what the pointer is over, and what it holds down
---   ui:scroll(path, dy, dx) -> whether the view there moved, down and to the right
---   ui:show(path) -> whether there is such an element or item, which is brought into view
---   tree.step(key), tree.key_of(step): a key as a part of a path, and back
---   ui:take_errors() -> what went wrong since the last call, as text: a part that failed (it still shows what it showed
---     before), or two elements of one name
---   ui:missed() -> what a part or a view should show by now and doesn't, as something was read or written without saying
---     so. It makes everything once more, so it is for tests; ui/trial.lua asks each time.
+--   ui:update(now): rebuilds what has changed. ui:draw(surface) -> the device rectangles that were drawn; the surface has to contain
+--     the result of the previous call
+--   ui:resize(w, h, scale); ui:set_active(active): whether the window has the keyboard focus
+--   ui:set_focus(path, by_key); ui:point(hovered, pressed): the paths of the hovered and the pressed element
+--   ui:scroll(path, dy, dx) -> whether that view has moved, down and to the right
+--   ui:show(path) -> whether this element or item exists; scrolls it into view
+--   tree.step(key), tree.key_of(step): convert between a key and a component of a path
+--   ui:take_errors() -> the errors since the last call, as text: a part that failed (it still shows its previous
+--     content), or two elements with the same name
+--   ui:missed() -> what a part or a view should show but doesn't, because something was read or written without reporting
+--     it. It rebuilds everything, so it's for tests; ui/trial.lua calls it each time.
 local changes = require("things.changes")
 local display = require("draw.list")
 local editor = require("text.editor")
@@ -23,6 +23,7 @@ local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
 local layouts = require("text.layout")
+local percent = require("web.percent")
 local pieces = require("text.pieces")
 local place = require("ui.place")
 local states = require("ui.state")
@@ -38,36 +39,36 @@ local floor, ceil, max, min, abs, huge = math.floor, math.ceil, math.max, math.m
 local Node = {}
 Node.__index = Node
 
--- kept: where the UI keeps focus and scroll positions; one of its own for each window. w, h: logical pixels; scale: device
--- pixels in one of them.
--- opens: it is a window that has just been opened, so somebody in it has the focus from the start, as if they had come there by a key.
--- clear: what is behind the window shows where nothing is drawn.
+-- kept: where focus and scroll positions are stored; each window has its own. w, h: logical pixels; scale: device
+-- pixels per logical pixel.
+-- opens: the window has just been opened, so an element in it gets the focus, and shows it, as if the user had pressed Tab.
+-- clear: the window is transparent where nothing is drawn.
 --: Options = { opens = Optional(Boolean), person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
 
 --: Twins = { one = Node, other = Node }
--- What all elements of one UI share.
---   waiting: parts that have to be made again; unfilled: views to fill again. by_path: the newest node of each path.
---   damage: what has to be drawn again, device pixels; spoiled: how many places that is. stale: whether anything may look
---   different. came_from: who had the focus before the one that has it. twins: who may share a path.
---   wants: who asked for the focus; show: who got it by keyboard and has to be brought into view. child(node): the node as arrangements see it.
---   tops: the groups above the others, by age. opened: a modal one that is new.
---   wholes: how many there are that are drawn as one picture.
---   is_anew: the root was made since the last update. sized: how often the UI got another size.
+-- State shared by all nodes of a UI.
+--   waiting: parts to rebuild; unfilled: views to fill again. by_path: the newest node of each path.
+--   damage: what has to be drawn again, device pixels; spoiled: the number of these rectangles. stale: whether anything may look
+--   different. came_from: which element had the focus before the current one. twins: elements that may have the same path.
+--   wants: which element has requested the focus; show: which one has got it by keyboard and has to be scrolled into view. child(node): the node as seen by arrangements.
+--   tops: the groups above the others, oldest first. opened: a modal one that is new.
+--   wholes: the number of groups that are drawn as one picture.
+--   is_anew: the root was rebuilt since the last update. sized: the number of resizes.
 --: Hub = { opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
--- What only views have.
---   items: those that are made, by key. at: where it stands; place: the same for others to see. version: of the place's
---   changes, up to which it went along. first, last: indices of the items seen; was_first: the first that began in sight when `reveal` was set.
---   pass: how often it was filled. due: it has to be filled again; filling: it is just making what is in it. reveal: the key of an item to bring into view.
---   sheet, sized: elements.View's holds, and hub.sized, when it got its height. over, under: as in elements.Room. is_moved: it is placed where nothing moves, however far that is from its beginning or end. has_gone: it is filled because it goes somewhere.
+-- State of views.
+--   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
+--     changes. first, last: the indexes of the visible items; was_first: the first one that began in the visible area when `reveal` was set.
+--   pass: the number of times it was filled. due: it has to be filled again; filling: that is in progress. reveal: the key of an item to scroll into view.
+--   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
 --: Seen = { sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
--- Without a name, an element counts as nobody: it can be put around others, or taken away, and they are still who they
--- were. Its key says its place among its siblings.
+-- An element without a name isn't part of the paths below it, so adding or removing one around other elements doesn't change their
+-- identity. Its key is its position among its siblings.
 local UNNAMED = "\1"
--- The key of what stands for an item that isn't here yet, before its index.
+-- The key of a placeholder for an item that isn't loaded, before its index.
 local ABSENT = "\2"
 
 local function step(key)
@@ -75,10 +76,7 @@ local function step(key)
 	return (key:gsub("[%%/#%c]", function(c) return ("%%%02X"):format(c:byte() or 0) end))
 end
 
-local function key_of(text)
-	--: is(text, String)
-	return (text:gsub("%%(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end))
-end
+local key_of = percent.decoded
 
 local function is_in(path, outer)
 	--: is(path, String)
@@ -88,17 +86,19 @@ end
 
 -- Nodes --------------------------------------------------------------------------
 
--- Where something is drawn at the moment.
+-- The position where something was last drawn.
 --: Drawn = { x = Number, y = Number, w = Number, h = Number }
--- What only a text that is typed in has. slide: how far it is moved to the left, to show the caret or less than 0 for line numbers; top, bottom: which part of one of
--- several lines is in the node's list. stamp: of the field when its caret was brought into view last.
---: Typing = { slide = Number, top = Number, bottom = Number, stamp = Optional(Number) }
+-- State of editable texts. slide: how far the text is scrolled to the left to show the caret, or less than 0 for line numbers; top, bottom: which part of a multiline
+-- text is in the node's list. stamp: of the field when the caret was last scrolled into view.
+-- aside: the column of the base, if it's shown beside this text (text.comparison): where its text begins, where it ends, and where the column of this text begins.
+--: Aside = { left = Number, finish = Number, other = Number }
+--: Typing = { slide = Number, aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
 
 local function typing_of(node)
 	--: is(node, Node)
 	local typing = node.typing
 	if not typing then
-		typing = { slide = 0, top = 0, bottom = 0, stamp = nil }
+		typing = { slide = 0, aside = nil, top = 0, bottom = 0, stamp = nil }
 		--: is(typing, Typing)
 		node.typing = typing
 	end
@@ -113,7 +113,7 @@ local function above_of(el)
 end
 --: is_function(above_of, { elements.Element }, { Optional(elements.Above) })
 
--- Whether an arrangement has nothing to do with node.
+-- Whether an arrangement can ignore this node.
 local function is_above(node)
 	--: is(node, Node)
 	local child = node.nodes[1]
@@ -121,7 +121,7 @@ local function is_above(node)
 end
 --: is_function(is_above, { Node }, { Boolean })
 
--- The first with an `is`, from the outside in.
+-- The outermost element with an `is`.
 local function speaker(node)
 	--: is(node, Node)
 	if node.el.is then return node end
@@ -156,15 +156,15 @@ end
 local function rect_of(at, scale)
 	--: is(at, Drawn)
 	--: is(scale, Number)
-	-- What is drawn can go over the edge by a pixel, where it lies between two.
+	-- Drawings can extend one pixel beyond their box if it isn't aligned to pixels.
 	return { floor(at.x * scale) - 2, floor(at.y * scale) - 2, ceil((at.x + at.w) * scale) + 2, ceil((at.y + at.h) * scale) + 2 }
 end
 --: is_function(rect_of, { Drawn, Number }, { region.Rect })
 
--- As many places are drawn again each for itself; of more, all that lies between them.
+-- The maximum number of separate rectangles to draw again; more are combined into one.
 local APART = 64
 
--- What is there has to be drawn again.
+-- Marks this area to be drawn again.
 local function spoil(hub, at)
 	--: is(hub, Hub)
 	--: is(at, Drawn)
@@ -186,7 +186,7 @@ local function no_nodes()
 	return nodes
 end
 
--- path: who it is. name: that of the nearest named element, itself included.
+-- path: its identity. name: that of the nearest named element, including itself.
 local function new_node(hub, parent, key, el)
 	--: is(hub, Hub)
 	--: is(parent, Optional(Node))
@@ -199,16 +199,16 @@ local function new_node(hub, parent, key, el)
 		path = above .. "/" .. step(key)
 		name = path
 	end
-	-- x, y: in the parent's coordinates; y is -huge for an item that is made but not seen. given_w, given_h: the room that
-	-- w and h answer to, -1 for none; fits: whether they still do. narrow, wide: -1 if not known. sx, sy: where it was last
-	-- placed on the screen. back: who had the focus when a group above the others was opened. part: which one of a drawing was seen.
-	-- There are thousands of these while one scrolls, and a table of more than 32 fields takes twice as much.
+	-- x, y: relative to the parent; y is -huge for an item that exists but isn't visible. given_w, given_h: the available space for
+	-- which w and h were computed, -1 for unlimited; fits: whether they're still valid. narrow, wide: -1 if unknown. sx, sy: the last
+	-- position on the screen. back: what had the focus when a group above the others was opened. part: which part of a drawing was visible.
+	-- Scrolling creates thousands of these, and a table with more than 32 fields takes twice as much memory.
 	local node = setmetatable({ hub = hub, parent = parent, key = key, path = path, name = name, el = el, nodes = no_nodes(),
 		x = 0, y = 0, w = 0, h = 0, given_w = -1, given_h = -1, fits = false, narrow = -1, wide = -1, layout = nil, list = nil,
 		reader = nil, seen = nil, typing = nil, drawn = nil, whole = nil, cuts = nil, pass = 0, back = nil, sx = -huge, sy = 0, part = nil }, Node)
 	--: is(node.part, Optional(controls.Box))
 	local before = hub.by_path[path]
-	-- Usually the old one goes right after this; update() looks.
+	-- Usually the old node is removed right after this; update() checks that.
 	if before then hub.twins[#hub.twins + 1] = { one = before, other = node } end
 	hub.by_path[path] = node
 	hub.made = hub.made + 1
@@ -234,13 +234,13 @@ local function grows(el)
 	return el.kind == "view" and el.grows == true
 end
 
--- Whether how high its items are is of any concern to what is around it.
+-- Whether the height of its items affects the layout around it.
 local function tells(el)
 	--: is(el, elements.Element)
 	return el.kind == "view" and (el.grows or el.ends) == true
 end
 
--- The view has to be filled again, once, however many say so.
+-- Marks the view to be filled again. Repeated calls have no further effect.
 local function refill(node)
 	--: is(node, Node)
 	local seen = node.seen
@@ -249,17 +249,17 @@ local function refill(node)
 	node.hub.unfilled[#node.hub.unfilled + 1] = node
 end
 
--- Its size may be another now, and so that of all around it, up to the next view whose size has nothing to do with what it
--- shows.
+-- Its size may have changed, and with it those of its ancestors, up to the next view whose size doesn't depend on its
+-- content.
 local function unfit(node)
 	--: is(node, Node)
 	node.narrow, node.fits = -1, false
 	if above_of(node.el) then return end
-	-- One that has to be measured already doesn't mean that those around it know, as it may be so since a view stopped this below.
+	-- Don't stop at an ancestor that is already marked: a view may have stopped this below its own ancestors earlier.
 	local above = node.parent
 	while above do
 		local seen = above.seen
-		-- What it makes while it is measured is new to those around it anyway, and they have to stay as they are measured.
+		-- Changes while a view is being filled are included in the current measurement, so its ancestors stay valid.
 		if seen and seen.filling then return end
 		if seen then
 			refill(above)
@@ -271,7 +271,7 @@ local function unfit(node)
 	end
 end
 
--- node is above the others now, or isn't any more.
+-- The node is now above the others, or no longer is.
 local function raise(node, up)
 	--: is(node, Node)
 	--: is(up, Boolean)
@@ -286,7 +286,7 @@ local function raise(node, up)
 		tops[#tops + 1] = node
 		node.back = focus
 		if is and is.modal then hub.opened = node end
-	-- With all that a submenu was in gone as well, the outermost has said it already.
+	-- If a submenu closes together with its parent menu, the parent has already restored the focus.
 	elseif focus and node.back and hub.by_path[node.back] and lies_inside(hub.by_path[focus], node) then
 		hub.came_from[focus] = node.back
 	end
@@ -324,7 +324,7 @@ end
 
 local settle
 
--- The node for el at this place: the old one if it is of the same kind and name.
+-- The node for el at this position: the previous one if it has the same kind and name.
 local function node_for(hub, parent, old, key, el)
 	--: is(hub, Hub)
 	--: is(parent, Optional(Node))
@@ -379,7 +379,7 @@ end
 local function nothing() end
 --: is(nothing, elements.Draw)
 
--- Makes a part again.
+-- Rebuilds a part.
 local function make(node)
 	--: is(node, Node)
 	local el, hub, reader = node.el, node.hub, node.reader
@@ -400,7 +400,7 @@ local function make(node)
 	set_children(node, { result })
 end
 
--- before: what the view had while it stood at another place.
+-- before: the state of the view when it used a different place.
 local function new_seen(node, at, before)
 	--: is(node, Node)
 	--: is(at, place.Place)
@@ -417,14 +417,14 @@ local function new_seen(node, at, before)
 	end)
 end
 
--- Whether what is drawn for it depends on the state of what it belongs to: drawings are told, and fields show a caret.
+-- Whether its drawing depends on the status of the element that it belongs to: drawings receive it, and fields show a caret.
 local function shows_state(el)
 	--: is(el, elements.Element)
 	return el.kind == "drawing" or el.kind == "text" and el.editor ~= nil
 end
 
--- What shows the state of the element at path has to be drawn again.
--- active: only of the item of that key in the view there.
+-- Draws the parts again that show the status of the element at path.
+-- active: only those of the view's item with this key.
 local function restate(hub, path, active)
 	--: is(hub, Hub)
 	--: is(path, Optional(String))
@@ -465,13 +465,13 @@ local function settle_text(node, el, old)
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
 	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
-	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
+	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection or el.selection_line ~= old.selection_line then
 		node.list = nil
 		if el.editor and el.editor.on.multiline then unfit(node) end
 	end
 	if not other then return end
 	node.layout = nil
-	-- The size of a field of one line doesn't depend on its text.
+	-- The size of a single-line field doesn't depend on its text.
 	if not el.editor or el.editor ~= old.editor or el.style ~= old.style then unfit(node) end
 end
 
@@ -484,7 +484,7 @@ local function settle_drawing(node, el, old)
 	if el.draw ~= old.draw or not same_args(el.args, old.args) then node.list = nil end
 end
 
--- Whether a group places its children as before, a part is made as before, and a view shows the same.
+-- Whether a group places its children as before, a part is made as before, or a view shows the same.
 local function same_way(el, old)
 	--: is(el, elements.Element)
 	--: is(old, Optional(elements.Element))
@@ -511,12 +511,12 @@ local function settle_view(node, el, old)
 	if not seen or seen.place ~= spot then new_seen(node, spot, seen) end
 	seen = node.seen
 	if seen and is and was and was.active ~= is.active then
-		-- The active item counts as having the focus, so two are to be drawn again.
+		-- The active item is drawn like a focused one, so both items have to be drawn again.
 		restate(node.hub, node.path, was.active)
 		restate(node.hub, node.path, is.active)
 	end
 	if seen and is and is.active and was and (was.active ~= is.active or was.asked ~= is.asked) then
-		-- What has changed may have filled it anew by the time that it's brought into view.
+		-- Remember the first item now, because the view may be filled again before the item is revealed.
 		seen.reveal, seen.was_first = is.active, seen.first
 		for n, child in ipairs(node.nodes) do
 			if child.y > -1 then
@@ -525,7 +525,7 @@ local function settle_view(node, el, old)
 			end
 		end
 	end
-	-- One that is there already, and may stand elsewhere, is as the person left it; one that opens shows where it begins.
+	-- A view that was only moved keeps the user's scroll position. A new one scrolls to its active item.
 	if seen and is and is.active and not was and (is.asks or is.reveals) then seen.reveal = is.active end
 	refill(node)
 end
@@ -551,7 +551,7 @@ end
 
 
 
--- What follows from node.el, which took the place of old, of the same kind; nil: node is new.
+-- Processes the change from the element `old` to node.el, which has the same kind; nil: the node is new.
 function settle(node, old)
 	--: is(node, Node)
 	--: is(old, Optional(elements.Element))
@@ -569,7 +569,7 @@ function settle(node, old)
 		if not same_as(el.as, before) then
 			hub.wholes, hub.stale = hub.wholes + (el.as and 1 or 0) - (before and 1 or 0), true
 			if node.drawn then spoil(hub, node.drawn) end
-			-- It isn't drawn itself any more, or in another way.
+			-- It isn't drawn as one picture any more, or in a different way.
 			node.drawn, node.list = nil, nil
 		end
 		set_children(node, el.children)
@@ -581,7 +581,7 @@ function settle(node, old)
 	if is and is.asks and hub.focus ~= node.path then hub.wants = node.path end
 end
 
--- The editor of a text element, and that only if it is of several lines.
+-- The editor of a text element, only if it has several lines.
 local function editor_of(el)
 	--: is(el, elements.Element)
 	if el.kind == "text" then return el.editor end
@@ -596,10 +596,10 @@ local function long_editor(el)
 end
 --: is_function(long_editor, { elements.Element }, { Optional(editor.Editor) })
 
--- How wide a caret is.
+-- The width of a caret.
 local CARET = 2
 
--- The layouts of line numbers, by style; forgotten once there are many.
+-- The layouts of line numbers, by style; cleared when there are too many.
 local numbered = weak_map()
 --: Numbered = { count = Number, layouts = Map(Number, layouts.Layout) }
 --: is(numbered, Map(layouts.Wanted, Numbered))
@@ -621,27 +621,46 @@ local function number_layout(style, number)
 end
 --: is_function(number_layout, { layouts.Wanted, Number }, { layouts.Layout })
 
--- Between the line numbers and the text.
+-- The gap between the line numbers and the text.
 local function gap_of(style)
 	--: is(style, layouts.Wanted)
 	return ceil(style.size)
 end
 --: is_function(gap_of, { layouts.Wanted }, { Number })
 
--- How wide the line numbers beside a text are, with the gap.
+-- The width of the line numbers beside a text, including the gap.
 local function gutter_of(el, on)
 	--: is(el, elements.Text)
 	--: is(on, editor.Editor)
-	if not el.numbers then return on.comparison and gap_of(el.style) or 0 end
+	local comparison = on.comparison
+	if not el.numbers then return comparison and gap_of(el.style) or 0 end
 	local lines = (pieces.measured(on.on.content, pieces.lines)[1] or 0) + 1
-	-- In a font whose digits differ in width, 8 is a wide one. At least three, so that a short text doesn't move with every tenth line.
+	if comparison then lines = max(lines, (pieces.measured(comparison.base, pieces.lines)[1] or 0) + 1) end
+	-- 8 is one of the widest digits in fonts where the widths differ. At least three digits, so that a short text doesn't move with every tenth line.
 	return ceil(number_layout(el.style, tonumber(("8"):rep(max(3, #("%d"):format(lines)))) or 0).width) + gap_of(el.style)
 end
 --: is_function(gutter_of, { elements.Text, editor.Editor }, { Number })
 
+-- A text and its base are shown side by side if each has space for lines of this many letters.
+local BESIDE = 80
+
+-- Arranges a long text in the width w: next to its line numbers, and next to its base if there is enough space.
+local function place_long(node, el, on, w)
+	--: is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(w, Number)
+	local gutter, gap, typing, parts = gutter_of(el, on), gap_of(el.style), typing_of(node), on.parts
+	local half = floor((w - CARET - gap) / 2)
+	local is_beside = on.comparison ~= nil and parts ~= nil and half - gutter >= BESIDE * parts.letter
+	on:set_beside(is_beside, half + gap, gutter)
+	local aside = { left = gutter, finish = half, other = half + gap } --: is(aside, Aside)
+	typing.aside = is_beside and aside or nil
+	typing.slide = is_beside and -(half + gap + gutter) or -gutter
+	on:set_width(max(1, is_beside and half - gutter or w - CARET - gutter))
+end
+--: is_function(place_long, { Node, elements.Text, editor.Editor, Number }, {})
+
 -- Sizes ---------------------------------------------------------------------------
 
--- How much less than it would like a text can be given before it breaks: sums of lengths aren't exact.
+-- How much less than its preferred width a text can get before it wraps, because sums of lengths aren't exact.
 local NEARLY = 0.01
 
 local function text_layout(node, el)
@@ -654,7 +673,7 @@ local function text_layout(node, el)
 end
 --: is_function(text_layout, { Node, elements.Text }, { layouts.Layout })
 
--- The children of a node, for an arrangement.
+-- The children of a node, as an arrangement gets them.
 local function items_of(node)
 	--: is(node, Node)
 	local nodes, child = node.nodes, node.hub.child
@@ -673,7 +692,7 @@ local function items_of(node)
 	return items
 end
 
--- The first item of a view, made if it isn't there.
+-- The first item of a view, created if it doesn't exist.
 local function first_item(node)
 	--: is(node, Node)
 	local el, seen = node.el, node.seen
@@ -685,14 +704,14 @@ local function first_item(node)
 	local child = node_for(node.hub, node, seen.items[key], key, el.only or elements.part(key, el.item, key))
 	seen.filling = filling
 	if not seen.items[key] then
-		-- Until it is placed.
+		-- Until it's placed.
 		seen.items[key], child.y, child.pass = child, huge, seen.pass
 	end
 	return child
 end
 --: is_function(first_item, { Node }, { Optional(Node) })
 
--- How narrow it can be, and how wide it would be with all the room there is.
+-- The minimum width, and the preferred width with unlimited space.
 function Node:widths()
 	if self.narrow >= 0 then return self.narrow, self.wide end
 	local el, narrow, wide = self.el, 0, 0
@@ -731,7 +750,7 @@ function Node:least()
 end
 --: is_function(Node.least, { Node }, { Optional(Number), Number })
 
--- The key of the item that has the focus, or has it inside.
+-- The key of the item that has the focus, or contains the focused element.
 local function focused_item(node)
 	--: is(node, Node)
 	local focus = node.hub.focus
@@ -739,7 +758,7 @@ local function focused_item(node)
 	return key_of(focus:sub(#node.path + 2):match("^[^/]*") or "")
 end
 
--- Whether that has the focus only by a menu of it, or something else that lies above it. It can be another than the active one.
+-- Whether only a menu of that item, or something else above the others, has the focus. This item can be different from the active one.
 local function in_a_menu(node)
 	--: is(node, Node)
 	local at = node.hub.by_path[node.hub.focus or ""]
@@ -751,8 +770,8 @@ local function in_a_menu(node)
 end
 --: is_function(in_a_menu, { Node }, { Boolean })
 
--- From where to where of the whole the items shown go, 0 to 1. Those at the same height are a row, of which each stands for
--- an equal part, so this works for any arrangement that goes down.
+-- The visible part of the whole, from 0 to 1. Items at the same height form a row, and each of them counts as an equal
+-- part of it, so this works for any arrangement that scrolls vertically.
 local function extent(shown, first, count, h)
 	--: is(shown, List(Node))
 	--: is(first, Number)
@@ -772,8 +791,8 @@ local function extent(shown, first, count, h)
 end
 --: is_function(extent, { List(Node), Number, Number, Number }, { Number, Number })
 
--- Places what the view shows now, and lets go of what it doesn't show any more, except for what has the focus: that stays,
--- so that it still gets the keys.
+-- Places the visible items, and removes those that are no longer visible, except for one with the focus, which has to
+-- keep receiving keys.
 local function fill_items(node, seen, el)
 	--: is(node, Node)
 	--: is(seen, Seen)
@@ -787,7 +806,7 @@ local function fill_items(node, seen, el)
 	local function node_of(key)
 		--: is(key, String)
 		local child = node_for(hub, node, seen.items[key], key, el.only or elements.part(key, item, key))
-		-- Seen only if it is placed from here on.
+		-- It's only visible if it gets placed below.
 		seen.items[key], child.y = child, huge
 		return child
 	end
@@ -810,9 +829,9 @@ local function fill_items(node, seen, el)
 	--: is(items, elements.Items)
 	local room = { w = node.w, h = node.h, rtl = hub.person.rtl, x = at.x, over = seen.is_moved and huge or seen.over, under = seen.is_moved and huge or seen.under }
 	--: is(room, elements.Room)
-	-- If the item it stood at is gone, the one that took its place stands where that was.
+	-- If the item at the scroll position no longer exists, the one that replaced it goes to the same position.
 	local index = at.index
-	-- As long as that isn't known, it's where it was.
+	-- Until its new index is known, use the old one.
 	if at.key then index = source.index_of(at.key) or index end
 	local first, offset = el.fill.fill(items, room, max(1, min(index, count)), at.offset)
 	local shown, i = no_nodes(), first
@@ -828,8 +847,8 @@ local function fill_items(node, seen, el)
 	if #shown == 0 then seen.last = first - 1 end
 	node.nodes, seen.first, seen.count = shown, first, count
 	if el.holds then
-		-- Once somebody has scrolled past such room, it is gone. What only gets higher for a while, as a line whose title is typed in,
-		-- doesn't take it, or the lines would move when that is over.
+		-- Once the user has scrolled past this extra space, it's removed. If content only grows temporarily, such as a line whose title is being
+		-- edited, the space stays, otherwise the lines would move at the end of that.
 		local bottom, over = 0, first == 1 and offset - (el.fill.lead or 0) or -huge
 		for _, child in ipairs(shown) do bottom = max(bottom, child.y + child.h) end
 		local under = over < 0 and seen.last == count and max(0, node.h - bottom - (el.fill.tail or 0)) or 0
@@ -838,9 +857,9 @@ local function fill_items(node, seen, el)
 	seen.has_gone = false
 	local focused, is = focused_item(node), el.is
 	local on_it = not in_a_menu(node) and focused or nil
-	-- What it holds on to: the active item, while that is seen, or the one that has the focus, or else the first whose start
-	-- is seen. One that begins above may still grow, which mustn't move what is below it. A part of a pixel, which a page
-	-- can't scroll by, doesn't count.
+	-- The item that keeps its position when others change: the active one if it's visible, or the focused one, or else the first whose start
+	-- is visible. One that begins above may still grow, which must not move what is below it. Fractions of a pixel, which a page
+	-- can't scroll by, are ignored.
 	local hold, is_active = 1, false
 	for n, child in ipairs(shown) do
 		if child.y > -1 then
@@ -850,13 +869,13 @@ local function fill_items(node, seen, el)
 	end
 	local line = shown[hold]
 	for n, child in ipairs(shown) do
-		-- Of several side by side, the one it already held on to, so that one that shows fewer of them stands there again.
+		-- If several are side by side, prefer the previous one, so that switching to fewer columns and back restores the position.
 		local is_whole = child.y > -1 and child.y + child.h < node.h + 1
 		if is_whole and is and is.active == child.key then hold, is_active = n, true
 		elseif not is_active and (is_whole and on_it == child.key or line and child.key == at.key and child.y == line.y) then hold = n end
 	end
 	local held = shown[hold]
-	-- Without a key it holds on to the index.
+	-- Without a key, the index is used.
 	seen.at = { key = held and held.key:sub(1, 1) ~= ABSENT and held.key or nil, index = first + hold - 1, offset = held and held.y or offset, x = room.x }
 	spot:set(seen.at)
 	if focused then
@@ -886,7 +905,7 @@ local function fill(node)
 	--: is(node, Node)
 	local el, seen, reader, hub = node.el, node.seen, node.reader, node.hub
 	if el.kind ~= "view" or not seen or not reader then return end
-	-- What is made below is new to it anyway.
+	-- Nodes that are created below don't need to be marked again.
 	seen.due, seen.filling, hub.stale = true, true, true
 	local filled, why = changes.reading(reader, function()
 		fill_items(node, seen, el)
@@ -896,7 +915,7 @@ local function fill(node)
 	seen.due, seen.filling = false, false
 end
 
--- Has the item key start at offset, and tells the others that show the same place. x: nil for where it is.
+-- Scrolls so that the item with this key begins at offset, and notifies others that share the place. x: nil: unchanged.
 local function go_to(node, seen, key, index, offset, x)
 	--: is(node, Node)
 	--: is(seen, Seen)
@@ -907,7 +926,7 @@ local function go_to(node, seen, key, index, offset, x)
 	local at = { key = key, index = index, offset = offset, x = x or seen.at.x }
 	--: is(at, place.At)
 	local spot = seen.place
-	-- It is filled right here, so what it is told itself need not fill it again.
+	-- It's filled right here, so its own notification can be skipped.
 	seen.at, seen.due, seen.has_gone = at, true, true
 	spot:set(at)
 	spot.changes:wrote("")
@@ -915,7 +934,7 @@ local function go_to(node, seen, key, index, offset, x)
 	fill(node)
 end
 
--- Scrolls as little as it takes to show the item called key.
+-- Scrolls as little as necessary to show the item with this key.
 local function reveal(node, key)
 	--: is(node, Node)
 	--: is(key, String)
@@ -928,20 +947,20 @@ local function reveal(node, key)
 	local first = seen.was_first or seen.first
 	seen.was_first = nil
 	if index <= first or child and child.y > -huge and child.y < 0 then
-		-- With the room above it, if it is the first.
+		-- If it's the first item, include the space above it.
 		return go_to(node, seen, key, index, index == 1 and huge or 0)
 	end
-	-- Its height is only known once it is made: that of another is right most of the time, and put right if it isn't.
+	-- Its height is only known once it exists. Assume that of another item, and correct it afterwards if necessary.
 	local other = node.nodes[#node.nodes]
 	go_to(node, seen, key, index, node.h - (other and other.h or 1))
 	local found = seen.items[key]
 	if found and found.y + found.h ~= node.h then
-		-- One that is higher than the view shows its start.
+		-- If it's higher than the view, show its start.
 		go_to(node, seen, key, index, max(0, node.h - found.h))
 	end
 end
 
--- Begins at this part of the whole (extent). The heights there are only known once it is filled.
+-- Scrolls to this fraction of the whole (extent). The heights there are only known once the view is filled.
 local function begin_at(node, from)
 	--: is(node, Node)
 	--: is(from, Number)
@@ -951,7 +970,7 @@ local function begin_at(node, from)
 	go_to(node, seen, el.source.key_at(index), index, from == 0 and huge or 0)
 	if from == 0 then return end
 	local top = node.nodes[1]
-	-- If it couldn't get there, this is the end.
+	-- If it didn't get that far, this is the end.
 	if not top or top.y ~= 0 then return end
 	local row, high = 0, top.h
 	for _, child in ipairs(node.nodes) do
@@ -978,9 +997,7 @@ function Node:measure(w, h)
 	if el.kind == "text" then
 		local long = long_editor(el)
 		if long then
-			local gutter = gutter_of(el, long)
-			typing_of(self).slide = -gutter
-			long:set_width(max(1, w - CARET - gutter))
+			place_long(self, el, long, w)
 		end
 		local layout = text_layout(self, el)
 		if el.editor then
@@ -1006,7 +1023,7 @@ function Node:measure(w, h)
 		if seen and holds then
 			local by = old_h - new_h
 			if by ~= 0 and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized and w == old_w then
-				-- First what has changed in it, as if it was as high as before.
+				-- First apply the changes in its content with the previous height.
 				fill(self)
 				self.h, seen.is_moved = new_h, true
 				local at = seen.at
@@ -1049,12 +1066,12 @@ end
 local function as_child(node) return node end
 --: is_function(as_child, { Node }, { elements.Child })
 
--- One UI --------------------------------------------------------------------------
+-- UI ------------------------------------------------------------------------------
 
--- What is drawn, and its part of the window in device pixels.
--- What lies beyond round corners around something isn't seen of what is in it. around: the next of that kind around it.
+-- A drawing, and its visible area in device pixels.
+-- Rounded corners that clip the content of an element. around: the next enclosing ones.
 --: Corners = { x = Number, y = Number, w = Number, h = Number, round = Number, around = Optional(Corners) }
--- list: what is left of `of`. x, y: from where that is drawn.
+-- list: `of` after clipping. x, y: where that is drawn.
 --: CutOut = { of = display.DisplayList, x = Number, y = Number, w = Number, h = Number, round = Number, list = display.DisplayList }
 --: Leaf = { x = Number, y = Number, list = display.DisplayList, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 
@@ -1090,7 +1107,7 @@ function UI:take_errors()
 	return errors
 end
 
--- Whether nothing of what is in it is drawn outside of it.
+-- Whether its content is never drawn outside of it.
 local function clips(el)
 	--: is(el, elements.Element)
 	if el.kind == "text" then return el.editor ~= nil or el.whole == true end
@@ -1103,7 +1120,7 @@ function UI:set_active(active)
 	restate(self.hub, self.hub.focus)
 end
 
--- The names of all around path, itself included, up to what is above the others.
+-- The names of all enclosing elements of path, including itself, up to a group above the others.
 local function around(hub, path)
 	--: is(hub, Hub)
 	--: is(path, Optional(String))
@@ -1118,7 +1135,7 @@ local function around(hub, path)
 end
 --: is_function(around, { Hub, Optional(String) }, { states.Names })
 
--- over, held: the innermost under the pointer and the innermost that it holds down, whether anything happens there or not.
+-- over, held: the innermost hovered and pressed elements, whether or not they react to it.
 function UI:point(hovered, pressed, over, held)
 	--: is(hovered, Optional(String))
 	--: is(pressed, Optional(String))
@@ -1138,7 +1155,7 @@ function UI:point(hovered, pressed, over, held)
 	end
 end
 
--- The nearest around path that can have the focus.
+-- The nearest element at or around path that can have the focus.
 local function focusable_above(hub, path)
 	--: is(hub, Hub)
 	--: is(path, String)
@@ -1152,7 +1169,7 @@ local function focusable_above(hub, path)
 	return nil
 end
 
--- Tells ui.state where the keys go.
+-- Tells ui.state which element has the focus.
 local function tell_focus(hub)
 	--: is(hub, Hub)
 	local node = hub.focus and hub.by_path[hub.focus]
@@ -1162,7 +1179,7 @@ local function tell_focus(hub)
 	hub.state:go(name, hub.by_key)
 end
 
--- A list holds on to the item that has the focus, so where the focus was, the list has to look for another.
+-- Views keep the focused item in place, so the view that had the focus has to choose another item.
 local function let_go_of(hub, old)
 	--: is(hub, Hub)
 	--: is(old, String)
@@ -1209,7 +1226,7 @@ local function find_twins(hub)
 	end
 end
 
--- Scrolls the views around node as little as it takes to show what lies in it from y on, h high.
+-- Scrolls the enclosing views as little as necessary to show the part of node that begins at y and is h high.
 local function show(node, y, h)
 	--: is(node, Node)
 	--: is(y, Number)
@@ -1241,7 +1258,7 @@ local function on_stamp(el)
 end
 --: is_function(on_stamp, { elements.Element }, { Optional(Number) })
 
--- The caret after it has moved, and what has got the focus by keyboard.
+-- Scrolls to the caret after it has moved, and to an element that got the focus by keyboard.
 local function show_focus(hub)
 	--: is(hub, Hub)
 	local node = hub.focus and hub.by_path[hub.focus]
@@ -1261,7 +1278,7 @@ local function show_focus(hub)
 	end
 end
 
--- Which part of a node is visible, from top to bottom; nil if none is.
+-- The visible part of a node, from top to bottom; nil if none is.
 local function visible_part(node)
 	--: is(node, Node)
 	local top, bottom, off, one = 0, node.h, 0, node
@@ -1279,11 +1296,11 @@ local function visible_part(node)
 end
 --: is_function(visible_part, { Node }, { Optional(Number), Optional(Number) })
 
--- Long texts are laid out only where they are visible, which can change how high they are and where that part is in them. Whether anything did.
+-- Long texts are only laid out where they are visible, which can change their height and which part is visible. Returns whether that happened.
 local function show_longs(hub)
 	--: is(hub, Hub)
 	local is_other, longs = false, {} --: is(longs, List(Node))
-	-- Scrolling below can add others.
+	-- The loop can add more of them by scrolling.
 	for node in pairs(hub.longs) do longs[#longs + 1] = node end
 	for _, node in ipairs(longs) do
 		local on = hub.by_path[node.path] == node and node.parent and long_editor(node.el)
@@ -1298,7 +1315,7 @@ local function show_longs(hub)
 				local item, view = node, node.parent
 				while view and not view.seen and not above_of(view.el) do item, view = view, view.parent end
 				local seen = view and view.seen
-				-- If the view holds on to another item, that one stays where it is anyway.
+				-- If the view keeps a different item in place, this one's position doesn't need correction.
 				if view and seen and by ~= 0 and (seen.at.key == item.key or seen.count == 1) then
 					go_to(view, seen, seen.at.key, seen.at.index, seen.at.offset - by)
 				end
@@ -1309,7 +1326,7 @@ local function show_longs(hub)
 end
 --: is_function(show_longs, { Hub }, { Boolean })
 
--- Where node is in the UI, also if it wasn't drawn there yet; nil if it isn't seen.
+-- The position of a node in the UI, even if it hasn't been drawn there yet; nil if it isn't visible.
 local function box_of(node)
 	--: is(node, Node)
 	local x, y, one = 0, 0, node
@@ -1340,8 +1357,8 @@ local function place_tops(self)
 	end
 end
 
--- What takes the focus in node, in the order of the description; not what is above the others in it.
--- Where Tab stops in node, and focus, the path of what has it, in any case.
+-- The focusable elements in node, in the order of the description, except for those in groups above the others.
+-- Adds the elements where Tab stops, and in any case the one with the path focus.
 local function stops(node, found, focus)
 	--: is(node, Node)
 	--: is(found, List(String))
@@ -1360,7 +1377,7 @@ local function blocks(top)
 	return above ~= nil and above.away ~= nil or is ~= nil and is.modal == true
 end
 
--- The newest above the others that keeps everything outside of it from being used.
+-- The newest group above the others that blocks everything outside of it.
 function UI:blocking()
 	local tops = self.hub.tops
 	for i = #tops, 1, -1 do
@@ -1371,14 +1388,14 @@ function UI:blocking()
 end
 --: is_function(UI.blocking, { UI }, { Optional(Node) })
 
--- Whether a person can get at it.
+-- Whether the user can currently interact with it.
 function UI:in_reach(node)
 	--: is(node, Node)
 	local top = self:blocking()
 	return not top or lies_inside(node, top)
 end
 
--- The first stop of who begins, or else of all.
+-- The first focusable element in the group with `begins`, or else in the whole UI.
 local function first_stop(root)
 	--: is(root, Node)
 	local function beginner(node)
@@ -1399,10 +1416,10 @@ local function first_stop(root)
 end
 --: is_function(first_stop, { Node }, { Optional(String) })
 
--- Whatever a part does while it is made can make others wait, but not for ever.
+-- The maximum number of update rounds, because parts can invalidate others while they're being made.
 local ROUNDS = 10
 
--- Goes on with what was asked while an event was dealt with (ui.asking). For ui.input, and whoever else hands on presses.
+-- Processes requests that were made while handling an event (ui.asking). For ui.input, and other code that dispatches presses.
 function UI:answer() self.hub.kept:asking():answer() end
 
 function UI:update()
@@ -1411,7 +1428,7 @@ function UI:update()
 		while #hub.waiting > 0 do
 			local waiting = hub.waiting
 			hub.waiting = {}
-			-- From the outside in, as those inside may be gone or made again after that.
+			-- From the outside in, because rebuilding a part can remove or rebuild those inside it.
 			table.sort(waiting, function(a, b)
 				--: is(a, Node)
 				--: is(b, Node)
@@ -1424,7 +1441,7 @@ function UI:update()
 		end
 		root:measure(self.w, self.h)
 		place_tops(self)
-		-- Views whose surroundings stayed as they were
+		-- Views that weren't filled by the layout above.
 		local unfilled = hub.unfilled
 		if #unfilled > 0 then hub.unfilled = {} end
 		for _, node in ipairs(unfilled) do
@@ -1475,7 +1492,7 @@ end
 
 -- Drawing -----------------------------------------------------------------------------
 
--- Whether owner is the active item of the view that has the focus.
+-- Whether owner is the active item of the focused view.
 local function acts(hub, owner)
 	--: is(hub, Hub)
 	--: is(owner, Node)
@@ -1502,7 +1519,7 @@ local function draw_caret(list, el, x, y, h, color)
 end
 --: is_function(draw_caret, { display.DisplayList, elements.Text, Number, Number, Number, Number }, {})
 
--- What stands for a line as a whole: the signs of added and removed ones, and how many are folded.
+-- The layouts of signs for whole lines: for added and removed ones, and the number of folded ones.
 local signs = weak_map()
 --: is(signs, Map(layouts.Wanted, Map(String, layouts.Layout)))
 local function sign_layout(style, text)
@@ -1515,6 +1532,16 @@ local function sign_layout(style, text)
 end
 --: is_function(sign_layout, { layouts.Wanted, String }, { layouts.Layout })
 
+-- dx: how far to the right of where they say they are.
+local function fill_selected(list, el, rects, dx)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(rects, List(layouts.Rect)); is(dx, Number)
+	local edge = el.selection_line
+	-- All of it first, so that nothing is between the lines of one selection.
+	if edge then for _, r in ipairs(rects) do list:fill(r.x + dx - 1, r.y - 1, r.w + 2, r.h + 2, edge) end end
+	for _, r in ipairs(rects) do list:fill(r.x + dx, r.y, r.w, r.h, el.selection or el.color) end
+end
+--: is_function(fill_selected, { display.DisplayList, elements.Text, List(layouts.Rect), Number }, {})
+
 -- In the middle of the gap beside the text.
 local function sign_x(el, sign, left)
 	--: is(el, elements.Text); is(sign, layouts.Layout); is(left, Number)
@@ -1522,32 +1549,55 @@ local function sign_x(el, sign, left)
 end
 --: is_function(sign_x, { elements.Text, layouts.Layout, Number }, { Number })
 
-local function draw_row(list, node, el, row, left, mild)
-	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(row, editor.ShownRow); is(left, Number); is(mild, code_colors.Changed)
+-- top, ascent: of the line that it belongs to.
+local function draw_number(list, el, number, left, top, ascent, color)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(number, Number); is(left, Number); is(top, Number); is(ascent, Number); is(color, Number)
+	local digits = number_layout(el.style, number)
+	local there = digits.lines[1]
+	list:text(digits, left - gap_of(el.style) - digits.width, top + ascent - (there and there.ascent or 0), color, nil, el.halo)
+end
+--: is_function(draw_number, { display.DisplayList, elements.Text, Number, Number, Number, Number, Number }, {})
+
+-- Draws the background of a removed row.
+local function fill_row(list, node, row, left, mild)
+	--: is(list, display.DisplayList); is(node, Node); is(row, editor.ShownRow); is(left, Number); is(mild, code_colors.Changed)
+	if row.is == "fold" then return end
+	local aside = typing_of(node).aside
+	list:fill(0, row.y, aside and aside.finish or node.w, row.h, mild.removed)
+	for _, r in ipairs(row.words) do list:fill(r.x + (aside and aside.left or left), row.y + r.y, r.w, r.h, mild.removed_words) end
+end
+--: is_function(fill_row, { display.DisplayList, Node, editor.ShownRow, Number, code_colors.Changed }, {})
+
+local function draw_row(list, node, el, row, left)
+	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(row, editor.ShownRow); is(left, Number)
 	if row.is == "fold" then
 		local label = layouts.new(row.lines == 1 and "1 unchanged line" or ("%d unchanged lines"):format(row.lines), { fonts = el.style.fonts, size = el.style.size })
 		local color = el.numbers or el.color
-		local y = row.y + row.h / 2
+		local y, aside = row.y + row.h / 2, typing_of(node).aside
+		if aside then left = aside.left end
 		list:fill(0, y, max(0, left - 4), 1, color)
 		list:fill(left + label.width + 4, y, max(0, node.w - left - label.width - 4), 1, color)
 		list:text(label, left, row.y + (row.h - label.height) / 2, color, nil, el.halo)
 		return
 	end
-	list:fill(0, row.y, node.w, row.h, mild.removed)
-	for _, r in ipairs(row.words) do list:fill(r.x + left, row.y + r.y, r.w, r.h, mild.removed_words) end
+	local aside, quiet = typing_of(node).aside, el.numbers
+	if aside then left = aside.left end
 	local minus, seen, wanted = sign_layout(el.style, "−"), row.sub.seen, el.colors
 	local colors = wanted and el.editor and el.editor:row_colors(row, wanted) or {}
 	for i = row.first, row.last do
 		local line = seen.lines[i]
+		if line and aside and quiet and line.rstart == 0 and not line.par.is_continued then
+			draw_number(list, el, row.number + row.sub:line_number(line.start) - 1, left, row.y + line.top, line.ascent, quiet)
+		end
 		if line then
 			list:text_line(seen, line, line.x + left, row.y + line.top, el.color, nil, colors[i], el.halo)
 			list:text(minus, sign_x(el, minus, left), row.y + line.top, el.color, nil, el.halo)
 		end
 	end
 end
---: is_function(draw_row, { display.DisplayList, Node, elements.Text, editor.ShownRow, Number, code_colors.Changed }, {})
+--: is_function(draw_row, { display.DisplayList, Node, elements.Text, editor.ShownRow, Number }, {})
 
--- Only the lines from node.top to node.bottom, as a text can be as long as it likes.
+-- Only draws the lines from node.top to node.bottom, because texts can have any length.
 local function draw_lines(list, node, el, on)
 	--: is(list, display.DisplayList)
 	--: is(node, Node)
@@ -1556,20 +1606,28 @@ local function draw_lines(list, node, el, on)
 	local layout, typing = on.layout, typing_of(node)
 	local shown = on:visible(max(0, typing.top), max(0, typing.bottom))
 	local left = -typing.slide
-	local changes = shown.changes
+	local changes, aside = shown.changes, typing.aside
+	local other = aside and aside.other or 0
 	if changes then
 		local mild = code_colors.changed(el.color)
-		for _, r in ipairs(changes.added) do list:fill(0, r.y, node.w, r.h, mild.added) end
+		for _, r in ipairs(changes.added) do list:fill(other, r.y, node.w - other, r.h, mild.added) end
 		for _, r in ipairs(changes.words) do list:fill(r.x + left, r.y, r.w, r.h, mild.added_words) end
-		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left, mild) end
+		for _, row in ipairs(changes.rows) do fill_row(list, node, row, left, mild) end
+		fill_selected(list, el, changes.base_selection, aside and aside.left or 0)
+		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left) end
 	end
-	for _, r in ipairs(shown.pair) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
-	for _, r in ipairs(shown.selection) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
+	fill_selected(list, el, shown.pair, left)
+	fill_selected(list, el, shown.selection, left)
 	local wanted = el.colors
 	local colors = wanted and on:colors(shown.first, shown.last, wanted) or nil
 	for i = shown.first, shown.last do
 		local line = layout.lines[i]
 		if line then list:text_line(layout, line, line.x + left, line.top, el.color, nil, colors and colors[i], el.halo) end
+		local same = changes and changes.same and changes.same[i]
+		if line and aside and same then
+			list:text_line(layout, line, line.x + aside.left, line.top, el.color, nil, wanted and on:same_colors(i, same.by, wanted) or nil, el.halo)
+			if el.numbers and line.rstart == 0 and not line.par.is_continued then draw_number(list, el, same.number, aside.left, line.top, line.ascent, el.numbers) end
+		end
 	end
 	for _, r in ipairs(shown.underline) do list:fill(r.x + left, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x + left, r.y + r.h - 3, r.w, 2, el.color) end
@@ -1589,9 +1647,7 @@ local function draw_lines(list, node, el, on)
 		local line, before = layout.lines[i], layout.lines[i - 1]
 		if line and not line.par.is_continued and (not before or before.par ~= line.par) and line.rstart == 0 then
 			local is_own = number == own and node.hub.focus == node.path
-			local digits = number_layout(el.style, number)
-			local there = digits.lines[1]
-			list:text(digits, left - gap_of(el.style) - digits.width, line.top + line.ascent - (there and there.ascent or 0), is_own and el.color or quiet, nil, el.halo)
+			draw_number(list, el, number, left, line.top, line.ascent, is_own and el.color or quiet)
 		end
 		local below = layout.lines[i + 1]
 		if below and not below.par.is_continued and line and below.par ~= line.par then number = below.par.skipped > 0 and parts:line_number(below.start) or number + 1 end
@@ -1612,7 +1668,7 @@ local function draw_text(list, node, el)
 	local room, typing = max(0, node.w - CARET), typing_of(node)
 	local slide = typing.slide
 	if layout.width <= room then
-		-- It all fits, and begins where the person begins to read.
+		-- All of it fits, so it's aligned to the side where reading starts.
 		slide = node.hub.person.rtl and layout.width - room or 0
 	else
 		slide = max(0, min(slide, layout.width - room))
@@ -1620,7 +1676,7 @@ local function draw_text(list, node, el)
 	end
 	typing.slide = slide
 	local shown = on:visible(0, huge)
-	for _, r in ipairs(shown.selection) do list:fill(r.x - slide, r.y, r.w, r.h, el.selection or el.color) end
+	fill_selected(list, el, shown.selection, -slide)
 	list:text(layout, -slide, 0, el.color, nil, el.halo)
 	for _, r in ipairs(shown.underline) do list:fill(r.x - slide, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x - slide, r.y + r.h - 3, r.w, 2, el.color) end
@@ -1629,7 +1685,7 @@ local function draw_text(list, node, el)
 	end
 end
 
--- list: what it draws, which can go beyond its box, as shadows do.
+-- list: its content, which can extend beyond its box, for example with shadows.
 local function drawn_at(hub, node, x, y, fresh, list)
 	--: is(hub, Hub)
 	--: is(node, Node)
@@ -1654,7 +1710,7 @@ local function drawn_at(hub, node, x, y, fresh, list)
 	spoil(hub, at)
 end
 
--- An item that is made but not seen any more.
+-- For an item that exists but isn't visible any more.
 local function hide(hub, node)
 	--: is(hub, Hub)
 	--: is(node, Node)
@@ -1666,11 +1722,11 @@ local function hide(hub, node)
 end
 --: is_function(hide, { Hub, Node }, {})
 
--- What is drawn over the others beside it, once those are.
+-- Something that is drawn after its siblings.
 --: Later = { node = Node, owner = Optional(Node), corners = Optional(Corners), x = Number, y = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number }
--- Where leaves come to. later: those with `as`, and those that are last. whole: it is all one picture, so that its parts
--- don't say themselves what has to be drawn again.
--- corners: beyond which nothing that comes now is seen.
+-- Collects the drawings (leaves). later: groups with `as`, and those with `last`. whole: they are all combined into one picture, so
+-- they don't mark areas to draw again themselves.
+-- corners: the rounded corners that currently clip.
 --: Canvas = { leaves = List(Leaf), later = List(Later), last = List(Later), whole = Boolean, corners = Optional(Corners) }
 
 local function canvas(leaves, whole)
@@ -1683,7 +1739,7 @@ local function canvas(leaves, whole)
 end
 --: is_function(canvas, { List(Leaf), Boolean }, { Canvas })
 
--- What node draws at x, y, without what lies beyond round corners around it. Most of what is drawn is nowhere near one.
+-- The content of node at x, y, clipped by the rounded corners around it. Most drawings aren't near any.
 local function without_corners(node, list, corners, x, y)
 	--: is(node, Node)
 	--: is(list, display.DisplayList)
@@ -1718,9 +1774,9 @@ local function without_corners(node, list, corners, x, y)
 end
 --: is_function(without_corners, { Node, display.DisplayList, Optional(Corners), Number, Number }, { display.DisplayList })
 
--- on.leaves: what is drawn, in order. x, y: the origin of the parent on the screen, or in the picture that it is part of; x0 to
--- y1: what is seen of it, in device pixels. owner: the nearest around node, itself included, that has an `is`. now: it was
--- kept for later, and is drawn now.
+-- Adds the drawings of node to on.leaves, in order. x, y: the origin of the parent on the screen, or in the picture that it's part of; x0 to
+-- y1: the visible area, in device pixels. owner: the nearest element with an `is`, including node itself. now: it was
+-- deferred, and is drawn now.
 local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	--: is(hub, Hub)
 	--: is(on, Canvas)
@@ -1747,7 +1803,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	if clips(el) then
 		local border = el.kind == "group" and el.clip and el.clip.border or 0
 		local left, w, around = x + border, node.w - 2 * border, node.seen and node.parent
-		-- What lies beside a view, such as the shadows of its items, is seen as far as what is around it goes.
+		-- What extends beyond the sides of a view, such as the shadows of its items, is visible up to the edge of its parent.
 		if around then
 			local off = node.x
 			while around.el.kind == "part" and around.parent do around, off = around.parent, off + around.x end
@@ -1760,7 +1816,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		if long_editor(el) then
 			local top, bottom, typing = max(0, y0 / scale - y), min(node.h, y1 / scale - y), typing_of(node)
 			if not node.list or top < typing.top or bottom > typing.bottom then
-				-- As much again on both sides, so that not each step of scrolling draws it anew.
+				-- Draws one more visible height above and below, so that it isn't needed for each scroll step.
 				node.list, typing.top, typing.bottom = nil, top - (bottom - top), 2 * bottom - top
 			end
 		end
@@ -1789,7 +1845,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		local leaves = on.leaves
 		leaves[#leaves + 1] = { x = x, y = y, list = without_corners(node, list, on.corners, x, y), x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 	else
-		-- Where a view begins to show something that was there all along, nothing else says so.
+		-- The view itself can newly become visible, which its unchanged content wouldn't report.
 		if node.seen and not on.whole then drawn_at(hub, node, x, y, false) end
 		local clip, corners = el.kind == "group" and el.clip, on.corners
 		local inside = corners
@@ -1801,7 +1857,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		for _, child in ipairs(node.nodes) do
 			if child.el.kind == "drawing" then on.corners = corners else on.corners = inside end
 			if above_of(child.el) then
-				-- It is drawn at the end.
+				-- Groups above the others are drawn at the end.
 			elseif clip and child.el.kind == "drawing" then walk(hub, on, child, owner, x, y, a, b, c, d, false)
 			else walk(hub, on, child, owner, x, y, x0, y0, x1, y1, false) end
 		end
@@ -1810,7 +1866,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 end
 --: is_function(walk, { Hub, Canvas, Node, Optional(Node), Number, Number, Number, Number, Number, Number, Boolean }, {})
 
--- The map that turns and scales what as says around the middle of a box of that size, if it does.
+-- The transformation for the rotation and scale in `as`, around the center of a box of that size; nil if there is none.
 local function map_of(as, w, h)
 	--: is(as, elements.As)
 	--: is(w, Number)
@@ -1848,12 +1904,12 @@ local function same_leaves(a, b)
 	return true
 end
 
--- How far a picture can go in each direction, device pixels.
+-- The maximum extent of a picture in each direction, device pixels.
 local FAR = 1e6
 
 local finish
 
--- node as one picture, with all that is in it at places of its own: what is around it can move without drawing it anew.
+-- Draws node as one picture, with positions relative to it, so that it doesn't have to be drawn again when its surroundings move.
 local function walk_whole(hub, on, l, as)
 	--: is(hub, Hub)
 	--: is(on, Canvas)
@@ -1895,7 +1951,7 @@ local function walk_whole(hub, on, l, as)
 	out[#out + 1] = { x = x, y = y, list = without_corners(node, list, l.corners, x, y), x0 = l.x0, y0 = l.y0, x1 = l.x1, y1 = l.y1 }
 end
 
--- Draws what was kept for later.
+-- Draws the deferred nodes.
 function finish(hub, on)
 	--: is(hub, Hub)
 	--: is(on, Canvas)
@@ -1912,7 +1968,7 @@ function finish(hub, on)
 end
 --: is_function(finish, { Hub, Canvas }, {})
 
--- What it shows now, as one list, and where that is other than what the last one showed, in device pixels; nil if nothing is.
+-- The current content as one list, and the areas that differ from the previous one, in device pixels; nil if nothing has changed.
 function UI:frame()
 	self:update()
 	place_tops(self)
@@ -1984,7 +2040,7 @@ local function is_differs(a, b)
 		or a.expanded ~= b.expanded or a.popup ~= b.popup or a.modal ~= b.modal
 end
 
--- What is different if el, made just now, took the place of what node stands for; nil: nothing.
+-- What is different between el, which was just created, and the current state of node; nil: nothing.
 local function differs(node, el)
 	--: is(node, Node)
 	--: is(el, elements.Element)
@@ -2051,9 +2107,9 @@ function UI:missed()
 	return found
 end
 
--- Places in pictures ------------------------------------------------------------------------
+-- Coordinates in pictures ------------------------------------------------------------------
 
--- The nearest that is drawn as one picture and has node in it; sx and sy of node are places in that.
+-- The nearest enclosing group that is drawn as one picture; the node's sx and sy are relative to it.
 local function picture_of(node)
 	--: is(node, Node)
 	if node.hub.wholes == 0 or above_of(node.el) then return nil end
@@ -2067,7 +2123,7 @@ local function picture_of(node)
 end
 --: is_function(picture_of, { Node }, { Optional(Node) })
 
--- A place in what whole is in as a place in whole, as if it weren't turned.
+-- Converts coordinates from those around whole to those inside of it, undoing its transformation.
 local function inward(whole, x, y)
 	--: is(whole, Node)
 	--: is(x, Number)
@@ -2084,7 +2140,7 @@ local function inward(whole, x, y)
 end
 --: is_function(inward, { Node, Number, Number }, { Number, Number })
 
--- A place in the UI where node.sx and node.sy are counted from.
+-- Converts a point of the UI to the coordinates of node.sx and node.sy.
 function M.place_in(node, x, y)
 	--: is(node, Node)
 	--: is(x, Number)
@@ -2096,7 +2152,7 @@ function M.place_in(node, x, y)
 end
 --: is_function(M.place_in, { Node, Number, Number }, { Number, Number })
 
--- The box in the UI around a box where node.sx and node.sy are counted from.
+-- The bounding box in the UI of a box in the coordinates of node.sx and node.sy.
 function M.box_around(node, x, y, w, h)
 	--: is(node, Node)
 	--: is(x, Number)
@@ -2120,13 +2176,13 @@ function M.box_around(node, x, y, w, h)
 end
 --: is_function(M.box_around, { Node, Number, Number, Number, Number }, { Number, Number, Number, Number })
 
--- Where it is seen: the box around it.
+-- The bounding box of its visible form.
 function M.box_of(node)
 	--: is(node, Node)
 	local as = as_of(node.el)
 	local x, y, w, h = node.sx, node.sy, node.w, node.h
 	if as and (as.turned or as.scaled) then
-		-- As if there were one more in it.
+		-- Uses a child, because its coordinates include the node's own transformation.
 		local child = node.nodes[1]
 		if child then return M.box_around(child, 0, 0, w, h) end
 	end
@@ -2134,7 +2190,7 @@ function M.box_of(node)
 end
 --: is_function(M.box_of, { Node }, { Number, Number, Number, Number })
 
--- Whether a place in whole, from inward, is in what is left of it.
+-- Whether a point in whole, from inward, is inside its cut shape.
 local function in_cut(whole, x, y)
 	--: is(whole, Node)
 	--: is(x, Number)
@@ -2177,7 +2233,7 @@ local function add_wholes(node, found, last)
 end
 --: is_function(add_wholes, { Node, List(Node), List(Node) }, {})
 
--- Those in node that are drawn as one picture, but not in one that is itself in such, in the order in which they are drawn.
+-- The nodes in node that are drawn as one picture, without nested ones, in drawing order.
 local function wholes_in(node)
 	--: is(node, Node)
 	local found, last = {}, {}
@@ -2198,7 +2254,7 @@ M.above_of = above_of
 M.speaker = speaker
 M.is_one = is_one
 M.is_felt = is_felt
--- How far the text of a field is moved to the left to show its caret; less than 0 if line numbers are beside it.
+-- How far the text of a field is scrolled to the left to show its caret; less than 0 if there are line numbers beside it.
 function M.slide_of(node)
 	--: is(node, Node)
 	return node.typing and node.typing.slide or 0

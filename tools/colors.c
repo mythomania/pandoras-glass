@@ -1,22 +1,29 @@
 // See data/c/colors/colors.h. tools/native.sh makes libcolors.so of this, tree-sitter and what of zlib unpacks.
+#ifndef _WIN32
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <linux/filter.h>
 #include <linux/landlock.h>
 #include <linux/seccomp.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#else
+#include <windows.h>
+#undef IN
+#endif
 #include <regex.h>
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
-#include <sys/prctl.h>
-#include <sys/syscall.h>
-#include <unistd.h>
 
 #include "tree_sitter/api.h"
+#ifndef _WIN32
 #include "zlib.h"
+#endif
 
 #pragma GCC visibility push(default)
 #include "colors.h"
@@ -210,7 +217,28 @@ colors *colors_new(void) {
 	return all;
 }
 
-// The wall ---------------------------------------------------------------------------------------
+// The wall, and libraries ------------------------------------------------------------------------
+
+#ifdef _WIN32
+// All of this process is shut in before a library of ours is loaded (tools/win/locked.c), but a grammar that nobody has looked at could still take over what comes after: so none is loaded here.
+int colors_shut(const char *files) {
+	(void)files;
+	return -1;
+}
+
+// Windows loads none from memory, so none is packed. path: as lua/windows/files.lua has it, "/C:/..."; the process's manifest says that such names are UTF-8.
+static void *load(const char *path) {
+	return LoadLibraryExA(path[0] == '/' && path[1] && path[2] == ':' ? path + 1 : path, NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+}
+static void *found_in(void *library, const char *symbol) { return (void *)GetProcAddress(library, symbol); }
+
+static void *memmem(const void *all, size_t length, const void *wanted, size_t count) {
+	const char *from = all;
+	for (size_t at = 0; count <= length && at <= length - count; at++)
+		if (!memcmp(from + at, wanted, count)) return (void *)(from + at);
+	return NULL;
+}
+#else
 
 // What loading a library takes, and all that lua/locked/lock.lua and what it leaves need afterwards.
 static const int ALLOWED[] = {
@@ -314,11 +342,13 @@ static void *load(const char *path) {
 	// It stays open: the next one would have the same number, and with it the same name, by which dlopen knows what it has already.
 	return dlopen(name, RTLD_NOW | RTLD_LOCAL);
 }
+static void *found_in(void *library, const char *symbol) { return dlsym(library, symbol); }
+#endif
 
 int colors_language(colors *all, const char *path, const char *symbol, const char *names) {
 	if (all->language_count == MOST_LANGUAGES) return -1;
 	void *library = load(path);
-	const TSLanguage *(*make)(void) = library ? (const TSLanguage *(*)(void))dlsym(library, symbol) : NULL;
+	const TSLanguage *(*make)(void) = library ? (const TSLanguage *(*)(void))found_in(library, symbol) : NULL;
 	const TSLanguage *grammar = make ? make() : NULL;
 	if (!grammar || !ts_parser_set_language(all->parser, grammar)) return -1;
 	struct language *language = calloc(1, sizeof *language);

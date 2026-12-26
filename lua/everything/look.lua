@@ -1,29 +1,33 @@
--- How everything looks, as the person has it: what ships (shipped.look), and over it their file, which is read again whenever it changes. What is changed here holds at once, and is written after a pause (SAVE_MS), or once
--- the window with the settings is closed, or saves. It's an edit of the text of the file, so that what it doesn't mean stays.
+-- The appearance settings: the defaults (shipped.look), overridden by the user's file, which is read again whenever it changes. Changes made in the program apply immediately. They're written after a pause (SAVE_MS), or when
+-- the window with the settings is saved or closed. Only the affected parts of the file's text are edited. The format is described in everything.look_layers.
 --
---   look.new({ first, ids, read, write, problem, told, now_ms, wake }) -> Looks. first: a Layers that says everything. ids: those of the Ways. read() -> the bytes of the file, or nil. write(bytes) -> whether, and why not.
---     problem() -> why it can't be written, or nil. told(why): the file can't be read, and what held before still does, or there is something in it that doesn't count, while all the rest does
---     A Step was done already: back() and forth() take it back and do it again. kept(text): what says it, and that text with it; again_from(kept): that Step in a later run of the program; nil: it was none
---     Looks: seen(type, key) -> everything.seen's Seen of a thing of that type at that place, or with nil of what belongs to no thing; whoever asks while drawing is told when it's another one
---       again(): the file has perhaps changed. blurs(whether), by_desktop(is_dark): what the desktop does and has
---       is_dark() -> whether the colors are the dark ones; by(which): "dark", "light", or nil: as the desktop; said(): which of them that is
---       change(key, f) -> a Step, or nil and why: f changes the Partial of that thing. clearer(type, key, by): how much of what is behind is seen through what a thing of that type shows, for
---       everything that has no opacity of its own. for_type(type, key), for_all(key): what was changed for that thing holds for its type, or for
---       everything; usual(key): it's as others are; has_own(key). moved(f): f(place) -> where that is now, or nil
---       view(format): how the person wants files of that format (data.languages) to open: "tree", "text", or nil: they didn't say
---       applied: for the window that shows the file (everything.way). flush(): writes what isn't written yet; whether nothing is left. out(), restore(kept), changed(f): what isn't written is kept with the program's state;
---       f() is called when it's another
---   In the file (JSON): { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }, all of it optional. What comes
---     later here holds over what comes before. Partial: "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }; "opacity": a number from 0 to 1 for all of them, or { "window", "finder", "menu", "small", "line" }: small: what lies on a sheet in a
---     folder; as the window, if it isn't said later than that. line: edges; "blur": whether what is behind is blurred where the desktop can: without a word, unless nothing is behind the letters; "contrast": { "plain", "blurred" }: below which an edge is around letters by itself;
---     "letters", "round", "space": how many times as large; "outline": that of the edge around letters, 0: none; "behind": "nothing", "color" or "checkerboard"
-local changes = require("things.changes")
+--   look.new({ first, ids, read, write, problem, told, now_ms, wake }) -> Looks
+--     first: a Layers with a value for everything. ids: the ids of the Ways. read() -> the file's bytes, or nil. write(bytes) -> whether it worked, and why not
+--     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous look stays, or it contains invalid values, which are ignored
+--   Looks:
+--     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
+--     again(): the file may have changed. blurs(whether), by_desktop(is_dark): the desktop's capabilities and theme. redress(): something else that the looks depend on has changed, such as the setting `still`
+--     is_dark() -> whether the dark colors are used. by(which): "dark", "light", or nil for the desktop's theme. said(): the current setting
+--     change(key, f) -> a Step, or nil and why. f changes the Partial of that thing
+--     clearer(type, key, by): changes the transparency of windows for that type of thing, for everything without its own opacity
+--     for_type(type, key), for_all(key): applies the settings of this thing to its type, or to everything
+--     usual(key): removes the thing's own settings. has_own(key). moved(f): f(address) -> its new address, or nil
+--     view(format): how files of that format (data.languages) should open: "tree", "text", or nil: not set
+--     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. allow_site(host). Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
+--     applied: for the window that shows the file (everything.way)
+--     flush(): writes pending changes. -> whether everything is written
+--     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
+--   Step: a change that was made. back(), forth(): undo and redo. kept(text): serializes it, with a label. again_from(kept): restores it after a restart; nil: it isn't one
 local descriptions = require("data.description")
 local languages = require("data.languages")
+local layered = require("everything.look_layers")
 local look_described = require("everything.look_described")
 local parts = require("data.parts")
+local selections = require("window.selections")
 local settings = require("data.setting")
+local schema_settings = require("data.schema_settings")
 local json = require("web.json")
+local looks = require("ui.looks")
 local seens = require("everything.seen")
 local values = require("web.values")
 local way = require("everything.way")
@@ -31,25 +35,15 @@ local way = require("everything.way")
 local M = {}
 
 --: local Json = json.Json
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean) }
---: Layers = { views = Map(String, String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
+--: local Partial = layered.Partial
+--: local Layers = layered.Layers
 --: Options = { first = Layers, ids = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
--- back, forth: why it couldn't be written, or nil.
+-- back, forth: return why it couldn't be written, or nil.
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
 
--- So long after the last change (ms), since one is seldom the last.
+-- The pause after the last change (ms), because changes often come in groups.
 local SAVE_MS = 3000
-local COLORS = { paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
-local PLACES = { window = true, finder = true, menu = true, small = true, line = true } --: is(PLACES, Set(String))
--- Those that one number says.
-local ALL = { "window", "finder", "menu" } --: is(ALL, List(String))
-local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
--- How small and how large each can be.
-local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
-local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
-
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil } end
---: is_function(none, {}, { Partial })
+local ALL, SIZES, none, empty, lay, read_partial, read_layers = layered.TOGETHER, layered.SIZES, layered.none, layered.empty, layered.lay, layered.read_partial, layered.read
 M.none = none
 
 local function object(fields)
@@ -60,97 +54,10 @@ end
 
 -- Reading and writing -------------------------------------------------------------------------------------
 
-local function fields_of(value, where, faults)
-	--: is(value, Json); is(where, String); is(faults, List(String))
-	if type(value) == "table" and value.is == "object" then return value.fields end
-	faults[#faults + 1] = where .. " must be an object in braces"
-	return {}
-end
---: is_function(fields_of, { Json, String, List(String) }, { Map(String, Json) })
-
--- What can't be used is said in faults, and the rest counts.
-local function read_partial(value, where, faults)
-	--: is(value, Optional(Json)); is(where, String); is(faults, List(String))
-	local out = none()
-	if value == nil then return out end
-	local fields = fields_of(value, where, faults)
-	local function wrong(what)
-		--: is(what, String)
-		faults[#faults + 1] = what
-	end
-	local function number(one, name, least, most)
-		--: is(one, Optional(Json)); is(name, String); is(least, Number); is(most, Number)
-		if type(one) == "number" and one >= least and one <= most then return one end
-		wrong(("%s: %s must be a number from %g to %g"):format(where, name, least, most))
-		return nil
-	end
-	--: is_function(number, { Optional(Json), String, Number, Number }, { Optional(Number) })
-	local function each(name, known, into, least, most)
-		--: is(name, String); is(known, Set(String)); is(into, Map(String, Number)); is(least, Number); is(most, Number)
-		local given = fields[name]
-		if given == nil then return end
-		for key, one in pairs(fields_of(given, where .. ": " .. name, faults)) do
-			if known[key] then into[key] = number(one, name .. " of " .. key, least, most) else wrong(("%s: unknown name in %s: “%s”"):format(where, name, key)) end
-		end
-	end
-	local colors = fields.colors
-	if colors ~= nil then
-		for key, one in pairs(fields_of(colors, where .. ": colors", faults)) do
-			local digits = type(one) == "string" and one:match("^#(%x%x%x%x%x%x)$")
-			if not COLORS[key] then wrong(("%s: unknown color “%s”"):format(where, key))
-			elseif digits then out.colors[key] = 0xff000000 + (tonumber(digits, 16) or 0)
-			else wrong(("%s: the color %s must be written like #1d2127"):format(where, key)) end
-		end
-	end
-	local clear = fields.opacity
-	if type(clear) == "number" then
-		local one = number(clear, "opacity", 0, 1)
-		for _, name in ipairs(ALL) do out.opacity[name] = one end
-	else each("opacity", PLACES, out.opacity, 0, 1) end
-	each("contrast", SURE, out.contrast, 1, 21)
-	local blur = fields.blur
-	if blur ~= nil then
-		if type(blur) == "boolean" then out.blur = blur else wrong(where .. ": blur must be true or false") end
-	end
-	local behind = fields.behind
-	if type(behind) == "string" and BEHIND[behind] then out.behind = behind elseif behind ~= nil then wrong(where .. ": behind must be \"nothing\", \"color\" or \"checkerboard\"") end
-	for name, one in pairs(fields) do
-		local size = SIZES[name]
-		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
-	end
-	return out
-end
---: is_function(read_partial, { Optional(Json), String, List(String) }, { Partial })
-
--- An error, if it can't be read at all.
-local function read_layers(text, faults)
-	--: is(text, String); is(faults, List(String))
-	if not json.is_utf8(text) then error("it isn't valid UTF-8", 0) end
-	local value, why = json.read(text)
-	if value == nil then error(why or "it isn't valid JSON", 0) end
-	local fields = fields_of(value, "look.json", faults)
-	local out = { views = {}, as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
-	local as, types, things, views = fields.as, fields.types, fields.things, fields.views
-	if views ~= nil then for name, one in pairs(fields_of(views, "views", faults)) do
-		local usual = (name == "csv" or name == "tsv") and "table" or "tree"
-		if type(one) == "string" and (one == usual or one == "text") then out.views[name] = one else faults[#faults + 1] = ("views: %s must be \"%s\" or \"text\""):format(name, usual) end
-	end end
-	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then faults[#faults + 1] = "as must be \"dark\" or \"light\"" end
-	if types ~= nil then for name, one in pairs(fields_of(types, "types", faults)) do out.types[name] = read_partial(one, name, faults) end end
-	if things ~= nil then for name, one in pairs(fields_of(things, "things", faults)) do out.things[name] = read_partial(one, name, faults) end end
-	for name in pairs(fields) do
-		if name ~= "views" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
-	end
-	table.sort(faults)
-	return out
-end
---: is_function(read_layers, { String, List(String) }, { Layers })
-
 local function partial_json(one)
 	--: is(one, Partial)
 	local fields, colors = {}, {} --: is(fields, Map(String, Json)); is(colors, Map(String, Json))
-	for name, color in pairs(one.colors) do colors[name] = ("#%06x"):format(color % 2 ^ 24) end
+	for name, color in pairs(one.colors) do colors[name] = looks.hex(color % 2 ^ 24 + 0xff000000) end
 	if next(colors) then fields.colors = object(colors) end
 	local function put(name, all)
 		--: is(name, String); is(all, Map(String, Number))
@@ -169,9 +76,20 @@ end
 
 local function layers_json(layers)
 	--: is(layers, Layers)
-	local fields, views = { as = layers.as }, {} --: is(fields, Map(String, Json)); is(views, Map(String, Json))
+	local fields, as = {}, layers.as --: is(fields, Map(String, Json))
+	if as then fields.as = as end
+	local views = {} --: is(views, Map(String, Json))
 	for name, one in pairs(layers.views) do views[name] = one end
 	if next(views) then fields.views = object(views) end
+	local own, formats, files, sites, all = layers.schemas, {}, {}, {}, {} --: is(formats, Map(String, Json)); is(files, Map(String, Json)); is(sites, Map(String, Json)); is(all, Map(String, Json))
+	for name in pairs(own.off) do formats[name] = false end
+	for _, one in ipairs(own.files) do files[one.pattern] = one.address end
+	for name in pairs(own.sites) do sites[name] = true end
+	if not own.is_on then all.on = false end
+	if next(formats) then all.formats = object(formats) end
+	if next(files) then all.files = object(files) end
+	if next(sites) then all.sites = object(sites) end
+	if next(all) then fields.schemas = object(all) end
 	local function put(name, one)
 		--: is(name, String); is(one, Partial)
 		local own = partial_json(one)
@@ -195,7 +113,7 @@ local function layers_json(layers)
 end
 --: is_function(layers_json, { Layers }, { Map(String, Json) })
 
--- For people to read and change: a line for each field, but what has only numbers and words in it is one line.
+-- Formatted for people: one line per field, but objects that only contain numbers and strings stay on one line.
 local function lines(value, indent)
 	--: is(value, Json); is(indent, String)
 	if type(value) ~= "table" or value.is ~= "object" then return json.write(value) end
@@ -225,7 +143,7 @@ local function in_a_line(value)
 end
 --: is_function(in_a_line, { Json }, { String })
 
--- What to do so that one says what the other does. A record that isn't there any more is emptied, so that what isn't known in it stays.
+-- The edits that turn one into the other. Removed objects are emptied instead, so that unknown fields in them are preserved.
 --: Change = { names = List(String), value = Optional(Json) }
 local function changes_between(before, after, names, out)
 	--: is(before, Map(String, Json)); is(after, Map(String, Json)); is(names, List(String)); is(out, List(Change))
@@ -244,19 +162,6 @@ local function changes_between(before, after, names, out)
 end
 --: is_function(changes_between, { Map(String, Json), Map(String, Json), List(String), List(Change) }, {})
 
-local function lay(under, over)
-	--: is(under, Partial); is(over, Optional(Partial))
-	if not over then return end
-	for name, one in pairs(over.colors) do under.colors[name] = one end
-	if over.opacity.window then under.opacity.small = nil end
-	for name, one in pairs(over.opacity) do under.opacity[name] = one end
-	for name, one in pairs(over.contrast) do under.contrast[name] = one end
-	for name, one in pairs(over.sizes) do under.sizes[name] = one end
-	under.behind = over.behind or under.behind
-	if over.blur ~= nil then under.blur = over.blur end
-end
---: is_function(lay, { Partial, Optional(Partial) }, {})
-
 local function copy_of(one)
 	--: is(one, Optional(Partial))
 	local out = none()
@@ -265,37 +170,23 @@ local function copy_of(one)
 end
 --: is_function(copy_of, { Optional(Partial) }, { Partial })
 
--- All of it --------------------------------------------------------------------------------------------------
+-- Looks ------------------------------------------------------------------------------------------------------
 
-local function empty() return { views = {}, as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
---: is_function(empty, {}, { Layers })
-
---: Looks = { view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
--- which: "things", "types" or "all"; name: which of them.
+--: Looks = { schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 --: Place = { which = String, name = String }
 
 function M.new(o)
 	--: is(o, Options)
-	local noted, own, known, is_blurred, wants_dark = changes.new(), empty(), {}, false, false
-	--: is(own, Layers); is(known, Map(String, seens.Seen))
-	-- given: what is in the file, "" if there is none. held: what holds instead and isn't in it yet. shown: the window that shows the file, whose text holds as long as it's there.
+	local look = layered.new(o.first)
+	local is_dark, seen = look.is_dark, look.seen
+	-- given: the file's content, "" if there is none. held: the newer content that isn't written yet. shown: the window that shows the file, whose text applies while it's open.
 	local given, held, shown, changed = nil, nil, nil, nil
 	--: is(given, Optional(String)); is(held, Optional(String)); is(shown, Optional(way.Shown)); is(changed, Optional(Function({}, {})))
 	local spoken = assert(languages.of("look.json")).language
-	local function is_dark()
-		noted:read("")
-		local as = own.as or o.first.as
-		if as then return as == "dark" end
-		return wants_dark
-	end
-	--: is_function(is_dark, {}, { Boolean })
-	local function other()
-		known = {}
-		noted:wrote("")
-	end
+	local followers = {} --: is(followers, Set(Function({}, {})))
 	local function text_now() return shown and shown.text() or held or given or "" end
 	--: is_function(text_now, {}, { String })
-	-- is_told: that something is wrong with it is news to the person.
+	-- is_told: whether to tell the user about problems.
 	local function apply(is_told)
 		--: is(is_told, Boolean)
 		local text, new, faults = text_now(), empty(), {} --: is(new, Layers); is(faults, List(String))
@@ -304,8 +195,8 @@ function M.new(o)
 			return true
 		end)
 		if ok then
-			own = new
-			other()
+			look.set(new)
+			for f in pairs(followers) do f() end
 			if is_told and #faults > 0 then o.told("Ignored in look.json: " .. table.concat(faults, "; ")) end
 		elseif is_told then o.told("Can't read look.json, so the appearance is unchanged: " .. tostring(why)) end
 	end
@@ -315,13 +206,13 @@ function M.new(o)
 		return not text:find("%S") or settings.differences(spoken, text, text) ~= nil
 	end
 	local function tell() if changed then changed() end end
-	-- base: the last that could be read of what was in the file, so that a mistake there doesn't end what is held.
+	-- base: the last readable content of the file, so that pending changes survive a syntax error in it.
 	local base, is_said = "", false
 	local function again()
 		local text = o.read() or ""
 		if text == given then return end
 		given = text
-		-- A window that shows it says so there.
+		-- A window that shows the file reports the problem itself.
 		if not is_readable(text) then return apply(not shown) end
 		local before, mine = base, held
 		base = text
@@ -334,7 +225,7 @@ function M.new(o)
 		end
 		apply(not shown)
 	end
-	-- Whether nothing is left to be written.
+	-- Returns whether everything is written.
 	local function flush()
 		if not held or shown then return true end
 		again()
@@ -362,27 +253,7 @@ function M.new(o)
 		o.wake(flush_later, o.now_ms() + SAVE_MS)
 	end
 	--: is_function(hold, { String }, {})
-	-- Only the places that say something of their own have a look of their own.
-	local function seen(type_name, key)
-		--: is(type_name, Optional(String)); is(key, Optional(String))
-		noted:read("")
-		local at = (type_name or "") .. "\0" .. (key and own.things[key] and key or "")
-		local before = known[at]
-		if before then return before end
-		local all, shade = none(), is_dark()
-		for _, layers in ipairs({ o.first, own }) do
-			lay(all, layers.all)
-			lay(all, shade and layers.dark or layers.light)
-			lay(all, layers.types[type_name or ""])
-			lay(all, layers.things[key or ""])
-		end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur }, is_blurred)
-		known[at] = new
-		return new
-	end
-	--: is_function(seen, { Optional(String), Optional(String) }, { seens.Seen })
-
-	-- Changes what holds. Returns why it couldn't, or nil.
+	-- Applies a change. Returns why it couldn't, or nil.
 	local function write(f)
 		--: is(f, Function({ Layers }, {}))
 		local text, new = text_now(), empty() --: is(new, Layers)
@@ -407,9 +278,9 @@ function M.new(o)
 	--: is_function(write, { Function({ Layers }, {}) }, { Optional(String) })
 	local function at(place)
 		--: is(place, Place)
-		if place.which == "all" then return own.all end
-		if place.which == "types" then return own.types[place.name] end
-		return own.things[place.name]
+		if place.which == "all" then return look.own().all end
+		if place.which == "types" then return look.own().types[place.name] end
+		return look.own().things[place.name]
 	end
 	--: is_function(at, { Place }, { Optional(Partial) })
 	local function put(layers, place, one)
@@ -462,7 +333,11 @@ function M.new(o)
 			return write(function(layers) layers.as = as end)
 		end
 		--: is_function(set, { Optional(String) }, { Optional(String) })
-		return { back = function() return set(before) end, forth = function() return set(after) end, kept = function(text) return object({ is = "shade", text = text, before = before, after = after }) end }
+		return { back = function() return set(before) end, forth = function() return set(after) end, kept = function(text) 			local fields = { is = "shade", text = text } --: is(fields, Map(String, Json))
+			if before then fields.before = before end
+			if after then fields.after = after end
+			return object(fields)
+		end }
 	end
 	--: is_function(shaded, { Optional(String), Optional(String) }, { Step })
 	local function clearer(type_name, key, by)
@@ -482,13 +357,13 @@ function M.new(o)
 		return step({ place }, function(all) for _, one in ipairs(all) do for _, name in ipairs(ALL) do one.opacity[name] = next_ end end end)
 	end
 	--: is_function(clearer, { String, String, Number }, { Optional(Step), String })
-	-- What holds at a place where nothing is said.
+	-- The values for a thing without its own settings.
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
-		if first == "as" then return "system" elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
+		if first == "as" then return "system" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
 		local all, at_ = none(), (first == "all" or first == "light" or first == "dark") and 2 or 3
-		for _, layers in ipairs({ o.first, own }) do
+		for _, layers in ipairs({ o.first, look.own() }) do
 			lay(all, layers.all)
 			if first == "light" or first == "dark" then
 				lay(all, first == "dark" and layers.dark or layers.light)
@@ -511,7 +386,7 @@ function M.new(o)
 		return number and ("%g"):format(number)
 	end
 	--: is_function(holds, { List(String) }, { Optional(String) })
-	local applied = { description = { type = look_described(o.ids), holds = holds, opens = { "all" } }, problem = o.problem, open = function(window)
+	local applied = { description = { type = look_described(o.ids), names = {}, holds = holds, opens = { "all" }, has_all = true }, problem = o.problem, open = function(window)
 		--: is(window, way.Shown)
 		local before = held
 		shown, held = window, nil
@@ -560,10 +435,29 @@ function M.new(o)
 				fields = inner
 			end
 		end
-		return lines(object(top), "") .. "\n", gone
+		return selections.text(lines(object(top), "") .. "\n"), gone
 	end } --: is(applied, way.Applied)
 	again()
-	return { view = function(format) return own.views[format] end, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
+	return { schemas = function() return look.own().schemas end, set_schema = function(pattern, address)
+		--: is(pattern, String); is(address, Optional(String))
+		return write(function(layers)
+			local files = layers.schemas.files
+			for i = #files, 1, -1 do
+				local one = files[i]
+				if one and one.pattern == pattern then table.remove(files, i) end
+			end
+			if not address then return end
+			local new = { pattern = pattern, address = address } --: is(new, schema_settings.Association)
+			files[#files + 1] = new
+		end)
+	end, allow_site = function(host)
+		--: is(host, String)
+		return write(function(layers) layers.schemas.sites[host] = true end)
+	end, follow = function(f)
+		--: is(f, Function({}, {}))
+		followers[f] = true
+		return function() followers[f] = nil end
+	end, view = function(format) return look.own().views[format] end, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
 		return held and object({ held = held, base = base }) or nil
 	end, restore = function(kept)
 		attempt(function()
@@ -592,33 +486,19 @@ function M.new(o)
 			end
 			return stepped(places, before, after)
 		end))
-	end, seen = seen, again = again, is_dark = is_dark, blurs = function(whether)
-		if whether == is_blurred then return end
-		is_blurred = whether
-		other()
-	end, by_desktop = function(whether)
-		if whether == wants_dark then return end
-		wants_dark = whether
-		other()
-	end, by = function(which)
+	end, seen = seen, again = again, is_dark = is_dark, blurs = look.blurs, by_desktop = look.by_desktop, redress = look.redress, by = function(which)
 		again()
-		local new = shaded(own.as, which)
+		local new = shaded(look.own().as, which)
 		local why = new.forth()
 		if why then return nil, why end
 		return new, ""
-	end, said = function()
-		noted:read("")
-		return own.as
-	end, has_own = function(key)
-		noted:read("")
-		return own.things[key] ~= nil
-	end, change = function(key, f) return step({ { which = "things", name = key } }, function(all) if all[1] then f(all[1]) end end) end,
+	end, said = function() return look.own().as end, has_own = function(key) return look.own().things[key] ~= nil end, change = function(key, f) return step({ { which = "things", name = key } }, function(all) if all[1] then f(all[1]) end end) end,
 		for_type = function(type_name, key) return given_on(key, { which = "types", name = type_name }) end,
 		for_all = function(key) return given_on(key, { which = "all", name = "" }) end,
 		usual = function(key) return step({ { which = "things", name = key } }, function(all) all[1] = none() end) end,
 		moved = function(after)
 			local new = {} --: is(new, Map(String, String))
-			for path in pairs(own.things) do
+			for path in pairs(look.own().things) do
 				local now = after(path)
 				if now and now ~= path then new[path] = now end
 			end

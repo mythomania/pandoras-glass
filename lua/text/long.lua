@@ -17,6 +17,8 @@
 --     away those that they reach into. The first visible line stays where it is
 --     Up and down go over hidden paragraphs, but a step by a character or a word goes into them: otherwise deleting backwards from the paragraph below would take all of them
 --   all:rows_between(top, bottom) -> { row, y } of those that are visible there
+--   all:y_at(at): where the paragraph that begins at the byte `at` begins, below the rows above it; at the end of a text without a line break there, where the last one ends. Estimated where nothing is laid out
+--   all:above(at): how high the rows right above that paragraph are
 --   all:is_hidden(at): whether the byte is in a paragraph that a row stands for
 --
 -- Estimates come from sums over the pieces of the text (text.pieces), so none of this depends on how long the text is.
@@ -665,6 +667,26 @@ function Long:is_hidden(at)
 	local row = rows[last_row(self, function(i) local one = rows[i] return one ~= nil and one.from <= at end)]
 	return row ~= nil and at < row.to
 end
+
+function Long:above(at)
+	--: is(at, Number)
+	return (rows_above(self, at))
+end
+
+function Long:y_at(at)
+	--: is(at, Number)
+	local seen, above = self.seen, self:above(at)
+	if #seen.pars == 0 then return y_of(self, at) + above end
+	if at < seen.from_byte then return seen.from_y - (y_of(self, seen.from_byte) - y_of(self, at)) + above end
+	if holds(seen, at) then
+		local par = seen:par_at(at)
+		if at == par.start then return par.top end
+		if at == seen.finish and has_after(self, seen) then return par.top + par.height + above end
+		return par.top + par.height
+	end
+	return seen.from_y + seen.height + y_of(self, at) - y_of(self, seen.finish) + above
+end
+--: is_function(Long.y_at, { Long, Number }, { Number })
 
 function Long:rows_between(top, bottom)
 	--: is(top, Number); is(bottom, Number)

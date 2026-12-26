@@ -207,7 +207,7 @@ local function changed(name, before, taken, put)
 	end
 	for _, one in ipairs(put) do
 		if one.name ~= name then continue end
-		if one.is == "yes or no" or one.is == "time" then return nil, "in Org a property is a text or a number" end
+		if one.is == "yes or no" or one.is == "time" then return nil, "properties in Org have to be texts or numbers" end
 		table.insert(all, place or #all + 1, one)
 		if place then place = place + 1 end
 	end
@@ -215,17 +215,17 @@ local function changed(name, before, taken, put)
 	--: is(texts, List(String))
 	for i, one in ipairs(all) do
 		local text = one.is == "number" and ("%.14g"):format(one.number) or one.is == "text" and one.text or ""
-		if text == "" or text:find("[\r\n]") or text:find("^%s") or text:find("%s$") then return nil, "a value in Org is a text in one line" end
-		if name == property.names.tag and not is_tag(text) then return nil, ("%q can't be a tag in Org: it has only letters, digits, _, @, # and %%"):format(text) end
+		if text == "" or text:find("[\r\n]") or text:find("^%s") or text:find("%s$") then return nil, "values in Org have to be a single line of text" end
+		if name == property.names.tag and not is_tag(text) then return nil, ("%q can't be a tag in Org: tags can only contain letters, digits, _, @, # and %%"):format(text) end
 		local is_words = one.is == "text"
 		if name == notebooks.names.alias then
-			if text:find('"', 1, true) then return nil, "another name can't have quotes in it in Org" end
+			if text:find('"', 1, true) then return nil, "aliases in Org can't contain quotation marks" end
 			text = text:find("%s") and '"' .. text .. '"' or text
-		elseif is_words and (text:find("^%-?%d+$") or text:find("^%-?%d+%.%d+$")) then return nil, ("%q isn't a text in Org, but a number"):format(text) end
+		elseif is_words and (text:find("^%-?%d+$") or text:find("^%-?%d+%.%d+$")) then return nil, ("Org would read %q as a number, not as text"):format(text) end
 		texts[i] = text
 	end
 	if name == property.names.tag then return #texts > 0 and ":" .. table.concat(texts, ":") .. ":" or "", nil end
-	if #texts > 1 and name ~= notebooks.names.alias then return nil, "it can have only one " .. name end
+	if #texts > 1 and name ~= notebooks.names.alias then return nil, "it can only have one " .. name end
 	return table.concat(texts, " "), nil
 end
 --: is_function(changed, { String, List(property.Property), List(property.Property), List(property.Property) }, { Optional(String), Optional(String) })
@@ -235,7 +235,7 @@ local function in_drawer(content, drawer, put_at, is_heading, name, value)
 	--: is(content, String); is(drawer, Optional(Drawer)); is(put_at, Number); is(is_heading, Boolean); is(name, String); is(value, String)
 	local break_ = break_of(content)
 	if name == notebooks.names.alias then name = ALIASES end
-	if not name:find("^[^%s:]+$") or name ~= name:lower() or name:find("%+$") then return nil, ("%q can't be the name of a property in Org: it's one word in small letters"):format(name) end
+	if not name:find("^[^%s:]+$") or name ~= name:lower() or name:find("%+$") then return nil, ("%q can't be the name of a property in Org: names have to be a single lowercase word"):format(name) end
 	if drawer then
 		for _, line in ipairs(drawer.lines) do
 			if line.name ~= name then continue end
@@ -437,7 +437,7 @@ function M.notation(options)
 			local own, part = id:match("^(.-)::(.+)$")
 			own = own or id
 			local head = (index.called["id:" .. own:lower()] or {})[1]
-			if not head then return { is = "unknown", why = "nothing has this id" } end
+			if not head then return { is = "unknown", why = "nothing has this ID" } end
 			if part then return { is = "note", key = head.key, part = part } end
 			local its = id_of(head.read)
 			return { is = "note", key = head.key, part = (not its or its:lower() ~= own:lower()) and "id:" .. own or nil }
@@ -448,7 +448,7 @@ function M.notation(options)
 			if head then return { is = "note", key = head.key, part = nil } end
 			return { is = "nothing yet", title = title }
 		end
-		if address:find("^attachment:") then return { is = "unknown", why = "files that Org attaches to a heading aren't found here" } end
+		if address:find("^attachment:") then return { is = "unknown", why = "Org's attachments aren't supported here" } end
 		local path = address:match("^file:(.+)$") or address:match("^file%+%a+:(.+)$") or address:find("^%.%.?/") and address or address:find("^[/~]") and address or nil
 		if path then
 			local own, part = path:match("^(.-)::(.+)$")
@@ -468,11 +468,11 @@ function M.notation(options)
 			if part and meant.key == key then return part, nil end
 			local id = id_of(head.read)
 			local way = id and "id:" .. id or "file:" .. paths.relative(paths.folder(key), meant.key)
-			if bad_target(way) then return nil, "a link in Org can't lead to a file that is called so" end
+			if bad_target(way) then return nil, "links in Org can't point to a file with this name" end
 			return way .. (part and "::" .. part or ""), nil
 		elseif meant.is == "file" then
 			local way = paths.relative(paths.folder(key), meant.key)
-			if bad_target(way) then return nil, "a link in Org can't lead to a file that is called so" end
+			if bad_target(way) then return nil, "links in Org can't point to a file with this name" end
 			return "file:" .. way, nil
 		elseif meant.is == "address" then return (meant.address:gsub("[%[%]]", function(sign)
 			--: is(sign, String)
@@ -482,7 +482,7 @@ function M.notation(options)
 			local problem = paths.problem(meant.title, "[]")
 			if problem or bad_target(meant.title) then return nil, problem or "this can't be in a link in Org" end
 			return has_ids(index) and "roam:" .. meant.title or "file:" .. meant.title .. ".org", nil
-		else return nil, "nothing can lead there" end
+		else return nil, "links can't point there" end
 	end
 	--: is_function(target_of, { Index, String, keepings.Meaning }, { Optional(String), Optional(String) })
 
@@ -525,11 +525,11 @@ function M.notation(options)
 	local function name_part(content, read_, block)
 		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
 		local at = read_.reading.blocks_at[block]
-		if not at then return nil, nil, "nothing can lead to this" end
+		if not at then return nil, nil, "links can't point to this" end
 		local name = hash.hex(hash.sha1(content .. at.from_source)):sub(1, 8)
 		if block.is == "heading" then
 			local own = heading_at(read_, block)
-			if not own then return nil, nil, "nothing can lead to this" end
+			if not own then return nil, nil, "links can't point to this" end
 			local id, drawer = id_there(own), own.drawer
 			if id then return "id:" .. id, content, nil end
 			local custom = drawer and value_of(drawer.lines, "custom_id")
@@ -569,7 +569,7 @@ function M.notation(options)
 	--: is_function(has_file, { Index, String, String }, { Boolean })
 	local function problem_of_title(title)
 		--: is(title, String)
-		if not title:find("%S") or title:find("^%s") or title:find("%s$") or title:find("[\r\n]") then return "a title is one line, without spaces around it" end
+		if not title:find("%S") or title:find("^%s") or title:find("%s$") or title:find("[\r\n]") then return "a title has to be a single line, without spaces at the start or end" end
 		return nil
 	end
 	--: is_function(problem_of_title, { String }, { Optional(String) })
@@ -609,7 +609,7 @@ function M.notation(options)
 			end
 		end
 		local key = paths.join(folder, paths.name(head.key))
-		if has_file(index, key, head.key) then return nil, "there is a note with this name in " .. folder end
+		if has_file(index, key, head.key) then return nil, "there is already a note with this name in " .. folder end
 		return { key = key, content = content }, nil
 	end
 	--: is_function(set, { Index, Head, List(property.Property), List(property.Property) }, { Optional(Placed), Optional(String) })
@@ -629,7 +629,7 @@ function M.notation(options)
 		end
 		local problem = problem_of_title(title)
 		if problem then return nil, problem end
-		if is_taken(index, title, "") then return nil, "there is a note with this title" end
+		if is_taken(index, title, "") then return nil, "there is already a note with this title" end
 		local stem, with_id = title:gsub("[%z\1-\31/\\:*?\"<>|%[%]]", "_"):gsub("^%.", "_"):gsub("%.$", "_"):sub(1, 150), has_ids(index)
 		if with_id and not day then
 			local today, hour, minute = clock.at(clock.now())
@@ -670,7 +670,7 @@ function M.notation(options)
 		end
 		return all
 	end, meaning = meaning, find_part = find_part, name_part = name_part, link = function(index, key, meant, text, is_embedded)
-		if is_embedded and meant.is ~= "file" and meant.is ~= "address" then return nil, "Org shows nothing from other notes" end
+		if is_embedded and meant.is ~= "file" and meant.is ~= "address" then return nil, "notes can't be embedded in Org" end
 		local target, why = target_of(index, key, meant)
 		if not target then return nil, why end
 		if is_embedded then return "[[" .. target .. "]]", nil end
@@ -680,18 +680,18 @@ function M.notation(options)
 		local target, why = target_of(index, key, meant)
 		if not target then return nil, why end
 		local rest = written:match("^%[%[[^%[%]]+(%].*)$")
-		if not rest then return nil, "a link is written in a way that can't be changed here: " .. written:sub(1, 80) end
+		if not rest then return nil, "a link has a form that can't be changed here: " .. written:sub(1, 80) end
 		return "[[" .. target .. rest, nil
 	end, retitle = function(index, head, title)
 		local problem = problem_of_title(title)
 		if problem then return nil, problem end
-		if head.read.day then return nil, "the note of a day has the name of the day" end
-		if is_taken(index, title, head.key) then return nil, "there is a note with this title" end
+		if head.read.day then return nil, "daily notes are named after their day" end
+		if is_taken(index, title, head.key) then return nil, "there is already a note with this title" end
 		if value_of(top_of(head.content).keywords, "title") then return { key = head.key, content = with_keyword(head.content, "title", title) }, nil end
 		problem = paths.problem(title, "[]")
 		if problem then return nil, problem end
 		local key = paths.join(paths.folder(head.key), title .. ".org")
-		if has_file(index, key, head.key) then return nil, "there is a note with this name" end
+		if has_file(index, key, head.key) then return nil, "there is already a note with this name" end
 		return { key = key, content = head.content }, nil
 	end, set = set, add = add, write_blocks = org.written, jot = function(index, text)
 		local blocks, today, hour, minute = noted.blocks_typed(text), clock.at(clock.now())
@@ -750,8 +750,8 @@ function M.notation(options)
 		else
 			local changes = doing.changes
 			local title, notes, due, labels, priority = changes.title, changes.notes, changes.due, changes.labels, changes.priority
-			if notes and notes ~= "" then return nil, "the notes of a task in Org are what stands below it" end
-			if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task is one line with a text" end
+			if notes and notes ~= "" then return nil, "in Org, the text below a task serves as its notes" end
+			if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
 			for _, one in ipairs(labels or {}) do if not is_tag(one) then return nil, ("%q can't be a tag in Org"):format(one) end end
 			if due then
 				local day, hour, minute = nil, nil, nil

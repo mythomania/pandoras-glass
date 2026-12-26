@@ -1,14 +1,16 @@
 -- Hands things to pages on other devices: the page and its files over HTTP, then the line (web.line) over a WebSocket. A
--- program is handed it like a window. Nothing listens until something is handed out, and then only on this machine;
--- something like `tailscale serve` stands in front.
+-- program is handed it like a window. Nothing listens until something is handed out, and then only on this machine,
+-- unless other places are named. TLS is up to a proxy in front, such as `tailscale serve`.
 --
 --   server.new(opts) -> server; opts: { listen (linux.listeners'), wake (linux.sockets'), memory, now_ms(), unix_time(), random(count), log(message) }
 --     now_ms(): never goes back; all that ends after a while is measured by it. unix_time() -> seconds since 1970, only
 --       for people to read; random(count) -> as many bytes that nobody can guess
 --   server:hand_out(what) -> handing, or nil and why; what:
 --     name: a word of small letters, for the cookie: programs under one name of a machine would otherwise share it
---     port: 0 for any that is free; origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net". Requests
---       for any other are refused. The first is used for links. What stands in front has to hand on the Host that the browser sent.
+--     port: 0 for any that is free. places: where it listens, as linux.listeners has it; nil: only on this machine. It goes on if some of them don't work (handing.troubles)
+--     origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net" or "https://example.org/files/". Requests
+--       for any other are refused, except for IP addresses where others than this machine can connect. The first is used for links. What stands in front has to hand on
+--       the Host that the browser sent; the path before ours, "/files", it can hand on or leave out.
 --     content(path, device, first) -> { type, body, keep, headers, status }, or nil: the page, "/", and its files. Only devices that were let in get any. For
 --       a browser all of it lies in a path of the device's own (web.devices), so addresses in it have to be relative: "ui.js", "line".
 --       keep: a browser may keep it for ever, as for web.files'; nothing of the person's is to be kept. first(asked): web.line's line:first
@@ -17,9 +19,12 @@
 --       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
 --     reached(device) -> what the device begins at, for web.reaching; or nil: it reaches nothing. All that they give out can be reached from there, at "to/…"
+--     only_reads(device): whether the functions that change something are missing for it; nil: none are
 --     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
---   handing:invite() -> a link that lets one device in, once and for five minutes
+--   server.address(text) -> { origin, prefix }, or nil: the same, which may have a path; prefix: "" or as "/files"
+--   handing:invite(gives, at) -> a link that lets one device in, once and for five minutes. gives: as for web.devices. at: the address that it begins with; nil: the first of origins
+--   handing.troubles: why it doesn't listen at some of the places
 --   handing:left(link) -> for how many ms it still lets somebody in, or nil
 --   handing.devices: web.devices, to list them; handing:pages(id) -> how many pages it has open
 --   handing:finish(id): ends a device, all of its pages at once
@@ -27,10 +32,12 @@
 local deflate = require("deflate")
 local calls_module = require("web.calls")
 local devices_of = require("web.devices")
+local dns = require("net.dns")
 local digests = require("things.digest")
 local frames = require("web.frames")
 local hash = require("web.hash")
 local http = require("web.http")
+local percent = require("web.percent")
 local lines = require("web.line")
 local memories = require("bind.memory")
 local json = require("web.json")
@@ -70,8 +77,9 @@ local KEPT = "private, no-cache"
 --: Listener = { port = Number, close = Method({}, {}) }
 --: Content = { type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
 --: First = Function({ List(String) }, { String })
---: Options = { listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
---: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
+--: Options = { listen = Function({ Number, Function({ Connection }, {}), Optional(String) }, { Optional(Listener), Optional(String) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: Address = { origin = String, prefix = String }
+--: What = { name = String, port = Number, places = Optional(List(String)), origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), only_reads = Optional(Function({ String }, { Boolean })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
@@ -85,33 +93,38 @@ local SAFE_DATA = { { "X-Content-Type-Options", "nosniff" }, { "Cross-Origin-Res
 --: is(SAFE_DATA, List(Header))
 
 -- What a device gets that isn't let in. The word of a link stands after "#", which a browser sends to nobody, so it takes a script.
-local ENTRY = [[<!DOCTYPE html>
+-- prefix: what comes before all of our paths.
+local function entry_page(prefix)
+	--: is(prefix, String)
+	return [[<!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Not connected</title>
 <p id="says">This device isn't connected. Create a new link on the computer and open it here.</p>
-<script src="/enter.js"></script>
+<script src="]] .. prefix .. [[/enter.js"></script>
 </html>
 ]]
+end
 -- The path of the device is kept for this origin, port included; a cookie would tell it to other ports.
 local ENTER = [[
 const says = document.getElementById("says"), word = location.hash.slice(1), here = location.pathname;
+const base = new URL(".", document.currentScript.src).pathname, name = base === "/" ? "path" : `path of ${base}`;
 let kept = null;
-try { kept = localStorage.getItem("path"); } catch {}
-const keep = (path) => { try { if (path) localStorage.setItem("path", path); else localStorage.removeItem("path"); } catch {} };
+try { kept = localStorage.getItem(name); } catch {}
+const keep = (path) => { try { if (path) localStorage.setItem(name, path); else localStorage.removeItem(name); } catch {} };
 const enter = async () => {
 	says.textContent = "Connecting…";
 	// One that is connected already isn't connected a second time.
 	if (kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
-	const answer = await fetch("/enter", { method: "POST", body: word });
+	const answer = await fetch(`${base}enter`, { method: "POST", body: word });
 	if (!answer.ok) return says.textContent = "This link has expired or was already used. Create a new one on the computer.";
 	const path = await answer.text();
 	keep(path);
 	location.replace(path);
 };
 if (word) enter().catch(() => { says.textContent = "Can't reach the computer."; });
-else if (kept && here === "/") location.replace(kept);
+else if (kept && here === base) location.replace(kept);
 else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
@@ -322,14 +335,33 @@ local function open_line(self, request, device, connect)
 	handing:soon()
 end
 
-local function has(list, text)
-	--: is(list, List(String))
-	--: is(text, Optional(String))
-	for _, one in ipairs(list) do
-		if one == text then return true end
+-- The address by which a request came, by its Host; nil: it isn't one of ours.
+local function address_of(self, request)
+	--: is(self, Handing)
+	--: is(request, http.Request)
+	local host = request.headers.host or ""
+	for _, one in ipairs(self.addresses) do
+		if one.origin:match("//(.*)$") == host then return one end
 	end
-	return false
+	-- No other site can have a number as its name, so these are safe from DNS rebinding.
+	local number = host:match("^%[([%x:.]+)%]") or host:match("^(%d+%.%d+%.%d+%.%d+)")
+	local port = host:match("[%]%d]:(%d+)$") or "80"
+	if self.is_open and number and dns.address(number) and port == ("%d"):format(self.port) then return { origin = "http://" .. host, prefix = "" } end
+	return nil
 end
+--: is_function(address_of, { Handing, http.Request }, { Optional(Address) })
+
+-- The path without what comes before all of ours, which a proxy may have left there.
+local function path_of(self, request)
+	--: is(self, Handing)
+	--: is(request, http.Request)
+	local address, path = address_of(self, request), request.path
+	local prefix = address and address.prefix or ""
+	if prefix == "" then return path end
+	if path == prefix then return "/" end
+	return path:sub(1, #prefix + 1) == prefix .. "/" and path:sub(#prefix + 1) or path
+end
+--: is_function(path_of, { Handing, http.Request }, { String })
 
 -- What was asked for at "to/…", when it's there.
 local function give_reached(self, request, heard, may_keep)
@@ -364,12 +396,12 @@ end
 local function calls_of(self, device)
 	--: is(self, Handing)
 	--: is(device, String)
-	local beginnings, calls = self.beginnings, self.calls[device]
+	local beginnings, reads, calls = self.beginnings, self.only_reads, self.calls[device]
 	if not calls then
 		local begins = beginnings and beginnings(device)
 		if not begins then return nil end
 		calls = calls_module.new({ now_ms = self.now_ms, random = self.random, began_ms = self.began_ms, soon = function() self:soon() end,
-			reached = reaching.new({ begins = begins, log = self.log, change_key = function() return hash.hex(self.random(16)) end }) })
+			reached = reaching.new({ begins = begins, log = self.log, change_key = not (reads and reads(device)) and function() return hash.hex(self.random(16)) end or nil }) })
 		self.calls[device] = calls
 	end
 	calls:used()
@@ -413,8 +445,8 @@ local function reach(self, request, device, path)
 		if headers["content-type"] == "application/octet-stream" then given = request.body
 		elseif request.body ~= "" then given, wrong = json.read_any(request.body) end
 		if wrong then return plain(self, 400, "Invalid JSON.") end
-		leave = calls:change(change_key or hash.hex(self.handing.random(16)), http.decoded(at), name, given, is_patient, hear)
-	else leave = calls:read(http.decoded(at), name, request.query, is_patient, hear) end
+		leave = calls:change(change_key or hash.hex(self.handing.random(16)), percent.decoded(at), name, given, is_patient, hear)
+	else leave = calls:read(percent.decoded(at), name, request.query, is_patient, hear) end
 	if self.state == "asked" then self.leave = leave end
 end
 
@@ -424,8 +456,9 @@ local function device_of(self, request)
 	--: is(request, http.Request)
 	local handing, device = self.handing, nil
 	--: is(device, Optional(String))
-	local own, path = request.path:match("^/(%x+)(/.*)$")
-	if not own or not path or #own ~= 32 then own, path = "", request.path end
+	local all = path_of(handing, request)
+	local own, path = all:match("^/(%x+)(/.*)$")
+	if not own or not path or #own ~= 32 then own, path = "", all end
 	for _, key in ipairs(http.cookies(request, handing.cookie)) do
 		-- As a stranger can send any number of them.
 		if not device and #key == 64 then device = handing.devices:of(own, key) end
@@ -439,8 +472,12 @@ local function respond(self, request)
 	--: is(request, http.Request)
 	local handing, headers = self.handing, request.headers
 	-- Any web page can give a name of its own this machine's address, and would then count as this page (DNS rebinding).
-	if not has(handing.hosts, headers.host) then return plain(self, 421, "Unknown host name.") end
-	local is_own = has(handing.origins, headers.origin) and (headers.origin or ""):match("//(.*)$") == headers.host
+	local address = address_of(handing, request)
+	if not address then return plain(self, 421, "Unknown host name.") end
+	local is_own = false
+	for _, one in ipairs(handing.addresses) do if one.origin == headers.origin then is_own = true end end
+	is_own = headers.origin == address.origin or is_own and (headers.origin or ""):match("//(.*)$") == headers.host
+	local whole, entry = path_of(handing, request), entry_page(address.prefix)
 	if headers.origin and not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
 	local device, own, path = device_of(self, request)
 	self.device = device
@@ -452,13 +489,13 @@ local function respond(self, request)
 		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
 		return open_line(self, request, device, function(id, wire) return handing.telling:connect(id, wire) end)
 	end
-	if request.path == "/enter" then
+	if whole == "/enter" then
 		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
 		if request.method ~= "POST" then return plain(self, 405, "Only POST is allowed.") end
 		local way, key = handing.devices:enter(request.body, headers["user-agent"] or "")
 		if not way or not key then return plain(self, 403, "This link has expired or was already used.") end
 		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
-		way = "/" .. way .. "/"
+		way = address.prefix .. "/" .. way .. "/"
 		local more = { { "Content-Type", "text/plain; charset=utf-8" },
 			{ "Set-Cookie", handing.cookie .. "=" .. key .. ("; Max-Age=%d; Path=%s; HttpOnly; SameSite=Lax"):format(COOKIE_AGE, way) .. (is_secure and "; Secure" or "") } }
 		--: is(more, List(Header))
@@ -487,13 +524,13 @@ local function respond(self, request)
 		end
 		answer(self, status, about, body, without_body, keep, own)
 	end
-	if request.path == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
-	if request.path == "/" then return give(200, "text/html; charset=utf-8", ENTRY) end
+	if whole == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
+	if whole == "/" then return give(200, "text/html; charset=utf-8", entry) end
 	-- The same for a path that a device has and for one that nobody has.
 	if not device then
 		-- What it has kept from before it was ended goes.
-		if own ~= "" then return answer(self, 403, { { "Content-Type", "text/html; charset=utf-8" }, { "Clear-Site-Data", '"cache"' } }, ENTRY, without_body) end
-		return give(403, "text/html; charset=utf-8", ENTRY)
+		if own ~= "" then return answer(self, 403, { { "Content-Type", "text/html; charset=utf-8" }, { "Clear-Site-Data", '"cache"' } }, entry, without_body) end
+		return give(403, "text/html; charset=utf-8", entry)
 	end
 	local id = device
 	local content = handing.content(path, id, function(asked) return handing.line:first(id, asked) end)
@@ -648,6 +685,18 @@ end
 --: is_function(origin_of, { String }, { Optional(String) })
 M.origin = origin_of
 
+local function address_in(text)
+	--: is(text, String)
+	local start, path = text:match("^(%a+://[^/]+)(.*)$")
+	local origin = start and origin_of(start)
+	local prefix = (path or ""):gsub("/+$", "")
+	-- What needs no writing otherwise in an address, a cookie and HTML.
+	if not origin or prefix ~= "" and not prefix:find("^/[%w._~/-]+$") then return nil end
+	return { origin = origin, prefix = prefix }
+end
+--: is_function(address_in, { String }, { Optional(Address) })
+M.address = address_in
+
 local Server = {}
 Server.__index = Server
 
@@ -662,15 +711,24 @@ function Server:hand_out(what)
 	if not what.name:find("^[a-z][a-z0-9-]*$") then error("not a name for a cookie: " .. what.name, 0) end
 	local came = function() end
 	--: is(came, Function({ Connection }, {}))
-	local listener, why = o.listen(what.port, function(connection) came(connection) end)
-	if not listener then return nil, why end
-	local origins, hosts, visitors = {}, {}, {}
-	--: is(origins, List(String))
-	--: is(hosts, List(String))
+	local listeners, troubles, port, is_open = {}, {}, what.port, false
+	--: is(listeners, List(Listener))
+	--: is(troubles, List(String))
+	for _, place in ipairs(what.places or { "localhost" }) do
+		local listener, why = o.listen(port, function(connection) came(connection) end, place)
+		if listener then
+			listeners[#listeners + 1] = listener
+			-- All have the same one, so that it's the same address.
+			if listener.port > 0 then port = listener.port end
+			if place ~= "localhost" and place:sub(1, 1) ~= "/" then is_open = true end
+		else troubles[#troubles + 1] = why or "It can't listen at " .. place end
+	end
+	if #listeners == 0 then return nil, troubles[1] or "There is no place to listen at." end
+	local addresses, visitors = {}, {}
+	--: is(addresses, List(Address))
 	--: is(visitors, List(Visitor))
-	for i, text in ipairs(what.origins(listener.port)) do
-		local origin = origin_of(text) or error("not an origin: " .. text, 0)
-		origins[i], hosts[i] = origin, origin:match("//(.*)$") or ""
+	for i, text in ipairs(what.origins(port)) do
+		addresses[i] = address_in(text) or error("not an address: " .. text, 0)
 	end
 	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = what.devices, keep = what.keep })
 	local packed = {}
@@ -693,8 +751,8 @@ function Server:hand_out(what)
 	local find_calls = function() return nil end
 	--: is(find_calls, Function({ String }, { Optional(calls_module.Calls) }))
 	local tells = telling.new({ calls = function(device) return find_calls(device) end, now_ms = o.now_ms, log = o.log, soon = function() soon() end })
-	local one = setmetatable({ telling = tells, listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
-		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
+	local one = setmetatable({ telling = tells, listeners = listeners, troubles = troubles, addresses = addresses, is_open = is_open, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, only_reads = what.only_reads, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
+		cookie = "key-" .. what.name, port = port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
 	run, soon = function() turn(one) end, function() one:soon() end
 	find_calls = function(device) return calls_of(one, device) end
@@ -703,7 +761,14 @@ function Server:hand_out(what)
 end
 --: is_function(Server.hand_out, { Server, What }, { Optional(Handing), Optional(String) })
 
-function Handing:invite() return (self.origins[1] or "") .. "/#" .. self.devices:invite() end
+function Handing:invite(gives, at)
+	--: is(gives, Optional(String))
+	--: is(at, Optional(String))
+	local first, own = self.addresses[1], at and address_in(at)
+	local address = own or first
+	return (address and address.origin .. address.prefix or "") .. "/#" .. self.devices:invite(gives)
+end
+--: is_function(Handing.invite, { Handing, Optional(String), Optional(String) }, { String })
 
 function Handing:left(link)
 	--: is(link, String)
@@ -734,7 +799,7 @@ function Handing:stop()
 	if self.is_over then return end
 	self.is_over = true
 	self.wake(self.turn, nil)
-	self.listener:close()
+	for _, one in ipairs(self.listeners) do one:close() end
 	self.devices:close()
 	self.line:stop()
 	self.telling:stop()

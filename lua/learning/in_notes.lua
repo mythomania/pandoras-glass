@@ -38,7 +38,7 @@ M.RULES = { ease_of_new_percent = 250, easy_bonus_factor = 1.3, forgetting_facto
 
 local NEW = "2000-01-01"
 local LOWEST_EASE = 130
-local CHANGED = "it was changed since"
+local CHANGED = "it has changed since it was loaded"
 local PARTS = noted.parts({}, { noted.wikilink, noted.highlight("==") }, obsidian.OWN, false)
 
 local function schedules_in(comment)
@@ -52,8 +52,8 @@ local function schedules_in(comment)
 		if rest == "" and year and month and day then
 			own.length_days, own.ease_percent = tonumber(length) or 0, tonumber(ease) or 0
 			if written:sub(1, #NEW) ~= NEW then own.day = { year = tonumber(year) or 0, month = tonumber(month) or 0, day = tonumber(day) or 0 } end
-		elseif rest == ",suspended" then own.why_not = "it's put aside"
-		else own.why_not = "when it comes back is kept by other rules, which aren't known here" end
+		elseif rest == ",suspended" then own.why_not = "it's suspended"
+		else own.why_not = "it's scheduled in a format that isn't supported" end
 		all[#all + 1] = own
 	end
 	return all
@@ -227,7 +227,7 @@ function M.open(options)
 		steps.now(notebook.change({ { is = "new content", page = page, document = document, joins = true } }, function(changed)
 			if changed.is ~= "done" then return told(changed) end
 			local note = changed.value.notes[1]
-			if note then next_(note) else told({ is = "unclear", why = "it was written, and then the note was gone" }) end
+			if note then next_(note) else told({ is = "unclear", why = "it was written, but the note no longer exists" }) end
 		end))
 	end
 	--: is_function(rewrite, { results.Steps, notebooks.Page, String, results.Told(T), Function({ notebooks.Note }, {}) }, {})
@@ -265,7 +265,7 @@ function M.open(options)
 			rewrite(steps, there, there.document.content:sub(1, now.from_source) .. text .. there.document.content:sub(now.to_source + 1), told, function(note)
 				local function lost(trouble)
 					--: is(trouble, results.Trouble)
-					told({ is = "unclear", why = "it was written, but then: " .. results.why(trouble) })
+					told({ is = "unclear", why = "it was written, but then an error occurred: " .. results.why(trouble) })
 				end
 				steps.now(note.read(function(read)
 					if read.is ~= "done" then return lost(read) end
@@ -348,7 +348,7 @@ function M.open(options)
 		--: is(why, Optional(String))
 		local text = markdown.written(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1, obsidian.OWN):gsub("^%s+", ""):gsub("%s+$", "")
 		if text == "" then why = why or "it's empty" end
-		if text:find("\n%s*\n") then why = why or "a card in a note can't have an empty line in it" end
+		if text:find("\n%s*\n") then why = why or "a card in a note can't contain an empty line" end
 		return text, why
 	end
 	--: is_function(written, { List(documents.Block) }, { String, Optional(String) })
@@ -381,7 +381,7 @@ function M.open(options)
 		end)
 	end, add_card = function(card, told)
 		local steps = results.steps()
-		for _, one in ipairs(card.properties) do return results.later(tools, told, results.failed("a card in a note has what its note has, and no " .. one.name .. " of its own")) end
+		for _, one in ipairs(card.properties) do return results.later(tools, told, results.failed("a card in a note only has the properties of the note, and can't have its own " .. one.name)) end
 		local question, why = written(card.question)
 		local answer, reason = written(card.answer)
 		if why or reason then return results.later(tools, told, results.failed(why or reason or "")) end
@@ -413,7 +413,7 @@ function M.open(options)
 			steps.now(notebook.change({ { is = "new note", title = options.tag, blocks = {}, properties = { property.tag(options.tag) } } }, function(changed)
 				if changed.is ~= "done" then return told(changed) end
 				local note = changed.value.notes[1]
-				if note then into(note) else told({ is = "unclear", why = "a note was made for it, and then it was gone" }) end
+				if note then into(note) else told({ is = "unclear", why = "a note was created for it, but no longer exists" }) end
 			end))
 		end))
 		return steps.running

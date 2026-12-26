@@ -118,7 +118,7 @@ return function(options)
 	local function problem_of_piece(piece)
 		--: is(piece, division.Piece)
 		local format, label = piece.format, piece.label
-		if format and not options.makers[format] then return "nothing here can make " .. format end
+		if format and not options.makers[format] then return "creating " .. format .. " isn't supported" end
 		if not label then return nil end
 		if label:find('["%c]') then return "a volume can't be called that" end
 		local most = format == "vfat" and MOST_FAT_LABEL or format and MOST_EXT_LABEL or MOST_NAME

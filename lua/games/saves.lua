@@ -24,7 +24,7 @@ local function check(tools, steps, entry, fail, next_)
 	local list_plays = game and game.list_plays
 	local function go_on()
 		if saves then return next_(saves) end
-		tools.wake(function() fail(results.failed("nobody knows where its saves are")) end, tools.now_ms())
+		tools.wake(function() fail(results.failed("the location of its saves is unknown")) end, tools.now_ms())
 	end
 	if not list_plays then return go_on() end
 	steps.now(list_plays(function(plays)

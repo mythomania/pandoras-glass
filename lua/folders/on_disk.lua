@@ -357,7 +357,7 @@ return function(options)
 					return M.placed(full, name, now)
 				end), told) end
 			end
-			local own = { is = "file", told_by = told_by(status), name = name, file = file, count_places = status.places, make_separate = make_separate,
+			local own = { is = "file", is_hidden = status.is_hidden, told_by = told_by(status), name = name, file = file, count_places = status.places, make_separate = make_separate,
 				is_same_place = function(other) return known_places[other] == full end,
 				remove = function(told)
 					ask("remove", { full, disk_work.to_value(latest.status) }, true, told, function()
@@ -378,7 +378,7 @@ return function(options)
 			--: is(name, String)
 			--: is(status, Status)
 			local known = { identity = identities.of(full), status = status } --: is(known, KnownFolder)
-			local own = folders.subfolder(name, M.folder({ is = "listed", path = full, status = status }), { told_by = told_by(status), is_same_as = function(other)
+			local own = folders.subfolder(name, M.folder({ is = "listed", path = full, status = status }), { is_hidden = status.is_hidden, told_by = told_by(status), is_same_as = function(other)
 				local known_other = known_folders[other]
 				return known_other ~= nil and known_other.identity == known.identity and disk_work.is_same(known_other.status, status)
 			end, is_same_place = function(other)
@@ -485,8 +485,8 @@ return function(options)
 				local full = below(where, name)
 				if status.kind == "file" then return M.placed(full, name, status) end
 				if status.kind == "dir" then return M.subfolder(full, name, status) end
-				if status.kind == "link" then return { is = "link", told_by = told_by(status), name = name, leads_to = type(leads_to) == "string" and leads_to or "", remove = removable(full, status) } end
-				return { is = "other", told_by = told_by(status), name = name, remove = removable(full, status) }
+				if status.kind == "link" then return { is = "link", is_hidden = status.is_hidden, told_by = told_by(status), name = name, leads_to = type(leads_to) == "string" and leads_to or "", remove = removable(full, status) } end
+				return { is = "other", is_hidden = status.is_hidden, told_by = told_by(status), name = name, remove = removable(full, status) }
 			end
 			--: is_function(entry, { Value }, { Optional(folders.Entry) })
 			local own = {

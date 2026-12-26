@@ -1,14 +1,14 @@
--- Finding and doing, by typing: the palette over what can be done with the thing that somebody comes from, over what was open, and over all that is in the places that they have opened. It's a
--- window of its own above the others, and goes away when something is picked.
+-- The command palette: searches the actions of the current thing, recently opened things, and the files in recently opened folders. It's in its own window above the others, which closes when
+-- something is picked.
 --
 --   finder.open(options) -> Finder, or nil and why. options:
---     words: what is typed there already. quit(): ends the program
---     list: a Listed: shows this list instead, which searches by itself. nil: files and actions
---     wants: "all"; or "folder": one is to be picked, and nothing else is there. actions(): what can be done, of the thing it was called from. recent(): what was open, the last first
---     look: as everything.looking has it. complete(path, told): what begins with that path. home: the path of one's own folder. at_home: its address
---     open(at, name), new_text(name). picked(at): only for "folder"; nil: none
---     take(given, is_read): it's to go away once that was read, as it's given to this window. small(at): how something looks. closed(lost)
---   Finder: close(). copy(offered): to the clipboard; also while one of its items runs
+--     words: the initial text. quit(): ends the program
+--     list: a Listed: shows this list instead, which does its own searching. nil: files and actions
+--     wants: "all"; or "folder": only for choosing a folder. actions(): the actions of the thing it was opened from. recent(): recently opened things, the latest first
+--     look: as in everything.looking. complete(path, told): the paths that begin with this one. home: the path of the user's home folder. at_home: its address
+--     open(at, name), new_text(name). picked(at): only for "folder"; nil: canceled
+--     take(given, is_read): something was pasted into this window. It closes once is_read is called. small(at): the preview of a thing. closed(lost)
+--   Finder: close(). copy(offered): to the clipboard; also works while one of its items runs
 local bindings = require("ui.bindings")
 local controls = require("ui.control")
 local edged = require("ui.edged")
@@ -34,7 +34,7 @@ local M = {}
 
 local WIDE, HIGH = 620, 440
 
--- Of what can be done only the beginnings of words count, so that “move” isn't “Remove”.
+-- Actions are only matched from the start of their words, so that “move” doesn't find “Remove”.
 local function begins(text, words)
 	--: is(text, String)
 	--: is(words, String)
@@ -75,7 +75,7 @@ function M.open(o)
 	local list = o.list
 	local title = list and list.title or wants_folder and "Choose a folder" or "Search files and actions"
 	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = title, help = list and list.help or wants_folder and "Folder name, or a path such as ~/Documents" or "File name, text, action, or a path such as ~/Documents", look = function() return o.seen().palette end, blank = o.blank, close = function()
-		-- What was picked says so itself.
+		-- `picked` or `open` has been called already.
 		is_over = true
 		local window = opened
 		if window then
@@ -151,7 +151,7 @@ function M.open(o)
 			end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
 		end, closed = function(lost)
 			palette.stop()
-			-- It was closed from outside.
+			-- The window was closed without picking anything.
 			if not is_over and wants_folder then o.picked(nil) end
 			is_over = true
 			o.closed(lost)

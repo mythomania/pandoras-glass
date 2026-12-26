@@ -56,7 +56,7 @@ return function(root)
 			root = root, kept = c .. "kept/shut.PLATFORM", builds = {} },
 		colors = { name = "colors", version = "colors 2", headers = { "colors.h" },
 			directories = { c .. "colors/", c .. "LIBC/" }, defines = {},
-			claims = { c .. "claims/colors/looked-up.claims" },
+			claims = { c .. "claims/colors/looked-up.claims" }, platforms = all,
 			root = root, kept = c .. "kept/colors.PLATFORM", builds = {} },
 		win = { name = "win", version = "win 1", headers = { "win.h" },
 			directories = { c .. "win/", c .. "LIBC/" }, defines = {},

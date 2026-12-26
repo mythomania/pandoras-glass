@@ -1,4 +1,4 @@
--- Opens pictures for everything.ways.picture by decoding the content of the file here. A page has its own implementation, as it gets tiles instead.
+-- Opens pictures for everything.ways.picture by decoding the file. Web pages have their own implementation, which loads tiles.
 --
 --   opening_pictures({ open, read, png }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write
 local croppeds = require("picture.cropped")
@@ -67,7 +67,7 @@ return function(o)
 				if now.is ~= "done" then out.gone = results.why(now) return hear(out) end
 				if now.value == bytes and not is_anew then return hear(out) end
 				open(now.value, function(new)
-					-- A file that is still being written can't be opened yet. Its next change is reported, too.
+					-- A file that is still being written can't be opened yet. Its next change will be reported too.
 					out.opened, out.why = new, not new and "Can't read the picture." or nil
 					hear(out)
 				end)

@@ -1,26 +1,26 @@
--- A surface of the compositor that shows pictures, the window's or a popup's:
--- its size, its scale and its frames.
+-- A surface of the compositor with content, for the window or a popup:
+-- its size, scale and frames.
 --
 --   surface(shared, w, h, scale, translucent) -> surface; w, h: logical pixels;
---     scale: until the compositor says one; translucent: what is behind shows
---     where the picture isn't opaque, which it isn't at all at first
---     shared, what all surfaces of a connection have in common: { conn
+--     scale: used until the compositor sends one; translucent: the content can have
+--     transparent parts, and is fully transparent at first
+--     shared: what all surfaces of a connection have in common: { conn
 --       (wayland.connection), compositor, compositor_version, shm (bound globals),
---       fractional, viewporter (theirs, or nil if either is missing), outputs (by
---       id), memory (bind.memory), shared_memory(size) (as wayland.buffers takes it),
+--       fractional, viewporter (bound globals, or nil if either is missing), outputs (by
+--       id), memory (bind.memory), shared_memory(size) (as for wayland.buffers),
 --       glyphs (text.glyphs), card (linux.card, or nil), dmabuf (wayland.dmabuf, or nil) }
 --   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
---   surface.shown_w, shown_h: the logical size of the frame presented last, or
+--   surface.shown_w, shown_h: the logical size of the last presented frame, or
 --     nil before the first
---   surface.last_on: the output that it came to last, also if it's gone by now; nil if it never was on one
---   surface:adopt(handler): handler(what) is told "scale", "resize", "frame"
---     when ready() may have become true, and "showing" and "shown" right before
---     and after a new picture is committed; "moved" when it came to a screen or left one, as with a change of workspace
+--   surface.last_on: the output that it entered last, even if that no longer exists; nil if it was never on one
+--   surface:adopt(handler): handler(what) receives "scale", "resize", "frame"
+--     (ready() may have become true), "showing" and "shown" (directly before
+--     and after a new frame is committed), and "moved" (it entered or left an output, for example by a change of workspace)
 --   surface:resize(w, h), surface:resized(), surface:update_scale()
---   surface:ready(), surface:show(list, changed): as the window's
+--   surface:ready(), surface:show(list, changed): as for the window
 --   surface:commit(), surface:close()
---   surface:has_more(): whether go_on() has something to do now. It makes, for a few ms, what takes the processor
---     longer, and shows the last list again once all is there
+--   surface:has_more(): whether go_on() has something to do. That does slow work for the CPU for a few ms,
+--     and shows the last list again once everything is finished
 local buffers = require("wayland.buffers")
 local cards = require("linux.card")
 local connection = require("wayland.connection")
@@ -40,7 +40,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 --: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String), extent = Optional({ w = Number, h = Number }) }
 --: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), glyphs = images.M, card = Optional(cards.Card), dmabuf = Optional(dmabufs.Dmabuf) }
 
--- Who hears of its frames. starved: whether ready() was false for want of a
+-- Receives its frames. starved: whether ready() was false because there was no free
 -- buffer.
 --: Frames = { handler = Function({ String }, {}), starved = Boolean }
 
@@ -71,8 +71,8 @@ function Surface:event(opcode, m)
 	self:update_scale()
 end
 
--- The integer scale: the compositor's preference, or before wl_surface
--- version 6 the highest of the outputs the surface is on.
+-- The integer scale: the compositor's preference, or before version 6 of wl_surface
+-- the highest one of the outputs that the surface is on.
 function Surface:update_scale()
 	if self.viewport then return end
 	local scale = self.preferred_scale
@@ -128,7 +128,7 @@ function Surface:show(list, changed)
 	end)
 end
 
--- w, h, scale: of the surface when it was drawn.
+-- w, h, scale: of the surface at the time of drawing.
 function Surface:present(buffer, rects, w, h, scale)
 	--: is(rects, List(region.Rect))
 	local conn, id, version = self.shared.conn, self.id, self.shared.compositor_version
@@ -174,7 +174,7 @@ end
 
 function Surface:commit() self.shared.conn:send(self.id, 6) end
 
--- The object that gives it its role has to be destroyed before.
+-- The object that gives the surface its role has to be destroyed first.
 function Surface:close()
 	local conn = self.shared.conn
 	self.frames.handler = nobody
@@ -190,9 +190,9 @@ return function(shared, w, h, scale, translucent)
 	local conn = shared.conn
 	local id = conn:new_id()
 	conn:send(shared.compositor, 0, u32(id)) -- create_surface
-	-- With fractional-scale-v1 the compositor names the exact scale: the buffer
-	-- is the size that gives, and a viewport shows it at the logical size.
-	-- Without it a buffer's scale is an integer.
+	-- With fractional-scale-v1, the compositor sends the exact scale: the buffer has
+	-- the resulting size, and a viewport shows it at the logical size.
+	-- Without it, the scale of a buffer is an integer.
 	local fractional_scale, viewport = nil, nil
 	local fractional, viewporter = shared.fractional, shared.viewporter
 	if fractional and viewporter then
@@ -209,8 +209,8 @@ return function(shared, w, h, scale, translucent)
 			frames.handler("frame")
 		end
 	end)
-	-- entered: the ids of the outputs it is on; is_drawing: whether a picture is being made; callback: of the frame that isn't shown yet;
-	-- buffer_scale: what the compositor was told last.
+	-- entered: the ids of the outputs it's on; is_drawing: whether a frame is being drawn; callback: of the frame that isn't shown yet;
+	-- buffer_scale: the last one sent to the compositor.
 	local self = setmetatable({ shared = shared, id = id, fractional_scale = fractional_scale, viewport = viewport,
 		frames = frames, pool = pool, w = w, h = h, logical_w = w, logical_h = h, scale = scale, preferred_scale = nil, entered = {}, last_on = nil,
 		is_drawing = false, last = nil, callback = nil, shown_w = nil, shown_h = nil, buffer_scale = nil }, Surface)

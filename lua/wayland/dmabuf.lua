@@ -1,17 +1,16 @@
--- Buffers for the compositor that lie in the graphics card's memory, so that
--- nothing has to be read back from it (linux-dmabuf-v1). What the compositor
--- says it can show is tried once with a small picture before it's relied on.
+-- Buffers in the memory of the graphics card that the compositor can use directly, so that nothing has to be read back (linux-dmabuf-v1). The formats
+-- that the compositor supports are tested once with a small picture before they're used.
 --
---   dmabuf(conn, take, close) -> a Dmabuf, or nil if the compositor has no such
---     buffers. conn: wayland.connection; take, close: linux.descriptors'
---   prepare(card): tells the card (linux.card) which one the compositor draws
---     with, and tries whether it can have its pictures. To be called whenever
---     something is about to be drawn; nothing waits for the answer
---   works(card, w, h): whether pictures of that size can be handed over
---   modifiers: how they lie in memory then, for card:export
+--   dmabuf(conn, take, close) -> a Dmabuf, or nil if the compositor doesn't support
+--     them. conn: wayland.connection; take, close: linux.descriptors'
+--   prepare(card): tells the card (linux.card) which one the compositor uses,
+--     and tests whether it accepts its pictures. Call it before drawing;
+--     it doesn't wait for the answer
+--   works(card, w, h): whether pictures of that size can be passed on
+--   modifiers: the supported memory layouts, for card:export
 --   buffer(export, w, h, translucent, on_release) -> a wl_buffer; closes the
 --     export's descriptor
---   close(): before the connection is
+--   close(): has to be called before the connection is closed
 local cards = require("linux.card")
 local connection = require("wayland.connection")
 local libc = require("c.libc")
@@ -26,7 +25,7 @@ local u32, read_u32 = wire.u32, wire.read_u32
 
 -- DRM_FORMAT_ARGB8888 and DRM_FORMAT_XRGB8888 (drm_fourcc.h): "AR24", "XR24".
 local TRANSLUCENT, OPAQUE = 0x34325241, 0x34325258
--- As large as a small window: a driver may have other ways for tiny ones.
+-- The size of a small window, because drivers may use a different layout for tiny pictures.
 local TRIED = 256
 
 local Dmabuf = {}
@@ -34,7 +33,7 @@ Dmabuf.__index = Dmabuf
 
 local function key(high, low) return ("%x:%x"):format(high, low) end
 
--- What the compositor offers is kept by the format, and what both formats have is what counts.
+-- The modifiers that the compositor supports, by format. Only those supported for both formats are used.
 function Dmabuf:offer(format, high, low)
 	--: is(format, Number); is(high, Number); is(low, Number)
 	local offered = self.offered[format]
@@ -139,7 +138,7 @@ function Dmabuf:buffer(export, w, h, translucent, on_release)
 	local id = conn:new_id(function(opcode)
 		if opcode == 0 then on_release() end
 	end)
-	-- The compositor said yes to one like it, so this isn't waited for. If it says no all the same, the next pictures are read back.
+	-- The compositor accepted a similar buffer before, so don't wait for the answer. If it rejects this one, later pictures are read back.
 	conn:adopt(params, function(opcode)
 		if opcode == 1 then self.state = "failed" end
 	end)
@@ -153,10 +152,10 @@ return function(conn, take, close)
 	--: is(take, Function({ Descriptor, Number }, { Optional(String) }))
 	--: is(close, Function({ Descriptor }, {}))
 	local global = conn:global("zwp_linux_dmabuf_v1")
-	-- Modifiers came with version 3.
+	-- Modifiers were added in version 3.
 	if not global or global.version < 3 then return nil end
 	local id, version = conn:bind(global, 4)
-	-- state: "untried", "trying", "works" or "failed". is_known: whether the compositor has said all it can
+	-- state: "untried", "trying", "works" or "failed". is_known: whether the compositor has sent everything
 	local self = setmetatable({ conn = conn, id = id, take = take, close_fd = close, trial = nil, offered = {}, formats = "", major = nil, minor = nil, is_known = version < 4, is_told = false,
 		state = "untried", modifiers = {}, most_w = 0, most_h = 0 }, Dmabuf)
 	--: is(self.offered, Map(Number, Map(String, Modifier)))

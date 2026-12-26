@@ -90,6 +90,8 @@ local SURROUNDING = 4000
 --: Update = { preedit = Optional(Composed), commit = Optional(String), delete = Optional(Deletion) }
 
 -- first, last: what was selected by the unit where the pointer went down.
+-- In the base: from, to; first, last: the unit that was pressed first. selected, stamp: of the text and the comparison when it was made, as it goes when these change.
+--: BaseChosen = { from = Number, to = Number, first = Number, last = Number, unit = String, selected = List(edits.Selection), stamp = Number }
 --: Pressed = { unit = String, first = Number, last = Number, others = List(edits.Selection) }
 
 -- The largest code point boundary of s at or before byte offset i.
@@ -251,7 +253,8 @@ function M.new(on, style)
 	--: is(marks_seen, Optional(List(colorers.Mark)))
 	local comparison, removed, compared = nil, {}, -1
 	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
-	local self = setmetatable({ on = on, comparison = comparison, removed = removed, compared = compared, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local base_chosen = nil --: is(base_chosen, Optional(BaseChosen))
+	local self = setmetatable({ on = on, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -339,6 +342,16 @@ function Editor:row_colors(row, colors)
 end
 --: is_function(Editor.row_colors, { Editor, RemovedLines, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
 
+-- As ed:colors, for a line that the base has too, by bytes further on; nil if nothing is known of the base's colors.
+function Editor:same_colors(index, by, colors)
+	--: is(index, Number); is(by, Number); is(colors, Map(String, Number))
+	local coloring, lines = self.comparison and self.comparison.coloring, self.layout.lines
+	local line = lines[index]
+	if not coloring or not line then return nil end
+	return color_lines(lines, index, index, coloring:between(line.start + by, line.finish + by), by, colors)[index]
+end
+--: is_function(Editor.same_colors, { Editor, Number, Number, Map(String, Number) }, { Optional(List(layout.Colored)) })
+
 function Editor:restyle(style, revealed)
 	--: is(style, layout.Wanted)
 	--: is(revealed, Optional(Boolean))
@@ -348,6 +361,8 @@ function Editor:restyle(style, revealed)
 	self:follow_marks()
 	self.tl:set_width(self.width)
 end
+
+local MOST_ROUNDS = 8
 
 function Editor:show(top, bottom)
 	--: is(top, Number)
@@ -361,22 +376,16 @@ function Editor:show(top, bottom)
 	end
 	if not self.comparison then return parts:show(top, bottom) end
 	self:set_rows(parts)
-	local by, is_other = 0, false
+	local by, rounds, is_other = 0, 0, false
 	repeat
-		by, is_other = by + parts:show(top + by, bottom + by), false
-		for _, placed in ipairs(parts:rows_between(top + by - (bottom - top), bottom + by + (bottom - top))) do
-			local sub = self.removed[placed.row.name]
-			if sub then
-				local before = sub:height()
-				sub:show(max(0, top + by - placed.y), min(placed.row.height, bottom + by - placed.y))
-				is_other = is_other or sub:height() ~= before
-			end
-		end
+		by, rounds = by + parts:show(top + by, bottom + by), rounds + 1
+		is_other = self:show_removed(parts, top + by, bottom + by)
 		if is_other then
 			self.compared = -1
 			self:set_rows(parts)
 		end
-	until not is_other
+	-- Real heights replace estimated ones, so this ends soon; if not, the rows are right with the next frame.
+	until not is_other or rounds == MOST_ROUNDS
 	return by
 end
 
@@ -391,13 +400,115 @@ end
 -- How high the row of a fold is, in lines.
 local FOLD = 1.5
 
--- The rows of the comparison, if anything of it has changed. The names of folds are "fold", how many lines they stand for, and where they begin.
+local function name_of(region)
+	--: is(region, difference.Region)
+	return ("%d %d"):format(region.from_before, region.to_before)
+end
+--: is_function(name_of, { difference.Region }, { String })
+
+-- By how much the removed lines of a region are higher than those that replaced them.
+local function gap_of(self, parts, region)
+	--: is(self, Editor); is(parts, long.Long); is(region, difference.Region)
+	local sub = self.removed[name_of(region)]
+	if not sub then return 0 end
+	local from, to = region.from_after, region.to_after
+	local added = to > from and parts:y_at(to) - parts:y_at(from) or 0
+	-- At the end of a text without a line break nothing stands above.
+	if to > from and not self:is_open_end(to) then added = added - parts:above(to) end
+	return max(0, sub:height() - added)
+end
+--: is_function(gap_of, { Editor, long.Long, difference.Region }, { Number })
+
+-- Whether this is the end of a text without a line break there, below which there can't be a row.
+function Editor:is_open_end(at)
+	--: is(at, Number)
+	local content = self.on.content
+	return at > 0 and at == content.bytes and not pieces.between(content, at - 1, at):find("[\r\n]")
+end
+
+-- Whether the base is shown beside the text, rather than what was removed between its lines. by: how far left of the text it is; edge: how far left of the text its column ends.
+function Editor:set_beside(is_beside, by, edge)
+	--: is(is_beside, Boolean); is(by, Number); is(edge, Number)
+	self.base_by, self.base_edge = by, edge
+	if self.is_beside == is_beside then return end
+	self.is_beside, self.compared, self.base_chosen = is_beside, -1, nil
+end
+
+-- Whether a place, relative to the text, lies in the column of the base.
+function Editor:is_in_base(x)
+	--: is(x, Number)
+	return self.is_beside and self.comparison ~= nil and x < -self.base_edge
+end
+
+-- How much further in the base is what follows a region, or what precedes all of them.
+local function shift_of(region)
+	--: is(region, Optional(difference.Region))
+	return region and region.to_before - region.to_after or 0
+end
+--: is_function(shift_of, { Optional(difference.Region) }, { Number })
+
+-- The place in the base at x, y in its column, and where the unit around it begins and ends.
+local function base_at(self, x, y, unit)
+	--: is(self, Editor); is(x, Number); is(y, Number); is(unit, String)
+	local comparison, parts = self.comparison, self.parts
+	if not comparison or not parts then return 0, 0, 0 end
+	local tl, inner_y, shift = parts, y, 0
+	local block = self:removed_between(y, y + 0.01)[1]
+	if block then
+		tl, inner_y, shift = block.sub, y - block.y, block.region.from_before
+	else
+		local line = parts:line_at_y(y)
+		local index = comparison:first(line.start)
+		local one = comparison.regions[index]
+		-- Beside added lines there is nothing in the base.
+		if one and one.from_after <= line.start and one.to_after > line.start then return one.to_before, one.to_before, one.to_before end
+		if one and one.to_after == line.start then index = index + 1 end
+		shift = shift_of(comparison.regions[index - 1])
+	end
+	local at = tl:hit_test(x, inner_y)
+	local from, to = at, at
+	if unit == "word" then from, to = tl:word_at(at) elseif unit ~= "char" then from, to = tl:paragraph_at(at) end
+	return at + shift, from + shift, to + shift
+end
+--: is_function(base_at, { Editor, Number, Number, String }, { Number, Number, Number })
+
+local function press_base(self, x, y, unit, extend)
+	--: is(self, Editor); is(x, Number); is(y, Number); is(unit, String); is(extend, Boolean)
+	local comparison, on, before = self.comparison, self.on, self:chosen_in_base()
+	if not comparison then return end
+	self:drop_preedit()
+	on:select(on.caret, on.caret)
+	local _, from, to = base_at(self, x + self.base_by, y, unit)
+	if extend and before then from, to = min(before.from, from), max(before.to, to) end
+	local chosen = { from = from, to = to, first = from, last = to, unit = unit, selected = on.selected, stamp = comparison.stamp } --: is(chosen, BaseChosen)
+	self.base_chosen = chosen
+end
+--: is_function(press_base, { Editor, Number, Number, String, Boolean }, {})
+
+-- What is selected in the base, until something is selected or changed in the text.
+function Editor:chosen_in_base()
+	local chosen, comparison = self.base_chosen, self.comparison
+	if chosen and comparison and chosen.selected == self.on.selected and chosen.stamp == comparison.stamp then return chosen end
+	return nil
+end
+--: is_function(Editor.chosen_in_base, { Editor }, { Optional(BaseChosen) })
+
+-- The text that is selected, in the base or here, or nil; and whether it is in the base.
+function Editor:selected_text()
+	local chosen, comparison = self:chosen_in_base(), self.comparison
+	if chosen and comparison and chosen.from < chosen.to then return pieces.between(comparison.base, chosen.from, chosen.to), true end
+	return self.on:selected_text(), false
+end
+--: is_function(Editor.selected_text, { Editor }, { Optional(String), Boolean })
+
+-- The rows of the comparison, if anything of it has changed. Their names: "fold", how many lines it stands for, and where it begins; the place of a region in the base, for its removed lines; "gap" and that
+-- place for what they need below the added ones when they are beside these.
 function Editor:set_rows(parts)
 	--: is(parts, long.Long)
 	local comparison, caret = self.comparison, self.on.caret
 	if not comparison or self.compared == comparison.stamp and not parts:is_hidden(caret) then return end
 	self.compared = comparison.stamp
-	local rows, folds, next_fold, known = {}, comparison:folds(), 1, {}
+	local rows, folds, next_fold, known, before = {}, comparison:folds(), 1, {}, self.removed
 	--: is(rows, List(long.Row)); is(known, Map(String, long.Long))
 	local function add_folds(upto)
 		--: is(upto, Number)
@@ -408,27 +519,96 @@ function Editor:set_rows(parts)
 			one = folds[next_fold]
 		end
 	end
+	self.removed, self.tail = known, 0
 	for _, one in ipairs(comparison.regions) do
 		if one.to_before > one.from_before then
 			add_folds(one.from_after)
-			local name = ("%d %d"):format(one.from_before, one.to_before)
-			local sub = self.removed[name] or long.new(pieces.of(comparison:base_text(one)), parts.style, nil)
+			local name = name_of(one)
+			local sub = before[name] or long.new(pieces.of(comparison:base_text(one)), parts.style, nil)
 			sub:set_width(self.width)
 			known[name] = sub
-			rows[#rows + 1] = { from = one.from_after, to = one.from_after, height = sub:height(), name = name }
+			if self.is_beside then
+				local gap = gap_of(self, parts, one)
+				if self:is_open_end(one.to_after) then self.tail = gap
+				elseif gap > 0 then rows[#rows + 1] = { from = one.to_after, to = one.to_after, height = gap, name = "gap " .. name } end
+			elseif self:is_open_end(one.from_after) then self.tail = sub:height()
+			else
+				rows[#rows + 1] = { from = one.from_after, to = one.from_after, height = sub:height(), name = name }
+			end
 		end
 	end
 	add_folds(math.huge)
-	self.removed = known
 	parts:set_rows(rows)
 end
 
--- base: where its text begins in the base.
---: RemovedLines = { is = "removed", base = Number, y = Number, h = Number, sub = long.Long, words = List(layout.Rect), first = Number, last = Number }
+--: Block = { region = difference.Region, sub = long.Long, y = Number, h = Number }
+
+-- The regions that have something between top and bottom.
+function Editor:regions_between(top, bottom)
+	--: is(top, Number); is(bottom, Number)
+	local out, comparison, parts = {}, self.comparison, self.parts
+	--: is(out, List(difference.Region))
+	if not comparison or not parts then return out end
+	local from, to = parts:line_at_y(top).start, parts:line_at_y(bottom).finish
+	-- What was removed right above the first line belongs to a region that ends there.
+	local index = max(1, comparison:first(from) - 1)
+	local one = comparison.regions[index]
+	while one and one.from_after <= to do
+		out[#out + 1] = one
+		index = index + 1
+		one = comparison.regions[index]
+	end
+	return out
+end
+--: is_function(Editor.regions_between, { Editor, Number, Number }, { List(difference.Region) })
+
+-- The removed lines that are visible between top and bottom.
+function Editor:removed_between(top, bottom)
+	--: is(top, Number); is(bottom, Number)
+	local out, parts = {}, self.parts
+	--: is(out, List(Block))
+	if not parts then return out end
+	for _, one in ipairs(self:regions_between(top, bottom)) do
+		local sub = self.removed[name_of(one)]
+		if sub then
+			local h = sub:height()
+			local y = parts:y_at(one.from_after)
+			if not self.is_beside or one.to_after == one.from_after and not self:is_open_end(one.to_after) then y = y - parts:above(one.from_after) end
+			if y < bottom and y + h > top and h > 0 then out[#out + 1] = { region = one, sub = sub, y = y, h = h } end
+		end
+	end
+	return out
+end
+--: is_function(Editor.removed_between, { Editor, Number, Number }, { List(Block) })
+
+-- Lays out the removed lines between top and bottom, and says whether the rows are of another height by that.
+function Editor:show_removed(parts, top, bottom)
+	--: is(parts, long.Long); is(top, Number); is(bottom, Number)
+	local high, is_other = bottom - top, false
+	for _, one in ipairs(self:removed_between(top - high, bottom + high)) do
+		local sub, region = one.sub, one.region
+		sub:show(max(0, top - one.y), min(one.h, bottom - one.y))
+		if self.is_beside then
+			local wanted = gap_of(self, parts, region)
+			local known = self:is_open_end(region.to_after) and self.tail or parts:above(region.to_after)
+			is_other = is_other or math.abs(wanted - known) > 0.01
+		else
+			is_other = is_other or sub:height() ~= one.h
+		end
+	end
+	return is_other
+end
+--: is_function(Editor.show_removed, { Editor, long.Long, Number, Number }, { Boolean })
+
+-- base: where its text begins in the base; number: of its first line there.
+--: RemovedLines = { is = "removed", base = Number, number = Number, y = Number, h = Number, sub = long.Long, words = List(layout.Rect), first = Number, last = Number }
 --: FoldedLines = { is = "fold", y = Number, h = Number, lines = Number, from = Number }
 --: ShownRow = OneOf(RemovedLines, FoldedLines)
 --: Across = { y = Number, h = Number }
---: Changes = { rows = List(ShownRow), added = List(Across), words = List(layout.Rect) }
+-- same: the lines that both texts have, by index, with the number of each in the base and how much further its bytes are there; only if that is shown beside the text.
+--: SameLine = { number = Number, by = Number }
+-- base_selection: what is selected in the base, relative to its column.
+--: Changes = { base_selection = List(layout.Rect), rows = List(ShownRow), added = List(Across), words = List(layout.Rect), same = Optional(Map(Number, SameLine)) }
 
 -- How much of the base is asked for its colors at once: what is visible of it can be far apart, as unchanged lines between are folded.
 local MOST_COLORED = 262144
@@ -438,14 +618,12 @@ function Editor:changes(top, bottom, first, last)
 	--: is(top, Number); is(bottom, Number); is(first, Number); is(last, Number)
 	local comparison, parts, lines = self.comparison, self.parts, self.layout.lines
 	if not comparison or not parts then return nil end
-	local out = { rows = {}, added = {}, words = {} } --: is(out, Changes)
-	local by_name = {} --: is(by_name, Map(String, difference.Region))
+	local out = { base_selection = {}, rows = {}, added = {}, words = {}, same = nil } --: is(out, Changes)
 	local start, finish = lines[first], lines[last]
 	if not start or not finish then return out end
 	local index = comparison:first(start.start)
 	local one = comparison.regions[index]
 	while one and one.from_after <= finish.finish do
-		by_name[("%d %d"):format(one.from_before, one.to_before)] = one
 		if one.to_after > one.from_after then
 			local _, words = comparison:words(one)
 			for _, word in ipairs(words or {}) do
@@ -457,36 +635,61 @@ function Editor:changes(top, bottom, first, last)
 	end
 	index = comparison:first(start.start)
 	one = comparison.regions[index]
+	local function line_in(content, at)
+		--: is(content, pieces.Pieces); is(at, Number)
+		return (pieces.before(content, at, pieces.lines)[1] or 0) + 1
+	end
+	--: is_function(line_in, { pieces.Pieces, Number }, { Number })
+	-- By how much the number of an unchanged line is higher in the base.
+	local function shift_after(region)
+		--: is(region, Optional(difference.Region))
+		return region and line_in(comparison.base, region.to_before) - line_in(comparison.after, region.to_after) or 0
+	end
+	--: is_function(shift_after, { Optional(difference.Region) }, { Number })
+	local same = {} --: is(same, Map(Number, SameLine))
+	local base_from, base_to = math.huge, 0
+	local shift, bytes = shift_after(comparison.regions[index - 1]), shift_of(comparison.regions[index - 1])
+	local chosen, selection = self:chosen_in_base(), out.base_selection
 	for i = first, last do
 		local line = lines[i]
 		while line and one and one.to_after <= line.start do
+			shift, bytes = shift_after(one), shift_of(one)
 			index = index + 1
 			one = comparison.regions[index]
 		end
-		if line and one and line.start >= one.from_after then out.added[#out.added + 1] = { y = line.top, h = line.height } end
-	end
-	local base_from, base_to = math.huge, 0
-	for _, placed in ipairs(parts:rows_between(top, bottom)) do
-		local row, y = placed.row, placed.y
-		local sub, region = self.removed[row.name], by_name[row.name]
-		if sub then
-			sub:show(max(0, top - y), min(row.height, bottom - y))
-			local layout_lines = sub.seen.lines
-			local from, to = sub:line_at_y(max(0, top - y)).index, sub:line_at_y(min(row.height, bottom - y)).index
-			local words = {} --: is(words, List(layout.Rect))
-			local removed = region and (comparison:words(region)) or nil
-			if #layout_lines > 0 then
-				for _, word in ipairs(removed or {}) do for _, r in ipairs(sub:selection_rects(word.from_byte, word.to_byte, from, to)) do words[#words + 1] = r end end
+		if line then
+			if one and line.start >= one.from_after and one.to_after > one.from_after then out.added[#out.added + 1] = { y = line.top, h = line.height }
+			elseif self.is_beside then
+				same[i] = { number = parts:line_number(line.start) + shift, by = bytes }
+				base_from, base_to = min(base_from, line.start + bytes), max(base_to, line.finish + bytes)
+				local from, to = max(line.start, (chosen and chosen.from or 0) - bytes), min(line.finish, (chosen and chosen.to or 0) - bytes)
+				if chosen and from < to then for _, r in ipairs(parts:selection_rects(from, to, i, i)) do selection[#selection + 1] = r end end
 			end
-			local base = tonumber(row.name:match("^%d+") or 0) or 0
-			local above, below = layout_lines[from], layout_lines[to]
-			if above and below then base_from, base_to = min(base_from, base + above.start), max(base_to, base + below.finish) end
-			out.rows[#out.rows + 1] = { is = "removed", base = base, y = y, h = row.height, sub = sub, words = words, first = from, last = to }
-		else
-			local count = row.name:match("^fold (%d+)")
-			out.rows[#out.rows + 1] = { is = "fold", y = y, h = row.height, lines = tonumber(count or 0) or 0, from = row.from }
 		end
 	end
+	if self.is_beside then out.same = same end
+	for _, block in ipairs(self:removed_between(top, bottom)) do
+		local sub, y, h, base = block.sub, block.y, block.h, block.region.from_before
+		sub:show(max(0, top - y), min(h, bottom - y))
+		local layout_lines = sub.seen.lines
+		local from, to = sub:line_at_y(max(0, top - y)).index, sub:line_at_y(min(h, bottom - y)).index
+		local words = {} --: is(words, List(layout.Rect))
+		if #layout_lines > 0 then
+			for _, word in ipairs((comparison:words(block.region)) or {}) do for _, r in ipairs(sub:selection_rects(word.from_byte, word.to_byte, from, to)) do words[#words + 1] = r end end
+		end
+		if chosen and #layout_lines > 0 then
+			local a, b = max(0, chosen.from - base), min(sub.content.bytes, chosen.to - base)
+			if a < b then for _, r in ipairs(sub:selection_rects(a, b, from, to)) do selection[#selection + 1] = { x = r.x, y = r.y + y, w = r.w, h = r.h, line = r.line } end end
+		end
+		local above, below = layout_lines[from], layout_lines[to]
+		if above and below then base_from, base_to = min(base_from, base + above.start), max(base_to, base + below.finish) end
+		out.rows[#out.rows + 1] = { is = "removed", base = base, number = line_in(comparison.base, base), y = y, h = h, sub = sub, words = words, first = from, last = to }
+	end
+	for _, placed in ipairs(parts:rows_between(top, bottom)) do
+		local count = placed.row.name:match("^fold (%d+)")
+		if count then out.rows[#out.rows + 1] = { is = "fold", y = placed.y, h = placed.row.height, lines = tonumber(count) or 0, from = placed.row.from } end
+	end
+	table.sort(out.rows, function(a, b) return a.y < b.y end)
 	local coloring = comparison.coloring
 	if coloring and base_from < base_to then coloring:seen(base_from, min(base_to, base_from + MOST_COLORED)) end
 	return out
@@ -495,7 +698,7 @@ end
 
 function Editor:height()
 	local parts = self.parts
-	if parts then return parts:height() end
+	if parts then return parts:height() + (self.comparison and self.tail or 0) end
 	return self.layout.height
 end
 
@@ -512,6 +715,8 @@ end
 
 function Editor:set_width(width)
 	--: is(width, Optional(Number))
+	-- Removed lines wrap at it, too.
+	if width ~= self.width then self.compared = -1 end
 	self.width = width
 	self.tl:set_width(width)
 end
@@ -679,6 +884,11 @@ function Editor:press(x, y, unit, extend, adds)
 			end
 		end
 	end
+	if self:is_in_base(x) then
+		self.pressed = nil
+		return press_base(self, x, y, unit, extend == true)
+	end
+	self.base_chosen = nil
 	local pos, affinity = self:position_at(x, y)
 	self:drop_preedit()
 	local others, s, f = {}, pos, pos
@@ -706,7 +916,12 @@ function Editor:press(x, y, unit, extend, adds)
 end
 
 function Editor:drag(x, y)
-	local p = self.pressed
+	local p, chosen = self.pressed, self:chosen_in_base()
+	if chosen then
+		local _, from, to = base_at(self, x + self.base_by, y, chosen.unit)
+		chosen.from, chosen.to = min(chosen.first, from), max(chosen.last, to)
+		return
+	end
 	if not p then return end
 	local pos, affinity = self:position_at(x, y)
 	if p.unit == "char" then return choose(self, p.others, self.on.anchor, pos, affinity) end

@@ -71,11 +71,11 @@ int win_seek(win_file *file, long long at);
 // Waits until the disk has it.
 int win_sync(win_file *file);
 // about: WIN_ABOUT numbers: kind (WIN_FILE and so on), whether it can be written, size, when it changed (seconds since 1970, and nanoseconds), the number of its disk, its own number
-// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before), when it was made (as before), whether Windows encrypts it by itself, with a key of its user's. follows: whether a link leads on
+// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before), when it was made (as before), whether Windows encrypts it by itself, with a key of its user's, whether it's marked as hidden. follows: whether a link leads on
 int win_look(const char *path, int follows, double *about);
 // The same of what is open.
 int win_look_open(win_file *file, double *about);
-#define WIN_ABOUT 14
+#define WIN_ABOUT 15
 #define WIN_FILE 0
 #define WIN_FOLDER 1
 #define WIN_LINK 2
@@ -98,6 +98,9 @@ int win_do(int what, const char *from, const char *to);
 #define WIN_FREEZE 8 // nobody can write it until WIN_THAW
 #define WIN_THAW 9
 #define WIN_MAKE_OWN_FOLDER 10 // only this user, and who administers the computer, can look into it
+// Whether Windows offers this program of ours, a path, to this user to open files with; and to offer it, by this title, for files with these endings (without dots, spaces between them), or no longer. Nobody needs more rights for it.
+int win_is_open_with(const char *program);
+int win_open_with(const char *program, const char *title, const char *endings, int is_on);
 // Whether this user may write into it, by its rights and as it's marked: 1 or 0. Whether another program has it now makes no difference
 int win_can_write(const char *path);
 // Puts something into the Recycle Bin, which goes on by itself. Fails if Windows could only delete it for good.
@@ -148,14 +151,17 @@ void win_watch_close(win_watch *watch);
 
 // Programs ----------------------------------------------------------------------------------------
 
-// What shuts programs in: an AppContainer, which gets at no file, no other program and no network but what it's given. name: a new one for each
-win_container *win_shut(const char *name, int has_network);
+// What shuts programs in: an AppContainer, which gets at no file, no other program and no network but what it's given. name: a new one for each: "everything." or "everything.reads.", and 32 hexadecimal digits
+// notes: a folder of our own that is there, where it's written down as long as there is one, or "" for nowhere. If this process ends without win_unshut, win_clear_shut finds there what is left.
+win_container *win_shut(const char *name, int has_network, const char *notes);
 // Lets it at a file or a folder, which is noted in the access list of that and taken away by win_unshut.
 int win_let_at(win_container *container, const char *path, int can_write);
 void win_unshut(win_container *container);
+// path: a file in such a folder. Takes away what that container was given, and the container, and the file last. Fails with ERROR_SHARING_VIOLATION (32) while its process still runs.
+int win_clear_shut(const char *path);
 
 // One for win_start_locked: without anything that containers are given by themselves, but with the right to what win_let_ours_read was called for.
-win_container *win_shut_tight(const char *name);
+win_container *win_shut_tight(const char *name, const char *notes);
 // Lets all of those read this folder of our own, for good. Does nothing if they may already.
 int win_let_ours_read(const char *path);
 // Starts a program of ours that uses tools/shut.c, to read what strangers made. It has no standard streams, no environment, can start nothing and use nothing that belongs to
@@ -221,6 +227,16 @@ int win_window_draw(win_window *window, const unsigned int *pixels, size_t count
 int win_window_present(win_window *window);
 // In front of the others, if Windows lets this program do that now, or else the taskbar points at it. One that is minimized comes back.
 int win_window_take_keyboard(win_window *window);
+// The virtual desktop that it's on, as a text that stays the same for that desktop, also after the computer was started again. Returns its length, or fails, such as while Windows hasn't noticed the window yet.
+int win_window_desktop(win_window *window, unsigned char *room, size_t size);
+// Puts it there; the desktop that is shown stays. Fails if that desktop is gone.
+int win_window_to_desktop(win_window *window, const char *desktop);
+// Whether that desktop is shown now; also if nobody knows.
+int win_window_is_on_desktop(win_window *window);
+// Which one that is, as Windows numbers them for people, from 1; 0 if that can't be found out.
+int win_desktop_number(const char *desktop);
+// Before it's shown the first time: for Windows it's there then, but nobody sees it. is_hidden 0: it's seen, and in front if its desktop is shown.
+int win_window_hide(win_window *window, int is_hidden);
 // The pointer, whose button is pressed, moves it, or an edge. edge: 0 to move, or 1 left, 2 right, 3 top, 4 top-left, 5 top-right, 6 bottom, 7 bottom-left, 8 bottom-right
 int win_window_grab(win_window *window, int edge);
 // Makes it as large as the screen has room, or as it was before.
@@ -250,7 +266,7 @@ int win_window_keep_free(win_window *window, int edge, int thickness, double *pl
 #define WIN_PLACE 4
 // Which are held now: 1 shift, 2 ctrl, 4 alt, 8 the Windows key.
 int win_modifiers(void);
-// The index-th screen from 0: WIN_SCREEN numbers: x, y, w, h; the same without what bars keep free; device pixels for each logical one; whether it's the first one. Returns the length of its name, or 0 if there is none.
+// The index-th screen from 0: WIN_SCREEN numbers: x, y, w, h; the same without what bars keep free; device pixels for each logical one; whether it's the first one. Returns the length of its name, or 0 if there is none. After the name and a line break comes what Windows calls the monitor itself, which tells the same model apart by where it's connected; nothing if there is none.
 int win_screen(int index, double *about, unsigned char *room, size_t size);
 #define WIN_SCREEN 10
 

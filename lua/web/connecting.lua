@@ -1,7 +1,7 @@
 -- What there is to see where something is handed out (web.server): a link for one more device, the same as a picture to scan,
 -- and which devices were let in, each with a button that ends it. It is a description (ui.things), for a window or a dialog.
 --
---   connecting.new(options) -> connecting; options: { handing: web.server's, gives, copy(text), timers: those of the UI, from
+--   connecting.new(options) -> connecting; options: { handing: web.server's, invite(): the link, instead of the handing's own; about(gives): what a device can reach, by what web.devices has of it; gives, copy(text), timers: those of the UI, from
 --     its ui.kept, memory }
 --     gives: what others can do then, as a sentence, such as "Whoever is connected can see and change your songs."
 --   connecting:things(look) -> a list of things. look: the rules named "scan", "code", "address", "actions", "device" and "about" in
@@ -28,7 +28,7 @@ local WIDE = 264
 local QUIET = 4
 local MINUTE_MS = 60000
 
---: Options = { handing = servers.Handing, gives = String, copy = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
+--: Options = { handing = servers.Handing, invite = Optional(Function({}, { String })), about = Optional(Function({ String }, { String })), gives = String, copy = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
 
 local Connecting = {}
 Connecting.__index = Connecting
@@ -73,7 +73,7 @@ local function current(self)
 	noted:read("link")
 	local left = o.handing:left(self.link)
 	if not left then
-		self.link = o.handing:invite()
+		self.link = o.invite and o.invite() or o.handing:invite()
 		self.code = not is_here(self.link) and code_of(o.memory, self.link) or nil
 		left = o.handing:left(self.link)
 		o.timers:after(left or 0, function() noted:wrote("link") end)
@@ -158,9 +158,10 @@ function Connecting:things(look)
 	--: is(all, List(things.Thing))
 	for _, device in ipairs(devices) do
 		local name, pages = name_of(device.says), o.handing:pages(device.id)
+		local reaches = o.about and device.gives and o.about(device.gives) .. ", " or ""
 		all[#all + 1] = { kind = "group", key = device.id, look = look.device, label = name, children = {
 			{ kind = "text", key = "name", text = name },
-			{ kind = "text", key = "about", look = look.about, text = "Connected " .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
+			{ kind = "text", key = "about", look = look.about, text = reaches .. (reaches == "" and "Connected " or "connected ") .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
 			{ kind = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() o.handing:finish(device.id) end },
 		} }
 	end

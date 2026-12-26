@@ -8,6 +8,7 @@ import * as looks from "./example/song_looks.js";
 import song_page from "./example/song_page.js";
 import { View } from "./example/song_view.js";
 import { live } from "./live.js";
+import { linked } from "./sheets.js";
 import { show } from "./show.js";
 import { forget, reader, reading } from "./things/changes.js";
 
@@ -93,10 +94,10 @@ function run(view, kept) {
 		saved = text;
 		handed.kept.save(name, form, out);
 	}
-	const keep = show({
+	const { keep } = show({
 		kept,
 		page: () => page(view.form() === "tiles" ? looks.tiles : looks.list),
-		styles: new Map([[page(looks.list).look, sheet("list")], [page(looks.tiles).look, sheet("tiles")]]),
+		wear: linked(new Map([[page(looks.list).look, sheet("list")], [page(looks.tiles).look, sheet("tiles")]])),
 		noted() {
 			timer ??= setTimeout(save, SAVED_AFTER);
 		},

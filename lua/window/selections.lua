@@ -13,6 +13,7 @@ local latin1 = require("window.latin1")
 -- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
 -- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.
 --: Given = { types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), take = Function({ Optional(String) }, {}), done = Function({}, {}) }
+--: Hear = Function({ Optional(Given) }, {})
 
 
 local M = {}

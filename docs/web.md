@@ -73,7 +73,7 @@ The live connection is a WebSocket, because browsers allow only six HTTP/1.1 con
 - All addresses in a page must be relative.
 - The page keeps its path in `localStorage`, which is separate for each port, never in a cookie. Never put it into logs or error messages.
 - An unknown path and a wrong cookie get the same answer.
-- Several programs can't share one origin under different paths; the server refuses that.
+- If another program is reachable at the same origin under a different path (see "How it's reached"), its pages can read our `localStorage` and so learn the private path. They still can't read the cookie, but they can send requests with it, so only put programs you trust on the same origin.
 
 The server also answers only requests with its own `Host` and `Origin`, which prevents DNS rebinding and cross-site requests, and its Content-Security-Policy allows only our own scripts.
 
@@ -81,14 +81,27 @@ The server also answers only requests with its own `Host` and `Origin`, which pr
 
 ### HTTPS
 
-The server listens only on localhost and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`address=` in `examples/run.lua`).
+The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`address=` in `examples/run.lua`).
 Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`tests/front.js`), not with Tailscale itself.
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.
 
-## Proposal: the app in a browser
+## The app in a browser
 
-"this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer. Not built yet.
+"this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
+
+What works so far: folders, pictures and texts, in windows of their own, read-only, on this computer. Not yet in the page: search, editing, dragging things and pasting. Everything a page gets is read-only so far.
+
+```sh
+page/build built one=everything/start.js   # the page's program
+bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
+```
+
+- `lua/everything/web_page.lua` serves the page and says what a device can reach.
+- `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
+- `page/everything/page_presentation.js` shows the windows.
+- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`. The views themselves are the same.
+- `page/sheets.js` turns looks into style sheets in the page, so `look.json` and the size of things apply there, too.
 
 ### Where the two implementations meet
 
@@ -96,29 +109,30 @@ Not at `lua/window`: that interface passes drawings and raw input. A page made o
 
 The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua`, which takes a description (`ui.things`), a size, a shape, drag and drop, and callbacks. `ui.window` implements it on `lua/window`; the page implements it with elements.
 
-`thing_window.lua` is shared. It has only 8 places that don't compile. The rest of the errors come from what it requires in order to draw: the handle, the name, the marking menu, the palette and the window's edge. These have to be described as data (what each control is, on which side, what it does), with one module that draws them on the desktop and one that creates elements in a page.
+`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `everything.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. `page_presentation.js` creates elements: a bar at the top of each window with the path, messages, the menu and Close, because a finger can't point at something without pressing it. Dragging the bar moves the window, and a double click on it maximizes it.
 
 ### Windows in a page
 
-- **`lua/window/stack.lua`** (new, no DOM and no drawing): which windows there are, their position and size, stacking order and focus. It places new windows, moves, resizes and maximizes them, keeps them within reach, and says which window is at a point. It's a module of its own because a compositor needs the same logic.
-- **Layout depends on the space.** If two windows don't fit beside each other, the active one fills the page, and the browser's back button returns to the previous one. Otherwise they overlap freely.
-- **`page/show.js` has to show several windows.** It assumes that it owns the document: one `main`, IDs that are unique per page, and scrolling of the document (also in `rows.js`, `still.js`, `seen.js`, `planes.js`). Each window becomes an element with its own IDs and scrolling, and the width conditions of looks become `@container` instead of `@media`.
-  An `iframe` per window would keep the code as it is, but menus would be cut off at the window's edge, and every window would load the program again.
-- **Transparency and click-through** work without workarounds, since the page decides what a click hits. Blur is `backdrop-filter`.
+- **`lua/window/stack.lua`** (no DOM and no drawing): which windows there are, their position and size, stacking order and which is active. It's a module of its own because a compositor needs the same logic.
+- **Layout depends on the space.** If two windows don't fit beside each other, the active one fills the page, which the browser scrolls as usual. The others are hidden but stay loaded (at most 8), so the browser's back button returns to them at once. Otherwise they overlap freely.
+- **`page/show.js` shows a page in any element.** `prefix` begins the IDs of each window, `page/port.js` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
+  Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
+  An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
+- **Transparency:** what is behind a window shows through it, blurred with `backdrop-filter`. Clicking through the transparent parts of a picture isn't there yet.
 
 ### HTML
 
 "one thing i wanted was high quality html/js output". For everything the page shows:
 
-- The element that exists for something, not a `div` with a role: a window is an `article` with a heading, or a `dialog` if it's modal; a folder is a list of links, so "Open in new tab" and "Copy link" work; an image is an `img` with alt text. Other elements only where the layout needs them.
+- The element that exists for something, not a `div` with a role: a window is an `article` with a heading; the names in a folder are links, so "Open in new tab" and "Copy link" work; an image is an `img` with alt text. Other elements only where the layout needs them.
 - Every thing has an address of its own, which those links use. Opening it shows that thing.
-- Heading levels follow the nesting. So far everything is an `h1`.
+- Heading levels follow the nesting. So far everything is an `h1`, one in each `article`.
 - Without CSS, and in reader mode, the page is readable and in a sensible order: the elements of windows are in the order in which they were opened, and stacking is only `z-index`.
 - The browser's find, zoom, selection and printing keep working.
 
 ### Input depends on the device, not on the page
 
-- Opening an item is a binding: a double click with a mouse, a tap with a finger, on the desktop as well.
+- Opening an item is a binding (`open` in `shipped.lua`): a double click with a mouse, a tap with a finger, on the desktop as well.
 - Controls are at least 44 px high if the primary pointer is a finger (a condition of looks, `(pointer: coarse)` in CSS).
 - Text opens in view mode, so a tap doesn't open an on-screen keyboard.
 - The browser keeps Ctrl+W, Ctrl+N and Ctrl+T, so the page has other keys for these actions. In fullscreen, and if the page is installed as an app, some browsers pass them on.
@@ -127,16 +141,29 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 What is shared is a thing: a file, a folder, or the whole app, which can open any path. The page gets that thing and whatever can be reached from it (`web.reaching`). There's no separate list of allowed folders.
 
-Read-only is chosen each time something is shared. The server then offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons. `web/server.lua` always sets a `change_key` and gives every device the same things; both become part of what is stored for each connected device.
+Read-only is chosen each time something is shared. The server then offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons. What a device gets is stored with it (`gives` in `web/devices.lua`, in `devices.json`). So far that's a path, always read-only, because the page can't change anything yet; the choice comes with editing in the page.
+
+"Share with a device…" in the menu of a file or folder opens `everything/sharing_window.lua`, with a link, a QR code and the connected devices. A single file is shared as a folder in which only that file can be seen (`folders/single.lua`). A device keeps its access until it's disconnected, also if sharing is turned off and on again.
 
 ### How it's reached
 
-Off until the user turns it on. Then it's configuration:
+Off until the user turns it on. `everything/sharing.lua` keeps the configuration in `sharing.json`, next to `look.json`, and applies changes to the file immediately. The window offers "Only this computer" and "Devices in the same network"; everything else is in the file:
 
-- **Listening on** localhost, any address of the computer, or a Unix socket. `linux/listeners.lua` only allows localhost so far.
-- **Public addresses,** such as `https://machine.example.ts.net` or `https://example.org/files/`. These decide which `Host` and `Origin` are accepted. The proxy in front (tailscale serve, Caddy, nginx, SSH) may remove the path prefix or keep it.
-- **Under a prefix,** cookies are limited to it, and `/enter` and `/enter.js` have to become relative. Other programs on the same origin can read our `localStorage`, and so learn the private path, but not the cookie. "Authorization" above has to say so instead of refusing prefixes.
-- **Without HTTPS** browsers disable the clipboard, installing the page and service workers, and others in the network can read along. The page says so where it matters.
+```json
+{
+	"on": true,
+	"listen": ["localhost", "/run/user/1000/everything.sock"],
+	"port": 8427,
+	"addresses": ["https://machine.example.ts.net", "https://example.org/files/"]
+}
+```
+
+
+- **`listen`:** `localhost`, an address of the computer, `0.0.0.0` (all IPv4 addresses), `::` (all addresses), or the path of a Unix socket. If one of them doesn't work, the others still do, and the window shows the reason. Everyone who can enter the directory of a socket can connect to it, as with localhost; they still need a link. On Windows only `localhost` works so far.
+- While sharing is on, the program keeps running without windows. "Quit" ends it, and at the next start sharing is on again.
+- **`addresses`:** how it's reached through a proxy or a name. The first is used for links, and the window lets one choose another. These decide which `Host` and `Origin` are accepted. The proxy in front (tailscale serve, Caddy, nginx, SSH) may remove the path prefix or keep it. If it listens on more than localhost, IP addresses are accepted as well: no other website can have one as its name, so DNS rebinding doesn't work with them.
+- **Under a prefix,** the cookie, `/enter` and `/enter.js` are below it, too.
+- **Without HTTPS** browsers disable the clipboard, installing the page and service workers, and others in the network can read along. The window says so.
 
 ### Loading
 
@@ -150,9 +177,9 @@ Nothing can be shown outside the page, and files can't be dragged from it to oth
 
 ### Order
 
-1. **Views:** `folder`, `picture` and `text` compile, and the page reaches files through `everything.reach`. Shown without window controls, one filling the page. Input types as above.
-2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before.
-3. **Windows in a page:** `stack.lua`, several windows in `show.js`, and the controls around a window.
-4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes.
+1. **Views:** `folder`, `picture` and `text` in the page, without window controls, one filling the page. Input types as above. Done.
+2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done.
+3. **Windows in a page:** `stack.lua`, several windows in `show.js`, and the controls around a window. Done.
+4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes. Done, except for allowing changes.
 
-1 and 4 don't depend on the others. 3 is the largest part, and needs 2.
+

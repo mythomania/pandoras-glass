@@ -1,9 +1,11 @@
--- What can be done in a text that is being edited, as commands with an id: everything a key does there but typing itself. ui.typing runs them by their keys, and a program offers those with a label
--- in its menus and its palette (typing.actions).
+-- All commands for editing text, except typing itself. ui.typing runs them by their shortcuts, and programs offer those with a label in menus and the command palette (typing.actions).
 --
---   text_commands.list: Command: id. label: for people; without it, only a key makes sense for it. keys: as in ui.bindings. changes: whether it needs a text that can be changed. lines: whether it needs
---     one of several lines. code: whether only texts with a ui.field Code have it. compares: whether only while it is compared with another version. run(ed, field, e): whether it did something; if not, the key goes to whoever is around the text. e: nil unless a key ran it
---   text_commands.bindings: the keys, for bindings.bind; their scope is "text"
+--   text_commands.list: Command:
+--     id. label: for users; without it, the command is only useful with a shortcut. keys: as in ui.bindings
+--     changes: only for editable texts. lines: only for texts with several lines. code: only for texts with a ui.field Code. compares: only while the text is compared with another version
+--     swaps: only if that other version can be edited too (ui.compared)
+--     run(ed, field, e): returns whether it did something; if not, the key is passed to the elements around the text. e: the event, nil if it wasn't run by a key
+--   text_commands.bindings: the shortcuts, for bindings.bind, with the scope "text"
 local bindings = require("ui.bindings")
 local brackets = require("text.brackets")
 local controls = require("ui.control")
@@ -14,8 +16,8 @@ local line_edits = require("text.line_edits")
 local M = {}
 
 --: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
---: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, run = Run }
---: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean) }
+--: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, run = Run }
+--: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean) }
 
 local list, keys_of = {}, {}
 --: is(list, List(Command))
@@ -23,7 +25,7 @@ local list, keys_of = {}, {}
 
 local function add(id, label, keys, needs, run)
 	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
-	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, run = run }
+	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, run = run }
 	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
 end
 --: is_function(add, { String, Optional(String), List(String), Needs, Run }, {})
@@ -56,7 +58,7 @@ moves("line_start", "home", always(function(ed, extend) ed:move_line_start(exten
 moves("line_end", "end", always(function(ed, extend) ed:move_line_end(extend) end))
 moves("start", "ctrl+home", always(function(ed, extend) ed:move_start(extend) end))
 moves("end", "ctrl+end", always(function(ed, extend) ed:move_end(extend) end))
--- e.by: how many lines, which only the view around it knows for a page.
+-- e.by: the number of lines for page up and down, which only the view around it knows.
 local function by_lines(ed, extend, e)
 	--: is(ed, editor.Editor); is(extend, Boolean); is(e, Optional(controls.Key))
 	local by = e and e.by
@@ -96,13 +98,13 @@ add("one_cursor", nil, { "escape" }, { lines = true }, function(ed)
 	return true
 end)
 
--- How far away the other bracket is looked for.
+-- The maximum distance at which a matching bracket is searched.
 local FAR = 4194304
 add("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { code = true }, function(ed, one)
 	local content, caret = ed.on.content, ed.on.caret
 	local at = brackets.beside(content, caret)
 	local other = at and brackets.partner(content, at, one.coloring, FAR)
-	-- On the same side of it, so that doing it twice leads back.
+	-- On the same side of the bracket, so that running it twice returns to the start.
 	if at and other then ed.on:select(other + caret - at, other + caret - at) end
 	return true
 end)
@@ -112,7 +114,7 @@ end)
 local function to_change(ed, one, dir)
 	--: is(ed, editor.Editor); is(one, field.Field); is(dir, Number)
 	local comparison, on = one.comparison, ed.on
-	-- After the last one comes the first, and the other way around.
+	-- Wraps around at both ends.
 	local found = comparison and (comparison:next(on.caret, dir) or comparison:next(dir > 0 and -1 or on:length() + 1, dir))
 	if found then on:select(found.from_after, found.from_after) end
 end
@@ -126,6 +128,19 @@ add("previous_change", "Previous change", { "shift+f7" }, { compares = true }, f
 	to_change(ed, one, -1)
 	return true
 end)
+add("whitespace_changes", "Show or hide whitespace changes", {}, { compares = true }, function(_, one)
+	local comparison = one.comparison
+	if comparison then comparison:set_how({ ignores_space = not comparison.how.ignores_space }) end
+	return comparison ~= nil
+end)
+
+add("swap_sides", "Swap sides", {}, { compares = true, swaps = true }, function(_, one)
+	local comparison = one.comparison
+	local swap = comparison and comparison.swap
+	if swap then swap() end
+	return swap ~= nil
+end)
+
 add("revert_change", "Revert change", { "ctrl+alt+z" }, { compares = true, changes = true }, function(ed, one)
 	local comparison, at = one.comparison, ed.on.caret
 	local region = comparison and comparison.regions[comparison:first(at)]
@@ -136,7 +151,7 @@ end)
 -- Changing -----------------------------------------------------------------------------------
 
 add("undo_edit", nil, { "ctrl+z" }, { changes = true }, function(ed)
-	-- With nothing left, it's about what is around the field.
+	-- In an empty text, the key applies to what is around the field.
 	if #ed.on.done == 0 then return false end
 	ed.on:undo()
 	return true
@@ -181,7 +196,7 @@ on_lines("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {}, functio
 on_lines("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) line_edits.remove(ed.on) end)
 on_lines("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join(ed.on) end)
 
--- What one step of indentation is: as the text has it, or else as its kind of text has it.
+-- One level of indentation: detected from the text, or else the default for its language.
 local function unit_of(ed, one)
 	--: is(ed, editor.Editor); is(one, field.Field)
 	local code = one.code
@@ -198,7 +213,7 @@ end
 
 on_lines("indent", "Indent", { "ctrl+]" }, {}, function(ed, one) line_edits.indent(ed.on, unit_of(ed, one)) end)
 on_lines("unindent", "Unindent", { "ctrl+[" }, {}, outdent)
--- In a text that isn't code, Tab goes to the next control.
+-- In texts that aren't code, Tab moves to the next control.
 add("insert_tab", nil, { "tab" }, { changes = true, lines = true, code = true }, function(ed, one)
 	local on, unit = ed.on, unit_of(ed, one)
 	for _, selection in ipairs(on.selected) do

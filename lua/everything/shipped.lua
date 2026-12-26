@@ -1,7 +1,8 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
-local looks = require("everything.look")
+local looks = require("everything.look_layers")
+local schema_settings = require("data.schema_settings")
 
 local M = {}
 
@@ -25,6 +26,7 @@ M.people = {
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
+	share = { label = "Share with a device…", words = "web browser phone link qr code network connect send devices" },
 	show_path = { label = "Show path", is_here = true, asks = "Path" },
 	edit = { label = "Edit", is_here = true },
 	apply = { label = "Done editing", is_here = true },
@@ -40,7 +42,15 @@ M.people = {
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
+	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
+	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
+	choose_schema = { label = "Choose schema…", asks = "Address or path of the schema, or none", is_here = true },
+	remove_schema = { label = "Remove chosen schema", is_here = true },
+	update_schema = { label = "Update schema", is_here = true },
+	more_schemas = { label = "Download related schemas…", is_here = true },
+	show_unset = { label = "Show unset fields", is_here = true },
+	hide_unset = { label = "Hide unset fields", is_here = true },
 	change_name = { label = "Rename", is_here = true },
 	add_entry = { label = "Add entry", is_here = true },
 	remove_entry = { label = "Delete entry", is_here = true },
@@ -65,6 +75,7 @@ M.people = {
 	remove_rows = { label = "Delete rows", is_here = true },
 	edit_cell = { label = "Edit cell", is_here = true },
 	copy_cells = { label = "Copy cells", is_here = true },
+	paste_cells = { label = "Paste cells", is_here = true },
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
@@ -88,6 +99,8 @@ M.people = {
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
 	edit_look = { label = "Appearance settings…", is_here = true },
+	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
+	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
@@ -111,6 +124,7 @@ local WORDS = {
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
 	as_table = "grid rows columns",
+	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
 	add_entry = "new insert",
@@ -120,6 +134,9 @@ local WORDS = {
 	make_text = "make the value a text",
 	make_number = "make the value a number",
 	copy_entry_path = "copy where the entry is",
+	choose_schema = "json schema description validate",
+	show_unset = "possible optional properties defaults schema",
+	hide_unset = "possible optional properties defaults schema",
 	find_entry = "search in this",
 	next_mistake = "mistake problem",
 	keep_mine = "write mine into the file",
@@ -138,18 +155,23 @@ local WORDS = {
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
 	edit_look = "change look as a text settings colors theme opacity transparency",
+	open_with = "open with register default program file types explorer",
+	not_open_with = "open with unregister default program file types explorer",
 }
 for id, words in pairs(WORDS) do
 	local person = M.people[id]
 	if person then person.words = words end
 end
 
+-- The endings of files that it's offered for by the system, with those of the languages.
+M.opens = "png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
+
 -- What only a window can do with a control beside a thing, for whoever points at the control.
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
--- or ":drag"; "thing:drag": what is under the pointer is pulled away. A Way's page and its lists have the keys of their own kind (ARIA) besides.
+-- or ":drag"; "thing:drag": what is under the pointer is pulled away. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
@@ -175,7 +197,8 @@ M.bindings = {
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
-	{ id = "open", scope = "thing", keys = { "enter" } },
+	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
+	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
@@ -232,7 +255,7 @@ all.behind = "color"
 light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
 dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
 picture.behind = "nothing"
-M.look = { views = {}, as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
+M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
 -- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.

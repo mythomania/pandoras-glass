@@ -1,190 +1,110 @@
--- A window, as a program sees it on any system: what it tells, what it's asked for, and the types of it. lua/wayland and
--- lua/windows make them. Everything here is in the program's hands but where the window ends up.
+-- The interface of a window, implemented by lua/wayland and lua/windows.
 --
---   Options: { title, width, height, min_width, min_height (logical pixels; the least size may be left out), touch (true:
---       fingers come as touch events; without it, some systems make a pointer of them), bare (true: no title bar and borders of
---       the system's, and what is behind shows where the picture isn't opaque), floats (true: it would like to lie over others
---       and not beside them. Some desktops arrange all windows, and only take it from one that can't be resized, so it may not
---       be until it is shown) }
---       session: so that the desktop can have it again where it was, in a later run of the program, if it can: id: what `began` was told then; nil: it's a new one. began(id): what to keep for the next time;
---       it's never called where the desktop can't. There, place: what `moved` was told last; nil: it's a new one. moved(place): it's somewhere else now. restored(workspace): it was put to its place, on that
---       workspace, if that isn't visible. Everything else that there is to a window, such as its size, is the program's to keep
---   where: window.places' Where; nil: an ordinary one
+--   Options:
+--     title, width, height, min_width, min_height: in logical pixels; the minimum size is optional
+--     touch: true: touches are reported as touch events. Otherwise some systems convert them to pointer events
+--     bare: true: no title bar and border from the system, and transparent parts of the content show what is behind the window
+--     floats: true: prefers to float above other windows. Some tiling desktops only do that for windows that can't be resized, so it may not be resizable until it's shown
+--     session: for restoring the position in a later run of the program. All other state, such as the size, has to be saved by the program
+--       id: the value that `began` received in the earlier run; nil: a new window. began(id): the value to save. Never called if the desktop doesn't support this
+--       place: the last value that `moved` received; nil: a new window. moved(place): the position has changed. restored(workspace): the window was moved to its place, on this workspace, if that isn't visible
+--   where: window.places' Where; nil: an ordinary window
 --
 -- Fields:
---   w, h: the size in device pixels; scale: device pixels per logical pixel
---     (a multiple of 1/120)
---   csd: true when the system draws no title bar and borders, so the
---     program must draw its own and offer moving, resizing, maximizing,
---     the system's menu and closing
---   constrained: whether the desktop says how large it is, as it's tiled, maximized or fills the screen
---   can_blur: whether the desktop can blur what is behind it
---   maximized: whether it fills the screen, by the person or by maximize()
---   where: where it is, by window.places
---   tag: how window.stands names it; nil: it doesn't know this window
---   is_waiting: whether it's pinned to a screen that isn't there, and is shown
---     once it is. ready() is false until then
+--   w, h: the size in device pixels; scale: device pixels per logical pixel (a multiple of 1/120)
+--   csd: true if the system draws no title bar and border, so the program has to draw them and support moving, resizing, maximizing, the system's menu and closing
+--   constrained: whether the desktop determines the size, because the window is tiled, maximized or fullscreen
+--   can_blur: whether the desktop can blur what is behind the window
+--   maximized: whether it's maximized, by the user or by maximize()
+--   where: its current window.places' Where
+--   tag: its identifier in window.stands; nil: that doesn't know this window
+--   is_waiting: whether it's pinned to a screen that doesn't exist at the moment. It's shown when the screen is connected, and ready() is false until then
 --
 -- Methods:
---   put(where) -> whether it can, and why not: from now on it's there. What it
---     shows has to be drawn again after a "resize"; its popups are closed, and
---     the keyboard, pointer and fingers leave it, unless it's only pinned in another way
---   shift(left, top): for one that is pinned: these gaps from the next show() on, both at the same moment
---   popups_shown() -> what its popups show, from back to front: list, and where the top left of that is from the window's; box: where it is without its margin. grab: as it was opened. Logical pixels
---   problem_with(where) -> why it can't be there, or nil
---   poll(timeout_ms) -> events: what happened, waiting up to timeout_ms (-1:
---     without limit) for something to. It may return none early, when other
---     connections of the program were served meanwhile, as what they
---     brought may need showing.
---   ready() -> whether a frame can be drawn now. The system paces
---     frames; a "frame" event follows once it may have become true again.
---   show(list, changed): the next frame, only when ready() is true. list
---     (draw.list): all that the window shows from now on, in logical pixels;
---     where the window isn't bare, it covers all of it. changed: where it's
---     other than the last one, rectangles { x0, y0, x1, y1 } in device pixels;
---     after a resize all is drawn anew in any case. Who draws it, and when
---     exactly, is up to the system
---   room() -> how large an ordinary window can be where this one is, and leave something of the screen free: w, h in logical pixels; nil if nobody knows
---   tell_place(): tells `moved` where it is right now, if that isn't said yet; waits for the desktop's answer, but not long
---   go_to(): the desktop shows the workspace that it's on, and gives it the keyboard. Only where `moved` is told; elsewhere nothing happens
---   reshape(within, cannot): it gets another size, and another place if the desktop lets a program set that. within(room) -> box, or nil to leave it as it is: may be called later, with the room there is for
---     windows on this screen; both in logical pixels with the top left of the window as 0, 0. Where the desktop chooses the place, that of box counts for nothing. It comes with a "resize". cannot(): somebody
---     else says how large it is, as when it's tiled
---   own_size() -> how large it is when nobody but the person and the program says so, logical pixels: not as it is while it fills the screen or a part of it
---   forget(): it isn't to come back, so the desktop needn't remember where it was
---   blur(w, h, round) -> whether that is another one than before: what is behind that much of it is blurred from the next drawing on, with corners so round, in logical pixels; nil: nothing of it
---   ask_to_show() -> a token, which lets another window of anyone come to the front in the name of who just used this one, also when this one is gone by then; nil where there is no such thing
---   come_forward(token): the desktop puts it in front, or only points at it, as it sees fit
---   resize(w, h) -> whether it did: false while the window is maximized,
---     fullscreen or tiled. Logical pixels.
---   set_title(title): what it's called from now on
---   begin_move(), begin_resize(edge, shape): the pointer, whose button was just
---     pressed, moves the window or its edge: "n", "ne", "e", "se", "s",
---     "sw", "w" or "nw". begin_move() -> whether the system has the pointer from then on. If not, its events still come here until the button is released, and what was pressed
---     has to stay until then. shape: how many times as wide as high it stays, for a system that doesn't ask `fit`
---   takes(rects): only there it gets the pointer, touch and what is dropped; elsewhere what lies behind it does. Logical pixels, whole numbers; nil: everywhere. What stands beside it isn't concerned
---   edgeless(whether): the system draws nothing around it either, no border, shadow or round corners, where it can be asked for that. It counts once the window is shown, so it's
---     said again with each drawing
---   keep_shape(whether): where the size is the system's to say and `fit` isn't asked, it's told to keep the window as wide for its height as it is; said again with each drawing, too
---   own_edges: its edges can be pulled although the system draws something around it, as nothing else there can be
---   maximize(whether): fills the room there is, or is again as it was before
---   show_menu(x, y): what the system lets one do with any window, as its own title
---     bar has it at the right button, which was just pressed there. It does
---     nothing where there is no such menu
---   set_cursor(shape): shows the pointer over the window in shape, a name
---     of window.shapes', also when it was hidden.
---   hide_cursor(): until the next set_cursor.
---   set_text_input(state): what the input method is told of the focused text
---     field, or nil when none has focus (any preedit is then dropped):
---     { text (around the caret, or all), cursor, anchor (byte offsets in
---     text), rect = { x, y, w, h } (the caret, device pixels), multiline,
---     purpose ("normal", the default, or "password"), popup (that rect is
---     in, nil for the window) }.
---   set_clipboard(which, text): offers text as "clipboard" or "primary" (the
---     selection that middle click pastes, where the system has one; it does nothing elsewhere) until another program takes it;
---     nil gives it up.
---   get_clipboard(which, fn): fn(text or nil) from within a poll.
---   offer(which, offered): the same as set_clipboard with anything
---     (window.selections' Offered). It outlives the window as long as the program runs, so its write can be called after the window is closed
---   given(which) -> what is there (window.selections' Given), or nil
---   drag(offered, icon, popup) -> whether it begins: the pointer, whose button is
---     still pressed, in that popup, or in the window if it's nil, takes that along to wherever it's let go. No event comes for
---     the button any more. icon: { w, h (logical pixels), list }, or nil
---   open_popup(place) -> popup, or nil and why: a surface above the window,
---     which may reach beyond it. place, in the window's device pixels:
---       rect: { x, y, w, h }, what it belongs to in the window
---       w, h: how large it should be
---       anchor: which point of rect, "center" or a side or corner: "top",
---         "bottom", "left", "right", "top_left", "top_right", "bottom_left",
---         "bottom_right"
---       gravity: to which side of that point the popup lies, by the same names:
---         below a button and beginning at its left are anchor "bottom_left"
---         and gravity "bottom_right"
---       dx, dy: how much further right and down
---       adjust: what may be done where there's no room, a list of "flip_x",
---         "flip_y" (to the other side), "slide_x", "slide_y", "resize_x",
---         "resize_y"; tried in this order. Nothing by default.
---       grab: true for a menu: a press outside of the program closes it. It has to
---         answer a press of a button, key or finger, and belong to the window or
---         to the newest popup with a grab.
---       translucent: true if what is behind it shows where its picture isn't
---         opaque
---       margin: { top, right, bottom, left }, how much there is around it for a
---         shadow. It's translucent then. rect, w and h don't count it, and a press
---         there goes to what lies below.
---   modifiers() -> shift, ctrl, alt, super: which are held now
---   deadline() -> until when nobody may wait longer than that, in now_ms' time, or nil: when a key repeats, for example
+--   put(where) -> whether it's possible, and why not: changes the kind of place. The content has to be drawn again after a "resize". Its popups are closed, and it loses the keyboard, pointer and touches, unless it only changes how it's pinned
+--   shift(left, top): for pinned windows: changes these gaps together with the next show()
+--   popups_shown() -> its popups from back to front, in logical pixels: list: the content, with its top left corner relative to the window; box: the position without the margin; grab: as passed to open_popup
+--   problem_with(where) -> why it can't be put there, or nil
+--   poll(timeout_ms) -> events: waits for events for up to timeout_ms (-1: without limit). It can return an empty list early if other connections of the program received something, because that may have to be displayed
+--   ready() -> whether a frame can be drawn now. The system determines the frame rate; a "frame" event is sent when this may have become true again
+--   show(list, changed): displays the next frame; only when ready() is true. list (draw.list): the complete content, in logical pixels. If the window isn't bare, it has to cover all of it. changed: the parts that differ from the previous frame, as rectangles
+--     { x0, y0, x1, y1 } in device pixels; after a resize, everything is drawn in any case. The system determines what draws it and when
+--   room() -> the maximum size of an ordinary window on this screen that leaves some space free: w, h in logical pixels; nil if unknown
+--   tell_place(): calls `moved` with the current position if it has changed. Waits for the desktop's answer, but only briefly
+--   go_to(): switches to the window's workspace and gives it the keyboard focus. Only on desktops where `moved` is called; does nothing elsewhere
+--   reshape(within, cannot): changes the size, and also the position if the desktop allows that. within(room) -> box, or nil to change nothing: can be called later. room: the available area on this screen. Both are in logical pixels
+--     relative to the window's top left corner. If the desktop determines the position, that of the box is ignored. A "resize" follows. cannot(): called if the desktop determines the size, for example because the window is tiled
+--   own_size() -> its size in logical pixels when it isn't maximized, fullscreen or tiled
+--   forget(): the window won't be restored, so the desktop doesn't have to remember its position
+--   blur(w, h, round) -> whether this is a change: blurs what is behind this part of the window, with this corner radius, from the next frame on. Logical pixels; nil: no blur
+--   ask_to_show() -> a token that allows another window, of any program, to come to the front on behalf of the user's last action in this one, even after this one is closed; nil if not supported
+--   come_forward(token): asks the desktop to bring the window to the front. It may only highlight it instead
+--   resize(w, h) -> whether it was resized: false while the window is maximized, fullscreen or tiled. Logical pixels
+--   set_title(title)
+--   begin_move(), begin_resize(edge, shape): moves the window or its edge with the pointer, whose button was just pressed. edge: "n", "ne", "e", "se", "s", "sw", "w" or "nw". begin_move() -> whether the system handles the pointer from now on. If not, its events still
+--     arrive here until the button is released, and the pressed element has to exist until then. shape: the aspect ratio (width / height) to keep, for systems that don't call `fit`
+--   takes(rects): the area that receives the pointer, touches and drops; elsewhere, whatever is behind the window gets them. Whole logical pixels; nil: everywhere. Popups aren't affected
+--   edgeless(whether): asks the system to draw no border, shadow or rounded corners around the window either. It only works once the window is shown, so call it again with each frame
+--   keep_shape(whether): asks the system to keep the aspect ratio when it determines the size and doesn't call `fit`. Call it again with each frame
+--   own_edges: the program should let the user resize the window at its edges although the system draws decorations, because these don't support it
+--   maximize(whether)
+--   show_menu(x, y): shows the system's window menu, as for a right-click on a title bar; the button was just pressed there. Does nothing if there is no such menu
+--   set_cursor(shape): sets the pointer's shape over the window (window.shapes), and shows it if it was hidden
+--   hide_cursor(): until the next set_cursor
+--   set_text_input(state): the focused text field, for the input method, or nil if none has the focus, which removes any preedit text:
+--     { text (all, or the part around the caret), cursor, anchor (byte offsets in text), rect = { x, y, w, h } (of the caret, in device pixels), multiline, purpose ("normal", the default, or "password"), popup (the one that contains it, nil for the window) }
+--   set_clipboard(which, text): offers text as "clipboard" or "primary" (the selection that a middle click pastes; does nothing on systems without it) until another program replaces it; nil withdraws it
+--   get_clipboard(which, fn): calls fn(text or nil) from within a poll
+--   offer(which, offered): like set_clipboard, but for any content (window.selections' Offered). It stays available after the window is closed, as long as the program runs, so its write can be called later
+--   given(which) -> the current content (window.selections' Given), or nil
+--   drag(offered, icon, popup) -> whether it started: starts drag and drop with the pointer, whose button is still pressed, in that popup, or in the window if nil. No further events are sent for that button. icon: { w, h (logical pixels), list }, or nil
+--   open_popup(place) -> popup, or nil and why: a surface above the window that can extend beyond it. place, in the window's device pixels:
+--     rect: { x, y, w, h }: the anchor rectangle in the window
+--     w, h: the preferred size
+--     anchor: a point of rect: "center", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left" or "bottom_right"
+--     gravity: the direction from that point in which the popup extends, with the same names. For example, a menu below a button has the anchor "bottom_left" and the gravity "bottom_right"
+--     dx, dy: an additional offset to the right and down
+--     adjust: what to do if there isn't enough space, in this order: "flip_x", "flip_y" (use the other side), "slide_x", "slide_y", "resize_x", "resize_y". Default: nothing
+--     grab: true for menus: a press outside of the program closes it. It has to be opened in response to a button, key or touch, and belong to the window or to the newest popup with a grab
+--     translucent: true if its content has transparent parts
+--     margin: { top, right, bottom, left }: additional space around it for a shadow, which makes it translucent. rect, w and h don't include it, and presses there go to whatever is below
+--   modifiers() -> shift, ctrl, alt, super: which are pressed
+--   deadline() -> the latest time at which poll has to run again, in now_ms' time, for example for key repeat; or nil
 --   close()
 --
--- A popup:
---   w, h, scale, ready(), show(list, changed): as the window's. ready() is
---     false until its first "resize", which says how large it is, with its
---     margin.
---   margin: { top, right, bottom, left } as it came out, in device pixels
---   position() -> x, y: its top-left from the window's, in the window's device
---     pixels
---   open_popup(place): one that belongs to it, with rect in it
---   move(place) -> whether it can: puts it elsewhere or gives it another
---     size, which a "resize" says; grab stays as it was. Not every
---     system can.
---   close(): it and those in it; no event comes for them.
---   closed: whether it is, by close() or a "popup_done"
+-- Popup:
+--   w, h, scale, ready(), show(list, changed): as for the window. ready() is false until its first "resize", which sets its size including the margin
+--   margin: { top, right, bottom, left }: the actual margin, in device pixels
+--   position() -> x, y: of its top left corner relative to the window's, in the window's device pixels
+--   open_popup(place): opens a popup that belongs to this one, with rect relative to it
+--   move(place) -> whether it's supported: changes the position or size, which is reported by a "resize". grab can't be changed
+--   close(): closes it and the popups that belong to it, without events for them
+--   closed: whether it was closed, by close() or a "popup_done"
 --
--- Events (positions in device pixels from the top-left of the window, or of the
--- popup in the field popup, which those of a popup have; time: when the
--- system says that it happened, however late the program reads it, in ms
--- from an unknown beginning, and from 0 again after 2^32):
---   { type = "resize", w, h }: everything needs drawing
+-- Events. Positions are device pixels from the top left corner of the window, or of the popup in the field popup, which all events in popups have. time: when it happened according to the system, in ms from an arbitrary start, wrapping around after 2^32:
+--   { type = "resize", w, h }: everything has to be drawn again
 --   { type = "scale", scale }: a resize follows
 --   { type = "frame" }: ready() may have become true
---   { type = "close" }: the person asked to close the window, or the
---     connection ended, for the reason in the window's `dead`. When the
---     compositor restarts, the window reconnects instead: focus is lost,
---     popups are closed, and "decoration", "scale" and "resize" follow
---   { type = "decoration", csd }: csd, constrained or can_blur is another one
---   { type = "focus", focused }: the window gained or lost the keyboard
---   { type = "drag", what, given, x, y }: something is dragged over the window or
---     a popup, from anywhere. what: "enter", "move", "leave" or "drop". given: as
---     window.selections has it: call take() after "enter" or "move", and done()
---     once after "drop"
---   { type = "popup_done", popup }: the system closed the popup; those in it
---     come before it
---   { type = "pointer_move", x, y, time (nil when the pointer only came in) },
---     { type = "pointer_leave" }
---   { type = "pointer_button", button (1 left, 2 middle, 3 right), down, x, y,
---     time, shift, ctrl, alt, super (modifiers held) }
---   { type = "scroll", x, y (the pointer), dx, dy (how far, right and down
---     positive), steps_x, steps_y (wheel steps, fractions for
---     high-resolution wheels; nil when the device has none), source
---     ("wheel", "finger", "continuous", "wheel_tilt" or nil), stop_x, stop_y
---     (true when fingers on a touchpad ended scrolling that way), time }
---   { type = "touch_down", id, x, y, time, shift, ctrl, alt, super }: a finger
---     touches; id is its number until it goes, and another's afterwards
---   { type = "touch_move", id, x, y, time }: also outside of the window or popup
---     that the finger came down on, whose it stays
+--   { type = "close" }: the user asked to close the window, or the connection ended; then the window's `dead` is the reason. If the compositor restarts, the window reconnects instead: it loses the focus, its popups are closed, and "decoration", "scale" and "resize"
+--     follow
+--   { type = "decoration", csd }: csd, constrained or can_blur has changed
+--   { type = "focus", focused }: the window gained or lost the keyboard focus
+--   { type = "drag", what, given, x, y }: something is dragged over the window or a popup, by any program. what: "enter", "move", "leave" or "drop". given: as in window.selections: call take() after "enter" or "move", and done() once after "drop"
+--   { type = "popup_done", popup }: the system closed the popup. Popups that belong to it are reported first
+--   { type = "pointer_move", x, y, time (nil when the pointer only entered) }, { type = "pointer_leave" }
+--   { type = "pointer_button", button (1 left, 2 middle, 3 right), down, x, y, time, shift, ctrl, alt, super (modifiers) }
+--   { type = "scroll", x, y (the pointer), dx, dy (the distance, positive to the right and down), steps_x, steps_y (wheel steps, fractions for high-resolution wheels; nil if the device has none), source ("wheel", "finger", "continuous", "wheel_tilt" or nil),
+--     stop_x, stop_y (true when touchpad scrolling in this direction ended), time }
+--   { type = "touch_down", id, x, y, time, shift, ctrl, alt, super }: id identifies the finger until it's lifted, and can be reused afterwards
+--   { type = "touch_move", id, x, y, time }: also outside of the window or popup where the touch started, which gets all of its events
 --   { type = "touch_up", id, x, y, time, shift, ctrl, alt, super }
---   { type = "touch_cancel", id }: the finger is gone, and nothing was meant
---     by it, as the system took it for something of its own. Fingers that
---     move or go at the same time come from one poll.
---   { type = "key", key, text, time, shift, ctrl, alt, super, repeat }: a key
---     press, or a repeat of one (repeat true), whose time is when it was due.
---     One that an input method makes up has the time of the last real one
---     key: tab, enter, space, escape, backspace, delete, insert, left, right,
---       up, down, page_up, page_down, home, end, menu, f1..f24 for keys that
---       type no character (keypad keys as their main keyboard equivalents);
---       for one that does, the character its first shift level types
---       (lowercase), in the active layout, or when that isn't ASCII in the
---       first layout where it is, so shortcuts work in non-Latin layouts; nil
---       when neither exists
---     text: the UTF-8 text the press types after dead keys and compose, or
---       nil; with Ctrl held, the text the key types without it
---   { type = "ime", preedit, commit, delete }: an input method's update,
---     applied in this order: remove the current preedit; delete = { before,
---     after }: delete that many bytes before the selection's start and after
---     its end; insert commit (text) in place of the selection; show preedit =
---     { text, cursor_begin, cursor_end (byte offsets in text, nil: no caret),
---     segments ({ start, finish, style ("underline", "highlight": the part
---     being converted) }) }, or no preedit when it is absent
+--   { type = "touch_cancel", id }: the system has taken over the touch, for example for a gesture, so it must have no effect. Simultaneous changes of several fingers are returned by the same poll
+--   { type = "key", key, text, time, shift, ctrl, alt, super, repeat }: a key press, or a repeat (repeat true), whose time is when it was due. A key generated by an input method has the time of the last physical one
+--     key: tab, enter, space, escape, backspace, delete, insert, left, right, up, down, page_up, page_down, home, end, menu, f1..f24 for keys that type no character (keypad keys have the names of their main keyboard equivalents). For others, the lowercase character without
+--       modifiers in the active layout, or if that isn't ASCII, in the first layout where it is, so that shortcuts work in non-Latin layouts; nil if there is none
+--     text: the typed UTF-8 text, after dead keys and compose sequences, or nil. While Ctrl is held, the text that the key types without it
+--   { type = "ime", preedit, commit, delete }: an update from an input method. Apply it in this order: remove the current preedit text; delete = { before, after }: delete this many bytes before and after the selection; replace the selection with commit (text);
+--     show preedit = { text, cursor_begin, cursor_end (byte offsets in text, nil: no caret), segments ({ start, finish, style ("underline", or "highlight" for the part being converted) }) }, or none if it's nil
 local memory = require("bind.memory")
 local lists = require("draw.list")
 local input_methods = require("input.input_method")
@@ -205,7 +125,7 @@ local text_input = require("window.text_input")
 --: Session = { id = Optional(String), began = Function({ String }, {}), place = Optional(placed.Place), moved = Function({ placed.Place }, {}), restored = Function({ Optional(String) }, {}) }
 --: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
--- What goes along with the pointer, in logical pixels.
+-- The image that is dragged with the pointer, in logical pixels.
 --: Icon = { w = Number, h = Number, list = lists.DisplayList }
 --: Dragged = { type = "drag", what = String, given = Given, x = Number, y = Number, popup = Optional(Popup) }
 
@@ -220,7 +140,7 @@ local text_input = require("window.text_input")
 --: Close = { type = "close" }
 --: Decoration = { type = "decoration", csd = Boolean }
 --: Focus = { type = "focus", focused = Boolean }
--- origin: with one that is pinned, its gaps when this was sent, as shift() may have changed them since. By what stands.keeps_press says of the desktop, those since the button was pressed count.
+-- origin: for pinned windows, the gaps when this event was sent, since shift() may have changed them. If stands.keeps_press is set, those at the time when the button was pressed.
 --: Origin = { left = Number, top = Number }
 --: PointerMove = { type = "pointer_move", origin = Optional(Origin), x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
 --: PointerLeave = { type = "pointer_leave", popup = Optional(Popup) }

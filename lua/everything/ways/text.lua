@@ -1,14 +1,16 @@
--- A text is what is written in it (everything.open_text).
+-- Shows a text (everything.open_text).
 --
---   text(coloring) -> a Way; coloring: as open_text.open has it
+--   text(coloring) -> a Way. coloring: as for open_text.open
 local changes = require("things.changes")
 local open_text = require("everything.open_text")
+local text_files = require("everything.text_files")
+local texts = require("unicode.texts")
 local way = require("everything.way")
 
--- Logical pixels, and about how many letters are in a line of that width.
+-- Logical pixels. LETTERS: the approximate number of letters per line at that width.
 local WIDE, LEAST_HIGH, MOST_HIGH, LETTERS, AROUND = 520, 96, 640, 62, 40
 local SMALL_LETTERS = 220
--- How much higher it is while it says what is wrong.
+-- The additional height while an error message is visible.
 local TROUBLE = 96
 
 return function(coloring)
@@ -16,9 +18,10 @@ return function(coloring)
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
-		local text = open_text.whole_letters(begins)
-		if text == "" or not open_text.is_text(text) then return told(nil) end
-		told({ text = #text > SMALL_LETTERS and text:sub(1, SMALL_LETTERS):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" or text })
+		local text = text_files.whole_letters(begins, way.BEGINS)
+		if text == "" or not text_files.is_text(text) then return told(nil) end
+		local short = texts.first(text, SMALL_LETTERS)
+		told({ text = short == text and text or short .. "…" })
 	end
 	local function open(around, told)
 		--: is(around, way.Around)
@@ -30,7 +33,7 @@ return function(coloring)
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local lines = 0
 			for line in (text.begun .. "\n"):gmatch("(.-)\n") do
-				lines = lines + math.max(1, math.ceil(#line / LETTERS))
+				lines = lines + math.max(1, math.ceil(texts.size(line) / LETTERS))
 				if lines > 40 then break end
 			end
 			field:ask()

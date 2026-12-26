@@ -1,10 +1,10 @@
--- Who shows something hears when it's changed by anybody: this program, another one, or a synchronized folder.
+-- Reports changes in folders, whether they were made by this program, another one, or a sync service.
 --
---   following.new({ reach, path_of, now_ms, wake }) -> follow. path_of: as everything.disk has it
---   follow(folder_at, name, hear) -> stop(). hear(): what has that name there is another one, has changed, or is gone; name nil: any. It's told a moment after the change, once for all that
---     came until then. Also told if some could have been missed. Without a folder that can be followed nothing is heard
+--   following.new({ reach, path_of, now_ms, wake }) -> follow. path_of: everything.disk's
+--   follow(folder_at, name, hear) -> stop(). hear(): the item with that name was changed, replaced or removed; name nil: any item. It's called shortly after a change, once for all changes until then, and also if changes could have been
+--     missed. If the folder doesn't support it, hear is never called
 --
--- Each folder is followed once, and a change goes to those that asked for its name without asking the others.
+-- Each folder is only watched once. Notifying the listeners for a name doesn't depend on the number of other listeners.
 local carried = require("web.carried")
 local json = require("web.json")
 local reaching = require("everything.reach")
@@ -15,12 +15,12 @@ local M = {}
 --: Hear = Function({}, {})
 --: Follow = Function({ String, Optional(String), Hear }, { Function({}, {}) })
 --: Options = { reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
--- by_name: ANY: those that hear of all. names: what has changed since they were told last. count: of those that hear.
+-- by_name: the listeners; ANY: those for all names. names: the changes that haven't been reported yet. count: the number of listeners.
 --: Folder = { by_name = Map(String, Map(Number, Hear)), names = Set(String), is_due = Boolean, count = Number, running = Optional(results.Running) }
 
--- A program that writes a file does so in several steps.
+-- Programs often write a file in several steps.
 local GATHER_MS = 120
--- No name has it.
+-- Can't be a file name.
 local ANY = "/"
 
 function M.new(o)
@@ -30,8 +30,8 @@ function M.new(o)
 	local function follow(folder_at, name, hear)
 		--: is(folder_at, String); is(name, Optional(String)); is(hear, Hear)
 		local key, wanted = o.path_of(folder_at) or folder_at, name or ANY
-		local folder = folders[key] or { by_name = {}, names = {}, is_due = false, count = 0, running = nil } --: is(folder, Folder)
-		local is_new = folders[key] == nil
+		local known, new = folders[key], { by_name = {}, names = {}, is_due = false, count = 0, running = nil } --: is(new, Folder)
+		local folder, is_new = known or new, known == nil
 		folders[key] = folder
 		last = last + 1
 		local mine, by_number = last, folder.by_name[wanted] or {} --: is(by_number, Map(Number, Hear))
@@ -43,7 +43,8 @@ function M.new(o)
 			folder.names = {}
 			local function add(one)
 				--: is(one, String)
-				for _, each in pairs(folder.by_name[one] or {}) do all[#all + 1] = each end
+				local hearing = folder.by_name[one]
+				if hearing then for _, each in pairs(hearing) do all[#all + 1] = each end end
 			end
 			if names[ANY] then for one in pairs(folder.by_name) do add(one) end
 			else

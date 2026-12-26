@@ -333,7 +333,7 @@ return function(connection, notes)
 		return function() ask_bus("ReleaseName", "s", function(to) to:s(name) end, function() end) end
 	end
 
-	return { service = function(name) return service(name, {}) end, names = names, offer = offer,
+	local bus = { service = function(name) return service(name, {}) end, names = names, offer = offer,
 		answer = function(serve)
 			--: is(serve, connections.Serve)
 			connection:answer(serve)
@@ -343,4 +343,6 @@ return function(connection, notes)
 			return connection:state(tell)
 		end,
 		close = function() connection:close() end }
+	--: is(bus, Bus)
+	return bus
 end
