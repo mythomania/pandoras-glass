@@ -77,7 +77,7 @@ local M = {}
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
---: Shipped = { most_buttons = Number, changes = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
+--: Shipped = { sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
 --: Options = { sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
@@ -657,14 +657,15 @@ function M.new(o)
 		--: is_function(item_of, { finders.Known, Boolean }, { palettes.Item })
 		-- Once the user has asked for contents, all searches until the palette closes include them.
 		local reads_all = false --: is(reads_all, Boolean)
-		local function always(id, label, scope, ask)
-			--: is(id, String); is(label, String); is(scope, List(String)); is(ask, sources.Ask)
-			return { id = id, label = label, scope = scope, asked = "always", open = function() return { ask = ask }, nil end }
+		local function always(id, ask)
+			--: is(id, String); is(ask, sources.Ask)
+			local said = o.shipped.sources[id]
+			return { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", open = function(_) return { ask = ask }, nil end }
 		end
-		--: is_function(always, { String, String, List(String), sources.Ask }, { sources.Source })
+		--: is_function(always, { String, sources.Ask }, { sources.Source })
 		local searched = {} --: is(searched, List(sources.Source))
 		if not wants_folder then
-			searched[#searched + 1] = always("actions", "Actions", { "action", "actions" }, function(typed, add, ended)
+			searched[#searched + 1] = always("actions", function(typed, add, ended)
 				local out, all = {}, nil --: is(out, List(sources.Entry)); is(all, Optional(List(palettes.Item)))
 				if from then all = from.actions()
 				else
@@ -681,7 +682,7 @@ function M.new(o)
 				return nil
 			end)
 		end
-		searched[#searched + 1] = always("recent", "Recently opened", { "recent" }, function(typed, add, ended)
+		searched[#searched + 1] = always("recent", function(typed, add, ended)
 			local out = {} --: is(out, List(sources.Entry))
 			for _, one in ipairs(recent) do
 				if o.kind(one.path) and finders.matches(name_of(one.path), typed) and (one.is_folder or not wants_folder) then
@@ -693,7 +694,7 @@ function M.new(o)
 			ended()
 			return nil
 		end)
-		searched[#searched + 1] = always("files", "Files", { "file", "files" }, function(typed, give, ended, again)
+		searched[#searched + 1] = always("files", function(typed, give, ended, again)
 			if not typed:find("%S") then
 				ended()
 				return nil

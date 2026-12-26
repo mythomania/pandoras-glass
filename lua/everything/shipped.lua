@@ -416,6 +416,16 @@ M.clipboard = [[
 }
 ]]
 
+-- What the search window searches, by the source's id (everything.sources). label: what people call it. scope: the words that address a text to it, as in "calc 2^10"; in lower case
+--: Source = { label = String, scope = List(String) }
+M.sources = {
+	actions = { label = "Actions", scope = { "action", "actions" } },
+	recent = { label = "Recently opened", scope = { "recent" } },
+	files = { label = "Files", scope = { "file", "files" } },
+	calculator = { label = "Calculator", scope = { "calc", "=" } },
+	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
+} --: is(M.sources, Map(String, Source))
+
 -- What is around a thing, by the name of one of everything.around: nothing.
 M.around = "nothing"
 

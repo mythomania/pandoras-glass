@@ -102,7 +102,10 @@ function M.open(o)
 		for _, source in ipairs(asked) do
 			local now = opened_by[source.id]
 			if not now and not whys[source.id] then
-				local new, why = source.open()
+				local new, why = source.open({ copy = function(text)
+					local window = opened
+					if window then window.copy(selections.text(text)) end
+				end })
 				now = new
 				if new then opened_by[source.id] = new else whys[source.id] = why or "It isn't available." end
 			end

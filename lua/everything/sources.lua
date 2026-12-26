@@ -3,13 +3,15 @@
 --   Source: id: never changes; settings and what was chosen are kept by it. label: what people call it, such as "Games"
 --     scope: words that address a text to it: "game portal", or "in:game portal" anywhere in the text. Several sources can have the same word
 --     asked: "always"; "when named": only for a text that is addressed to it
---     open() -> an Asked, or nil and why it can't be had on this computer. Called once, when it's first asked: until then a source costs nothing
+--     open(tools) -> an Asked, or nil and why it can't be had on this computer. Called once, when it's first asked: until then a source costs nothing
+--       tools: copy(text): to the clipboard
 --   Asked: ask(words, add, ended, again) -> a Running, or nil if it's done at once
 --     add(entries): any number of times, now or later. ended(): nothing more comes. again(): asks all sources once more, for an entry that changes what is searched
 --     A source decides what fits. For an empty text it gives what it wants to be shown before anything is typed, or nothing
 --   Entry: item: as in ui.palette. Its rank is set by the search window, unless it has is_first or is_offer. fit: how well the text fits, if the name alone doesn't say it:
 --     4: only with what it's in, such as its folder. 5: only by something else, such as its content. nil: by its label
 --
+--   sources.of_reading(id, label, scope, load) -> a Source of what a readings.reading reads the text as. load() -> the Reading, when it's first asked. An answer comes before everything else, and picking it copies it
 --   sources.fit(name, folded) -> 1: the name is the text. 2: it has all words and begins with the first. 3: it has all words. nil: it doesn't. folded: the words, as unicode.texts' fold gives them
 --   sources.addressed(all, text) -> the sources that this text is for, and the text without the words that say so. is_named: whether it named any
 --   sources.rank(fit, use, place, places) -> the rank for ui.palette: the fit first, then use from 0 to 1, then the place of the source among all. Always below the next fit
@@ -17,6 +19,7 @@
 --     choose(text, id). score(text, id) -> from 0 to 1: how much it was chosen for this text, and a little for any text. Recent choices outweigh old ones
 --     At most TEXTS typed texts are kept, and at most THINGS things for any text; the least recently chosen go first.
 local palettes = require("ui.palette")
+local readings = require("readings.reading")
 local results = require("results")
 local texts = require("unicode.texts")
 
@@ -25,7 +28,8 @@ local M = {}
 --: Entry = { item = palettes.Item, fit = Optional(Number) }
 --: Ask = Function({ String, Function({ List(Entry) }, {}), Function({}, {}), Function({}, {}) }, { Optional(results.Running) })
 --: Asked = { ask = Ask }
---: Source = { id = String, label = String, scope = List(String), asked = OneOf("always", "when named"), open = Function({}, { Optional(Asked), Optional(String) }) }
+--: Tools = { copy = Function({ String }, {}) }
+--: Source = { id = String, label = String, scope = List(String), asked = OneOf("always", "when named"), open = Function({ Tools }, { Optional(Asked), Optional(String) }) }
 --: Use = { weight = Number, at = Number }
 --: Uses = { clock = Number, uses = Map(String, Use) }
 --: State = { typed = Map(String, Uses), order = List(String), all = Uses }
@@ -35,6 +39,24 @@ local M = {}
 local HALF_LIFE, HALFWAY = 30, 2
 local TEXTS, THINGS = 200, 1000
 M.TEXTS = TEXTS
+
+function M.of_reading(id, label, scope, load)
+	--: is(id, String); is(label, String); is(scope, List(String)); is(load, Function({}, { readings.Reading }))
+	return { id = id, label = label, scope = scope, asked = "always", open = function(tools)
+		local reading = load()
+		return { ask = function(words, add, ended)
+			local out = {} --: is(out, List(Entry))
+			for i, one in ipairs(reading.read(words)) do
+				local text = one.text
+				out[i] = { item = { is_first = true, key = id .. " " .. text, label = text, note = one.note .. " · Press Enter to copy", run = function() tools.copy(text) end }, fit = nil }
+			end
+			add(out)
+			ended()
+			return nil
+		end }, nil
+	end }
+end
+--: is_function(M.of_reading, { String, String, List(String), Function({}, { readings.Reading }) }, { Source })
 
 function M.fit(name, folded)
 	--: is(name, String); is(folded, List(String))

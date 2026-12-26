@@ -349,15 +349,13 @@ function find(from, got) {
 	const item_of = (one, is_first) => ({ is_first, key: one.at, label: one.name, note: one.note, small: () => small_of(one.at), run: () => got ? got(one.at) : go(one.at) });
 	/**
 	 * @param {string} id
-	 * @param {string} label
-	 * @param {Source["scope"]} scope
 	 * @param {Ask} ask
 	 * @returns {Source}
 	 */
-	const always = (id, label, scope, ask) => ({ id, label, scope, asked: "always", open: () => [{ ask }, undefined] });
+	const always = (id, ask) => ({ id, label: shipped.sources.get(id)?.label ?? id, scope: shipped.sources.get(id)?.scope ?? [], asked: "always", open: () => [{ ask }, undefined] });
 	/** As everything.program has them on the computer. @type {Source[]} */
 	const searched = [];
-	if (!got) searched.push(always("actions", "Actions", ["action", "actions"], (typed, add, ended) => {
+	if (!got) searched.push(always("actions", (typed, add, ended) => {
 		const all = [...from?.actions() ?? [], ...here.has_any() ? [{ key: "do reset_look", label: "Reset the appearance in this browser", words: "look colors dark light opacity sort default", note: "", run: here.reset }] : []];
 		add(all.filter((one) => finders.begins(`${one.label} ${one.words ?? ""}`, typed)).map((one) => {
 			if (typed === "") one.is_first = !one.is_last; else one.is_last = undefined;
@@ -366,7 +364,7 @@ function find(from, got) {
 		ended();
 		return undefined;
 	}));
-	searched.push(always("recent", "Recently opened", ["recent"], (typed, add, ended) => {
+	searched.push(always("recent", (typed, add, ended) => {
 		const all = [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known);
 		const out = all.filter((one) => finders.matches(one.name, typed) && (one.is_folder || !got)).map((one) => ({ item: item_of(one, typed === "") }));
 		const home = known(first.begins);
@@ -377,7 +375,7 @@ function find(from, got) {
 	}));
 	// Once somebody has asked for contents, all searches until this closes include them.
 	let reads_all = false;
-	searched.push(always("files", "Files", ["file", "files"], (typed, add, ended, again) => {
+	searched.push(always("files", (typed, add, ended, again) => {
 		if (!/\S/.test(typed)) {
 			ended();
 			return undefined;
