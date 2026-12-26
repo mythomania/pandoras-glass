@@ -32,6 +32,8 @@ local property = require("finding.property")
 --: local Status = on_disk.Status
 
 local NONE = apart_values.NONE
+-- At least this much is read at once, as some files don't say their size, such as those in /proc.
+local LEAST = 4096
 -- Used in place of a STATUS.
 local OUTERMOST = "outermost"
 
@@ -261,10 +263,17 @@ local function work(disk, memory, random)
 		--: is(held, Held); is(now, Status); is(from, Number); is(count, Number)
 		local own, why = disk.open(held.path)
 		if not own then return nil, why end
-		local bytes, cause = own:bytes(from, count)
+		-- Not all of `count` at once, since providing memory for so much would take longer than reading a small file. One byte more than there should be, to notice when it has grown.
+		local first = math.min(count, math.max(now.size - from + 1, LEAST))
+		local bytes, cause = own:bytes(from, first)
+		local text = bytes and bytes:text(0, bytes:size()) or ""
+		if bytes and #text == first and first < count then
+			bytes, cause = own:bytes(from + first, count - first)
+			text = text .. (bytes and bytes:text(0, bytes:size()) or "")
+		end
 		own:close()
 		if not bytes then return nil, cause end
-		return { bytes:text(0, bytes:size()), to_value(now) }, nil
+		return { text, to_value(now) }, nil
 	end
 	--: is_function(read, { Held, Status, Number, Number }, { Answer, Optional(String) })
 	function does.read(given)

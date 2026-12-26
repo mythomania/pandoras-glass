@@ -29,6 +29,7 @@ M.people = {
 	sort = { label = "Sort", words = "order arrange by", is_here = true },
 	find_in_files = { label = "Find and replace in files…", words = "search text folder grep substitute", is_here = true },
 	apply_changes = { label = "Replace matches", words = "apply", is_here = true },
+	open_match = { label = "Open match", words = "show file place go to", is_here = true },
 	delete_matches = { label = "Delete matches…", words = "remove found text", is_here = true },
 	close_search = { label = "Close search", is_here = true },
 	save_all = { label = "Save all", words = "write unsaved files", is_here = true },
