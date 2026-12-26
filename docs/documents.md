@@ -468,6 +468,8 @@ What the keys do in a text are commands in `ui.text_commands`, each with an id, 
 | Duplicate, delete, join lines | Alt+Shift+Down, Ctrl+Shift+K, Ctrl+J |
 | Indent, Unindent | Ctrl+], Ctrl+[; in code also Tab, Shift+Tab |
 | Toggle comment, Go to matching bracket (code only) | Ctrl+/, Ctrl+Shift+\ |
+| Fold, Unfold (code only) | Ctrl+Shift+[, Ctrl+Shift+] |
+| Fold all, Unfold all (code only) | Ctrl+Alt+[, Ctrl+Alt+] |
 
 `field:write_as({ line, around, indent })` marks a field as code. Then Tab indents, Enter keeps the indentation of the line, the bracket at the caret and its partner are highlighted, and lines can be commented. Ctrl+Tab moves the focus out of the field. One step of indentation is what the text already uses, else `indent`, else a tab. Brackets in strings and comments don't match those outside, as far as the colors are known.
 
@@ -663,7 +665,9 @@ All of this needs one addition to `text.long`: a row of a given height that stan
 
 To type on both sides without swapping, the left column would need: carets and an input method position in the column of the base (`Editor:is_in_base` and the selection there exist already); every command sent to the text of the side with the caret, instead of always `field.on`; after an edit there, `base_replaced`, which exists but compares everything again, so it should use `difference.replaced` with the sides exchanged; two texts for screen readers instead of one with children. The rows, the layout and the comparison stay as they are, so nothing built so far rules it out.
 
-**Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code has to keep to this.
+**Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code keeps to this, and the same file checks it.
+
+**Folding code** (`text.folding`, `field.folding`). A line can be folded if the lines below it are indented more; they are hidden up to the last of these. This needs no knowledge of the language, and only the visible lines are examined, except by "Fold all". It can't see blocks with a less indented line in them, such as strings over several lines; an implementation from the syntax tree could be added behind the same interface. A folded line ends with "⋯", which opens it when clicked. The gap beside the line numbers shows an arrow, for lines that can be folded only while the pointer is over the text; clicking there folds or unfolds. "Fold" folds the lines below the one with the caret, or else the block around it. Folds are kept when the window is opened again, if the text is still the same. While a text is compared, only unchanged lines are folded.
 
 **Applying.** Each entry has Apply (a proposal) or Revert (a difference to an earlier version), and there is Apply All. Each is one edit in the history of the text. The other direction is offered if the other text can be changed too.
 
