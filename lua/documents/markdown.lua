@@ -1321,7 +1321,7 @@ local function titled(title)
 end
 local LOOKS = { emphasized = "*", strong = "**", struck = "~~" }
 --: is(LOOKS, Map(String, String))
-local TAGS = { underlined = "u", raised = "sup", lowered = "sub" }
+local TAGS = { underlined = "u", raised = "sup", lowered = "sub", highlighted = "mark" }
 --: is(TAGS, Map(String, String))
 local function fence(text, least)
 	--: is(text, String); is(least, Number)
@@ -1357,6 +1357,8 @@ local function simply(mark, under, lose)
 		lose("the comment " .. mark.text, "it has -- in it")
 	elseif mark.is == "insertion" then return html.around(mark, under, lose)
 	elseif mark.is == "deletion" then return html.around(mark, under, lose)
+	elseif mark.is == "tag" then return html.around(mark, under, lose)
+	elseif mark.is == "embedded" then return html.around(mark, under, lose)
 	elseif mark.is == "unknown" then
 		local tag = mark.what:match("^HTML: (.*)$")
 		if tag then return { opening = tag, closing = "", instead = nil } end

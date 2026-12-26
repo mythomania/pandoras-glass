@@ -3,7 +3,7 @@ local document = require("documents.document")
 local results = require("results")
 local watching = require("watching")
 
---: Place = OneOf("Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Formula.source", "Heading.text", "Insertion.by", "Link.address", "Link.title", "New.title", "NewText.text", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Writer.write")
+--: Place = OneOf("Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "Formula.source", "Heading.text", "Insertion.by", "Link.address", "Link.title", "New.title", "NewText.text", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Tag.name", "Writer.write")
 --: Link = { is = "link", from_byte = Number, to_byte = Number, address = watching.Content, title = Optional(watching.Content) }
 --: Picture = { is = "picture", from_byte = Number, to_byte = Number, address = watching.Content, title = Optional(watching.Content) }
 --: Formula = { is = "formula", from_byte = Number, to_byte = Number, notation = document.Notation, source = watching.Content, is_alone = Boolean }
@@ -13,7 +13,9 @@ local watching = require("watching")
 --: Insertion = { is = "insertion", from_byte = Number, to_byte = Number, by = Optional(watching.Content), at_unix_seconds = Optional(Number) }
 --: Deletion = { is = "deletion", from_byte = Number, to_byte = Number, by = Optional(watching.Content), at_unix_seconds = Optional(Number) }
 --: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(watching.Content), text = watching.Content }
---: Mark = OneOf(document.Look, document.InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, document.UnknownMark)
+--: Tag = { is = "tag", from_byte = Number, to_byte = Number, name = watching.Content }
+--: Embedded = { is = "embedded", from_byte = Number, to_byte = Number, address = watching.Content }
+--: Mark = OneOf(document.Look, document.InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, document.UnknownMark)
 --: Paragraph = { is = "paragraph", text = watching.Content, marks = List(Mark) }
 --: Heading = { is = "heading", text = watching.Content, marks = List(Mark), level = Number, name = Optional(String) }
 --: Code = { is = "code", text = watching.Content, marks = List(Mark), language = Optional(String) }
@@ -251,6 +253,38 @@ function texts.Comment(value)
 	return "Comment { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", by = " .. watching.optional_text(watching.content_text)(value.by) .. ", text = " .. watching.content_text(value.text) .. " }"
 end
 
+function kinds.Tag(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, document.Tag)
+		local own = { is = "tag", from_byte = value.from_byte, to_byte = value.to_byte, name = watching.content(keeps(watcher, "Tag.name")).note(value.name) } --: is(own, Tag)
+		return own
+	end
+	--: is_function(note, { document.Tag }, { Tag })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.Tag, { Watcher }, { watching.Kind(document.Tag, Tag) })
+function texts.Tag(value)
+	--: is(value, Tag)
+	return "Tag { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", name = " .. watching.content_text(value.name) .. " }"
+end
+
+function kinds.Embedded(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, document.Embedded)
+		local own = { is = "embedded", from_byte = value.from_byte, to_byte = value.to_byte, address = watching.content(keeps(watcher, "Embedded.address")).note(value.address) } --: is(own, Embedded)
+		return own
+	end
+	--: is_function(note, { document.Embedded }, { Embedded })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.Embedded, { Watcher }, { watching.Kind(document.Embedded, Embedded) })
+function texts.Embedded(value)
+	--: is(value, Embedded)
+	return "Embedded { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", address = " .. watching.content_text(value.address) .. " }"
+end
+
 function kinds.UnknownMark(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
@@ -274,6 +308,8 @@ function kinds.Mark(watcher)
 		elseif value.is == "insertion" then return kinds.Insertion(watcher).note(value)
 		elseif value.is == "deletion" then return kinds.Deletion(watcher).note(value)
 		elseif value.is == "comment" then return kinds.Comment(watcher).note(value)
+		elseif value.is == "tag" then return kinds.Tag(watcher).note(value)
+		elseif value.is == "embedded" then return kinds.Embedded(watcher).note(value)
 		else return kinds.UnknownMark(watcher).note(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
@@ -291,6 +327,8 @@ function texts.Mark(value)
 		elseif value.is == "insertion" then return texts.Insertion(value)
 		elseif value.is == "deletion" then return texts.Deletion(value)
 		elseif value.is == "comment" then return texts.Comment(value)
+		elseif value.is == "tag" then return texts.Tag(value)
+		elseif value.is == "embedded" then return texts.Embedded(value)
 		else return texts.UnknownMark(value) end
 end
 
@@ -688,7 +726,7 @@ function kinds.Document(watcher)
 	local function note(value)
 		--: is(value, document.Document)
 		local own = { format = value.format, content = watching.content(keeps(watcher, "Document.content")).note(value.content), title = watching.optional(watching.content(keeps(watcher, "Document.title"))).note(value.title), author_names = watching.list(watching.content(keeps(watcher, "Document.author_names"))).note(value.author_names), blocks = watching.list(kinds.Block(watcher)).note(value.blocks), change = value.change, suggest = value.suggest, read_picture = value.read_picture, find_in_source = value.find_in_source } --: is(own, Document)
-		if keeps(watcher, "Cited.after") and keeps(watcher, "Cited.before") and keeps(watcher, "Cited.key") and keeps(watcher, "Code.text") and keeps(watcher, "Comment.by") and keeps(watcher, "Comment.text") and keeps(watcher, "Deletion.by") and keeps(watcher, "Document.author_names") and keeps(watcher, "Document.content") and keeps(watcher, "Document.title") and keeps(watcher, "Formula.source") and keeps(watcher, "Heading.text") and keeps(watcher, "Insertion.by") and keeps(watcher, "Link.address") and keeps(watcher, "Link.title") and keeps(watcher, "Paragraph.text") and keeps(watcher, "Picture.address") and keeps(watcher, "Picture.title") then Document_whole[own] = value end
+		if keeps(watcher, "Cited.after") and keeps(watcher, "Cited.before") and keeps(watcher, "Cited.key") and keeps(watcher, "Code.text") and keeps(watcher, "Comment.by") and keeps(watcher, "Comment.text") and keeps(watcher, "Deletion.by") and keeps(watcher, "Document.author_names") and keeps(watcher, "Document.content") and keeps(watcher, "Document.title") and keeps(watcher, "Embedded.address") and keeps(watcher, "Formula.source") and keeps(watcher, "Heading.text") and keeps(watcher, "Insertion.by") and keeps(watcher, "Link.address") and keeps(watcher, "Link.title") and keeps(watcher, "Paragraph.text") and keeps(watcher, "Picture.address") and keeps(watcher, "Picture.title") and keeps(watcher, "Tag.name") then Document_whole[own] = value end
 		return own
 	end
 	--: is_function(note, { document.Document }, { Document })

@@ -253,6 +253,8 @@ local function counts_of(blocks)
 			elseif mark.is == "insertion" then add(own, "insertion" .. under, ("that %q is only suggested"):format(short))
 			elseif mark.is == "deletion" then add(own, "deletion" .. under, ("that %q is suggested to go"):format(short))
 			elseif mark.is == "comment" then add(own, "comment" .. mark.text, "the comment " .. mark.text)
+			elseif mark.is == "tag" then add(own, "tag" .. mark.name, "that " .. mark.name .. " is a tag")
+			elseif mark.is == "embedded" then add(own, "embedded" .. mark.address, "what is seen from " .. mark.address)
 			else continue end
 		end
 	end

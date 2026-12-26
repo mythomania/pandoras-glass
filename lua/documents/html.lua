@@ -27,9 +27,9 @@ local M = {}
 
 M.FORMAT = { name = "HTML", file_extension = "html" } --: is(M.FORMAT, documents.Format)
 
-local LOOKS = { em = "emphasized", i = "emphasized", strong = "strong", b = "strong", s = "struck", strike = "struck", u = "underlined", sup = "raised", sub = "lowered" }
+local LOOKS = { em = "emphasized", i = "emphasized", strong = "strong", b = "strong", s = "struck", strike = "struck", u = "underlined", sup = "raised", sub = "lowered", mark = "highlighted" }
 --: is(LOOKS, Map(String, documents.LookOf))
-local TAGS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }
+local TAGS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub", highlighted = "mark" }
 --: is(TAGS, Map(String, String))
 local function set(text)
 	--: is(text, String)
@@ -428,6 +428,8 @@ function M.around(mark, under, lose)
 	elseif mark.is == "insertion" then return both("ins", person(mark))
 	elseif mark.is == "deletion" then return both("del", person(mark))
 	elseif mark.is == "comment" then lose("the comment " .. mark.text, "HTML has no comments for readers")
+	elseif mark.is == "tag" then lose("that " .. mark.name .. " is a tag", "HTML has none")
+	elseif mark.is == "embedded" then lose("what is seen from " .. mark.address, "nobody knows what that is without where it was")
 	elseif mark.is == "unknown" then lose(mark.what, "it wasn't understood when it was read")
 	else return nil end
 	return nil

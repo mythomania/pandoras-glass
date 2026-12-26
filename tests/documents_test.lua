@@ -115,7 +115,7 @@ end
 
 function CHECKS.marks_come_and_go(world, own, eq)
 	local document = read(world, own)
-	for _, mark in ipairs({ { is = "look", look = "strong" }, { is = "look", look = "emphasized" }, { is = "look", look = "struck" }, { is = "code" }, { is = "link", address = "https://example.org/b?c=d&e=f" } }) do
+	for _, mark in ipairs({ { is = "look", look = "strong" }, { is = "look", look = "emphasized" }, { is = "look", look = "struck" }, { is = "look", look = "highlighted" }, { is = "code" }, { is = "link", address = "https://example.org/b?c=d&e=f" } }) do
 		local passage = only(document, "words & more")
 		mark.from_byte, mark.to_byte = passage.from_byte, passage.to_byte
 		local with = change(world, document, { is = "marking", block = passage.block, mark = mark }).value

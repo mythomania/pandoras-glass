@@ -130,7 +130,8 @@ local function text_in(list)
 			else
 				go(items(own[2]))
 				if class == "insertion" then marks[#marks + 1] = { is = "insertion", from_byte = from_byte, to_byte = length, by = by, at_unix_seconds = at_unix_seconds }
-				elseif class == "deletion" then marks[#marks + 1] = { is = "deletion", from_byte = from_byte, to_byte = length, by = by, at_unix_seconds = at_unix_seconds } end
+				elseif class == "deletion" then marks[#marks + 1] = { is = "deletion", from_byte = from_byte, to_byte = length, by = by, at_unix_seconds = at_unix_seconds }
+				elseif class == "mark" then marks[#marks + 1] = { is = "look", from_byte = from_byte, to_byte = length, look = "highlighted" } end
 			end
 		end
 	end
@@ -346,7 +347,8 @@ function M.write(blocks, title, lose)
 	local function text_of_block(block)
 		--: is(block, TextBlock)
 		local text = nesting.nested(block.text, block.marks, inlines, function(mark, under)
-			if mark.is == "look" then return around(TAGS[mark.look] or "Emph")
+			if mark.is == "look" and mark.look == "highlighted" then return around("Span", attributes("", "mark"))
+			elseif mark.is == "look" then return around(TAGS[mark.look] or "Emph")
 			elseif mark.is == "code" then return { opening = "", closing = "", instead = node("Code", "[" .. attributes("") .. "," .. json.text(under) .. "]") }
 			elseif mark.is == "link" or mark.is == "picture" then
 				local own = around(mark.is == "link" and "Link" or "Image", attributes(""))
@@ -372,6 +374,12 @@ function M.write(blocks, title, lose)
 				comments = comments + 1
 				local id = tostring(comments)
 				return { opening = node("Span", "[" .. attributes("", "comment-start", who(mark.by or "", nil, id)) .. "," .. joined(inlines(mark.text)) .. "]"), closing = node("Span", "[" .. attributes("", "comment-end", who(nil, nil, id)) .. ",[]]"), instead = nil }
+			elseif mark.is == "tag" then
+				lose("that " .. mark.name .. " is a tag", "pandoc has none")
+				return nil
+			elseif mark.is == "embedded" then
+				lose("what is seen from " .. mark.address, "nobody knows what that is without where it was")
+				return nil
 			else
 				lose(mark.what, "it wasn't understood when it was read")
 				return nil
