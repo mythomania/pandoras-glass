@@ -116,6 +116,77 @@ function T.edits_and_scrolling()
 	end
 end
 
+-- Rows between random paragraphs, some in place of paragraphs. What is laid out is what isn't hidden, with the rows between.
+function T.rows_between_paragraphs()
+	for round = 1, 30 do
+		local text = words(random(1500)) .. "\n"
+		local all, top, high = long.new(pieces.of(text), style), 0, 300
+		all:set_width(200 + random(300))
+		local function starts_of()
+			local out = { 0 }
+			for i = 1, #text do if text:sub(i, i) == "\n" then out[#out + 1] = i end end
+			return out
+		end
+		local function some_rows()
+			local rows, starts, i = {}, starts_of(), 1
+			while i <= #starts do
+				if random(4) == 0 then
+					local upto = random(2) == 0 and i or math.min(#starts, i + random(6))
+					rows[#rows + 1] = { from = starts[i], to = starts[upto], height = 5 + random(60), name = "row" }
+					i = upto
+				end
+				i = i + 1
+			end
+			return rows
+		end
+		for step = 1, 40 do
+			local kind = random(8)
+			local at, before = all.anchor.at, all.anchor.y - all.moved - top
+			if kind == 0 then
+				local line, was_hidden = all.anchor, #all.seen.pars == 0
+				all:set_rows(some_rows())
+				if not was_hidden and line.at == at then assert(math.abs(all.anchor.y - all.moved - top - before) < 1e-6, "the first line stays") end
+			elseif kind < 4 then
+				local from = random(#text)
+				while text:find("^[\128-\191]", from + 1) do from = from - 1 end
+				local to = math.min(#text - 1, from + (random(3) == 0 and random(300) or 0))
+				while text:find("^[\128-\191]", to + 1) do to = to + 1 end
+				to = math.max(from, to)
+				local new = words(random(4)) .. (random(5) == 0 and "\n" or "")
+				text = text:sub(1, from) .. new .. text:sub(to + 1)
+				all:replace(from, to, new)
+			elseif kind == 4 then all:set_width(150 + random(400))
+			else top = random(math.floor(all:height()) + 1) end
+			for _ = 1, 10 do
+				local moved = math.max(0, math.min(top + all:show(top, top + high), all:height() - high))
+				if moved == top then break end
+				top = moved
+			end
+			local place = ("round %d, step %d"):format(round, step)
+			for _, row in ipairs(all.rows) do
+				for _, one in ipairs({ row.from, row.to }) do assert(one == 0 or text:sub(one, one):find("[\n\r\133]"), place .. ": a row at a paragraph") end
+			end
+			-- All of it at once: paragraphs that aren't hidden, one after another, and each row once.
+			if step % 8 == 0 then
+				all:show(0, 1e7)
+				local at_byte, y, height, placed = 0, 0, 0, all:rows_between(-1, 1e9)
+				eq(#placed, #all.rows, place)
+				for i, one in ipairs(placed) do eq(one.row, all.rows[i], place) end
+				for _, row in ipairs(all.rows) do height = height + row.height end
+				for _, par in ipairs(all.seen.pars) do
+					at_byte, y = at_byte + par.skipped, y + par.above
+					eq(par.start, at_byte, place) assert(math.abs(par.top - y) < 1e-6, place)
+					assert(par.text == "" or not all:is_hidden(at_byte), place .. ": it isn't hidden")
+					eq(par.text, text:sub(at_byte + 1, at_byte + #par.text), place)
+					at_byte, y, height = at_byte + #par.text, y + par.height, height + par.height
+				end
+				eq(at_byte, #text, place) assert(math.abs(all:height() - height) < 1e-6, place .. ": the height")
+				top = 0
+			end
+		end
+	end
+end
+
 function T.wrapped_lines_hang_at_their_indentation()
 	local text = "\tif one and two then three four five six seven end\nshort words that are wrapped too, more or less"
 	local whole = layout.new(text, style):set_width(200)

@@ -1,7 +1,8 @@
 -- Pictures from files: JPEG, PNG, WebP, AVIF, GIF, TIFF, BMP and what else FFmpeg reads. It does so in locked processes
 -- (locked.process, picture.work), and if one of those dies or takes too long, that's an error here. docs/media.md has the reasons.
 --
---   pictures(opts) -> { open, read }; opts: { files, memory, socket, root, start, now_ms }: as film.film has them
+--   pictures(opts) -> { open, read }; opts: { files, memory, socket, root, start, now_ms, libraries }: as film.film has them. The small FFmpeg reads
+--     all pictures. The full one is only for the first picture of a film, which can be had here, too
 --   open(from, done): from: { path } or { bytes }. done(picture, why) gets the Picture, or nil and why. Whoever has one closes it: it
 --     has an open file, and it can have a process that keeps the picture decoded
 --     open(from, done, known): with what is known of it from an earlier time, a Known, done has it at once, and it's only decoded when something is read. If it turns out to be another one,
@@ -38,6 +39,7 @@ local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
 local waiting = require("waiting")
+local libraries_of = require("film.libraries")
 local source = require("film.source")
 
 local floor, max, min = math.floor, math.max, math.min
@@ -55,7 +57,7 @@ local BAND, MOST = 2 ^ 22, 2 ^ 28
 local SLICE, LOOK = 4, 65536
 local MOST_TEXT = 2 ^ 25
 
---: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
+--: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
 --: Size = { width = Number, height = Number }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean) }
@@ -141,24 +143,26 @@ local function read_about(self, all, profile)
 	end
 end
 
--- Has the process say what is in the file, then goes on.
+-- Has the process say what is in the file, then goes on. done(why, lacks): lacks: as "about" of picture.work says it.
 local function look(self, process, fit, done)
 	--: is(self, Picture)
 	--: is(process, processes.Process)
 	--: is(fit, Optional(Size))
-	--: is(done, Function({ Optional(String) }, {}))
+	--: is(done, Function({ Optional(String), Number }, {}))
 	local function whole(v) return min(2 ^ 30, max(1, floor(v))) end
-	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0 }, "about", STEP_MS, function(answer, why)
-		if not answer then return done(why or "it can't be read") end
+	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", STEP_MS, function(answer, why)
+		if not answer then return done(why or "it can't be read", 0) end
+		local lacks = answer.numbers[3] or 0
+		if lacks > 0 then return done("this isn't a file that can be read", lacks) end
 		local size, more = answer.numbers[1] or -1, answer.numbers[2] or -1
-		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("it doesn't say what is in the file") end
+		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("it doesn't say what is in the file", 0) end
 		local room = self.pool.opts.memory.Bytes(size + more)
-		if not process:read(0, room) then return done("it doesn't say what is in the file") end
+		if not process:read(0, room) then return done("it doesn't say what is in the file", 0) end
 		local ok, wrong = attempt(function()
 			read_about(self, room:text(0, size), more > 0 and room:text(size, more) or nil)
 			return true
 		end)
-		done(not ok and (wrong or "") or nil)
+		done(not ok and (wrong or "") or nil, 0)
 	end)
 end
 
@@ -200,23 +204,46 @@ local function begin(self)
 		if not file then return fail(why) end
 		self.file = file
 	end
-	--: is(file, files.File)
-	local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { "ffmpeg" }, film = file,
-		limits = LIMITS, start_ms = START_MS }
-	--: is(work, processes.Work)
-	local started
-	started, why = pool.opts.start(work)
-	if not started then return fail(why) end
-	local new = started
-	--: is(new, processes.Process)
-	self.process = new
-	pool.working[#pool.working + 1] = self
-	look(self, new, job.fit, function(trouble)
-		--: is(trouble, Optional(String))
-		if trouble then return fail(trouble) end
-		if job.request.is_cancelled then return finish() end
-		job.run(new, finish)
-	end)
+	local its_file = file
+	--: is(its_file, files.File)
+	local libraries = pool.opts.libraries
+	local small = libraries and libraries.small
+	local function full_one()
+		if not libraries then return "ffmpeg" end
+		return libraries.full()
+	end
+	--: is_function(full_one, {}, { Optional(String), Optional(String) })
+	local function start_with(library)
+		--: is(library, String)
+		self.library, self.is_small = library, library == small
+		local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { library }, film = its_file,
+			limits = LIMITS, start_ms = START_MS }
+		--: is(work, processes.Work)
+		local new, trouble = pool.opts.start(work)
+		if not new then return fail(trouble) end
+		self.process = new
+		pool.working[#pool.working + 1] = self
+		look(self, new, job.fit, function(problem, lacks)
+			--: is(problem, Optional(String)); is(lacks, Number)
+			if lacks > 0 and not is_ended and not job.request.is_cancelled then
+				local full, missing = full_one()
+				if full then
+					stop(self)
+					return start_with(full)
+				end
+				-- What can be read but not decoded is a film.
+				if lacks == 2 then problem = missing end
+			end
+			if problem then return fail(problem) end
+			if job.request.is_cancelled then return finish() end
+			job.run(new, finish)
+		end)
+	end
+	--: is_function(start_with, { String }, {})
+	local library, missing = self.library or small, nil
+	if not library then library, missing = full_one() end
+	if not library then return fail(missing) end
+	start_with(library)
 end
 
 function go_on(pool)
@@ -470,10 +497,10 @@ local function new(pool, from, is_once)
 	-- (picture.colors).
 	local jobs = {}
 	--: is(jobs, List(Job))
-	local self = setmetatable({ pool = pool, from = from, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
+	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false,
 		alpha_apart = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
-	--: is(self.running, Optional(Request)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
+	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))
 	return self
 end
