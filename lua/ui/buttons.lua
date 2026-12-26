@@ -52,7 +52,7 @@ function M.row(o)
 			is.left = function() o.over(nil) end
 		end
 		children[i] = { kind = "group", key = id, is = is, arrange = PADDED, children = {
-			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { is_on and colors.active or colors.fill, is_on and (colors.active_line or colors.ink) or colors.line, colors.round, colors.active, colors.ink } },
+			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { is_on and colors.active or colors.fill, is_on and (colors.active_line or colors.ink) or colors.line, colors.round, colors.active, colors.ink }, ground = colors.round },
 			{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo, whole = true } } }
 	end
 	return { kind = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = ROW, children = children }

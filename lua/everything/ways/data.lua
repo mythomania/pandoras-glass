@@ -1,6 +1,6 @@
 -- Shows files with structured data, such as JSON, as a tree, as a table for a list of records (data.records), or as text. All of them are views of one open text (everything.open_text), so they share undo and saving.
 --
---   data(tools, coloring, view_of, schemas) -> a Way. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
+--   data(tools, coloring, view_of, schemas, fonts) -> a Way. fonts(): what can be chosen as a font, the general ones first; nil if they can't be known. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
 --     that was selected for a file is stored with its window
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -53,6 +53,8 @@ local NEAR = 100
 
 local SAID = { name = "said" } --: is(SAID, looks.Rule)
 local swatches = {} --: is(swatches, Map(looks.Rule, Map(Number, looks.Rule)))
+-- is_general: a default instead of an installed family
+--: Family = { name = String, label = String, is_fixed = Boolean, is_general = Boolean }
 local function swatch_of(color, rule)
 	--: is(color, Number); is(rule, looks.Rule)
 	local all = swatches[rule] or {} --: is(all, Map(Number, looks.Rule))
@@ -92,7 +94,8 @@ end
 --: is_function(at_level, { String, Number, Optional(looks.Color) }, { looks.Rule })
 
 
-return function(tools, coloring, view_of, schemas_)
+return function(tools, coloring, view_of, schemas_, families_of)
+	--: is(families_of, Optional(Function({}, { List(Family) })))
 	--: is(schemas_, Schemas)
 	--: is(tools, results.Tools); is(coloring, open_text.Coloring); is(view_of, Function({ String }, { Optional(String) }))
 	local function open(around, told)
@@ -159,6 +162,31 @@ return function(tools, coloring, view_of, schemas_)
 				return new
 			end
 			--: is_function(options_of, { List(String), Optional(String) }, { controls.Source })
+			local fixed_only = false
+			local font_sources = {} --: is(font_sources, Map(String, controls.Source))
+			-- The fonts, each written in itself. Those for code begin with the fixed-width ones, after the general ones. value: the current one, which is there in any case
+			local function fonts_of(is_code, value)
+				--: is(is_code, Boolean); is(value, Optional(String))
+				local name = (is_code and "code " or "") .. (fixed_only and "fixed " or "") .. (value or "")
+				local known = font_sources[name]
+				if known then return known end
+				local all, places, labels, installed = {}, {}, {}, {} --: is(all, List(String)); is(places, Map(String, Number)); is(labels, Map(String, String)); is(installed, Set(String))
+				local function add(one)
+					--: is(one, String)
+					if not places[one] then all[#all + 1], places[one] = one, #all + 1 end
+				end
+				local families = families_of and families_of() or {}
+				for _, one in ipairs(families) do labels[one.name], installed[one.name] = one.label, not one.is_general or nil end
+				if value and not labels[value] then add(value) end
+				for _, one in ipairs(families) do if one.is_general and (one.is_fixed or not fixed_only or one.name == value) then add(one.name) end end
+				for _, one in ipairs(families) do if is_code and one.is_fixed then add(one.name) end end
+				for _, one in ipairs(families) do if one.is_fixed or not fixed_only or one.name == value then add(one.name) end end
+				local new = { count = function() return #all end, key_at = function(i) return all[i] end, index_of = function(key) return places[key] or 1, places[key] ~= nil end,
+					name = function(key) return labels[key] or key end, letters = function(key) return installed[key] and key or nil end } --: is(new, controls.Source)
+				font_sources[name] = new
+				return new
+			end
+			--: is_function(fonts_of, { Boolean, Optional(String) }, { controls.Source })
 			-- Shows a color next to its text.
 			local function color_cell(said, look)
 				--: is(said, String); is(look, looks.Rule)
@@ -188,7 +216,8 @@ return function(tools, coloring, view_of, schemas_)
 					out[1] = { look = name_look, thing = { kind = "group", key = "in", look = rule("in"), children = children } }
 				end
 				-- The value.
-				local look = rule("value")
+				local look, is_font = rule("value"), families_of ~= nil and descriptions.is_font(line.type)
+				local missing = nil --: is(missing, Optional(String))
 				if typed and typed.what == "value" then out[2] = field_cell(typed, look)
 				elseif one.key == "new" then out[2] = { look = look, text = "" }
 				elseif options and options[1] ~= "true" then
@@ -196,6 +225,18 @@ return function(tools, coloring, view_of, schemas_)
 					local is_known = false
 					for _, each in ipairs(options) do is_known = is_known or each == now end
 					out[2] = { look = look, thing = { kind = "group", key = "of", children = { { kind = "one_of", key = "one", label = one.name or "", source = options_of(options, not is_known and now or nil), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end } } } }
+				elseif is_font then
+					noted:read("font list")
+					local now, type_ = unset and unset.holds or not unset and structure.typed_of(one) or nil, line.type
+					local is_known = false
+					for _, each in ipairs(families_of and families_of() or {}) do is_known = is_known or each.name == now end
+					if now and not is_known and not now:find("^~?/") then missing = "Not installed" end
+					if not structure.can_change() then out[2] = { look = unset and seen_as("value", rule("much")) or look, thing = { kind = "text", key = "said", look = SAID, text = now or "not set", letters = is_known and now or nil } }
+					else out[2] = { look = look, thing = { kind = "group", key = "of", look = rule("font"), children = { { kind = "one_of", key = "one", label = one.name or "Font", source = fonts_of(type_ ~= nil and type_.is == "text" and type_.format == "code font", now), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end },
+						{ kind = "check", key = "only", text = "Fixed-width only", checked = tostring(fixed_only), set = function(is_on)
+							fixed_only = is_on
+							noted:wrote("font list")
+						end } } } } end
 				elseif unset then
 					local pale = seen_as("value", rule("much"))
 					local text_ = unset.holds or line.is_open == nil and "not set" or ""
@@ -211,8 +252,11 @@ return function(tools, coloring, view_of, schemas_)
 				elseif one.kind == "nothing" or one.kind == "yes or no" or one.kind == "number" then out[2] = { look = look, text = structure.shown(one) }
 				elseif descriptions.is_color(line.type) then out[2] = color_cell(structure.shown(one), look)
 				else out[2] = { look = look, text = structure.shown(one) } end
-				local why, note = line.why or one.why, one.behind
+				local why, note = line.why or one.why or missing, one.behind
 				if one.note then note = one.note .. (note and "  " .. note or "") end
+				local described = around.applied and around.applied.description
+				local more = described and described.note
+				if more and not note and not unset and not holds then note = more(structure.names(line), structure.typed_of(one) or "") end
 				if why or note then out[3] = { look = why and seen_as("note", rule("wrong")) or rule("note"), text = why or note or "" } end
 				return out
 			end

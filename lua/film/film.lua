@@ -65,6 +65,7 @@ local memories = require("bind.memory")
 local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
+local rewritten = require("draw.rewritten")
 local waiting = require("waiting")
 local source = require("film.source")
 local styled = require("film.styled")
@@ -567,7 +568,11 @@ end
 
 function Film:room(count)
 	local first = self.given[1]
-	if first and first:size() == count then return table.remove(self.given) or first end
+	if first and first:size() == count then
+		local again = table.remove(self.given) or first
+		rewritten.note(again)
+		return again
+	end
 	return self.opts.memory.UInt32s(count)
 end
 --: is_function(Film.room, { Film, Number }, { memories.UInt32s })
