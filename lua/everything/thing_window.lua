@@ -9,7 +9,7 @@
 --     path_of(at): where it is, as people write it, or nil. says_of(at): what somebody has to know about where it is, such as that it's in the trash, or nil
 --     file_with(name, content) -> the address of a file with that for another program, or nil. add(name, content, folder_at, own): a new file
 --     kept_at_once(own), edited(own, field, from, to, text): what is written down before anything else happens
---     gone(own, is_lost, out), left(own, out, unsaved): the window isn't there any more, which had `out`; and then, once, that all that was done in it is where it belongs, but for `unsaved`
+--     gone(own, is_lost, out, is_unsaved, is_wanted), left(own): the window isn't there any more, which had `out`; and then, once, that all that was done in it is where it belongs, but for `unsaved`
 --     asked: a folder is to be pressed, in any window. offer(things, verb): as everything.handed. take(given, folder, own): something is put into that folder, or nowhere in particular, in that window
 local arounds = require("everything.around")
 local arranges = require("ui.arrange")
@@ -20,6 +20,7 @@ local controls = require("ui.control")
 local described = require("web.described")
 local doing = require("everything.doing")
 local edged = require("ui.edged")
+local edits = require("text.edit")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local following = require("everything.following")
@@ -45,6 +46,7 @@ local things = require("ui.things")
 local typing = require("ui.typing")
 local usages = require("actions.usage")
 local ui_windows = require("ui.window")
+local values = require("web.values")
 local way = require("everything.way")
 local windows = require("window.window")
 
@@ -55,9 +57,9 @@ local M = {}
 --: local Change = way.Change
 --: Asked = { from = Own, got = Function({ Optional(Json) }, {}) }
 --: Own = { id = Number, thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
---: Program = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, hands = Map(String, String), follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, Number, Number, String }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, colors = markings.Colors, blank_look = looks.Sheet,
+--: Program = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, hands = Map(String, String), follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, colors = markings.Colors, blank_look = looks.Sheet,
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), usage = usages.Usage, slots = slots.Slots, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
---:   open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json }, {}), left = Function({ Own, Json, Optional(way.Unsaved) }, {}) }
+--:   open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}) }
 
 -- Something that somebody is asked to type.
 -- at: where it stands in the window; nil: where the name of the window's own thing is
@@ -68,6 +70,8 @@ local M = {}
 local SAID_MS = 5000
 -- So many bytes of a path are seen beside a thing; of a longer one it's the end.
 local PATH = 80
+-- So many steps can be taken back after a new start.
+local MOST_KEPT = 100
 local KIND = "folders.folder.Folder"
 local count = 0
 
@@ -126,9 +130,15 @@ function M.open(program, first, saved, told)
 	local reach, types, people = program.reach, program.types, program.people
 	local mine, own_fields = first, type(saved) == "table" and saved.is == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
-	local before = nil --: is(before, Optional(keeping.Saved))
-	local kept_before = own_fields.kept
-	if kept_before ~= nil then before = attempt(function() return kept_json.read(kept_before) end) end
+	local texts, before = program.texts(first.at), kept_json.read(own_fields.kept or { is = "object", fields = {} })
+	for name, one in pairs(before.fields) do
+		-- Earlier versions kept texts with the window.
+		if not texts[name] then
+			texts[name] = one
+			program.adopt(first.at, name, one)
+		end
+	end
+	before.fields = texts
 	local kept, beside_kept = keeping.new(before), keeping.new(nil)
 	local view, view_way, own, inside, opened = nil, nil, nil, nil, nil
 	--: is(view, Optional(way.View)); is(view_way, Optional(way.Way)); is(own, Optional(Own)); is(inside, Optional(ui_windows.Inside)); is(opened, Optional(ui_windows.Opened))
@@ -148,10 +158,27 @@ function M.open(program, first, saved, told)
 		said, said_until = text, program.now_ms() + SAID_MS
 		noted:wrote("said")
 	end
+	-- The last ones that can still be told of after the program has ended; nothing that was done before one that can't.
+	local function told_of(list)
+		--: is(list, List(Change))
+		local first, out = #list + 1, {} --: is(out, List(Json))
+		for i = #list, math.max(1, #list - MOST_KEPT + 1), -1 do
+			local one = list[i]
+			if not one or not one.kept then break end
+			first = i
+		end
+		for i = first, #list do
+			local ask = list[i] and list[i].kept
+			if ask then out[#out + 1] = ask() end
+		end
+		return { is = "list", items = out }
+	end
+	--: is_function(told_of, { List(Change) }, { Json })
 	local function add_done(change)
 		--: is(change, Change)
 		done[#done + 1], undone = change, {}
 		noted:wrote("done")
+		if own then program.kept_at_once(own) end
 	end
 	local function did(change, why)
 		--: is(change, Optional(Change))
@@ -391,6 +418,7 @@ function M.open(program, first, saved, told)
 			if editing then add("apply", now(function() edit(false) end)) else add("edit", now(function() edit(true) end)) end
 		end
 		add("find", now(function() program.find(own) end))
+		add("quit", now(program.quit))
 		add("close", now(function()
 			local now_open = opened
 			if now_open then now_open.close() end
@@ -605,7 +633,11 @@ function M.open(program, first, saved, told)
 	--: is_function(handle, { String }, { elements.Element })
 	local function says_now()
 		noted:read("editing")
-		return editing and editing.says or view and view.says and view.says() or nil
+		if editing then return editing.says end
+		local now = view
+		if not now then return nil end
+		local says, unsaved = now.says, now.unsaved
+		return says and says() or unsaved and unsaved() and "Not in the file yet" or nil
 	end
 	--: is_function(says_now, {}, { Optional(String) })
 	local function name_near()
@@ -807,6 +839,23 @@ function M.open(program, first, saved, told)
 		--: is(new, way.View)
 		--: is(by, way.Way)
 		view, view_way = new, by
+		-- One after the other, as each only makes sense after those before it.
+		local function again(name, list)
+			--: is(name, String); is(list, List(Change))
+			attempt(function()
+				for _, one in ipairs(values.items(own_fields[name])) do
+					local change = program.doing.again(one) or new.again and new.again(one)
+					if not change then return false end
+					list[#list + 1] = change
+				end
+				return true
+			end)
+		end
+		again("done", done)
+		again("undone", undone)
+		local session = nil --: is(session, Optional(String))
+		local said_session = own_fields.session
+		if type(said_session) == "string" then session = said_session end
 		local function items()
 			local all, here, scores, out = {}, { mine }, {}, {}
 			--: is(all, List(String)); is(here, List(Thing)); is(scores, Map(String, Number)); is(out, List(palettes.Item))
@@ -855,9 +904,17 @@ function M.open(program, first, saved, told)
 			if opened then opened.set_title(name) end
 			follow()
 		end, renamed = function(from, to) if new.things then new.things.renamed(from, to) end end, looked = new.looked, view = new.out, out = function()
-			local out = new.out()
-			local fields_out = { at = mine.at, number = own_number, kept = kept_json.write(kept:out()) } --: is(fields_out, Map(String, Json))
+			local out, spots = new.out(), kept:out()
+			-- What is typed is written down by itself (everything.written).
+			spots.fields = {}
+			local fields_out = { at = mine.at, number = own_number, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
+			fields_out.done, fields_out.undone, fields_out.session = told_of(done), told_of(undone), session
+			local now_open = opened
+			if now_open then
+				local w, h = now_open.size()
+				fields_out.w, fields_out.h = w, h
+			end
 			return { is = "object", fields = fields_out }
 		end, close = function() if opened then opened.close() end end, say = say, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
 		own = now_own
@@ -869,7 +926,14 @@ function M.open(program, first, saved, told)
 			return one and thing.part(types, one, KIND) or thing.part(types, mine, KIND)
 		end
 		--: is_function(target, {}, { Optional(Thing) })
-		local window, why = program.windows:open({ title = mine.name, person = person, kept = kept, bare = true, floats = true, size = new.size, shape = new.shape and function()
+		local first_size, w, h = nil, own_fields.w, own_fields.h --: is(first_size, Optional(ui_windows.Size))
+		if type(w) == "number" and type(h) == "number" and w >= 1 and h >= 1 then
+			first_size = { w = math.floor(w), h = math.floor(h) }
+		end
+		local window, why = program.windows:open({ title = mine.name, person = person, kept = kept, bare = true, floats = true, size = new.size, first = first_size, session = { id = session, began = function(id)
+				session = id
+				program.save()
+			end }, shape = new.shape and function()
 				local win = inside and inside.win
 				if win then
 					local shift, ctrl, alt, super = win:modifiers()
@@ -905,15 +969,16 @@ function M.open(program, first, saved, told)
 				local out, stop = now_own.out(), stop_following
 				if stop then stop() end
 				for _, each in ipairs(stops) do each() end
-				program.gone(now_own, lost ~= nil, out)
-				new.close(function(unsaved) program.left(now_own, out, unsaved) end)
+				local is_unsaved = new.unsaved ~= nil and new.unsaved()
+				if program.gone(now_own, lost ~= nil, out, is_unsaved, is_unsaved or #done > 0 or #undone > 0) and opened then opened.forget() end
+				new.close(function() program.left(now_own) end)
 			end })
 		if not window then
 			new.close(way.nothing)
 			return told(nil, why or "there is no window")
 		end
 		opened = window
-		kept:hear(function(field, from, to, text) program.edited(now_own, field, from, to, text) end)
+		kept:hear(function(name, how, edit, field) program.edited(now_own, name, how, edit, field) end)
 		follow()
 		told(now_own, "")
 	end

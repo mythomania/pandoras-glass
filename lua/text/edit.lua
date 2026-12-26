@@ -15,7 +15,8 @@
 --   on:replace(a, b, s, kind, anchor, caret): bytes [a, b) by s. kind: "type", "delete_before" and "delete_after" are undone
 --     together with neighbors of their kind; any other stands alone. Without anchor and caret, the caret goes after s.
 --   on:undo(), on:redo()
---   on.heard(a, b, s): told once bytes [a, b) have become s and it can be undone, for whoever writes down each edit; there can be one
+--   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one
+--   on:again(edit): does one that was told so some time ago
 --   on.shown: who is told; there can be one. before(): it may be selected or changed now; replaced(a, b, s)
 --   edit.one_line(s): s with its line breaks as spaces
 local M = {}
@@ -65,7 +66,7 @@ function M.new(opts)
 	local shown = nil
 	--: is(shown, Optional(Showing))
 	local heard = nil
-	--: is(heard, Optional(Function({ Number, Number, String }, {})))
+	--: is(heard, Optional(Function({ String, Edit }, {})))
 	-- Closed, as the times of saved edits are of another clock.
 	return setmetatable({ text = text, anchor = saved and saved.anchor or #text, caret = saved and saved.caret or #text,
 		affinity = saved and saved.affinity or "down", multiline = multiline, password = password, now_ms = opts.now_ms,
@@ -80,13 +81,12 @@ function Text:out()
 	return saved
 end
 
-local function tell(self, a, b, s)
+local function tell(self, how, e)
 	--: is(self, Text)
-	--: is(a, Number)
-	--: is(b, Number)
-	--: is(s, String)
+	--: is(how, String)
+	--: is(e, Edit)
 	local heard = self.heard
-	if heard then heard(a, b, s) end
+	if heard then heard(how, e) end
 end
 
 local function before(self)
@@ -150,9 +150,11 @@ local function record(self, e)
 			last.removed = last.removed .. e.removed
 		end
 		last.after, last.at = e.after, e.at
+		tell(self, "more", last)
 	else
 		done[#done + 1] = e
 		if #done > UNDO_LIMIT then table.remove(done, 1) end
+		tell(self, "new", e)
 	end
 	self.closed = false
 end
@@ -187,7 +189,16 @@ function Text:replace(a, b, s, kind, anchor, caret)
 	splice(self, a, b, s, after.anchor, after.caret)
 	record(self, { pos = a, removed = removed, inserted = s, before = was, after = after, kind = kind,
 		at = self.now_ms() })
-	tell(self, a, b, s)
+end
+
+function Text:again(e)
+	--: is(e, Edit)
+	if self.text:sub(e.pos + 1, e.pos + #e.removed) ~= e.removed then error("an edit of another text", 0) end
+	before(self)
+	splice(self, e.pos, e.pos + #e.removed, e.inserted, e.after.anchor, e.after.caret)
+	self.closed = true
+	record(self, e)
+	self.closed = true
 end
 
 local function insert(self, text, kind)
@@ -216,7 +227,7 @@ function Text:undo()
 	splice(self, e.pos, e.pos + #e.inserted, e.removed, e.before.anchor, e.before.caret)
 	self.closed = true
 	self.undone[#self.undone + 1] = e
-	tell(self, e.pos, e.pos + #e.inserted, e.removed)
+	tell(self, "undo", e)
 end
 
 function Text:redo()
@@ -226,7 +237,7 @@ function Text:redo()
 	splice(self, e.pos, e.pos + #e.removed, e.inserted, e.after.anchor, e.after.caret)
 	self.closed = true
 	self.done[#self.done + 1] = e
-	tell(self, e.pos, e.pos + #e.removed, e.inserted)
+	tell(self, "redo", e)
 end
 
 M.Text = Text

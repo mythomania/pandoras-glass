@@ -60,6 +60,7 @@ local function write_edits(all)
 	return list(out)
 end
 --: is_function(write_edits, { List(edits.Edit) }, { Json })
+M.write_edits = write_edits
 local function read_edits(value)
 	--: is(value, Optional(Json))
 	local out = {} --: is(out, List(edits.Edit))
@@ -71,6 +72,7 @@ local function read_edits(value)
 	return out
 end
 --: is_function(read_edits, { Optional(Json) }, { List(edits.Edit) })
+M.read_edits = read_edits
 
 function M.write(saved)
 	--: is(saved, keeping.Saved)

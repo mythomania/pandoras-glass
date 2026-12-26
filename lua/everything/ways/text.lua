@@ -1,5 +1,5 @@
--- A text is what is written in it, and it's written in where it is. What is typed is in the file after a pause, and never over what
--- somebody else has written there meanwhile.
+-- A text is what is written in it. What is typed is in the file once the person says so, and never over what somebody else has written there meanwhile. Until then it's kept with all that can be undone
+-- (everything.written).
 --
 --   text(look) -> a Way. look(size) -> the look for that size of the letters
 local changes = require("things.changes")
@@ -10,11 +10,8 @@ local json = require("web.json")
 local looks = require("ui.looks")
 local results = require("results")
 local things = require("ui.things")
-local timers = require("ui.timer")
 local way = require("everything.way")
 
--- ms.
-local PAUSE = 600
 -- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
 local MOST_BYTES = 4 * 2 ^ 20
 -- Logical pixels, and about how many letters are in a line of that width.
@@ -114,18 +111,16 @@ return function(look)
 			end
 			--: is_function(bytes_of, { String }, { String })
 			-- given: what is in the file, as far as is known here. coming: what is being written into it. theirs: what somebody else has put there while something was typed here. Until the
-			-- person says which of the two stays, nothing is written. trouble: why what is typed isn't in the file.
+			-- person says which of the two stays, nothing is written. trouble: why what was to be saved isn't in the file.
 			local given, coming, theirs, trouble = shown_of(read.value), nil, nil, nil
 			--: is(given, String); is(coming, Optional(String)); is(theirs, Optional(String)); is(trouble, Optional(String))
 			local is_again, told_closed = false, nil
-			--: is(is_again, Boolean); is(told_closed, Optional(Function({ Optional(way.Unsaved) }, {})))
-			local timer = nil --: is(timer, Optional(timers.Timer))
+			--: is(is_again, Boolean); is(told_closed, Optional(Function({}, {})))
 			local field = nil --: is(field, Optional(fields.Field))
 			local function typed() return field and field:text() or given end
 			--: is_function(typed, {}, { String })
 			local function wrong(why)
 				--: is(why, Optional(String))
-				if why == trouble then return end
 				trouble = why
 				noted:wrote("trouble")
 			end
@@ -134,85 +129,76 @@ return function(look)
 				local tell = told_closed
 				if not tell or coming then return end
 				told_closed = nil
-				local text = typed()
-				if text == given then return tell(nil) end
-				tell({ name = around.thing.name, content = bytes_of(text), why = trouble or "" })
+				tell()
 			end
 			local function conflict(text)
 				--: is(text, String)
 				theirs = text
 				wrong("Something else has changed this file, too. What you typed is here, and not in the file.")
 			end
-			local write, look_again
-			local function later()
-				local before = timer
-				if before then kept:timers():stop(before) end
-				timer = kept:timers():after(PAUSE, function()
-					timer = nil
-					write()
-				end)
-			end
-			write = function()
+			local look_again
+			-- is_once_more: it failed before.
+			local function write(is_once_more)
+				--: is(is_once_more, Boolean)
 				local text = typed()
-				if text == given or coming or theirs then return settled() end
+				if coming then return end
 				coming = text
 				-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 				around.note()
 				around.replace(bytes_of(text), function(result)
 					coming = nil
 					-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
-					if result.is ~= "done" then return look_again(results.why(result)) end
+					if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
 					given = text
 					wrong(nil)
 					around.note()
+					around.say("Saved")
 					if is_again then
 						is_again = false
-						look_again(nil)
+						look_again(nil, false)
 					end
-					-- What was typed in the meantime.
-					write()
+					settled()
 				end)
 			end
-			--: is_function(write, {}, {})
+			--: is_function(write, { Boolean }, {})
 			-- why: writing has just failed.
-			look_again = function(why)
-				--: is(why, Optional(String))
+			look_again = function(why, is_once_more)
+				--: is(why, Optional(String)); is(is_once_more, Boolean)
 				if coming then
 					is_again = true
 					return
 				end
 				around.read_again(function(now)
 					if coming then return end
-					if now.is ~= "done" then
-						wrong("Not in the file: " .. results.why(now))
-						return settled()
-					end
-					if not is_text(now.value) then
+					if now.is ~= "done" then wrong("The file can't be read any more: " .. results.why(now))
+					elseif not is_text(now.value) then
 						theirs = theirs or ""
 						wrong("Something else has changed this file, and it isn't a text any more.")
-						return settled()
-					end
-					local before_mark, before_ends = mark, ends
-					local text, mine, on = shown_of(now.value), typed(), field
-					if text == mine or mine == given then
-						-- Nothing is here that isn't in the file.
-						given, theirs = text, nil
-						wrong(nil)
-						if on and mine ~= text then replace_with(on, text) end
-					elseif text ~= given then
-						mark, ends = before_mark, before_ends
-						conflict(text)
-					elseif why then wrong("Not in the file: " .. why)
 					else
-						theirs = nil
-						wrong(nil)
-						return write()
+						local before_mark, before_ends = mark, ends
+						local text, mine, on = shown_of(now.value), typed(), field
+						if text == mine or mine == given then
+							-- Nothing is here that isn't in the file.
+							given, theirs = text, nil
+							wrong(nil)
+							if on and mine ~= text then replace_with(on, text) end
+						elseif text ~= given then
+							mark, ends = before_mark, before_ends
+							conflict(text)
+						elseif why then
+							-- What it had is there under another address, such as after it was moved.
+							if not is_once_more then return write(true) end
+							wrong("Not saved: " .. why)
+						else
+							theirs = nil
+							wrong(nil)
+						end
 					end
 					settled()
 				end)
 			end
-			--: is_function(look_again, { Optional(String) }, {})
-			local on = kept:field("text", { text = given, multiline = true, now_ms = around.now_ms, changed = later })
+			--: is_function(look_again, { Optional(String), Boolean }, {})
+			local on = kept:field("text", { text = given, multiline = true, now_ms = around.now_ms, changed = function() noted:wrote("unsaved") end })
 			field = on
 			-- Whether that was what the file had when it was here the last time: said as a hash, or in full by earlier versions.
 			local function was(said, text)
@@ -220,17 +206,21 @@ return function(look)
 				return type(said) == "string" and (said == text or said == digest(text))
 			end
 			--: is_function(was, { Optional(json.Json), String }, { Boolean })
-			if on:text() ~= given then
-				if was(own.given, given) or was(own.coming, given) then later()
-				elseif was(own.given, on:text()) then replace_with(on, given)
-				else conflict(given) end
+			if on:text() ~= given and not was(own.given, given) and not was(own.coming, given) then
+				if was(own.given, on:text()) then replace_with(on, given) else conflict(given) end
 			end
+			local anchor, caret = own.anchor, own.caret
+			local function is_place(at)
+				--: is(at, Number)
+				return at >= 0 and at <= #on:text() and at % 1 == 0 and not is_middle(on:text(), at)
+			end
+			if type(anchor) == "number" and type(caret) == "number" and is_place(anchor) and is_place(caret) then on.on:select(anchor, caret)
+			elseif own.given == nil then on.on:select(0, 0) end
 			local lines = 0
 			for line in (given .. "\n"):gmatch("(.-)\n") do
 				lines = lines + math.max(1, math.ceil(#line / LETTERS))
 				if lines > 40 then break end
 			end
-			if own.given == nil then on.on:select(0, 0) end
 			on:ask()
 			told({ page = function()
 				noted:read("scale")
@@ -248,24 +238,30 @@ return function(look)
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = function(tell)
 				told_closed = tell
-				local before = timer
-				if before then kept:timers():stop(before) end
-				timer = nil
-				write()
+				settled()
+			end, unsaved = function()
+				noted:read("unsaved")
+				noted:read("trouble")
+				return typed() ~= given
 			end, out = function()
-				local out = { given = digest(given), scale = scale } --: is(out, Map(String, json.Json))
+				local out = { given = digest(given), scale = scale, anchor = on.on.anchor, caret = on.on.caret } --: is(out, Map(String, json.Json))
 				local now = coming
 				if now then out.coming = digest(now) end
 				return { is = "object", fields = out }
 			end, actions = function()
 				local text, out = theirs, {}
 				--: is(out, List(invoking.Action))
-				if not text then return out end
-				-- What isn't chosen is one step back.
-				local function choose(is_mine)
-					--: is(is_mine, Boolean)
-					return function(_, context)
-						--: is(context, invoking.Context)
+				local function add(id, run)
+					--: is(id, String); is(run, Function({}, {}))
+					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+						run()
+						context.finish()
+					end }
+				end
+				if text then
+					-- What isn't chosen is one step back.
+					local function choose(is_mine)
+						--: is(is_mine, Boolean)
 						local mine = typed()
 						given, theirs = text, nil
 						on.on:set_text(text)
@@ -273,13 +269,18 @@ return function(look)
 						on:touched()
 						wrong(nil)
 						around.note()
-						write()
-						context.finish()
+						if is_mine then write(false) end
 					end
+					add("keep_mine", function() choose(true) end)
+					add("take_theirs", function() choose(false) end)
+				elseif typed() ~= given then
+					add("save", function() write(false) end)
+					add("discard", function()
+						replace_with(on, given)
+						around.note()
+					end)
 				end
-				--: is_function(choose, { Boolean }, { Function({ invoking.Args, invoking.Context }, {}) })
-				out[1] = { id = "keep_mine", needs = {}, run = choose(true) }
-				out[2] = { id = "take_theirs", needs = {}, run = choose(false) }
+				if typed() ~= given then add("save_copy", function() around.add(around.thing.name, bytes_of(typed())) end) end
 				return out
 			end, history = { text = "typing", can = function(is_forth)
 					on:shown()
@@ -291,7 +292,7 @@ return function(look)
 					scale = math.max(0.5, math.min(4, scale * by))
 					noted:wrote("scale")
 					around.keep()
-				end, is_paper = true, looked = function() look_again(nil) end })
+				end, is_paper = true, looked = function() look_again(nil, false) end })
 		end)
 	end
 	local own = { id = "text", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)

@@ -2,6 +2,7 @@
 -- window of its own above the others, and goes away when something is picked.
 --
 --   finder.open(options) -> Finder, or nil and why. options:
+--     words: what is typed there already. quit(): ends the program
 --     wants: "all"; or "folder": one is to be picked, and nothing else is there. actions(): what can be done, of the thing it was called from. recent(): what was open, the last first
 --     look: as everything.looking has it. complete(path, told): what begins with that path. home: the path of one's own folder. at_home: its address
 --     open(at, name), new_text(name). picked(at): only for "folder"; nil: none
@@ -24,9 +25,9 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { wants = String, actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Function({ String, Function({ List(Known) }, {}) }, {}), at_home = String, open = Function({ String, String }, {}), new_text = Function({ String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--: Options = { wants = String, words = String, quit = Function({}, {}), actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Function({ String, Function({ List(Known) }, {}) }, {}), at_home = String, open = Function({ String, String }, {}), new_text = Function({ String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   line = Number, sheet = looks.Sheet, blank = paints.Image, bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
---: Finder = { close = Function({}, {}) }
+--: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}) }
 
 local WIDE, HIGH = 620, 440
 
@@ -105,7 +106,13 @@ function M.open(o)
 		end)
 		return running
 	end })
+	if o.words ~= "" then
+		local field = kept:field("words", { now_ms = o.now_ms })
+		field.on:set_text(o.words)
+		field:touched()
+	end
 	local commands = palette.commands()
+	commands.quit = bindings.does(o.quit)
 	commands["palette close"] = bindings.does(function() finish(nil) end)
 	local window, why = o.windows:open({ title = wants_folder and "Into which folder" or "Find or do", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
 		line = edged(o.line), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = palette.page, pictures = palette.pictures }),
@@ -133,7 +140,10 @@ function M.open(o)
 		end })
 	if not window then return nil, why end
 	opened = window
-	return { close = function() finish(nil) end }, nil
+	return { close = function() finish(nil) end, words = function()
+		if is_over or wants_folder then return nil end
+		return kept:field("words", { now_ms = o.now_ms }):text()
+	end }, nil
 end
 --: is_function(M.open, { Options }, { Optional(Finder), Optional(String) })
 

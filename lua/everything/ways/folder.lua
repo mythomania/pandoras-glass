@@ -110,7 +110,7 @@ return function(o)
 			return { title = around.thing.name, look = o.look(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true
-			done(nil)
+			done()
 		end, out = function() return { is = "object", fields = { scale = scale } } end,
 			actions = way.no_actions, pictures = function(name)
 				local one = by_name[name]

@@ -36,7 +36,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 
 local M = {}
 
---: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
@@ -44,6 +44,7 @@ local M = {}
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
 -- size(w, h) -> how large it would like to be (logical pixels), nil for the usual. w, h: how much room there is on its screen, nil: nobody knows; asked again after each time that something changed, and it gets that size when
 --   it's another one than before. Whoever resizes it in between isn't overruled. min_w, min_h: how small it can be.
+-- first: how large it is to begin with, whatever size() says; w and h in logical pixels. session: as window.window's.
 -- shape() -> how many times as wide as high it stays while somebody resizes it, or nil: any. What it gets where the desktop says how large it is, as when it fills the screen, can be another.
 -- bare: only what root draws, and what is behind the window elsewhere. floats: as window.window has it.
 -- menu: what the right button and the menu key open, if nothing in it has a use for them, with its look; it can be larger than the window.
@@ -64,7 +65,8 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, glyphs = images.M, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
---: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), line = Optional(Function({ elements.Element }, { elements.Element })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
+--: Size = { w = Number, h = Number }
+--: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), line = Optional(Function({ elements.Element }, { elements.Element })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
@@ -148,7 +150,8 @@ end
 -- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
 --: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
---: Opened = { close = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
+-- size(), forget(): as window.window's own_size and forget.
+--: Opened = { close = Function({}, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
 
 local function open_one(system, o, where)
 	--: is(system, System)
@@ -172,8 +175,10 @@ local function open_one(system, o, where)
 	local opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
 		size = size and function(w, h)
 			first_w, first_h = size(w, h)
+			local first = o.first
+			if first then return first.w, first.h end
 			return first_w, first_h
-		end or nil, fit = o.shape and fit or nil, bare = o.bare, floats = o.floats }, where)
+		end or nil, session = o.session, fit = o.shape and fit or nil, bare = o.bare, floats = o.floats }, where)
 	if not opened then return nil, why end
 	local win, open, frame, title = opened, true, changes.new(), o.title
 	--: is(win, windows.Window)
@@ -461,7 +466,7 @@ function Windows:open(o, where)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return { close = shown.close, put = function(there) return shown.win:put(there) end, set_title = function(new)
+	return { close = shown.close, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, put = function(there) return shown.win:put(there) end, set_title = function(new)
 		shown.set_title(new)
 		if self.reader then self.reader:set_title(shown.ui, new) end
 	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil

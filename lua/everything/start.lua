@@ -46,6 +46,11 @@ local journal = require("everything.journal").new({
 		end, close = function() file:close() end }
 	end,
 	remove = function(name) sys.files.remove(state .. "/" .. name) end,
+	list = function()
+		local names = {}
+		for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
+		return names
+	end,
 }, log)
 
 -- What there is ---------------------------------------------------------------------------------------
@@ -143,7 +148,7 @@ local ways = {
 	require("everything.ways.unknown")(seen.unknown),
 }
 
-program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	small = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], colors = seen.colors, sheet = seen.palette, blank = blank },
 	bin = bin, is_in_bin = is_in_bin, shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,

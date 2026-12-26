@@ -8,6 +8,7 @@
 --     actions_of(things, told) -> what can be done with all of these; told(change, why) as above, for each time that one of them has done something. What a function takes is what the action needs; what the thing says itself is not asked for
 --     move(things, folder_at, verb, told); copy(things, folder_at, told); remove(things, told)
 --     add(name, content, folder_at, told): told(change, "", at)
+--     again(data): the change that said this about itself in an earlier run of the program (way.Change's kept); nil: nobody here did
 --     put_in_trash(at, content, told): this content, as if what is at that address had been removed with it: told(nil), or told(why)
 --   Nothing is written over: what has a name that is taken gets a number. What is removed goes to the bin of the desktop (freedesktop.org, Trash 1.0), so nothing is gone
 local described = require("web.described")
@@ -28,9 +29,11 @@ local M = {}
 --: Done = Function({ Optional(Change), String }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), date_text = Function({}, { String }) }
---: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, {}), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}) }
+--: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, {}), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved: at: where it is by then.
 --: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String }
+-- What the bin has to say of what was moved there: at: where that goes, by what the files are called.
+--: Note = { at = String, texts = Map(String, String) }
 --: Told = Function({ Optional(String) }, {})
 
 local function object(fields)
@@ -38,6 +41,12 @@ local function object(fields)
 	return { is = "object", fields = fields }
 end
 --: is_function(object, { Map(String, Json) }, { Json })
+
+local function list(items)
+	--: is(items, List(Json))
+	return { is = "list", items = items }
+end
+--: is_function(list, { List(Json) }, { Json })
 
 local function called(verb, things)
 	--: is(verb, String)
@@ -129,22 +138,39 @@ function M.new(o)
 	end
 	--: is_function(in_turn, { Number, Function({ Number, Told }, {}), Told }, {})
 
-	local function moves(text, steps)
+	local function moves(text, steps, note)
 		--: is(text, String)
 		--: is(steps, List(Step))
-		return { text = text, back = function(told)
+		--: is(note, Optional(Note))
+		return { text = text, kept = function()
+			local items, texts = {}, {} --: is(items, List(Json)); is(texts, Map(String, Json))
+			for i, one in ipairs(steps) do items[i] = object({ folder_at = one.folder_at, name = one.name, to_folder_at = one.to_folder_at, to_name = one.to_name }) end
+			for name, content in pairs(note and note.texts or {}) do texts[name] = content end
+			return object({ is = "moves", text = text, steps = list(items), note = note and object({ at = note.at, texts = object(texts) }) or nil })
+		end, back = function(told)
 			in_turn(#steps, function(i, done)
 				local one = steps[#steps + 1 - i]
 				if one then relocate(one.to_folder_at, one.to_name, one.folder_at, one.name, done) end
-			end, function(why) told(why) end)
+			end, function(why)
+				-- What is known of a thing in the bin comes and goes with it. Without it nothing is lost, so nobody is told if that can't be done.
+				if not why and note then for name in pairs(note.texts) do
+					local at = thing.in_folder(reach, note.at, name)
+					reach.find(at, function(there)
+						if there.is ~= "done" then return end
+						reach.call(at, "remove", nil, function() end)
+					end)
+				end end
+				told(why)
+			end)
 		end, forth = function(told)
+			if note then for name, content in pairs(note.texts) do reach.call(note.at, "add_file", object({ name = name, content = content }), function() end) end end
 			in_turn(#steps, function(i, done)
 				local one = steps[i]
 				if one then relocate(one.folder_at, one.name, one.to_folder_at, one.to_name, done) end
 			end, function(why) told(why) end)
 		end }
 	end
-	--: is_function(moves, { String, List(Step) }, { Change })
+	--: is_function(moves, { String, List(Step), Optional(Note) }, { Change })
 
 	local function move(all, to_folder_at, verb, told)
 		--: is(all, List(Thing)); is(to_folder_at, String); is(verb, String)
@@ -167,16 +193,20 @@ function M.new(o)
 					done(nil)
 				end)
 			end)
-		end, function(why) told(#steps > 0 and moves(called(verb, moved), steps) or nil, why or "") end)
+		end, function(why) told(#steps > 0 and moves(called(verb, moved), steps, nil) or nil, why or "") end)
 	end
 	--: is_function(move, { List(Thing), String, String, Done }, {})
 
 	-- What was put there goes to the bin when that is taken back.
-	local function added(text, folder_at, names)
+	-- gone: the change that did that.
+	local function added(text, folder_at, names, gone)
 		--: is(text, String); is(folder_at, String)
-		--: is(names, List(String))
-		local gone = nil --: is(gone, Optional(Change))
-		return { text = text, back = function(told)
+		--: is(names, List(String)); is(gone, Optional(Change))
+		return { text = text, kept = function()
+			local items, last = {}, gone and gone.kept --: is(items, List(Json))
+			for i, name in ipairs(names) do items[i] = name end
+			return object({ is = "added", text = text, at = folder_at, names = list(items), gone = last and last() or nil })
+		end, back = function(told)
 			o.bin(o.path_of(folder_at) or "", function(bin_at, _, why)
 				if not bin_at then return told(why) end
 				local all = {} --: is(all, List(Thing))
@@ -191,7 +221,7 @@ function M.new(o)
 			told("It isn't there any more.")
 		end }
 	end
-	--: is_function(added, { String, String, List(String) }, { Change })
+	--: is_function(added, { String, String, List(String), Optional(Change) }, { Change })
 
 	local function add(name, content, folder_at, told)
 		--: is(name, String); is(content, String); is(folder_at, String)
@@ -201,7 +231,7 @@ function M.new(o)
 			reach.call(folder_at, "add_file", object({ name = free, content = content }), function(result)
 				if result.is ~= "done" then return told(nil, results.why(result), "") end
 				o.changed(folder_at)
-				told(added("add “" .. free .. "”", folder_at, { free }), "", thing.in_folder(reach, folder_at, free))
+				told(added("add “" .. free .. "”", folder_at, { free }, nil), "", thing.in_folder(reach, folder_at, free))
 			end)
 		end)
 	end
@@ -225,7 +255,7 @@ function M.new(o)
 					done(nil)
 				end)
 			end)
-		end, function(why) told(#names > 0 and added(called("copy", all), folder_at, names) or nil, why or "") end)
+		end, function(why) told(#names > 0 and added(called("copy", all), folder_at, names, nil) or nil, why or "") end)
 	end
 	--: is_function(copy, { List(Thing), String, Done }, {})
 
@@ -288,23 +318,7 @@ function M.new(o)
 				end)
 			end, function(trouble)
 				if #steps == 0 then return told(nil, trouble or "") end
-				local change = moves(called("move", moved) .. " to trash", steps)
-				-- What is known of a thing in the bin comes and goes with it. Without it nothing is lost, so nobody is told if that can't be done.
-				told({ text = change.text, back = function(heard)
-					change.back(function(problem)
-						if not problem then for name in pairs(said) do
-							local at = thing.in_folder(reach, info_at, name)
-							reach.find(at, function(there)
-								if there.is ~= "done" then return end
-								reach.call(at, "remove", nil, function() end)
-							end)
-						end end
-						heard(problem)
-					end)
-				end, forth = function(heard)
-					for name, info in pairs(said) do reach.call(info_at, "add_file", object({ name = name, content = info }), function() end) end
-					change.forth(heard)
-				end }, trouble or "")
+				told(moves(called("move", moved) .. " to trash", steps, { at = info_at, texts = said }), trouble or "")
 			end)
 		end)
 	end
@@ -332,47 +346,86 @@ function M.new(o)
 	end
 	--: is_function(needs_of, { Optional(described.Kind), Thing }, { Optional(List(invoking.Param)) })
 
+	local function renamed(folder_at, old, new)
+		--: is(folder_at, String); is(old, String); is(new, String)
+		local function rename(from, to, told)
+			--: is(from, String); is(to, String)
+			--: is(told, Told)
+			local at = thing.in_folder(reach, folder_at, from)
+			reach.find(at, function(found)
+				if found.is ~= "done" then return told(results.why(found)) end
+				reach.call(at, "rename", to, function(result)
+					if result.is ~= "done" then return told(results.why(result)) end
+					o.moved(at, thing.in_folder(reach, folder_at, to), to)
+					o.changed(folder_at)
+					told(nil)
+				end)
+			end)
+		end
+		--: is_function(rename, { String, String, Told }, {})
+		return { text = "rename “" .. old .. "”", kept = function() return object({ is = "renamed", at = folder_at, old = old, new = new }) end,
+			back = function(told) rename(new, old, function(why) told(why) end) end, forth = function(told) rename(old, new, function(why) told(why) end) end }
+	end
+	--: is_function(renamed, { String, String, String }, { Change })
+
+	local function new_folder(at, name)
+		--: is(at, String); is(name, String)
+		return { text = "new folder “" .. name .. "”", kept = function() return object({ is = "new folder", at = at, name = name }) end, back = function(told)
+			local own = thing.in_folder(reach, at, name)
+			reach.find(own, function(found)
+				if found.is ~= "done" then return told(results.why(found)) end
+				reach.call(own, "remove_if_empty", nil, function(result)
+					o.changed(at)
+					told(result.is ~= "done" and results.why(result) or nil)
+				end)
+			end)
+		end, forth = function(told)
+			reach.call(at, "add_folder", name, function(result)
+				o.changed(at)
+				told(result.is ~= "done" and results.why(result) or nil)
+			end)
+		end }
+	end
+	--: is_function(new_folder, { String, String }, { Change })
+
+	local function again(data)
+		--: is(data, Json)
+		local f = values.fields(data)
+		local kind = values.text(f.is)
+		if kind == "moves" then
+			local steps, note = {}, nil --: is(steps, List(Step)); is(note, Optional(Note))
+			for i, one in ipairs(values.items(f.steps)) do
+				local s = values.fields(one)
+				steps[i] = { folder_at = values.text(s.folder_at), name = values.text(s.name), to_folder_at = values.text(s.to_folder_at), to_name = values.text(s.to_name) }
+			end
+			if f.note ~= nil then
+				local n, texts = values.fields(f.note), {} --: is(texts, Map(String, String))
+				for name, content in pairs(values.fields(n.texts)) do texts[name] = values.text(content) end
+				note = { at = values.text(n.at), texts = texts }
+			end
+			return moves(values.text(f.text), steps, note)
+		elseif kind == "added" then
+			local names = {} --: is(names, List(String))
+			for i, name in ipairs(values.items(f.names)) do names[i] = values.text(name) end
+			return added(values.text(f.text), values.text(f.at), names, f.gone ~= nil and again(f.gone) or nil)
+		elseif kind == "renamed" then return renamed(values.text(f.at), values.text(f.old), values.text(f.new))
+		elseif kind == "new folder" then return new_folder(values.text(f.at), values.text(f.name)) end
+		return nil
+	end
+	--: is_function(again, { Json }, { Optional(Change) })
+
 	-- What is known of how to take something back, by the function's name.
 	local function done(one, name, given, tell, finish)
 		--: is(one, Thing); is(name, String); is(given, Json); is(tell, Done)
 		--: is(finish, Function({}, {}))
 		local folder_at, old = thing.place_of(one.at)
 		if name == "rename" and folder_at and old and type(given) == "string" then
-			local function rename(from, to, told)
-				--: is(from, String); is(to, String)
-				--: is(told, Told)
-				local at = thing.in_folder(reach, folder_at, from)
-				reach.find(at, function(found)
-					if found.is ~= "done" then return told(results.why(found)) end
-					reach.call(at, "rename", to, function(result)
-						if result.is ~= "done" then return told(results.why(result)) end
-						o.moved(at, thing.in_folder(reach, folder_at, to), to)
-						o.changed(folder_at)
-						told(nil)
-					end)
-				end)
-			end
-			--: is_function(rename, { String, String, Told }, {})
 			o.moved(one.at, thing.in_folder(reach, folder_at, given), given)
 			o.changed(folder_at)
-			tell({ text = "rename “" .. old .. "”", back = function(told) rename(given, old, function(why) told(why) end) end, forth = function(told) rename(old, given, function(why) told(why) end) end }, "")
+			tell(renamed(folder_at, old, given), "")
 		elseif name == "add_folder" and type(given) == "string" then
 			o.changed(one.at)
-			tell({ text = "new folder “" .. given .. "”", back = function(told)
-				local at = thing.in_folder(reach, one.at, given)
-				reach.find(at, function(found)
-					if found.is ~= "done" then return told(results.why(found)) end
-					reach.call(at, "remove_if_empty", nil, function(result)
-						o.changed(one.at)
-						told(result.is ~= "done" and results.why(result) or nil)
-					end)
-				end)
-			end, forth = function(told)
-				reach.call(one.at, "add_folder", given, function(result)
-					o.changed(one.at)
-					told(result.is ~= "done" and results.why(result) or nil)
-				end)
-			end }, "")
+			tell(new_folder(one.at, given), "")
 		else
 			o.changed(folder_at or one.at)
 		end
@@ -430,7 +483,7 @@ function M.new(o)
 	end
 	--: is_function(actions_of, { List(Thing), Done }, { List(invoking.Action) })
 
-	return { actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, put_in_trash = put_in_trash }
+	return { actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, put_in_trash = put_in_trash, again = again }
 end
 --: is_function(M.new, { Options }, { Doing })
 

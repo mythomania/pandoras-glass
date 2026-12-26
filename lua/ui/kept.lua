@@ -5,7 +5,7 @@
 --   kept:out() -> all of it as plain data: tables, strings, numbers and booleans. Whether that is written somewhere is up
 --     to whoever asks. Texts of passwords aren't in it.
 --   kept:choice(name), kept:place(name), kept:plane(name), kept:field(name, options): always the same one for a name; made when first asked for
---   kept:hear(heard): heard(name, from, to, text): bytes [from, to) of that field have become `text`, for whoever writes that down at once. Never of a password
+--   kept:hear(heard): heard(name, how, edit, field): what was done in that field, as text.edit tells it, for whoever writes that down. Never of a password
 --   kept:state() -> what is so at the moment (ui.state), which isn't kept for the next start
 --   kept:asking() -> what lists, selects and menus ask with (ui.asking); one for all names
 --   kept:timers() -> what happens after some time (ui.timer); one for all names
@@ -17,6 +17,7 @@
 local asking = require("ui.asking")
 local choices = require("ui.choice")
 
+local edits = require("text.edit")
 local fields = require("ui.field")
 local planes = require("ui.plane")
 local spots = require("ui.place")
@@ -33,7 +34,7 @@ local M = {}
 -- saved: what nobody has asked for yet since the start.
 -- waiting: the same of planes.
 --: Store = { planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State), heard = Optional(Heard) }
---: Heard = Function({ String, Number, Number, String }, {})
+--: Heard = Function({ String, String, edits.Edit, fields.Field }, {})
 
 local Kept = {}
 Kept.__index = Kept
@@ -131,9 +132,10 @@ function Kept:field(name, options)
 	if not field then
 		field = fields.new(options, store.saved.fields[name])
 		if not options.password then
-			field.on.heard = function(from, to, text)
+			local own = field
+			own.on.heard = function(how, edit)
 				local heard = store.heard
-				if heard then heard(name, from, to, text) end
+				if heard then heard(name, how, edit, own) end
 			end
 		end
 		store.fields[name], store.saved.fields[name] = field, nil

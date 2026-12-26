@@ -4,14 +4,16 @@
 --     open(around, told): told(view), or told(nil) if it isn't one that it can show, such as a file that isn't a picture; then the next Way is asked
 --     small(begins, read, side, told): how it looks in a list, no larger than side (device pixels): told(small), or told(nil). begins: the first BEGINS bytes. nil: it has no such look
 --   View: page(): what there is to see. size(w, h): how large that would like to be, in logical pixels. out(): what it wants to have again, as around.saved, after a new start
---     close(told): it isn't seen any more. told(nil) once everything done in it is where it belongs, or told(unsaved): what isn't in the thing, and why, so that it's kept elsewhere
+--     unsaved(): whether what is seen has something that isn't in the thing yet. Nothing puts it there but an action, usually `save`; until then it's kept, also when the window is closed
+--     close(told): it isn't seen any more. told() once it writes nothing more
 --     actions(): what only this kind of thing can do, as it is now. ask: gets what an action needs where the thing itself is the place to say it, such as an area of a picture
+--     again(data): the change that said this about itself in an earlier run of the program (Change.kept)
 --     tools: what of it can be changed by hand while it's edited, the first one to begin with; nil: it's only looked at, or it's always edited, as a text is
 --     things: for one that has others in it: at(paths): which of them is there, and chosen(), choose(thing); over(paths or nil): something is held over it; renamed(from, to): one is called otherwise now
 --     history: for one that remembers what was done in it by itself, as a text does
 --     zoom(by): how large it's shown: more than 1 is larger; nil if what is in the page does that by itself
 --     is_paper: it's something on a plain ground, which needs a line to be told from another behind it; a picture ends where it ends
---     looked(): somebody else has perhaps changed it: it looks again. says(): how what is seen differs from the thing itself, such as that something isn't in the file yet; nil: it doesn't
+--     looked(): somebody else has perhaps changed it: it looks again. says(): how what is seen differs from the thing itself, such as that the file isn't there any more; nil: it doesn't
 --     shape(): how many times as wide as high it is, whatever size it's shown at; nil: any. size: w, h: how much room there is, nil: nobody knows
 --     given(): what others get instead of the thing when it's copied or carried from here, as that is what is seen; nil: the thing
 --   Tool: id: as an action's. says: what the hand does with it. begin(): it's in the hand now, and shows on the thing what can be had. finish(): it's put away, and what was done with it stays.
@@ -32,9 +34,8 @@ local M = {}
 
 --: local Json = json.Json
 -- Something that was done. text: such as "rename “sea”". back, forth: take it back and do it again; told(nil), or told(why) if it couldn't be done.
---: Change = { text = String, back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Change = { text = String, kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Unsaved = { name = String, content = String, why = String }
 -- For other programs: one file, with what write tells as its content.
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- read: the content of the file, which is read once for all that want it. read_again: as it is by now. replace: puts another content there, but only if it still is what was read or put there
@@ -45,7 +46,7 @@ local M = {}
 --: Tool = { id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Things = { at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, {}), text = String }
---: View = { page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({ Optional(Unsaved) }, {}) }, {}), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), actions = Function({}, { List(invoking.Action) }), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Number }, {})), looked = Function({}, {}), is_paper = Optional(Boolean) }
+--: View = { page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({}, {}) }, {}), unsaved = Optional(Function({}, { Boolean })), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), actions = Function({}, { List(invoking.Action) }), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), again = Optional(Function({ Json }, { Optional(Change) })), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Number }, {})), looked = Function({}, {}), is_paper = Optional(Boolean) }
 --: Way = { id = String, shows = String, open = Function({ Around, Function({ Optional(View) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Small) }, {}) }, {})) }
 
 -- So much is read of a file to find out what it is.
@@ -53,11 +54,12 @@ M.BEGINS = 4096
 
 function M.nothing() end
 
-function M.nothing_unsaved(told)
-	--: is(told, Function({ Optional(Unsaved) }, {}))
-	told(nil)
+-- For close, where nothing is ever written.
+function M.at_once(told)
+	--: is(told, Function({}, {}))
+	told()
 end
---: is_function(M.nothing_unsaved, { Function({ Optional(Unsaved) }, {}) }, {})
+--: is_function(M.at_once, { Function({}, {}) }, {})
 
 function M.no_actions() return {} end
 --: is_function(M.no_actions, {}, { List(invoking.Action) })

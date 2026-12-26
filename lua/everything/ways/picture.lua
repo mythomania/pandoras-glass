@@ -85,7 +85,12 @@ return function(o)
 				--: is_function(part_of, { Optional(Json) }, { pictures.Part })
 				local function step_of(value)
 					--: is(value, Optional(Json))
-					local step = attempt(function() return values.items(values.fields(value).steps)[1] end)
+					local step = attempt(function()
+						local f = values.fields(value)
+						-- Another picture has come to that place since.
+						if values.number(f.of_width) ~= whole.width or values.number(f.of_height) ~= whole.height then return nil end
+						return values.items(f.steps)[1]
+					end)
 					-- Earlier versions kept the part itself.
 					return step == nil and value or step
 				end
@@ -104,26 +109,38 @@ return function(o)
 					if before then before:stop() end
 					noted:wrote("")
 				end
-				local function crop(new)
-					--: is(new, pictures.Part)
-					local before = part
-					if new.x == before.x and new.y == before.y and new.width == before.width and new.height == before.height then return end
-					local function show(one)
-						--: is(one, pictures.Part)
-						look_at(part_of(part_json(one)))
-						plane:fit("all")
-						around.keep()
-					end
-					show(new)
-					around.did({ text = is_cropped() and "crop" or "show all of it", back = function(done)
+				local function show(one)
+					--: is(one, pictures.Part)
+					look_at(part_of(part_json(one)))
+					plane:fit("all")
+					around.note()
+				end
+				-- One that isn't in the file anywhere.
+				local function change_of(text, before, new)
+					--: is(text, String); is(before, pictures.Part); is(new, pictures.Part)
+					return { text = text, kept = function()
+						return { is = "object", fields = { text = text, before = part_json(before), after = part_json(new) } }
+					end, back = function(done)
 						show(before)
 						done(nil)
 					end, forth = function(done)
 						show(new)
 						done(nil)
-					end })
-
+					end }
 				end
+				--: is_function(change_of, { String, pictures.Part, pictures.Part }, { way.Change })
+				local function crop(new)
+					--: is(new, pictures.Part)
+					local before = part
+					if new.x == before.x and new.y == before.y and new.width == before.width and new.height == before.height then return end
+					show(new)
+					around.did(change_of(is_cropped() and "crop" or "show all of it", before, new))
+				end
+				local function again(data)
+					local f = values.fields(data)
+					return change_of(values.text(f.text), part_of(f.before), part_of(f.after))
+				end
+				--: is_function(again, { Json }, { way.Change })
 				local function look_again()
 					around.read_again(function(now)
 						local why = now.is ~= "done" and results.why(now) or nil
@@ -240,12 +257,14 @@ return function(o)
 						local last = large
 						if last then last:stop() end
 						picture:close()
-						done(nil)
+						done()
 					end, says = function()
 						noted:read("")
 						noted:read("says")
-						if is_cropping then return nil end
-						return gone or is_cropped() and "Cropped, but not in the file yet." or nil
+						return gone
+					end, unsaved = function()
+						noted:read("")
+						return is_cropping and (before_crop.width ~= whole.width or before_crop.height ~= whole.height) or not is_cropping and is_cropped()
 					end, shape = function()
 						noted:read("")
 						return part.width / part.height
@@ -256,11 +275,11 @@ return function(o)
 						local kept_part, steps = is_cropping and before_crop or part, {}
 						--: is(steps, List(Json))
 						if kept_part.width ~= whole.width or kept_part.height ~= whole.height then steps[1] = part_json(kept_part) end
-						return { is = "object", fields = { steps = { is = "list", items = steps } } }
+						return { is = "object", fields = { steps = { is = "list", items = steps }, of_width = whole.width, of_height = whole.height } }
 					end, large = function() return large end,
 					actions = function()
 						if not is_cropped() then return {} end
-						local out = { { id = "show_all", needs = {}, run = function(_, context)
+						local out = { { id = "discard", needs = {}, run = function(_, context)
 							crop(whole)
 							context.finish()
 						end }, { id = "save_copy", needs = {}, run = function(_, context)
@@ -274,7 +293,7 @@ return function(o)
 							context.finish()
 						end } end
 						return out
-					end, tools = { crops }, looked = look_again })
+					end, tools = { crops }, again = again, looked = look_again })
 			end)
 		end)
 	end

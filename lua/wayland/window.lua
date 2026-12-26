@@ -80,6 +80,9 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 -- The key held: when it repeats next, in now_ms' time, and how much later it is
 -- in the compositor's.
 --: Held = { code = Number, at = Number, ahead = Number }
+-- Where the compositor remembers it (xdg-session-management-v1, of wayland-protocols 1.50). Each window has a session of its own, as each has a connection of its own and a session belongs to one.
+-- of_window: its xdg_toplevel_session_v1.
+--: Remembered = { manager = Number, id = Optional(Number), of_window = Optional(Number), name = Optional(String), is_restored = Boolean }
 -- The size that the compositor asks for in the next configure.
 --: Pending = { w = Number, h = Number, constrained = Boolean }
 -- Scrolling since the last wl_pointer frame, in logical pixels.
@@ -188,6 +191,8 @@ local function setup(conn, system, opts, where)
 		xdg_surface = nil, toplevel = nil, decoration = nil, layer = nil, is_waiting = false,
 		-- extents: zxdg_output_manager_v1, which has the size of screens in logical pixels. bounds: how large a window can be, if the compositor says so.
 		extents = nil, bounds = nil,
+		-- free: how large it was when the compositor last let it choose, logical pixels.
+		free = { w = opts.width, h = opts.height }, remembered = nil,
 		-- held_size: what it can't be smaller than once it is shown; nil: said already. window_size: how large it is as an ordinary one, while it is pinned.
 		held_size = nil, window_size = nil,
 		-- constrained: whether the compositor determines the size; pending:
@@ -201,6 +206,11 @@ local function setup(conn, system, opts, where)
 		pointer = nil, pointer_x = 0, pointer_y = 0, scrolling = no_scrolling(), input_serial = 0, button_serial = nil, key_time = 0,
 		keyboard = nil, kb = nil, mods = nil, focused = nil, held = nil, repeat_rate = 0, repeat_delay = 0, im = nil }, Window)
 
+	local sessions = opts.session and conn:global("xdg_session_manager_v1")
+	if sessions then
+		local remembered = { manager = conn:bind(sessions, 1), id = nil, of_window = nil, name = opts.session and opts.session.id, is_restored = false } --: is(remembered, Remembered)
+		self:remembers(remembered)
+	end
 	conn:adopt(wm_base, function(opcode, m)
 		--: is(m, String)
 		if opcode == 0 then conn:send(wm_base, 3, m:sub(1, 4)) end -- ping -> pong
@@ -222,6 +232,7 @@ local function setup(conn, system, opts, where)
 	local size = opts.size
 	if places.screen(where) or size then conn:roundtrip() end
 	if size then surface:resize(size(self:room())) end
+	self.free = { w = surface.logical_w, h = surface.logical_h }
 	self:hear_surface()
 	self:take_place()
 	while not self.configured and not self.is_waiting and not conn.dead do conn:dispatch(-1) end
@@ -285,6 +296,8 @@ function Window:hear_surface()
 		elseif what == "frame" then
 			push(self.queue, { type = "frame" })
 		elseif self.opened then
+			local is_ordinary = self.where.is == "ordinary"
+			if is_ordinary and not self.constrained then self.free = { w = surface.logical_w, h = surface.logical_h } end
 			push(self.queue, { type = "resize", w = surface.w, h = surface.h })
 		end
 	end)
@@ -306,6 +319,60 @@ function Window:shown_as(w, h)
 	if is_first and self.opened then self.surface:resized() end
 end
 
+function Window:remembers(remembered)
+	--: is(remembered, Remembered)
+	self.remembered = remembered
+end
+
+-- Before the first commit of a window: the compositor has it again where it was, and goes on remembering that.
+function Window:remember(toplevel)
+	--: is(toplevel, Number)
+	local remembered, conn, session = self.remembered, self.conn, self.opts.session
+	--: is(remembered, Optional(Remembered))
+	if not remembered or not session then return end
+	local id, name = conn:new_id(), remembered.name
+	remembered.id, remembered.is_restored = id, false
+	conn:send(remembered.manager, 1, u32(id) .. u32(name and 3 or 1) .. (name and wire.string(name) or u32(0))) -- get_session: session_restore or launch
+	conn:adopt(id, function(opcode, m)
+		if opcode == 0 then -- created
+			local new = wire.read_string(m, 0)
+			remembered.name = new
+			if new then session.began(new) end
+		elseif opcode == 1 then remembered.is_restored = true
+		elseif opcode == 2 then self:leave_session() end -- replaced
+	end)
+	local of_window = conn:new_id()
+	conn:send(id, 3, u32(of_window) .. u32(toplevel) .. wire.string("window")) -- restore_toplevel
+	conn:adopt(of_window, function() end)
+	remembered.of_window = of_window
+	conn:roundtrip()
+end
+--: is_function(Window.remember, { Window, Number }, {})
+
+-- What the compositor knows of it stays, for the next time.
+function Window:leave_session()
+	local remembered = self.remembered
+	--: is(remembered, Optional(Remembered))
+	if not remembered then return end
+	if remembered.of_window then self.conn:destroy(remembered.of_window, 0) end
+	if remembered.id then self.conn:destroy(remembered.id, 0) end
+	remembered.of_window, remembered.id = nil, nil
+end
+
+function Window:forget()
+	local remembered = self.remembered
+	--: is(remembered, Optional(Remembered))
+	if not remembered then return end
+	local id = remembered.id
+	if not id then return end
+	if remembered.of_window then self.conn:destroy(remembered.of_window, 0) end
+	self.conn:destroy(id, 1) -- remove
+	remembered.of_window, remembered.id = nil, nil
+end
+
+function Window:own_size() return self.free.w, self.free.h end
+--: is_function(Window.own_size, { Window }, { Number, Number })
+
 function Window:be_ordinary()
 	local conn, opts, surface = self.conn, self.opts, self.surface
 	local xdg_surface = conn:new_id()
@@ -314,7 +381,10 @@ function Window:be_ordinary()
 	conn:send(xdg_surface, 1, u32(toplevel)) -- get_toplevel
 	conn:send(toplevel, 2, wire.string(self.title)) -- set_title
 	conn:send(toplevel, 3, wire.string(self.system.app_id)) -- set_app_id
-	if opts.floats then
+	self:remember(toplevel)
+	local remembered = self.remembered
+	-- The compositor puts one that it knows where it was, floating or not.
+	if opts.floats and not (remembered and remembered.is_restored) then
 		local size = u32(max(1, ceil(surface.logical_w))) .. u32(max(1, ceil(surface.logical_h)))
 		conn:send(toplevel, 7, size) -- set_max_size
 		conn:send(toplevel, 8, size) -- set_min_size
@@ -386,6 +456,7 @@ function Window:leave_place(w, h)
 	if self.fingers then self.fingers:cancel() end
 	self.keyboard_on = nil
 	if self.focused then self:keyboard_focus(false) end
+	self:leave_session()
 	if self.decoration then conn:destroy(self.decoration, 0) end
 	if self.toplevel then conn:destroy(self.toplevel, 0) end
 	if self.xdg_surface then conn:destroy(self.xdg_surface, 0) end
