@@ -1,21 +1,24 @@
 -- Opens the clipboard of the desktop (clipboard.system_clipboard) in the first way that works here.
 --
---   clipboards(options) -> open; options: connect() -> a wayland.connection of its own that is served while the program waits, or nil. pipes: linux.descriptors'. wake, now_ms: as in linux.system
+--   clipboards(options) -> { open, name_of }; options: connect() -> a wayland.connection of its own that is served while the program waits, or nil. pipes: linux.descriptors'. wake, now_ms: as in linux.system
 --     c, memory, socket: as linux.connections has them. connect_to(path): a socket that doesn't block, connected to that file, or nil. getenv, read_file, list: as in linux.files. log(message)
 --   open(can_start_x11) -> a SystemClipboard, or nil if this desktop has none for programs without focus. GNOME only has one for X11, and starts XWayland for whoever connects to it: only if can_start_x11
+--   name_of(id) -> what people call a program that a Change names (linux.program_names)
 local connections = require("wayland.connection")
+local fronts = require("wayland.front")
 local descriptors = require("linux.descriptors")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local selections = require("wayland.selections")
 local path = require("path")
+local program_names = require("linux.program_names")
 local sockets = require("linux.sockets")
 local streams = require("linux.connections")
 local system_clipboard = require("clipboard.system_clipboard")
 local x11 = require("x11.clipboard")
 
 --: extends(connections.Connection, selections.Connection); extends(streams.Connection, x11.Stream)
---: Options = { connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
+--: Options = { app_id = String, connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 return function(o)
@@ -26,7 +29,12 @@ return function(o)
 		conn:await()
 		local seat = conn:global("wl_seat")
 		local id = seat and conn:bind(seat, 1)
-		local found = id and selections.of_desktop(conn, id, o.pipes, function(fn) o.wake(fn, o.now_ms()) end)
+		local in_front = fronts.new(conn)
+		local found = id and selections.of_desktop(conn, id, o.pipes, function(fn) o.wake(fn, o.now_ms()) end, function()
+			local program = in_front and in_front()
+			-- Our own copies are recognized, so this one is from a program in the background.
+			return program ~= o.app_id and program or nil
+		end)
 		if not found then
 			conn:close()
 			return nil
@@ -66,8 +74,10 @@ return function(o)
 		return x11.new({ stream = streams(o.c, o.memory, o.socket)(fd), cookie = cookie(display), wake = o.wake, now_ms = o.now_ms, log = o.log })
 	end
 	--: is_function(through_x11, {}, { Optional(system_clipboard.SystemClipboard) })
-	return function(can_start_x11)
+	local function open(can_start_x11)
 		--: is(can_start_x11, Boolean)
 		return through_wayland() or can_start_x11 and through_x11() or nil
 	end
+	--: is_function(open, { Boolean }, { Optional(system_clipboard.SystemClipboard) })
+	return { open = open, name_of = program_names({ getenv = o.getenv, read_file = o.read_file }) }
 end

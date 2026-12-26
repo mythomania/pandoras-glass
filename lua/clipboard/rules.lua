@@ -2,11 +2,12 @@
 --
 --   rules.read(json) -> Settings, or nil and what is wrong with it. What isn't there is as in `first`, the last argument
 --   rules.decide(settings) -> of(properties) -> the first Rule that matches, or nil. properties: rules.properties'
+--   rules.leaves_out(settings, program) -> whether a rule says that nothing from this program is remembered, without any other condition
 --   rules.properties({ types, origin, program, is_secret, is_encrypted, is_removable, hour }) -> properties for conditions
 --
 --   In the file, a rule is { "when": { "program": "firefox", "secret": true }, "remember": "on disk", "days": 30 }. All parts of `when` have to match; an empty one matches everything.
 --     Texts have to be equal, except for upper and lower case. A list means any of its values.
---     "program": the name of the program, where the desktop tells it. "origin": "this program" or "another program". "format": a MIME type. "secret": marked as a password.
+--     "program": the id of the program, such as "org.mozilla.firefox", where it's known or can be guessed (docs/clipboard.md). "origin": "this program" or "another program". "format": a MIME type. "secret": marked as a password.
 --     "encrypted", "removable": it's from a file on such a disk. "hour": 0 to 23
 --   other_programs: whether copies made in other programs are remembered at all; the rules apply to them as well
 local by = require("finding.conditions_by")
@@ -88,6 +89,16 @@ function M.properties(about)
 	return out
 end
 --: is_function(M.properties, { About }, { List(property.Property) })
+
+function M.leaves_out(settings, program)
+	--: is(settings, Settings); is(program, String)
+	for _, one in ipairs(settings.rules) do
+		local first = one.when[1]
+		if #one.when == 1 and first and first.is == "text is" and first.name == "program" and first.text:lower() == program:lower() and one.remember == "no" then return true end
+	end
+	return false
+end
+--: is_function(M.leaves_out, { Settings, String }, { Boolean })
 
 function M.decide(settings)
 	--: is(settings, Settings)

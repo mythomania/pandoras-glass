@@ -14,7 +14,7 @@ local M = {}
 --: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
 --: Asked = { question = String, about = String, yes = String, run = Function({}, {}) }
 
-local WIDE, HIGH = 440, 220
+local WIDE, HIGH = 440, 250
 
 function M.open(o, asked)
 	--: is(o, Options); is(asked, Asked)
