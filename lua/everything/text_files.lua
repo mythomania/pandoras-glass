@@ -10,7 +10,7 @@
 --     an incomplete character at the end
 --   text_files.read(bytes) -> its text with "\n" as line endings, and its Form. text_files.read_as(bytes, form) -> its text for a known Form. text_files.write(text, form) -> bytes
 --     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end with it, otherwise "\n"
---   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.pieces, known from then on. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
+--   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.pieces, known from then on. text_files.is_of(said, content): whether that is what was said about it: its digest, or its text or another digest, as earlier versions did. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
 local bit = require("bit")
 local encodings = require("unicode.encodings")
 local hash = require("web.hash")
@@ -143,6 +143,8 @@ function M.write(text, form)
 end
 --: is_function(M.write, { String, Form }, { String })
 
+-- How long a digest is.
+local DIGEST = 32
 -- How much is hashed at once: a multiple of 16, and long enough that LuaJIT gives its memory back (as in text.pieces).
 local WINDOW = 262144
 -- 128 bits, of which any change of a single word changes at least one. It's no cryptographic hash: 100 MB take 0.06 s, which would be 2.3 s with SHA-256 in Lua.
@@ -192,5 +194,13 @@ function M.is_digest_of(said, text)
 	return said == (#said == 64 and hash.hex(hash.sha256(text)) or M.digest(text))
 end
 --: is_function(M.is_digest_of, { String, String }, { Boolean })
+
+function M.is_of(said, content)
+	--: is(said, String); is(content, pieces.Pieces)
+	if #said == DIGEST then return said == M.digest_of(content) end
+	local text = pieces.whole(content)
+	return said == text or M.is_digest_of(said, text)
+end
+--: is_function(M.is_of, { String, pieces.Pieces }, { Boolean })
 
 return M

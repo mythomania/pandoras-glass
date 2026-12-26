@@ -40,8 +40,6 @@ local MOST_BYTES = 100 * 2 ^ 20
 -- Languages for prose, which keep the usual font. TAB: in spaces.
 local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, Map(String, Boolean))
 local TAB = 4
--- How long a digest is. Earlier versions kept others, or the whole text.
-local DIGEST = 32
 
 local function open(around, coloring, join, told, given_encoding)
 	--: is(given_encoding, Optional(encoded.Encoded))
@@ -229,11 +227,10 @@ local function open(around, coloring, join, told, given_encoding)
 		field = on
 		-- What was read from the journal is another string.
 		on:share(given)
-		-- Whether that was what the file had when it was here the last time: said as a hash, or in full by earlier versions.
+		-- Whether that was what the file had when it was here the last time.
 		local function was(said, content)
 			--: is(said, Optional(json.Json)); is(content, Version)
-			if type(said) ~= "string" then return false end
-			return said == text_files.digest_of(content) or #said ~= DIGEST and (said == fields.text_of(content) or text_files.is_digest_of(said, fields.text_of(content)))
+			return type(said) == "string" and text_files.is_of(said, content)
 		end
 		--: is_function(was, { Optional(json.Json), Version }, { Boolean })
 		if is_changed() and not was(own.given, given) and not was(own.coming, given) then
