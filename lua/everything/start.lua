@@ -181,14 +181,23 @@ local ways = {
 	require("everything.ways.unknown")(),
 }
 
-program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+-- Another lens (lens.lens) is another line here.
+local lenses = { require("lens.kinds.magnifier") }
+local people, tools = {}, {}
+for id, one in pairs(shipped.people) do people[id] = one end
+for i, kind in ipairs(lenses) do
+	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
+	tools[i] = require("lens.in_window")(kind)
+end
+
+program = require("everything.program").new({ tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	picture_of = function(list, w, h, scale)
 		local surface = require("draw.raster").new(sys.memory, w, h)
 		list:replay(surface, 0, 0, scale, sys.glyphs)
 		return surface
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file,
+	shipped = { people = people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
