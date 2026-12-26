@@ -18,7 +18,11 @@ return function(s, list, changed, scale, glyphs, is_translucent)
 	--: is(is_translucent, Boolean)
 	for _, r in ipairs(changed) do
 		raster.clip(s, r[1], r[2], r[3], r[4])
-		if is_translucent then raster.clear(s, r[1], r[2], r[3], r[4]) end
+		if is_translucent then
+			local from, to = list:overwrites(r[1], r[2], r[3], r[4], scale)
+			raster.clear(s, r[1], r[2], r[3], from)
+			raster.clear(s, r[1], to, r[3], r[4])
+		end
 		list:replay(s, 0, 0, scale, glyphs)
 	end
 	raster.clip(s, 0, 0, s.w, s.h)

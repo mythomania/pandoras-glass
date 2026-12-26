@@ -33,7 +33,7 @@ return function(opts)
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
 	end
-	local given = { c = all(libraries.libc), memory = bind.memory, getenv = os.getenv, architecture = arch }
+	local given = { c = all(libraries.libc), memory = bind.memory, share = bind.core.share, getenv = os.getenv, architecture = arch }
 	if not opts.only_c and not opts.companion_of then
 		given.hb = all(libraries.harfbuzz, opts.root .. "/native/linux-" .. arch .. "/libharfbuzz.so")
 	end

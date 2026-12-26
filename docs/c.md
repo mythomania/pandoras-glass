@@ -221,7 +221,7 @@ Writing to `/proc/self/mem`, or to a loaded library, changes the process's own m
 
 1. `open` writes only to files it creates (`O_CREAT | O_EXCL`). To replace a file, write a new one and rename it.
 2. A received descriptor can only be written to if it's a pipe or socket.
-3. `mmap` isn't available, because shortening a mapped file kills the process.
+3. `mmap` isn't available, because shortening a mapped file kills the process. The exception is `share` in `core.lua`, for pixels that the compositor reads: it only maps files in memory (memfd) that were made for it, and seals their size first. As other programs can change the content at any time, it can only be read and written as numbers: C functions refuse it.
 4. Libraries are loaded from a sealed copy in memory.
 5. After the first call into C, no trusted file is read any more.
 

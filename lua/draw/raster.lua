@@ -30,16 +30,24 @@ local huge = math.huge
 
 local M = {}
 
--- A surface of w x h pixels, with the clip covering all of it. new: the functions of
--- bind.memory.
-function M.new(new, w, h)
+-- A surface of w x h pixels that are in px, with the clip covering all of it. new: the functions of bind.memory. px can be replaced
+-- by as many others.
+function M.over(new, px, w, h)
 	--: is(new, memory.Memory)
+	--: is(px, Pixels)
 	local spares = {}
 	--: is(spares, Map(Number, Surface))
-	local s = { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
+	local s = { px = px, w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
 		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares, level = nil, painter = nil, later = nil }
 	--: is(s, Surface)
 	return s
+end
+--: is_function(M.over, { memory.Memory, Pixels, Number, Number }, { Surface })
+
+-- The same with memory of its own.
+function M.new(new, w, h)
+	--: is(new, memory.Memory)
+	return M.over(new, new.UInt32s(w * h), w, h)
 end
 
 -- The Paints for each memory. Their caches of paints and images are shared by
@@ -348,14 +356,19 @@ function M.mask(s, cov, w, h, x, y, color)
 end
 
 -- An image of w by h pixels (src: premultiplied 0xAARRGGBB) with its top-left at whole pixel (x, y), composited over the
--- surface.
-function M.image(s, src, w, h, x, y)
+-- surface. is_opaque: none of its pixels is transparent.
+function M.image(s, src, w, h, x, y, is_opaque)
 	--: is(s, Surface)
 	--: is(src, Pixels)
+	--: is(is_opaque, Optional(Boolean))
 	local ax0, ay0 = max(s.x0, x), max(s.y0, y)
 	local ax1, ay1 = min(s.x1, x + w), min(s.y1, y + h)
 	if ax0 >= ax1 or ay0 >= ay1 then return end
 	local px, stride = s.px, s.stride
+	if is_opaque then
+		for yy = ay0, ay1 - 1 do px:copy(yy * stride + ax0, src, (yy - y) * w + ax0 - x, ax1 - ax0) end
+		return
+	end
 	for yy = ay0, ay1 - 1 do
 		local so = (yy - y) * w - x
 		local dst = yy * stride
