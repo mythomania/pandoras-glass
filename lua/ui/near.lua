@@ -152,6 +152,7 @@ function Near:next_ms() return self.o.kept:timers():run(self.o.now_ms()) end
 
 function Near:close()
 	self.gone = true
+	self.ui:close()
 	self.popup:close()
 end
 

@@ -11,6 +11,7 @@
 --   tree.step(key), tree.key_of(step): convert between a key and a component of a path
 --   ui:take_errors() -> the errors since the last call, as text: a part that failed (it still shows its previous
 --     content), or two elements with the same name
+--   ui:close(): it isn't used any more. Without this, whatever its parts have read would keep telling them, and keep all that they hold
 --   ui:missed() -> what a part or a view should show but doesn't, because something was read or written without reporting
 --     it. It rebuilds everything, so it's for tests; ui/trial.lua calls it each time.
 local changes = require("things.changes")
@@ -1097,6 +1098,8 @@ function M.new(o)
 	local root = node_for(hub, nil, nil, "", elements.part("", o.root))
 	return setmetatable({ hub = hub, root = root, w = o.w, h = o.h }, UI)
 end
+
+function UI:close() drop(self.root) end
 
 function UI:resize(w, h, scale)
 	--: is(scale, Number)
