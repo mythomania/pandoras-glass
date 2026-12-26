@@ -1,6 +1,6 @@
 -- EXIF for a cropped image.
 --
---   cropped(bytes, is_file, w, h, leave) -> EXIF for the cropped image of w x h, whose orientation is already applied, or nil if it would be empty. is_file: `bytes` is a TIFF file. Raises an error if it can't be read
+--   cropped(bytes, is_file, w, h, way, leave) -> EXIF for the cropped image of w x h, as it's stored, or nil if it would be empty. way: its new orientation, 1 if it's already applied. is_file: `bytes` is a TIFF file. Raises an error if it can't be read
 --     It's written from scratch with only the lists Image, Exif, GPS and Interoperability. So data that no tag points to is lost, such as a preview that only the maker note refers to
 --     leave(what): called for everything that is left out because it may contain a picture
 local bytes = require("picture.metadata.bytes")
@@ -72,8 +72,8 @@ local function copy(tiff, name, at, is_file, leave)
 end
 --: is_function(copy, { tiffs.Tiff, String, Number, Boolean, Leave }, { String })
 
-function M.cropped(s, is_file, w, h, leave)
-	--: is(s, String); is(is_file, Boolean); is(w, Number); is(h, Number); is(leave, Leave)
+function M.cropped(s, is_file, w, h, way, leave)
+	--: is(s, String); is(is_file, Boolean); is(w, Number); is(h, Number); is(way, Number); is(leave, Leave)
 	local old = tiffs.open(s, is_file)
 	for _, list in ipairs(old.lists) do
 		if list.name == "Thumbnail" then leave("thumbnail") elseif list.name:find("^Page ") or list.name == "Other image" then leave("other images") end
@@ -85,12 +85,12 @@ function M.cropped(s, is_file, w, h, leave)
 	for _, one in ipairs(tiff.lists) do
 		for _, tag in ipairs(one.tags) do
 			local number, size = tag.number, tag.kind == 3 and 2 or 4
-			local value = number == tiffs.ORIENTATION and 1 or WIDTHS[number] and w or HEIGHTS[number] and h or nil
+			local value = number == tiffs.ORIENTATION and way or WIDTHS[number] and w or HEIGHTS[number] and h or nil
 			if value and one.name ~= "GPS" and tag.count == 1 and (tag.kind == 3 or tag.kind == 4) and value < 256 ^ size then patches[#patches + 1] = { at = tag.at, bytes = bytes.write(value, size, tiff.is_little) } end
 		end
 	end
 	return bytes.patched(tiff.bytes, patches)
 end
---: is_function(M.cropped, { String, Boolean, Number, Number, Leave }, { Optional(String) })
+--: is_function(M.cropped, { String, Boolean, Number, Number, Number, Leave }, { Optional(String) })
 
 return M

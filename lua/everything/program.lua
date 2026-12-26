@@ -761,6 +761,11 @@ function M.new(o)
 		return out
 	end, move = work.move, copy = work.copy, remove = work.remove, add = work.add, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 	local share = o.share
+	local function confirm(asked)
+		--: is(asked, confirms.Asked)
+		local why = confirms.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, log = o.log }, asked)
+		if why then o.log(why) end
+	end
 	local indexes = o.indexes
 	-- What somebody can do about the index of the folder at this path. say: beside the window that asks.
 	local function indexing_of(path, say)
@@ -794,7 +799,7 @@ function M.new(o)
 		return own
 	end
 	--: is_function(indexing_of, { String, Function({ String }, {}) }, { Optional(way.Indexing) })
-	program = { indexing_of = indexing_of, files_at = function(at, say)
+	program = { confirm = confirm, indexing_of = indexing_of, files_at = function(at, say)
 			local path = disk.path_of(at)
 			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place)
 				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
@@ -954,10 +959,7 @@ function M.new(o)
 	end, front = function()
 		local own = all[#all]
 		return own and disk.path_of(own.thing.at) or nil
-	end, small = small_in_finder, confirm = function(asked)
-		local why = confirms.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, log = o.log }, asked)
-		if why then o.log(why) end
-	end, finish = function()
+	end, small = small_in_finder, confirm = confirm, finish = function()
 		done_in.settle()
 		keep()
 	end }

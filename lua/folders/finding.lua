@@ -37,6 +37,10 @@ M.LOST_FOLDER = "the content of a folder"
 
 -- Files are read one at a time, so small parts give results early.
 local PIECE = 8
+-- How many files are asked for at the same time.
+local AT_ONCE = 64
+-- A folder that is looked up: folder: nil if there's none. waiting: until it's known
+--: Lookup = { folder = Optional(folders.Folder), trouble = Optional(results.Trouble), waiting = Optional(List(Function({ Lookup }, {}))) }
 
 function M.list_below(tools, folder)
 	--: is(tools, results.Tools); is(folder, folders.Folder)
@@ -307,31 +311,61 @@ function M.source(options)
 		--: is_function(hear, { results.Told(changes.Changes(Found)) }, { results.Told(results.Part(Found)) })
 		steps.now(M.list_below(tools, outer)(hear(told)))
 		return steps.running
-	end, find_several = sources.one_by_one(function(key, told)
-		local steps, names = results.steps(), {}
-		--: is(names, List(String))
-		for name in key:gmatch("[^/]+") do names[#names + 1] = tostring(name) end
-		local function go(folder, at)
-			--: is(folder, folders.Folder); is(at, Number)
-			steps.now(folder.find_one(names[at] or "", function(found)
-				if found.is ~= "done" then return told(found) end
-				local entry = found.value
-				if not entry then return told(results.done(nil)) end
-				if at == #names then
-					local folder_names = {}
-					--: is(folder_names, List(String))
-					for i = 1, at - 1 do folder_names[i] = names[i] end
-					local own = { key = key, stamp = stamp_of(entry), thing = { entry = entry, folder_names = folder_names } } --: is(own, changes.Changed(Found))
-					return told(results.done(own))
+	end, find_several = function(keys, told_all)
+		-- Each folder is only looked up once for all that are in it.
+		local known, lookups = { [""] = { folder = outer, trouble = nil, waiting = nil } }, {} --: is(known, Map(String, Lookup)); is(lookups, List(Running))
+		local function find_folder(path, next_)
+			--: is(path, String); is(next_, Function({ Lookup }, {}))
+			local there = known[path]
+			if there then
+				local waiting = there.waiting
+				if waiting then waiting[#waiting + 1] = next_ else next_(there) end
+				return
+			end
+			local own = { folder = nil, trouble = nil, waiting = { next_ } } --: is(own, Lookup)
+			known[path] = own
+			local function finish()
+				local waiting = own.waiting
+				own.waiting = nil
+				for _, one in ipairs(waiting or {}) do one(own) end
+			end
+			find_folder(path:match("^(.*)/[^/]*$") or "", function(parent)
+				local folder = parent.folder
+				if not folder then
+					own.trouble = parent.trouble
+					return finish()
 				end
-				if entry.is == "folder" then return go(entry, at + 1) end
-				told(results.done(nil))
-			end))
+				lookups[#lookups + 1] = folder.find_one(path:match("[^/]*$") or "", function(found)
+					if found.is ~= "done" then own.trouble = found else
+						local entry = found.value
+						own.folder = entry and entry.is == "folder" and entry or nil
+					end
+					finish()
+				end)
+			end)
 		end
-		--: is_function(go, { folders.Folder, Number }, {})
-		go(outer, 1)
-		return steps.running
-	end), ask_for = asking(options.read_text, options.read_properties, nil), follow = can_follow and function(hear)
+		--: is_function(find_folder, { String, Function({ Lookup }, {}) }, {})
+		local running = sources.one_by_one(function(key, told)
+			local steps, path = results.steps(), key:match("^(.*)/[^/]*$") or ""
+			find_folder(path, function(own)
+				local folder = own.folder
+				if not folder then return told(own.trouble or results.done(nil)) end
+				steps.now(folder.find_one(key:match("[^/]*$") or "", function(found)
+					if found.is ~= "done" then return told(found) end
+					local entry, folder_names = found.value, {} --: is(folder_names, List(String))
+					if not entry then return told(results.done(nil)) end
+					for name in path:gmatch("[^/]+") do folder_names[#folder_names + 1] = tostring(name) end
+					local new = { key = key, stamp = stamp_of(entry), thing = { entry = entry, folder_names = folder_names } } --: is(new, changes.Changed(Found))
+					told(results.done(new))
+				end))
+			end)
+			return steps.running
+		end, AT_ONCE)(keys, told_all)
+		return { stop = function()
+			running.stop()
+			for _, one in ipairs(lookups) do one.stop() end
+		end }
+	end, ask_for = asking(options.read_text, options.read_properties, nil), follow = can_follow and function(hear)
 		tell = hear
 		return { stop = function()
 			tell = nil

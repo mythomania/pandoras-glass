@@ -1,10 +1,12 @@
 -- Images without their metadata (docs/metadata.md says what is removed and what stays).
 --
---   removing({ reading (metadata.reading's), open (linux.system's open_picture), png (draw.png_file's write) }) -> without(bytes, part, told)
+--   removing({ reading (metadata.reading's), open (linux.system's open_picture), png (draw.png_file's write), cropping (picture.crop_file's) }) -> without(bytes, part, told)
 --   told(new, is_png, said): new: the content of a file without metadata. part: only this part of the image, as it's seen; nil: all of it. is_png: it's a PNG now, whatever it was before. said: what was removed, for people
 --   told(nil, false, why): it isn't possible, or there is nothing to remove
 --     The new file is read again before that. If there is any metadata in it, or it isn't an image of the same size, that's an error
 local bytes_ = require("picture.metadata.bytes")
+local crop_files = require("picture.crop_file")
+local icc = require("picture.metadata.icc")
 local in_png = require("picture.metadata.in_png")
 local pictures = require("picture.picture")
 local png_file = require("draw.png_file")
@@ -17,7 +19,7 @@ local words = require("picture.metadata.words")
 
 --: Told = Function({ Optional(String), Boolean, String }, {})
 --: Without = Function({ String, Optional(pictures.Part), Told }, {})
---: Options = { reading = readings.Reading, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }) }
+--: Options = { reading = readings.Reading, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), cropping = crop_files.Cropping }
 
 -- What people care about most comes first.
 local FIRST = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST, List(String))
@@ -57,22 +59,6 @@ local function orientation_of(read)
 end
 --: is_function(orientation_of, { readings.Read }, { Number })
 
--- The chunk with a color profile (11.3.2.3), compressed as blocks that are only stored (RFC 1950 and 1951).
-local function profile_chunk(profile)
-	--: is(profile, String)
-	local a, b, parts = 1, 0, {} --: is(parts, List(String))
-	for i = 1, #profile do
-		a = (a + (profile:byte(i) or 0)) % 65521
-		b = (b + a) % 65521
-	end
-	for at = 1, #profile, 65535 do
-		local part = profile:sub(at, at + 65534)
-		parts[#parts + 1] = (at + 65535 > #profile and "\1" or "\0") .. bytes_.write(#part, 2, true) .. bytes_.write(65535 - #part, 2, true) .. part
-	end
-	return { kind = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. bytes_.write(b, 2, false) .. bytes_.write(a, 2, false) }
-end
---: is_function(profile_chunk, { String }, { png_file.Chunk })
-
 return function(o)
 	--: is(o, Options)
 	-- The pixels again, without what is hidden in them.
@@ -95,7 +81,7 @@ return function(o)
 					local kind = bytes:byte(26) or 0
 					for _, one in ipairs(in_png.kept(bytes)) do if one.kind ~= "iCCP" or kind ~= 0 and kind ~= 4 then chunks[#chunks + 1] = one end end
 				else
-					for _, one in ipairs(read.found.blocks) do if one.kind == "icc" and #chunks == 0 then chunks[1] = profile_chunk(one.bytes) end end
+					for _, one in ipairs(read.found.blocks) do if one.kind == "icc" and #chunks == 0 then chunks[1] = icc.chunk(one.bytes) end end
 				end
 				local has_color = false
 				for _, one in ipairs(chunks) do has_color = has_color or one.kind ~= "pHYs" end
@@ -134,12 +120,10 @@ return function(o)
 					end)
 				end
 				if part then
-					local wanted = { part = part, size = { width = w, height = h } } --: is(wanted, pictures.Wanted)
-					picture:read(wanted, function(image, trouble)
+					return o.cropping.crop({ picture = picture, bytes = bytes, jpeg = o.cropping.look(bytes), part = part, is_bare = true }, function(new, trouble)
 						picture:close()
-						if image then verify(o.png(image, nil, nil, nil), true, w, h) else told(nil, false, FAILED .. (trouble or "") .. ".") end
+						if new then verify(new.bytes, new.is_png, w, h) else told(nil, false, FAILED .. (trouble or "") .. ".") end
 					end)
-					return
 				end
 				picture:close()
 				local new, trouble = attempt(function() return container.without(bytes, orientation_of(read)) end)

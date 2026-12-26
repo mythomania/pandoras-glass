@@ -1,6 +1,6 @@
 -- Help while somebody writes a file with data as text: what is wrong in it, which names and values can be there, and what they are for.
 --
---   helping.new({ tools, description }) -> a helper.Helper for the files that data.languages knows. description(name): what is known of what can be in that file (data.description), or nil; asked anew each time, as a schema can come later
+--   helping.new({ tools, description }) -> a helper.Helper for the files that data.languages knows. description(name, doc): what is known of what can be in that file (data.description), which is read as doc (data.language), or nil; asked anew each time, as a schema can come later
 --
 -- It works in slices of SLICE_MS. All names and choices that begin with what is typed are told, however many there are.
 local descriptions = require("data.description")
@@ -15,7 +15,7 @@ local types = require("net.types")
 
 local M = {}
 
---: Options = { tools = results.Tools, description = Function({ String }, { Optional(descriptions.Description) }) }
+--: Options = { tools = results.Tools, description = Function({ String, language.Doc }, { Optional(descriptions.Description) }) }
 --: local Doc = language.Doc
 --: local Entry = language.Entry
 --: local Type = types.Type
@@ -82,7 +82,7 @@ function M.new(o)
 	local function text_of(name, format, content, doc)
 		--: is(name, String); is(format, languages.Format); is(content, String); is(doc, Doc)
 		local spoken, is_old = format.language, false
-		local function rules_now() return rules.new(spoken, o.description(name)) end
+		local function rules_now() return rules.new(spoken, o.description(name, doc)) end
 		--: is_function(rules_now, {}, { rules.Rules })
 		-- The way to the entry that `is_it` holds for, among those around a byte.
 		local function known_at(now, at, own_rules, is_it)

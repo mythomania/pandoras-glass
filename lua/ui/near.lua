@@ -24,6 +24,8 @@ local ceil, max = math.ceil, math.max
 
 -- Larger than any content, for measuring its preferred size (logical pixels).
 local ROOM = 4000
+-- What a step of a wheel scrolls, in logical pixels.
+local STEP = 60
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 

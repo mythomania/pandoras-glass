@@ -5,13 +5,15 @@
 --   plane:fit("whole"): shows all of it, but not enlarged. plane:fit("all"): as large as possible with all of it visible. plane:fit("wide"): fills the width
 --   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
 --   plane:move(x, y): scrolls to the right and down by this many logical pixels
+--   plane:bring(area): scrolls it into view. area: in units of the plane
 --   plane:ask(): requests the focus
 --   plane:grows_with(frame): by() also resizes the window, until it fills the screen; nil: it doesn't. frame: reshape(within, cannot): as in window.window
 --     after(ms, fn): calls fn after this time
 -- Selecting an area, in whole units of the plane:
---   plane:give(done, area): asks the user for one. area: an existing one to adjust, or nil. done(area) is called once, with nil if it was canceled
+--   plane:give(done, area, grid): asks the user for one. area: an existing one to adjust, or nil. grid: nil, or the lines where its edges can be, besides those of the plane. Dragging with Ctrl ignores it. done(area) is called once, with nil if it was canceled
 --     A new area is finished when it's drawn: by dragging, or by pressing on two opposite corners. By keyboard, an arrow key or Enter starts one in the center of the view; arrow keys move it, with Shift its right and bottom
 --     edges; Enter finishes and Escape cancels. An existing area can also be moved and resized by dragging, and is only finished by Enter or keep()
+--   planes.on_grid(area, grid, w, h) -> the area with its edges on the nearest lines of the grid, at least one step large. w, h: the size of the plane
 --   plane:gives() -> whether an area is being selected
 --   plane:keep(), plane:leave(): the same as Enter and Escape
 -- For the code that displays it:
@@ -53,7 +55,10 @@ local PATIENCE_MS = 200
 -- left, right, top, bottom: the edges that move with the pointer; all of them if it was grabbed in the middle.
 --: Grip = { left = Boolean, right = Boolean, top = Boolean, bottom = Boolean }
 -- corner: the first of two pressed corners. from: where the drag started. was: the area at that time; nil if the plane is being scrolled instead.
---: Giving = { done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
+-- The lines are at first, first + every and so on.
+--: Step = { every = Number, first = Number }
+--: Grid = { x = Step, y = Step }
+--: Giving = { grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
 -- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.things.
 --: Mark = { key = String, look = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number }
 -- marks: later ones are above earlier ones. list: their selection, by key, and the behavior of a press.
@@ -244,6 +249,12 @@ function Plane:move(x, y)
 	self.changes:wrote("wanted")
 end
 
+function Plane:bring(area)
+	--: is(area, Area)
+	self.sight = area
+	self.changes:wrote("wanted")
+end
+
 function Plane:ask()
 	self.asks = true
 	self.changes:wrote("wanted")
@@ -252,11 +263,40 @@ end
 
 -- Areas ------------------------------------------------------------------------------------------------
 
-function Plane:give(done, area)
+-- One direction: from and to on lines.
+local function on_lines(from, to, step, size)
+	--: is(from, Number); is(to, Number); is(step, Step); is(size, Number)
+	local function nearest(v)
+		--: is(v, Number)
+		local line = floor((v - step.first) / step.every + 0.5) * step.every + step.first
+		local best = max(0, min(size, line))
+		if v < abs(best - v) then best = 0 end
+		if size - v < abs(best - v) then best = size end
+		return best
+	end
+	--: is_function(nearest, { Number }, { Number })
+	from, to = nearest(from), nearest(to)
+	if to > from then return from, to end
+	-- The line after it, or before it at the end of the plane.
+	if from >= size then return max(0, floor((size - 1 - step.first) / step.every) * step.every + step.first), size end
+	return from, min(size, floor((from - step.first) / step.every + 1) * step.every + step.first)
+end
+--: is_function(on_lines, { Number, Number, Step, Number }, { Number, Number })
+
+local function on_grid(area, grid, w, h)
+	--: is(area, Area); is(grid, Grid); is(w, Number); is(h, Number)
+	local left, right = on_lines(area.x, area.x + area.w, grid.x, w)
+	local top, bottom = on_lines(area.y, area.y + area.h, grid.y, h)
+	return { x = left, y = top, w = right - left, h = bottom - top }
+end
+--: is_function(on_grid, { Area, Grid, Number, Number }, { Area })
+
+function Plane:give(done, area, grid)
+	--: is(grid, Optional(Grid))
 	--: is(done, Function({ Optional(Area) }, {}))
 	--: is(area, Optional(Area))
 	self:leave()
-	local giving = { done = done, is_new = area == nil, area = area, corner = nil, from = nil, was = nil, grip = nil }
+	local giving = { grid = grid, done = done, is_new = area == nil, area = area, corner = nil, from = nil, was = nil, grip = nil }
 	--: is(giving, Giving)
 	self.giving = giving
 	if area then self.sight = area end
@@ -398,6 +438,8 @@ local function drag_area(self, giving, d)
 	if not from then return false end
 	if was and grip then giving.area = pulled(self, was, grip, at.x - from.x, at.y - from.y)
 	else giving.area = between(self, from, at) end
+	local area, grid = giving.area, giving.grid
+	if area and grid and not d.ctrl then giving.area = on_grid(area, grid, self.w, self.h) end
 	self.changes:wrote("area")
 	if d.ends then
 		giving.from = nil
@@ -443,8 +485,10 @@ local function key_area(self, giving, e)
 		return true
 	end
 	if area and arrow then
-		local way = max(1, floor(WAY / scale + 0.5))
-		area = pulled(self, area, e.shift and CORNER_GRIP or ALL, arrow.x * way, arrow.y * way)
+		local way, grid = max(1, floor(WAY / scale + 0.5)), giving.grid
+		-- At least one step, or it would stay where it is.
+		area = pulled(self, area, e.shift and CORNER_GRIP or ALL, arrow.x * max(way, grid and grid.x.every or 0), arrow.y * max(way, grid and grid.y.every or 0))
+		if grid then area = on_grid(area, grid, self.w, self.h) end
 	else
 		-- Start with a third of the visible part.
 		local left, top = max(0, self.left), max(0, self.top)
@@ -628,6 +672,6 @@ function Plane:is(on)
 end
 --: is_function(Plane.is, { Plane, On }, { controls.Is })
 
-M.Plane = Plane
+M.Plane, M.on_grid = Plane, on_grid
 
 return M

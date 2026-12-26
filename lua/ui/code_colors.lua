@@ -4,6 +4,7 @@
 --   code_colors.light, code_colors.dark: for light and dark backgrounds
 --   code_colors.on(ink) -> the set that fits text of this color
 --   code_colors.changed(ink) -> the colors behind added and removed text
+--   code_colors.problems(ink) -> the colors that mark problems, by their kind (writing.helper)
 --   code_colors.emphasis: which names are "bold" or "italic"; only for texts where these are markup, such as Markdown
 local M = {}
 
@@ -60,6 +61,14 @@ function M.changed(ink)
 	return is_light(ink) and on_dark or on_light
 end
 --: is_function(M.changed, { Number }, { Changed })
+
+local PROBLEMS_ON_LIGHT = { mistake = 0xffc62828, doubt = 0xff9a6200, hint = 0xff3f6fb0 } --: is(PROBLEMS_ON_LIGHT, Map(String, Number))
+local PROBLEMS_ON_DARK = { mistake = 0xffff8a80, doubt = 0xffe8b84a, hint = 0xff8fbcff } --: is(PROBLEMS_ON_DARK, Map(String, Number))
+function M.problems(ink)
+	--: is(ink, Number)
+	return is_light(ink) and PROBLEMS_ON_DARK or PROBLEMS_ON_LIGHT
+end
+--: is_function(M.problems, { Number }, { Map(String, Number) })
 
 function M.on(ink)
 	--: is(ink, Number)

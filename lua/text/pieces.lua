@@ -21,6 +21,14 @@
 --   pieces.find(all, measure, is_past) -> piece, start, before: the first piece or block, of at most BLOCK bytes, for which is_past(measure of everything
 --     up to its end), where it starts, and the measure of what is before it. is_past has to stay true once it is. If it never is, the last piece
 --
+-- For what isn't a sum, such as how brackets nest, others can go down the tree and keep, for each part, what they found out:
+--
+--   pieces.halves(all) -> left, right: what it consists of; nil if it has no parts, and then it has at most PART bytes. A long string has
+--     parts too, mostly the same objects after an edit as before. They can begin within a code point
+--   pieces.bytes_of(all) -> text, first, last: a string that has its bytes at these places, from 1; not a copy if it has no parts
+--
+-- How a tree is stored is only known here: others may read `bytes`, and get everything else from these functions.
+--
 --   pieces.lines: the measure of line ends as LF, CR and CR LF, in [1], and UTF-16 code units, in [2]
 --   pieces.line_start(all, line) -> the byte where a line starts, counted from 1; the length of the text beyond the last line
 local M = {}
@@ -29,23 +37,24 @@ local floor, max, min = math.floor, math.max, math.min
 local byte = string.byte
 
 local PIECE, SMALL = 1024, 512
-local LONG, BLOCK = 65536, 2048
+local LONG, BLOCK, PART = 65536, 2048, 8192
 
 --: Measured = List(Number)
 -- A long string. starts: where its blocks begin, and its length at the end; empty until somebody asks. sums: for each number of a measure, the sums of the blocks before each start
---: Base = { text = String, starts = List(Number), sums = Map(Measure, List(List(Number))) }
--- left and right; or a piece; or the bytes of a base from `from` on
---: Pieces = { bytes = Number, height = Number, piece = String, base = Optional(Base), from = Number, left = Optional(Pieces), right = Optional(Pieces) }
+-- parts: those of M.halves, by where they begin and then where they end
+--: Base = { text = String, starts = List(Number), sums = Map(Measure, List(List(Number))), parts = Map(Number, Map(Number, Pieces)) }
+-- left and right; or a piece; or the bytes of a base from `from` on, and then halves once somebody asked for them
+--: Pieces = { bytes = Number, height = Number, piece = String, base = Optional(Base), from = Number, left = Optional(Pieces), right = Optional(Pieces), halves = Optional(List(Pieces)) }
 --: Measure = { of = Function({ String, Number, Number }, { Measured }), known = Map(Pieces, Measured) }
 
 local function leaf(text)
 	--: is(text, String)
-	return { bytes = #text, height = 0, piece = text, from = 0, base = nil, left = nil, right = nil }
+	return { bytes = #text, height = 0, piece = text, from = 0, base = nil, left = nil, right = nil, halves = nil }
 end
 --: is_function(leaf, { String }, { Pieces })
 local function range_of(base, from, to)
 	--: is(base, Base); is(from, Number); is(to, Number)
-	return { bytes = to - from, height = 0, piece = "", from = from, base = base, left = nil, right = nil }
+	return { bytes = to - from, height = 0, piece = "", from = from, base = base, left = nil, right = nil, halves = nil }
 end
 --: is_function(range_of, { Base, Number, Number }, { Pieces })
 
@@ -64,7 +73,7 @@ end
 
 local function branch(left, right)
 	--: is(left, Pieces); is(right, Pieces)
-	return { bytes = left.bytes + right.bytes, height = max(left.height, right.height) + 1, piece = "", from = 0, base = nil, left = left, right = right }
+	return { bytes = left.bytes + right.bytes, height = max(left.height, right.height) + 1, piece = "", from = 0, base = nil, left = left, right = right, halves = nil }
 end
 --: is_function(branch, { Pieces, Pieces }, { Pieces })
 
@@ -111,7 +120,7 @@ function M.of(text)
 	--: is(text, String)
 	if #text <= PIECE then return leaf(text) end
 	if #text > LONG then
-		local base = { text = text, starts = {}, sums = {} } --: is(base, Base)
+		local base = { text = text, starts = {}, sums = {}, parts = {} } --: is(base, Base)
 		return range_of(base, 0, #text)
 	end
 	local leaves, at = {}, 0 --: is(leaves, List(Pieces))
@@ -284,6 +293,45 @@ function M.search(all, text, from)
 	return nil
 end
 --: is_function(M.search, { Pieces, String, Number }, { Optional(Number) })
+
+-- Parts ------------------------------------------------------------------------
+
+-- From `from` to before `to`: kept if both are multiples of PART or the end of the string, as edits leave those as they are. The others are few.
+local function part_of(base, from, to)
+	--: is(base, Base); is(from, Number); is(to, Number)
+	if from % PART > 0 or to % PART > 0 and to < #base.text then return range_of(base, from, to) end
+	local here = base.parts[from] or {}
+	local one = here[to] or range_of(base, from, to)
+	base.parts[from], here[to] = here, one
+	return one
+end
+--: is_function(part_of, { Base, Number, Number }, { Pieces })
+
+function M.halves(all)
+	--: is(all, Pieces)
+	local left, right, base, known = all.left, all.right, all.base, all.halves
+	if left and right then return left, right end
+	if known then return known[1], known[2] end
+	if not base or all.bytes <= PART then return nil, nil end
+	-- At the multiple of the largest power of two in it, so that ranges of the same string have the same parts.
+	local from, to, step = all.from, all.from + all.bytes, PART
+	while floor((to - 1) / (2 * step)) * 2 * step > from do step = 2 * step end
+	local cut = floor((to - 1) / step) * step
+	local before, after = part_of(base, from, cut), part_of(base, cut, to)
+	-- Not in a weak table: the parts lead back to the range by the base, so nothing of it would ever be freed.
+	all.halves = { before, after }
+	return before, after
+end
+--: is_function(M.halves, { Pieces }, { Optional(Pieces), Optional(Pieces) })
+
+function M.bytes_of(all)
+	--: is(all, Pieces)
+	local base = all.base
+	if base then return base.text, all.from + 1, all.from + all.bytes end
+	if all.left then return M.whole(all), 1, all.bytes end
+	return all.piece, 1, all.bytes
+end
+--: is_function(M.bytes_of, { Pieces }, { String, Number, Number })
 
 -- Measures --------------------------------------------------------------------
 

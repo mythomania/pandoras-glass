@@ -93,7 +93,7 @@ local function sum_of(all, state)
 	local own = known[state + 1]
 	local found = own and own[all]
 	if found then return found end
-	local left, right = all.left, all.right
+	local left, right = pieces.halves(all)
 	local sum = nil --: is(sum, Optional(Sum))
 	if left and right then
 		local a = sum_of(left, state)
@@ -101,7 +101,8 @@ local function sum_of(all, state)
 		local lowest = a.by + b.lowest
 		sum = { by = a.by + b.by, lowest = min(a.lowest, lowest), commas = (a.lowest <= lowest and a.commas or 0) + (lowest <= a.lowest and b.commas or 0), odd = (a.lowest <= lowest and a.odd or 0) + (lowest <= a.lowest and b.odd or 0), state = b.state }
 	else
-		local _, depth, lowest, commas, odd, after = scan(all.piece, 1, all.bytes, state, 0, 0, 0, 0, -huge, -1)
+		local text, first, last = pieces.bytes_of(all)
+		local _, depth, lowest, commas, odd, after = scan(text, first, last, state, 0, 0, 0, 0, -huge, -1)
 		sum = { by = depth, lowest = lowest, commas = commas, odd = odd, state = after }
 	end
 	if own then own[all] = sum end
@@ -122,15 +123,16 @@ local function go(all, start, walk)
 			return
 		end
 	end
-	local left, right = all.left, all.right
+	local left, right = pieces.halves(all)
 	if left and right then
 		go(left, start, walk)
 		if not walk.at then go(right, start + left.bytes, walk) end
 		return
 	end
-	local at, depth, _, commas, odd, state = scan(all.piece, max(0, walk.from - start) + 1, min(all.bytes, walk.to - start), walk.state, walk.depth, 0, walk.commas, walk.odd, 0, walk.target)
+	local text, first, last = pieces.bytes_of(all)
+	local at, depth, _, commas, odd, state = scan(text, first + max(0, walk.from - start), min(last, first - 1 + walk.to - start), walk.state, walk.depth, 0, walk.commas, walk.odd, 0, walk.target)
 	walk.depth, walk.commas, walk.odd, walk.state = depth, commas, odd, state
-	if at then walk.at = start + at - 1 end
+	if at then walk.at = start + at - first end
 end
 --: is_function(go, { Pieces, Number, Walk }, {})
 

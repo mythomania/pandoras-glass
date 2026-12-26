@@ -1132,7 +1132,7 @@ local function announce(self, window)
 	--: is(said, Map(String, String))
 	for path, node in pairs(window.ui.hub.by_path) do
 		local is = node.el.is
-		local soon, words = is and SOON[is.role], is and is.name or ""
+		local soon, words = is and (SOON[is.role] or is.says and 1), is and (is.says or is.name) or ""
 		if soon then
 			said[path] = words
 			if words ~= "" and words ~= window.said[path] then object_event(self, window, path, "Announcement", "", soon, v.variant("s", v.text(words))) end

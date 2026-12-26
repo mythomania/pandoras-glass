@@ -288,14 +288,24 @@ local function leave_out(id, is_so)
 	end, function(read) return clipboard_rules.leaves_out(read, id) == is_so end) then return end
 	program.say(is_so and "Copies from " .. name .. " are no longer remembered" or "Copies from " .. name .. " are remembered again")
 end
--- look.json can be a link, and other programs change the file that it leads to.
-local target, stop_target
-local function follow_target()
-	local now = sys.files.realpath(look_path)
-	if now == target then return end
-	if stop_target then stop_target() end
-	target, stop_target = now, nil
-	if now and now ~= look_path then stop_target = follow(on_disk.at_of(reach, (now:match("^(.*)/"))), now:match("[^/]+$"), look.again) end
+-- look.json can be a link, or be in a linked folder, and what it leads to can change at each step of the way.
+local leading = require("files.leading")
+local stop_links, links = {}, ""
+local function follow_links()
+	local all, said = leading.places(sys.files, look_path), {}
+	for index, one in ipairs(all) do said[index] = one.directory .. "\0" .. one.name end
+	local now = table.concat(said, "\0")
+	if now == links then return end
+	-- Folders in both are followed without a gap.
+	local before = stop_links
+	stop_links, links = {}, now
+	for index, one in ipairs(all) do
+		stop_links[index] = follow(on_disk.at_of(reach, one.directory), one.name, function()
+			look.again()
+			follow_links()
+		end)
+	end
+	for _, stop in ipairs(before) do stop() end
 end
 -- The folder may not be there yet.
 local function follow_look()
@@ -303,11 +313,7 @@ local function follow_look()
 		follow(on_disk.at_of(reach, settings), "clipboard.json", read_rules)
 		follow(on_disk.at_of(reach, settings), "sharing.json", function() if sharing then sharing.again() end end)
 		follow(on_disk.at_of(reach, settings), "indexing.json", function() if indexes then indexes.again() end end)
-		follow_target()
-		return follow(on_disk.at_of(reach, settings), "look.json", function()
-			look.again()
-			follow_target()
-		end)
+		return follow_links()
 	end
 	local stop
 	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
@@ -370,13 +376,14 @@ local function subtitles_beside(path)
 	return out
 end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
+local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas)
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
-	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata }) }),
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping }) }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end }),

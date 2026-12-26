@@ -28,6 +28,8 @@ local M = {}
 --: Ask = Function({ List(String), Boolean, results.Told(List(String)) }, { Running })
 --: Begun = { token = String, is_whole = Boolean }
 --: Answer = { found = List(filed.Found), looked_at_unix_seconds = Optional(Number), unread = List(filed.Unread), go_on = Optional(Function({ results.Told(Answer) }, { Running })) }
+-- count: how many things the next part has at most
+--: Searching = { search = filed.Search, count = Number }
 --: local Nothing = results.Nothing
 --: Filed = { begin_pass = Function({ results.Told(Begun) }, { Running }), stamps = Function({ List(String), results.Told(List(String)) }, { Running }), put = Function({ List(filed.Thing), results.Told(Nothing) }, { Running }),
 --:     keep = Function({ List(String), results.Told(Nothing) }, { Running }), keep_below = Function({ List(String), results.Told(Nothing) }, { Running }), take_out = Function({ List(String), Boolean, results.Told(Nothing) }, { Running }),
@@ -35,7 +37,7 @@ local M = {}
 --:     search = Function({ List(property.Condition), String, results.Told(Answer) }, { Running }), count = Function({ List(String), results.Told(Counts) }, { Running }), close = Function({}, {}), delete = Function({ results.Told(Nothing) }, { Running }) }
 
 -- An answer is sent once it has this many things, or after this time with whatever has been found.
-local COUNT, MS = 16, 30
+local COUNT, MOST, MS = 16, 256, 30
 -- After this long without questions, deleted data is removed from the log.
 local REST_MS = 1000
 -- The maximum number of open searches. Some are never finished, for example because the window was closed.
@@ -52,7 +54,7 @@ end
 function M.serve(options)
 	--: is(options, Options)
 	local files, dirty, searches, order, locks = {}, {}, {}, {}, {}
-	--: is(files, Map(String, filed.File)); is(dirty, Map(String, Boolean)); is(searches, Map(String, filed.Search)); is(order, List(String)); is(locks, Map(String, rows.Database))
+	--: is(files, Map(String, filed.File)); is(dirty, Map(String, Boolean)); is(searches, Map(String, Searching)); is(order, List(String)); is(locks, Map(String, rows.Database))
 	local function unlock(path)
 		--: is(path, String)
 		local own = locks[path]
@@ -99,7 +101,9 @@ function M.serve(options)
 		--: is(id, String); is(file, filed.File); is(out, List(String))
 		local own = searches[id]
 		if not own then error(AGAIN, 0) end
-		local found, is_end = own.go_on(COUNT, MS)
+		-- The first ones come quickly, and later ones many at a time.
+		local found, is_end = own.search.go_on(own.count, MS)
+		own.count = math.min(2 * own.count, MOST)
 		out[#out + 1], out[#out + 2] = is_end and "yes" or "no", file:said("looked at")
 		if is_end then searches[id] = nil end
 		local unread = is_end and file:unread() or {}
@@ -140,7 +144,7 @@ function M.serve(options)
 			return out
 		elseif what == "search" then
 			local id = question[3] or ""
-			searches[id] = file:search(telling.taker(question, 5).conditions(), question[4] or "")
+			searches[id] = { search = file:search(telling.taker(question, 5).conditions(), question[4] or ""), count = COUNT }
 			order[#order + 1] = id
 			if #order > SEARCHES then searches[table.remove(order, 1) or ""] = nil end
 			go_on(id, file, out)

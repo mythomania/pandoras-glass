@@ -18,6 +18,7 @@
 --   "letters", "round", "space": size factors
 --   "through": whether clicks on empty space go to the window behind
 --   "sort", "filter": how folders are sorted, and what they show at first (everything.arranging)
+--   "help": { "problems", "completion", "explanations" }: true or false: what is shown by itself while typing (ui.field_help)
 --   "behind": "nothing", "color" or "checkerboard"
 local changes = require("things.changes")
 local json = require("web.json")
@@ -28,7 +29,7 @@ local seens = require("everything.seen")
 local M = {}
 
 --: local Json = json.Json
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)) }
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), help = Map(String, Boolean) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
@@ -39,11 +40,12 @@ local TOGETHER = { "window", "finder", "menu" } --: is(TOGETHER, List(String))
 local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
 -- The allowed ranges.
 local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
+local HELP = { problems = true, completion = true, explanations = true } --: is(HELP, Set(String))
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil, help = {} } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -115,12 +117,19 @@ local function read_partial(value, where, faults)
 	end
 	--: is_function(words, { String }, { Optional(Map(String, String)) })
 	out.sort, out.filter = words("sort"), words("filter")
+	local help = fields.help
+	if help ~= nil then
+		for key, one in pairs(fields_of(help, where .. ": help", faults)) do
+			if not HELP[key] then wrong(("%s: unknown name in help: “%s”"):format(where, key))
+			elseif type(one) == "boolean" then out.help[key] = one else wrong(("%s: %s of help must be true or false"):format(where, key)) end
+		end
+	end
 	local behind = fields.behind
 	if type(behind) == "string" and BEHIND[behind] then out.behind = behind elseif behind ~= nil then wrong(where .. ": behind must be \"nothing\", \"color\" or \"checkerboard\"") end
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "help" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -177,6 +186,7 @@ local function lay(under, over)
 	for name, one in pairs(over.opacity) do under.opacity[name] = one end
 	for name, one in pairs(over.contrast) do under.contrast[name] = one end
 	for name, one in pairs(over.sizes) do under.sizes[name] = one end
+	for name, one in pairs(over.help) do under.help[name] = one end
 	under.behind = over.behind or under.behind
 	if over.blur ~= nil then under.blur = over.blur end
 	if over.through ~= nil then under.through = over.through end
@@ -218,7 +228,7 @@ function M.new(first)
 			lay(all, layers.types[type_name or ""])
 			lay(all, layers.things[key or ""])
 		end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {} }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, help = all.help }, is_blurred)
 		known[at] = new
 		return new
 	end
