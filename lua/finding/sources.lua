@@ -12,7 +12,7 @@
 --     version: has to change when the same thing would be read or interpreted differently, so that everything is indexed again
 --
 --   sources.listed({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> a Source for something that can only list everything: list(told): parts. find_one: nil if finding one takes as long as listing all
---   sources.one_by_one(find_one) -> a find_several. find_one(key, told): a Changed(T), or nil
+--   sources.one_by_one(find_one, at_once) -> a find_several. find_one(key, told): a Changed(T), or nil. at_once: how many are asked for at the same time; nil: 8
 --   sources.following(follow_changes, key_of) -> a follow, and its is_heard. follow_changes(follower): as in calendars and notebooks. key_of(happening)
 local changes = require("finding.changes")
 local finding = require("finding.finding")
@@ -38,8 +38,8 @@ M.AGAIN_MS = 15 * 60 * 1000
 -- The number of simultaneous requests.
 local AT_ONCE = 8
 
-function M.one_by_one(find_one)
-	--: is(find_one, Function({ String, results.Told(Optional(changes.Changed(T))) }, { Running }))
+function M.one_by_one(find_one, at_once)
+	--: is(find_one, Function({ String, results.Told(Optional(changes.Changed(T))) }, { Running })); is(at_once, Optional(Number))
 	return function(keys, told)
 		--: is(keys, List(String)); is(told, results.Told(Found(T)))
 		local found, asked, at, count, is_over, is_asking = { there = {}, losses = {} }, {}, 0, 0, false, false
@@ -51,7 +51,7 @@ function M.one_by_one(find_one)
 		go_on = function()
 			if is_asking then return end
 			is_asking = true
-			while not is_over and count < AT_ONCE and at < #keys do
+			while not is_over and count < (at_once or AT_ONCE) and at < #keys do
 				at, count = at + 1, count + 1
 				local key, is_told = keys[at] or "", false
 				--: is(is_told, Boolean)
@@ -81,7 +81,7 @@ function M.one_by_one(find_one)
 		end }
 	end
 end
---: is_function(M.one_by_one, { Function({ String, results.Told(Optional(changes.Changed(T))) }, { Running }) }, { FindSeveral(T) })
+--: is_function(M.one_by_one, { Function({ String, results.Told(Optional(changes.Changed(T))) }, { Running }), Optional(Number) }, { FindSeveral(T) })
 
 function M.following(follow_changes, key_of)
 	--: is(follow_changes, Function({ results.Follower(T) }, { Running })); is(key_of, Function({ T }, { String }))
