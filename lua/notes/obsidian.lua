@@ -191,7 +191,11 @@ function M.notation(options)
 		--: is(all, List(keepings.RawTask))
 		if folder ~= "" then properties[#properties + 1] = { is = "text", name = "folder", text = folder } end
 		for i, box in ipairs(noted.tasks(document, reading, content)) do all[i] = raw_task(box) end
-		return { title = (paths.split(paths.name(key))), properties = properties, day = day_at(key), document = document, reading = reading, links = noted.links(document, reading), sayings = {}, tasks = all }, nil
+		local links = noted.links(document, reading)
+		for _, one in ipairs(front.links(content)) do
+			links[#links + 1] = { block = nil, from_byte = 0, to_byte = 0, property_name = one.name, is_embedded = false, address = one.address, from_source = one.from_source, to_source = one.to_source }
+		end
+		return { title = (paths.split(paths.name(key))), properties = properties, day = day_at(key), document = document, reading = reading, links = links, sayings = {}, tasks = all }, nil
 	end
 	--: is_function(read, { String, String }, { Optional(keepings.Read), Optional(String) })
 

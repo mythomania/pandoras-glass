@@ -36,6 +36,21 @@ local CHANGED, GONE = "it was changed since", "it isn't there any more"
 -- So often something is written down again if somebody else has just written there.
 local TIMES = 4
 
+-- The block that is in `now` where `wanted` is in `before`: both were read from the same content.
+local function twin(before, now, wanted)
+	--: is(before, List(documents.Block)); is(now, List(documents.Block)); is(wanted, documents.Block)
+	for i, block in ipairs(before) do
+		local other = now[i]
+		if not other then return nil end
+		if block == wanted then return other end
+		local go = twin
+		local found = go(documents.inner(block), documents.inner(other), wanted)
+		if found then return found end
+	end
+	return nil
+end
+--: is_function(twin, { List(documents.Block), List(documents.Block), documents.Block }, { Optional(documents.Block) })
+
 local function by_place(a, b)
 	--: is(a, source.Edit); is(b, source.Edit)
 	return a.from_source < b.from_source
@@ -482,7 +497,7 @@ return function(options)
 			elseif meaning.is == "address" then to = { is = "address", address = meaning.address }
 			elseif meaning.is == "nothing yet" then to = { is = "nothing yet", title = meaning.title }
 			else to = { is = "unknown", why = meaning.why } end
-			links[i] = { block = link.block, from_byte = link.from_byte, to_byte = link.to_byte, is_embedded = link.is_embedded, to = to }
+			links[i] = { block = link.block, from_byte = link.from_byte, to_byte = link.to_byte, property_name = link.property_name, is_embedded = link.is_embedded, to = to }
 		end
 		for i, raw in ipairs(read.tasks) do all[i] = { block = raw.block, task = make_task(head, raw) } end
 		local own = { note = note, document = read.document, links = links, sayings = read.sayings, tasks = all } --: is(own, Page)
@@ -574,7 +589,7 @@ return function(options)
 						-- The one that was told may have been read another time.
 						local other, at, wanted_text = nil, 0, documents.text_block(wanted)
 						--: is(other, Optional(documents.Block))
-						if goal.content == to.page.document.content then other = wanted end
+						if goal.content == to.page.document.content then other = twin(to.page.document.blocks, goal.read.document.blocks, wanted) end
 						for i, one in ipairs(documents.texts(to.page.document.blocks)) do if one == wanted_text then at = i end end
 						local there = documents.texts(goal.read.document.blocks)[at]
 						if there and wanted_text and there.text == wanted_text.text then other = there end
@@ -627,7 +642,8 @@ return function(options)
 				for _, one in ipairs(item.read.links) do
 					if one.from_source == from then
 						if not same_meaning(notation.meaning(index, key, one.address), meaning) then return "it would lead somewhere else" end
-						if is_there and not edit.is_embedded and one.block.text ~= text_before then return "something else is marked there" end
+						local own = one.block
+						if is_there and not edit.is_embedded and own and own.text ~= text_before then return "something else is marked there" end
 						return nil
 					end
 				end
@@ -664,7 +680,9 @@ return function(options)
 				elseif edit.is == "new sayings" then
 					local item, why = find(pages_told[edit.page], true)
 					if not item then return next_(why) end
-					local content, no = notation.say(item.content, item.read, edit.block, edit.taken, edit.put)
+					local block = twin(edit.page.document.blocks, item.read.document.blocks, edit.block)
+					if not block then return next_("this block isn't of this page") end
+					local content, no = notation.say(item.content, item.read, block, edit.taken, edit.put)
 					return next_(put(item, content and { key = item.key, content = content }, no))
 				else
 					local item, why = find(pages_told[edit.page], true)

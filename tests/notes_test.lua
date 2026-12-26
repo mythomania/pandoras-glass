@@ -39,6 +39,7 @@ end
 local function read(world, note) return world.value(note.read) end
 local function page_of(world, notebook, title) return read(world, called(world, notebook, title)) end
 local function plain(page) return documents.plain(page.document.blocks) end
+local function only(page) return (plain(page):gsub("%s+$", "")) end
 local function text_block(page, text)
 	for _, one in ipairs(documents.texts(page.document.blocks)) do if one.text:find(text, 1, true) then return one end end
 	error("no text has " .. text .. " in " .. page.document.content, 2)
@@ -88,14 +89,27 @@ local function in_files(world, open, files)
 	return { notebook = start(), again = start, path = own.path, beside = beside.path, raw = files_of(own.path), put = function(name, content) put(own, name, content) end, own = own }
 end
 
+-- Somebody else types at the end of the file that is called like the title.
+local function typing(own, written)
+	return function(title, text)
+		for path, content in pairs(own.raw()) do if path:match("([^/]*)%.%w+$") == title then own.put(path, content .. written(text)) return end end
+		error("no " .. title)
+	end
+end
+
 function IMPLS.obsidian(world)
 	local own = in_files(world, require("notes.obsidian").open, { [".obsidian/app.json"] = "{}" })
 	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.one_folder = true, true, true, true
-	function own.type(title, text)
-		for path, content in pairs(own.raw()) do if path:match("([^/]*)%.md$") == title then own.put(path, content .. text) return end end
-		error("no " .. title)
-	end
-	own.box = function(text) return "- [ ] " .. text .. "\n" end
+	own.type = typing(own, function(text) return "\n" .. text .. "\n" end)
+	own.box = function(text) return "- [ ] " .. text end
+	return own
+end
+
+function IMPLS.logseq(world)
+	local own = in_files(world, require("notes.logseq").open, { ["logseq/config.edn"] = "{:meta/version 1\n ;; :journal/page-title-format \"no\"\n :journal/page-title-format \"MMM do, yyyy\"\n :file/name-format :triple-lowbar}\n" })
+	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.has_sayings, own.parts_stay, own.tags_are_links = true, true, true, true, true, true
+	own.type = typing(own, function(text) return "\n- " .. text .. "\n" end)
+	own.box = function(text) return "TODO " .. text end
 	return own
 end
 
@@ -112,7 +126,7 @@ function CHECKS.adds_and_finds(world, own, eq)
 	eq(titles(world, book, { words = "keep long", conditions = {} }), "Apples", "by words")
 	local page = read(world, pears)
 	assert(plain(page):find("Williams and *not bold* [[nor a link]] #nor_a_tag.", 1, true), plain(page))
-	eq(#page.links, 0, "no links")
+	eq(#page.links, own.tags_are_links and 1 or 0, "links")
 	eq(titles(world, own.again()), "Apples, Pears", "another program")
 	eq(values(called(world, own.again(), "Pears"), "origin"), "garden: back", "there too")
 	eq(world.ask(function(told) return notebooks.add(book, { is = "new note", title = "Pears", blocks = {}, properties = {} }, told) end).is, own.has_same_titles and "done" or "failed", "a title that is there")
@@ -133,7 +147,7 @@ function CHECKS.links_lead_somewhere(world, own, eq)
 	start, goal = page_of(world, book, "Start"), page_of(world, book, "Goal")
 	change(world, book, { link(start, "this one", { is = "note", page = goal, block = text_block(goal, "that is meant") }) })
 	start = page_of(world, own.again(), "Start")
-	eq(plain(start):gsub("%s+$", ""), "See the goal, its part, this one, nothing and the net.", "the text is what it was")
+	eq(only(start), "See the goal, its part, this one, nothing and the net.", "the text is what it was")
 	eq(#start.links, 5, "links")
 	local texts = { "the goal", "its part", "this one", "nothing", "the net" }
 	for i, one in ipairs(start.links) do eq(one.block.text:sub(one.from_byte + 1, one.to_byte), texts[i], "text of a link") end
@@ -176,7 +190,7 @@ function CHECKS.renaming_keeps_links(world, own, eq)
 	eq(titles(world, again), "A, B, New name", "titles")
 	for _, title in ipairs({ "A", "B" }) do
 		local page = page_of(world, again, title)
-		eq(plain(page):gsub("%s+$", ""), "To there and the part.", "the text")
+		eq(only(page), "To there and the part.", "the text")
 		eq(world.value(page.links[1].to.open).page.note.title, "New name", "it leads there")
 		eq(world.value(page.links[2].to.open).block.text, "Part", "and to the part")
 	end
@@ -186,7 +200,7 @@ function CHECKS.renaming_keeps_links(world, own, eq)
 	same_raw(eq, own.raw(), before, "undone")
 	-- Undoing fails, and does nothing, once somebody has written.
 	changed = world.value(function(told) return notebooks.rename(book, called(world, book, "Old name"), "Newer", told) end)
-	own.type("A", "\nmore\n")
+	own.type("A", "more")
 	before = own.raw()
 	eq(world.ask(changed.undo).is, changed.count_others > 0 and "failed" or "done", "undo")
 	if changed.count_others > 0 then same_raw(eq, own.raw(), before, "not undone") end
@@ -210,7 +224,7 @@ function CHECKS.renaming_a_heading(world, own, eq)
 	world.value(changed.undo)
 	same_raw(eq, own.raw(), before, "undone")
 	-- Without that, the part is lost, and that's told.
-	own.type("Goal", "\n")
+	own.type("Goal", "end")
 	goal = page_of(world, book, "Goal")
 	local block = text_block(goal, "Other")
 	local done = world.value(function(told) return goal.document.change({ { is = "new text", block = block, from_byte = 0, to_byte = 5, text = "Gone" } }, told) end).value
@@ -226,7 +240,7 @@ function CHECKS.properties(world, own, eq)
 	eq(values(note, "tag") .. " " .. values(note, "when") .. " " .. values(note, "odd"), "three,two 2026-12-26 yes", "changed")
 	note = called(world, own.again(), "Thing")
 	eq(values(note, "tag") .. " " .. values(note, "when") .. " " .. values(note, "odd"), "three,two 2026-12-26 yes", "for others")
-	eq(plain(page_of(world, book, "Thing")):gsub("%s+$", ""), "Text.", "the text")
+	eq(only(page_of(world, book, "Thing")), "Text.", "the text")
 	note = called(world, book, "Thing")
 	note = world.value(function(told) return notebooks.set(book, note, { is = "text", name = "odd", text = "no: \"way\" #x" }, told) end).notes[1]
 	eq(values(called(world, own.again(), "Thing"), "odd"), "no: \"way\" #x", "another")
@@ -246,7 +260,7 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	add(world, book, "Two", { paragraph("second") })
 	local one, two = page_of(world, book, "One"), page_of(world, book, "Two")
 	local theirs = page_of(world, other, "Two")
-	own.type("Two", "\nfrom somebody else\n")
+	own.type("Two", "from somebody else")
 	local before = own.raw()
 	local function edit(page, text) return world.value(function(told) return page.document.change({ { is = "new text", block = text_block(page, ""), from_byte = 0, to_byte = 0, text = text } }, told) end).value end
 	local mine = { { is = "new content", page = one, document = edit(one, "mine ") }, { is = "new content", page = two, document = edit(two, "mine ") } }
@@ -307,7 +321,8 @@ function CHECKS.tasks(world, own, eq)
 	if not own.has_tasks then return end
 	local book = own.notebook
 	add(world, book, "To do", { paragraph("What is left:") })
-	own.type("To do", "\n" .. own.box("water the pears") .. own.box("water the plums"))
+	own.type("To do", own.box("water the pears"))
+	own.type("To do", own.box("water the plums"))
 	local function list() return world.value(function(told) return notebooks.list_all_tasks(book, told) end) end
 	local all = list()
 	eq(#all, 2, "tasks")
@@ -355,7 +370,7 @@ function CHECKS.hears_of_changes(world, own, eq)
 	local heard, is_started = {}, false
 	local running = book.follow_changes({ started = function() is_started = true end, interrupted = function(why) error(why) end, heard = function(one) heard[#heard + 1] = one.is .. " " .. one.note.title end })
 	world.run(function() return is_started end, "following")
-	own.type("First", "\nmore\n")
+	own.type("First", "more")
 	world.run(function() return heard[1] end, "the change")
 	eq(heard[1], "changed First", "changed")
 	local other = own.again()
@@ -370,7 +385,7 @@ end
 
 -- What Obsidian says about its links, blocks and tags (https://obsidian.md/help), as it was written there.
 function CHECKS_OF.obsidian(world, own, eq)
-	own.put("Notes/Goal.md", "---\ntags: [a, b/c]\naliases:\n  - Another name\n---\n# One\n\ntext **bold** ^id-1\n\n## Two: the \"second\"?\n\n- item ^in-list\n- other\n\n> quoted\n^quote\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n^table\n\n# Three\n\n## Two\n\nlast #c #1 #2nd #x/y-z, http://a.b/#no `#code` %%#hidden%% ==marked==\n")
+	own.put("Notes/Goal.md", "---\ntags: [a, b/c]\naliases:\n  - Another name\nrelated: \"[[Start|s]]\"\nmore:\n  - '[[No]]' # x\n---\n# One\n\ntext **bold** ^id-1\n\n## Two: the \"second\"?\n\n- item ^in-list\n- other\n\n> quoted\n^quote\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n^table\n\n# Three\n\n## Two\n\nlast #c #1 #2nd #x/y-z, http://a.b/#no `#code` %%#hidden%% ==marked==\n")
 	own.put("Goal.md", "The other.\n")
 	own.put("Notes/Start.md", "[[Notes/Goal]] [[Notes/Goal#Two the second]] [[notes/goal#Three#Two|t]] [[./Goal#^id-1]] [[./Goal#^in-list]] [[./Goal#^quote]] [[./Goal#^table]] [[/Goal]] [[../Goal]] [m](./Goal.md#Three) [n](../Goal.md) ![[Goal]] [[Another name]] [[No.such]] [[#Own]]\n\n# Own\n")
 	local page = page_of(world, own.notebook, "Start")
@@ -394,11 +409,95 @@ function CHECKS_OF.obsidian(world, own, eq)
 	local changed = world.value(function(told) return notebooks.rename(own.notebook, called(world, own.notebook, "Start"), "Goal 2", told) end)
 	eq(own.raw()["Notes/Deep/Start 2.md"], "[[Goal 2]] ![[Goal 2#Own|x]] [s](Goal%202.md)\n", "written as before")
 	eq(own.raw()["Notes/Goal 2.md"], before["Notes/Start.md"], "itself unchanged")
+	assert(own.raw()["Notes/Goal.md"]:find("related: \"[[Goal 2|s]]\"\nmore:\n  - '[[No]]' # x\n", 1, true), "a link in a property")
 	world.value(changed.undo)
 	local moved = change(world, own.notebook, { { is = "new properties", note = goal.note, taken = { { is = "text", name = "folder", text = "Notes" } }, put = { { is = "text", name = "folder", text = "Elsewhere" } } } })
 	assert(own.raw()["Notes/Start.md"]:find("[[Elsewhere/Goal]] [[Elsewhere/Goal#Two the second]] [[Elsewhere/Goal#Three#Two|t]]", 1, true), own.raw()["Notes/Start.md"])
 	world.value(moved.undo)
 	eq(own.raw()["Notes/Start.md"], before["Notes/Start.md"], "back")
+end
+
+local ID = "63f1c2f0-1111-4111-8111-1111111111"
+-- What Logseq's own parser makes of a file (https://github.com/logseq/mldoc, of npm): the links, tags, properties and tasks in it, one after the other. NODE and MLDOC say where these are.
+local function read_by_logseq(world, content)
+	local node, mldoc = support.program("NODE", "node"), support.program("MLDOC")
+	if not node or not mldoc then return nil end
+	local own = world.directory()
+	own.write("in.md", content)
+	own.write("read.js", [[
+const { Mldoc } = require(process.argv[2]);
+const config = JSON.stringify({ toc: false, parse_outline_only: false, heading_number: false, keep_line_break: true, format: "Markdown", heading_to_list: false, exporting_keep_properties: false, inline_type_with_pos: false, inline_skip_macro: false, export_md_indent_style: "dashes", export_md_remove_options: [], hiccup_in_block: true, enable_drawers: true });
+const out = [];
+const look = (one) => {
+	if (!Array.isArray(one)) {
+		if (one && typeof one === "object") {
+			if (one.marker) out.push("task " + one.marker + (one.priority ? " " + one.priority : ""));
+			if (one.level) out.push("block " + one.level);
+			if (one.name) out.push(one.name + " " + one.arguments);
+			for (const key of ["title", "properties"]) if (one[key]) look(one[key]);
+		}
+		return;
+	}
+	if (one[0] === "Link") out.push("link " + one[1].url.flat().map((x) => typeof x === "string" ? x : x.protocol + "://" + x.link).join(" ") + (one[1].label.length && one[1].label[0][1] ? " " + one[1].label[0][1] : ""));
+	else if (one[0] === "Tag") { out.push("tag"); look(one[1]); }
+	else if (one[0] === "Plain") out.push("'" + one[1] + "'");
+	else if (one[0] === "Emphasis") { out.push(one[1][0][0]); look(one[1][1]); }
+	else if (one[0] === "Property_Drawer") for (const [name, value] of one[1]) out.push(name + ":: " + value);
+	else if (one[0] === "Timestamp") out.push(one[1][0] + " " + one[1][1].date.year + "-" + one[1][1].date.month + "-" + one[1][1].date.day);
+	else one.forEach(look);
+};
+JSON.parse(Mldoc.parseJson(require("fs").readFileSync(process.argv[3], "utf8"), config)).forEach(look);
+console.log(out.join("\n"));
+]])
+	local ok, printed = support.run(20, node, own.path .. "/read.js", mldoc, own.path .. "/in.md")
+	assert(ok, printed)
+	return printed
+end
+
+function CHECKS_OF.logseq(world, own, eq)
+	own.put("pages/Fruit.md", "alias:: Obst, All fruit\ntags:: food, [[of trees, too]]\nrating:: 3\n\n- They grow.\n")
+	own.put("pages/a___b%3F.md", "- one\n  id:: " .. ID .. "01\n  color:: [[Fruit]]\n\t- LATER [#B] pick **pears** #Fruit #[[of trees, too]]\n\t  DEADLINE: <2026-12-26 Sat 10:30 .+1w>\n\t  :LOGBOOK:\n\t  CLOCK: [2026-12-26 Sat 12:00:00]\n\t  :END:\n\t\t- below\n- DONE it\n")
+	own.put("journals/2026_12_24.md", "- [[fruit]] [[Obst]] ((" .. ID .. "01)) [t]([[a/b?]]) [u](((" .. ID .. "01))) {{embed [[Fruit]]}} {{embed ((" .. ID .. "02))}} #Fruit ==x== ^^y^^ {{query (todo now)}}\n")
+	local book = own.notebook
+	eq(titles(world, book), "Dec 24th, 2026, Fruit, a/b?", "titles")
+	local fruit = called(world, book, "Fruit")
+	eq(values(fruit, "tag") .. " " .. values(fruit, "alias") .. " " .. values(fruit, "rating"), "food,of trees, too All fruit,Obst 3", "properties")
+	local ab = page_of(world, book, "a/b?")
+	eq(plain(ab):gsub("%s+$", ""), "one\npick pears #Fruit #[[of trees, too]]\nbelow\nit", "what is hidden is hidden")
+	eq(ab.sayings[1].properties[1].name .. " " .. values(ab.sayings[1], "color"), "id [[Fruit]]", "sayings")
+	local task = ab.tasks[1].task
+	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "pick pears|Fruit|of trees, too|normal|" .. (days.clock({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
+	assert(task.comes_back and not task.finish and ab.tasks[2].task.is_done, "it comes back, and nobody here can say when")
+	local page = page_of(world, book, "Dec 24th, 2026")
+	local goals = {}
+	for i, one in ipairs(page.links) do
+		if one.to.is == "note" then
+			local spot = world.value(one.to.open)
+			goals[i] = spot.page.note.title .. (one.is_embedded and "!" or "") .. (spot.block and ":" .. spot.block.text or "")
+		else goals[i] = one.to.is end
+	end
+	eq(table.concat(goals, "\n"), table.concat({ "Fruit", "Fruit", "a/b?:one", "a/b?", "a/b?:one", "Fruit!", "unknown", "Fruit" }, "\n"), "goals")
+	-- Everything that calls it by its name, and nothing else.
+	local before = own.raw()
+	local changed = world.value(function(told) return notebooks.rename(book, fruit, "New, #1 fruit/x", told) end)
+	local now = own.raw()
+	eq(now["pages/New, %231 fruit___x.md"], before["pages/Fruit.md"], "the page itself")
+	eq(now["journals/2026_12_24.md"], (before["journals/2026_12_24.md"]:gsub("%[%[fruit%]%]", "[[New, #1 fruit/x]]"):gsub("%[%[Fruit%]%]", "[[New, #1 fruit/x]]"):gsub("#Fruit", "#[[New, #1 fruit/x]]")), "links")
+	eq(now["pages/a___b%3F.md"], (before["pages/a___b%3F.md"]:gsub("%[%[Fruit%]%]", "[[New, #1 fruit/x]]"):gsub("#Fruit", "#[[New, #1 fruit/x]]")), "a tag, and a property of a block")
+	local said = read_by_logseq(world, now["pages/a___b%3F.md"])
+	if said then assert(said:find("tag\nlink Page_ref New, #1 fruit/x", 1, true) and said:find("task LATER B", 1, true), said) end
+	world.value(changed.undo)
+	same_raw(eq, own.raw(), before, "undone")
+	-- What is said about a block.
+	local first = ab.document.blocks[1].items[2].blocks[1]
+	change(world, book, { { is = "new sayings", page = ab, block = first, taken = {}, put = { { is = "text", name = "note", text = "a word" } } } })
+	assert(own.raw()["pages/a___b%3F.md"]:find("\n- DONE it\n  note:: a word\n$"), own.raw()["pages/a___b%3F.md"])
+	-- What is typed is a text for Logseq, too.
+	local text = "TODO [[x]] #y ((z)) {{q}} ==h== ^^i^^ [a](b) \\ `c`\nkey:: value\n- no list"
+	eq(read(world, world.value(function(told) return book.write_down(text, told) end)).document.blocks[1].items[1].blocks[1].text:gsub("\194\160", " "), text, "read back")
+	said = read_by_logseq(world, own.raw()["journals/2026_12_26.md"])
+	if not said then support.skip("there is no parser of Logseq (NODE, MLDOC)") end
+	assert(not said:find("tag") and not said:find("link") and not said:find("task") and not said:find("Highlight") and not said:find("key::", 1, true), said)
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

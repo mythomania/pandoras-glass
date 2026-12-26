@@ -33,7 +33,7 @@ local M = {}
 --: Listed = { key = String, is_note = Boolean, version = String, read = Function({ results.Told(String) }, { Running }) }
 --: Write = { key = Optional(String), before = Optional(String), after = Optional(String), new_key = Optional(String) }
 --: Keeping = { list = Function({ results.Told(List(Listed)) }, { Running }), write = Function({ Write, results.Told(String) }, { Running }), write_all = Optional(Function({ List(Write), results.Told(List(String)) }, { Running })), add_file = Optional(Function({ notebooks.NewFile, results.Told(String) }, { Running })), follow = Optional(Function({ Function({}, {}), Function({ results.Trouble }, {}) }, { Running })) }
---: RawLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, address = String, from_source = Number, to_source = Number }
+--: RawLink = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, address = String, from_source = Number, to_source = Number }
 -- from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
 --: RawTask = { block = documents.Block, title = String, due = Optional(tasks.Due), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
 --: Doing = OneOf({ is = "finish" }, { is = "reopen" }, { is = "remove" }, { is = "change", changes = tasks.TaskChanges })

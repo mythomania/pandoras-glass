@@ -17,6 +17,7 @@
 --     document: its `change` makes another Document. "new content" puts that where this one was
 --     sayings: what is said about a block alone. tasks: those in it, each with the block that it's in
 --   Link: from_byte to before to_byte of a block with a text. is_embedded: what it leads to is to be seen here
+--       block: nil: it isn't in the text, but in the property with property_name
 --     Target.is: "note": open(told): the Spot. part: what the link calls it, or nil if it's about all of it
 --       "file". "address": outside. "nothing yet": there is no such note; one with this title would be it. "unknown": nobody can say what is meant, and why
 --   Spot: block: the one that is meant, or nil if it's about all of it, or if there is none like that any more; then is_part_lost
@@ -59,7 +60,7 @@ local M = {}
 --: ToNothing = { is = "nothing yet", title = results.Content(String) }
 --: ToUnknown = { is = "unknown", why = String }
 --: Target = OneOf(ToNote, ToFile, ToAddress, ToNothing, ToUnknown)
---: Link = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Target }
+--: Link = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, to = Target }
 --: Spot = { page = Page, block = Optional(documents.Block), is_part_lost = Boolean }
 --: Reference = { page = Page, link = Link }
 --: GoalNote = { is = "note", page = Page, block = Optional(documents.Block) }

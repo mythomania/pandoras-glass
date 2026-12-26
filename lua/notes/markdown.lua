@@ -164,7 +164,7 @@ function M.links(document, reading)
 			if mark.is == "link" then address = mark.address elseif mark.is == "picture" then address = mark.address elseif mark.is == "embedded" then address = mark.address else continue end
 			local at = reading.marks[mark]
 			if address and at then
-				all[#all + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, is_embedded = mark.is ~= "link", address = address, from_source = at.from_source, to_source = at.to_source }
+				all[#all + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, property_name = nil, is_embedded = mark.is ~= "link", address = address, from_source = at.from_source, to_source = at.to_source }
 			end
 		end
 	end

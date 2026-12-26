@@ -3,6 +3,7 @@
 --
 --   front.read(content) -> properties, body_from: how many bytes come before the text. A list is several properties with one name; what is in something else isn't told
 --   front.change(content, taken, put, rules) -> the content, or nil and why. rules.lists: names that are always lists there. In YAML a property is called as `rules.written` says, if it does
+--   front.links(content) -> each "[[Note]]" in a value: { name, address: with the brackets, from_source, to_source }
 --   front.property(name, value) -> what a value of JSON is as properties
 local json = require("web.json")
 local property = require("finding.property")
@@ -112,6 +113,20 @@ function M.read(content)
 	return all, front.body_from
 end
 --: is_function(M.read, { String }, { List(property.Property), Number })
+
+--: LinkThere = { name = String, address = String, from_source = Number, to_source = Number }
+function M.links(content)
+	--: is(content, String)
+	local front, all = find(content), {}
+	--: is(all, List(LinkThere))
+	for _, entry in ipairs(front and front.entries or {}) do
+		for from, target, to in content:sub(entry.from_byte, entry.to_byte):gmatch("()%[%[([^%[%]\n|]+)[^%[%]\n]*%]%]()") do
+			all[#all + 1] = { name = TOLD[entry.name] or entry.name, address = "[[" .. target .. "]]", from_source = entry.from_byte + from - 2, to_source = entry.from_byte + to - 2 }
+		end
+	end
+	return all
+end
+--: is_function(M.links, { String }, { List(LinkThere) })
 
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
