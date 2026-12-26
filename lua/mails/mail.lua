@@ -14,6 +14,7 @@
 --     rename(name, told): the Mailbox with its new name. Mailboxes that the server has inside of it go along. nil for the inbox
 --     remove_with_all_mails(told): for good
 --   Mail: as it was when it was told
+--     key: which one of its mailbox it is, also after a new start and once it's marked as read or the like
 --     is_same_as(other): whether it's the same one in the same mailbox, one of them perhaps as it was before
 --     arrived_at_unix_seconds: at this mailbox. When it was sent is only what the sender says
 --     sender: nil if it doesn't say. recipients, copy_recipients, hidden_recipients: whom it names. For some they are not all, and this mailbox needn't be among
@@ -31,7 +32,7 @@
 --     replace(mail, told): the Mail that is there now. Fails if the draft isn't there any more, as when somebody has changed or sent it. At no time neither is there:
 --       if it's told as lost that the draft before was removed, both are
 --   MailContent: text: what it says without any looks, or nil if there's only html. html: with looks, or nil. It's from strangers
---     Attachment: content_type: such as "image/png". content: bytes
+--     Attachment: key: which one of its mail. content_type: such as "image/png". size_bytes: of what read(told) tells: bytes
 --   MailSender:
 --     send_mail(mail, told): "done" once the server has taken it. Whether it arrives, nobody can tell. Failed: nobody gets it
 --   NewMail: subject: one line; breaks in it become blanks. Who sends it is up to whoever made the MailSender. hidden_recipients: get it, too, without the others seeing that. replies_to: a
@@ -46,13 +47,14 @@ local M = {}
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: Person = { name = String, address = String }
---: Attachment = { name = String, content_type = String, content = results.Content(String) }
+--: Attachment = { key = results.Key(String), name = String, content_type = String, size_bytes = Number, read = results.ReadOnly(Function({ results.Told(results.Content(String)) }, { Running })) }
+--: NewAttachment = { name = String, content_type = String, content = results.Content(String) }
 --: MailContent = { text = Optional(results.Content(String)), html = Optional(results.Content(String)), attachments = List(Attachment) }
 -- message_id: with its "<" and ">". earlier_message_ids: of what it answers, the first first
 --: Reference = { message_id = String, earlier_message_ids = List(String) }
---: Mail = { is_same_as = Function({ Mail }, { Boolean }), sender = Optional(Person), recipients = List(Person), copy_recipients = List(Person), hidden_recipients = List(Person), subject = results.Content(String), reference = Optional(Reference), arrived_at_unix_seconds = Number, is_read = Boolean, is_flagged = Optional(Boolean), labels = List(String), read = results.ReadOnly(Function({ results.Told(MailContent) }, { Running })), mark_as_read = results.Idempotent(Function({ results.Told(Mail) }, { Running })), mark_as_unread = results.Idempotent(Function({ results.Told(Mail) }, { Running })), mark_as_flagged = Optional(results.Idempotent(Function({ results.Told(Mail) }, { Running }))), mark_as_unflagged = Optional(results.Idempotent(Function({ results.Told(Mail) }, { Running }))), set_labels = Optional(results.Idempotent(Function({ List(String), results.Told(Mail) }, { Running }))), move_to = Optional(Function({ Mailbox, results.Told(Nothing) }, { Running })), move_to_trash = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), remove_for_good = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), draft = Optional(Draft) }
+--: Mail = { key = results.Key(String), is_same_as = Function({ Mail }, { Boolean }), sender = Optional(Person), recipients = List(Person), copy_recipients = List(Person), hidden_recipients = List(Person), subject = results.Content(String), reference = Optional(Reference), arrived_at_unix_seconds = Number, is_read = Boolean, is_flagged = Optional(Boolean), labels = List(String), read = results.ReadOnly(Function({ results.Told(MailContent) }, { Running })), mark_as_read = results.Idempotent(Function({ results.Told(Mail) }, { Running })), mark_as_unread = results.Idempotent(Function({ results.Told(Mail) }, { Running })), mark_as_flagged = Optional(results.Idempotent(Function({ results.Told(Mail) }, { Running }))), mark_as_unflagged = Optional(results.Idempotent(Function({ results.Told(Mail) }, { Running }))), set_labels = Optional(results.Idempotent(Function({ List(String), results.Told(Mail) }, { Running }))), move_to = Optional(Function({ Mailbox, results.Told(Nothing) }, { Running })), move_to_trash = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), remove_for_good = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), draft = Optional(Draft) }
 --: Draft = { read = results.ReadOnly(Function({ results.Told(results.WithLosses(NewMail)) }, { Running })), replace = Optional(results.Destructive(Function({ NewMail, results.Told(results.WithLosses(Mail)) }, { Running }))) }
---: NewMail = { recipients = List(Person), copy_recipients = List(Person), hidden_recipients = List(Person), subject = results.Content(String), text = results.Content(String), html = Optional(results.Content(String)), attachments = List(Attachment), replies_to = Optional(Reference) }
+--: NewMail = { recipients = List(Person), copy_recipients = List(Person), hidden_recipients = List(Person), subject = results.Content(String), text = results.Content(String), html = Optional(results.Content(String)), attachments = List(NewAttachment), replies_to = Optional(Reference) }
 --: MailboxUse = OneOf("ordinary", "inbox", "drafts", "sent", "trash", "junk", "archive")
 --: Mailbox = { name = results.Key(String), is_for = MailboxUse, list_mails = results.ReadOnly(Function({ results.Told(results.Part(Mail)) }, { Running })), follow_new_mails = results.ReadOnly(Function({ results.Follower(Mail) }, { Running })), find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Mail)) }, { Running })), add_draft = Optional(Function({ NewMail, results.Told(Mail) }, { Running })), add_sent_mail = Optional(Function({ SentCopy, results.Told(Mail) }, { Running })), rename = Optional(Function({ String, results.Told(Mailbox) }, { Running })), remove_with_all_mails = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
 --: extends(Mailbox, finding.Findable(Mail))

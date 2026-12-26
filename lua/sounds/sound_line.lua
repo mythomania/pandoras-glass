@@ -26,7 +26,7 @@ local results = require("results")
 --: Missed = { is = "missed", lost_samples = Optional(Number) }
 --: Recorded = { is = "samples", samples = results.Unwatched(Floats), count = Number }
 --: Happening = OneOf(results.Unwatched(Room), Missed, results.Unwatched(Recorded))
---: Line = { samples_per_second = Number, channels = Number, is_alone = Boolean, follow = Function({ results.Follower(Happening) }, { Running }), write = Optional(results.Unwatched(Function({ Floats, Number }, { Number }))), rest = Optional(results.Unwatched(Function({}, {}))), find_delay_samples = results.Unwatched(Function({}, { Number })), knows_delay = results.Unwatched(Function({}, { Boolean })), choose_delay = Optional(Function({ Number, results.Told(results.Nothing) }, { Running })), close = Function({}, {}) }
+--: Line = { samples_per_second = Number, channels = Number, is_alone = Boolean, follow = Function({ results.Follower(Happening) }, { Running }), write = Optional(results.Unwatched(Function({ Floats, Number }, { Number }))), rest = Optional(results.Unwatched(Function({}, {}))), find_delay_samples = results.Unwatched(Function({}, { Number })), knows_delay = results.Unwatched(Function({}, { Boolean })), choose_delay = Optional(results.Idempotent(Function({ Number, results.Told(results.Nothing) }, { Running }))), close = Function({}, {}) }
 --: SoundLines = { name = String, open = Function({ Wanted, results.Told(Line) }, { Running }) }
 
 return {}

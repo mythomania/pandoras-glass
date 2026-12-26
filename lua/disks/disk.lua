@@ -31,10 +31,10 @@ local M = {}
 --: IsOpen = { is = "open", folder = folders.Folder }
 --: NeedsPassword = { is = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.Told(Opened) }, { Running }) }
 --: Opened = OneOf(IsOpen, NeedsPassword)
---: Volume = { label = Optional(String), format = Optional(String), size_bytes = Number, folder = Optional(folders.Folder), find_space = Optional(Function({ results.Told(Space) }, { Running })), open = Optional(Function({ results.Told(Opened) }, { Running })), close = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: Volume = { label = Optional(String), format = Optional(String), size_bytes = Number, folder = Optional(folders.Folder), find_space = Optional(results.ReadOnly(Function({ results.Told(Space) }, { Running }))), open = Optional(results.Idempotent(Function({ results.Told(Opened) }, { Running }))), close = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
 --: Wanted = { size_bytes = Optional(Number), label = Optional(String), format = Optional(String), keeps = Optional(Volume) }
---: Disk = { name = String, size_bytes = Number, is_removable = Boolean, volumes = List(Volume), plan_division = Optional(Function({ List(Wanted), results.Told(plans.Plan) }, { Running })), take_out = Optional(Function({ results.Told(Nothing) }, { Running })) }
---: Disks = { list = Function({ results.Told(List(Disk)) }, { Running }), follow = Optional(Function({ results.Follower(List(Disk)) }, { Running })) }
+--: Disk = { name = String, size_bytes = Number, is_removable = Boolean, volumes = List(Volume), plan_division = Optional(Function({ List(Wanted), results.Told(plans.Plan) }, { Running })), take_out = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
+--: Disks = { list = results.ReadOnly(Function({ results.Told(List(Disk)) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(List(Disk)) }, { Running }))) }
 
 function M.written(all)
 	--: is(all, List(Disk))

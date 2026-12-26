@@ -23,7 +23,7 @@ local M = {}
 --: ChangeKind = OneOf("adds", "changes", "replaces", "removes", "runs")
 --: Change = { is = ChangeKind, what = String, from = Optional(String), to = Optional(String), waits_for_restart = Boolean }
 --: Lost = { what = String, why = String }
---: Plan = { changes = List(Change), losses = List(Lost), unknowns = List(String), download_bytes = Optional(Number), carry_out = Function({ results.Told(results.Nothing) }, { results.Running }), give_up = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: Plan = { changes = List(Change), losses = List(Lost), unknowns = List(String), download_bytes = Optional(Number), carry_out = results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { results.Running }))), give_up = Optional(results.Idempotent(Function({ results.Told(results.Nothing) }, { results.Running }))) }
 --: Earlier = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_return = Function({ results.Told(Plan) }, { results.Running }) }
 
 function M.is_empty(plan)

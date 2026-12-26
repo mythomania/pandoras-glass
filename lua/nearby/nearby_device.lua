@@ -19,8 +19,8 @@ local results = require("results")
 --: TypeThere = { is = "type there", code = String, go_on = Function({ results.Told(Pairing) }, { Running }) }
 --: TypeHere = { is = "type here", go_on = Function({ String, results.Told(Pairing) }, { Running }) }
 --: Pairing = OneOf(Paired, Compare, TypeThere, TypeHere)
---: NearbyDevice = { name = String, what = Optional(String), belongs_here = Boolean, is_connected = Boolean, charge = Optional(Number), pair = Optional(Function({ results.Told(Pairing) }, { Running })), connect = Optional(Function({ results.Told(Nothing) }, { Running })), disconnect = Optional(Function({ results.Told(Nothing) }, { Running })), forget = Optional(Function({ results.Told(Nothing) }, { Running })) }
---: Radio = { find_whether_on = Function({ results.Told(Boolean) }, { Running }), change = Function({ Boolean, results.Told(Nothing) }, { Running }) }
---: NearbyDevices = { list = Function({ results.Told(List(NearbyDevice)) }, { Running }), look_around = Function({ results.Follower(NearbyDevice) }, { Running }), radio = Optional(Radio) }
+--: NearbyDevice = { name = String, what = Optional(String), belongs_here = Boolean, is_connected = Boolean, charge = Optional(Number), pair = Optional(Function({ results.Told(Pairing) }, { Running })), connect = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), disconnect = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
+--: Radio = { find_whether_on = results.ReadOnly(Function({ results.Told(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.Told(Nothing) }, { Running })) }
+--: NearbyDevices = { list = results.ReadOnly(Function({ results.Told(List(NearbyDevice)) }, { Running })), look_around = Function({ results.Follower(NearbyDevice) }, { Running }), radio = Optional(Radio) }
 
 return {}

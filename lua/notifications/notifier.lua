@@ -16,9 +16,9 @@ local results = require("results")
 --: Opened = { is = "opened" }
 --: Dismissed = { is = "dismissed" }
 --: Expired = { is = "expired" }
---: HandedOn = { is = "handed on", take_back = Function({ results.Told(results.Nothing) }, { Running }) }
+--: HandedOn = { is = "handed on", take_back = results.Idempotent(Function({ results.Told(results.Nothing) }, { Running })) }
 --: Reaction = OneOf(Chosen, Opened, Dismissed, Expired, HandedOn)
 --: Abilities = { has_answers = Boolean, says_what_became_of_it = Boolean }
---: Notifier = { find_abilities = Function({ results.Told(Abilities) }, { Running }), show = Function({ Notification, results.Told(Reaction) }, { Running }) }
+--: Notifier = { find_abilities = results.ReadOnly(Function({ results.Told(Abilities) }, { Running })), show = Function({ Notification, results.Told(Reaction) }, { Running }) }
 
 return {}

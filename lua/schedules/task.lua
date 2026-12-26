@@ -40,10 +40,10 @@ M.MOST_DUE = 1000
 --: Run = { began_at_unix_seconds = Number, ended_at_unix_seconds = Optional(Number), became = Outcome, why = Optional(String) }
 --: History = { runs = List(Run), known_since_unix_seconds = Optional(Number) }
 --: Span = { from_unix_seconds = Number, to_unix_seconds = Number }
---: Holding = { is_held = Boolean, hold = Function({ results.Told(Nothing) }, { Running }), let_go = Function({ results.Told(Nothing) }, { Running }) }
+--: Holding = { is_held = Boolean, hold = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), let_go = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 --: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.Told(plans.Plan) }, { Running }) }
---: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = Function({ Span, results.Told(List(Number)) }, { Running }), list_runs = Optional(Function({ results.Told(History) }, { Running })), run_now = Function({ results.Told(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
---: Tasks = { list = Function({ results.Told(List(Task)) }, { Running }) }
+--: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = results.ReadOnly(Function({ Span, results.Told(List(Number)) }, { Running })), list_runs = Optional(results.ReadOnly(Function({ results.Told(History) }, { Running }))), run_now = Function({ results.Told(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
+--: Tasks = { list = results.ReadOnly(Function({ results.Told(List(Task)) }, { Running })) }
 --: WentWell = { is = "went well", last = Run }
 --: Failed = { is = "failed", failures = List(Run), unknown = List(Run) }
 --: Unknown = { is = "unknown", runs = List(Run) }

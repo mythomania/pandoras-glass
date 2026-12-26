@@ -38,7 +38,7 @@ local M = {}
 --: NewPlace = { is = "new place", thing = Thing, place = Place }
 --: Removal = { is = "removal", thing = Optional(Thing), line = Optional(Line) }
 --: Edit = OneOf(NewThing, NewLine, NewText, NewPlace, Removal)
---: Board = { format = String, content = results.Content(String), things = List(Thing), lines = List(Line), change = Function({ List(Edit), results.Told(Board) }, { results.Running }) }
+--: Board = { format = String, content = results.Content(String), things = List(Thing), lines = List(Line), change = results.ReadOnly(Function({ List(Edit), results.Told(Board) }, { results.Running })) }
 
 function M.ends(from, to)
 	--: is(from, Place); is(to, Place)

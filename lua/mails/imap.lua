@@ -539,13 +539,13 @@ local function mailbox_of(options, surroundings)
 		--: is(flagged, Optional(Boolean))
 		if can_flag then flagged = is_flagged end
 		local place, id, answers = own .. "/" .. number, text(field(envelope, "env-message-id")), text(field(envelope, "env-in-reply-to")):match("<[^<>%s]+>") or ""
-		local made = { is_same_as = function(other) return known[other] == place end, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
+		local made = { key = place, is_same_as = function(other) return known[other] == place end, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
 			subject = message.words(text(field(envelope, "env-subject"))), reference = id ~= "" and { message_id = id, earlier_message_ids = answers ~= "" and { answers } or {} } or nil, arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
 			is_flagged = flagged, labels = labels,
 			set_labels = can_label and set_labels or nil, move_to = move_to, move_to_trash = move_to_trash,
 			read = function(told)
 				local steps = results.steps_with_progress()
-				raw(steps, told, function(bytes) told(results.done(message.read(bytes))) end)
+				raw(steps, told, function(bytes) told(results.done(message.read(tools, bytes))) end)
 				return steps.running
 			end,
 			mark_as_read = marked("+", "\\Seen"), mark_as_unread = marked("-", "\\Seen"),

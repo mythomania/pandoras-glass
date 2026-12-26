@@ -17,6 +17,7 @@
 --     is_mine: whether whoever has the Chat said it
 --     answers: what it replies to, or nil if it's no reply. What nobody can tell of that any more is nil
 --     file: with it; the text is what is said about it. size_bytes: nil if nobody said it
+--     key: which one of its Chat it is, also after a new start and once it was edited. nil where nobody says that, as in IRC
 --     is_same_as(other): whether it's the same one, perhaps before or after it was edited
 --     reply(text, told): the new Message. edit(text, told): this one with another text. remove(told): for everybody. react(reaction, told): with an
 --       emoji, or a short text. edit and remove are nil where that isn't allowed, as with most messages of others
@@ -35,7 +36,7 @@ local M = {}
 --: SentFile = { name = String, content_type = String, size_bytes = Optional(Number), read = results.ReadOnly(Function({ results.Told(results.Content(String)) }, { Running })) }
 --: NewFile = { name = String, content_type = String, content = results.Content(String), text = Optional(results.Content(String)) }
 --: Reaction = { text = String, by_name = String, is_mine = Boolean, take_back = Optional(results.Idempotent(Function({ results.Told(results.Nothing) }, { Running }))) }
---: Message = { sender_name = String, text = results.Content(String), said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.Told(Message) }, { Running })), edit = Optional(results.Idempotent(Function({ results.Content(String), results.Told(Message) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running })))), react = Optional(Function({ String, results.Told(Reaction) }, { Running })) }
+--: Message = { key = Optional(results.Key(String)), sender_name = String, text = results.Content(String), said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.Told(Message) }, { Running })), edit = Optional(results.Idempotent(Function({ results.Content(String), results.Told(Message) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running })))), react = Optional(Function({ String, results.Told(Reaction) }, { Running })) }
 --: Said = { is = "said", message = Message }
 --: Edited = { is = "edited", message = Message }
 --: Removed = { is = "removed", message = Message }

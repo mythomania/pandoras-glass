@@ -46,10 +46,10 @@ local M = {}
 --: Allowed = OneOf(AllowedYesOrNo, AllowedNumber, AllowedChoice, AllowedText, AllowedTexts, AllowedAnything)
 --: Moment = OneOf("now", "when the program starts again", "after the next login", "after the next start of the computer", "nobody knows")
 --: Changed = { takes_effect = Moment, is_overruled = Boolean }
---: Place = { name = String, value = Optional(Value), change = Optional(Function({ Value, results.Told(Changed) }, { Running })), forget = Optional(Function({ results.Told(Changed) }, { Running })) }
+--: Place = { name = String, value = Optional(Value), change = Optional(results.Idempotent(Function({ Value, results.Told(Changed) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.Told(Changed) }, { Running }))) }
 --: State = { in_effect = Optional(Value), default = Optional(Value), places = List(Place), comes_from = Optional(Place), waits_for = Optional(Moment) }
---: Setting = { name = String, about = Optional(String), allowed = Allowed, find_state = Function({ results.Told(State) }, { Running }), change = Function({ Value, results.Told(Changed) }, { Running }), reset = Function({ results.Told(Changed) }, { Running }), follow = Optional(Function({ results.Follower(State) }, { Running })) }
---: Settings = { list = Function({ results.Told(results.Part(Setting)) }, { Running }) }
+--: Setting = { name = results.Key(String), about = Optional(String), allowed = Allowed, find_state = results.ReadOnly(Function({ results.Told(State) }, { Running })), change = results.Idempotent(Function({ Value, results.Told(Changed) }, { Running })), reset = results.Idempotent(Function({ results.Told(Changed) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(State) }, { Running }))) }
+--: Settings = { list = results.ReadOnly(Function({ results.Told(results.Part(Setting)) }, { Running })) }
 --: function Typed(T) return { setting = Setting, find_value = Function({ results.Told(Optional(T)) }, { Running }), change = Function({ T, results.Told(Changed) }, { Running }) } end
 
 function M.same(a, b)

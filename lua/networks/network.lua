@@ -26,9 +26,9 @@ local M = {}
 --: InIt = { is = "joined" }
 --: NeedsPassword = { is = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.Told(Joined) }, { Running }) }
 --: Joined = OneOf(InIt, NeedsPassword)
---: Network = { name = String, of_kind = NetworkKind, is_joined = Boolean, is_known = Boolean, is_in_reach = Boolean, strength = Optional(Number), protection = Protection, join = Function({ results.Told(Joined) }, { Running }), leave = Optional(Function({ results.Told(Nothing) }, { Running })), forget = Optional(Function({ results.Told(Nothing) }, { Running })) }
---: Radio = { find_whether_on = Function({ results.Told(Boolean) }, { Running }), change = Function({ Boolean, results.Told(Nothing) }, { Running }) }
---: Networks = { list = Function({ results.Told(List(Network)) }, { Running }), look_around = Optional(Function({ results.Told(Nothing) }, { Running })), radio = Optional(Radio), follow = Optional(Function({ results.Follower(List(Network)) }, { Running })) }
+--: Network = { name = String, of_kind = NetworkKind, is_joined = Boolean, is_known = Boolean, is_in_reach = Boolean, strength = Optional(Number), protection = Protection, join = results.Idempotent(Function({ results.Told(Joined) }, { Running })), leave = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), forget = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
+--: Radio = { find_whether_on = results.ReadOnly(Function({ results.Told(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.Told(Nothing) }, { Running })) }
+--: Networks = { list = results.ReadOnly(Function({ results.Told(List(Network)) }, { Running })), look_around = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), radio = Optional(Radio), follow = Optional(results.ReadOnly(Function({ results.Follower(List(Network)) }, { Running }))) }
 
 function M.written(networks)
 	--: is(networks, List(Network))
