@@ -721,7 +721,7 @@ function M.new(o)
 	end, toggle = function(key)
 		--: is(key, String)
 		local line = line_of(key)
-		if line and holds_others(line.entry) then toggle(line, not line.is_open) end
+		if line and line.is_open ~= nil then toggle(line, not line.is_open) end
 	end, press = function(key)
 		--: is(key, String)
 		choose(key)
