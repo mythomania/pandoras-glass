@@ -126,6 +126,7 @@ local places = require("window.places")
 local tagged = require("wayland.tagged")
 local tree_colors = require("writing.tree_colors")
 local lasting = require("wayland.lasting")
+local connections_to = require("wayland.connection")
 local window = require("wayland.window")
 local windows = require("window.window")
 
@@ -348,12 +349,28 @@ return function(opts)
 	end
 	--: is_function(pins_by_tags, {}, { Boolean })
 
+	-- The signature of the running Hyprland that WAYLAND_DISPLAY belongs to, or nil. Its hyprland.lock holds its process id and the name of its Wayland socket (Compositor.cpp, createLockFile).
+	local runtime_directory = env("XDG_RUNTIME_DIR")
+	local function find_hyprland()
+		local display = env("WAYLAND_DISPLAY")
+		if not runtime_directory or not display then return nil end
+		local newest, found = -1, nil --: is(found, Optional(String))
+		for _, one in ipairs(file.list(runtime_directory .. "/hypr") or {}) do
+			local pid, name = (file.read_file(runtime_directory .. "/hypr/" .. one.name .. "/hyprland.lock") or ""):match("^(%d+)\n([^\n]+)")
+			-- {commit}_{when it started, in s}_{random}. A crash leaves the file behind, and its process id may be taken again.
+			local number, started = tonumber(pid), tonumber(one.name:match("_(%d+)_%d+$")) or 0
+			if number and name == display:match("[^/]*$") and process.alive(number) and started > newest then newest, found = started, one.name end
+		end
+		return found
+	end
+	--: is_function(find_hyprland, {}, { Optional(String) })
+
 	-- Hyprland's own socket: one question each, and its answer until it closes.
-	local signature, runtime_directory = env("HYPRLAND_INSTANCE_SIGNATURE"), env("XDG_RUNTIME_DIR")
+	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
 	local connect_stream = connections(opts.c, memory, socket)
-	local desktop = signature and runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
+	local desktop = runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
 		--: is(text, String); is(told, Function({ Optional(String) }, {}))
-		local own = socket.connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", false)
+		local own = signature and socket.connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", false)
 		local fd = own and own.fd
 		if not fd then return told(nil) end
 		opts.c.fcntl_F_SETFL(fd, opts.c.O_NONBLOCK)
@@ -396,18 +413,26 @@ return function(opts)
 	end
 	--: is_function(card_of_all, {}, { Optional(cards.Card) })
 
-	local function open_once(o, where)
-		--: is(o, windows.Options)
-		--: is(where, Optional(places.Where))
+	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
 		-- poll reads its own socket; this is for the polls of other windows.
 		if connection.fd then socket.watch(connection.fd, function() end) end
+		return connections_to(connection, descriptor.close)
+	end
+	--: is_function(start_connection, {}, { Optional(connections_to.Connection), Optional(String) })
+	local function open_once(conn, o, where, again)
+		--: is(conn, connections_to.Connection); is(again, Boolean)
+		--: is(o, windows.Options)
+		--: is(where, Optional(places.Where))
+		conn:await()
+		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
+		if again or not signature then signature = find_hyprland() end
 		local compose = compose_files({ locale = locale, read_file = read_file,
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, hyprland = desktop, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, hyprland = signature and desktop or nil, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			glyphs = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
@@ -435,7 +460,7 @@ return function(opts)
 	local function open_window(o, where)
 		--: is(o, WindowOptions)
 		--: is(where, Optional(places.Where))
-		return lasting(open_once, { now_ms = process.now_ms, wait = socket.wait }, o, where)
+		return lasting({ connect = start_connection, open = open_once, now_ms = process.now_ms, wait = socket.wait }, o, where)
 	end
 
 	local listen = listeners(opts.c, memory, socket, log)

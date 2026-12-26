@@ -76,7 +76,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.Options
 --: local Icon = windows.Icon
 --: local Event = windows.Event
@@ -297,6 +297,7 @@ function M.problem_with(socket, close_fd, reads_tags, where)
 	--: is(reads_tags, Function({}, { Boolean }))
 	--: is(where, Where)
 	local conn = connection(socket, close_fd)
+	conn:await()
 	local why = conn.dead or problem_on(conn, reads_tags, where)
 	conn:close()
 	return why
@@ -308,7 +309,8 @@ function M.open(system, opts, where)
 	--: is(opts, Options)
 	--: is(where, Optional(Where))
 	local there = where or places.ORDINARY --: is(there, Where)
-	local conn = connection(system.socket, system.descriptors.close)
+	local conn = system.conn
+	conn:await()
 	if conn.dead then
 		conn:close()
 		return nil, conn.dead

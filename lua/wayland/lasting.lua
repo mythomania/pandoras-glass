@@ -2,9 +2,11 @@
 -- a protocol error, it reconnects and opens the window again. The program keeps
 -- the same Window object and only sees events.
 --
---   lasting(open, system, opts, where) -> a Window (window.window), or nil and why
---     open(opts, where) -> wayland.window's, or nil and why
---     system: { now_ms, wait }: wait(ms) as linux.sockets has it, whole numbers
+--   lasting(system, opts, where) -> a Window (window.window), or nil and why
+--     system: { connect, open, now_ms, wait }
+--       connect() -> wayland.connection, or nil and why. It doesn't have to be ready
+--       open(conn, opts, where, again) -> wayland.window's, or nil and why. again: whether the compositor was restarted since the last call
+--       wait(ms): as linux.sockets has it, whole numbers
 --     opts, where: as window.window has them
 --
 -- While disconnected, ready() is false and there are no events. Size, title,
@@ -12,6 +14,12 @@
 -- closed, and clipboard contents offered by this window are lost. If the
 -- compositor isn't back in time, the window gets a "close" event, with the reason
 -- in `dead`.
+--
+-- KWin's wrapper process keeps the socket open while KWin restarts
+-- (kwin/src/helpers/wayland_wrapper), so connecting works at once, and the answer
+-- comes when KWin runs again. The window waits for it in poll() without blocking,
+-- and without a time limit: when KWin gives up, the connection ends.
+local connection = require("wayland.connection")
 local lists = require("draw.list")
 local placed = require("window.placed")
 local places = require("window.places")
@@ -25,8 +33,9 @@ local windows = require("window.window")
 --: local Options = windows.Options
 --: local Event = windows.Event
 --: local Where = places.Where
---: Open = Function({ Options, Optional(Where) }, { Optional(Inner), Optional(String) })
---: System = { now_ms = Function({}, { Number }), wait = Function({ Number }, { Boolean }) }
+--: local Connection = connection.Connection
+--: Open = Function({ Connection, Options, Optional(Where), Boolean }, { Optional(Inner), Optional(String) })
+--: System = { connect = Function({}, { Optional(Connection), Optional(String) }), open = Open, now_ms = Function({}, { Number }), wait = Function({ Number }, { Boolean }) }
 
 -- How long to try reconnecting, and the interval between attempts (ms). After a logout, a program that isn't ended otherwise goes on running for this long.
 local LONGEST, EACH = 10000, 250
@@ -89,10 +98,27 @@ end
 
 -- Tries to reconnect. Returns whether it worked.
 function Lasting:come_back()
-	local now = self.system.now_ms()
-	local inner, why = self.open(remembering(self.opts, self.kept_w, self.kept_h, self.title, self.named), self.where)
+	local system, conn, why = self.system, self.conn, nil
+	--: is(why, Optional(String))
+	if not conn then
+		conn, why = system.connect()
+		self.conn = conn
+	end
+	self.look_at = system.now_ms() + EACH
+	if conn and not conn.dead and not conn.is_ready then conn:dispatch(0) end
+	if not conn then
+		self.why = why
+		return false
+	elseif conn.dead then
+		self.why = conn.dead
+		conn:close()
+		self.conn = nil
+		return false
+	elseif not conn.is_ready then return false end
+	self.conn = nil
+	local inner, problem = system.open(conn, remembering(self.opts, self.kept_w, self.kept_h, self.title, self.named), self.where, true)
 	if not inner then
-		self.look_at, self.why = now + EACH, why
+		self.why = problem
 		return false
 	end
 	self.inner, self.lost_at, self.back_at = inner, nil, self.system.now_ms()
@@ -128,10 +154,10 @@ function Lasting:poll(timeout_ms)
 	end
 	local none = {}
 	--: is(none, List(Event))
-	if now >= self.look_at then
+	if now >= self.look_at or self.conn then
 		if self:come_back() then
 			return { { type = "decoration", csd = self.csd }, { type = "scale", scale = self.scale }, { type = "resize", w = self.w, h = self.h } }
-		elseif now - lost_at >= LONGEST then
+		elseif not self.conn and now - lost_at >= LONGEST then
 			self.dead = self.why or "the compositor is gone"
 			return { { type = "close" } }
 		end
@@ -158,6 +184,7 @@ end
 function Lasting:close()
 	-- lose() has closed it already.
 	if not self.lost_at then self.inner:close() end
+	if self.conn then self.conn:close() end
 end
 
 -- Set again after reconnecting ---------------------------------------------------------------
@@ -309,8 +336,7 @@ function Lasting:begin_resize(edge, shape)
 end
 --: extends(Lasting, windows.Window)
 
-return function(open, system, opts, where)
-	--: is(open, Open)
+return function(system, opts, where)
 	--: is(system, System)
 	--: is(opts, Options)
 	--: is(where, Optional(Where))
@@ -319,14 +345,16 @@ return function(open, system, opts, where)
 	--: is(named, Named)
 	local first = remembering(opts, opts.width, opts.height, opts.title, named)
 	first.size = opts.size
-	local inner, why = open(first, where)
+	local conn, reason = system.connect()
+	if not conn then return nil, reason end
+	local inner, why = system.open(conn, first, where, false)
 	if not inner then return nil, why end
-	-- shape: of the cursor, nil: hidden. lost_at: when the connection ended, nil while connected. look_at: when to try next. back_at: when it last reconnected
-	local self = setmetatable({ open = open, system = system, opts = opts, inner = inner, title = opts.title, named = named, shape = "default", taking = nil,
+	-- shape: of the cursor, nil: hidden. lost_at: when the connection ended, nil while connected. look_at: when to try next. conn: one that isn't ready yet. back_at: when it last reconnected
+	local self = setmetatable({ conn = nil, system = system, opts = opts, inner = inner, title = opts.title, named = named, shape = "default", taking = nil,
 		is_edgeless = false, keeps_shape = false, lost_at = nil, back_at = nil, look_at = 0, kept_w = opts.width, kept_h = opts.height, why = nil, dead = nil,
 		w = inner.w, h = inner.h, scale = inner.scale, csd = inner.csd, own_edges = inner.own_edges, constrained = inner.constrained, can_blur = inner.can_blur,
 		maximized = inner.maximized, where = inner.where, is_waiting = inner.is_waiting }, Lasting)
 	--: is(self.shape, Optional(String)); is(self.taking, Optional(List(popups.Rect))); is(self.why, Optional(String)); is(self.dead, Optional(String))
-	--: is(self.lost_at, Optional(Number)); is(self.back_at, Optional(Number))
+	--: is(self.conn, Optional(Connection)); is(self.lost_at, Optional(Number)); is(self.back_at, Optional(Number))
 	return self
 end
