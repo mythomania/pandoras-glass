@@ -34,7 +34,7 @@ local floor, max, min = math.floor, math.max, math.min
 -- What is done to what lies behind each surface; empty where nothing of it is seen.
 --: Backdrop = { window = List(kinds.Effect), finder = List(kinds.Effect), menu = List(kinds.Effect), marking = List(kinds.Effect), panel = List(kinds.Effect) }
 --: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, backdrop = Map(String, List(kinds.Effect)), through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number) }
---: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, editor = Map(String, Boolean), controls = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, editor = Map(String, Boolean), controls = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -387,7 +387,7 @@ function M.new(look, is_blurred)
 			nothing = { color = palest, across = 1, down = 0.5 },
 			help = { color = palest, size = 0.875, across = 0.3 },
 		}),
-		colors = colors_at(menu), marking = colors_at(marking), panel = colors_at(panel), backdrop = backdrop, marking_opacity = marking,
+		colors = colors_at(menu), marking = colors_at(marking), panel = colors_at(panel), backdrop = backdrop, marking_opacity = marking, panel_opacity = panel,
 		line = thin(mixed(line, ink, 0.75), edge), round = { window = WINDOW * round, control = CONTROL * round }, window = window, checkers = { one = mixed(paper, ink, 0.92), other = mixed(paper, ink, 0.75) },
 	}
 end

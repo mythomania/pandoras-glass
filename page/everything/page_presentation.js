@@ -5,7 +5,7 @@
 import { Changes } from "../things/changes.js";
 import * as code_colors from "../ui/code_colors.js";
 import * as bindings from "../ui/bindings.js";
-import * as effects from "../backdrop/effects.js";
+import * as backdrops from "./backdrop.js";
 import * as looks from "../ui/looks.js";
 import { put_fonts } from "./fonts.js";
 import { DOWNLOAD } from "./handed.js";
@@ -55,6 +55,8 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 		min-height: 0;
 		overflow: auto;
 		backdrop-filter: var(--backdrop, none);
+		background-image: var(--backdrop-noise, none);
+		background-size: var(--noise-size);
 		border: 1px solid var(--edge);
 		border-radius: var(--round);
 		box-shadow: 0 2px 8px rgb(0 0 0 / .25);
@@ -72,12 +74,22 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 	padding: 0;
 	border: 1px solid var(--edge);
 	border-radius: var(--round);
-	background: none;
+	background: var(--backdrop-noise, none) 0 0 / var(--noise-size, auto);
 	color: inherit;
 	backdrop-filter: var(--backdrop, none);
 
 	> article { max-height: min(440px, 100dvh - 16px); overflow: auto; }
 	&::backdrop { background: none; }
+}
+.desk :is(menu[popover], .bar_button) {
+	backdrop-filter: var(--marking, none);
+	background-image: var(--marking-noise, none);
+	background-size: var(--noise-size);
+}
+.desk :is(.help_popup, dialog[id*="dialog:chooser"]) {
+	backdrop-filter: var(--panel, none);
+	background-image: var(--panel-noise, none) !important;
+	background-size: var(--noise-size) !important;
 }
 /* Below the button that opened it, as far as there is room. */
 .desk dialog[id*="dialog:chooser"]:modal {
@@ -113,6 +125,7 @@ function with_bar(sheet, seen) {
 	const known = sheets_with_bar.get(sheet);
 	if (known) return known;
 	const { fill, line, active, halo } = seen.marking, own_halo = halo && { color: looks.color("bar_halo", halo.color), wide: halo.wide };
+	const { panel } = seen, panel_halo = panel.halo && { color: looks.color("bar_panel_halo", panel.halo.color), wide: panel.halo.wide };
 	const { added, removed } = code_colors.changed(seen.colors.ink);
 	const press = { across: 0.625, down: 0.375, round: 0.375, when: [{ hovered: true, fill: looks.color("bar_pointed", 0x20808080) }] };
 	const out = looks.sheet(new Map([...sheet,
@@ -131,7 +144,7 @@ function with_bar(sheet, seen) {
 		["added", { fill: looks.color("added", added), across: 0.25 }],
 		["removed", { fill: looks.color("removed", removed), across: 0.25 }],
 		["bar_pale", { size: 0.875, solid: 0.75 }],
-		["bar_panel", { lay: { kind: "down", gap: 0.625 }, across: 0.875, down: 0.75, round: 0.5, line: looks.color("bar_line", line), fill: looks.color("bar_menu", fill), halo: own_halo }],
+		["bar_panel", { lay: { kind: "down", gap: 0.625 }, across: 0.875, down: 0.75, round: 0.5, line: looks.color("bar_panel_line", panel.line), fill: looks.color("bar_panel_fill", panel.fill), halo: panel_halo }],
 		["bar_groups", { lay: { kind: "tiles", gap: 1.25, least: 9 } }],
 		["bar_group", { lay: { kind: "down", gap: 0.25 } }],
 		["bar_one", { spread: true, lay: { kind: "down", gap: 0.25 } }],
@@ -520,7 +533,9 @@ export function presentation(shared) {
 				const { is_paper = false } = view;
 				put_fonts(root.style, seen);
 				root.style.setProperty("--edge", is_paper ? looks.hex(seen.line) : "transparent");
-				root.style.setProperty("--backdrop", is_paper ? effects.css(seen.backdrop.window) : "none");
+				backdrops.put(root.style, "backdrop", is_paper ? seen.backdrop.window : [], seen.window);
+				backdrops.put(root.style, "marking", seen.backdrop.marking, seen.marking_opacity);
+				backdrops.put(root.style, "panel", seen.backdrop.panel, seen.panel_opacity);
 				root.style.setProperty("--round", `${seen.round.window}px`);
 				root.classList.toggle("clear", !is_paper || seen.window === 0);
 				return put_on(page);
@@ -728,7 +743,7 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 		wear(page) {
 			put_fonts(dialog.style, seen());
 			dialog.style.setProperty("--edge", looks.hex(seen().line));
-			dialog.style.setProperty("--backdrop", effects.css(seen().backdrop.finder));
+			backdrops.put(dialog.style, "backdrop", seen().backdrop.finder, 0);
 			dialog.style.setProperty("--round", `${seen().round.window}px`);
 			return put_on(page);
 		},

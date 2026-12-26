@@ -11,7 +11,7 @@
 --     is_small: 1 if this process has the small FFmpeg, and the full one may do better. lacks: 0: nothing. 1: some tracks
 --     can't be decoded here. 2: this is no use here, as it has pictures or no sound that can be decoded, and nothing is written
 --   "pictures" track, "sound" track: what this process is for from now on
---   "at", "after", "key" tick, width, height -> tick, length, has_alpha, is_none; see film.pictures. Written: the picture
+--   "at", "after", "key" tick, width, height, takes_planes -> tick, length, what it is: 0: opaque, 1: alpha, 2: none, 3: planes, format, size; see film.pictures. Written: the picture
 --   "samples" from, count -> ends_at; see film.samples. Written: the samples
 --   "lines" track: this process is for its subtitles; "between" from, to -> size, how much of it is text; see film.lines. Written: the lines
 --   "index" track -> count. Written: when each picture is seen, in ticks, as doubles, in their order
@@ -253,10 +253,10 @@ return function(sys)
 			return function(numbers)
 				--: is(numbers, List(Number))
 				local it = assert(looker, "no pictures were chosen")
-				it:want(mode, numbers[1] or 0, numbers[2] or 0, numbers[3] or 0)
+				it:want(mode, numbers[1] or 0, numbers[2] or 0, numbers[3] or 0, numbers[4] == 1)
 				go = function(is_late)
 					local found = it:go_on(is_late)
-					return found and { found.tick, found.length, found.has_alpha and 1 or 0, found.is_none and 1 or 0 }
+					return found and { found.tick, found.length, ({ opaque = 0, alpha = 1, none = 2, planes = 3 })[found.is], found.format, found.size }
 				end
 				return nil
 			end

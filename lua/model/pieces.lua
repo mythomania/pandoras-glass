@@ -1,8 +1,9 @@
 -- One picture of a scene as pieces of which each costs a known amount at most, so that the orders for a graphics card
 -- can be filled up to a limit (model.card_drawer). A piece is a run of a draw's triangles and the rectangle of the
 -- picture outside of which nothing of it is drawn (its scissor). What it costs at most is what `cost` says for that
--- many vertices on that many pixels, whatever the triangles are: the rectangle is the bound, and the boxes that it's
--- calculated from (scene.check_primitive) only make it small. A wrong box cuts the picture and makes nothing longer.
+-- many vertices and pixels. Each triangle covers at most the rectangle, and all of them together at most what
+-- follows from their areas and perimeters in the mesh and the largest magnification within their box. Boxes and sizes
+-- are what scene.check_primitive calculated from the same bytes that are drawn.
 --
 --   pieces.new(draw_of, to_screen, w, h) -> a Walk through one picture of w x h pixels. draw_of(i): the ith of the draws, or nil, in the order in which
 --     they're drawn. to_screen: as model.camera's Projection has it
@@ -11,31 +12,31 @@
 --       "more": it has calculated `work` boxes. The next call goes on with the same order
 --       "done": that was all of the picture
 --       "stuck": a single triangle on a single pixel costs more than the limit
---     cost(count, w, h) -> what count vertices cost at most on a rectangle of w x h pixels, with what a draw costs
---       besides. limit: the most that an order's pieces cost together. add(draw, first, count, x, y, w, h): this
---       piece is in the order: of draw_of(draw), count vertices from vertex `first`, in this rectangle
+--     cost(count, pixels) -> what count vertices cost at most whose triangles cover so many pixels in all, with what a draw costs
+--       besides. limit: the most that an order's pieces cost together. add(draw, first, count, x, y, w, h, pixels): this
+--       piece is in the order: of draw_of(draw), count vertices from vertex `first`, in this rectangle, for which at most so many fragments are calculated
 --
 -- Pieces of one draw come in the order of its triangles. Where a single triangle costs too much on its rectangle,
 -- the rectangle is halved and the same run goes once for each half, so what blends still does so in order.
 local scenes = require("model.scene")
+local solid = require("gpu.solid")
 
 local M = {}
 
-local floor, ceil, max, min, huge = math.floor, math.ceil, math.max, math.min, math.huge
+local floor, ceil, max, min, sqrt, huge = math.floor, math.ceil, math.max, math.min, math.sqrt, math.huge
+local most_pixels = solid.most_pixels
 
--- count: vertices. matrix: from the mesh's coordinates to the scene's. least, most, boxes: as a Primitive has them;
+-- count: vertices. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: as a Primitive has them;
 -- without them all of the picture is its rectangle.
---: Drawn = { count = Number, matrix = List(Number), least = Optional(List(Number)), most = Optional(List(Number)), boxes = Optional(List(Number)) }
---: Task = { draw = Number, first = Number, count = Number, x = Number, y = Number, w = Number, h = Number }
---: Cost = Function({ Number, Number, Number }, { Number })
---: Add = Function({ Number, Number, Number, Number, Number, Number, Number }, {})
+--: Drawn = { count = Number, matrix = List(Number), least = Optional(List(Number)), most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
+--: Task = { draw = Number, first = Number, count = Number, x = Number, y = Number, w = Number, h = Number, pixels = Number }
+--: Cost = Function({ Number, Number }, { Number })
+--: Add = Function({ Number, Number, Number, Number, Number, Number, Number, Number }, {})
 --: Walk = { fill = Function({ Cost, Number, Number, Add }, { OneOf("full", "more", "done", "stuck") }) }
 
--- A draw that costs less than this part of the limit on the rectangle of all of it isn't looked at box by box.
-local WHOLE = 1 / 16
--- Runs of triangles are joined while the joined one costs at most this part of the limit, or this many times what
--- they cost apart.
-local JOINED, APART = 1 / 64, 1.25
+-- A draw that costs less than this part of the limit as a whole isn't looked at box by box, and runs of triangles are
+-- joined up to this part.
+local PART = 1 / 4
 -- Clip space's w below which a corner counts as behind the viewer.
 local BEHIND = 1e-6
 
@@ -49,11 +50,12 @@ function M.new(draw_of, to_screen, w, h)
 	-- is_open: an order is being filled, of which `left` is free.
 	local left, is_used, is_open, worked = 0, false, false, 0
 
-	-- The rectangle around a box on the screen: x, y, w, h; w = 0 if nothing of it is in the picture.
+	-- The rectangle around a box on the screen: x, y, w, h; w = 0 if nothing of it is in the picture. And how many times
+	-- longer than in the mesh a line in it can be on the screen, at most.
 	local function rectangle(lx, ly, lz, mx, my, mz)
 		--: is(lx, Number); is(ly, Number); is(lz, Number); is(mx, Number); is(my, Number); is(mz, Number)
 		worked = worked + 1
-		local x0, y0, x1, y1, behind = huge, huge, -huge, -huge, 0
+		local x0, y0, x1, y1, behind, nearest = huge, huge, -huge, -huge, 0, huge
 		for corner = 0, 7 do
 			local x, y, z = corner % 2 == 0 and lx or mx, floor(corner / 2) % 2 == 0 and ly or my, corner >= 4 and mz or lz
 			local cw = (by[4] or 0) * x + (by[8] or 0) * y + (by[12] or 0) * z + (by[16] or 0)
@@ -64,34 +66,51 @@ function M.new(draw_of, to_screen, w, h)
 				if sx > x1 then x1 = sx end
 				if sy < y0 then y0 = sy end
 				if sy > y1 then y1 = sy end
+				if cw < nearest then nearest = cw end
 			else
 				behind = behind + 1
 			end
 		end
-		if behind == 8 then return 0, 0, 0, 0 end
+		if behind == 8 then return 0, 0, 0, 0, 0 end
 		-- A box that the viewer's plane goes through can be anywhere on the screen.
-		if behind > 0 or x0 ~= x0 or y0 ~= y0 or x1 ~= x1 or y1 ~= y1 then return 0, 0, w, h end
+		if behind > 0 or x0 ~= x0 or y0 ~= y0 or x1 ~= x1 or y1 ~= y1 then return 0, 0, w, h, huge end
 		-- One pixel more on each side, for what rounding does on the card.
 		local left_x, top = max(0, floor((x0 * 0.5 + 0.5) * w) - 1), max(0, floor((y0 * 0.5 + 0.5) * h) - 1)
 		local right, bottom = min(w, ceil((x1 * 0.5 + 0.5) * w) + 1), min(h, ceil((y1 * 0.5 + 0.5) * h) + 1)
-		if right <= left_x or bottom <= top then return 0, 0, 0, 0 end
-		return left_x, top, right - left_x, bottom - top
+		if right <= left_x or bottom <= top then return 0, 0, 0, 0, 0 end
+		-- The derivative of x / w is (dx - x / w dw) / w, and the same for y. Its length is convex in x / w, so it's largest at one of the ends.
+		local across, down = 0, 0
+		for i = 1, 9, 4 do
+			local dx, dy, dw = by[i] or 0, by[i + 1] or 0, by[i + 3] or 0
+			across, down = across + max((dx - x0 * dw) ^ 2, (dx - x1 * dw) ^ 2), down + max((dy - y0 * dw) ^ 2, (dy - y1 * dw) ^ 2)
+		end
+		return left_x, top, right - left_x, bottom - top, sqrt(across * w * w + down * h * h) / 2 / nearest
 	end
-	--: is_function(rectangle, { Number, Number, Number, Number, Number, Number }, { Number, Number, Number, Number })
+	--: is_function(rectangle, { Number, Number, Number, Number, Number, Number }, { Number, Number, Number, Number, Number })
+
+	-- The most fragments of these triangles. area, around: the sums of their areas and perimeters in the mesh
+	local function pixels_of(count, wide, high, times, area, around)
+		--: is(count, Number); is(wide, Number); is(high, Number); is(times, Number); is(area, Number); is(around, Number)
+		local most = most_pixels(count, wide, high)
+		-- Also not if one of them isn't a number.
+		if not (times * times * area < huge and times * around < huge) then return most end
+		return min(most, solid.pixels_of(count, area * times * times, around * times))
+	end
+	--: is_function(pixels_of, { Number, Number, Number, Number, Number, Number }, { Number })
 
 	local function box_of(boxes, index)
 		--: is(boxes, List(Number)); is(index, Number)
 		local at = 6 * index
 		return rectangle(boxes[at + 1] or 0, boxes[at + 2] or 0, boxes[at + 3] or 0, boxes[at + 4] or 0, boxes[at + 5] or 0, boxes[at + 6] or 0)
 	end
-	--: is_function(box_of, { List(Number), Number }, { Number, Number, Number, Number })
+	--: is_function(box_of, { List(Number), Number }, { Number, Number, Number, Number, Number })
 
 	-- Puts what is next of the draws on the stack. Returns false if there is nothing more.
 	local function go_on(cost, limit)
 		--: is(cost, Cost); is(limit, Number)
 		local draw = draw_of(next)
 		if not draw then return false end
-		local boxes, triangles = draw.boxes, draw.count / 3
+		local boxes, sizes, triangles = draw.boxes, draw.sizes or {}, draw.count / 3
 		if not is_entered then
 			is_entered, triangle = true, 0
 			local matrix = draw.matrix
@@ -103,14 +122,17 @@ function M.new(draw_of, to_screen, w, h)
 				end
 			end
 			local least, most = draw.least, draw.most
-			local x, y, wide, high = 0, 0, w, h
-			if least and most then x, y, wide, high = rectangle(least[1] or 0, least[2] or 0, least[3] or 0, most[1] or 0, most[2] or 0, most[3] or 0) end
+			local x, y, wide, high, times = 0, 0, w, h, huge
+			if least and most then x, y, wide, high, times = rectangle(least[1] or 0, least[2] or 0, least[3] or 0, most[1] or 0, most[2] or 0, most[3] or 0) end
 			if wide == 0 or triangles < 1 then
 				next, is_entered = next + 1, false
 				return true
 			end
-			if not boxes or cost(draw.count, wide, high) <= limit * WHOLE then
-				stack[#stack + 1] = { draw = next, first = 0, count = draw.count, x = x, y = y, w = wide, h = high }
+			local area, around = 0, 0
+			for i = 1, #sizes, 2 do area, around = area + (sizes[i] or 0), around + (sizes[i + 1] or 0) end
+			local pixels = #sizes == 0 and most_pixels(draw.count, wide, high) or pixels_of(draw.count, wide, high, times, area, around)
+			if not boxes or cost(draw.count, pixels) <= limit * PART then
+				stack[#stack + 1] = { draw = next, first = 0, count = draw.count, x = x, y = y, w = wide, h = high, pixels = pixels }
 				next, is_entered = next + 1, false
 				return true
 			end
@@ -120,13 +142,19 @@ function M.new(draw_of, to_screen, w, h)
 			return true
 		end
 		local first = triangle
-		local x, y, wide, high = box_of(boxes, first / scenes.BOX)
+		-- Of the triangles of one box, in this rectangle.
+		local function pixels_in(index, count, wide, high, times)
+			--: is(index, Number); is(count, Number); is(wide, Number); is(high, Number); is(times, Number)
+			return pixels_of(3 * count, wide, high, times, sizes[2 * index + 1] or huge, sizes[2 * index + 2] or huge)
+		end
+		--: is_function(pixels_in, { Number, Number, Number, Number, Number }, { Number })
+		local x, y, wide, high, times = box_of(boxes, first / scenes.BOX)
 		local count = min(scenes.BOX, triangles - first)
 		triangle = first + count
 		if wide == 0 then return true end
-		local apart = cost(3 * count, wide, high)
+		local pixels = pixels_in(first / scenes.BOX, count, wide, high, times)
 		while triangle < triangles do
-			local bx, by_y, bw, bh = box_of(boxes, triangle / scenes.BOX)
+			local bx, by_y, bw, bh, by_times = box_of(boxes, triangle / scenes.BOX)
 			local more = min(scenes.BOX, triangles - triangle)
 			if bw == 0 then
 				-- What isn't in the picture ends the run, and isn't drawn.
@@ -134,12 +162,11 @@ function M.new(draw_of, to_screen, w, h)
 				break
 			end
 			local x0, y0, x1, y1 = min(x, bx), min(y, by_y), max(x + wide, bx + bw), max(y + high, by_y + bh)
-			local joined = cost(3 * (count + more), x1 - x0, y1 - y0)
-			apart = apart + cost(3 * more, bw, bh)
-			if joined > limit * JOINED and joined > apart * APART then break end
-			x, y, wide, high, count, triangle = x0, y0, x1 - x0, y1 - y0, count + more, triangle + more
+			local joined = pixels + pixels_in(triangle / scenes.BOX, more, bw, bh, by_times)
+			if cost(3 * (count + more), joined) > limit * PART then break end
+			x, y, wide, high, count, triangle, pixels = x0, y0, x1 - x0, y1 - y0, count + more, triangle + more, joined
 		end
-		stack[#stack + 1] = { draw = next, first = 3 * first, count = 3 * count, x = x, y = y, w = wide, h = high }
+		stack[#stack + 1] = { draw = next, first = 3 * first, count = 3 * count, x = x, y = y, w = wide, h = high, pixels = pixels }
 		return true
 	end
 	--: is_function(go_on, { Cost, Number }, { Boolean })
@@ -157,16 +184,21 @@ function M.new(draw_of, to_screen, w, h)
 					return "done"
 				end
 			else
-				local all = cost(task.count, task.w, task.h)
+				local all = cost(task.count, task.pixels)
 				if all <= left then
-					add(task.draw, task.first, task.count, task.x, task.y, task.w, task.h)
+					add(task.draw, task.first, task.count, task.x, task.y, task.w, task.h, task.pixels)
 					left, is_used = left - all, true
 				else
-					local none, one = cost(0, task.w, task.h), cost(3, task.w, task.h)
-					local fits = one > none and floor((left - none) / (one - none)) or 0
+					-- What is small as a whole waits for the next order. Of what is left, it's only known that each triangle covers at most the rectangle.
+					local none, one = cost(0, 0), cost(3, most_pixels(3, task.w, task.h))
+					local fits = all > limit * PART and one > none and floor((left - none) / (one - none)) or 0
+					local function rest(first, count, x, y, w, h)
+						stack[#stack + 1] = { draw = task.draw, first = first, count = count, x = x, y = y, w = w, h = h, pixels = min(task.pixels, most_pixels(count, w, h)) }
+					end
+					--: is_function(rest, { Number, Number, Number, Number, Number, Number }, {})
 					if fits >= 1 and fits * 3 < task.count then
-						add(task.draw, task.first, 3 * fits, task.x, task.y, task.w, task.h)
-						stack[#stack + 1] = { draw = task.draw, first = task.first + 3 * fits, count = task.count - 3 * fits, x = task.x, y = task.y, w = task.w, h = task.h }
+						add(task.draw, task.first, 3 * fits, task.x, task.y, task.w, task.h, most_pixels(3 * fits, task.w, task.h))
+						rest(task.first + 3 * fits, task.count - 3 * fits, task.x, task.y, task.w, task.h)
 						is_open = false
 						return "full"
 					elseif is_used then
@@ -177,12 +209,12 @@ function M.new(draw_of, to_screen, w, h)
 						return "stuck"
 					elseif task.w >= task.h then
 						local half = floor(task.w / 2)
-						stack[#stack + 1] = { draw = task.draw, first = task.first, count = task.count, x = task.x + half, y = task.y, w = task.w - half, h = task.h }
-						stack[#stack + 1] = { draw = task.draw, first = task.first, count = task.count, x = task.x, y = task.y, w = half, h = task.h }
+						rest(task.first, task.count, task.x + half, task.y, task.w - half, task.h)
+						rest(task.first, task.count, task.x, task.y, half, task.h)
 					else
 						local half = floor(task.h / 2)
-						stack[#stack + 1] = { draw = task.draw, first = task.first, count = task.count, x = task.x, y = task.y + half, w = task.w, h = task.h - half }
-						stack[#stack + 1] = { draw = task.draw, first = task.first, count = task.count, x = task.x, y = task.y, w = task.w, h = half }
+						rest(task.first, task.count, task.x, task.y + half, task.w, task.h - half)
+						rest(task.first, task.count, task.x, task.y, task.w, half)
 					end
 				end
 			end

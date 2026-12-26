@@ -311,7 +311,11 @@ Differences against PulseAudio 17.0 and PipeWire 1.6.11 with a virtual speaker, 
 
 In one of six runs with 1920×1080 at 90 pictures per second, the picture was 169 ms late for 0.6 s. At the end of a two-hour film, picture and sound were at most 1 ms apart, without counting the drift of a real device.
 
-**Colors** are converted by FFmpeg's `libswscale` in the media process. If the file doesn't say which conversion to use, it's guessed from the size, as in [mpv](https://github.com/mpv-player/mpv/blob/master/video/csputils.c).
+**Colors** are converted by the graphics card if it draws the windows. The media process then writes the picture as the decoder returned it (`lua/draw/planes.lua`), and a small shader (`data/shaders/planes.frag`) converts it to RGB. It also turns the picture if the film needs that, and resamples it to the size of the window. If the card's process ends, the processor converts the pictures that are already decoded.
+
+FFmpeg's `libswscale` converts everything else, in the media process: without a graphics card, covers, thumbnails and copied pictures, and films with transparency, HDR, a wide gamut or RGB.
+
+If the file doesn't say which conversion to use, it's guessed from the size, as in [mpv](https://github.com/mpv-player/mpv/blob/master/video/csputils.c).
 
 **Decoding on the GPU** would have to run in the GPU process (screens.md), as the driver can't be loaded into our musl process, and the process that reads untrusted files shouldn't have access to the GPU. The CPU is fast enough here for 4K at 60 pictures per second, which allows 16.7 ms each. Decoding and copying in ms, median and 95th percentile, for generated films of five seconds:
 

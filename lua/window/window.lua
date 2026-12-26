@@ -76,6 +76,7 @@
 --   w, h, scale, ready(), show(list, changed): as for the window. ready() is false until its first "resize", which sets its size including the margin
 --   margin: { top, right, bottom, left }: the actual margin, in device pixels
 --   position() -> x, y: of its top left corner relative to the window's, in the window's device pixels
+--   blur(parts) -> whether this is a change: blurs what is behind these parts of it as far as they're beyond the window, from the next frame on, if the desktop can. Logical pixels, from its top left corner
 --   open_popup(place): opens a popup that belongs to this one, with rect relative to it
 --   move(place) -> whether it's supported: changes the position or size, which is reported by a "resize". grab can't be changed
 --   close(): closes it and the popups that belong to it, without events for them
