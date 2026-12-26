@@ -2,7 +2,7 @@
 -- the definitions, called by their kind: "function", "method", "heading". Parts in other languages aren't looked at.
 --
 --   outlines.languages(all, kind) -> those of these languages that have such a query, for a writing.tree_colors of its own. kind: files.on_disk's
---   outlines.read(colorer, name, text, told): told(marks) later, once, in the order of the text; never if the text can't be read. Returns what stops it, or nil if nothing is known about the language
+--   outlines.read(colorer, name, text, bytes, told): bytes: its size. told(marks) later, once, in the order of the text; never if the text can't be read. Returns what stops it, or nil if nothing is known about the language
 --   outlines.label(name) -> what people call this kind
 local colorers = require("writing.colorer")
 local languages = require("writing.languages")
@@ -29,9 +29,9 @@ function M.languages(all, kind)
 end
 --: is_function(M.languages, { List(languages.Language), Function({ String }, { Optional(String) }) }, { List(languages.Language) })
 
-function M.read(colorer, name, text, told)
-	--: is(colorer, colorers.Colorer); is(name, String); is(text, String); is(told, Function({ List(colorers.Mark) }, {}))
-	local colored = colorer.open(name, function(most) return #text <= most and text or nil end, nil)
+function M.read(colorer, name, text, bytes, told)
+	--: is(colorer, colorers.Colorer); is(name, String); is(text, String); is(bytes, Number); is(told, Function({ List(colorers.Mark) }, {}))
+	local colored = colorer.open(name, function(most) return bytes <= most and text or nil end, nil)
 	if not colored then return nil end
 	local is_over = false
 	local function stop()
@@ -40,7 +40,7 @@ function M.read(colorer, name, text, told)
 		colored.close()
 	end
 	--: is_function(stop, {}, {})
-	colored.ask(0, #text, function(marks)
+	colored.ask(0, bytes, function(marks)
 		--: is(marks, List(colorers.Mark))
 		if is_over then return end
 		stop()
@@ -48,7 +48,7 @@ function M.read(colorer, name, text, told)
 	end)
 	return stop
 end
---: is_function(M.read, { colorers.Colorer, String, String, Function({ List(colorers.Mark) }, {}) }, { Optional(Function({}, {})) })
+--: is_function(M.read, { colorers.Colorer, String, String, Number, Function({ List(colorers.Mark) }, {}) }, { Optional(Function({}, {})) })
 
 function M.label(name)
 	--: is(name, String)
