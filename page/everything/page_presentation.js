@@ -3,6 +3,7 @@
 //
 // What is said about a thing, its menu and its other controls are in a bar at the top of its window, as there is no room beside it, and a finger points at nothing without pressing it.
 import { Changes } from "../things/changes.js";
+import * as code_colors from "../ui/code_colors.js";
 import * as bindings from "../ui/bindings.js";
 import * as looks from "../ui/looks.js";
 import * as selections from "../window/selections.js";
@@ -12,6 +13,7 @@ import { key_of, show } from "../show.js";
 import { sheets } from "../sheets.js";
 /** @import { Item as MarkingItem } from "../ui/marking.js" */
 /** @import { Dialog, Item, Page, Thing } from "../ui/things.js" */
+/** @import { Difference } from "../differences.js" */
 /** @import { Sheet } from "../ui/looks.js" */
 /** @import { Given, Offered } from "../window/selections.js" */
 /** @import { Seen } from "./seen.js" */
@@ -105,6 +107,7 @@ function with_bar(sheet, seen) {
 	const known = sheets_with_bar.get(sheet);
 	if (known) return known;
 	const { fill, line, active, halo } = seen.marking, own_halo = halo && { color: looks.color("bar_halo", halo.color), wide: halo.wide };
+	const { added, removed } = code_colors.changed(seen.colors.ink);
 	const press = { across: 0.625, down: 0.375, round: 0.375, when: [{ hovered: true, fill: looks.color("bar_pointed", 0x20808080) }] };
 	const out = looks.sheet(new Map([...sheet,
 		["bar", { lay: { kind: "across", gap: 0.25 }, across: 0.5, down: 0.25 }],
@@ -114,6 +117,10 @@ function with_bar(sheet, seen) {
 		["bar_name", { weight: 600, down: 0.25 }],
 		["bar_line", { size: 0.875, solid: 0.75, down: 0.25 }],
 		["bar_press", press],
+		["changes", { lay: { kind: "down", gap: 0.75 }, across: 0.75, down: 0.5 }],
+		["change", { lay: { kind: "down" } }],
+		["added", { fill: looks.color("added", added), across: 0.25 }],
+		["removed", { fill: looks.color("removed", removed), across: 0.25 }],
 		["bar_pale", { size: 0.875, solid: 0.75 }],
 		["bar_panel", { lay: { kind: "down", gap: 0.625 }, across: 0.875, down: 0.75, round: 0.5, line: looks.color("bar_line", line), fill: looks.color("bar_menu", fill), halo: own_halo }],
 		["bar_groups", { lay: { kind: "tiles", gap: 1.25, least: 9 } }],
@@ -168,6 +175,39 @@ function panel_of(own, open, close, rule) {
 		children.push({ kind: "button", key: "close", look: rule("bar_press"), text: "Close", press: close });
 	}
 	return { kind: "dialog", key, look: rule("bar_panel"), name: own.label, open, close, children };
+}
+
+/** So many lines of changes are shown at once. */
+const MOST_CHANGED = 1000;
+
+/**
+ * What was changed in a text, beside it. A minus or plus before each line says it without colors, too.
+ * @param {Difference} difference
+ * @param {(line: number) => void} go to a line of the text, counted from 1
+ * @param {(name: string) => import("../ui/looks.js").Rule | undefined} rule
+ * @returns {import("../ui/things.js").Group}
+ */
+function changes_of({ before, after, regions }, go, rule) {
+	/** @type {Thing[]} */
+	const children = [{ kind: "text", key: "count", look: rule("bar_pale"), text: regions.length === 1 ? "1 change" : `${regions.length} changes`, live: "status" }];
+	let left = MOST_CHANGED;
+	for (const { from_before, to_before, from_after, to_after } of regions) {
+		if (left <= 0) {
+			children.push({ kind: "text", key: "more", look: rule("bar_pale"), text: "The other changes aren't shown." });
+			break;
+		}
+		const line = from_after + 1, name = to_after - from_after > 1 ? `Lines ${line} to ${to_after}` : `Line ${line}`;
+		/** @type {Thing[]} */
+		const inside = [{ kind: "button", key: "go", look: rule("bar_press"), text: name, press: () => go(line) }];
+		for (const [key, sign, lines] of /** @type {const} */ ([["removed", "−", before.slice(from_before, to_before)], ["added", "+", after.slice(from_after, to_after)]])) {
+			if (lines.length === 0) continue;
+			const some = lines.slice(0, Math.max(1, left));
+			left -= some.length;
+			inside.push({ kind: "text", key, look: rule(key), letters: "fixed", text: some.map((one) => `${sign} ${one}`).join("\n") + (some.length < lines.length ? "\n…" : "") });
+		}
+		children.push({ kind: "group", key: `${from_before} ${from_after}`, look: rule("change"), label: name, children: inside });
+	}
+	return { kind: "group", key: "changes", look: rule("changes"), label: "Changes", children };
 }
 
 /**
@@ -359,10 +399,20 @@ export function presentation(shared) {
 					is_by_button = false;
 				},
 			}, { kind: "button", key: "close", look: rule("bar_press"), text: "×", label: "Close", press: () => close(false) });
-			let { main } = own;
+			let { main, side } = own;
+			const difference = main.kind === "field" && main.field.has_lines() ? main.field.difference() : undefined;
+			if (difference) side = changes_of(difference, (line) => {
+				const node = root.querySelector("main > textarea, section > textarea");
+				if (!(node instanceof HTMLTextAreaElement)) return;
+				const lines = node.value.split("\n"), from = lines.slice(0, line - 1).reduce((sum, one) => sum + one.length + 1, 0);
+				node.focus();
+				node.setSelectionRange(from, from + (lines[line - 1]?.length ?? 0));
+				// Browsers don't agree on whether selecting scrolls. Without long lines this is the place.
+				node.scrollTop = (line - 0.5) / lines.length * node.scrollHeight - node.clientHeight / 2;
+			}, rule);
 			// What can't be changed is a text, and no field.
 			if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: main.key, look: main.look, letters: main.letters, text: main.field.text(), coloring: main.field.coloring };
-			return { ...own, look: sheet, main, dialogs: [...own.dialogs ?? [], ...panels], top: [{ kind: "group", key: "bar", look: rule("bar"), children: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("bar_path"), children: path }, ...bar] }, ...own.top] };
+			return { ...own, look: sheet, main, side, dialogs: [...own.dialogs ?? [], ...panels], top: [{ kind: "group", key: "bar", look: rule("bar"), children: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("bar_path"), children: path }, ...bar] }, ...own.top] };
 		}
 
 		const put_on = sheets((name) => view.pictures?.(name), root);

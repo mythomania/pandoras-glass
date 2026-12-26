@@ -1,6 +1,8 @@
 // The text of a field in a page. Typing, the caret, taking back and copying are the browser's; this knows only what the text is
 // and what is wanted of the element. In a page it stands for lua/ui/field.lua.
 import { Changes } from "../things/changes.js";
+import { difference } from "../differences.js";
+/** @import { Difference } from "../differences.js" */
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
 /** @param {string} text */
@@ -47,6 +49,10 @@ export class Field {
 	#has_lines;
 	#can_change;
 	#changed;
+	/** @type {string | undefined} */
+	#base;
+	/** The last one. @type {{ base: string, text: string, is: Difference } | undefined} */
+	#difference;
 
 	/**
 	 * @param {Options} options
@@ -189,10 +195,21 @@ export class Field {
 		this.#changes.wrote("");
 	}
 
-	/** Differences and indenting are only there in windows so far. */
-	/** @param {unknown} _base */
-	compare(_base) {}
+	/** Shows what is different from another text, also while it's edited. @param {string | undefined} base */
+	compare(base) {
+		this.#base = base;
+		this.#changes.wrote("");
+	}
+	/** @returns {Difference | undefined} */
+	difference() {
+		const text = this.text(), base = this.#base;
+		if (base === undefined) return this.#difference = undefined;
+		if (this.#difference?.base !== base || this.#difference.text !== text) this.#difference = { base, text, is: difference(base, text) };
+		return this.#difference.is;
+	}
+	/** All of them are beside the text (page_presentation.js), beginning with the first. */
 	go_to_change() {}
+	/** Indenting is only there in windows so far. */
 	/** @param {unknown} _code */
 	write_as(_code) {}
 
