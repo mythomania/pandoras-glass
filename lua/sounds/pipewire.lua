@@ -35,12 +35,14 @@ local DEEPEST = 64
 return function(options)
 	--: is(options, Options)
 	local tools = options.wpctl.tools
-	local function look(steps, fail, next_)
-		--: is(steps, Steps)
+	-- of: the number or the serial of what it's about, as pw-dump takes either; nil: all that there is.
+	local function look(steps, of, fail, next_)
+		--: is(steps, Steps); is(of, Optional(Number))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ State }, {}))
-		following.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
-			local read, why = json.read(output, DEEPEST)
+		following.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors(), of and pw_dump.itself.raw(("%d"):format(of)) or nil }), fail, function(output)
+			-- It says nothing at all if there is no such thing.
+			local read, why = json.read(output:find("%S") and output or "[]", DEEPEST)
 			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
 			local state = { nodes = {}, usual = {}, devices = {}, links = {} } --: is(state, State)
 			for _, one in ipairs(schema.items(read) or {}) do
@@ -66,13 +68,13 @@ return function(options)
 			next_(state)
 		end)
 	end
-	--: is_function(look, { Steps, Function({ results.Trouble }, {}), Function({ State }, {}) }, {})
+	--: is_function(look, { Steps, Optional(Number), Function({ results.Trouble }, {}), Function({ State }, {}) }, {})
 	local function again(steps, serial, fail, next_)
 		--: is(steps, Steps)
 		--: is(serial, Number)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Node }, {}))
-		look(steps, fail, function(state)
+		look(steps, serial, fail, function(state)
 			for _, node in ipairs(state.nodes) do if node.serial == serial then return next_(node) end end
 			fail(results.failed("it isn't there any more"))
 		end)
@@ -113,29 +115,29 @@ return function(options)
 			--: is(told, results.Told(results.Nothing))
 			if not (volume >= 0) then return results.later(tools, told, results.failed("a volume can't be less than 0")) end
 			local steps = results.steps()
-			look(steps, told, function(state)
-				for _, node in ipairs(state.nodes) do
-					if node.serial == serial then
-						local fields, most, channels = schema.fields((schema.items(node.params.Props) or {})[1]) or NONE, 0, {}
-						--: is(channels, List(String))
-						local before = schema.items(fields.channelVolumes) or {}
-						for _, one in ipairs(before) do most = math.max(most, schema.number(one) or 0) end
-						for i, one in ipairs(before) do channels[i] = ("%.6f"):format(volume ^ 3 * (most > 0 and (schema.number(one) or 0) / most or 1)) end
-						local props = "{ channelVolumes = [ " .. table.concat(channels, " ") .. " ] }"
-						local to, param, content = node.number, "Props", props
-						local device, profile = schema.number(node.properties["device.id"]), schema.number(node.properties["card.profile.device"])
-						for _, one in ipairs(schema.items((device and state.devices[device] or NONE).Route) or {}) do
-							local route = schema.fields(one) or NONE
-							local index = schema.number(route.index)
-							if device and profile and index and schema.number(route.device) == profile then
-								to, param, content = device, "Route", ("{ index = %d device = %d props = %s save = true }"):format(index, profile, props)
-							end
+			again(steps, serial, told, function(node)
+				local device, profile = schema.number(node.properties["device.id"]), schema.number(node.properties["card.profile.device"])
+				local function set(state)
+					--: is(state, State)
+					local fields, most, channels = schema.fields((schema.items(node.params.Props) or {})[1]) or NONE, 0, {}
+					--: is(channels, List(String))
+					local before = schema.items(fields.channelVolumes) or {}
+					for _, one in ipairs(before) do most = math.max(most, schema.number(one) or 0) end
+					for i, one in ipairs(before) do channels[i] = ("%.6f"):format(volume ^ 3 * (most > 0 and (schema.number(one) or 0) / most or 1)) end
+					local props = "{ channelVolumes = [ " .. table.concat(channels, " ") .. " ] }"
+					local to, param, content = node.number, "Props", props
+					for _, one in ipairs(schema.items((device and state.devices[device] or NONE).Route) or {}) do
+						local route = schema.fields(one) or NONE
+						local index = schema.number(route.index)
+						if device and profile and index and schema.number(route.device) == profile then
+							to, param, content = device, "Route", ("{ index = %d device = %d props = %s save = true }"):format(index, profile, props)
 						end
-						return running.run(options.cli, steps, pw_cli.itself.call({ pw_cli.itself.raw("set-param"), pw_cli.itself.raw(tostring(to)), pw_cli.itself.raw(param), pw_cli.itself.raw(content) }), told,
-							function() told(results.nothing) end)
 					end
+					running.run(options.cli, steps, pw_cli.itself.call({ pw_cli.itself.raw("set-param"), pw_cli.itself.raw(tostring(to)), pw_cli.itself.raw(param), pw_cli.itself.raw(content) }), told,
+						function() told(results.nothing) end)
 				end
-				told(results.failed("it isn't there any more"))
+				local none = { nodes = {}, usual = {}, devices = {}, links = {} } --: is(none, State)
+				if device then look(steps, device, told, set) else set(none) end
 			end)
 			return steps.running
 		end, change_is_muted = function(whether, told)
@@ -184,7 +186,7 @@ return function(options)
 		return function(told)
 			--: is(told, results.Told(List(sound_devices.SoundDevice)))
 			local steps = results.steps()
-			look(steps, told, function(state)
+			look(steps, nil, told, function(state)
 				local devices = {} --: is(devices, List(sound_devices.SoundDevice))
 				for _, node in ipairs(state.nodes) do
 					if classes[node.class] then
@@ -206,15 +208,22 @@ return function(options)
 	local function list_recording(told)
 		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
 		local steps = results.steps()
-		look(steps, told, function(state)
-			local recording = {} --: is(recording, List(sound_devices.Recording))
+		look(steps, nil, told, function(state)
+			local recording, by_number, from_of = {}, {}, {} --: is(recording, List(sound_devices.Recording))
+			--: is(by_number, Map(Number, Node)); is(from_of, Map(Number, List(Node)))
+			for _, node in ipairs(state.nodes) do by_number[node.number] = node end
+			local seen = {} --: is(seen, Set(String))
+			for _, link in ipairs(state.links) do
+				local from, mark, all = by_number[link.from], link.from .. " " .. link.to, from_of[link.to] or {}
+				if from and not seen[mark] then
+					from_of[link.to], seen[mark], all[#all + 1] = all, true, from
+				end
+			end
 			for _, node in ipairs(state.nodes) do
 				-- Whatever isn't a device itself and gets something from one, as JACK's programs have no class here. A stream for recording can also get what another program plays.
 				if not OUTPUTS[node.class] and not INPUTS[node.class] then
-					for _, from in ipairs(state.nodes) do
-						local is_linked = false
-						for _, link in ipairs(state.links) do is_linked = is_linked or link.from == from.number and link.to == node.number end
-						if is_linked and (OUTPUTS[from.class] or INPUTS[from.class] or node.class == RECORDING) then
+					for _, from in ipairs(from_of[node.number] or {}) do
+						if OUTPUTS[from.class] or INPUTS[from.class] or node.class == RECORDING then
 							local properties = node.properties
 							recording[#recording + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), about = schema.text(properties["media.name"]),
 								from_name = schema.text(from.properties["node.description"]) or schema.text(from.properties["node.name"]), is_of_output = not INPUTS[from.class],
@@ -232,7 +241,7 @@ return function(options)
 	return { list_recording = list_recording, list_outputs = list_devices(OUTPUTS, "default.audio.sink"), list_inputs = list_devices(INPUTS, "default.audio.source"), list_playing = function(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))
 		local steps = results.steps()
-		look(steps, told, function(state)
+		look(steps, nil, told, function(state)
 			local playing = {} --: is(playing, List(sound_devices.Playing))
 			for _, node in ipairs(state.nodes) do
 				if node.class == STREAM then
@@ -242,18 +251,11 @@ return function(options)
 							local to = serials[device]
 							if not to then return results.later(tools, done, results.failed("this isn't an output of the same server")) end
 							local own = results.steps()
-							look(own, done, function(now)
-								local from, is_there = nil, false
-								--: is(from, Optional(Number))
-								for _, one in ipairs(now.nodes) do
-									if one.serial == node.serial then from = one.number end
-									is_there = is_there or one.serial == to
-								end
-								if not from or not is_there then return done(results.failed("it isn't there any more")) end
+							again(own, to, done, function() again(own, node.serial, done, function(from)
 								-- WirePlumber goes by it: "target.object" has the serial of where it is to be heard.
-								running.run(options.metadata, own, metadata_made.itself.call({ metadata_made.itself.raw(tostring(from)), metadata_made.itself.raw("target.object"), metadata_made.itself.raw(tostring(to)),
+								running.run(options.metadata, own, metadata_made.itself.call({ metadata_made.itself.raw(tostring(from.number)), metadata_made.itself.raw("target.object"), metadata_made.itself.raw(tostring(to)),
 									metadata_made.itself.raw("Spa:Id") }), done, function() done(results.nothing) end)
-							end)
+							end) end)
 							return own.running
 						end }
 				end

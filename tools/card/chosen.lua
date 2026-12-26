@@ -1,0 +1,179 @@
+-- What of Vulkan can be called at all, and with what. Whatever isn't here can't be said by lua/gpu: write.lua makes the
+-- functions from this and from what Khronos publishes (data/vulkan), so each constant here is one that no caller can get wrong.
+--
+-- commands, structs: { given, fixed, zero, inner }
+--   given: the names of parameters or members that the caller gives or, for a struct that Vulkan fills, reads. ">0": at least 1
+--   fixed: always this: a number, or the names of constants with "|" between them
+--   zero: always 0, which is a value like others there
+--   inner: a struct in this one that has nothing to give, and is filled with what is fixed in it
+--   What is in none of these is 0 or NULL, and the registry has to say that it may be left out. The length of an array, sType and
+--   what a call gives back are up to write.lua.
+-- values: which of an enum's values, or of a mask's bits, there are
+local M = {}
+
+M.commands = {
+	vkCreateInstance = { given = "pCreateInfo" },
+	vkDestroyInstance = {}, vkDestroyDevice = {}, vkDestroyBuffer = {}, vkDestroyImage = {}, vkDestroyImageView = {}, vkFreeMemory = {},
+	vkDestroyRenderPass = {}, vkDestroyFramebuffer = {}, vkDestroyShaderModule = {}, vkDestroyDescriptorSetLayout = {},
+	vkDestroyPipelineLayout = {}, vkDestroyDescriptorPool = {}, vkDestroyPipeline = {}, vkDestroyCommandPool = {},
+	vkFreeCommandBuffers = {}, vkDestroyFence = {},
+	vkEnumeratePhysicalDevices = { given = "instance" },
+	vkGetPhysicalDeviceProperties = { given = "physicalDevice" },
+	vkGetPhysicalDeviceQueueFamilyProperties = { given = "physicalDevice" },
+	vkGetPhysicalDeviceMemoryProperties = { given = "physicalDevice" },
+	vkGetPhysicalDeviceFormatProperties = { given = "physicalDevice format" },
+	vkGetPhysicalDeviceImageFormatProperties = { given = "physicalDevice format usage", fixed = { type = "VK_IMAGE_TYPE_2D",
+		tiling = "VK_IMAGE_TILING_OPTIMAL" } },
+	vkCreateDevice = { given = "physicalDevice pCreateInfo" },
+	vkGetDeviceQueue = { given = "device queueFamilyIndex", zero = "queueIndex" },
+	vkCreateBuffer = { given = "device pCreateInfo" },
+	vkCreateImage = { given = "device pCreateInfo" },
+	vkGetBufferMemoryRequirements = { given = "device buffer" },
+	vkGetImageMemoryRequirements = { given = "device image" },
+	vkAllocateMemory = { given = "device pAllocateInfo" },
+	-- Each buffer and image has memory of its own, from the start.
+	vkBindBufferMemory = { given = "device buffer memory", zero = "memoryOffset" },
+	vkBindImageMemory = { given = "device image memory", zero = "memoryOffset" },
+	vkMapMemory = { given = "device memory size>0", zero = "offset" },
+	vkCreateImageView = { given = "device pCreateInfo" },
+	vkCreateRenderPass = { given = "device pCreateInfo" },
+	vkCreateFramebuffer = { given = "device pCreateInfo" },
+	vkCreateShaderModule = { given = "device pCreateInfo" },
+	vkCreateDescriptorSetLayout = { given = "device pCreateInfo" },
+	vkCreatePipelineLayout = { given = "device pCreateInfo" },
+	vkCreateDescriptorPool = { given = "device pCreateInfo" },
+	vkAllocateDescriptorSets = { given = "device pAllocateInfo" },
+	vkUpdateDescriptorSets = { given = "device pDescriptorWrites" },
+	vkCreateGraphicsPipelines = { given = "device pCreateInfos" },
+	vkCreateCommandPool = { given = "device pCreateInfo" },
+	vkAllocateCommandBuffers = { given = "device pAllocateInfo" },
+	vkBeginCommandBuffer = { given = "commandBuffer pBeginInfo" },
+	vkEndCommandBuffer = { given = "commandBuffer" },
+	vkCreateFence = { given = "device pCreateInfo" },
+	vkWaitForFences = { given = "device pFences timeout", fixed = { waitAll = 1 } },
+	vkQueueSubmit = { given = "queue pSubmits fence" },
+	vkCmdPipelineBarrier = { given = "commandBuffer srcStageMask dstStageMask pBufferMemoryBarriers pImageMemoryBarriers" },
+	vkCmdBeginRenderPass = { given = "commandBuffer pRenderPassBegin", fixed = { contents = "VK_SUBPASS_CONTENTS_INLINE" } },
+	vkCmdEndRenderPass = { given = "commandBuffer" },
+	vkCmdBindPipeline = { given = "commandBuffer pipeline", fixed = { pipelineBindPoint = "VK_PIPELINE_BIND_POINT_GRAPHICS" } },
+	vkCmdBindDescriptorSets = { given = "commandBuffer layout firstSet pDescriptorSets",
+		fixed = { pipelineBindPoint = "VK_PIPELINE_BIND_POINT_GRAPHICS" } },
+	vkCmdPushConstants = { given = "commandBuffer layout pValues", zero = "offset",
+		fixed = { stageFlags = "VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT" } },
+	vkCmdSetViewport = { given = "commandBuffer pViewports", zero = "firstViewport" },
+	vkCmdSetScissor = { given = "commandBuffer pScissors", zero = "firstScissor" },
+	vkCmdDraw = { given = "commandBuffer instanceCount>0 firstInstance", fixed = { vertexCount = 4 }, zero = "firstVertex" },
+	vkCmdCopyBufferToImage = { given = "commandBuffer srcBuffer dstImage pRegions",
+		fixed = { dstImageLayout = "VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL" } },
+	vkCmdCopyImageToBuffer = { given = "commandBuffer srcImage dstBuffer pRegions",
+		fixed = { srcImageLayout = "VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL" } },
+	vkCmdCopyImage = { given = "commandBuffer srcImage dstImage pRegions", fixed = {
+		srcImageLayout = "VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL", dstImageLayout = "VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL" } },
+}
+
+M.structs = {
+	VkApplicationInfo = { fixed = { apiVersion = 0x401000 }, zero = "applicationVersion engineVersion" }, -- 1.1
+	VkInstanceCreateInfo = { given = "pApplicationInfo" },
+	VkPhysicalDeviceProperties = { given = "apiVersion driverVersion vendorID deviceID deviceType deviceName limits" },
+	VkPhysicalDeviceLimits = { given = "maxImageDimension2D maxStorageBufferRange maxMemoryAllocationCount maxFramebufferWidth maxFramebufferHeight" },
+	VkQueueFamilyProperties = { given = "queueFlags queueCount" },
+	VkPhysicalDeviceMemoryProperties = { given = "memoryTypes memoryHeaps" },
+	VkMemoryHeap = { given = "size" },
+	VkMemoryType = { given = "propertyFlags heapIndex" },
+	VkFormatProperties = { given = "optimalTilingFeatures" },
+	VkImageFormatProperties = { given = "maxExtent" },
+	VkMemoryRequirements = { given = "size alignment memoryTypeBits" },
+	VkDeviceQueueCreateInfo = { given = "queueFamilyIndex pQueuePriorities" },
+	VkPhysicalDeviceFeatures = { fixed = { robustBufferAccess = 1 } },
+	VkDeviceCreateInfo = { given = "pQueueCreateInfos pEnabledFeatures" },
+	VkBufferCreateInfo = { given = "size>0 usage", fixed = { sharingMode = "VK_SHARING_MODE_EXCLUSIVE" } },
+	VkExtent3D = { given = "width>0 height>0", fixed = { depth = 1 } },
+	VkExtent2D = { given = "width>0 height>0" },
+	VkOffset2D = { given = "x y" },
+	VkOffset3D = { given = "x y", zero = "z" },
+	VkRect2D = { given = "offset extent" },
+	VkImageCreateInfo = { given = "format extent usage", fixed = { imageType = "VK_IMAGE_TYPE_2D", mipLevels = 1, arrayLayers = 1,
+		samples = "VK_SAMPLE_COUNT_1_BIT", tiling = "VK_IMAGE_TILING_OPTIMAL", sharingMode = "VK_SHARING_MODE_EXCLUSIVE",
+		initialLayout = "VK_IMAGE_LAYOUT_UNDEFINED" } },
+	VkMemoryAllocateInfo = { given = "allocationSize>0 memoryTypeIndex" },
+	VkComponentMapping = { zero = "r g b a" },
+	VkImageSubresourceRange = { fixed = { aspectMask = "VK_IMAGE_ASPECT_COLOR_BIT", levelCount = 1, layerCount = 1 },
+		zero = "baseMipLevel baseArrayLayer" },
+	VkImageSubresourceLayers = { fixed = { aspectMask = "VK_IMAGE_ASPECT_COLOR_BIT", layerCount = 1 }, zero = "mipLevel baseArrayLayer" },
+	VkImageViewCreateInfo = { given = "image format", fixed = { viewType = "VK_IMAGE_VIEW_TYPE_2D" }, inner = "components subresourceRange" },
+	VkAttachmentDescription = { given = "format loadOp", fixed = { samples = "VK_SAMPLE_COUNT_1_BIT", storeOp = "VK_ATTACHMENT_STORE_OP_STORE",
+		stencilLoadOp = "VK_ATTACHMENT_LOAD_OP_DONT_CARE", stencilStoreOp = "VK_ATTACHMENT_STORE_OP_DONT_CARE",
+		initialLayout = "VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL", finalLayout = "VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL" } },
+	VkAttachmentReference = { fixed = { layout = "VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL" }, zero = "attachment" },
+	VkSubpassDescription = { given = "pColorAttachments", fixed = { pipelineBindPoint = "VK_PIPELINE_BIND_POINT_GRAPHICS" } },
+	VkRenderPassCreateInfo = { given = "pAttachments pSubpasses" },
+	VkFramebufferCreateInfo = { given = "renderPass pAttachments width>0 height>0", fixed = { layers = 1 } },
+	VkShaderModuleCreateInfo = { given = "pCode" },
+	VkDescriptorSetLayoutBinding = { given = "binding descriptorType stageFlags", fixed = { descriptorCount = 1 } },
+	VkDescriptorSetLayoutCreateInfo = { given = "pBindings" },
+	VkPushConstantRange = { given = "size>0", fixed = { stageFlags = "VK_SHADER_STAGE_VERTEX_BIT|VK_SHADER_STAGE_FRAGMENT_BIT" }, zero = "offset" },
+	VkPipelineLayoutCreateInfo = { given = "pSetLayouts pPushConstantRanges" },
+	VkDescriptorPoolSize = { given = "type descriptorCount>0" },
+	VkDescriptorPoolCreateInfo = { given = "pPoolSizes", fixed = { maxSets = 1 } },
+	VkDescriptorSetAllocateInfo = { given = "descriptorPool pSetLayouts" },
+	VkDescriptorBufferInfo = { given = "buffer range>0", zero = "offset" },
+	VkDescriptorImageInfo = { given = "imageView", fixed = { imageLayout = "VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL" } },
+	VkWriteDescriptorSet = { given = "dstSet dstBinding descriptorType pBufferInfo pImageInfo", fixed = { descriptorCount = 1 },
+		zero = "dstArrayElement" },
+	VkPipelineShaderStageCreateInfo = { given = "stage module", fixed = { pName = "main" } },
+	VkPipelineVertexInputStateCreateInfo = {},
+	VkPipelineInputAssemblyStateCreateInfo = { fixed = { topology = "VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP" }, zero = "primitiveRestartEnable" },
+	VkPipelineViewportStateCreateInfo = { fixed = { viewportCount = 1, scissorCount = 1 } },
+	VkPipelineRasterizationStateCreateInfo = { fixed = { lineWidth = 1 }, zero = [[depthClampEnable rasterizerDiscardEnable polygonMode
+		frontFace depthBiasEnable depthBiasConstantFactor depthBiasClamp depthBiasSlopeFactor]] },
+	VkPipelineMultisampleStateCreateInfo = { fixed = { rasterizationSamples = "VK_SAMPLE_COUNT_1_BIT" },
+		zero = "sampleShadingEnable minSampleShading alphaToCoverageEnable alphaToOneEnable" },
+	VkPipelineColorBlendAttachmentState = { given = "blendEnable", fixed = { srcColorBlendFactor = "VK_BLEND_FACTOR_ONE",
+		dstColorBlendFactor = "VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA", srcAlphaBlendFactor = "VK_BLEND_FACTOR_ONE",
+		dstAlphaBlendFactor = "VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA", colorWriteMask = 15 }, zero = "colorBlendOp alphaBlendOp" },
+	VkPipelineColorBlendStateCreateInfo = { given = "pAttachments", zero = "logicOpEnable logicOp blendConstants" },
+	VkPipelineDynamicStateCreateInfo = { given = "pDynamicStates" },
+	VkGraphicsPipelineCreateInfo = { given = [[pStages pVertexInputState pInputAssemblyState pViewportState pRasterizationState
+		pMultisampleState pColorBlendState pDynamicState layout renderPass]], zero = "subpass basePipelineIndex" },
+	VkCommandPoolCreateInfo = { given = "queueFamilyIndex", fixed = { flags = "VK_COMMAND_POOL_CREATE_TRANSIENT_BIT" } },
+	VkCommandBufferAllocateInfo = { given = "commandPool", fixed = { level = "VK_COMMAND_BUFFER_LEVEL_PRIMARY", commandBufferCount = 1 } },
+	VkCommandBufferBeginInfo = { fixed = { flags = "VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT" } },
+	VkFenceCreateInfo = {},
+	VkSubmitInfo = { given = "pCommandBuffers" },
+	VkBufferMemoryBarrier = { given = "srcAccessMask dstAccessMask buffer", fixed = { srcQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED",
+		dstQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED", size = "VK_WHOLE_SIZE" }, zero = "offset" },
+	VkImageMemoryBarrier = { given = "srcAccessMask dstAccessMask oldLayout newLayout image", inner = "subresourceRange", fixed = {
+		srcQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED", dstQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED" } },
+	VkRenderPassBeginInfo = { given = "renderPass framebuffer renderArea" },
+	VkViewport = { given = "width>0 height>0", fixed = { maxDepth = 1 }, zero = "x y minDepth" },
+	VkBufferImageCopy = { given = "bufferOffset imageOffset imageExtent", inner = "imageSubresource", zero = "bufferRowLength bufferImageHeight" },
+	VkImageCopy = { given = "srcOffset dstOffset extent", inner = "srcSubresource dstSubresource" },
+}
+
+M.values = {
+	VkFormat = "VK_FORMAT_R8_UNORM VK_FORMAT_B8G8R8A8_UNORM",
+	VkBufferUsageFlagBits = "VK_BUFFER_USAGE_TRANSFER_SRC_BIT VK_BUFFER_USAGE_TRANSFER_DST_BIT VK_BUFFER_USAGE_STORAGE_BUFFER_BIT",
+	VkImageUsageFlagBits = [[VK_IMAGE_USAGE_TRANSFER_SRC_BIT VK_IMAGE_USAGE_TRANSFER_DST_BIT VK_IMAGE_USAGE_SAMPLED_BIT
+		VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT]],
+	VkAttachmentLoadOp = "VK_ATTACHMENT_LOAD_OP_LOAD VK_ATTACHMENT_LOAD_OP_DONT_CARE",
+	VkDescriptorType = "VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE VK_DESCRIPTOR_TYPE_STORAGE_BUFFER",
+	VkShaderStageFlagBits = "VK_SHADER_STAGE_VERTEX_BIT VK_SHADER_STAGE_FRAGMENT_BIT",
+	VkDynamicState = "VK_DYNAMIC_STATE_VIEWPORT VK_DYNAMIC_STATE_SCISSOR",
+	VkPipelineStageFlagBits = [[VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT VK_PIPELINE_STAGE_VERTEX_SHADER_BIT VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT
+		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT VK_PIPELINE_STAGE_TRANSFER_BIT VK_PIPELINE_STAGE_HOST_BIT]],
+	VkAccessFlagBits = [[VK_ACCESS_SHADER_READ_BIT VK_ACCESS_COLOR_ATTACHMENT_READ_BIT VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+		VK_ACCESS_TRANSFER_READ_BIT VK_ACCESS_TRANSFER_WRITE_BIT VK_ACCESS_HOST_READ_BIT]],
+	VkImageLayout = [[VK_IMAGE_LAYOUT_UNDEFINED VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL]],
+	-- What is only read.
+	VkPhysicalDeviceType = "VK_PHYSICAL_DEVICE_TYPE_CPU",
+	VkQueueFlagBits = "VK_QUEUE_GRAPHICS_BIT",
+	VkMemoryPropertyFlagBits = [[VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+		VK_MEMORY_PROPERTY_HOST_COHERENT_BIT VK_MEMORY_PROPERTY_HOST_CACHED_BIT]],
+	VkFormatFeatureFlagBits = [[VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT
+		VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT VK_FORMAT_FEATURE_TRANSFER_SRC_BIT VK_FORMAT_FEATURE_TRANSFER_DST_BIT]],
+	VkResult = [[VK_SUCCESS VK_NOT_READY VK_TIMEOUT VK_INCOMPLETE VK_ERROR_OUT_OF_HOST_MEMORY VK_ERROR_OUT_OF_DEVICE_MEMORY
+		VK_ERROR_DEVICE_LOST VK_ERROR_FORMAT_NOT_SUPPORTED]],
+}
+
+return M

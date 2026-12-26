@@ -1,6 +1,6 @@
 # Screens and input
 
-A design. Of it, only the second LuaJIT and the search for drivers are built (section 7). It uses the words of `types.md`
+A design. Of drawing on the card, only the second LuaJIT and the search for drivers are built. It uses the words of `types.md`
 and `c.md`.
 
 How each statement is known: **[T]** tried on this machine, **[R]** read in the source named, **[C]** concluded,
@@ -21,10 +21,50 @@ Chromium, NVK and NVIDIA's developer, I read excerpts that a search gave, not th
   LuaJIT runs it. In a trial both gave the same picture, to within 1 of 255 per channel. [T]
 - **What's under a point:** geometry, not ids from the GPU. An effect that moves things has to say where each point comes
   from, and that same function answers for the pointer.
-- **First usable step:** today's window, drawn by the GPU process, with today's drawing on the CPU as the fallback. It is
-  paused, see section 7.
+- **Drawing on the card** is section 7. Where the sections before it say something else about the first step, section 7 counts.
 
 ## 1. The design
+
+### How a picture is enlarged and shrunk
+
+From the user: "interpolation should be relatively cheap right? what about changing default/current interpolation mode". Built, in `draw/scaling.lua` (the ways) and `draw/scaled.lua` (who does it). Without a word about it, a picture is enlarged between four pixels and shrunk by the mean of the area.
+
+**Whoever makes the list says it, for each picture,** and leaves it out for what is done today. Which one is the default, and for what, is up to the program.
+
+```lua
+-- draw/scaling.lua: nearest, linear, bicubic, lanczos
+--: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
+--   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. reach: beyond this it's 0
+--: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
+--   moving: what stands in while its size or angle changes, or nil for the same. finer: how many steps larger than needed to shrink from
+{ kind = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
+{ kind = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
+```
+
+A picture that is tiled or cut in nine doesn't take one. One that isn't there in steps gets them when it's drawn: halves of halves, which stay.
+
+A new one is a new record with two functions, and nothing else changes. Both painters turn `weight` into a table of numbers, and the card only sees that. So one shader does all of them, and nobody's code runs on the card. CSS's `pixelated`, nearest with edges that stay even at any size, can be added like this too.
+Shrinking stretches the kernel by as much as the picture gets smaller. If the weights can be negative, the result is cut to what a color can be.
+
+| | Reach | Pixels read for one, enlarged | While it's zoomed or turned | Shrinks from |
+|---|---|---|---|---|
+| nearest | 0.5 | 1 | **itself**, or it would blur on every movement | the next larger step |
+| bilinear, and the mean of the area for shrinking (as today) | 1 | 4 | itself | the next larger step |
+| bicubic | 2 | 16 | bilinear | one step larger than that |
+| Lanczos | 3 | 36 | bilinear | one step larger than that |
+
+- **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic and Lanczos are chosen for fine detail, and the mean has weakened that:
+  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `finer` is 1 for them. Up to 24 pixels go into one in each direction then, and the card reads all 576 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it. Nearest is meant for enlarging. Shrunk, it picks a
+  pixel of the step, not of the original, as that would need all of a huge picture.
+- **While it's zoomed or turned,** the scaling itself says what stands in, and the map of a `movable` says that it is. So neither the program nor the painter needs a rule. [CSS](https://drafts.csswg.org/css-images-3/#the-image-rendering) names the same as something that browsers may do.
+- **While it's only moved, nothing stands in on the card.** It calculates what is in sight for each frame, and `movable.is_bending` says whether it's more than moved. On the processor it's as while zooming, for now: the pixels are calculated for each frame, and the cheaper way stands in for a dear one.
+  At rest it keeps squares of 128 pixels, 64 MB of them, so scrolling by whole pixels only needs the new ones.
+- **At rest, the dear ones don't hold up typing.** On the card, 36 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made a square at a time, for about 4 ms
+  between other things, and once all are there, they're drawn again. If the picture changes or is zoomed before that, the rest is given up. Only windows do that; elsewhere it's made at once.
+- **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Each pixel of the screen belongs to one tile, by its middle, so there are no lines between them, at any angle. Whole pictures repeat
+  their last pixel, too.
+- **In which light:** in the values as they're stored, for all of them. That's what `paint.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
+  distance. mpv shrinks in linear light by default, and advises against that for enlarging, where Lanczos leaves halos. [R] Linear light for shrinking would need steps made that way too, so it's a choice for all steps of a picture and not only for the painter.
 
 ### Who does what
 
@@ -276,7 +316,7 @@ So the machine's driver with the machine's glibc is the normal way, and the sepa
 
 - **Which glibc?** On NixOS, `/lib64/ld-linux-x86-64.so.2` is a dummy that starts nothing. So we find the driver first, read which glibc it
   names, and start our binary with that one's loader. Here the binary was built with glibc 2.40 and ran with the
-  driver's 2.44. [T] On other systems, the usual loader is right [C]. On a musl system such as Alpine, our own musl
+  driver's 2.44. [T] The LuaJIT for glibc in `bin/` is linked against 2.19, needs no function newer than 2.17, and drew on both GPUs and on lavapipe. For aarch64 it only ran in an emulator. [T] On other systems, the usual loader is right [C]. On a musl system such as Alpine, our own musl
   binary loads the driver [T, with their driver, not on their system].
 - **No Vulkan loader library is needed.** NixOS doesn't even have one next to its drivers. The process opens the driver
   itself, through the interface that loader uses. [T]
@@ -702,70 +742,215 @@ As everywhere in this project: whoever holds the object can do it, and nobody el
   beside such an effect. So the time an effect took is only told to the holder of an object for that.
 - **What this can't promise in steps 1 and 2:** the desktop around us can see our window and send us any input. X11 lets every program do it.
 
-## 7. The first usable step
+## 7. Drawing on the graphics card
 
-**Today's window, drawn by the GPU.** `examples/window.lua` runs as now, and can use effects.
+A design from 2026-12-26, for the user to look at before it's built. It replaces "The first usable step". What the user asked about, in their words: "what about zoom and pan", "what about rotating the entire
+window", "also what about momentum :0", and "i prefer transparent background". There, everything changes in each frame, and the processor needs up to 1,700 ms for one at 4K (section 1, "What it costs").
 
-1. The GPU process, on a LuaJIT for glibc, started and found as in section 2, sandboxed.
-2. Scenes from `draw/list.lua`: rectangles, strokes, glyphs, pictures, groups with an effect.
-3. The small language, to SPIR-V, and run by LuaJIT.
-4. In `window/`: dmabuf, explicit waiting, times of each frame, drawing late.
-5. If no GPU is found, or its process dies three times in a row: the CPU, through the `wl_shm` that exists.
+### In short
 
-**It's done when** the same scene looks the same both ways, to 1 of 255; killing the GPU process shows within 100 ms at most; and
-the table of section 3 can be measured by a test, in a compositor without a screen, and is no worse.
+- **Two painters take the same display lists.** Whoever makes a list or shows a window can't tell which one draws.
+- **The card's painter draws only rectangles.** Boxes, borders, shadows and gradients are calculated by the card, for each pixel. Letters and other outlines are calculated by the Lua that the processor's painter uses
+  too, and kept on the card as masks. So letters at rest have the very same masks.
+- **What moves has one map that can be changed.** Moving, zooming and turning changes six numbers. No list is made or encoded again.
+- **The driver stays in a process of its own.** If it crashes, the processor draws the next frame, and what somebody types was never there.
 
-### How it's built
+### What is wrong with the interface today
 
-**This is paused.** Nothing needs the GPU process at the moment. What's found out stays here. It continues with a question for
-the user: **may rules of Vulkan that can't be checked stay on trust, if each is listed by its id?** See the end of this section.
+| Today | What it has in it | Instead |
+|---|---|---|
+| `list:replay(surface, …, glyphs)`; `draw/list.lua` loads `raster` and `glyphs` | the processor | a list is data. `draw/on_processor.lua` and `draw/on_card.lua` draw it |
+| `window:buffer()` gives pixels, `present(rects)` shows them; popups and `UI:draw(surface)` the same | the processor | `window:show(list, changed)` |
+| `window:picture()`, and an icon's `draw(surface)` for dragging | pixels in our memory | a small picture of something is its list, in a group that makes it smaller |
+| `list:image`: one of its pixels for one of the screen | the screen | a picture lies in a box. If that's exactly as large as the picture, its pixels stay as they are |
+| a group copies all entries of the list in it | work that grows with all there is | a list that was shown or is in a group can't be changed any more, so a group only refers to it |
+| a group that is only moved isn't fitted to whole pixels, so `ui/shifted.lua` writes the entire list anew | the same | a group can have an origin (`at`) that keeps the fitting |
 
-Found out while building, on 2026-12-25, with a throwaway program that calls Vulkan without any checks:
+**What moves** is a group with a `movable`:
 
-**A LuaJIT for glibc drives the machine's drivers.** It drew on both GPUs and on lavapipe. [T] It's linked against glibc
-2.19, needs no function newer than 2.17, and ran with 2.19 and 2.44. For aarch64 it only ran in an emulator, with 2.19. [T]
+```lua
+local movable = movables.new()                  -- draw/movable.lua
+outer:group(inner, { movable = movable })
+movable:put(map, true)                          -- six numbers, and whether it goes on moving
+```
 
-**The GPU's own blending can't be used.** Both GPUs gave the same picture, but lavapipe differed from them by up to 2 of 255 where
-translucent shapes overlap. [T] Vulkan leaves the rounding to the driver. So "to 1 of 255" needs arithmetic of our own:
+It's data as well: a name in the list and six numbers beside it, so a page could do the same with a CSS transform. Which map there is at which time, also for momentum, is up to the UI (`ui.md`, section 8).
+Pointing at something goes through the inverse of the map (section 4).
 
-- **One compute shader draws everything**, with the whole-number arithmetic of `raster.lua`. Lua sorts the shapes into tiles
-  of 16×16 pixels, and the shader goes through the shapes of its tile, from the bottom to the top. Then the GPU copies the result into
-  the picture that is shown.
-- **Triangles, blending, samplers and image views aren't needed**, so there's less of Vulkan to get right: 52 functions
-  and 40 structs, by my list of what the first step calls.
+**While it moves, nothing in it is fitted to whole pixels**, with either painter. Otherwise lines and letters would jump back and forth. At rest they're drawn as today.
 
-| Full redraw at 1920×1080 [T] | small GPU | large GPU | lavapipe, six threads | `raster.lua` |
-|---|---|---|---|---|
-| 1,000 rounded rectangles of 80×40, as in section 3 | 1.67 ms | 0.11 ms | 6.8 ms | 17 ms |
-| 1,000 rectangles, plain and rounded, up to 300×200 | 4.10 ms | 0.14 ms | 18 ms | 103 ms |
-| 200 of these | 1.38 ms | 0.09 ms | 7.9 ms | 24 ms |
+### Only what is seen, only what changed
 
-The first three columns are medians of 300 frames, the last is one run, and other work was running on the machine. Sorting into
-tiles in Lua took 0.07 to 0.34 ms more. **Compared with `raster.lua`, at most 4 of 8.3 million values
-differed, by 1, on both GPUs, and none on lavapipe**, over four scenes. Text, strokes, pictures and effects weren't tried
-this way.
+- **A long list** gets a tree of boxes over its entries (an R-tree) when it's first drawn. Finding what is seen then grows with what is found, and only with the logarithm of all there is, unless
+  many entries overlap. Both painters use it. Today each entry is looked at, for each rectangle that changed.
+- **While something moves,** more than what is seen is looked up, half as much again on each side, and it's looked up again only when one leaves that or has zoomed by two. In between, a frame costs our process the same, however much
+  is in the list. The card still draws all that is seen.
+- **Each list is written down for the card once,** in its own coordinates, for all windows and scales. If one changes, the others stay there.
+- **If only a part changed,** only its rectangles are drawn, as today. Each picture of a window remembers what it still lacks.
+- **If nothing changes, there's no frame,** no timer and no question to the card. A frame is drawn when the desktop asks for one and there's something new. Where the desktop doesn't ask for hidden windows, they aren't drawn.
 
-**What `lua/bind` has to learn.** None of this is built. Vulkan checks nothing itself: "valid usage" is the caller's duty, and the driver may
-crash or worse otherwise. Its registry has 1,603 such rules about those functions and structs, 471 of them only about types,
-lengths and handles. `c.md` has words for most of the 471. For the others, one more kind of claim, with the rule's own id as its source:
+What `ui/tree.lua` does for each frame isn't covered by this: it walks through all elements on the screen. A `movable` lets it skip that while something moves.
 
-- `requires("...")`: a condition that has to hold before the call, over parameters, fields, and what is noted about objects.
-- `notes(object, "name", "...")`: what the wrapper remembers about an object after a call that worked: a buffer's
-  size, whether a command buffer is being recorded, which layout an image is in.
-- `lets_go(object)`: from now on it keeps nothing that calls gave it. A command buffer keeps what was recorded into it, a fence keeps
-  the command buffers that were submitted with it, and waiting for the fence lets go of them. So memory that the GPU
-  still uses can't be freed.
-- `is_checked_by(memory, "...")`: a checker of ours has to accept the content. That's for shader code, which can't be right by
-  its type.
-- Functions that end an object and take its parent as well, and libraries that are found on the machine, whose digest
-  nobody can know before.
+### Shapes and letters
 
-Most rules can't be broken because the claims allow less than Vulkan does: only storage buffers, one queue, one kind of image.
-**The rules that neither a claim checks nor such a limit rules out have to be listed by id**, as they stay on trust. How many
-of the 1,603 are left isn't known yet; whether any may be is the question at which this is paused.
+| | How the card draws it |
+|---|---|
+| boxes with corners, borders, holes | from a formula in the box's own coordinates, so they're sharp at any size and angle, also while moving |
+| shadows | the Gaussian over a box; along round corners as a sum of a few steps |
+| gradients | with the table of colors that `paint.lua` makes |
+| pictures | on the card once, read as `paint.lua` reads them: between four pixels, or the mean of what a pixel stands for. Large ones come in tiles of several sizes (`media.md`), and which are needed is only decided when they're drawn, so zooming needs no new list |
+| **letters** | the masks of `text/glyphs.lua`, together in large pictures. The card finds which quarter of a pixel a letter falls on, so a text is written down only once |
+| other outlines, strokes | masks from `draw/cover.lua` and `raster.lua`, only along the edge. What is wholly covered is a rectangle |
+| emoji | pictures, as today |
+| a film | each picture is copied to the card, which scales and turns it. Colors are still converted by the media process |
+| a group that is cut or let through | as `raster.lua` does it: what was there is kept, the group is drawn, and what was there comes back. For a cut only at the corners |
+| a group that is blended | on a picture of its own, and then put together |
 
-Next would be Firefox inside, and after that the display as a process of its own. X11, Windows and macOS can come at any time, as
-nothing depends on them.
+**Letters that are being zoomed or turned** are the masks that are there, scaled by the card. They get soft, and sharp again at rest. New masks are also made on the way, when the size has doubled or halved.
+One mask takes 30 to 260 µs in Lua up to 128 pixels high, and up to 740 at 300; that depends little on the size. [T] So 100 different ones take 3 to 26 ms, and a page of Japanese with 800 about 140. That's too long for each
+frame, and short enough at rest. It should be spread over several frames, with the soft ones staying until all are there. That isn't built: the first frame at rest takes that long. Turned text at rest is made anew each time.
+
+**What others do, and why this way:**
+
+| | What it does | Compared with this |
+|---|---|---|
+| [Vello](https://github.com/linebender/vello/blob/main/ARCHITECTURE.md) | the original does nearly everything in compute shaders. Its authors call that one experimental. The one that is to become the main one prepares outlines on the processor and draws them as strips, without compute shaders [R] | **nearly what is proposed here.** `cover.lua` already gives rows with a solid middle |
+| [Pathfinder](https://github.com/servo/pathfinder) | tiles, with or without compute shaders [R] | the same idea. It says of itself that it's incomplete |
+| [Skia's Graphite](https://blog.chromium.org/2025/07/introducing-skia-graphite-chromes.html) | several samples for each pixel, "often limited to 4"; where that is too slow or takes too much memory, masks from the processor [R] | coarser edges, and another picture than the processor's |
+| [Slug](https://github.com/EricLengyel/Slug) | letters from their curves, for each pixel [R] | letters would stay sharp while they're zoomed. But it "ignores font hinting", so at rest the masks are needed anyway. **It can be added later without changing anything else.** The patent (US 10,373,352) isn't in the way: its author writes that it "has been dedicated to the public domain". Google Patents still shows it as active |
+| distance fields | one mask for many sizes | another picture: corners get rounder [M]. Skia uses them only from 18 pixels on, in three sizes ([source](https://skia.googlesource.com/skia/+/refs/heads/main/src/text/gpu/SubRunControl.cpp)) [R]. Below that, masks are still needed |
+| our own trial, one compute shader for all | equal to `raster.lua` to 1 of 255, and fast: 1.67 ms for 1,000 round rectangles at 1080p on the small GPU [T] | our process has to sort everything into tiles again for each frame in which something moves. And with the card's own blending, lavapipe differed from the two GPUs by at most 2 of 255 [T], which nobody sees |
+
+### Who does what
+
+- **Our process** has the lists, fonts and masks, and all that is needed to start over. It decides what is drawn.
+- **The card's process** (`lua/gpu/`, on the second LuaJIT, for glibc) has the driver. There's one for all windows. It gets records, pictures and masks through shared memory, and an order: this picture, these
+  rectangles, these draws. It never hears of keys or texts. On Linux it's locked by `lua/apart/lock.lua`, as those of libraries are, but may use the card.
+- **Which card:** the one that the compositor names, so that no second one wakes up. A driver that only calculates on the processor is for tests; ours takes its place.
+- **At the start** the processor draws, so nobody waits for a driver (17 to 72 ms [T]). The card takes over when it's ready.
+- **Which painter draws a window at rest** is open: a blinking caret may take less power on the processor. That is measured, and the rule lies in one place.
+- **Shaders:** a few, fixed, in GLSL. A tool turns them into SPIR-V, which lies in the repository like the binaries. The small language for effects (section 1) isn't needed for this, and nothing here is in its way.
+- **Transparent:** the pictures have an alpha. Where a window is opaque it says so, and the desktop can save the work behind it.
+- **Screens of different scale:** the records don't know any scale. Only masks are made for a size.
+
+**Turning in the window and turning the window** both take one map. In the window it's a group with a `movable`. For the window itself, that group is all there is, in a window without a frame, transparent, and large enough for the
+corners. The desktop still takes it for an upright rectangle when it arranges or resizes windows, and popups are upright. A press beside it can go to what lies below, but the area for that is made of rectangles, so slanted edges become steps.
+
+### What it needs
+
+**From the driver:** Vulkan 1.1 with `VK_EXT_external_memory_dma_buf`, `VK_EXT_image_drm_format_modifier`, `VK_KHR_external_semaphore_fd` and `VK_EXT_queue_family_foreign`. No compute shaders and no Vulkan 1.3. In Mesa's
+[list](https://gitlab.freedesktop.org/mesa/mesa/-/blob/main/docs/features.txt), the drivers for AMD, Intel (the one for old cards too), NVIDIA (the open one), Mali, Adreno and the Raspberry Pi have all four, and so does lavapipe [R]; single old
+cards may lack one. NVIDIA's own hasn't been tried. If anything is missing, the processor draws.
+
+**From the compositor:** `zwp_linux_dmabuf_v1`, version 4. When a picture is free again is said by `wp_linux_drm_syncobj_v1`, or where that's missing by `wl_buffer.release` and the kernel's fences in the picture. NVIDIA's own driver
+needs the former (section 2). `wp_presentation` says when a frame was seen, for movements and for drawing late (section 3).
+
+**A picture is handed over once it's finished,** and not with a promise that it will be. That may cost the time of drawing, one or two ms, and the compositor never waits for something of ours that doesn't come.
+
+### When something breaks
+
+What is typed lives in our process, with its undo and its saving. No key waits for the card: its answers arrive like other events.
+
+| | What one sees | What happens |
+|---|---|---|
+| the driver crashes, or its process is ended | the last frame stays, and the next one comes from the processor. Typing goes on | it's started again in the background. After the third time within a minute, the processor stays |
+| the card is lost (`VK_ERROR_DEVICE_LOST`), as after a reset | the same | Vulkan asks for a new device then; here it's a new process |
+| a frame isn't finished within a second | a pause of a second, then the same | the process is ended |
+| all of the card hangs | everything stands still, other programs too, until the kernel has reset it | our process goes on and saves. A program can't do more |
+| the card is unplugged, or the driver was updated | as with a crash | drivers are looked for again |
+| **the compositor ends or is restarted** | the windows go, and come back with it | today, our windows are closed then. Instead they stay, with all that is in them, wait for the compositor, and get new surfaces, as when one is pinned. Qt does this too, since [6.6](https://planet.kde.org/david-edmundson-2023-09-11-qtwayland-6-6-brings-robustness-through-compositor-handoffs) [R]. They're only in their old places if the compositor remembers them (`xdg_session_manager_v1`) |
+| a mistake in our shader or records | something wrong in the picture | reading beyond a buffer does no harm with `robustBufferAccess` |
+
+**What stays possible:** any program that uses the card can make the whole desktop stop, through a mistake in the driver. To make that less likely, no loop in a shader is without a fixed end, and large work goes in pieces.
+
+### Calling Vulkan
+
+`tools/card/write.lua` makes the functions from what Khronos publishes for programs to read (`vk.xml`), and not from the header as for other libraries (`c.md`). There, the length of each array, what may be left out, and what ends
+an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `tools/card/chosen.lua` names the few calls, members and values that can be used
+at all.
+
+**Vulkan checks nothing itself.** For the calls used here there are 2,775 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
+
+| Rules | What holds them |
+|---|---|
+| 1,779 | they're about what can't be said here, such as extensions, or about what is always the same |
+| 512 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
+| 294 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
+| 112 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
+| 65 | numbers that `card.lua` compares before the call |
+| 12 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
+| 1 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
+
+`lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 12 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
+single id, and only the layers see it. They run along during development, with synchronization, and once with the checks that run on the card. On the first try they found one such mistake.
+
+What no rule is about: how long drawing takes, and mistakes in the driver.
+
+### What is built
+
+**Windows and popups can be drawn by a driver in software, and nothing has run on a real card yet.** `draws_on` of `linux.system` says who draws: "card", "software" or, as it is without it, the processor. The processor draws until the card's process is ready, and
+takes over again when that ends; then it's started anew, up to five times.
+
+Of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
+
+A page of text of 720x640 that turns and zooms, with a driver that calculates on two threads of the processor [T]:
+
+| | with the processor | with the card's painter |
+|---|---|---|
+| our process, for each frame | 24.9 ms | 0.5 ms |
+| from frame to frame | 26 ms | 16.4 ms |
+| the first frame at rest | 25 ms | 50 to 100 ms |
+
+A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the processor and 0.4 with the card's painter.
+
+| File | |
+|---|---|
+| `lua/draw/list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
+| `lua/draw/painter.lua` | what a painter has to do; `on_processor.lua` and `on_card.lua` do it |
+| `lua/draw/scaled.lua` | which pixels of which tiles make those of the screen, for both; and calculates them for the processor |
+| `lua/linux/card.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
+| `lua/gpu/start.lua` | that process |
+| `lua/wayland/buffers.lua` | who draws a window's picture, and hands it to the compositor |
+| `lua/gpu/interface.lua` | what a record consists of. The shaders get it from there, and `lua/gpu/spirv.lua` compares the compiled ones with it |
+| `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
+| `lua/gpu/card.lua` | calls Vulkan |
+
+Simpler than designed above, for now:
+
+- **The finished picture is read back** and given to the compositor through shared memory, as the processor's is. Handing it over as it lies on the card (`zwp_linux_dmabuf_v1`) can be tried without a real card: weston takes it with a driver in software. [T] sway without a screen draws with the processor here.
+- Only what is in a `movable` is written down once. All else is so anew for each frame, as far as it changed. Of two movables in each other only the outer one stays, and one with a `blend` doesn't.
+- A group with round corners is drawn on a picture of its own.
+- Windows are closed when the compositor ends.
+- Letters on another quarter of a pixel are made by the processor and not found by the card.
+
+### Windows and macOS
+
+Agreed with the agent for `on-windows`, who knows it from documentation and hasn't tried it:
+
+- **Common** are the lists, what of them is seen, the records, masks and shaders, and most of the calls of Vulkan. I make the bindings to Vulkan for both.
+- **Different** are two things. *Starting the process:* on Windows with the user's rights, in a job object. Whether drivers work in an AppContainer isn't known. *Showing a picture:* the interface says "show this picture in that window, and say when it was
+  seen and when it's free", and not who does it. On Linux our process does, on Windows the card's process, through DirectComposition and Direct3D 11.
+- **A transparent window on Windows** is made in another way for each painter, so if the painter changes, the impl makes the window again.
+- **macOS** has only Metal, or a layer that turns Vulkan into it. So the interface to the card names no type of Vulkan's.
+
+### In which order, and what is measured
+
+1. **The interface:** lists as data, `show`, `movable`, the tree of boxes, with the processor behind it. Moving works then, slowly. It's built on `on-windows`, where the window is already an interface, once that is merged.
+2. **The card's process on lavapipe,** into memory. The 63 cases of `tests/looks` get the card as one more column, with the same measure: not further from the nearest browser than browsers are from each other.
+3. **In a window,** in a private compositor without a screen. Then popups, several windows and scales, and ending the card's process and the compositor while something is typed.
+4. **Shortly on the real cards,** the small one first.
+
+| Measured | It decides |
+|---|---|
+| our process' time for a frame while something moves, as the list grows | whether it really stays the same |
+| the card's time for a frame at 4K, on the small GPU | whether groups that are cut need another way |
+| from rest to sharp letters | how much is made for each frame, and whether curves on the card (Slug) are worth it |
+| from the hand to the picture | drawing late |
+| how long both processors are busy, and power if it can be read, for typing and a blinking caret | which painter draws a window at rest |
+| memory of the process and on the card | how many masks are kept |
+| copying a film at 4K | whether it needs a shorter way to the card |
+
+**Not in it:** glass and other effects, decoding films on the card, other programs' windows, X11.
 
 ## 8. What the user decides
 
@@ -776,9 +961,11 @@ nothing depends on them.
 | **3. How should things look if there's no GPU?** | the same picture, less often | the other way is leaving out costly effects, which is smoother and looks different. You asked for "the same", so I took that |
 | **4. May one person's effect cover another program's window?** | yes, as it can't give anything back | the strict answer would forbid glass and restyling for whatever says it's private |
 | **5. Is NVIDIA's own driver required from the start?** | build for it from the start, promise it only once it's tried | somebody needs a machine with such a card |
-| **6. Older GPUs without Vulkan 1.3?** | they get the CPU | the alternative is a second way to draw, over OpenGL, for good |
+| **6. Older GPUs without Vulkan 1.3?** | most of them are used now, as section 7 needs only 1.1 | for the rest the processor draws |
 | **7. libinput, or our own code for input devices?** | libinput | your rule is to need little from C. This is 61,109 lines of knowledge about devices |
 | **8. Which comes after the first step?** | Firefox inside | it's the riskiest that is left, and the web engine depends on it |
+| **9. May rules of Vulkan stay on trust?** | no longer a question: none is left (section 7, "Calling Vulkan") | what remains are mistakes in `card.lua` and in the driver. They reach what the card shows and the kernel's driver, but not our memory |
+| **10. May our own few shaders be written in GLSL?** | yes, for these fixed ones | the type checker doesn't read it. The other way is the small language of section 1, which would have to be built first; then drawing on the card waits for it |
 
 ## 9. What I couldn't find out
 

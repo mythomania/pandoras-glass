@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "fd216f34"
+local VERSION = "a6f57c63"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Attachment_of = weak.create() --: is(Attachment_of, weak.Weak(carried.Entry, mail.Attachment))

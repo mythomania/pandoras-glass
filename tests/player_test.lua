@@ -458,8 +458,10 @@ T.the_example = function()
 	local surface = raster.new(memory, win.w, win.h)
 	local shown, player, logged, step = 0, nil, {}, nil
 	function win:ready() return true end
-	function win:buffer() return surface end
-	function win:present() shown = shown + 1 end
+	function win:show(list)
+		list:replay(surface, 0, 0, 1, support.glyphs())
+		shown = shown + 1
+	end
 	function win:close() self.is_closed = true end
 	function win:begin_move() end
 	function win:poll()

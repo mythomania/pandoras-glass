@@ -26,6 +26,7 @@
 --   comp.now: the clock (ms), moved on by waits that time out
 --   comp.waiting: called when the window waits with nothing to read; it may
 --     return true to have served another connection meanwhile
+local list = require("draw.list")
 local window = require("wayland.window")
 local wire = require("wayland.wire")
 local support = ...
@@ -305,7 +306,7 @@ function Compositor:open(opts)
 	self.logical = { opts.width or 100, opts.height or 80 }
 	return assert(window.open({
 		app_id = "org.example.Test", socket = socket(self), memory = support.memory, now_ms = function() return self.now end,
-		log = function(message) error(message) end,
+		log = function(message) error(message) end, glyphs = support.glyphs(),
 		descriptors = {
 			shared_memory = function(_, size)
 				local pixels = support.memory.UInt32s(size / 4)
@@ -325,8 +326,8 @@ end
 
 -- Draws and presents a frame of win, which must be ready for one.
 function M.draw(win)
-	assert(win:buffer(), "a frame can be drawn")
-	win:present({ { 0, 0, win.w, win.h } })
+	assert(win:ready(), "a frame can be drawn")
+	win:show(list.new(), { { 0, 0, win.w, win.h } })
 end
 
 -- The first event of type among events, or nil.

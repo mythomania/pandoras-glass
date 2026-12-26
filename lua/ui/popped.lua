@@ -5,7 +5,6 @@
 --   popped:show(): draws if there is something to draw; popped:is_drawn(); popped:next_ms() -> in how many ms it has something to do, or nil
 --   popped.gone: something was chosen, or it was closed; popped:close()
 local controls = require("ui.control")
-local images = require("text.glyphs")
 local elements = require("ui.elements")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
@@ -23,7 +22,7 @@ local ROOM = 4000
 
 --: local Popup = popups.Popup
 -- place: where it opens in the window, in device pixels.
---: Options = { win = windows.Window, person = elements.Person, glyphs = images.M, now_ms = Function({}, { Number }), look = looks.Sheet, name = String, items = Function({}, { List(things.Item) }), place = popups.Rect }
+--: Options = { win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), look = looks.Sheet, name = String, items = Function({}, { List(things.Item) }), place = popups.Rect }
 
 local Popped = {}
 Popped.__index = Popped
@@ -63,7 +62,7 @@ local function open(o)
 	local page = { title = o.name, look = look, top = {}, main = { kind = "group", key = "all", label = o.name, menu = o.items, children = {
 		{ kind = "text", key = "room", text = " " } } } }
 	--: is(page, things.Page)
-	local ui = tree.new({ opens = true, person = o.person, glyphs = o.glyphs, kept = kept, clear = true,
+	local ui = tree.new({ opens = true, person = o.person, kept = kept,
 		root = shown.new({ person = o.person, kept = kept, page = function() return page end }), w = ROOM, h = ROOM, scale = win.scale })
 	ui:update()
 	local input = inputs.new(ui, o.now_ms, { set = function() end, get = function(_, fn) fn(nil) end })
@@ -120,9 +119,8 @@ function Popped:show()
 	if self.gone or not popup:ready() then return end
 	ui:update()
 	if not ui.hub.stale then return end
-	local surface = popup:buffer()
-	if not surface then return end
-	popup:present(ui:draw(surface))
+	local list, changed = ui:frame()
+	if list then popup:show(list, changed) end
 	self.input:hover()
 end
 

@@ -24,7 +24,7 @@ local M = {}
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
 --: Item = { is_first = Optional(Boolean), is_last = Optional(Boolean), key = String, label = String, note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 --: Ask = Function({ String, Function({ List(Item) }, {}) }, { Optional(results.Running) })
---: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = looks.Sheet, blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
+--: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
 --: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), stop = Function({}, {}) }
 
 -- After the last letter (ms): searching while somebody still types is work for nothing.
@@ -121,7 +121,6 @@ function M.new(o)
 		has_moved = true
 		if item then choice:only({ item.key }) end
 	end
-	local look = o.look
 	local function small_of(key)
 		--: is(key, String)
 		local item = item_of(key)
@@ -132,6 +131,7 @@ function M.new(o)
 	local function row(key)
 		--: is(key, String)
 		local item, small = item_of(key), small_of(key)
+		local look = o.look()
 		local seen = { look = look.small or NONE, text = "" } --: is(seen, things.Cell)
 		if small and small.picture then seen = { look = look.small or NONE, thing = { kind = "picture", key = "picture", look = look.seen, picture = key, label = "" } } end
 		local note = item and item.note or small and small.text and small.text:gsub("%s+", " ") or ""
@@ -143,6 +143,7 @@ function M.new(o)
 		field:touched()
 	end, again = function() ask(field:text()) end, page = function()
 		noted:read("all")
+		local look = o.look()
 		local main = { kind = "table", key = "all", look = look.table, row_look = look.row, name = o.label, columns = { { name = "How it looks" }, { name = "Name" }, { name = "More" }, { name = "Key" } }, source = source, row = row, list = list } --: is(main, things.Thing)
 		if #order == 0 then main = { kind = "text", key = "nothing", look = look.nothing, text = o.nothing(field:text()), live = "status" } end
 		local top = { { kind = "field", key = "words", look = look.words, label = o.label, field = field } } --: is(top, List(things.Thing))

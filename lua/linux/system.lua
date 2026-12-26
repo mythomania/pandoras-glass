@@ -12,6 +12,8 @@
 --     app_id: the program's id, for the compositor, input methods and the sound server
 --     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
 --       reads them all when it first needs them
+--     draws_on, or without it DRAWS_ON in the environment: "card": a graphics card draws windows as soon as it's ready (linux.card); "software": a driver of Vulkan that calculates on the
+--       processor does, for trying that without a card; nil: draw.raster always does
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
 --     now_ms(): a monotonic clock, milliseconds
@@ -28,7 +30,8 @@
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
---       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (finding.indexes)
+--       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     place_of(path, directory) -> a finding.indexed Place: what `path` is on, for an index in `directory` (linux.places)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -57,6 +60,7 @@
 --     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
+local cards = require("linux.card")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
@@ -101,6 +105,7 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
+local index_places = require("linux.places")
 local keepers = require("things.keepers")
 local indexes = require("finding.indexes")
 local mounts = require("linux.mounts")
@@ -118,7 +123,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
@@ -135,6 +140,7 @@ return function(opts)
 	local unpacker = inflate(memory)
 	local images = png(memory, unpacker)
 	local outlines = outline(memory)
+	local images_of_glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES)
 
 	local function env(name)
 		local v = opts.getenv(name)
@@ -323,6 +329,24 @@ return function(opts)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
+	-- Its process starts with the first window.
+	local wanted = opts.getenv("DRAWS_ON")
+	local which, card = opts.draws_on, nil
+	if not which and wanted == "card" then which = "card" elseif not which and wanted == "software" then which = "software" end
+	--: is(card, Optional(cards.Card))
+	local function card_of_all()
+		if not which then return nil end
+		local own = card or cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
+			getenv = opts.getenv, is_software = which == "software", kept_in = function()
+				local directory = own_directory("cache")
+				local inside = directory and path.join(directory, "shaders")
+				return inside and file.make_private(inside) and inside or nil
+			end })
+		card = own
+		return own
+	end
+	--: is_function(card_of_all, {}, { Optional(cards.Card) })
+
 	local function open_window(o, where)
 		--: is(o, WindowOptions)
 		--: is(where, Optional(places.Where))
@@ -335,6 +359,7 @@ return function(opts)
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
 			app_id = opts.app_id, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			glyphs = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()
@@ -378,13 +403,14 @@ return function(opts)
 		now_ms = process.now_ms,
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
-		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
+		glyphs = images_of_glyphs,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		place_of = index_places({ c = opts.c, memory = memory }),
 		sound = output,
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,

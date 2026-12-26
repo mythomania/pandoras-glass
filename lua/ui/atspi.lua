@@ -38,6 +38,7 @@ local ROLES = {
 	button = { number = 43, name = "button" }, checkbox = { number = 7, name = "check box" },
 	columnheader = { number = 57, name = "table column header" }, combobox = { number = 11, name = "combo box" }, dialog = { number = 16, name = "dialog" },
 	cell = { number = 56, name = "table cell" }, grid = { number = 55, name = "table" },
+	treegrid = { number = 66, name = "tree table" },
 	gridcell = { number = 56, name = "table cell" }, row = { number = 90, name = "table row" },
 	table = { number = 55, name = "table" }, group = { number = 39, name = "panel" }, heading = { number = 83, name = "heading" }, img = { number = 27, name = "image" },
 	listbox = { number = 98, name = "list box" }, menu = { number = 33, name = "menu" },
@@ -130,7 +131,7 @@ end
 
 local function is_table(is)
 	--: is(is, controls.Is)
-	return is.role == "grid" or is.role == "table"
+	return is.role == "grid" or is.role == "treegrid" or is.role == "table"
 end
 
 local function is_cell(is)
@@ -392,6 +393,8 @@ local ACCESSIBLE = {
 			local above, index = o.window.meaning:parent(o.id)
 			local about = above and o.window.meaning:about(above)
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.count or 0)
+			local level = o.about.is.level
+			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.level), tostring(level.index), tostring(level.count) end
 		-- Orca reads every item of a list to count them, unless this says it.
 		elseif o.about.many then attributes.setsize = tostring(o.about.count) end
 		return answered("a{ss}", { pairs_of(attributes) })

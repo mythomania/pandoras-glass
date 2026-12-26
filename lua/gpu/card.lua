@@ -1,0 +1,629 @@
+-- The only file that calls Vulkan. Above it, one says what is drawn from what
+-- into what. What waits for what, how a picture has to lie in memory
+-- meanwhile (its "layout"), and when memory is free again follow from that
+-- here, and nobody can say it wrongly.
+--
+--   gpu(vk, memory, shaders) -> { list, open }, or raises an error if the
+--     shaders and gpu.interface disagree. vk: a Library of c/vulkan.lua;
+--     shaders: { vertex, fragment }, Strings
+--   list() -> the cards; open(number) -> a Card, or nil and why not
+--   card:buffer(bytes) -> a copy of them for the card, which never changes
+--   card:room(size) -> memory that a picture is read into
+--   card:picture(kind, w, h): "mask", 8 bits for each pixel, which can't be
+--     drawn into, or "color", 0xAARRGGBB
+--   card:let_go(picture): it isn't needed any more
+--   card:give_back(one): nor is this buffer or room, and it can't be used
+--     again. Its memory is taken for the next once the card is done with it
+--   card:run(steps) -> a Ticket, or nil and why not. What they need stays
+--     there until they're finished, whether somebody still mentions it or not.
+--     Steps, one after the other:
+--     { kind = "upload", from = a buffer, into = a picture, parts = { { at, x, y, w, h }, ... } }
+--       at: in bytes, a multiple of 4. Rows lie next to each other
+--     { kind = "copy", from, into, x, y, w, h, to_x, to_y }: pictures of one kind
+--     { kind = "draw", into, x, y, w, h, clear, left, top, draws }
+--       only within the rectangle; clear: it's transparent before; left, top:
+--       which pixel of the target its first one is; draws: { { first, count,
+--       masks, picture, behind, replaces, by }, ... }: which items. replaces:
+--       they aren't put over what is there, but take its place
+--       by: { records, items, x0, y0, x1, y1, reals }: items: the word at which they
+--       begin in the records; only within x0 to y1, pixels of the picture;
+--       reals: as gpu.interface has them
+--     { kind = "read", from, x, y, w, h, into = a room }: 0xAARRGGBB or bytes
+--   ticket:wait(ms) -> "done", "waiting" or "lost"
+--   room:bytes() -> what was read, once that is done
+--
+-- A picture that nothing was put into yet has to be cleared or filled as a
+-- whole first, as it could still have what another program left there.
+local bit = require("bit")
+local interface = require("gpu.interface")
+local memories = require("bind.memory")
+local spirv = require("gpu.spirv")
+local vulkan = require("c.vulkan")
+
+local band, bor = bit.band, bit.bor
+local floor, min, max = math.floor, math.min, math.max
+
+--: local Vk = vulkan.Library
+--: local Bytes = memories.Bytes
+--: Shaders = { vertex = String, fragment = String }
+--: Listed = { name = String, kind = Number, vendor = Number, device = Number }
+
+-- How a step uses a picture: its layout, and which stage of the card reads or writes it how.
+--: Use = { layout = Number, stage = Number, access = Number, writes = Boolean }
+--: Picture = { kind = String, w = Number, h = Number, image = vulkan.VkImage, view = vulkan.VkImageView, memory = vulkan.VkDeviceMemory,
+--:     frames = Map(Boolean, vulkan.VkFramebuffer), use = Optional(Use), is_whole = Boolean }
+--: Buffer = { kind = "buffer", size = Number, buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory }
+-- Memory that both see. ticket: of the last order that uses it
+--: Shared = { buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory, mapped = Bytes, size = Number, usage = Number, ticket = Optional(Ticket) }
+--: Room = { kind = "room", size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
+--: Ticket = { state = String, wait = Method({ Number }, { String }) }
+--: Part = { at = Number, x = Number, y = Number, w = Number, h = Number }
+--: By = { records = Buffer, items = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, reals = List(Number) }
+--: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, by = By }
+--: Upload = { kind = "upload", from = Buffer, into = Picture, parts = List(Part) }
+--: Copy = { kind = "copy", from = Picture, into = Picture, x = Number, y = Number, w = Number, h = Number, to_x = Number, to_y = Number }
+--: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
+--: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
+--: Step = OneOf(Upload, Copy, Drawing, Reading)
+-- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
+--: Order = { commands = vulkan.VkCommandBuffer, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room), shared = List(Shared) }
+
+-- Whatever a newer driver's own limit is, it isn't below this.
+local MOST_BYTES = 2 ^ 30
+-- How much memory that was given back waits for the next that need some, and the least that is asked for at once.
+local SPARE, LEAST = 8, 65536
+
+-- Item 0 of these records covers everything and is transparent: what clears.
+local CLEARING = { 0, 0, 1e6, 1e6 }
+local AS_IT_IS = { 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }
+
+return function(vk, memory, shaders)
+	--: is(vk, Vk)
+	--: is(memory, memories.Memory)
+	--: is(shaders, Shaders)
+	for stage, code in pairs({ vertex = shaders.vertex, fragment = shaders.fragment }) do
+		local wrong = spirv.wrong(code, stage)
+		if wrong then error("the " .. stage .. " shader: " .. wrong, 0) end
+	end
+
+	local CONSTANTS = #interface.constants + #interface.reals
+	local FORMATS = { mask = vk.VK_FORMAT_R8_UNORM, color = vk.VK_FORMAT_B8G8R8A8_UNORM }
+	--: is(FORMATS, Map(String, Number))
+	local USES = {}
+	--: is(USES, Map(String, Number))
+	for kind in pairs(FORMATS) do
+		USES[kind] = bor(vk.VK_IMAGE_USAGE_SAMPLED_BIT, vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT, vk.VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+			kind == "color" and vk.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT or 0)
+	end
+	local PIXEL = { mask = 1, color = 4 }
+	--: is(PIXEL, Map(String, Number))
+	local function use(layout, stage, access, writes)
+		--: is(layout, Number); is(stage, Number); is(access, Number); is(writes, Boolean)
+		local one = { layout = layout, stage = stage, access = access, writes = writes }
+		--: is(one, Use)
+		return one
+	end
+	local SAMPLED = use(vk.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, vk.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, vk.VK_ACCESS_SHADER_READ_BIT, false)
+	-- What is there is read for blending, too.
+	local DRAWN = use(vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+		bor(vk.VK_ACCESS_COLOR_ATTACHMENT_READ_BIT, vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT), true)
+	local COPIED = use(vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_ACCESS_TRANSFER_READ_BIT, false)
+	local FILLED = use(vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_ACCESS_TRANSFER_WRITE_BIT, true)
+
+	local instance, trouble = vk.vkCreateInstance({ pApplicationInfo = {} })
+	local devices = instance and vk.vkEnumeratePhysicalDevices(instance) or {}
+
+	local M = {}
+
+	function M.list()
+		if not instance then return nil, "Vulkan can't be started: " .. (trouble or 0) end
+		local list = {}
+		--: is(list, List(Listed))
+		for index, device in ipairs(devices) do
+			local about = vk.vkGetPhysicalDeviceProperties(device)
+			list[index] = { name = about.deviceName, kind = about.deviceType, vendor = about.vendorID, device = about.deviceID }
+		end
+		return list
+	end
+
+	-- What buffers and rooms are made of, until they're given back. Nobody gets what a room has before it's there.
+	local inside = weak_map()
+	--: is(inside, Map(OneOf(Buffer, Room), Shared))
+	local Room_ = {}
+	Room_.__index = Room_
+	function Room_:bytes()
+		local own = inside[self]
+		local ticket = self.ticket
+		if not ticket or not own or ticket.state ~= "done" then error("this isn't read yet", 2) end
+		return own.mapped
+	end
+
+	--: extends(Room_, Room)
+
+	local Ticket_ = {}
+	Ticket_.__index = Ticket_
+	function Ticket_:wait(ms)
+		--: is(ms, Number)
+		if self.state == "waiting" then
+			local code = vk.vkWaitForFences(self.device, { self.fence }, max(0, floor(ms * 1e6)))
+			if code == 0 then
+				self.state = "done"
+			elseif code < 0 then
+				self.state = "lost"
+			end
+		end
+		return self.state
+	end
+	--: extends(Ticket_, Ticket)
+
+	local Card = {}
+	Card.__index = Card
+
+	function M.open(number)
+		--: is(number, Number)
+		local physical = devices[number]
+		if not physical then return nil, "there is no card " .. number end
+		local about, limits = vk.vkGetPhysicalDeviceProperties(physical), vk.vkGetPhysicalDeviceProperties(physical).limits
+		-- 1.1 or later, without its last twelve bits.
+		if about.apiVersion < 0x401000 then return nil, "its driver is older than Vulkan 1.1" end
+		local family = nil
+		--: is(family, Optional(Number))
+		for index, one in ipairs(vk.vkGetPhysicalDeviceQueueFamilyProperties(physical)) do
+			if not family and one.queueCount > 0 and band(one.queueFlags, vk.VK_QUEUE_GRAPHICS_BIT) ~= 0 then family = index - 1 end
+		end
+		if not family then return nil, "it can't draw" end
+		local most = {}
+		--: is(most, Map(String, Number))
+		for kind, format in pairs(FORMATS) do
+			local needed = bor(vk.VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT, vk.VK_FORMAT_FEATURE_TRANSFER_SRC_BIT, vk.VK_FORMAT_FEATURE_TRANSFER_DST_BIT,
+				kind == "color" and bor(vk.VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT, vk.VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT) or 0)
+			local can = vk.vkGetPhysicalDeviceFormatProperties(physical, format).optimalTilingFeatures
+			local largest = band(can, needed) == needed and vk.vkGetPhysicalDeviceImageFormatProperties(physical, format, USES[kind] or 0)
+			if not largest then return nil, "it can't draw with pictures of the kind " .. kind end
+			most[kind] = min(largest.maxExtent.width, largest.maxExtent.height, limits.maxFramebufferWidth, limits.maxFramebufferHeight)
+		end
+		local device, code = vk.vkCreateDevice(physical, { pQueueCreateInfos = { { queueFamilyIndex = family, pQueuePriorities = { 1 } } },
+			pEnabledFeatures = {} })
+		if not device then return nil, "it can't be opened: " .. (code or 0) end
+		local card = setmetatable({ device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
+			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {} }, Card)
+		local why = card:prepare()
+		if why then return nil, why end
+		return card
+	end
+
+	-- Memory ------------------------------------------------------------------------------------------------------------
+
+	-- Memory with all of `needed` and as much of `wished` as there is.
+	function Card:allocate(needs, needed, wished)
+		--: is(needs, vulkan.VkMemoryRequirements)
+		--: is(needed, Number)
+		--: is(wished, List(Number))
+		local usual = bor(vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+			vk.VK_MEMORY_PROPERTY_HOST_CACHED_BIT)
+		wished[#wished + 1] = 0
+		for _, wish in ipairs(wished) do
+			for index, type in ipairs(self.memories.memoryTypes) do
+				local flags, heap = type.propertyFlags, self.memories.memoryHeaps[type.heapIndex + 1]
+				-- Some kinds may only be used after asking for them, such as what is protected from copying.
+				if band(needs.memoryTypeBits, bit.lshift(1, index - 1)) ~= 0 and band(flags, bit.bnot(usual)) == 0
+					and band(flags, bor(needed, wish)) == bor(needed, wish) and heap and needs.size <= heap.size then
+					local own, code = vk.vkAllocateMemory(self.device, { allocationSize = needs.size, memoryTypeIndex = index - 1 })
+					if own then return own end
+					return nil, "no memory for " .. needs.size .. " bytes: " .. (code or 0)
+				end
+			end
+		end
+		return nil, "it has no memory of the kind that is needed"
+	end
+
+	-- A buffer of whole words in memory that we see, too.
+	function Card:shared(size, usage, wished)
+		--: is(size, Number)
+		--: is(usage, Number)
+		--: is(wished, List(Number))
+		if size < 4 or size > min(MOST_BYTES, self.limits.maxStorageBufferRange) - 4 then return nil, "a buffer can't have " .. size .. " bytes" end
+		for index, one in ipairs(self.spare) do
+			local ticket = one.ticket
+			if one.usage == usage and one.size >= size and one.size <= 4 * max(size, LEAST) and (not ticket or ticket:wait(0) == "done") then
+				table.remove(self.spare, index)
+				one.ticket = nil
+				return one
+			end
+		end
+		-- With some to spare, as the next one is rarely as large.
+		size = min(max(LEAST, 4 * math.ceil(size * 1.25 / 4)), min(MOST_BYTES, self.limits.maxStorageBufferRange) - 4)
+		size = size - size % 4
+		local buffer, code = vk.vkCreateBuffer(self.device, { size = size, usage = usage })
+		if not buffer then return nil, "no buffer: " .. (code or 0) end
+		local needs = vk.vkGetBufferMemoryRequirements(self.device, buffer)
+		local own, why = self:allocate(needs, bor(vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT), wished)
+		if not own then return nil, why end
+		code = vk.vkBindBufferMemory(self.device, buffer, own)
+		if code ~= 0 then return nil, "no buffer: " .. code end
+		local mapped, other = vk.vkMapMemory(self.device, own, needs.size)
+		if not mapped then return nil, "no buffer: " .. (other or 0) end
+		return { buffer = buffer, memory = own, mapped = mapped, size = size, usage = usage, ticket = nil }
+	end
+	--: is_function(Card.shared, { Card, Number, Number, List(Number) }, { Optional(Shared), Optional(String) })
+
+	function Card:give_back(one)
+		--: is(one, OneOf(Buffer, Room))
+		local own = inside[one]
+		if not own then return end
+		inside[one] = nil
+		self.spare[#self.spare + 1] = own
+		if #self.spare > SPARE then table.remove(self.spare, 1) end
+	end
+
+	function Card:buffer(bytes)
+		--: is(bytes, Bytes)
+		local one, why = self:shared(bytes:size(), bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT),
+			{ vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT })
+		if not one then return nil, why end
+		-- Written before any order that reads it, and not again before it's given back: nobody else sees `mapped`.
+		one.mapped:copy(0, bytes, 0, bytes:size())
+		local buffer = { kind = "buffer", size = bytes:size(), buffer = one.buffer, memory = one.memory }
+		--: is(buffer, Buffer)
+		inside[buffer] = one
+		return buffer
+	end
+
+	function Card:room(size)
+		--: is(size, Number)
+		local one, why = self:shared(size, vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT, { vk.VK_MEMORY_PROPERTY_HOST_CACHED_BIT })
+		if not one then return nil, why end
+		local room = setmetatable({ kind = "room", size = size, buffer = one.buffer, ticket = nil }, Room_)
+		inside[room] = one
+		return room
+	end
+
+	function Card:picture(kind, w, h)
+		--: is(kind, String)
+		--: is(w, Number)
+		--: is(h, Number)
+		local format, usage, most = FORMATS[kind], USES[kind], self.most[kind]
+		if not format or not usage or not most then error("there is no kind of picture " .. kind, 2) end
+		if w > most or h > most then
+			return nil, "a picture of " .. w .. " x " .. h .. " is too large for it"
+		end
+		local image, code = vk.vkCreateImage(self.device, { format = format, extent = { width = w, height = h }, usage = usage })
+		if not image then return nil, "no picture: " .. (code or 0) end
+		local own, why = self:allocate(vk.vkGetImageMemoryRequirements(self.device, image), 0, { vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT })
+		if not own then return nil, why end
+		code = vk.vkBindImageMemory(self.device, image, own)
+		if code ~= 0 then return nil, "no picture: " .. code end
+		local view, other = vk.vkCreateImageView(self.device, { image = image, format = format })
+		if not view then return nil, "no picture: " .. (other or 0) end
+		local picture = { kind = kind, w = w, h = h, image = image, view = view, memory = own, frames = {}, use = nil, is_whole = false }
+		--: is(picture, Picture)
+		return picture
+	end
+
+	-- What is there from the start ----------------------------------------------------------------------------------------
+
+	-- Returns why it can't be done, or nil.
+	function Card:prepare()
+		local device, stages = self.device, bor(vk.VK_SHADER_STAGE_VERTEX_BIT, vk.VK_SHADER_STAGE_FRAGMENT_BIT)
+		local bindings = {}
+		--: is(bindings, List(vulkan.VkDescriptorSetLayoutBinding))
+		for index = 1, #interface.bindings do
+			bindings[index] = { binding = index - 1, stageFlags = index == 1 and stages or vk.VK_SHADER_STAGE_FRAGMENT_BIT,
+				descriptorType = index == 1 and vk.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER or vk.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE }
+		end
+		local set_layout = vk.vkCreateDescriptorSetLayout(device, { pBindings = bindings })
+		local layout = set_layout and vk.vkCreatePipelineLayout(device, { pSetLayouts = { set_layout }, pPushConstantRanges = { { size = 4 * CONSTANTS } } })
+		if not set_layout or not layout then return "no layout" end
+		self.set_layout, self.layout = set_layout, layout
+		for _, keeps in ipairs({ true, false }) do
+			local pass = vk.vkCreateRenderPass(device, { pAttachments = { { format = FORMATS.color or 0,
+				loadOp = keeps and vk.VK_ATTACHMENT_LOAD_OP_LOAD or vk.VK_ATTACHMENT_LOAD_OP_DONT_CARE } }, pSubpasses = { { pColorAttachments = { {} } } } })
+			if not pass then return "no way to draw" end
+			self.passes[keeps] = pass
+		end
+		local pass = self.passes[true]
+		local vertex = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.vertex) })
+		local fragment = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.fragment) })
+		if not pass or not vertex or not fragment then return "the driver takes no shaders" end
+		for _, replaces in ipairs({ true, false }) do
+			local pipeline, code = vk.vkCreateGraphicsPipelines(device, { { pStages = { { stage = vk.VK_SHADER_STAGE_VERTEX_BIT, module = vertex },
+				{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = fragment } }, pVertexInputState = {}, pInputAssemblyState = {}, pViewportState = {},
+				pRasterizationState = {}, pMultisampleState = {}, pColorBlendState = { pAttachments = { { blendEnable = not replaces } } },
+				pDynamicState = { pDynamicStates = { vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR } }, layout = layout,
+				renderPass = pass } })
+			if not pipeline then return "the driver can't compile the shaders: " .. (code or 0) end
+			self.pipelines[replaces] = pipeline
+		end
+		-- Every binding needs something, also if nothing is taken from it.
+		for _, kind in ipairs({ "mask", "color" }) do
+			local picture, why = self:picture(kind, 1, 1)
+			if not picture then return why end
+			self.nothing[kind] = picture
+		end
+		local words = memory.UInt32s(interface.ITEM)
+		local quad = memory.Floats(4)
+		for index, value in ipairs(CLEARING) do quad:set(index - 1, value) end
+		words:bytes():copy(0, quad:bytes(), 0, 16)
+		local clearing, why = self:buffer(words:bytes())
+		if not clearing then return why end
+		self.clearing = clearing
+		local mask, color = self.nothing.mask, self.nothing.color
+		if not mask or not color then return "no pictures" end
+		local part = { at = 0, x = 0, y = 0, w = 1, h = 1 }
+		--: is(part, Part)
+		local ticket, why_not = self:run({ { kind = "upload", from = clearing, into = mask, parts = { part } }, { kind = "upload", from = clearing, into = color,
+			parts = { part } } })
+		if not ticket then return why_not end
+		return nil
+	end
+	--: is_function(Card.prepare, { Card }, { Optional(String) })
+
+	-- That an order uses this, which nobody else gets meanwhile.
+	local function uses(order, one)
+		--: is(order, Order)
+		--: is(one, OneOf(Buffer, Room))
+		local own = inside[one]
+		if not own then error("this was given back", 4) end
+		order.shared[#order.shared + 1] = own
+	end
+
+	-- Steps -----------------------------------------------------------------------------------------------------------------
+
+	-- That a picture may be used like this from here on. What was done with it before is finished by then.
+	local function become(order, picture, wanted)
+		--: is(order, Order)
+		--: is(picture, Picture)
+		--: is(wanted, Use)
+		local before = order.uses[picture] or picture.use
+		if before == wanted and not wanted.writes then return end
+		vk.vkCmdPipelineBarrier(order.commands, before and before.stage or vk.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, wanted.stage, {}, { {
+			srcAccessMask = before and before.writes and before.access or 0, dstAccessMask = wanted.access,
+			-- What is in it stays, unless nothing was.
+			oldLayout = before and before.layout or vk.VK_IMAGE_LAYOUT_UNDEFINED, newLayout = wanted.layout, image = picture.image } })
+		order.uses[picture] = wanted
+	end
+
+	local function within(picture, x, y, w, h)
+		--: is(picture, Picture)
+		--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+		if not (w > 0 and h > 0 and x >= 0 and y >= 0 and x + w <= picture.w and y + h <= picture.h) then
+			error(("a rectangle of %g x %g at %g, %g in a picture of %g x %g"):format(w, h, x, y, picture.w, picture.h), 4)
+		end
+		return x == 0 and y == 0 and w == picture.w and h == picture.h
+	end
+	local function readable(order, picture)
+		--: is(order, Order)
+		--: is(picture, Picture)
+		if not picture.is_whole and not order.whole[picture] then error("nothing is in this picture yet", 4) end
+	end
+	-- Something is put into a part of it.
+	local function filled(order, picture, is_all)
+		--: is(order, Order)
+		--: is(picture, Picture)
+		--: is(is_all, Boolean)
+		if not is_all and not picture.is_whole and not order.whole[picture] then error("a picture has to be filled or cleared as a whole first", 4) end
+		order.whole[picture] = true
+	end
+
+	function Card:frame(picture, keeps)
+		--: is(picture, Picture)
+		--: is(keeps, Boolean)
+		local pass = self.passes[keeps]
+		local known = picture.frames[keeps]
+		if known or not pass then return known end
+		local frame = vk.vkCreateFramebuffer(self.device, { renderPass = pass, pAttachments = { picture.view }, width = picture.w, height = picture.h })
+		picture.frames[keeps] = frame
+		return frame
+	end
+
+	-- What the shaders take their records and pictures from, to draw into `into`. Only here are pictures given to them, so
+	-- that none is that can't be read yet. Before the pass begins, as nothing can wait within it.
+	function Card:bind(order, into, records, masks, picture, behind)
+		--: is(order, Order)
+		--: is(into, Picture)
+		--: is(records, Buffer)
+		--: is(masks, Picture)
+		--: is(picture, Picture)
+		--: is(behind, Picture)
+		local layout = self.set_layout
+		if not layout then return nil end
+		for _, one in ipairs({ masks, picture, behind }) do
+			if one == into then error("a picture can't be drawn from itself", 4) end
+			readable(order, one)
+			become(order, one, SAMPLED)
+		end
+		local pool = vk.vkCreateDescriptorPool(self.device, { pPoolSizes = { { type = vk.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, descriptorCount = 1 },
+			{ type = vk.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, descriptorCount = 3 } } })
+		local set = pool and vk.vkAllocateDescriptorSets(self.device, { descriptorPool = pool, pSetLayouts = { layout } })
+		if not set then return nil end
+		local writes = { { dstSet = set, dstBinding = 0, descriptorType = vk.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+			pBufferInfo = { { buffer = records.buffer, range = 4 * math.ceil(records.size / 4) } } } }
+		--: is(writes, List(vulkan.VkWriteDescriptorSet))
+		for index, one in ipairs({ masks, picture, behind }) do
+			writes[index + 1] = { dstSet = set, dstBinding = index, descriptorType = vk.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, pImageInfo = { { imageView = one.view } } }
+		end
+		vk.vkUpdateDescriptorSets(self.device, writes)
+		return set
+	end
+	--: is_function(Card.bind, { Card, Order, Picture, Buffer, Picture, Picture, Picture }, { Optional(vulkan.VkDescriptorSet) })
+
+	-- Draws within a pass that has begun.
+	local function draw(card, commands, set, step, by, first, count, replaces)
+		--: is(card, Card)
+		--: is(commands, vulkan.VkCommandBuffer)
+		--: is(set, vulkan.VkDescriptorSet)
+		--: is(step, Drawing)
+		--: is(by, By)
+		--: is(first, Number); is(count, Number); is(replaces, Boolean)
+		local layout, pipeline = card.layout, card.pipelines[replaces]
+		if not layout or not pipeline then return end
+		local constants = memory.UInt32s(CONSTANTS)
+		for index, value in ipairs({ step.into.w, step.into.h, step.left, step.top, by.items }) do constants:set(index - 1, value % 2 ^ 32) end
+		local floats = constants:floats()
+		for index, value in ipairs(by.reals) do floats:set(#interface.constants + index - 1, value) end
+		local clip = { offset = { x = by.x0, y = by.y0 }, extent = { width = by.x1 - by.x0, height = by.y1 - by.y0 } }
+		--: is(clip, vulkan.VkRect2D)
+		vk.vkCmdSetScissor(commands, { clip })
+		vk.vkCmdBindPipeline(commands, pipeline)
+		vk.vkCmdBindDescriptorSets(commands, layout, 0, { set })
+		vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * CONSTANTS))
+		vk.vkCmdDraw(commands, count, first)
+	end
+
+	local run = {}
+
+	function run.upload(_, order, step)
+		--: is(order, Order)
+		--: is(step, Upload)
+		local into, regions, all = step.into, {}, false
+		--: is(regions, List(vulkan.VkBufferImageCopy))
+		if #step.parts == 0 then return nil end
+		for index, part in ipairs(step.parts) do
+			all = within(into, part.x, part.y, part.w, part.h) or all
+			if part.at < 0 or part.at % 4 ~= 0 or part.at + part.w * part.h * (PIXEL[into.kind] or 4) > step.from.size then error("this part isn't in the buffer", 3) end
+			for before = 1, index - 1 do
+				local other = step.parts[before]
+				if other and part.x < other.x + other.w and other.x < part.x + part.w and part.y < other.y + other.h and other.y < part.y + part.h then
+					error("two parts of an upload overlap", 3)
+				end
+			end
+			regions[index] = { bufferOffset = part.at, imageOffset = { x = part.x, y = part.y }, imageExtent = { width = part.w, height = part.h } }
+		end
+		filled(order, into, all)
+		uses(order, step.from)
+		become(order, into, FILLED)
+		vk.vkCmdCopyBufferToImage(order.commands, step.from.buffer, into.image, regions)
+		return nil
+	end
+
+	function run.copy(_, order, step)
+		--: is(order, Order)
+		--: is(step, Copy)
+		local from, into = step.from, step.into
+		if from == into then error("a picture can't be copied into itself", 3) end
+		if from.kind ~= into.kind then error("these pictures are of different kinds", 3) end
+		readable(order, from)
+		within(from, step.x, step.y, step.w, step.h)
+		filled(order, into, within(into, step.to_x, step.to_y, step.w, step.h))
+		become(order, from, COPIED)
+		become(order, into, FILLED)
+		vk.vkCmdCopyImage(order.commands, from.image, into.image, { { srcOffset = { x = step.x, y = step.y }, dstOffset = { x = step.to_x, y = step.to_y },
+			extent = { width = step.w, height = step.h } } })
+		return nil
+	end
+
+	function run.read(_, order, step)
+		--: is(order, Order)
+		--: is(step, Reading)
+		local from, into = step.from, step.into
+		readable(order, from)
+		within(from, step.x, step.y, step.w, step.h)
+		if step.w * step.h * (PIXEL[from.kind] or 4) > into.size then error("there is too little room for this", 3) end
+		for _, room in ipairs(order.rooms) do
+			if room == into then error("something was read into this before", 3) end
+		end
+		if into.ticket then error("something was read into this before", 3) end
+		order.rooms[#order.rooms + 1] = into
+		uses(order, into)
+		become(order, from, COPIED)
+		vk.vkCmdCopyImageToBuffer(order.commands, from.image, into.buffer, { { bufferOffset = 0, imageOffset = { x = step.x, y = step.y },
+			imageExtent = { width = step.w, height = step.h } } })
+		vk.vkCmdPipelineBarrier(order.commands, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_PIPELINE_STAGE_HOST_BIT,
+			{ { srcAccessMask = vk.VK_ACCESS_TRANSFER_WRITE_BIT, dstAccessMask = vk.VK_ACCESS_HOST_READ_BIT, buffer = into.buffer } }, {})
+		return nil
+	end
+
+	function run.draw(card, order, step)
+		--: is(card, Card)
+		--: is(order, Order)
+		--: is(step, Drawing)
+		local into, mask, color, clearing = step.into, card.nothing.mask, card.nothing.color, card.clearing
+		if not mask or not color or not clearing then return "this card isn't ready" end
+		if into.kind ~= "color" then error("this kind of picture can't be drawn into", 3) end
+		local is_all = within(into, step.x, step.y, step.w, step.h)
+		local sets = {}
+		--: is(sets, List(vulkan.VkDescriptorSet))
+		for index, one in ipairs(step.draws) do
+			local by = one.by
+			if by.items < 0 or by.items % 1 ~= 0 or one.count < 1 or one.first < 0
+				or by.items + (one.first + one.count) * interface.ITEM > floor(by.records.size / 4) then
+				error("these items aren't in the records", 3)
+			end
+			if by.x0 < step.x or by.y0 < step.y or by.x1 > step.x + step.w or by.y1 > step.y + step.h or by.x0 >= by.x1 or by.y0 >= by.y1 then
+				error("this lies outside of what is drawn", 3)
+			end
+			if #by.reals ~= #interface.reals then error("this is no map", 3) end
+			uses(order, by.records)
+			local set = card:bind(order, into, by.records, one.masks or mask, one.picture or color, one.behind or color)
+			if not set then return "no memory for what is drawn" end
+			sets[index] = set
+		end
+		local empty = step.clear and card:bind(order, into, clearing, mask, color, color)
+		filled(order, into, step.clear and is_all)
+		become(order, into, DRAWN)
+		local pass, frame = card.passes[not step.clear], card:frame(into, not step.clear)
+		if not pass or not frame or step.clear and not empty then return "no memory for what is drawn" end
+		local area = { offset = { x = step.x, y = step.y }, extent = { width = step.w, height = step.h } }
+		--: is(area, vulkan.VkRect2D)
+		vk.vkCmdBeginRenderPass(order.commands, { renderPass = pass, framebuffer = frame, renderArea = area })
+		vk.vkCmdSetViewport(order.commands, { { width = into.w, height = into.h } })
+		if empty then
+			local whole = { kind = "draw", into = into, x = step.x, y = step.y, w = step.w, h = step.h, clear = true, left = 0, top = 0, draws = {} }
+			--: is(whole, Drawing)
+			local by = { records = clearing, items = 0, x0 = step.x, y0 = step.y, x1 = step.x + step.w, y1 = step.y + step.h, reals = AS_IT_IS }
+			--: is(by, By)
+			draw(card, order.commands, empty, whole, by, 0, 1, true)
+		end
+		for index, one in ipairs(step.draws) do
+			local set = sets[index]
+			if set then draw(card, order.commands, set, step, one.by, one.first, one.count, one.replaces) end
+		end
+		vk.vkCmdEndRenderPass(order.commands)
+		return nil
+	end
+
+	function Card:run(steps)
+		--: is(steps, List(Step))
+		local fence, code = vk.vkCreateFence(self.device, {})
+		local pool = fence and vk.vkCreateCommandPool(self.device, { queueFamilyIndex = self.family })
+		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })
+		if not fence or not commands then return nil, "no memory for an order: " .. (code or 0) end
+		if vk.vkBeginCommandBuffer(commands, {}) ~= 0 then return nil, "no memory for an order" end
+		local order = { commands = commands, uses = {}, whole = {}, rooms = {}, shared = {} }
+		--: is(order, Order)
+		for _, step in ipairs(steps) do
+			local why = nil
+			--: is(why, Optional(String))
+			if step.kind == "upload" then
+				why = run.upload(self, order, step)
+			elseif step.kind == "copy" then
+				why = run.copy(self, order, step)
+			elseif step.kind == "read" then
+				why = run.read(self, order, step)
+			else
+				why = run.draw(self, order, step)
+			end
+			if why then return nil, why end
+		end
+		if vk.vkEndCommandBuffer(commands) ~= 0 then return nil, "no memory for an order" end
+		code = vk.vkQueueSubmit(self.queue, { { pCommandBuffers = { commands } } }, fence)
+		if code ~= 0 then return nil, "the card takes no order: " .. code end
+		local ticket = setmetatable({ device = self.device, fence = fence, state = "waiting" }, Ticket_)
+		for picture, one in pairs(order.uses) do picture.use = one end
+		for picture in pairs(order.whole) do picture.is_whole = true end
+		for _, room in ipairs(order.rooms) do room.ticket = ticket end
+		for _, one in ipairs(order.shared) do one.ticket = ticket end
+		return ticket
+	end
+
+	-- Says that something isn't needed any more, before Lua finds that out: it's gone once the card is done with it.
+	function Card:let_go(picture)
+		--: is(picture, Picture)
+		for _, frame in pairs(picture.frames) do vk.vkDestroyFramebuffer(frame) end
+		vk.vkDestroyImageView(picture.view)
+		vk.vkDestroyImage(picture.image)
+		vk.vkFreeMemory(picture.memory)
+	end
+
+	return M
+end

@@ -11,7 +11,6 @@
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
-local images = require("text.glyphs")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
 local popups = require("window.popup")
@@ -29,7 +28,7 @@ local BUTTONS = { "left", "middle", "right" }
 
 --: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)) }
 --: Pointer = Function({ String, Number, Number, windows.Event }, { Boolean })
---: Options = { win = windows.Window, person = elements.Person, glyphs = images.M, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
+--: Options = { win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
 
 local Near = {}
 Near.__index = Near
@@ -57,7 +56,7 @@ function M.open(o)
 		return room.w, room.h or h
 	end } --: is(arrange, elements.Arrange)
 	local inner = elements.part("near", o.root)
-	local ui = tree.new({ opens = false, person = o.person, glyphs = o.glyphs, kept = o.kept, clear = true, w = ROOM, h = ROOM, scale = win.scale,
+	local ui = tree.new({ opens = false, person = o.person, kept = o.kept, w = ROOM, h = ROOM, scale = win.scale,
 		root = function() return { kind = "group", arrange = arrange, children = { inner } } end })
 	ui:update()
 	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale))
@@ -132,10 +131,9 @@ function Near:show()
 		self.w, self.h = self.wants.w, self.wants.h
 		self:put(self.place)
 	end
-	if not ui.hub.stale then return end
-	local surface = popup:buffer()
-	if not surface then return end
-	popup:present(ui:draw(surface))
+	local list, changed = ui:frame()
+	if not list then return end
+	popup:show(list, changed)
 	self.input:hover()
 end
 

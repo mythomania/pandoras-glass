@@ -11,7 +11,7 @@ local passings = require("windows.passing")
 local places = require("window.places")
 local popups = require("window.popup")
 local popups_of = require("windows.popup")
-local raster = require("draw.raster")
+local lists = require("draw.list")
 local region = require("draw.region")
 local selections = require("window.selections")
 local win = require("c.win")
@@ -103,7 +103,7 @@ function M.open(sys, opts, where)
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
 		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, maximized = false, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
-		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_sized = false, is_closed = false }, Window)
+		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_sized = false, is_closed = false, can_blur = false, constrained = false }, Window)
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
 	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen))
 	local function tell(what, popup)
@@ -491,6 +491,10 @@ end
 function Window:deadline() return nil end
 --: is_function(Window.deadline, { Window }, { Optional(Number) })
 
+-- What lies behind it is blurred by nobody here, and can_blur says so.
+function Window:blur() return false end
+--: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
+
 local function show_pointer(self, shape)
 	--: is(self, Window); is(shape, Number)
 	if shape == self.shape then return end
@@ -560,35 +564,19 @@ function Window:drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	local picture = along and along:buffer()
-	if along and icon and picture then
-		icon.draw(picture)
-		along:present({ { 0, 0, picture.w, picture.h } })
-	end
+	if along and icon then along:show(icon.list, {}) end
 	return true
 end
-
-function Window:picture()
-	local pane = self.pane
-	return pane and pane:picture() or nil
-end
---: is_function(Window.picture, { Window }, { Optional(raster.Surface) })
 
 function Window:ready()
 	local pane = self.pane
 	return pane ~= nil and pane:ready()
 end
 
-function Window:buffer()
+function Window:show(list, changed)
+	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	local pane = self.pane
-	return pane and pane:buffer() or nil
-end
---: is_function(Window.buffer, { Window }, { Optional(raster.Surface) })
-
-function Window:present(rects)
-	--: is(rects, List(region.Rect))
-	local pane = self.pane
-	if pane then pane:present(rects) end
+	if pane then pane:show(list, changed) end
 end
 
 function Window:poll(timeout_ms)

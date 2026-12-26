@@ -12,6 +12,7 @@ local named_texts = require("files.named_texts")
 local property = require("finding.property")
 local results = require("results")
 local stores = require("things.store")
+local things_found = require("things.found")
 
 --: Kind = OneOf("text", "number", "yes or no", "time")
 --: Options = { tools = results.Tools, store = stores.Store, kind = String, content_field = String, tag_field = String, tag_kind = String, fields = Map(String, Kind) }
@@ -20,6 +21,8 @@ local stores = require("things.store")
 
 -- How long until it's asked again whether a list is done, as docs/store.md says; how many files are told at once.
 local AGAIN_MS, MOST = 20, 500
+-- The store is asked once for each tag that fits; if there are more, all files are looked at.
+local MOST_TAGS = 50
 local TAG = property.names.tag
 
 return function(options)
@@ -285,15 +288,66 @@ return function(options)
 	end
 	--: is_function(adding, { List(property.Property) }, { Optional(Function({ results.Told(files.Writing) }, { Running })), Optional(String) })
 
-	local function find(conditions, told)
-		local list, steps = store.find({ kind = options.kind }), results.steps()
+	-- The ids that several queries find, each once.
+	local function ids_of(steps, queries, stopped, next_)
+		--: is(steps, results.Steps); is(queries, List(stores.Query)); is(stopped, Function({ results.Trouble }, {})); is(next_, Function({ List(String) }, {}))
+		local lists = {}
+		--: is(lists, List(things_found.Result))
+		for i, query in ipairs(queries) do lists[i] = store.find(query) end
 		local function look()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
-			if not list.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end
-			steps.now(tell(list.ids(), 1, conditions, told))
+			if steps.is_stopped() then return stopped({ is = "stopped" }) end
+			for _, list in ipairs(lists) do if not list.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end end
+			local all, seen, first = {}, {}, lists[1]
+			--: is(all, List(String)); is(seen, Set(String))
+			if first and #lists == 1 then return next_(first.ids()) end
+			for _, list in ipairs(lists) do
+				for _, id in ipairs(list.ids()) do if not seen[id] then all[#all + 1], seen[id] = id, true end end
+			end
+			next_(all)
 		end
 		--: is_function(look, {}, {})
 		tools.wake(look, tools.now_ms())
+	end
+	--: is_function(ids_of, { results.Steps, List(stores.Query), Function({ results.Trouble }, {}), Function({ List(String) }, {}) }, {})
+
+	local function find(conditions, told)
+		local steps, asked, of_tag = results.steps(), {}, nil
+		--: is(asked, List(property.Condition)); is(of_tag, Optional(OneOf(property.TextHas, property.TextIs)))
+		-- The store is asked for no fewer than fit, and what it tells is looked at. It has the tags as things of their own, and takes a number for a time as well, so "not" would leave some out.
+		for _, one in ipairs(conditions) do
+			if one.is == "not" or one.is == "any of" then continue
+			elseif one.is == "text has" or one.is == "text is" then
+				if one.name and one.name ~= TAG then asked[#asked + 1] = one elseif not of_tag or one.name and not of_tag.name then of_tag = one end
+			else if one.name and one.name ~= TAG then asked[#asked + 1] = one end end
+		end
+		local function query_with(more, tag)
+			--: is(more, Optional(property.Condition)); is(tag, Optional(String))
+			local all, links = {}, {}
+			--: is(all, List(property.Condition)); is(links, Map(String, OneOf(String, List(String))))
+			for i, one in ipairs(asked) do all[i] = one end
+			all[#all + 1] = more
+			if tag then links[tag_field] = tag end
+			return { kind = options.kind, conditions = all, links = links }
+		end
+		--: is_function(query_with, { Optional(property.Condition), Optional(String) }, { stores.Query })
+		local function go_on(queries) ids_of(steps, queries, told, function(ids) steps.now(tell(ids, 1, conditions, told)) end) end
+		--: is_function(go_on, { List(stores.Query) }, {})
+		local wanted = of_tag
+		if not wanted then
+			go_on({ query_with(nil, nil) })
+			return steps.running
+		end
+		local title = property.names.title
+		local called = { is = "text has", name = title, text = wanted.text } --: is(called, property.Condition)
+		if wanted.is == "text is" then called = { is = "text is", name = title, text = wanted.text } else end
+		ids_of(steps, { { kind = options.tag_kind, conditions = { called } } }, told, function(tags)
+			if #tags > MOST_TAGS then return go_on({ query_with(nil, nil) }) end
+			local queries = {}
+			--: is(queries, List(stores.Query))
+			if not wanted.name then queries[1] = query_with(wanted, nil) end
+			for _, tag in ipairs(tags) do queries[#queries + 1] = query_with(nil, tag) end
+			go_on(queries)
+		end)
 		return steps.running
 	end
 	--: is_function(find, { List(property.Condition), results.Told(results.Part(files.File)) }, { Running })

@@ -49,6 +49,14 @@ local function list(items)
 end
 --: is_function(list, { List(Json) }, { Json })
 
+local function all_in(folder_at, names)
+	--: is(folder_at, String); is(names, List(String))
+	local out = {} --: is(out, List(way.Brought))
+	for i, name in ipairs(names) do out[i] = { folder_at = folder_at, name = name } end
+	return out
+end
+--: is_function(all_in, { String, List(String) }, { List(way.Brought) })
+
 local function called(verb, things)
 	--: is(verb, String)
 	--: is(things, List(Thing))
@@ -150,7 +158,14 @@ function M.new(o)
 		--: is(text, String)
 		--: is(steps, List(Step))
 		--: is(note, Optional(Note))
-		return { text = text, kept = function()
+		return { text = text, brought = function(is_forth)
+			local out = {} --: is(out, List(way.Brought))
+			for _, one in ipairs(steps) do
+				if is_forth and not one.is_back then out[#out + 1] = { folder_at = one.to_folder_at, name = one.to_name }
+				elseif not is_forth and one.is_back then out[#out + 1] = { folder_at = one.folder_at, name = one.name } end
+			end
+			return out
+		end, kept = function()
 			local items, texts = {}, {} --: is(items, List(Json)); is(texts, Map(String, Json))
 			for i, one in ipairs(steps) do items[i] = object({ folder_at = one.folder_at, name = one.name, to_folder_at = one.to_folder_at, to_name = one.to_name, is_back = one.is_back }) end
 			for name, content in pairs(note and note.texts or {}) do texts[name] = content end
@@ -218,7 +233,7 @@ function M.new(o)
 	local function added(text, folder_at, names, gone)
 		--: is(text, String); is(folder_at, String)
 		--: is(names, List(String)); is(gone, Optional(Change))
-		return { text = text, kept = function()
+		return { text = text, brought = function(is_forth) return is_forth and all_in(folder_at, names) or {} end, kept = function()
 			local items, last = {}, gone and gone.kept --: is(items, List(Json))
 			for i, name in ipairs(names) do items[i] = name end
 			return object({ is = "added", text = text, at = folder_at, names = list(items), gone = last and last() or nil })
@@ -379,14 +394,14 @@ function M.new(o)
 			end)
 		end
 		--: is_function(rename, { String, String, Told }, {})
-		return { text = "rename “" .. old .. "”", kept = function() return object({ is = "renamed", at = folder_at, old = old, new = new }) end,
+		return { text = "rename “" .. old .. "”", brought = function(is_forth) return all_in(folder_at, { is_forth and new or old }) end, kept = function() return object({ is = "renamed", at = folder_at, old = old, new = new }) end,
 			back = function(told) rename(new, old, function(why) told(why) end) end, forth = function(told) rename(old, new, function(why) told(why) end) end }
 	end
 	--: is_function(renamed, { String, String, String }, { Change })
 
 	local function new_folder(at, name)
 		--: is(at, String); is(name, String)
-		return { text = "new folder “" .. name .. "”", kept = function() return object({ is = "new folder", at = at, name = name }) end, back = function(told)
+		return { text = "new folder “" .. name .. "”", brought = function(is_forth) return is_forth and all_in(at, { name }) or {} end, kept = function() return object({ is = "new folder", at = at, name = name }) end, back = function(told)
 			local own = thing.in_folder(reach, at, name)
 			reach.find(own, function(found)
 				if found.is ~= "done" then return told("It isn't there any more.") end

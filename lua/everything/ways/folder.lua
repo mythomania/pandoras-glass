@@ -1,6 +1,6 @@
 -- A folder is the things in it, each as it looks itself, and not a table of what they're called.
 --
---   folder({ look, blank, reads }) -> a Way. look(size) -> the look with things of that size. blank: a picture with nothing on it
+--   folder({ blank }) -> a Way. blank: a picture with nothing on it
 local changes = require("things.changes")
 local controls = require("ui.control")
 local json = require("web.json")
@@ -13,7 +13,7 @@ local tree = require("ui.tree")
 local way = require("everything.way")
 
 --: local Thing = thing.Thing
---: Options = { look = Function({ Number }, { looks.Sheet }), blank = paints.Image }
+--: Options = { blank = paints.Image }
 
 -- Logical pixels.
 local WIDE, HIGH = 760, 540
@@ -81,7 +81,7 @@ return function(o)
 
 		local function rule(name)
 			--: is(name, String)
-			return o.look(scale)[name] or NONE
+			return around.seen("folder", around.thing).folder(scale)[name] or NONE
 		end
 		--: is_function(rule, { String }, { looks.Rule })
 		local function row(key)
@@ -90,7 +90,9 @@ return function(o)
 			--: is(seen, Optional(things.Cell))
 			local small = one and around.small(one)
 			if small and small.picture then
-				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule("middle"), children = { { kind = "picture", key = "picture", look = rule("seen"), picture = key, label = "" } } } }
+				local whose = small.way
+				local own = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or rule("seen")
+				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule("middle"), children = { { kind = "picture", key = "picture", look = own, picture = key, label = "" } } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
 			elseif small and small.text then seen = { look = rule("words"), text = small.text }
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
@@ -98,12 +100,39 @@ return function(o)
 		end
 		--: is_function(row, { String }, { List(things.Cell) })
 
+		-- What the person has just brought here, until it's listed; and what was chosen by then, as they may choose something else meanwhile.
+		local brought, chosen_then, waits = nil, "", 0 --: is(brought, Optional(List(String))); is(waits, Number)
+		local function choice_now()
+			local all = {} --: is(all, List(String))
+			for key in pairs(choice:all()) do all[#all + 1] = key end
+			table.sort(all)
+			return table.concat(all, "/")
+		end
+		--: is_function(choice_now, {}, { String })
+		local function choose_brought()
+			local names = brought
+			if not names then return end
+			if choice_now() ~= chosen_then then brought = nil return end
+			for _, name in ipairs(names) do
+				if by_name[name] then continue end
+				waits = waits - 1
+				if waits < 0 then brought = nil end
+				return
+			end
+			brought = nil
+			table.sort(names, is_before)
+			local first = names[1]
+			choice:choose(names)
+			if first then choice:activate(first) end
+			made:ask()
+		end
 		local function came(all)
 			--: is(all, Map(String, Thing))
 			by_name, order = all, {}
 			for name in pairs(all) do order[#order + 1] = name end
 			table.sort(order, is_before)
 			noted:wrote("all")
+			choose_brought()
 		end
 		local view = { page = function()
 			noted:read("page")
@@ -111,7 +140,7 @@ return function(o)
 			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = { over == "" and "over" or nil }, name = around.thing.name, columns = { { name = "What it is" }, { name = "Name" } },
 				source = source, row = row, row_states = function(key) return { over == key and "over" or nil } end, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Nothing is in here.", live = "status" } end
-			return { title = around.thing.name, look = o.look(scale), top = {}, main = main }
+			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true
 			done()
@@ -131,7 +160,11 @@ return function(o)
 				around.small_again(all)
 				if look_again then look_again() end
 			end, is_paper = true,
-			things = { chosen = chosen, choose = function(one) choice:only({ one.name }) end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
+			things = { chosen = chosen, choose = function(one) choice:only({ one.name }) end, came = function(names)
+				-- It can take a second listing until all is there.
+				brought, chosen_then, waits = names, choice_now(), 2
+				choose_brought()
+			end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
 				local now = nil --: is(now, Optional(String))
 				if paths then
 					now = ""
