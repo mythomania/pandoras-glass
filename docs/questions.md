@@ -5,7 +5,6 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 ## Editing and cropping
 - **A cropped image keeps its location** when saved; the original goes to the trash. Taken: yes.
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
-- **JPEG crop edges snap to the JPEG's blocks,** so that nothing is encoded again; Ctrl gives exact edges and saves a PNG copy. Taken: yes.
 - **Edit begins with the crop tool.** Taken: yes, and the crop shows nothing until something is dragged.
 
 ## Windows
