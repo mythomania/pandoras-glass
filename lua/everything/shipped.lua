@@ -27,6 +27,10 @@ M.people = {
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	sort = { label = "Sort", words = "order arrange by", is_here = true },
+	find_in_files = { label = "Find and replace in files…", words = "search text folder grep substitute", is_here = true },
+	apply_changes = { label = "Replace matches", words = "apply", is_here = true },
+	close_search = { label = "Close search", is_here = true },
+	save_all = { label = "Save all", words = "write unsaved files", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
@@ -199,6 +203,10 @@ M.bindings = {
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.
 	{ id = "filter_rows", scope = "thing", keys = { "ctrl+shift+l" }, in_text = true },
+	{ id = "find_in_files", scope = "thing", keys = { "ctrl+shift+f" }, in_text = true },
+	{ id = "apply_changes", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
+	-- Only in a folder, where there is nothing else to save.
+	{ id = "save_all", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
@@ -277,9 +285,6 @@ picture.behind = "nothing"
 all.through, picture.through = false, true
 M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
-
--- Whether things can be shared with other devices. Off until disconnecting a device works and the page is built automatically.
-M.shares = false
 
 -- What is around a thing, by the name of one of everything.around: nothing.
 M.around = "nothing"

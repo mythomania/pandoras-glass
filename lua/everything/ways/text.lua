@@ -50,7 +50,7 @@ return function(coloring)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("scale")
 				around.keep()
-			end, is_paper = true, looked = text.looked, reload = text.reload })
+			end, is_paper = true, text = function() return field end, looked = text.looked, reload = text.reload })
 		end)
 	end
 	local own = { id = "text", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)

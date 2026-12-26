@@ -18,6 +18,7 @@ local property = require("finding.property")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
 local tables = require("tables.table")
+local texts_at = require("everything.texts_at")
 local thing = require("everything.thing")
 local things = require("ui.things")
 local way = require("everything.way")
@@ -27,7 +28,8 @@ local way = require("everything.way")
 --: local Thing = thing.Thing
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
---: Options = { blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
+-- search: finding and replacing in files (everything.finding_in_files); nil: not supported here
+--: Options = { search = Optional(Function({ way.Around, texts_at.Texts, String, Optional(Json), Function({}, {}) }, { way.Searching })), blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
 -- Logical pixels.
 local WIDE, HIGH, CELLS = 760, 540, 8.5
@@ -298,6 +300,30 @@ return function(o)
 			around.keep()
 		end
 		--: is_function(filter_by, { Map(String, String) }, {})
+		-- Finding in files ---------------------------------------------------------------------------------------------
+
+		local searching, search_was = nil, type(saved) == "table" and saved.is == "object" and saved.fields.search or nil
+		--: is(searching, Optional(way.Searching)); is(search_was, Optional(Json))
+		local was_searching = type(saved) == "table" and saved.is == "object" and saved.fields.is_searching == true
+		local function end_search()
+			local now = searching
+			if not now then return false end
+			search_was, searching = now.out(), nil
+			now.close()
+			noted:wrote("page")
+			made:ask()
+			around.keep()
+			return true
+		end
+		local begin_search, in_files = o.search, around.files
+		local function find_in_files()
+			local now = searching
+			if now then return now.ask() end
+			if not begin_search or not in_files then return end
+			searching = begin_search(around, in_files.texts, in_files.path, search_was, function() end_search() end)
+			noted:wrote("page")
+			around.keep()
+		end
 		local change_look, look_for_folders = around.change_look, around.look_for_folders
 		local function sort_by(f)
 			--: is(f, Function({ Map(String, String) }, {}))
@@ -412,6 +438,20 @@ return function(o)
 				end }
 			end
 			--: is_function(add, { String, Function({}, {}) }, {})
+			local files = in_files
+			if files and files.texts.unsaved(files.path) > 0 then
+				add("save_all", function()
+					files.texts.save(files.path, function(count, why)
+						around.say(why and "Not saved: " .. why or count == 1 and "Saved 1 file" or "Saved " .. count .. " files")
+					end)
+				end)
+			end
+			local now = searching
+			if now then
+				for _, one in ipairs(now.actions()) do out[#out + 1] = one end
+				return out
+			end
+			if files and begin_search then add("find_in_files", find_in_files) end
 			if change_look then
 				for _, one in ipairs(arranging.orders) do add("sort_by_" .. one.id, function() order_by(one.id) end) end
 				for _, id in ipairs({ "sort_ascending", "sort_descending", "names_natural", "names_plain", "folders_mixed", "folders_first", "sort_for_all" }) do
@@ -434,6 +474,8 @@ return function(o)
 		local is_due = false
 		local view = { page = function()
 			noted:read("page")
+			local in_search = searching
+			if in_search then return in_search.page(around.seen("folder", around.thing).search(scale)) end
 			noted:read("all")
 			-- The settings were changed elsewhere, such as for all folders.
 			if not is_first and not is_due and not is_same(sort, around.seen("folder", around.thing).sort) then
@@ -449,13 +491,21 @@ return function(o)
 			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true
+			local now = searching
+			if now then now.close() end
 			done()
-		end, out = function()
+		end, cancel = end_search, out = function()
 			local own = {} --: is(own, Map(String, Json))
 			for key, one in pairs(filter) do own[key] = one end
-			return { is = "object", fields = { scale = scale, filter = { is = "object", fields = own } } }
+			local fields = { scale = scale, filter = { is = "object", fields = own } } --: is(fields, Map(String, Json))
+			local now = searching
+			if now then search_was, fields.is_searching = now.out(), true end
+			if search_was ~= nil then fields.search = search_was end
+			return { is = "object", fields = fields }
 		end,
 			actions = actions, choosers = function()
+				noted:read("page")
+				if searching then return {} end
 				if change_look then return { sorting, filtering } end
 				return { filtering }
 			end, pictures = function(name)
@@ -475,6 +525,8 @@ return function(o)
 				noted:wrote("page")
 				around.keep()
 			end, looked = function() if look_again then look_again() end end, reload = function(done)
+				local now = searching
+				if now then now.again() end
 				hearers[#hearers + 1] = done
 				local all = {} --: is(all, List(Thing))
 				for _, one in pairs(by_name) do all[#all + 1] = one end
@@ -484,7 +536,7 @@ return function(o)
 				noted:read("page")
 				noted:read("all")
 				-- An empty folder takes the pointer everywhere, otherwise the window could not be dragged.
-				if #order == 0 or around.seen("folder", around.thing).window > 0 then return nil end
+				if searching or #order == 0 or around.seen("folder", around.thing).window > 0 then return nil end
 				return { is_part = function(path)
 					local outer, last = path:match("^(.*)/([^/]+)$")
 					if not outer or not last then return false end
@@ -492,12 +544,13 @@ return function(o)
 					return last == "bar" or by_name[percent.decoded(last)] ~= nil and by_name[percent.decoded(outer:match("[^/]*$") or "")] == nil
 				end }
 			end,
-			things = { chosen = chosen, choose = function(one) choice:only({ one.name }) end, came = function(names)
+			things = { chosen = function() return searching and {} or chosen() end, choose = function(one) choice:only({ one.name }) end, came = function(names)
 				-- It can take two listings until all of them are included.
 				brought, chosen_then, waits = names, choice_now(), 2
 				choose_brought()
 			end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
 				local now = nil --: is(now, Optional(String))
+				if searching then paths = nil end
 				if paths then
 					now = ""
 					for _, path in ipairs(paths) do
@@ -511,6 +564,7 @@ return function(o)
 				over = now
 				noted:wrote("page")
 			end, at = function(paths)
+				if searching then return nil end
 				for _, path in ipairs(paths) do
 					for part in path:gmatch("[^/]+") do
 						local one = by_name[percent.decoded(part)]
@@ -534,6 +588,7 @@ return function(o)
 				for _, hear in ipairs(heard) do hear(trouble) end
 				if is_told then return end
 				is_told = true
+				if was_searching then find_in_files() end
 				told(view)
 			end)
 		end
