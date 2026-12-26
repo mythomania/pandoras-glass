@@ -48,7 +48,7 @@ return function(root)
 			directories = { c .. "tls/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/tls/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/tls.PLATFORM", builds = {} },
-		colors = { name = "colors", version = "colors 1", headers = { "colors.h" },
+		colors = { name = "colors", version = "colors 2", headers = { "colors.h" },
 			directories = { c .. "colors/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/colors/looked-up.claims" },
 			root = root, kept = c .. "kept/colors.PLATFORM", builds = {} },

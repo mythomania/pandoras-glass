@@ -392,7 +392,7 @@ return function(opts)
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
-			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, languages = list, log = log })
+			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, wake = socket.wake, now_ms = process.now_ms, languages = list, log = log })
 		end,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,

@@ -1,0 +1,2 @@
+# Built by tools/native.sh. Which of these go into the repository, where each version of one stays, is to be decided.
+/native/*/languages/*.so.gz

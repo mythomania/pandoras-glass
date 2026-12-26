@@ -1,11 +1,11 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
-version colors 1
-entry colors colors 1 linux-x86_64 colors.h ; data/c/colors/ data/c/LIBC/ ; data/c/claims/colors/looked-up.claims ; ;
-file 94db25048f526730
-input be65037cae9f5948 data/c/claims/colors/looked-up.claims
+version colors 2
+entry colors colors 2 linux-x86_64 colors.h ; data/c/colors/ data/c/LIBC/ ; data/c/claims/colors/looked-up.claims ; ;
+file 00286a5dba888002
+input 58298ece320e34ce data/c/claims/colors/looked-up.claims
 input - data/c/colors/bits/alltypes.h
 input - data/c/colors/bits/stdint.h
-input 4161cf30d455369b data/c/colors/colors.h
+input 35f5be7c14805baa data/c/colors/colors.h
 input - data/c/colors/stddef.h
 input - data/c/colors/stdint.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
@@ -52,6 +52,7 @@ needs colors_edit	declare colors_edit;kind colors;
 needs colors_find	declare colors_find;kind colors;
 needs colors_free	declare colors_free;kind colors;
 needs colors_language	declare colors_language;kind colors;
+needs colors_missing	declare colors_missing;kind colors;
 needs colors_names	declare colors_names;kind colors;
 needs colors_new	declare release_colors_free;declare colors_new;kind colors;release colors_free;
 needs colors_query	declare colors_query;kind colors;
@@ -63,17 +64,19 @@ call colors_edit	0 821
 call colors_find	822 878
 call colors_free	1701 436
 call colors_language	2138 647
-call colors_names	2786 798
-call colors_new	3585 430
-call colors_query	4016 1051
-call colors_read	5068 440
-call colors_shut	5509 390
-call colors_text	5900 834
-call colors_version	6735 292
+call colors_missing	2786 772
+call colors_names	3559 798
+call colors_new	4358 430
+call colors_query	4789 1051
+call colors_read	5841 440
+call colors_shut	6282 390
+call colors_text	6673 834
+call colors_version	7508 292
 declare colors_edit	int32_t @colors_edit(void *, uint32_t, void *, uint64_t) __asm__("colors_edit");
 declare colors_find	int32_t @colors_find(void *, uint32_t, uint32_t, void *, uint64_t) __asm__("colors_find");
 declare colors_free	void @colors_free(void *) __asm__("colors_free");
 declare colors_language	int32_t @colors_language(void *, const char *, const char *, const char *) __asm__("colors_language");
+declare colors_missing	int32_t @colors_missing(void *, void *, uint64_t) __asm__("colors_missing");
 declare colors_names	int32_t @colors_names(void *, int32_t, void *, uint64_t) __asm__("colors_names");
 declare colors_new	void * @colors_new(void) __asm__("colors_new");
 declare colors_query	int32_t @colors_query(void *, int32_t, int32_t, int32_t, void *, uint64_t) __asm__("colors_query");
@@ -84,7 +87,7 @@ declare colors_version	const char * @colors_version(void) __asm__("colors_versio
 declare release_colors_free	void @release_colors_free(void *) __asm__("colors_free");
 kind colors	address
 release colors_free	release_colors_free
-values 7028
+values 7801
 
 -- colors_edit
 local core, library = ...
@@ -161,6 +164,29 @@ return function(all, path, symbol, names)
 	local call = C
 	if library.callback_count > 0 or all.cell.leads_back then call = core.calling(library, C, core.list(all, path, symbol, names)) end
 	local result = call(all.cell.pointer, path, symbol, names)
+	if result == -1 then
+		core.raise()
+		return nil
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- colors_missing
+local core, library = ...
+local C = library.find("colors_missing")
+
+return function(all, room)
+	core.handle("colors_missing, all", library.kinds.colors, all)
+	core.memory("colors_missing, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.apart("colors_missing, all and room", all.cell, room.store, true, true)
+	local size_size = room.length
+	core.whole("colors_missing, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or all.cell.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(all, room)) end
+	local result = call(all.cell.pointer, room.p, size_size)
 	if result == -1 then
 		core.raise()
 		return nil
@@ -306,6 +332,7 @@ return function()
 end
 
 
+constant COLORS_MISSING	1024
 constant INT16_MAX	32767
 constant INT16_MIN	-32768
 constant INT32_MAX	2147483647

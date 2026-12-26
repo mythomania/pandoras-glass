@@ -207,33 +207,45 @@ build_rows() {
 		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" "$here/rows.c" -lm
 }
 
-# Tree-sitter behind colors.c, whose functions are all that is exported.
+# Tree-sitter behind colors.c, whose functions are all that is exported, and what unpacks grammars.
 build_colors() {
 	src=$(fetch tree-sitter "$work")
-	shared libcolors.so -std=gnu11 -idirafter "$here/../data/c/linux/${target#linux-}" -idirafter "$here/../data/c/linux" -I"$src/lib/include" -I"$src/lib/src" -I"$here/../data/c/colors" -fvisibility=hidden -DNDEBUG \
-		-Wl,-z,defs "$src/lib/src/lib.c" "$here/colors.c"
+	z=$(fetch zlib "$work")
+	shared libcolors.so -std=gnu11 -idirafter "$here/../data/c/linux/${target#linux-}" -idirafter "$here/../data/c/linux" -I"$src/lib/include" -I"$src/lib/src" -I"$here/../data/c/colors" -I"$z" -fvisibility=hidden -DTREE_SITTER_HIDE_SYMBOLS -DNDEBUG \
+		-Wl,-z,defs "$src/lib/src/lib.c" "$here/colors.c" "$z/adler32.c" "$z/crc32.c" "$z/inflate.c" "$z/inffast.c" "$z/inftrees.c" "$z/zutil.c"
 }
 
-# Grammars, each a library of its own in languages/, for libcolors.so to load. parser.c is generated, and with most there is a
-# scanner.c that somebody wrote. What is said about each language, with these names, is in lua/writing/languages.lua, and its queries,
-# which come from the same sources, are in data/languages.
+# Grammars, each a library of its own in languages/, packed, for libcolors.so to load: what they consist of is mostly numbers that
+# repeat, so all take 13 MB instead of 150. parser.c is generated, and with most there is a scanner.c that somebody wrote. What is said about each language, with these names, is
+# in lua/writing/languages.lua, and its queries are in data/languages.
+#
+# Most come from arborium (https://github.com/bearcove/arborium), which looks after a collection of them. Not from there: Rust, as its is twice as large
+# and says nothing about its license; Markdown, as it has no grammar for what is within a line; and Jinja2.
+build_language() {
+	language=$1 dir=$2
+	shift 2
+	[ ! -f "$dir/scanner.c" ] || set -- "$@" "$dir/scanner.c"
+	[ ! -f "$dir/../scanner.c" ] || set -- "$@" "$dir/../scanner.c"
+	shared "languages/$language.so" -std=c11 -D_DEFAULT_SOURCE -I"$dir" -I"$dir/.." -I"$dir/../include" -I"$dir/tree_sitter" -Wl,-z,defs "$dir/parser.c" "$@"
+	$strip -S "$out/languages/$language.so"
+	gzip -9 <"$out/languages/$language.so" >"$out/languages/$language.so.gz"
+	rm "$out/languages/$language.so"
+}
 build_languages() {
 	mkdir -p "$out/languages"
-	for name in bash c css html javascript json lua markdown nix python rust typescript; do
-		src=$(fetch "tree-sitter-$name" "$work")
-		case $name in
-			markdown) parts="markdown:tree-sitter-markdown markdown_inline:tree-sitter-markdown-inline" ;;
-			typescript) parts="typescript:typescript tsx:tsx" ;;
-			*) parts="$name:." ;;
-		esac
-		for part in $parts; do
-			dir=$src/${part#*:}/src
-			scanner=
-			[ -f "$dir/scanner.c" ] && scanner=$dir/scanner.c
-			shared "languages/${part%%:*}.so" -std=c11 -D_DEFAULT_SOURCE -I"$dir" -Wl,-z,defs "$dir/parser.c" $scanner
-		done
+	for each in $(sed -n 's/^arborium-\([^ ]*\) .*/\1/p' "$here/sources.txt"); do
+		src=$(fetch "arborium-$each" "$work")
+		build_language "$each" "$src/grammar/src"
+		rm -r "$src"
 	done
-	for f in "$out"/languages/*.so; do $strip -S "$f"; done
+	src=$(fetch tree-sitter-rust "$work")
+	build_language rust "$src/src"
+	src=$(fetch tree-sitter-markdown "$work")
+	build_language markdown "$src/tree-sitter-markdown/src"
+	build_language markdown_inline "$src/tree-sitter-markdown-inline/src"
+	mkdir -p "$work/jinja2/src"
+	cp "$(download jinja2-parser "$work")" "$(download jinja2-scanner "$work")" "$work/jinja2/src/"
+	build_language jinja2 "$work/jinja2/src" -I"$src/tree-sitter-markdown/src"
 }
 
 # What Lua needs of Windows, tools/win.
