@@ -6,7 +6,7 @@
 --     close(): something was picked, before it's done, or nothing is to be. nothing(words): what it says when there is nothing. help: what can be typed, there until something is
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
 --   palette.again(): asks for the same words once more
---   Item: key: no two have the same. label. note: what else there is to say of it, in pale. hint: how else it's called. small(): how it looks: a picture or a text, or nil; asked while drawing
+--   Item: key: no two have the same. is_first: it stands before all that aren't, whenever it comes. label. note: what else there is to say of it, in pale. hint: how else it's called. small(): how it looks: a picture or a text, or nil; asked while drawing
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -22,7 +22,7 @@ local timers = require("ui.timer")
 local M = {}
 
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Item = { key = String, label = String, note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
+--: Item = { is_first = Optional(Boolean), key = String, label = String, note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 --: Ask = Function({ String, Function({ List(Item) }, {}) }, { Optional(results.Running) })
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = looks.Sheet, blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
 --: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), again = Function({}, {}), stop = Function({}, {}) }
@@ -80,10 +80,11 @@ function M.new(o)
 			if mine ~= token then return end
 			if is_first then order, by_key, is_first, has_moved = {}, {}, false, false end
 			for _, item in ipairs(items) do
-				if not by_key[item.key] then
-					order[#order + 1] = item
-					by_key[item.key] = #order
-				end
+				if by_key[item.key] then continue end
+				local at = #order + 1
+				if item.is_first then while at > 1 and not (order[at - 1] or item).is_first do at = at - 1 end end
+				table.insert(order, at, item)
+				for i = at, #order do by_key[(order[i] or item).key] = i end
 			end
 			local first = order[1]
 			if first and not has_moved then choice:only({ first.key }) end

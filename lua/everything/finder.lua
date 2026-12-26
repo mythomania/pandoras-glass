@@ -59,14 +59,15 @@ function M.open(o)
 		if opened then opened.close() end
 		if wants_folder then o.picked(at) end
 	end
-	local function item_of(one)
+	local function item_of(one, is_first)
 		--: is(one, Known)
-		return { key = one.at, label = one.name, note = one.note, hint = nil, small = function() return o.small(one.at) end, run = function()
+		--: is(is_first, Boolean)
+		return { is_first = is_first, key = one.at, label = one.name, note = one.note, hint = nil, small = function() return o.small(one.at) end, run = function()
 			if wants_folder then return o.picked(one.at) end
 			o.open(one.at, one.name)
 		end }
 	end
-	--: is_function(item_of, { Known }, { palettes.Item })
+	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
 	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Into which folder" or "Find or do", help = wants_folder and "A name, or a place such as ~/Documents" or "A name, words in a text, something to do, or a place such as ~/Documents", look = o.sheet, blank = o.blank, close = function()
 		-- What was picked says so itself.
 		is_over = true
@@ -75,15 +76,18 @@ function M.open(o)
 		if words:find("^[~/]") then
 			o.complete(words, function(all)
 				local out = {} --: is(out, List(palettes.Item))
-				for _, one in ipairs(all) do if one.is_folder or not wants_folder then out[#out + 1] = item_of(one) end end
+				for _, one in ipairs(all) do if one.is_folder or not wants_folder then out[#out + 1] = item_of(one, true) end end
 				add(out)
 			end)
 			return nil
 		end
 		local out = {} --: is(out, List(palettes.Item))
-		if not wants_folder then for _, one in ipairs(o.actions()) do if begins(one.label, words) then out[#out + 1] = one end end end
-		for _, one in ipairs(o.recent()) do if matches(one.name, words) and (one.is_folder or not wants_folder) then out[#out + 1] = item_of(one) end end
-		if begins("Home folder", words) then out[#out + 1] = item_of({ at = o.at_home, name = "Home folder", is_folder = true, note = "" }) end
+		if not wants_folder then for _, one in ipairs(o.actions()) do if begins(one.label, words) then
+			one.is_first = true
+			out[#out + 1] = one
+		end end end
+		for _, one in ipairs(o.recent()) do if matches(one.name, words) and (one.is_folder or not wants_folder) then out[#out + 1] = item_of(one, true) end end
+		if begins("Home folder", words) then out[#out + 1] = item_of({ at = o.at_home, name = "Home folder", is_folder = true, note = "" }, true) end
 		add(out)
 		if not words:find("%S") then return nil end
 		local running = nil --: is(running, Optional(results.Running))
@@ -91,7 +95,7 @@ function M.open(o)
 			local more = {} --: is(more, List(palettes.Item))
 			for _, one in ipairs(found) do
 				local is_folder = one.thing.type == "folders.folder.Subfolder"
-				if is_folder or not wants_folder then more[#more + 1] = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = one.line or table.concat(one.places, " / ") }) end
+				if is_folder or not wants_folder then more[#more + 1] = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = one.line or table.concat(one.places, " / ") }, matches(one.thing.name, words)) end
 			end
 			add(more)
 		end, function()

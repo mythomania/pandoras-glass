@@ -228,7 +228,7 @@ function M.open(program, first, saved, told)
 		end } --: is(new, Asked)
 		program.asked = new
 		asking.work.when_stopped(function() if program.asked == new then program.asked = nil end end)
-		say("Press the folder that it goes into. Esc: leave it")
+		say("Press the folder that it goes into")
 		return true
 	end
 	--: is(ask_press, invoking.Ask)
@@ -664,7 +664,7 @@ function M.open(program, first, saved, told)
 				if e.button == 1 and asked then
 					local one = what_at(given.at(x, y))[1]
 					local folder = one and thing.part(types, one, KIND)
-					if folder then asked.got(folder.at) else say("That isn't a folder. Esc: leave it") end
+					if folder then asked.got(folder.at) else say("That isn't a folder. " .. (bindings.shown(program.bindings, "cancel") or "") .. ": leave it") end
 					return true
 				end
 				event = { x = x, y = y, is_held = true, on = nil }

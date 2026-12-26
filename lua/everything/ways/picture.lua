@@ -155,7 +155,7 @@ return function(o)
 					end,
 					ask = function(param, asking, got)
 						if param.wants ~= "an area" then return false end
-						around.say("Draw over the part that stays. Esc: leave it")
+						around.say("Draw over the part that stays")
 						plane:give(function(area)
 							if not area then return got(nil) end
 							got(part_json({ x = part.x + area.x, y = part.y + area.y, width = area.w, height = area.h }))
