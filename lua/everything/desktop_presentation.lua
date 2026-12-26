@@ -107,6 +107,9 @@ local function wide(least)
 end
 --: is_function(wide, { Number }, { elements.Arrange })
 local WIDE, WIDE_PATH = wide(260), wide(560)
+-- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
+local LEAST_ROW, AFTER_ROW = 480, 40
+--: Fitting = { sign = String, count = Number }
 
 -- In a square of 16: two sheets, one behind the other, or a tick.
 local function copy_sign(list, w, h, args, status)
@@ -319,6 +322,8 @@ local function open_window(o, options)
 		return make
 	end
 	--: is_function(toolbar_near, { String }, { Function({ String }, { elements.Element }) })
+	-- Where each control begins, from the left edge of the window; and of a row of buttons that doesn't fit, how many do, with what that was found out for.
+	local begins, fitting = {}, {} --: is(begins, Map(String, Number)); is(fitting, Map(String, Fitting))
 	local function buttons_near(id)
 		--: is(id, String)
 		local known = chooser_nears[id]
@@ -328,7 +333,24 @@ local function open_window(o, options)
 			local list, run = now and now.buttons, now and now.run
 			local all = list and list() or {}
 			if not now or not run or #all == 0 then return nothing() end
-			return buttons.row({ label = now.label, buttons = all, person = person, colors = colors_now(), run = run, over = function(hint)
+			local room, sign = nil, "" --: is(room, Optional(Number))
+			local window = inside
+			if now.is_cut and window then
+				noted:read("fits")
+				-- The button with everything comes after it.
+				room = math.max(LEAST_ROW, window.win.w / window.win.scale) - (begins[id] or 0) - AFTER_ROW
+				local labels = {} --: is(labels, List(String))
+				for i, one in ipairs(all) do labels[i] = one.label end
+				sign = ("%d "):format(room) .. table.concat(labels, "\0")
+				local fit = fitting[id]
+				if fit and fit.sign == sign then for i = #all, fit.count + 1, -1 do all[i] = nil end end
+				if #all == 0 then return nothing() end
+			end
+			return buttons.row({ room = room, fits = function(count)
+				local new = { sign = sign, count = count } --: is(new, Fitting)
+				fitting[id] = new
+				noted:wrote("fits")
+			end, label = now.label, buttons = all, person = person, colors = colors_now(), run = run, over = function(hint)
 				tip_of, tip_on = hint and function() return { text = hint, picture = nil } end or nil, id
 				noted:wrote("tip")
 			end })
@@ -398,6 +420,11 @@ local function open_window(o, options)
 				local gap = GAP * scale
 				if gravity:find("left") then dx = before.x - gap - (anchor:find("right") and win.w or 0) else dx = before.x + before.w + gap - (anchor:find("right") and win.w or 0) end
 				dy = gravity:find("top") and before.y + before.h - (anchor:find("top") and 0 or win.h) or before.y - (anchor:find("top") and 0 or win.h)
+			end
+			local from = anchor:find("left") and dx / scale or 0
+			if begins[control.key] ~= from then
+				begins[control.key] = from
+				noted:wrote("fits")
 			end
 			if above and not before then
 				local gap = GAP * scale
