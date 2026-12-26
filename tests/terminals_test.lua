@@ -16,7 +16,7 @@ local function starter(world)
 end
 
 -- make(world) -> { terminals; can: what not all of them can; bash, environment; close() }
-local ALL = "history forget resize rename point focus paste events looks title links whole password returned signal prompts words"
+local ALL = "history forget resize rename point focus paste events looks title links whole password returned signal prompts words started"
 
 local function own_environment(world, bash) return { "HOME=" .. world.home, "PATH=" .. bash:match("^(.*)/") .. ":/run/current-system/sw/bin:/usr/bin:/bin", "LC_ALL=C.UTF-8" } end
 
@@ -55,6 +55,41 @@ function IMPLS.kept_by_another_process(world)
 	local bash, directory = world.need("bash", "BASH_PROGRAM"), world.directory().path
 	local own = reach_keeper(world, directory, own_environment(world, bash))
 	return { terminals = own.terminals, can = ALL, bash = bash, close = function() end_keeper(world, directory, own) end, directory = directory, cut = own.cut, mend = own.mend }
+end
+
+-- A server of its own, of which the user's tmux knows nothing.
+local function tmux_server(world)
+	local tmux, bash, own = world.need("tmux", "TMUX_PROGRAM"), world.need("bash", "BASH_PROGRAM"), world.directory()
+	local environment = own_environment(world, bash)
+	environment[#environment + 1] = "TERM=xterm-256color"
+	environment[#environment + 1] = "SHELL=" .. bash
+	local function program(arguments)
+		local list = { "-f", "/dev/null", "-S", own.path .. "/socket" }
+		for _, one in ipairs(arguments) do list[#list + 1] = one end
+		return world.program(tmux, list, environment)
+	end
+	return { tools = world.tools, program = program, session = "one", history_bytes = 4 * 1048576 }, bash
+end
+local function end_tmux(world, options)
+	local is_over
+	options.program({ "kill-server" }).open(function(stream)
+		stream:watch(function()
+			local data, why = stream:read(1000)
+			if data then return end
+			stream:close()
+			is_over = why
+		end)
+	end)
+	world.run(function() return is_over end)
+end
+
+function IMPLS.in_tmux(world)
+	local options, bash = tmux_server(world)
+	local terminals, close = require("terminals.tmux").new(options)
+	return { terminals = terminals, can = "history forget resize rename point focus paste events looks title links whole returned signal prompts words", bash = bash, close = function()
+		close()
+		end_tmux(world, options)
+	end }
 end
 
 -- Everything in a value, for comparing.
@@ -216,7 +251,9 @@ end
 
 function CHECKS.knows_what_it_waits_for(world, impl, eq)
 	if can(impl, "prompts") then
-		local own = run(world, impl, [[printf '\033]133;A\033\\$ \033]133;B\033\\'; read x; printf '\033]133;C\033\\'; echo works; read y]])
+		local own = run(world, impl, [[echo ready; read x; printf '\033]133;A\033\\$ \033]133;B\033\\'; read x; printf '\033]133;C\033\\'; echo works; read y]])
+		screen_with(world, own, "ready")
+		type_text(world, own, "\n")
 		eq(screen_with(world, own, "$").waits_for, "a command")
 		type_text(world, own, "ls\n")
 		eq(screen_with(world, own, "works").waits_for, nil)
@@ -296,7 +333,10 @@ end
 function CHECKS.says_why_it_did_not_start(world, impl, eq)
 	local new = new_one(world, impl, "", "one")
 	new.words = { "there-is-no-such-program" }
-	eq(world.ask(function(told) return impl.terminals.start(new, told) end).is, "failed")
+	local result = world.ask(function(told) return impl.terminals.start(new, told) end)
+	-- Who isn't told has a terminal that has ended at once.
+	if not can(impl, "started") then return eq(ended(world, result.value).ending.is ~= nil, true) end
+	eq(result.is, "failed")
 	eq(#world.value(impl.terminals.list), 0)
 end
 
