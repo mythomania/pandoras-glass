@@ -22,13 +22,13 @@ local results = require("results")
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: Level = { volume = Number, is_muted = Boolean }
---: Plug = { name = String, is_plugged_in = Optional(Boolean), is_used = Boolean, choose = Function({ results.Told(Nothing) }, { Running }) }
---: Levels = { find_level = Function({ results.Told(Level) }, { Running }), change_volume = Function({ Number, results.Told(Nothing) }, { Running }), change_is_muted = Optional(Function({ Boolean, results.Told(Nothing) }, { Running })) }
---: SoundDevice = { name = String, is_usual = Boolean, plugs = List(Plug), levels = Optional(Levels), make_usual = Optional(Function({ results.Told(Nothing) }, { Running })) }
---: Playing = { program_name = Optional(String), about = Optional(String), levels = Optional(Levels), move_to = Optional(Function({ SoundDevice, results.Told(Nothing) }, { Running })) }
---: Recording = { program_name = Optional(String), about = Optional(String), from_name = Optional(String), is_of_output = Optional(Boolean), stop = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: Plug = { name = String, is_plugged_in = Optional(Boolean), is_used = Boolean, choose = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Levels = { find_level = results.ReadOnly(Function({ results.Told(Level) }, { Running })), change_volume = results.Idempotent(Function({ Number, results.Told(Nothing) }, { Running })), change_is_muted = Optional(results.Idempotent(Function({ Boolean, results.Told(Nothing) }, { Running }))) }
+--: SoundDevice = { name = String, is_usual = Boolean, plugs = List(Plug), levels = Optional(Levels), make_usual = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
+--: Playing = { program_name = Optional(String), about = Optional(String), levels = Optional(Levels), move_to = Optional(results.Idempotent(Function({ SoundDevice, results.Told(Nothing) }, { Running }))) }
+--: Recording = { program_name = Optional(String), about = Optional(String), from_name = Optional(String), is_of_output = Optional(Boolean), stop = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
 --: SomethingChanged = {}
---: SoundDevices = { list_outputs = Function({ results.Told(List(SoundDevice)) }, { Running }), list_inputs = Function({ results.Told(List(SoundDevice)) }, { Running }), list_playing = Function({ results.Told(List(Playing)) }, { Running }), list_recording = Function({ results.Told(results.WithLosses(List(Recording))) }, { Running }), follow = Optional(Function({ results.Follower(SomethingChanged) }, { Running })) }
+--: SoundDevices = { list_outputs = results.ReadOnly(Function({ results.Told(List(SoundDevice)) }, { Running })), list_inputs = results.ReadOnly(Function({ results.Told(List(SoundDevice)) }, { Running })), list_playing = results.ReadOnly(Function({ results.Told(List(Playing)) }, { Running })), list_recording = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Recording))) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running }))) }
 
 local M = {}
 

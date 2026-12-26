@@ -20,8 +20,8 @@ local M = {}
 --: local Amount = amounts.Amount
 --: Booking = { on = days.Day, amount = Amount, with = String, text = String, is_pending = Boolean, categories = List(String) }
 --: Balance = { amount = Amount, on = Optional(days.Day) }
---: Account = { name = String, read_balances = Function({ results.Told(List(Balance)) }, { Running }), list_bookings = Function({ results.Told(results.Part(Booking)) }, { Running }) }
---: Accounts = { list_accounts = Function({ results.Told(results.WithLosses(List(Account))) }, { Running }) }
+--: Account = { name = String, read_balances = results.ReadOnly(Function({ results.Told(List(Balance)) }, { Running })), list_bookings = results.ReadOnly(Function({ results.Told(results.Part(Booking)) }, { Running })) }
+--: Accounts = { list_accounts = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Account))) }, { Running })) }
 
 function M.properties_of(booking)
 	--: is(booking, Booking)

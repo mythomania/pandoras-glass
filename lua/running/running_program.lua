@@ -21,8 +21,8 @@ local results = require("results")
 --: local Nothing = results.Nothing
 --: State = OneOf("running", "paused", "ended")
 --: Use = { processor_seconds = Optional(Number), memory_bytes = Number, read_bytes = Optional(Number), written_bytes = Optional(Number) }
---: Pausing = { pause = Function({ results.Told(Nothing) }, { Running }), go_on = Function({ results.Told(Nothing) }, { Running }) }
---: RunningProgram = { name = String, command = Optional(String), started_at_unix_seconds = Optional(Number), find_state = Function({ results.Told(State) }, { Running }), measure = Function({ results.Told(Use) }, { Running }), pausing = Optional(Pausing), ask_to_end = Function({ results.Told(Nothing) }, { Running }), end_now = Function({ results.Told(Nothing) }, { Running }), is_same_as = Function({ RunningProgram }, { Boolean }) }
---: RunningPrograms = { list = Function({ results.Told(List(RunningProgram)) }, { Running }) }
+--: Pausing = { pause = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: RunningProgram = { name = String, command = Optional(String), started_at_unix_seconds = Optional(Number), find_state = results.ReadOnly(Function({ results.Told(State) }, { Running })), measure = results.ReadOnly(Function({ results.Told(Use) }, { Running })), pausing = Optional(Pausing), ask_to_end = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_now = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), is_same_as = Function({ RunningProgram }, { Boolean }) }
+--: RunningPrograms = { list = results.ReadOnly(Function({ results.Told(List(RunningProgram)) }, { Running })) }
 
 return {}

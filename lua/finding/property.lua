@@ -21,7 +21,7 @@ local results = require("results")
 local M = {}
 
 --: Text = { is = "text", name = String, text = results.Content(String) }
---: UnreadText = { name = String, read = Function({ results.Told(Optional(results.Content(String))) }, { results.Running }) }
+--: UnreadText = { name = String, read = results.ReadOnly(Function({ results.Told(Optional(results.Content(String))) }, { results.Running })) }
 --: OwnNumber = { is = "number", name = String, number = Number }
 --: Time = { is = "time", name = String, unix_seconds = Number }
 --: YesOrNo = { is = "yes or no", name = String, is_so = Boolean }

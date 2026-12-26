@@ -22,7 +22,7 @@ local M = {}
 --: PictureOpener = { open = Function({ files.File, results.Told(results.WithLosses(OpenedPicture)) }, { results.Running }) }
 -- at_seconds: nil if it's about the whole
 --: Problem = { at_seconds = Optional(Number), why = String }
---: OpenedFilm = { film = films.Film, list_problems = Function({ results.Told(results.Part(Problem)) }, { results.Running }), start_player = Optional(Function({}, { playing.Player })), close = Function({}, {}) }
+--: OpenedFilm = { film = films.Film, list_problems = results.ReadOnly(Function({ results.Told(results.Part(Problem)) }, { results.Running })), start_player = Optional(Function({}, { playing.Player })), close = Function({}, {}) }
 --: FilmOpener = { open = Function({ files.File, results.Told(results.WithLosses(OpenedFilm)) }, { results.Running }) }
 
 return M

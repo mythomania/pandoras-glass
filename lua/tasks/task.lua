@@ -31,7 +31,7 @@ local M = {}
 --: DueTime = { is = "time", unix_seconds = Number, zone_name = Optional(String) }
 --: Due = OneOf(DueDay, DueTime)
 --: Priority = OneOf("high", "normal", "low")
---: Task = { title = results.Content(String), notes = results.Content(String), due = Optional(Due), priority = Optional(Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, parts = List(Task), finish = Optional(Function({ results.Told(Task) }, { Running })), reopen = Optional(Function({ results.Told(Task) }, { Running })), change = Optional(Function({ TaskChanges, results.Told(Task) }, { Running })), add_part = Optional(Function({ NewTask, results.Told(Task) }, { Running })), remove = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: Task = { title = results.Content(String), notes = results.Content(String), due = Optional(Due), priority = Optional(Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, parts = List(Task), finish = Optional(Function({ results.Told(Task) }, { Running })), reopen = Optional(results.Idempotent(Function({ results.Told(Task) }, { Running }))), change = Optional(results.Idempotent(Function({ TaskChanges, results.Told(Task) }, { Running }))), add_part = Optional(Function({ NewTask, results.Told(Task) }, { Running })), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
 --: TaskChanges = { title = Optional(results.Content(String)), notes = Optional(results.Content(String)), due = Optional(Due), is_without_due = Optional(Boolean), priority = Optional(Priority), is_without_priority = Optional(Boolean), labels = Optional(List(String)) }
 --: NewTask = { title = results.Content(String), notes = results.Content(String), due = Optional(Due), priority = Optional(Priority), labels = List(String), comes_back_after = Optional(ComesBack) }
 --: TimeUnit = OneOf("day", "week", "month", "year")
@@ -40,8 +40,8 @@ local M = {}
 --: TaskChanged = { is = "changed", task = Task }
 --: TaskRemoved = { is = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
---: TaskList = { name = String, list_tasks = Function({ results.Told(results.WithLosses(List(Task))) }, { Running }), add_task = Optional(Function({ NewTask, results.Told(Task) }, { Running })), follow_changes = Optional(Function({ results.Follower(TaskHappening) }, { Running })), remove_with_all_tasks = Optional(Function({ results.Told(Nothing) }, { Running })) }
---: TaskAccount = { list_task_lists = Function({ results.Told(List(TaskList)) }, { Running }), add_task_list = Optional(Function({ String, results.Told(TaskList) }, { Running })) }
+--: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Task))) }, { Running })), add_task = Optional(Function({ NewTask, results.Told(Task) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
+--: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.Told(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.Told(TaskList) }, { Running })) }
 
 -- What only has a title.
 function M.new(title)

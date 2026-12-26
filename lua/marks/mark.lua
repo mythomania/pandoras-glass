@@ -22,9 +22,9 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Running
---: function Mark(T) return { properties = List(property.Property), open = Function({ results.Told(T) }, { Running }), change = Function({ List(property.Property), results.Told(Mark(T)) }, { Running }), take_out = Function({ results.Told(results.Nothing) }, { Running }) } end
+--: function Mark(T) return { properties = List(property.Property), open = results.ReadOnly(Function({ results.Told(T) }, { Running })), change = results.Idempotent(Function({ List(property.Property), results.Told(Mark(T)) }, { Running })), take_out = results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running }))) } end
 --: function NewMark(T) return { thing = T, properties = List(property.Property) } end
---: function Shelf(T) return { name = String, put_on = Function({ NewMark(T), results.Told(Mark(T)) }, { Running }), list_marks_of = Function({ T, results.Told(results.WithLosses(List(Mark(T)))) }, { Running }), find = Function({ List(property.Condition), results.Told(results.Part(Mark(T))) }, { Running }) } end
+--: function Shelf(T) return { name = String, put_on = Function({ NewMark(T), results.Told(Mark(T)) }, { Running }), list_marks_of = results.ReadOnly(Function({ T, results.Told(results.WithLosses(List(Mark(T)))) }, { Running })), find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Mark(T))) }, { Running })) } end
 --: extends(Shelf(T), finding.Findable(Mark(T)))
 --: function Kind(T) return { name = String, note = Function({ T, results.Told(String) }, { Running }), find = Function({ String, results.Told(T) }, { Running }) } end
 

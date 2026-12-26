@@ -46,7 +46,7 @@ local M = {}
 --: MixedStep = { is = "mixed", frame = Frame, from = Image, to = Image, share = Number, mask = Optional(Image), mixing = Mixing }
 --: LaidStep = { is = "laid", frame = Frame, below = Image, above = Image, blend = pictures.Blend, mixing = Mixing }
 --: Step = OneOf(NoiseStep, TextStep, SvgStep, BlurredStep, ResizedStep, MovedStep, CalculatedStep, MixedStep, LaidStep)
---: Painter = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), paint = Function({ Step, results.Told(Image) }, { results.Running }) }
+--: Painter = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), paint = results.ReadOnly(Function({ Step, results.Told(Image) }, { results.Running })) }
 --: local Wanted = { picture = Picture, scale = Number, at_seconds = Number, frame = Optional(Frame) }
 --: local Options = { tools = results.Tools, memory = memories.Memory, painter = Painter }
 --: local Cached = { at = Number, scale = Number, frame = Frame, image = Image }

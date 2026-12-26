@@ -21,9 +21,9 @@ local M = {}
 --: local Running = results.Running
 --: Grade = OneOf("forgotten", "hard", "good", "easy")
 --: NewText = { question = List(documents.Block), answer = List(documents.Block) }
---: Card = { question = List(documents.Block), answer = List(documents.Block), properties = List(property.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ Card }, { Boolean }), grade = Function({ Grade, results.Told(Card) }, { Running }), change = Optional(Function({ NewText, results.Told(Card) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })), read_note = Optional(Function({ results.Told(notebooks.Page) }, { Running })) }
+--: Card = { question = List(documents.Block), answer = List(documents.Block), properties = List(property.Property), comes_back_at_unix_seconds = Optional(Number), is_due = Boolean, is_same_as = Function({ Card }, { Boolean }), grade = results.Idempotent(Function({ Grade, results.Told(Card) }, { Running })), change = Optional(results.Idempotent(Function({ NewText, results.Told(Card) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running })))), read_note = Optional(results.ReadOnly(Function({ results.Told(notebooks.Page) }, { Running }))) }
 --: NewCard = { question = List(documents.Block), answer = List(documents.Block), properties = List(property.Property) }
---: Deck = { name = String, find = Function({ List(property.Condition), results.Told(results.Part(Card)) }, { Running }), list_due = Function({ results.Told(List(Card)) }, { Running }), add_card = Optional(Function({ NewCard, results.Told(Card) }, { Running })) }
+--: Deck = { name = String, find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Card)) }, { Running })), list_due = results.ReadOnly(Function({ results.Told(List(Card)) }, { Running })), add_card = Optional(Function({ NewCard, results.Told(Card) }, { Running })) }
 --: extends(Deck, finding.Findable(Card))
 
 return M

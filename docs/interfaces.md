@@ -214,7 +214,7 @@ Fractal's words for it, in `lua/results.lua` and written like `results.Content`:
 --: Folder = { list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), … }
 ```
 
-As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **what isn't said is unknown,** so it's a POST and never kept. Guessing from the name is what server-less did, and its notes list where that went wrong. The log and undo can read the same.
+As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **what isn't said is unknown,** so it's a POST and never kept. Guessing from the name is what server-less did, and its notes list where that went wrong. What makes a `Plan` isn't marked, though it changes nothing: what is marked can be asked again unseen, and the new plan needn't be the one that somebody has agreed to. The log and undo can read the same.
 
 ### Where it is
 

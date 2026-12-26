@@ -8,6 +8,6 @@
 local plans = require("plans.plan")
 local results = require("results")
 
---: Declared = { plan = Function({ results.Told(plans.Plan) }, { results.Running }), list_earlier = Optional(Function({ results.Told(List(plans.Earlier)) }, { results.Running })) }
+--: Declared = { plan = Function({ results.Told(plans.Plan) }, { results.Running }), list_earlier = Optional(results.ReadOnly(Function({ results.Told(List(plans.Earlier)) }, { results.Running }))) }
 
 return {}

@@ -122,14 +122,14 @@ function M.mailbox(options)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
 		local message_id = about.MessageID or ""
-		local made = { is_same_as = function(other) return known[other] == id end, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
+		local made = { key = id, is_same_as = function(other) return known[other] == id end, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
 			reference = message_id ~= "" and { message_id = "<" .. message_id .. ">", earlier_message_ids = {} } or nil, arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
 			labels = labels, set_labels = function(wanted, told) return set_labels(id, about, is_read, wanted, told) end,
 			read = function(told)
 				-- Its other ways to read one mark it as read.
 				return mailpit.DownloadRawParams(connection, { ID = id }, outcomes.expect(false, told, function(bytes)
 					--: is(bytes, String)
-					told(results.done(message.read(bytes)))
+					told(results.done(message.read(tools, bytes)))
 				end))
 			end,
 			mark_as_read = changed(id, about, true, labels), mark_as_unread = changed(id, about, false, labels),

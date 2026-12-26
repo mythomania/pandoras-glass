@@ -15,7 +15,7 @@ local results = require("results")
 --: Entry = { at_unix_seconds = Number, text = results.Content(String), severity = Optional(Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
 --: Field = { name = String, content = results.Content(String) }
 --: Query = { from_unix_seconds = Optional(Number), to_unix_seconds = Optional(Number), least = Optional(Severity), program_name = Optional(String), words = Optional(String) }
---: Log = { find = Function({ Query, results.Told(results.Part(Entry)) }, { Running }), follow = Optional(Function({ results.Follower(Entry) }, { Running })) }
+--: Log = { find = results.ReadOnly(Function({ Query, results.Told(results.Part(Entry)) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Entry) }, { Running }))) }
 
 local M = {}
 

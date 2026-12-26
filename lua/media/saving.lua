@@ -36,7 +36,7 @@ local M = {}
 --: Alike = { is = "alike", similarity = Number }
 --: Quality = OneOf(Exact, AtMost, Alike)
 --: PictureToSave = { image = images.Image, format = PictureFormat, quality = Quality, about = films.About, exif = Optional(results.Content(String)), icc_profile = Optional(results.Content(String)) }
---: PictureSaver = { name = String, formats = List(PictureFormat), save = Function({ PictureToSave, results.Told(results.WithLosses(results.Content(String))) }, { results.Running }) }
+--: PictureSaver = { name = String, formats = List(PictureFormat), save = results.ReadOnly(Function({ PictureToSave, results.Told(results.WithLosses(results.Content(String))) }, { results.Running })) }
 --: NewFile = { begin_writing = Function({ files.Coming, results.Told(files.Writing) }, { results.Running }) }
 
 -- most_sounds, has_...: what a file of this format can have. picture_bits, sample_bits: for each color and each sample; exact is only as exact as that. 0: it has none, or no whole number of them

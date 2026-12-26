@@ -10,8 +10,8 @@
 local results = require("results")
 
 --: local Running = results.Running
---: Contrast = { find_share = Function({ results.Told(Number) }, { Running }), change = Function({ Number, results.Told(results.Nothing) }, { Running }) }
---: ScreenLight = { screen_name = String, plug_name = Optional(String), find_brightness = Function({ results.Told(Number) }, { Running }), change_brightness = Function({ Number, results.Told(results.Nothing) }, { Running }), contrast = Optional(Contrast), follow = Optional(Function({ results.Follower(Number) }, { Running })) }
---: ScreenLights = { list = Function({ results.Told(List(ScreenLight)) }, { Running }) }
+--: Contrast = { find_share = results.ReadOnly(Function({ results.Told(Number) }, { Running })), change = results.Idempotent(Function({ Number, results.Told(results.Nothing) }, { Running })) }
+--: ScreenLight = { screen_name = String, plug_name = Optional(String), find_brightness = results.ReadOnly(Function({ results.Told(Number) }, { Running })), change_brightness = results.Idempotent(Function({ Number, results.Told(results.Nothing) }, { Running })), contrast = Optional(Contrast), follow = Optional(results.ReadOnly(Function({ results.Follower(Number) }, { Running }))) }
+--: ScreenLights = { list = results.ReadOnly(Function({ results.Told(List(ScreenLight)) }, { Running })) }
 
 return {}

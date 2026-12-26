@@ -45,7 +45,7 @@ return function(options)
 		--: is(text, String)
 		local own = nil
 		--: is(own, Optional(Message))
-		local message = { sender_name = sender, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = sender == nick, answers = nil, file = nil,
+		local message = { key = nil, sender_name = sender, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = sender == nick, answers = nil, file = nil,
 			is_same_as = function(other) return other == own end }
 		--: is(message, Message)
 		own = message

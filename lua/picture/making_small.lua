@@ -2,12 +2,11 @@
 --
 -- Those that it made last are kept, so that one that is asked for again, such as by a page that wants to know whether it's still the same, isn't made again.
 --
---   making_small.new({ read_picture (linux.system's), memory }) -> a Smalls
+--   making_small.new({ tools, read_picture (linux.system's), write_jpeg, write_png }) -> a Smalls. write_jpeg, write_png: a picture's bytes, such as what picture.jpeg_file and
+--     draw.png_file make; only what is opaque gets to write_jpeg
 local files = require("files.file")
-local jpeg_file = require("picture.jpeg_file")
-local memories = require("bind.memory")
 local picture = require("picture.picture")
-local png_file = require("draw.png_file")
+local raster = require("draw.raster")
 local results = require("results")
 local small = require("picture.small")
 local source = require("film.source")
@@ -19,11 +18,10 @@ local MOST = 64 * 1024 * 1024
 
 --: local Smalls = small.Smalls
 --: Made = { file = files.File, bytes = String }
---: Tools = { read_picture = Function({ source.From, picture.Wanted, picture.Shown }, { picture.Request }), memory = memories.Memory }
+--: Tools = { tools = results.Tools, read_picture = Function({ source.From, picture.Wanted, picture.Shown }, { picture.Request }), write_jpeg = Function({ raster.Image }, { String }), write_png = Function({ raster.Image }, { String }) }
 
 function M.new(o)
 	--: is(o, Tools)
-	local write_jpeg, write_png = jpeg_file(o.memory), png_file(o.memory)
 	-- By size and time of the file and the size of the picture; those in `before` are forgotten when `now` is half full.
 	local now, before, count = {}, {}, 0
 	--: is(now, Map(String, Made))
@@ -50,8 +48,7 @@ function M.new(o)
 			local is_same = made.file.is_same_as(file)
 			if is_same then
 				keep(name, made)
-				told(results.done(made.bytes))
-				return steps.running
+				return results.later(o.tools, told, results.done(made.bytes))
 			end
 		end
 		steps.now(wanted.file.read(function(got)
@@ -63,7 +60,7 @@ function M.new(o)
 				if not image then return told(results.failed(why or "It can't be read.")) end
 				local is_opaque = true
 				for i = 0, image.w * image.h - 1 do is_opaque = is_opaque and image.px:get(i) % 2 ^ 32 >= 0xFF000000 end
-				local bytes = (is_opaque and write_jpeg or write_png)(image)
+				local bytes = (is_opaque and o.write_jpeg or o.write_png)(image)
 				if name then
 					now[name] = nil
 					local own = { file = file, bytes = bytes } --: is(own, Made)
