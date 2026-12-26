@@ -51,23 +51,21 @@ local function image_of(own, at)
 	end
 	return image
 end
+local tools
 local function given(image)
-	return { is = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told)
-		told(results.done(image))
-		return { stop = function() end }
-	end } }
+	return { is = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told) return results.later(tools, told, results.done(image)) end } }
 end
 local function made(width, height, at) return given(image_of(frame(0, 0, width, height), at)) end
 
 local function paint(world, painter, picture, options)
-	options = options or {}
+	options, tools = options or {}, world.tools
 	return world.value(function(told)
 		return painting.paint({ tools = world.tools, memory = memory, painter = painter }, { picture = picture, scale = options.scale or 1, at_seconds = options.at or 0, frame = options.frame }, told)
 	end)
 end
 -- Whether the painter does what `wanted` is. A step that it says it can't do ends the check, if all it has said is true: it refuses then, too.
 local function compare(world, painter, name, picture, wanted, options)
-	options = options or {}
+	options, tools = options or {}, world.tools
 	local refused
 	local asked = { name = painter.name, most_off = painter.most_off, why_not = function(step)
 		refused = refused or painter.why_not(step)
@@ -373,6 +371,7 @@ function CHECKS.drawn_with_SVG(world, painter)
 end
 
 function CHECKS.stopping(world, painter)
+	tools = world.tools
 	local running
 	local picture = { is = "blurred", picture = { is = "resized", picture = given(PATTERN), width_px = 700, height_px = 500, kernel = "nearest" }, standard_deviation_px = 9, mixing = "sRGB" }
 	local result = world.ask(function(told)
