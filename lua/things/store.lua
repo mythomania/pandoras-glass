@@ -112,13 +112,15 @@ local M = {}
 -- without one. work(ms) -> after how many ms it should be called again, or nil if there is no more: goes on for about
 -- so long with what isn't done yet. waiting() -> how many changes aren't stored yet, and whether the first of them is under way: how many values it has
 -- written, and of how many, if that's known. Without that, something else is storing.
+-- erase(things, says, ended): removes them for good, with all that is on them, everything that was ever said about them, and the contents that nothing else has named. It can't be taken back, so
+-- whoever calls it asks the person first, or does what a rule of theirs says. As with `change`, false: it goes on later. The file doesn't have it any more a moment after that
 -- take_in(path, done): makes a content of a file, as it is now; the file stays. taking() -> how many contents aren't in yet; closing
 -- loses them. path_of(content) -> its file, to open it with sys.open_picture and so on; nobody may write to it. settle(done) ->
 -- whether all of it would survive a power cut now; if not, done() is called as soon as it would. close() stores the changes that still
 -- wait -> how many are lost, as another process was writing for some seconds without a pause
 --: Keeper = { person = Store, for_program = Function({ Author, Optional(Thing) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
 --:     take_in = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
---:     waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
+--:     erase = Function({ List(Thing), List(Word), Optional(Ended) }, { Boolean }), waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
 --: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
 -- Another process, which does for this one what takes long. tidy(): there may be something. settle(done): calls done() once all that was
@@ -1435,6 +1437,25 @@ function M.open(options)
 			return store_of({ kept = kept, shared = shared, issued = issued, author = { program = author.program, version = author.version }, root = given and given.id, at = nil })
 		end,
 		notice = function() return kept:notice() end,
+		erase = function(list, says, ended)
+			--: is(list, List(Thing)); is(says, List(Word)); is(ended, Optional(Ended))
+			local scope = { kept = kept, shared = shared, issued = issued, author = PERSON, root = nil, at = nil }
+			--: is(scope, Scope)
+			local ids = {} --: is(ids, List(String))
+			for i, one in ipairs(list) do
+				local given = things[one]
+				if not given then error("this is no thing of this store", 0) end
+				ids[i] = given.id
+			end
+			return perform(scope, "", function() return pack_words(scope, says) end, function()
+				for _, id in ipairs(ids) do
+					for _, other in ipairs(all_inside(scope, id)) do
+						local thing = kept:find(other)
+						if thing then kept:erase(thing) end
+					end
+				end
+			end, ended)
+		end,
 		take_in = function(path, done) take(contents and contents:new_name() or "", path, done) end,
 		taking = function()
 			kept.changes:read("taking")
@@ -1470,7 +1491,13 @@ function M.open(options)
 			end
 			-- At least a little of it, however long the rest took.
 			if not more and is_free and not is_helped() then
-				repeat more, is_locked = kept:tidy() until not more or is_locked or options.now_ms() - from >= ms
+				do
+					more, is_locked = kept:finish_erasing(function(named, time)
+						--: is(named, String); is(time, Number)
+						if contents then contents:erase(named, time) end
+					end)
+				end
+				if not more then repeat more, is_locked = kept:tidy() until not more or is_locked or options.now_ms() - from >= ms end
 				if settling[1] and kept:settle() then
 					local done = settling
 					settling = {}

@@ -1,9 +1,11 @@
 -- Searches all folders that the user has opened, by name and text content (docs/finding.md). There's no index: each search reads all files again, and reports results as it finds them.
 --
---   looking.new({ tools, reach, types, roots }) -> find(words, add, ended) -> a Running
+--   looking.new({ tools, reach, types, roots, read_properties }) -> find(words, add, ended) -> a Running. words: as in everything.typed_search
+--     read_properties: a files.finding.ReadProperties, or nil
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself
 --     add(things): more results. ended(): the search is complete, or has found MOST results
---     Found: thing; places: the names of its parent folders, outermost first; line: the matching line, if the name doesn't match
+--     Found: thing; places: the names of its parent folders, outermost first; line: the matching line or property, if the name doesn't match
+local days = require("times.days")
 local described = require("web.described")
 local files = require("files.file")
 local file_finding = require("files.finding")
@@ -15,13 +17,14 @@ local reaching = require("everything.reach")
 local results = require("results")
 local text_files = require("everything.text_files")
 local thing = require("everything.thing")
+local typed_search = require("everything.typed_search")
 local words_of = require("everything.words")
 
 local M = {}
 
 --: Root = { at = String, name = String, folder = folders.Folder }
 --: Found = { thing = thing.Thing, places = List(String), line = Optional(String) }
---: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }) }
+--: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties) }
 --: Look = Function({ String, Function({ List(Found) }, {}), Function({}, {}) }, { results.Running })
 
 -- MOST_BYTES: larger files are assumed not to be written by people. BEGINS: how much is read to check whether a file is text.
@@ -59,10 +62,10 @@ end
 --: is_function(visible, { folders.Folder }, { folders.Folder })
 seen = visible
 
-local function line_with(text, words)
+local function line_with(text, word)
 	--: is(text, String)
-	--: is(words, String)
-	local first = words:lower():match("%S+")
+	--: is(word, Optional(String))
+	local first = word and word:lower()
 	if not first then return nil end
 	local at = text:lower():find(first, 1, true)
 	if not at then return nil end
@@ -71,13 +74,41 @@ local function line_with(text, words)
 	while from < at and (text:byte(from) or 0) >= 128 and (text:byte(from) or 0) < 192 do from = from + 1 end
 	return words_of.line(text:sub(from, from + 200):gsub("[\192-\255]?[\128-\191]*$", ""))
 end
---: is_function(line_with, { String, String }, { Optional(String) })
+--: is_function(line_with, { String, Optional(String) }, { Optional(String) })
 
 function M.new(o)
 	--: is(o, Options)
 	local reach = o.reach
 	return function(words, add, ended)
 		local lines = weak_map() --: is(lines, Map(files.File, String))
+		local conditions, sought = typed_search(words)
+		-- Only says why a file was found, so any of the properties that fit will do.
+		local function line_of(all)
+			--: is(all, List(property.Property))
+			for _, wanted in ipairs(conditions) do
+				local name = wanted.is ~= "not" and wanted.is ~= "any of" and wanted.name or nil
+				for _, one in ipairs(all) do
+					if name and one.name ~= name or not property.fits({ one }, { wanted }) then continue end
+					if one.is == "text" then return line_with(one.text, sought[1]) or words_of.line(one.text:sub(1, 200):gsub("[\192-\255]?[\128-\191]*$", "")) end
+					if one.is == "time" then
+						local day = days.parts(one.unix_seconds)
+						return ("Taken %04d-%02d-%02d"):format(day.year, day.month, day.day)
+					end
+				end
+			end
+			return nil
+		end
+		--: is_function(line_of, { List(property.Property) }, { Optional(String) })
+		local reads, read_properties = o.read_properties, nil --: is(read_properties, Optional(file_finding.ReadProperties))
+		if reads then
+			read_properties = { version = reads.version, read = function(file, name, told)
+				return reads.read(file, name, function(read)
+					local all = read.is == "done" and read.value or nil
+					if all then lines[file] = line_of(all) end
+					told(read)
+				end)
+			end }
+		end
 		local function read_text(file, _, told)
 			--: is(file, files.File)
 			--: is(told, results.Told(Optional(results.Content(String))))
@@ -92,7 +123,7 @@ function M.new(o)
 					if read.is ~= "done" then return told(read) end
 					-- What comes later in it can say more.
 					local text = text_files.decoded(read.value, text_files.recognized(read.value, nil, nil) or id)
-					lines[file] = line_with(text, words)
+					lines[file] = line_with(text, sought[1])
 					told(results.done(text))
 				end))
 			end))
@@ -104,7 +135,7 @@ function M.new(o)
 		for i, root in ipairs(o.roots()) do
 			local name = tostring(i)
 			by_name[name] = root
-			sources[i] = { name = name, findable = folder_finding.findable(o.tools, visible(root.folder), read_text) }
+			sources[i] = { name = name, findable = folder_finding.findable(o.tools, visible(root.folder), read_text, read_properties) }
 		end
 		local steps, count = results.steps(), 0
 		local function heard(told)
@@ -131,7 +162,7 @@ function M.new(o)
 			if more and count < MOST then steps.now(more(heard)) else ended() end
 		end
 		--: is(heard, results.Told(results.Part(finding.Arrival(folder_finding.Found))))
-		steps.now(finding.all(o.tools, sources).find(property.typed(words), heard))
+		steps.now(finding.all(o.tools, sources).find(conditions, heard))
 		return steps.running
 	end
 end

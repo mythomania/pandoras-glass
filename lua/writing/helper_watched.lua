@@ -3,17 +3,19 @@ local helper = require("writing.helper")
 local results = require("results")
 local watching = require("watching")
 
---: Place = OneOf("Completion.explanation", "Completion.label", "Fix.title", "NewText.content", "OpenText.change", "OpenText.content", "OpenText.explain", "Problem.message", "Renaming.new_name", "TextChange.text")
+--: Place = OneOf("Completion.explanation", "Completion.label", "Fix.title", "NewText.content", "OpenText.change", "OpenText.content", "OpenText.explain", "Problem.message", "Renaming.new_name", "TextChange.text", "TextEdit.text")
 --: NewText = { name = String, content = watching.Content }
 --: TextChange = { name = String, from_byte = Number, to_byte = Number, text = watching.Content }
+--: TextEdit = { from_byte = Number, to_byte = Number, text = watching.Content }
 --: Fix = { title = watching.Content, changes = List(TextChange) }
 --: Problem = { from_byte = Number, to_byte = Number, kind = helper.ProblemKind, message = watching.Content, list_fixes = Function({ results.Told(List(helper.Fix)) }, { results.Running }) }
 --: Completion = { label = watching.Content, explanation = Optional(watching.Content), changes = List(TextChange) }
 --: Renaming = { at_byte = Number, new_name = watching.Content }
---: OpenText = { name = String, content = watching.Content, list_problems = Function({ results.Told(List(helper.Problem)) }, { results.Running }), change = Function({ results.Content(String), results.Told(helper.OpenText) }, { results.Running }), close = Function({ results.Told(results.Nothing) }, { results.Running }), complete = Optional(Function({ Number, results.Told(List(helper.Completion)) }, { results.Running })), find_definitions = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), find_uses = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), explain = Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })), rename = Optional(Function({ helper.Renaming, results.Told(List(helper.TextChange)) }, { results.Running })) }
+--: OpenText = { name = String, content = watching.Content, list_problems = Function({ results.Told(List(helper.Problem)) }, { results.Running }), change = Function({ results.Content(String), results.Told(helper.OpenText) }, { results.Running }), edit = Optional(Function({ List(helper.TextEdit), results.Told(helper.OpenText) }, { results.Running })), close = Function({ results.Told(results.Nothing) }, { results.Running }), complete = Optional(Function({ Number, results.Told(List(helper.Completion)) }, { results.Running })), find_definitions = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), find_uses = Optional(Function({ Number, results.Told(List(helper.TextPlace)) }, { results.Running })), explain = Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })), rename = Optional(Function({ helper.Renaming, results.Told(List(helper.TextChange)) }, { results.Running })) }
 --: Problem_list_fixes = { does = "helper.Problem.list_fixes", on = Problem, result = Optional(results.Result(List(Fix))) }
 --: OpenText_list_problems = { does = "helper.OpenText.list_problems", on = OpenText, result = Optional(results.Result(List(Problem))) }
 --: OpenText_change = { does = "helper.OpenText.change", on = OpenText, given = watching.Content, result = Optional(results.Result(OpenText)) }
+--: OpenText_edit = { does = "helper.OpenText.edit", on = OpenText, given = List(TextEdit), result = Optional(results.Result(OpenText)) }
 --: OpenText_close = { does = "helper.OpenText.close", on = OpenText, result = Optional(results.Result(results.Nothing)) }
 --: OpenText_complete = { does = "helper.OpenText.complete", on = OpenText, given = Number, result = Optional(results.Result(List(Completion))) }
 --: OpenText_find_definitions = { does = "helper.OpenText.find_definitions", on = OpenText, given = Number, result = Optional(results.Result(List(helper.TextPlace))) }
@@ -22,7 +24,7 @@ local watching = require("watching")
 --: OpenText_rename = { does = "helper.OpenText.rename", on = OpenText, given = Renaming, result = Optional(results.Result(List(TextChange))) }
 --: Helper_open = { does = "helper.Helper.open", on = helper.Helper, given = NewText, result = Optional(results.Result(OpenText)) }
 --: Helper_close = { does = "helper.Helper.close", on = helper.Helper, result = Optional(results.Result(results.Nothing)) }
---: Call = OneOf(Problem_list_fixes, OpenText_list_problems, OpenText_change, OpenText_close, OpenText_complete, OpenText_find_definitions, OpenText_find_uses, OpenText_explain, OpenText_rename, Helper_open, Helper_close)
+--: Call = OneOf(Problem_list_fixes, OpenText_list_problems, OpenText_change, OpenText_edit, OpenText_close, OpenText_complete, OpenText_find_definitions, OpenText_find_uses, OpenText_explain, OpenText_rename, Helper_open, Helper_close)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Problem = Optional(Function({ Problem }, {})), OpenText = Optional(Function({ OpenText }, {})), Helper = Optional(Function({ helper.Helper }, {})) }
 
@@ -71,6 +73,22 @@ end
 function texts.TextChange(value)
 	--: is(value, TextChange)
 	return watching.fields("TextChange", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
+end
+
+function kinds.TextEdit(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, helper.TextEdit)
+		local own = { from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "TextEdit.text")).note(value.text) } --: is(own, TextEdit)
+		return own
+	end
+	--: is_function(note, { helper.TextEdit }, { TextEdit })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.TextEdit, { Watcher }, { watching.Kind(helper.TextEdit, TextEdit) })
+function texts.TextEdit(value)
+	--: is(value, TextEdit)
+	return watching.fields("TextEdit", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.TextPlace(_)
@@ -191,7 +209,7 @@ function kinds.OpenText(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, helper.OpenText)
-		local own = { name = value.name, content = watching.content(keeps(watcher, "OpenText.content")).note(value.content), list_problems = value.list_problems, change = value.change, close = value.close, complete = value.complete, find_definitions = value.find_definitions, find_uses = value.find_uses, explain = value.explain, rename = value.rename } --: is(own, OpenText)
+		local own = { name = value.name, content = watching.content(keeps(watcher, "OpenText.content")).note(value.content), list_problems = value.list_problems, change = value.change, edit = value.edit, close = value.close, complete = value.complete, find_definitions = value.find_definitions, find_uses = value.find_uses, explain = value.explain, rename = value.rename } --: is(own, OpenText)
 		if keeps(watcher, "OpenText.content") then OpenText_whole[own] = value end
 		return own
 	end
@@ -205,6 +223,7 @@ function kinds.OpenText(watcher)
 		--: is(value, helper.OpenText)
 		local own_list_problems = value.list_problems
 		local own_change = value.change
+		local own_edit = value.edit
 		local own_close = value.close
 		local own_complete = value.complete
 		local own_find_definitions = value.find_definitions
@@ -227,6 +246,13 @@ function kinds.OpenText(watcher)
 				return call
 			end)(told)
 		end,
+			edit = own_edit and function(given, told)
+			local given_noted = watching.list(kinds.TextEdit(watcher)).note(given)
+			return watching.called(function(own_told) return own_edit(watching.list(kinds.TextEdit(watcher)).unwrap(given), own_told) end, kinds.OpenText(watcher), watcher.began, function(result)
+				local call = { does = "helper.OpenText.edit", on = on(), given = given_noted, result = result } --: is(call, OpenText_edit)
+				return call
+			end)(told)
+		end or nil,
 			close = watching.called(own_close, watching.nothing, watcher.began, function(result)
 				local call = { does = "helper.OpenText.close", on = on(), result = result } --: is(call, OpenText_close)
 				return call
@@ -375,6 +401,9 @@ function M.visit(call, visitor)
 	elseif call.does == "helper.OpenText.change" then
 		walks.OpenText(call.on, visitor)
 		watching.walk_result(walks.OpenText)(call.result, visitor)
+	elseif call.does == "helper.OpenText.edit" then
+		walks.OpenText(call.on, visitor)
+		watching.walk_result(walks.OpenText)(call.result, visitor)
 	elseif call.does == "helper.OpenText.close" then
 		walks.OpenText(call.on, visitor)
 	elseif call.does == "helper.OpenText.complete" then
@@ -403,6 +432,8 @@ function M.to_text(call)
 		return texts.OpenText(call.on) .. ": list_problems()" .. watching.result_text(watching.list_text(texts.Problem))(call.result)
 	elseif call.does == "helper.OpenText.change" then
 		return texts.OpenText(call.on) .. ": change(" .. watching.content_text(call.given) .. ")" .. watching.result_text(texts.OpenText)(call.result)
+	elseif call.does == "helper.OpenText.edit" then
+		return texts.OpenText(call.on) .. ": edit(" .. watching.list_text(texts.TextEdit)(call.given) .. ")" .. watching.result_text(texts.OpenText)(call.result)
 	elseif call.does == "helper.OpenText.close" then
 		return texts.OpenText(call.on) .. ": close()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "helper.OpenText.complete" then

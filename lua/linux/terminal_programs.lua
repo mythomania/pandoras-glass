@@ -33,6 +33,7 @@ return function(options)
 	--: is(options, Options)
 	local c, socket, memory = options.c, options.socket, options.memory
 	local files = require("linux.files")(c, memory)
+	local ending = require("linux.ending")(c)
 	local descriptors = require("linux.descriptors")(c, memory, socket.watch)
 	local room = memory.Bytes(CHUNK)
 
@@ -204,7 +205,7 @@ return function(options)
 		-- `fd` and `peers` came after that list, and O_CLOEXEC closes them.
 		if ok then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, command.directory) end
 		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = c.posix_spawn(path, actions, attributes, command.words, command.environment) end
+		if ok then pid, why = ending.spawn(path, actions, attributes, command.words, command.environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
 		let_go()

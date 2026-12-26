@@ -6,7 +6,10 @@
 --     name(address) -> how a text is called in the list
 --     colors(index, read) -> the text that read() returns in a writing.colorer, as the text of that index in the set; or nil
 --     code(index) -> what its lines are written with (fields.Code), or nil if it isn't code
---   own.set; own:chosen() -> which entries are chosen (edit_set.Chosen); at first all of them
+--     open(entry): Enter or a double press on the row of that entry; nil: nothing
+--   own:active() -> the entry whose row is active, or nil
+--     proposes: false: only the places are shown, without checkboxes, and in the text as it is. nil: true
+--   own:propose(so): changes that. own.set; own:chosen() -> which entries are chosen (edit_set.Chosen); at first all of them
 --   own:choose(entries, so): the entries of these indices are chosen from now on, or not
 --   own:show(row): selects a row of the list, by its key
 --   own:replace(set, left_out): the same proposal for texts that have changed, as edit_set.moved returns it
@@ -22,6 +25,7 @@ local choices = require("ui.choice")
 local colorers = require("writing.colorer")
 local controls = require("ui.control")
 local edit_set = require("text.edit_set")
+local edits = require("text.edit")
 local fields = require("ui.field")
 local keeping = require("ui.kept")
 local lays = require("ui.lays")
@@ -35,7 +39,7 @@ local M = {}
 -- How much of a line is shown in the list, and how much of it before the edit, in bytes.
 local MOST, MOST_BEFORE = 200, 60
 
---: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), kept = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.Colored) }), code = Function({ Number }, { Optional(fields.Code) }) }
+--: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), kept = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.Colored) }), code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean), open = Optional(Function({ Number }, {})) }
 -- text: its index. at, count: which one it is of how many on its level. entry: nil for the row of the text itself. part: the first one of the entry in that text.
 --: Row = { text = Number, entry = Optional(Number), part = Optional(edit_set.EditPart), at = Number, count = Number }
 
@@ -88,6 +92,7 @@ local BESIDE = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { k
 local ROW = { lay = BESIDE } --: is(ROW, looks.Rule)
 local INDENTED = { before = 1.25, lay = BESIDE } --: is(INDENTED, looks.Rule)
 local PLAIN = {} --: is(PLAIN, looks.Rule)
+local PLACE = { before = 1.25 } --: is(PLACE, looks.Rule)
 
 function M.new(o)
 	--: is(o, Options)
@@ -96,7 +101,7 @@ function M.new(o)
 	for i in ipairs(o.set.entries) do chosen[i] = true end
 	local noted, choice, field, shown, reader, previewed, wrong = changes.new(), choices.new(nil), nil, nil, nil, nil, nil
 	--: is(field, Optional(fields.Field)); is(shown, Optional(Number)); is(reader, Optional(changes.Reader)); is(previewed, Optional(String)); is(wrong, Optional(String))
-	local self = setmetatable({ o = o, set = o.set, picked = chosen, closed = closed, keys = keys, rows = rows, index_of = index_of, by_text = by_text, noted = noted, choice = choice, field = field, shown = shown, reader = reader, previewed = previewed, wrong = wrong }, Review)
+	local self = setmetatable({ o = o, set = o.set, picked = chosen, closed = closed, keys = keys, rows = rows, index_of = index_of, by_text = by_text, proposes = o.proposes ~= false, given = "", noted = noted, choice = choice, field = field, shown = shown, reader = reader, previewed = previewed, wrong = wrong }, Review)
 	index_rows(self)
 	local source = {
 		count = function() noted:read("rows") return #self.keys end,
@@ -111,9 +116,13 @@ function M.new(o)
 	--: is(source, controls.Source)
 	local list = nil --: is(list, Optional(lists.ListBox))
 	list = lists.new({ name = o.set.title, source = source, asked = o.kept:asking():of(source), choice = choice, open = function(open)
-		for _, key in ipairs(open) do self:fold(key) end
+		for _, key in ipairs(open) do
+			local row = self.rows[key]
+			local entry, open_one = row and row.entry, o.open
+			if entry and open_one then open_one(entry) else self:fold(key) end
+		end
 	end, first = function(e)
-		if (e.key == "space" or e.text == " ") and not e.ctrl and not e.alt then
+		if self.proposes and (e.key == "space" or e.text == " ") and not e.ctrl and not e.alt then
 			local all = list and list:chosen() or {}
 			if #all == 0 then return false end
 			-- What the first one becomes, all of them do.
@@ -133,8 +142,13 @@ function M.new(o)
 	self.list = list
 	local function row(key)
 		--: is(key, String)
+		self.noted:read("proposes")
 		local own = self.rows[key]
 		local label = self:label(key)
+		if not self.proposes then
+			local place = { look = PLAIN, thing = { kind = "group", key = "in", look = own and own.entry and PLACE or PLAIN, children = { { kind = "text", key = "place", text = label } } } } --: is(place, things.Cell)
+			return { place }
+		end
 		-- The label isn't part of it, so that a press there selects the row.
 		local check = { kind = "check", key = "on", text = "", label = label, checked = self:checked(key), set = function(so) self:choose(self:entries_of(key), so) end } --: is(check, things.Check)
 		local cell = { look = PLAIN, thing = { kind = "group", key = "in", look = own and own.entry and INDENTED or ROW, children = { check, { kind = "text", key = "label", text = label } } } } --: is(cell, things.Cell)
@@ -200,6 +214,24 @@ function Review:choose(entries, so)
 	self.noted:wrote("chosen")
 end
 
+function Review:propose(so)
+	--: is(so, Boolean)
+	if self.proposes == so then return end
+	self.proposes = so
+	-- The preview is made anew, as it's another kind of text.
+	self:close()
+	self:preview(self.choice.active)
+	self.noted:wrote("proposes")
+end
+
+function Review:active()
+	self.choice.changes:read("active")
+	local active = self.choice.active
+	local row = active and self.rows[active]
+	return row and row.entry
+end
+--: is_function(Review.active, { Review }, { Optional(Number) })
+
 function Review:chosen()
 	self.noted:read("chosen")
 	return self.picked
@@ -258,7 +290,8 @@ function Review:preview(key)
 	local index = row and row.text or self.shown
 	local text = index and self.set.texts[index]
 	if not index or not text then return end
-	local all, why = edit_set.parts(self.set, self.picked)
+	local all, why = nil, nil --: is(all, Optional(List(List(edits.Part)))); is(why, Optional(String))
+	if self.proposes then all, why = edit_set.parts(self.set, self.picked) end
 	local parts = all and all[index] or {}
 	local content, at = {}, 0 --: is(content, List(String))
 	for _, one in ipairs(parts) do
@@ -276,18 +309,19 @@ function Review:preview(key)
 		self.field, self.shown, field = new, index, new
 		new:write_as(self.o.code(index))
 		new:color(self.o.colors(index, function() return new:text() end))
-		new:compare(pieces.of(text.content), nil, self.o.colors(index, function() return text.content end))
+		if self.proposes then new:compare(pieces.of(text.content), nil, self.o.colors(index, function() return text.content end)) end
 		new.on:select(0, 0)
-	elseif whole ~= field:text() then
+	elseif whole ~= self.given then
 		local caret = field.on.caret
 		field.on:set_text(whole)
 		field.on:select(math.min(caret, #whole), math.min(caret, #whole))
 	end
+	self.given = whole
 	local part = row and row.part
-	if part then
+	if part and self.proposes then
 		local to = edit_set.place(parts, part.from_byte)
 		field.on:select(to, to)
-	end
+	elseif part then field.on:select(part.from_byte, part.to_byte) end
 	field:touched()
 	self.noted:wrote("shown")
 end
@@ -336,15 +370,17 @@ end
 function Review:status()
 	self.noted:read("chosen")
 	self.noted:read("rows")
+	self.noted:read("proposes")
 	local count, all, texts, seen = 0, #self.set.entries, 0, {} --: is(seen, Set(Number))
 	for i, entry in ipairs(self.set.entries) do
-		if self.picked[i] then
+		if self.picked[i] or not self.proposes then
 			count = count + 1
 			for _, part in ipairs(entry.parts) do
 				if not seen[part.text] then seen[part.text], texts = true, texts + 1 end
 			end
 		end
 	end
+	if not self.proposes then return ("%s in %s"):format(count == 1 and "1 match" or count .. " matches", texts == 1 and "1 file" or texts .. " files") end
 	if count == 0 then return "No changes selected" end
 	return ("%s in %s"):format(count == all and (all == 1 and "1 change" or all .. " changes") or ("%d of %d changes"):format(count, all), texts == 1 and "1 file" or texts .. " files")
 end

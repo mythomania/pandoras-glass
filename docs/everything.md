@@ -156,10 +156,14 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
   avoid technical terms by paraphrasing them ("where the window takes the pointer" for input region, "whoever", "what is there", "can be had"). An LLM's instructions caused that, and
   agents copied it from each other; the user calls it "poisoned context". Don't imitate it, and fix it in the text you're changing anyway.
 
-## Status, December 26, 2026
+## Status, December 27, 2026
 
-There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files: folders, images and text files. Code colors, tables, JSON as a tree and
-the search index are merged into the branch together, but not into that program yet. Documents, audio, video, terminals and notes can be read by the code and have no view yet. The web
-page can't show real data yet.
+There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files: folders, images, texts, code with colors, tables, and JSON as a tree.
+Merged into the branch together, but not in that version yet: finding and replacing in files, sharing with a browser on another device (off by default), and the fixed lens on Hyprland.
+Being built: metadata of images, a view for films, editing in the browser, and the search index in the app. Documents, terminals and notes can be read by the code and have no view yet.
+
+Defaults that Claude chose and the user was told about, but hasn't answered. All of them are to be adjustable: devices can only change files over encrypted connections; a folder is
+only indexed for search after a click; a cropped image keeps its location.
+
 examples/, lua/example and bin/loose are left over from the separate programs. General code has been moved out of them, and nothing new may
 use them. Whether to delete them is up to the user, and still open.

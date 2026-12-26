@@ -13,12 +13,15 @@
 --   selections:set(which, text, serial), selections:get(which, fn): the same for text. fn(text or nil), from within poll
 --   selections:drag(offered, serial, from, icon) -> whether it started. from: the wl_surface that was pressed; icon: a wl_surface to show
 --     at the pointer, or nil. Calls offered.ended at the end
+--   selections.of_desktop(conn, seat, pipes, later) -> clipboard.system_clipboard's SystemClipboard, through data control, or nil if the compositor doesn't have that. The connection has to
+--     be one of its own, which stays
 --   selections:hear(on_drag): on_drag(what, given, on, x, y) is called when something is dragged over our surfaces, by any program. what: "enter",
 --     "move", "leave", "drop"; on: the wl_surface; x, y: in it. After "drop", given.done() has to be called once
 local descriptors = require("linux.descriptors")
 local latin1 = require("window.latin1")
 local libc = require("c.libc")
 local selections = require("window.selections")
+local system_clipboard = require("clipboard.system_clipboard")
 local wire = require("wayland.wire")
 
 local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.read_fixed, wire.read_string
@@ -31,10 +34,11 @@ local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.rea
 --: local Given = selections.Given
 
 
---: Kind = { global = String, version = Number, set_selection = Number, receive = Number, offer_destroy = Number, ev_send = Number, ev_cancelled = Number, ev_selection = Number, ev_enter = Optional(Number) }
+-- ev_primary: the primary selection, which nobody here wants. has_serial: whether set_selection needs the input event that caused it.
+--: Kind = { global = String, version = Number, has_serial = Boolean, ev_primary = Optional(Number), set_selection = Number, receive = Number, offer_destroy = Number, ev_send = Number, ev_cancelled = Number, ev_selection = Number, ev_enter = Optional(Number) }
 -- offers: the MIME types of each. offer: the current selection.
--- source, ours: set while we own the selection. version: of the manager
---: Selection = { kind = Kind, manager = Number, version = Number, device = Number, offers = Map(Number, Map(String, Boolean)), offer = Optional(Number), source = Optional(Number), ours = Optional(Offered) }
+-- source, ours: set while we own the selection. version: of the manager. changed(): called when the selection is a different one
+--: Selection = { kind = Kind, manager = Number, version = Number, device = Number, offers = Map(Number, Map(String, Boolean)), offer = Optional(Number), source = Optional(Number), ours = Optional(Offered), changed = Optional(Function({}, {})) }
 -- serial: of its "enter". taken: whether a type was accepted. action: chosen by the compositor, 0 for none
 --: Over = { offer = Number, serial = Number, on = Number, x = Number, y = Number, given = Given, taken = Boolean, action = Number }
 
@@ -46,12 +50,19 @@ Selections.__index = Selections
 -- clipboard, and drag and drop) and
 -- zwp_primary_selection_device_manager_v1.
 local KINDS = {
-	clipboard = { global = "wl_data_device_manager", version = 3, set_selection = 1, receive = 1, offer_destroy = 2,
+	clipboard = { global = "wl_data_device_manager", version = 3, has_serial = true, ev_primary = nil, set_selection = 1, receive = 1, offer_destroy = 2,
 		ev_send = 1, ev_cancelled = 2, ev_selection = 5, ev_enter = 1 },
-	primary = { global = "zwp_primary_selection_device_manager_v1", version = 1, set_selection = 0, receive = 0,
+	primary = { global = "zwp_primary_selection_device_manager_v1", version = 1, has_serial = true, ev_primary = nil, set_selection = 0, receive = 0,
 		offer_destroy = 1, ev_send = 0, ev_cancelled = 1, ev_selection = 1, ev_enter = nil },
 }
 --: is(KINDS, Map(String, Kind))
+-- Data control: the clipboard for programs without focus. Both protocols are the same apart from their names; the newer one comes first.
+local function data_control(global)
+	--: is(global, String)
+	return { global = global, version = 1, has_serial = false, ev_primary = 3, set_selection = 0, receive = 0, offer_destroy = 1, ev_send = 0, ev_cancelled = 1, ev_selection = 1, ev_enter = nil }
+end
+--: is_function(data_control, { String }, { Kind })
+local DATA_CONTROLS = { data_control("ext_data_control_manager_v1"), data_control("zwlr_data_control_manager_v1") }
 -- The only wl_data_device_manager.dnd_action that we use, so that dragging something out of here never deletes it.
 local COPY = 1
 
@@ -136,6 +147,10 @@ function Selections:device_event(sel, opcode, payload)
 		local id = read_u32(payload, 0)
 		if sel.offer and sel.offer ~= id then self:drop_offer(sel, sel.offer) end
 		sel.offer = id ~= 0 and id or nil
+		local changed = sel.changed
+		if changed then changed() end
+	elseif opcode == k.ev_primary then
+		self:drop_offer(sel, read_u32(payload, 0))
 	elseif not k.ev_enter then
 		return
 	elseif opcode == k.ev_enter then
@@ -204,7 +219,7 @@ function Selections:offer(which, offered, serial)
 		if tell then tell(false) end
 	end
 	if not offered then
-		if had then conn:send(sel.device, k.set_selection, u32(0) .. u32(serial)) end
+		if had then conn:send(sel.device, k.set_selection, u32(0) .. (k.has_serial and u32(serial) or "")) end
 		return
 	end
 	local source = source_of(self, sel, offered, function(gone)
@@ -213,7 +228,7 @@ function Selections:offer(which, offered, serial)
 		local tell = offered.ended
 		if tell then tell(false) end
 	end, nothing)
-	conn:send(sel.device, k.set_selection, u32(source) .. u32(serial))
+	conn:send(sel.device, k.set_selection, u32(source) .. (k.has_serial and u32(serial) or ""))
 	sel.source, sel.ours = source, offered
 end
 
@@ -255,15 +270,7 @@ function Selections:given(which)
 	local sel = self.selections[which]
 	if not sel then return nil end
 	local ours, offer = sel.ours, sel.offer
-	if ours then
-		local types = {}
-		--: is(types, Map(String, Boolean))
-		for _, mime in ipairs(ours.types) do types[mime] = true end
-		return { types = types, read = function(mime, fn)
-			if not types[mime] then return self.later(function() fn(nil) end) end
-			ours.write(mime, function(bytes) self.later(function() fn(bytes) end) end)
-		end, take = nothing, done = nothing }
-	end
+	if ours then return selections.from_here(ours, self.later) end
 	if not offer then return nil end
 	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn) end, take = nothing, done = nothing }
 end
@@ -281,6 +288,24 @@ function Selections:get(which, fn)
 	self.later(function() fn(nil) end)
 end
 
+-- Adds the selection `which` if the compositor has that kind.
+local function add(self, which, k, seat)
+	--: is(self, Selections); is(which, String); is(k, Kind); is(seat, Number)
+	local conn = self.conn
+	local global = conn:global(k.global)
+	if not global then return nil end
+	local manager, version = conn:bind(global, k.version)
+	local device, offers = conn:new_id(), {}
+	--: is(offers, Map(Number, Map(String, Boolean)))
+	local sel = { kind = k, manager = manager, version = version, device = device, offers = offers, offer = nil, source = nil, ours = nil, changed = nil }
+	--: is(sel, Selection)
+	conn:adopt(device, function(opcode, payload) self:device_event(sel, opcode, payload) end)
+	conn:send(manager, 1, u32(device) .. u32(seat)) -- get_(data_)device
+	self.selections[which] = sel
+	return sel
+end
+--: is_function(add, { Selections, String, Kind, Number }, { Optional(Selection) })
+
 function M.new(conn, seat, pipes, later)
 	--: is(conn, Connection)
 	--: is(pipes, descriptors.M)
@@ -290,21 +315,24 @@ function M.new(conn, seat, pipes, later)
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end }, Selections)
 	--: is(self.over, Optional(Over))
 	--: is(self.on_drag, Function({ String, Given, Number, Number, Number }, {}))
-	for which, k in pairs(KINDS) do
-		local global = conn:global(k.global)
-		if global then
-			local manager, version = conn:bind(global, k.version)
-			local device, offers = conn:new_id(), {}
-			--: is(offers, Map(Number, Map(String, Boolean)))
-			local sel = { kind = k, manager = manager, version = version, device = device, offers = offers, offer = nil, source = nil, ours = nil }
-			--: is(sel, Selection)
-			conn:adopt(device, function(opcode, payload) self:device_event(sel, opcode, payload) end)
-			conn:send(manager, 1, u32(device) .. u32(seat)) -- get_(data_)device
-			self.selections[which] = sel
-		end
-	end
+	for which, k in pairs(KINDS) do add(self, which, k, seat) end
 	return self
 end
+
+function M.of_desktop(conn, seat, pipes, later)
+	--: is(conn, Connection); is(seat, Number); is(pipes, descriptors.M); is(later, Function({ Function({}, {}) }, {}))
+	local all = {} --: is(all, Map(String, Selection))
+	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end }, Selections)
+	--: is(self.over, Optional(Over)); is(self.on_drag, Function({ String, Given, Number, Number, Number }, {}))
+	local sel = nil --: is(sel, Optional(Selection))
+	for _, k in ipairs(DATA_CONTROLS) do sel = sel or add(self, "clipboard", k, seat) end
+	local own = sel
+	if not own then return nil end
+	return { follow = function(hear)
+		own.changed = function() later(function() hear({ given = self:given("clipboard"), program = nil }) end) end
+	end, offer = function(offered) self:offer("clipboard", offered, 0) end, close = function() own.changed = nil end }
+end
+--: is_function(M.of_desktop, { Connection, Number, descriptors.M, Function({ Function({}, {}) }, {}) }, { Optional(system_clipboard.SystemClipboard) })
 
 M.Selections = Selections
 

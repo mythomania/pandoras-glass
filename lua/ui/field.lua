@@ -9,12 +9,14 @@
 --   field:compare(base, how, colored): shows the differences from another Version of the text, also while it's edited. how: text.difference's, exact by default. colored: the colors of the base, from a writing.colorer. nil: ends the comparison
 --     field.comparison: the text.comparison, or nil
 --   field:write_as(code): turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, and lines can be commented out. nil: turns it off. field.code: the current value
+--     field.folding: which lines are folded (text.folding); nil if it isn't code
 --   field:shown() -> a number that changes with each edit; parts that read it are described again
 --   field:ask(): requests the focus; field.asks: true until it has it
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
 --   field:can_step(is_forth), field:step(is_forth): undo and redo
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. field:go_to_change(): moves the caret to the first difference
+--   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
@@ -22,6 +24,7 @@ local colorings = require("writing.coloring")
 local comparisons = require("text.comparison")
 local difference = require("text.difference")
 local edits = require("text.edit")
+local foldings = require("text.folding")
 local pieces = require("text.pieces")
 
 local M = {}
@@ -41,6 +44,9 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 -- line: the marker for line comments. around: the markers for block comments (as in writing.languages). indent: one level of indentation if the text has none yet; a tab by default.
 --: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String) }
 
+-- text: what was between these bytes when somebody saw it.
+--: Place = { from_byte = Number, to_byte = Number, text = String }
+
 local Field = {}
 Field.__index = Field
 
@@ -59,9 +65,11 @@ function M.new(o, saved)
 	--: is(code, Optional(Code))
 	local comparison = nil
 	--: is(comparison, Optional(comparisons.Comparison))
+	local folding = nil
+	--: is(folding, Optional(foldings.Folding))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, comparison = comparison, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	return setmetatable({ on = on, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
@@ -200,9 +208,37 @@ function Field:go_to_change()
 	self:touched()
 end
 
+function Field:show_place(place)
+	--: is(place, Place)
+	local on, from, to = self.on, place.from_byte, place.to_byte
+	if pieces.between(on.content, from, to) ~= place.text then
+		local text = on:text()
+		local after, before = text:find(place.text, math.min(from, #text) + 1, true), nil --: is(before, Optional(Number))
+		local at = text:find(place.text, 1, true)
+		while at and at <= from do
+			before = at
+			at = text:find(place.text, at + 1, true)
+		end
+		local nearest = before and (not after or from + 1 - before <= after - from - 1) and before or after
+		-- The place can also be in the middle of a character now.
+		from = nearest and nearest - 1 or math.min(from, #text)
+		while from > 0 and is_middle(text, from) do from = from - 1 end
+		to = nearest and from + #place.text or from
+	end
+	on:select(from, to)
+	self:ask()
+end
+
 function Field:write_as(code)
 	--: is(code, Optional(Code))
 	self.code = code
+	local folding = self.folding
+	if code and not folding then
+		self.folding = foldings.new(self.on, function() self:touched() end)
+	elseif folding and not code then
+		folding:close()
+		self.folding = nil
+	end
 	self:touched()
 end
 

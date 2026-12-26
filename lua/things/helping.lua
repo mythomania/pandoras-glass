@@ -31,7 +31,7 @@ function M.serve(options)
 		now_ms = options.now_ms, is_helped = true })
 	if not opened then error(why, 0) end
 	local kept, now_ms = opened, options.now_ms
-	local more, settling, stored = true, 0, now_ms()
+	local more, settling, stored, erasing = true, 0, now_ms(), true
 	local taking = {}
 	--: is(taking, List(contents_of_stores.Step))
 	-- What programs left that ended while they brought something in. Once is enough.
@@ -70,6 +70,8 @@ function M.serve(options)
 			else
 				is_locked = true
 			end
+		elseif erasing then
+			erasing, is_locked = kept:finish_erasing(function(named, time) options.contents:erase(named, time) end)
 		elseif more then
 			if now_ms() - stored > STORE_MS then store_log() end
 			local unmade = #kept:unsorted()
@@ -82,13 +84,13 @@ function M.serve(options)
 			is_locked = not store_log()
 		end
 		-- It rests as long as it worked, so others who want to write get their turn.
-		local ms = is_locked and AGAIN_MS or (more or settling > 0 or sweep) and math.max(REST_MS, math.ceil(now_ms() - from)) or taking[1] and 0 or -1
+		local ms = is_locked and AGAIN_MS or (more or settling > 0 or erasing or sweep) and math.max(REST_MS, math.ceil(now_ms() - from)) or taking[1] and 0 or -1
 		local said = options.wait(ms)
 		if not said then break end
 		for _, message in ipairs(said) do
 			local kind = message:sub(1, 1)
 			if kind == "s" then settling = settling + 1 end
-			if kind == "t" then more = true end
+			if kind == "t" then more, erasing = true, true end
 			if kind == "c" then
 				local name, path = message:match("^c([^%z]*)%z?(.*)$")
 				if name then taking[#taking + 1] = options.contents:taking(name, path ~= "" and path or nil) end

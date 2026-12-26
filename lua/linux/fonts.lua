@@ -1,0 +1,52 @@
+-- The fonts of the system, by way of fontconfig's settings.
+--
+--   fonts(options) -> text.fonts' Fonts; options:
+--     c, memory, hb: as in linux.system, hb as HarfBuzz' library. locale: such as "ja_JP.UTF-8"
+--     getenv: only for the variables that fontconfig reads. kept_in: the file for what is known of the fonts, or nil: each start reads them all
+local c_harfbuzz = require("c.harfbuzz")
+local files_of = require("linux.files")
+local font_file = require("text.font_file")
+local fontconfig = require("text.fontconfig")
+local fonts = require("text.fonts")
+local harfbuzz = require("text.harfbuzz")
+local libc = require("c.libc")
+local memories = require("bind.memory")
+local system_fonts = require("text.system_fonts")
+
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, memory = memories.Memory, locale = String, getenv = Function({ String }, { Optional(String) }), kept_in = Optional(String), log = Function({ String }, {}) }
+--: extends(files_of.File, font_file.File)
+
+return function(opts)
+	--: is(opts, Options)
+	local memory, log, kept_in = opts.memory, opts.log, opts.kept_in
+	local file, hb = files_of(opts.c, memory), harfbuzz(opts.hb, memory)
+
+	local function open_font(p)
+		--: is(p, String)
+		local font, err = file.open(p)
+		if not font then return nil, err end
+		return font
+	end
+	--: is_function(open_font, { String }, { Optional(font_file.File), Optional(String) })
+
+	local config, config_error = fontconfig.load({ cwd = (file.cwd()), default_path = "/etc/fonts",
+		getenv = opts.getenv,
+		files = { read_file = file.read_file, kind = file.kind, is_link = file.is_link, list = file.list,
+			realpath = file.realpath } })
+	local fonts_of_system = nil
+	if config then
+		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
+			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
+				open = function(p) return (open_font(p)) end },
+			cache = kept_in and {
+				read = function() return (file.read_file(kept_in)) end,
+				write = function(text)
+					local ok, err = file.replace_file(kept_in, text)
+					if not ok then log("cannot keep the font cache: " .. tostring(err)) end
+				end,
+			} })
+	else
+		log("no system fonts: " .. tostring(config_error))
+	end
+	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system })
+end

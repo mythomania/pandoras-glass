@@ -6,7 +6,8 @@
 --   Opened: exact: the file's content, if an edited picture can be saved to it without losing other data in the file; nil: it can't. close(): the picture is no longer shown
 --     show(part or nil, timers, told) -> Showing: that part, or the whole picture. told(): `solid` is available now
 --     again(around, is_anew, hear): checks the file again. is_anew: reopens it even if it's unchanged
---     png(part, give): the part as a PNG file, or nil
+--     png(part, give): give(png, lost): the part as a PNG file, or nil. lost: a message about metadata that was left out, or nil
+--     without(part or nil, give): that part, or the whole picture, without metadata. give(content, is_png, said): as in picture.metadata.removing; nil: not supported
 --   Again: opened: the new picture. gone: why the file can't be read. why: why it can be read but not shown. All nil: the picture is unchanged
 --   Showing: solid: picture.solid, for an animated picture with transparency
 local changes = require("things.changes")
@@ -14,6 +15,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local paints = require("draw.paint")
 local pictures = require("picture.picture")
+local on_plane = require("everything.on_plane")
 local planes = require("ui.plane")
 local popups = require("window.popup")
 local results = require("results")
@@ -28,13 +30,13 @@ local way = require("everything.way")
 --: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }) }
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, exact = Optional(String), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), png = Function({ Part, Function({ Optional(String) }, {}) }, {}), close = Function({}, {}) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, exact = Optional(String), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), png = Function({ Part, Function({ Optional(String), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), Function({ Optional(String), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener }
 
--- The minimum size of a window, so that it can still be grabbed, and the maximum size if the screen size is unknown (logical pixels). INSET: the part of each side that is outside of the initial crop area, so that all
+-- The part of each side that is outside of the initial crop area, so that all
 -- of its edges can be grabbed.
-local LEAST, USUAL_W, USUAL_H, INSET = 24, 1200, 800, 1 / 8
+local INSET = 1 / 8
 -- How far from an edge a press still grabs it (logical pixels).
 local NEAR = 4
 
@@ -83,9 +85,8 @@ return function(o)
 				local part, showing, is_cropping = part_of(step_of(around.saved)), nil, false
 				--: is(part, pictures.Part); is(showing, Optional(Showing)); is(is_cropping, Boolean)
 				local solid_number = 0
-				local plane = kept:plane("picture")
-				if plane.fits == "whole" then plane:fit("all") end
-				plane:grows_with(around.frame)
+				local placed = on_plane.new(around, "picture")
+				local plane = placed.plane
 				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
 				--: is_function(is_cropped, {}, { Boolean })
 				local function look_at(new)
@@ -156,9 +157,10 @@ return function(o)
 				local function cropped_name() return (around.thing.name:match("^(.+)%.[^.]+$") or around.thing.name) .. " cropped.png" end
 				--: is_function(cropped_name, {}, { String })
 				local function cropped_png(give)
-					--: is(give, Function({ Optional(String) }, {}))
+					--: is(give, Function({ Optional(String), Optional(String) }, {}))
 					picture.png(part, give)
 				end
+				--: is_function(cropped_png, { Function({ Optional(String), Optional(String) }, {}) }, {})
 				-- Writes new content to the file, and updates the visible part and the undo steps.
 				local function write(to, new_part, done)
 					--: is(to, String); is(new_part, pictures.Part)
@@ -179,7 +181,7 @@ return function(o)
 				--: is_function(write, { String, pictures.Part, Function({ Optional(String) }, {}) }, {})
 				local function save(old)
 					--: is(old, String)
-					cropped_png(function(png)
+					cropped_png(function(png, lost)
 						if not png then return around.say("Can't read the picture.") end
 						local old_part = part
 						local new_part = { x = 0, y = 0, width = part.width, height = part.height } --: is(new_part, pictures.Part)
@@ -188,7 +190,7 @@ return function(o)
 							if why then return around.say("Not saved, because the original can't be moved to the trash: " .. why) end
 							write(png, new_part, function(trouble)
 								if trouble then return around.say("Not saved: " .. trouble) end
-								around.say("Saved. The original is in the trash.")
+								around.say("Saved. The original is in the trash." .. (lost and "\n" .. lost or ""))
 								around.did({ text = "save", back = function(done) write(old, old_part, done) end, forth = function(done) write(png, new_part, done) end })
 							end)
 						end)
@@ -240,13 +242,11 @@ return function(o)
 				look_at(part)
 				told({ page = function()
 						noted:read("")
-						return { title = around.thing.name, look = around.seen("picture", around.thing).picture(behind()), top = {}, main = { kind = "plane", key = "picture", label = around.thing.name, w = part.width, h = part.height, picture = "picture", plane = plane } }
+						return placed.page(part.width, part.height, behind())
 					end, size = function(w, h)
 						noted:read("")
-						-- Keep the scale that it had within the whole picture.
-						local scale = math.min(1, (w or USUAL_W) / whole.width, (h or USUAL_H) / whole.height)
-						return math.max(LEAST, math.floor(part.width * scale + 0.5)), math.max(LEAST, math.floor(part.height * scale + 0.5))
-					end, zoom = function(by) if by then plane:by(by) else plane:be_original() end end, close = function(done)
+						return placed.size(part.width, part.height, whole.width, whole.height, w, h)
+					end, zoom = placed.zoom, close = function(done)
 						token = token + 1
 						local last = showing
 						if last then last.stop() end
@@ -261,12 +261,10 @@ return function(o)
 						return is_cropping and (before_crop.width ~= whole.width or before_crop.height ~= whole.height) or not is_cropping and is_cropped()
 					end, shape = function()
 						noted:read("")
-						-- If only a part of it is visible, the window can have any aspect ratio.
-						if plane:is_part() then return nil end
-						return part.width / part.height
+						return placed.shape(part.width, part.height)
 					end, given = function()
 						if not is_cropped() then return nil end
-						return { name = cropped_name(), type = "image/png", write = cropped_png }
+						return { name = cropped_name(), type = "image/png", write = function(give) cropped_png(function(png) give(png) end) end }
 					end, out = function()
 						local kept_part, steps = is_cropping and before_crop or part, {}
 						--: is(steps, List(Json))
@@ -296,16 +294,25 @@ return function(o)
 						return { says = solid_number .. (all.is_known() and " known " or " ") .. x .. " " .. y .. " " .. scale .. " " .. w .. " " .. h, rects = function() return all.rects(x, y, scale, NEAR, w, h) end }
 					end,
 					actions = function()
-						if not is_cropped() then return {} end
+						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
+						if without then rest[1] = { id = "save_without_metadata", needs = {}, run = function(_, context)
+							without(is_cropped() and part or nil, function(new, is_png, said)
+								local stem, ending = around.thing.name:match("^(.+)%.([^.]+)$")
+								if new then around.add((stem or around.thing.name) .. " without metadata" .. (is_png and ".png" or ending and "." .. ending or ""), new, said) else around.say(said) end
+								context.finish()
+							end)
+						end } end
+						if not is_cropped() then return rest end
 						local out = { { id = "discard", needs = {}, run = function(_, context)
 							crop(whole)
 							context.finish()
 						end }, { id = "save_copy", needs = {}, run = function(_, context)
-							cropped_png(function(png)
-								if png then around.add(cropped_name(), png) else around.say("Can't read the picture.") end
+							cropped_png(function(png, lost)
+								if png then around.add(cropped_name(), png, lost) else around.say("Can't read the picture.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))
+						for _, one in ipairs(rest) do out[#out + 1] = one end
 						local exact = picture.exact
 						if exact then out[#out + 1] = { id = "save", needs = {}, run = function(_, context)
 							save(exact)

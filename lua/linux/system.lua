@@ -29,6 +29,7 @@
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
+--     open_clipboard(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
@@ -77,6 +78,7 @@ local cards = require("linux.card")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
+local clipboards = require("linux.clipboards")
 local companions = require("linux.companions")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
@@ -95,11 +97,8 @@ local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local media_of = require("linux.media")
 local players = require("film.player")
-local font_file = require("text.font_file")
-local fontconfig = require("text.fontconfig")
-local fonts = require("text.fonts")
+local fonts_of = require("linux.fonts")
 local glyphs = require("text.glyphs")
-local harfbuzz = require("text.harfbuzz")
 local http = require("net.http")
 local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
@@ -126,8 +125,8 @@ local indexes = require("finding.indexes")
 local index_places = require("linux.places")
 local staying = require("files.staying")
 local sound = require("sound.output")
-local system_fonts = require("text.system_fonts")
 local thumbnails = require("picture.thumbnails")
+local endings = require("linux.ending")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
@@ -150,7 +149,6 @@ local BUS_MS = 250
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(WindowOptions, windows.Options)
---: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
@@ -162,7 +160,6 @@ return function(opts)
 	local process, file = processes(opts.c), files(opts.c, memory)
 	local socket = sockets(opts.c, memory, log)
 	local descriptor = descriptors(opts.c, memory, socket.watch)
-	local hb = harfbuzz(opts.hb, memory)
 	local unpacker = inflate(memory)
 	local images = png(memory, unpacker)
 	local outlines = outline(memory)
@@ -221,35 +218,9 @@ return function(opts)
 	-- The locale of characters and the language of the text shown.
 	local locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or "C"
 
-	local function open_font(p)
-		--: is(p, String)
-		local font, err = file.open(p)
-		if not font then return nil, err end
-		return font
-	end
-	--: is_function(open_font, { String }, { Optional(font_file.File), Optional(String) })
-
-	local config, config_error = fontconfig.load({ cwd = (file.cwd()), default_path = "/etc/fonts",
-		getenv = variables("FONTCONFIG_FILE FONTCONFIG_PATH HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS"),
-		files = { read_file = file.read_file, kind = file.kind, is_link = file.is_link, list = file.list,
-			realpath = file.realpath } })
-	local fonts_of_system = nil
-	if config then
-		local cache = own_path("cache")
-		local kept_in = cache and path.join(cache, "fonts")
-		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
-			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
-				open = function(p) return (open_font(p)) end },
-			cache = kept_in and {
-				read = function() return (file.read_file(kept_in)) end,
-				write = function(text)
-					local ok, err = file.replace_file(kept_in, text)
-					if not ok then log("cannot keep the font cache: " .. tostring(err)) end
-				end,
-			} })
-	else
-		log("no system fonts: " .. tostring(config_error))
-	end
+	local cache = own_path("cache")
+	local fonts = fonts_of({ c = opts.c, hb = opts.hb, memory = memory, locale = locale, kept_in = cache and path.join(cache, "fonts") or nil, log = log,
+		getenv = variables("FONTCONFIG_FILE FONTCONFIG_PATH HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS") })
 
 	local random = file.random
 	local companion = companions.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms })
@@ -460,7 +431,7 @@ return function(opts)
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
-		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
+		fonts = fonts,
 		glyphs = images_of_glyphs,
 		locale = locale,
 		decode_png = images.decode,
@@ -469,6 +440,7 @@ return function(opts)
 		stands = desktops.stands,
 		replace_file = file.replace_file,
 		open_store = open_store,
+		open_clipboard = clipboards({ connection = connections(opts.c, memory, socket), connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
@@ -499,6 +471,8 @@ return function(opts)
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = on_disk,
 		own_directory = own_directory,
+		-- While it's held, a request to end the program waits.
+		hold_ending = endings(opts.c).hold,
 		own_path = own_path,
 		home = home,
 		trash = function(at)

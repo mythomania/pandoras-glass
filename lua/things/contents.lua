@@ -10,6 +10,7 @@
 --     waits for the disk. Whatever ends it in between, it can be begun again with the same
 --   contents:drop(name): a new file that nobody wants
 --   contents:path(hash), contents:is_there(hash), contents:read(hash, at, count) -> bytes from `at` on (from 0), fewer at the end, or nil and why
+--   contents:erase(hash, time): removes one that was erased from the store at that time
 --   contents:sweeping(kept) -> step() -> whether there is more: takes away what programs left that ended in between
 local digest = require("things.digest")
 local hash = require("web.hash")
@@ -162,6 +163,14 @@ function Contents:taking(name, from)
 	return step
 end
 --: is_function(Contents.taking, { Contents, String, Optional(String) }, { Step })
+
+-- What remove of kept:finish_erasing does. A file that is newer than that was written again since, by somebody who is about to name it.
+function Contents:erase(named, time)
+	--: is(named, String); is(time, Number)
+	local path = self:path(named)
+	local stat = self.files.stat(path)
+	if stat and stat.mtime <= time then self.files.remove(path) end
+end
 
 local function from_hex(name)
 	--: is(name, String)

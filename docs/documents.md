@@ -267,7 +267,7 @@ things. Typed, it's written as JSONPath (RFC 9535), as far as that says the same
 somebody else has changed the file come from the text, and nothing here writes a file. It's also why all that isn't changed stays byte by byte: nothing ever writes the whole file from values.
 
 **A language** (`data/language.lua` has the interface; `json.lua`, `yaml.lua`, `toml.lua`, `ini.lua`) knows how it's written, and nothing else does; `data/languages.lua` knows which one a file is in, by its name. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 stay as they are.
-JSON is read where it's looked at. The others are read whole, into a tree that `data/tree.lua` compares before and after each edit.
+JSON is read where it's looked at. The others are read into a tree that `data/tree.lua` compares before and after each edit; from 32 KB on in parts (see “Large files”). `data/rules.lua` says what a description means for what is there, for the tree and for the text.
 
 - **A new or changed value is written as its neighbors are:** quotes, spaces, one line or several, a comma after the last. If there are none, as the rest of the file.
 - **The result is read again before it counts,** and has to say what was meant and leave all else as it was (as `documents.source` does). If it doesn't, nothing is done, and the reason is said.
@@ -299,11 +299,29 @@ in brackets there. The tree makes a line only once it's asked for (`data/structu
 |---|---|---|---|
 | list of records, first look | 4 ms | 11 ms | 160 ms |
 | change a value, delete, move, undo | 1 to 2 ms | 1 to 2 ms | 1 to 2 ms |
-| look for all mistakes, once asked | 0.24 s | 1.1 s | 18 s |
+| look for all mistakes, in slices of 4 ms | | 1 s | |
 | 17,000 and 68,000 names in one record, a change | 40 to 80 ms | 0.2 to 0.4 s | |
 
-It was compared with the reader before it on random texts and changes, also broken ones: the same. *Missing:* looking for mistakes in slices, and all of this for YAML, TOML and INI, which are still read whole after each change. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; problems and conditions in all of it, which are looked
-for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any order, so its headers are kept by their path; YAML's names for values, too. A file opens up to 4 MB now, which is the limit of `everything/open_text.lua`.
+It was compared with the reader before it on random texts and changes, also broken ones: the same. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; and looking for errors, which is done in slices of 4 ms, in files of any size. It stops when the text changes and goes on 0.3 s after the last change; until then the last number stays.
+A file opens up to 4 MB now, which is the limit of `everything/open_text.lua`.
+
+**YAML, TOML and INI** (`data/cuts.lua`, `data/split.lua`): a text from 32 KB on is cut in front of entries whose line can't belong to anything above, into parts of 8 KB or more, also inside of a long entry. A part is read when somebody looks at it, up to 8 are kept, and a change reads only its own one again. With 4 MB of each [T]:
+
+| | first reading | change a value | memory besides the text |
+|---|---|---|---|
+| YAML, 98,000 records in a list | 0.2 s | 3 ms | 35 MB |
+| YAML, a pnpm lockfile; Kubernetes | 0.2 s; 0.14 s | 3 ms | 27 MB; 25 MB |
+| TOML, a Cargo.lock | 0.12 s | 3 ms | 26 MB |
+| INI, 30,000 sections | 0.13 s | 1 ms | 38 MB |
+
+It was compared with reading the whole on random texts, edits and typing: the same, except that broken text can be split into entries in another way, and INI refuses a few additions at the end of the file less or more often. *Where the whole is still read after a change,* 0.2 to 0.7 s for each MB:
+
+- YAML with an alias (`*name`), as it means what stands anywhere above; with `%` directives or tabs in the indentation; with a name twice, or lines that begin less far in than others of the same.
+- TOML whose tables of one name stand in several places, as `[a.b]` can come in any order. A Cargo.lock and most settings are in order.
+- One entry of 64 KB or more without any in it that begin on lines of their own, such as a long list in brackets.
+- Once for a change that isn't inside of one entry: the name of a TOML table, or adding and deleting next to a long entry.
+
+Those that can't be cut open as text beyond 450 KB of YAML, 350 KB of TOML and 750 KB of INI, as before; the others up to 4 MB as a tree.
 
 ### What is allowed
 
@@ -323,7 +341,9 @@ Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
 - **What isn't checked is said** by "Next error" once there is none: `pattern`, `if`, `not`, `multipleOf`, `uniqueItems`, `contains`, `dependencies` and others, and which of several `patternProperties` a name fits. Records with more than 1000 entries aren't compared with what they could be.
 - **What isn't set** is seen with "Show unset fields".
 
-*Missing:* all of this in the text view, as no Helper is shown there yet; offering the names and values that other items of a list have; schemas written in YAML.
+**In the text** the same is a Helper (`data/helping.lua`, for `writing/helper.lua`, as language servers are): problems, with the choices as fixes; names and choices that can be there; and what they are for. To complete, it puts a word in that isn't in the text and reads that, so it works with a bracket, a value or a colon missing, the same way for each format. What the description finds is a doubt, what can't be read is a mistake.
+
+*Missing:* showing it, as the text view has no place for a Helper yet; offering the names and values that other items of a list have; schemas written in YAML.
 
 - **It's a Helper** (`writing.helper`: problems, completing, explaining), so the text control has all of it, too, with the same words.
 
@@ -365,10 +385,10 @@ its name. *Not tried.*
 ### In which order
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
-   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked, and then stay known. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: none of JSON that opens at all, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
+   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Comments
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (see “Large files”). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
-3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
+3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. Large ones are read in parts, see “Large files”.
 4. **Lists as tables.** Built: `data/records.lua` is a `tables.Table` over a list in the text, for `ui.grid`. A column for each name, in the order in which they come; the first 1000 records are looked through, others add theirs when they're read. A missing field is empty and null is pale; clearing a cell removes the field, and typing `null` writes one. Numbers
    stay as they're written. A record or list in a cell shows how it begins, and Enter goes to it in the tree. Several cells are one edit and one step to undo: 1000 cells in a list of 40,000 records take 0.13 s, 500 cells in 21 KB of YAML 0.03 s, sorting the 40,000 1.5 s in slices [T]. Tried with 8,000 random changes to JSON, YAML, TOML and JSON Lines, each read again. In TOML, a value
    can't take the place of a `[table]` of its own. *Missing:* columns for fields of inner records. **Descriptions** for any file: built in the tree, see “What is allowed”.
@@ -468,6 +488,8 @@ What the keys do in a text are commands in `ui.text_commands`, each with an id, 
 | Duplicate, delete, join lines | Alt+Shift+Down, Ctrl+Shift+K, Ctrl+J |
 | Indent, Unindent | Ctrl+], Ctrl+[; in code also Tab, Shift+Tab |
 | Toggle comment, Go to matching bracket (code only) | Ctrl+/, Ctrl+Shift+\ |
+| Fold, Unfold (code only) | Ctrl+Shift+[, Ctrl+Shift+] |
+| Fold all, Unfold all (code only) | Ctrl+Alt+[, Ctrl+Alt+] |
 
 `field:write_as({ line, around, indent })` marks a field as code. Then Tab indents, Enter keeps the indentation of the line, the bracket at the caret and its partner are highlighted, and lines can be commented. Ctrl+Tab moves the focus out of the field. One step of indentation is what the text already uses, else `indent`, else a tab. Brackets in strings and comments don't match those outside, as far as the colors are known.
 
@@ -630,12 +652,13 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 **Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, the edit sets (`text.edit_set`), and the list over many files (`ui.edit_review`): by file, a checkbox for each edit and each file, beside a preview of the selected one. `edit_set.apply` makes the selected edits in all texts as one step, which can be undone at once. Finding and replacing in the files of a folder opens this list (below). **Not built:** comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
-**Finding and replacing in files** (`everything.finding_in_files`, Ctrl+Shift+F in a folder's window) shows the matches as proposed edits in place of the folder's items.
+**Finding and replacing in files** (`everything.finding_in_files`, Ctrl+Shift+F in a folder's window) shows the matches in place of the folder's items. With nothing in "Replace with", they're only shown: no checkboxes, and Ctrl+Enter does nothing. With a replacement they're proposed edits. "Delete matches…" proposes deleting them, and only then can they be deleted, with a second button or Ctrl+Enter.
 - What is searched for (`text.matching`) is a plain text or a regular expression (`text.pattern`), with or without case and whole words. `text.pattern` never tries the same step at the same place twice, so an expression can't take exponential time. It has no lookahead, lookbehind or references to groups.
-- Which files (`everything.file_search`) uses `folders.finding` with "text has" conditions from the text or from what an expression requires; the index can take its place. Hidden files, what `.gitignore` leaves out (`files.ignoring`, with the files of the folders further out, up to the one with `.git`) and `.git` aren't searched unless the person says so. Those, files that aren't text and files over 4 MiB are counted beside the result. At most 5000 matches are shown. Nothing is held up while it searches: an expression works in parts of about 30 ms at most, also in a file of 4 MB. All 3300 files of this repository (80 MB) take 5 to 6 s, most of it one request to the disk process per file; results appear as they're found.
+- Which files (`everything.file_search`) uses `folders.finding` with "text has" conditions from the text or from what an expression requires; the index can take its place. Hidden files, what `.gitignore` leaves out (`files.ignoring`, with the files of the folders further out, up to the one with `.git`) and `.git` aren't searched unless the person says so. Those, files that aren't text or not in UTF-8, and files over 100 MB are counted beside the result. Of files over 4 MiB, only those with a possible match are in memory as a whole; at most 256 MB of matching texts are kept. At most 5000 matches are shown. Nothing is held up while it searches: an expression works in parts of about 30 ms at most, also in a file of 4 MB. All 3300 files of this repository (80 MB) take about 1 s; the next files are read while one is searched (`files.read_ahead`), and results appear as they're found.
 - Applying (`everything.texts_at`) changes the text of an open window directly. For any other file it stores the change as unsaved text in `everything.written`, with its undo steps. "Save all" in the folder's window writes them, except a file that somebody else has changed since. Undo in that window takes everything back; after a restart, only undo in each text does.
 - A table with changed cells isn't text at that moment. Applying to it fails before anything is changed, and says which file it is.
-- Not built: it isn't available in a page, since that needs all files of the folder; opening a match in its own window.
+- Not built: it isn't available in a page, since that needs all files of the folder.
+- "Open match" (Enter or a double-click in the list) opens the file in its window with the match selected. If the text has changed meanwhile, the nearest place with the same text is selected. A view without a text, such as a table, opens as usual.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 
@@ -663,7 +686,9 @@ All of this needs one addition to `text.long`: a row of a given height that stan
 
 To type on both sides without swapping, the left column would need: carets and an input method position in the column of the base (`Editor:is_in_base` and the selection there exist already); every command sent to the text of the side with the caret, instead of always `field.on`; after an edit there, `base_replaced`, which exists but compares everything again, so it should use `difference.replaced` with the sides exchanged; two texts for screen readers instead of one with children. The rows, the layout and the comparison stay as they are, so nothing built so far rules it out.
 
-**Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code has to keep to this.
+**Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code keeps to this, and the same file checks it.
+
+**Folding code** (`text.folding`, `field.folding`). A line can be folded if the lines below it are indented more; they are hidden up to the last of these. This needs no knowledge of the language, and only the visible lines are examined, except by "Fold all". It can't see blocks with a less indented line in them, such as strings over several lines; an implementation from the syntax tree could be added behind the same interface. A folded line ends with "⋯", which opens it when clicked. The gap beside the line numbers shows an arrow, for lines that can be folded only while the pointer is over the text; clicking there folds or unfolds. "Fold" folds the lines below the one with the caret, or else the block around it. Folds are kept when the window is opened again, if the text is still the same. While a text is compared, only unchanged lines are folded.
 
 **Applying.** Each entry has Apply (a proposal) or Revert (a difference to an earlier version), and there is Apply All. Each is one edit in the history of the text. The other direction is offered if the other text can be changed too.
 

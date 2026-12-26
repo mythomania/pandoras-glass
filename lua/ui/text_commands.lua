@@ -11,6 +11,7 @@ local brackets = require("text.brackets")
 local controls = require("ui.control")
 local editor = require("text.editor")
 local field = require("ui.field")
+local foldings = require("text.folding")
 local line_edits = require("text.line_edits")
 
 local M = {}
@@ -108,6 +109,23 @@ add("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { code = tru
 	if at and other then ed.on:select(other + caret - at, other + caret - at) end
 	return true
 end)
+
+-- Folding ------------------------------------------------------------------------------------
+
+local function folds(id, label, key, run)
+	--: is(id, String); is(label, String); is(key, String); is(run, Function({ foldings.Folding, Number }, { Boolean }))
+	add(id, label, { key }, { code = true, lines = true }, function(ed, one)
+		local folding = one.folding
+		-- While it's compared, what is folded are the unchanged lines.
+		if folding and not one.comparison then run(folding, ed.on.caret) end
+		return true
+	end)
+end
+--: is_function(folds, { String, String, String, Function({ foldings.Folding, Number }, { Boolean }) }, {})
+folds("fold", "Fold", "ctrl+shift+[", function(folding, at) return folding:fold(at) end)
+folds("unfold", "Unfold", "ctrl+shift+]", function(folding, at) return folding:unfold(at) end)
+folds("fold_all", "Fold all", "ctrl+alt+[", function(folding) return folding:fold_all() end)
+folds("unfold_all", "Unfold all", "ctrl+alt+]", function(folding) return folding:unfold_all() end)
 
 -- Comparing ----------------------------------------------------------------------------------
 

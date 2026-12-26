@@ -3,11 +3,13 @@
 --
 --   selections.text(text) -> an Offered of it. text_type(types) -> the best text type among those, or nil
 --   selections.read_text(given, fn): fn(text or nil), from within the window's poll
+--   selections.from_here(offered, later) -> a Given of something that this program offers. later(fn): calls fn afterwards
 local latin1 = require("window.latin1")
 
 -- Offered by this program. types: MIME types, the best first. write(type, give): must call give(bytes) once, now or later; nil if the data isn't available
 -- after all. ended(is_taken): of a drag: it was dropped, and whether anything accepted it. On the clipboard: something else is there now.
---: Offered = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), ended = Optional(Function({ Boolean }, {})) }
+-- keeps: the types from which the others can be produced again, for a clipboard history; nil: all of them.
+--: Offered = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), ended = Optional(Function({ Boolean }, {})), keeps = Optional(List(String)) }
 -- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
 -- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.
 --: Given = { types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), take = Function({ Optional(String) }, {}), done = Function({}, {}) }
@@ -43,6 +45,20 @@ local function read_text(given, fn)
 		fn(data)
 	end)
 end
+
+local function nothing() end
+
+function M.from_here(offered, later)
+	--: is(offered, Offered)
+	--: is(later, Function({ Function({}, {}) }, {}))
+	local types = {} --: is(types, Map(String, Boolean))
+	for _, mime in ipairs(offered.types) do types[mime] = true end
+	return { types = types, read = function(mime, fn)
+		if not types[mime] then return later(function() fn(nil) end) end
+		offered.write(mime, function(bytes) later(function() fn(bytes) end) end)
+	end, take = nothing, done = nothing }
+end
+--: is_function(M.from_here, { Offered, Function({ Function({}, {}) }, {}) }, { Given })
 
 M.text, M.text_type, M.read_text = text_of, text_type, read_text
 

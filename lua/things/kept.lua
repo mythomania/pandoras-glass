@@ -14,6 +14,7 @@
 --   kept:valid(thing, field, source, item, at) -> value, made: what was said after the change `at`; at nil: now
 --   kept:notice() -> whether another process wrote something. kept.changes is told of all that is written, here or there:
 --     the id of the thing, "parts/" and its id when something was put on it or taken off, "doing/" and a name, "doing/any" for all of those
+--   kept:erase(thing): removes all that was ever said about it. Only inside of a change. kept:finish_erasing(remove) has to be called afterwards, until there is no more to do; until then the files can still have it
 --   What isn't done at once, as somebody would notice: kept:tidy() does a small piece of it -> whether there is more, and whether another process
 --     is writing, so that nothing was done
 --     what was changed is filed anew in kept.values (finding.by_value), which finds things by what they say. Until then, kept:is_unread(thing)
@@ -62,7 +63,13 @@ local M = {}
 -- that's known. side: its own while it stands still. finish(): what is done at the end -> whether it was stored, or an error
 --: Going = { go_on = Function({}, { Boolean }), pause = Function({}, {}), until_ms = Number, wrote = Number, of = Optional(Number), side = Optional(Side), finish = Function({}, { Boolean }) }
 
-local VERSION = 5
+local VERSION = 6
+-- uses: which things ever named a content. dropped: contents that were erased and whose files may still be there, and since when.
+local ERASING = [=[
+create table uses (hash blob, thing, primary key (hash, thing)) without rowid;
+create index used on uses (thing);
+create table dropped (hash blob primary key, time integer not null) without rowid;
+]=]
 -- What a store of a version lacks to be one of the next. What an even older one is, nobody has.
 -- 3: which change took what back wasn't noted, so what was taken back until then stays so.
 local UPGRADES = {
@@ -71,6 +78,8 @@ local UPGRADES = {
 alter table changes add column undone_by integer not null default 0;
 update changes set undone = 2 where undone = 1]],
 	[4] = "drop table words; drop table pieces; insert or replace into unread select n, 0 from things;" .. by_value.TABLES,
+	-- Which things name the contents of before isn't known without reading all of them. Thing 0 stands for that, and keeps them.
+	[5] = "alter table store add column has_erased integer not null default 0;" .. ERASING .. "insert into uses select hash, 0 from contents",
 }
 --: is(UPGRADES, Map(Number, String))
 
@@ -82,9 +91,10 @@ update changes set undone = 2 where undone = 1]],
 -- unread: things that aren't filed in the tables of finding.by_value as they are now. done: of no use any more.
 -- changes.n: in which order they came here, also those from other places; place and number: what they are everywhere.
 -- contents: those that a change has ever named (things.contents has the files).
+-- store.has_erased: the log may still have what was erased.
 -- undone: 1 taken back, by the change undone_by; 2: neither can be done about it any more. undoes: the change that this one takes back.
 local TABLES = [[
-create table store (place integer not null, last integer not null, settled integer not null);
+create table store (place integer not null, last integer not null, settled integer not null, has_erased integer not null default 0);
 create table names (n integer primary key, text text not null unique);
 create table things (n integer primary key, id text not null unique, changed integer, record blob not null default x'');
 create table long (thing, field, source, value blob not null, primary key (thing, field, source)) without rowid;
@@ -99,7 +109,7 @@ create table links (field, target, thing, primary key (field, target, thing)) wi
 create table orders (kind, field, is_made integer not null, value, thing, primary key (kind, field)) without rowid;
 create table unread (thing integer primary key, done integer not null);
 create table contents (hash blob primary key, size integer not null) without rowid;
-]] .. by_value.TABLES
+]] .. ERASING .. by_value.TABLES
 
 local SQL = {
 	last = "select last from store",
@@ -162,8 +172,27 @@ local SQL = {
 	is_content = "select 1 from contents where hash = ?",
 	add_content = "insert or ignore into contents values (?, ?)",
 	is_unread = "select 1 from unread where thing = ?",
+	add_use = "insert or ignore into uses values (?, ?)",
+	uses_of = "select hash from uses where thing = ?",
+	is_used = "select 1 from uses where hash = ? limit 1",
+	drop_uses = "delete from uses where thing = ?",
+	drop_content = "delete from contents where hash = ?",
+	add_dropped = "insert or replace into dropped values (?, ?)",
+	next_dropped = "select hash, time from dropped limit 1",
+	drop_dropped = "delete from dropped where hash = ?",
+	erase_record = "update things set record = x'', changed = null where n = ?",
+	erase_long = "delete from long where thing = ?",
+	erase_items = "delete from items where thing = ?",
+	erase_past = "delete from past where thing = ?",
+	restart_orders = "update orders set value = null, thing = null where thing = ? and is_made = 0",
+	has_erased = "select has_erased from store",
+	set_erased = "update store set has_erased = ?",
+	empty_log = "pragma wal_checkpoint(truncate)",
 }
 --: is(SQL, Map(String, String))
+
+-- What is deleted is overwritten in the file.
+local OVERWRITING = "pragma secure_delete = on"
 
 -- Values up to this many bytes are in the record of their thing, so that a new title doesn't write a book again.
 local SHORT = 1000
@@ -228,6 +257,7 @@ function M.open(options)
 	local db, version = database, 0
 	local ok, reason = attempt(function()
 		db:wait(OPENING_MS)
+		db:run(OVERWRITING)
 		local asked = db:query("pragma user_version")
 		asked:one({})
 		version = asked:number(1) or 0
@@ -242,7 +272,7 @@ function M.open(options)
 				-- The name of this place is one that nobody else can have. The person is no name, so 0 stays free for that.
 				local name = db:query(SQL.add_name or "")
 				name:one({ hash.hex(options.random(16)) })
-				db:query("insert into store values (?, 0, 0)"):run({ name:number(1) or 0 })
+				db:query("insert into store (place, last, settled) values (?, 0, 0)"):run({ name:number(1) or 0 })
 				version = VERSION
 			end)
 			if not is_done then error("another process is writing", 0) end
@@ -1204,6 +1234,7 @@ local function step_aside(self, going)
 		else
 			local database = rows.open(self.library, self.memory, self.path)
 			if not database then return false end
+			database:run(OVERWRITING)
 			local queries = {}
 			--: is(queries, Queries)
 			for name, sql in pairs(SQL) do queries[name] = database:query(sql) end
@@ -1406,7 +1437,10 @@ function Kept:put(thing, field, source, item, value, is_new)
 	if type(kind) == "string" then self:add_name(kind) end
 	if value then
 		local content, size = packed.contained(value)
-		if content then self:query("add_content"):run({ rows.bytes(content), size }) end
+		if content then
+			self:query("add_content"):run({ rows.bytes(content), size })
+			self:query("add_use"):run({ rows.bytes(content), thing })
+		end
 	end
 	if self.waits >= WAITING and not self.waiting[thing] then flush(self, n) end
 	local is_first = false
@@ -1473,6 +1507,69 @@ function Kept:put(thing, field, source, item, value, is_new)
 	--: is(new, Statement)
 	list[at or #list + 1] = new
 end
+
+-- Erasing -----------------------------------------------------------------------------------------------------------------
+
+-- Removes all that was ever said about a thing, by anybody, with its history and the contents that nothing else ever named. It can't be taken back. Only inside of a change.
+-- The thing keeps its number: other things may link to it, and past changes name it.
+function Kept:erase(thing)
+	--: is(thing, Number)
+	local current = self.current
+	if not current then error("nothing is erased outside of a change", 0) end
+	self:flush()
+	self:pause()
+	for _, row in pairs(rows_of(self, thing)) do
+		self:query("drop_" .. row.table):run(row.value and { row.a, row.b, row.value, thing } or { row.a, row.b, thing })
+	end
+	self.items[thing] = nil
+	local hashes, uses = {}, self:query("uses_of")
+	--: is(hashes, List(String))
+	uses:each({ thing }, function()
+		hashes[#hashes + 1] = uses:text(1) or ""
+		return false
+	end)
+	self.values:put(thing, nil)
+	for _, name in ipairs({ "drop_uses", "drop_unread", "erase_record", "erase_long", "erase_items", "erase_past", "restart_orders" }) do self:query(name):run({ thing }) end
+	for _, hashed in ipairs(hashes) do
+		if not self:query("is_used"):one({ rows.bytes(hashed) }) then
+			self:query("drop_content"):run({ rows.bytes(hashed) })
+			self:query("add_dropped"):run({ rows.bytes(hashed), self.clock() })
+		end
+	end
+	self:query("set_erased"):run({ 1 })
+	if self.records[thing] then self.records[thing], self.remembered = nil, self.remembered - 1 end
+	self.changed_at[thing] = nil
+	if self.folded and self.folded.thing == thing then self.folded = nil end
+	-- That something happened to it is a change like any other, so everybody who shows it hears of it.
+	current.wrote[#current.wrote + 1] = packed.address({ thing = thing, field = self:add_name("gone"), source = 0, item = 0 }, current.last)
+	current.last = thing
+end
+
+-- What is left to do after erasing, a piece at a time: remove(hash, time) for each content that nobody names any more, erased at that time; then the log is emptied. -> whether there is more to do, and
+-- whether nothing was done as another process is in the way
+function Kept:finish_erasing(remove)
+	--: is(remove, Function({ String, Number }, {}))
+	if self.current or self.going then return false, false end
+	local query = self:query("next_dropped")
+	if query:one({}) then
+		local hashed, time = query:text(1) or "", query:number(2) or 0
+		return true, not at_once(self, function()
+			if not self:is_content(hashed) then remove(hashed, time) end
+			self:query("drop_dropped"):run({ rows.bytes(hashed) })
+		end)
+	end
+	local erased = self:query("has_erased")
+	if not erased:one({}) or erased:number(1) == 0 then return false, false end
+	local emptied = self:query("empty_log")
+	self.database:wait(0)
+	emptied:one({})
+	local is_locked = emptied:number(1) ~= 0
+	self.database:wait(WAIT_MS)
+	-- What is erased while this waits its turn sets it again.
+	if is_locked or not at_once(self, function() self:query("set_erased"):run({ 0 }) end) then return true, true end
+	return false, false
+end
+--: is_function(Kept.finish_erasing, { Kept, Function({ String, Number }, {}) }, { Boolean, Boolean })
 
 -- Whether a change ever named it. Whoever wants to be sure for longer has to ask inside of a change.
 function Kept:is_content(hash)
