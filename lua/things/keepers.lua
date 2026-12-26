@@ -1,57 +1,52 @@
 -- Opens stores (things.store) so that no window ever stands still for them: with a process that does what takes long (things.helping),
 -- and with what is left done in small pieces while the program waits for something.
 --
---   stores({ c, memory, library, architecture, root, socket, files, random, unix_time, now_ms, log }) -> open
---     as linux.system has them; library: c.rows; files: linux.files
+--   keepers({ start, memory, library, wake, files, random, unix_time, now_ms, log }) -> open
+--     start: of companions.lua; library: c.rows; files: files.on_disk's Files
 --   open(path) -> a keeper of things.store, or nil and why. Makes the file, not its directory. Its large contents are in <path>-contents
 --     (things.contents). Without the process it works, too:
 --     then waiting for the disk is felt, a little
 local c_rows = require("c.rows")
 local contents = require("things.contents")
-local libc = require("c.libc")
-local linux_files = require("linux.files")
+local companions = require("companions")
+local on_disk = require("files.on_disk")
 local memories = require("bind.memory")
 local messages = require("things.messages")
-local programs = require("linux.programs")
-local sockets = require("linux.sockets")
+local streams = require("net.streams")
 local things = require("things.store")
 
 -- For how long it goes on with something before it looks whether something else has to be done.
 local WORK_MS = 4
 -- It's told of changes at most so often.
 local TELL_MS = 20
--- How long the other process has to end by itself.
-local LEAVE_MS = 2000
 
---: Options = { c = libc.Library, memory = memories.Memory, library = c_rows.Library, architecture = String, root = String, socket = sockets.M, files = linux_files.M,
+--: Options = { start = companions.Start, memory = memories.Memory, library = c_rows.Library, wake = Function({ Function({}, {}), Optional(Number) }, {}), files = on_disk.Files,
 --:     random = Function({ Number }, { String }), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)
 	--: is(opts, Options)
-	local c, socket = opts.c, opts.socket
-	local program = programs({ c = c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = opts.now_ms })
 
 	-- heard(): the store may have changed in a way that it isn't told of otherwise.
 	local function start(path, heard)
 		--: is(path, String)
 		--: is(heard, Function({}, {}))
-		local ours, theirs, reason = c.socketpair(c.AF_UNIX, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0)
-		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
-		local pid, why = program.start({ opts.root .. "/lua/things/helping_start.lua", opts.root, path, ("%d"):format(c.getpid()) }, nil, theirs)
-		c.close(theirs)
-		if not pid then
-			c.close(ours)
-			return nil, why
+		local stream, why = opts.start("things/helping_start.lua", { path })
+		if not stream then return nil, why end
+		local link, is_there = nil, true
+		--: is(link, Optional(streams.Link))
+		local function say(text)
+			--: is(text, String)
+			local own = link
+			if own then own:send(messages.framed(text)) end
 		end
-		local connection, is_there = socket.socket(ours), true
 		-- Whether it was told lately that there is something to do, and whether there was more since.
 		local is_told, is_more = false, false
 		local function tell()
 			is_told = is_more
 			if not is_more then return end
 			is_more = false
-			connection:send(messages.framed("t"))
-			socket.wake(tell, opts.now_ms() + TELL_MS)
+			say("t")
+			opts.wake(tell, opts.now_ms() + TELL_MS)
 		end
 		local settling = {}
 		--: is(settling, List(Function({ Boolean }, {})))
@@ -60,9 +55,9 @@ return function(opts)
 		local function ended()
 			if not is_there then return end
 			is_there = false
-			socket.wake(tell, nil)
-			connection:close()
-			program.reap(pid, opts.now_ms() + LEAVE_MS, function() end)
+			opts.wake(tell, nil)
+			local own = link
+			if own then own:close() end
 			local all = settling
 			settling = {}
 			local coming = taking
@@ -73,14 +68,8 @@ return function(opts)
 		local trouble = nil
 		--: is(trouble, Optional(String))
 		local read = messages.reader()
-		socket.watch(ours, function()
-			local got = connection:recv(4096, 0)
-			if not got then
-				opts.log("the process that helps with " .. path .. " has ended, so this one does its work" .. (trouble and ": " .. trouble or ""))
-				ended()
-				return heard()
-			end
-			for _, message in ipairs(read(got.data)) do
+		link = streams.link(stream, { got = function(data)
+			for _, message in ipairs(read(data)) do
 				local kind, rest = message:sub(1, 1), message:sub(2)
 				if kind == "e" then trouble = rest end
 				if kind == "s" then
@@ -94,17 +83,21 @@ return function(opts)
 				end
 			end
 			heard()
-		end)
+		end, ended = function()
+			opts.log("the process that helps with " .. path .. " has ended, so this one does its work" .. (trouble and ": " .. trouble or ""))
+			ended()
+			heard()
+		end })
 		local helper = { tidy = function()
 				if not is_there then return end
 				is_more = true
 				if not is_told then tell() end
 			end, settle = function(done)
 				settling[#settling + 1] = done
-				connection:send(messages.framed("s"))
+				say("s")
 			end, take = function(name, from, done)
 				taking[#taking + 1] = done
-				connection:send(messages.framed("c" .. name .. (from and "\0" .. from or "")))
+				say("c" .. name .. (from and "\0" .. from or ""))
 			end, is_there = function() return is_there end, close = ended }
 		--: is(helper, things.Helper)
 		return helper
@@ -118,9 +111,9 @@ return function(opts)
 		local function work()
 			local open = keeper
 			local after = open and not is_closed and open.work(WORK_MS)
-			if after then socket.wake(work, opts.now_ms() + after) end
+			if after then opts.wake(work, opts.now_ms() + after) end
 		end
-		local function later() if not is_closed then socket.wake(work, opts.now_ms()) end end
+		local function later() if not is_closed then opts.wake(work, opts.now_ms()) end end
 		-- The file has to be a store before somebody helps with it.
 		local first, trouble = things.open({ library = opts.library, memory = opts.memory, path = path, random = opts.random, clock = opts.unix_time,
 			now_ms = opts.now_ms, log = opts.log })
@@ -143,7 +136,7 @@ return function(opts)
 		local close = made.close
 		made.close = function()
 			is_closed = true
-			socket.wake(work, nil)
+			opts.wake(work, nil)
 			return close()
 		end
 		return made

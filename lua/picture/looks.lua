@@ -1,4 +1,4 @@
--- Small looks of what is on a disk, such as pictures and films, kept there, so that they aren't made again after each start. How a system keeps them is its own: linux.thumbnails has
+-- Small looks of what is on a disk, such as pictures and films, kept there, so that they aren't made again after each start. How a system keeps them is its own: picture.thumbnails has
 -- what the file managers of Linux share.
 --
 --   Looks: find(path, side, told): told(Found), as the file is now. side: how large it's shown at most (device pixels). forget(path): the file is gone for good, and so are its small

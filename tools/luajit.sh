@@ -24,6 +24,12 @@
 #     (ld.lld), LLVM_AR and LLVM_STRIP and LLVM_READELF name.
 #     bin/luajit-gnu-bin was built with clang 21.1.8 and lld 22.0.0; clang
 #     21.1.2 gives a few other bytes.
+#   windows-x86_64: writes luajit.exe, which needs nothing but what Windows has.
+#     Its manifest (tools/windows) makes paths UTF-8 and long, and has each
+#     screen's density told.
+#     Needs, on any system: a C compiler for programs that run there (cc, or
+#     what HOST_CC names), make, curl, and a cross compiler of MinGW-w64, whose
+#     name begins with what CROSS says.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -101,6 +107,14 @@ case "$target" in
 			esac
 		done
 		cp "$src/src/luajit" "$out/$name"
+		;;
+	windows-x86_64)
+		cross=${CROSS:-x86_64-w64-mingw32-}
+		echo "1 24 \"$here/windows/luajit.manifest\"" >"$work/manifest.rc"
+		"${cross}windres" "$work/manifest.rc" "$work/manifest.o"
+		make -C "$src/src" -j"$jobs" amalg BUILDMODE=static HOST_CC="${HOST_CC:-cc}" CROSS="$cross" TARGET_SYS=Windows TARGET_LDFLAGS=-nodefaultlibs \
+			TARGET_XLIBS="$work/manifest.o -Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -Wl,--end-group"
+		cp "$src/src/luajit.exe" "$out/luajit.exe"
 		;;
 	*)
 		echo "luajit.sh: unsupported target $target" >&2

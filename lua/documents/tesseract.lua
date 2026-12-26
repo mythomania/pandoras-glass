@@ -4,7 +4,7 @@
 --     languages: in which the text can be, as it calls them, such as { "eng", "deu" }. Each needs to be installed
 --
 -- What it reads is guessed. Words that it isn't sure of are told as lost, and where text is that it can't tell at all, nobody knows.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local made = require("commands.made.tesseract")

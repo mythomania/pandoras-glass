@@ -1,7 +1,7 @@
 -- Finds things of a source without going through all of them: what is known about them is filed once, and again when they change. docs/finding.md has why and how.
 --
 --   indexed.new({ tools, filed, source, log }) -> { findable, close }
---     filed: the file for this source (linux.indexes). source: a finding.sources Source(T). log(line): never what is in a thing
+--     filed: the file for this source (finding.indexes). source: a finding.sources Source(T). log(line): never what is in a thing
 --     findable: finds the same things as if each were looked at (finding.by_asking). Each that it tells was asked for again just now, and fits. Until all is filed, the losses say what isn't
 --     close(): nothing is filed any more. What was goes on being there for the next time
 --

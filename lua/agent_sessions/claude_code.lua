@@ -12,7 +12,7 @@
 -- Its questions of other kinds, such as those of an MCP server, are refused, and a notice says so.
 local claude = require("commands.made.claude")
 local claude_lines = require("agent_sessions.claude_lines")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local json = require("web.json")
 local known_ones = require("agent_sessions.known")
 local places = require("commands.places")

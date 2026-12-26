@@ -9,7 +9,7 @@
 --   running.queued(runner, start, told) -> a Running: start(steps, told) once all before it have told what became of them
 --   running.clash(folder, tracked, wanted, steps, fail, next): next(path) with one of the paths `wanted` that would take the place of something that
 --     isn't one of the paths `tracked`, or next(nil)
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local folders = require("folders.folder")
 local places = require("commands.places")
 local results = require("results")

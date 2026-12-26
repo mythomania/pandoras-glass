@@ -1,0 +1,229 @@
+-- Everything the library uses of the computer on Windows, made of win.dll and handed to each part that uses it. Whoever holds what this returns holds what that gives, and
+-- nothing else here gives any.
+--
+--   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
+-- What isn't there yet: sound; pictures and films, which are only read by a process that is shut in (locked.process); a bus of programs (bus is nil) and screen
+-- readers. What would do it says docs/windows.md.
+local c_harfbuzz = require("c.harfbuzz")
+local c_rows = require("c.rows")
+local c_tls = require("c.tls")
+local companions = require("windows.companions")
+local desks = require("windows.desk")
+local dbus = require("input.dbus")
+local files_of = require("windows.files")
+local films = require("film.film")
+local folders = require("folders.on_disk")
+local font_file = require("text.font_file")
+local fontconfig = require("text.fontconfig")
+local fonts = require("text.fonts")
+local glyphs = require("text.glyphs")
+local harfbuzz = require("text.harfbuzz")
+local indexes = require("finding.indexes")
+local inflate = require("inflate")
+local keepers = require("things.keepers")
+local memories = require("bind.memory")
+local net_http = require("net.http")
+local networks = require("windows.network")
+local on_disk = require("files.on_disk")
+local outline = require("text.outline")
+local panes = require("windows.pane")
+local paint = require("text.paint")
+local passing = require("files.passing")
+local passings = require("windows.passing")
+local path = require("path")
+local pictures = require("picture.picture")
+local players = require("film.player")
+local png = require("draw.png")
+local servers = require("web.server")
+local sockets = require("linux.sockets")
+local sound = require("sound.output")
+local system_fonts = require("text.system_fonts")
+local texts = require("windows.texts")
+local thumbnails = require("picture.thumbnails")
+local turns_of = require("windows.turns")
+local waiting = require("waiting")
+local watching = require("windows.watching")
+local places = require("window.places")
+local win = require("c.win")
+local window = require("windows.window")
+local windows = require("window.window")
+
+-- Bytes of glyph images kept, as on Linux.
+local GLYPH_BYTES = 32 * 1024 * 1024
+local NOT_YET = "that isn't there on Windows yet"
+
+--: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: extends(on_disk.File, font_file.File)
+--: extends(inflate.Decoder, net_http.Decoder)
+
+-- A file of the IANA database with nothing but a rule, as zones.lua takes it (RFC 9636, section 3).
+local function zone_file(rule)
+	--: is(rule, String)
+	local standard = rule:match("^<[^>]*>([-%d:]+)") or "0"
+	local sign, hours, minutes = standard:match("^(-?)(%d+):?(%d*)$")
+	local west = ((tonumber(hours or "") or 0) * 60 + (tonumber(minutes or "") or 0)) * 60
+	local east = (sign == "-" and west or -west) % 2 ^ 32
+	-- One kind of time, no changes, and the 4 letters "STD\0"
+	local head = "TZif2" .. ("\0"):rep(15) .. ("\0"):rep(16) .. "\0\0\0\1" .. "\0\0\0\4"
+	local kind = string.char(math.floor(east / 2 ^ 24), math.floor(east / 2 ^ 16) % 256, math.floor(east / 2 ^ 8) % 256, east % 256) .. "\0\0" .. "STD\0"
+	return head .. kind .. head .. kind .. "\n" .. rule .. "\n"
+end
+--: is_function(zone_file, { String }, { String })
+
+return function(opts)
+	--: is(opts, Options)
+	local c, memory, log = opts.c, opts.memory, opts.log
+	local now_ms, unix_time = c.win_now_ms, c.win_unix_time
+	local turns, files = turns_of(c, log), files_of(c, memory)
+	local disk, random = files.on_disk, files.random
+	local start = companions.new({ c = c, memory = memory, turns = turns, root = opts.root, now_ms = now_ms, log = log })
+	local hb, unpacker = harfbuzz(opts.hb, memory), inflate(memory)
+	local images, outlines = png(memory, unpacker), outline(memory)
+
+	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid: what stays on this computer. "state" and "cache" are one for Windows.
+	local function own_directory(which)
+		--: is(which, OneOf("state", "cache"))
+		local local_data = files.about(c.WIN_LOCAL_DATA)
+		if not opts.name or not local_data then return nil, "this program has no directories of its own" end
+		local directory = path.join(path.join(local_data, opts.name), which)
+		local ok, why = disk.make_private(directory)
+		return ok and directory or nil, why
+	end
+	--: is_function(own_directory, { OneOf("state", "cache") }, { Optional(String), Optional(String) })
+	local function zone()
+		local rule = files.about(c.WIN_ZONE)
+		return rule and zone_file(rule) or nil
+	end
+	--: is_function(zone, {}, { Optional(String) })
+
+	local function open_font(p)
+		--: is(p, String)
+		local font, err = disk.open(p)
+		if not font then return nil, err end
+		return font
+	end
+	--: is_function(open_font, { String }, { Optional(font_file.File), Optional(String) })
+	local settings = path.join(opts.root, "data/windows/fonts.conf")
+	local function read_settings(p)
+		--: is(p, String)
+		local own, why = disk.read_file(p)
+		if not own or p ~= settings then return own, why end
+		local places = "<fontconfig>"
+		-- Those of all users, and those that this one installed
+		local for_user = files.about(c.WIN_LOCAL_DATA)
+		for _, one in ipairs({ files.about(c.WIN_FONTS) or "", for_user and for_user .. "/Microsoft/Windows/Fonts" or "" }) do
+			if disk.kind(one) == "dir" then places = places .. "<dir>" .. one:gsub("&", "&amp;"):gsub("<", "&lt;") .. "</dir>" end
+		end
+		return (own:gsub("<fontconfig>", (places:gsub("%%", "%%%%")), 1)), nil
+	end
+	--: is_function(read_settings, { String }, { Optional(String), Optional(String) })
+	local config, config_error = fontconfig.load({ cwd = nil, default_path = path.dirname(settings), getenv = function() return nil end,
+		files = { read_file = read_settings, kind = disk.kind, is_link = disk.is_link, list = disk.list, realpath = disk.realpath } })
+	local fonts_of_system = nil
+	if config then
+		local kept_in = opts.name and own_directory("cache")
+		local at = kept_in and path.join(kept_in, "fonts")
+		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
+			files = { list = disk.list, kind = disk.kind, stat = disk.stat, realpath = disk.realpath, open = function(p) return (open_font(p)) end },
+			cache = at and { read = function() return (disk.read_file(at)) end, write = function(text)
+				local ok, err = disk.replace_file(at, text)
+				if not ok then log("cannot keep the font cache: " .. tostring(err)) end
+			end } })
+	else log("no system fonts: " .. tostring(config_error)) end
+
+	local network = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
+	local socket = { wake = turns.wake, wait = turns.wait } --: is(socket, waiting.Waiting)
+	local function connect_sound() return nil, NOT_YET end
+	--: is_function(connect_sound, {}, { Optional(sockets.Socket), Optional(String) })
+	local output = sound.output({ connect = connect_sound, key = function() return nil end, watch = function() end, wake = turns.wake, now_ms = now_ms, memory = memory, log = log, name = opts.app_id, id = opts.app_id })
+	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms })
+	local rows = opts.rows
+	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
+		or function() return nil, "this program was started without what stores need" end
+	local index = indexes({ start = start, wake = turns.wake, now_ms = now_ms, log = log })
+	local why_of = texts(c, memory).why
+
+	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
+	local all = {}
+	--: is(all, Map(windows.Window, Function({}, {})))
+	local shown = { c = c, memory = memory, turns = turns, desk = desk, passing = passing_of, windows = all, now_ms = now_ms, log = log }
+	--: is(shown, panes.System)
+	local function open_window(o, where)
+		--: is(o, windows.Options)
+		--: is(where, Optional(places.Where))
+		desk.own(0, function(event)
+			passing_of.heard(event)
+			if event.kind == c.WIN_PLACES then
+				for _, screens_changed in pairs(all) do screens_changed() end
+			end
+		end)
+		return window.open(shown, o, where)
+	end
+	--: is_function(open_window, { windows.Options, Optional(places.Where) }, { Optional(windows.Window), Optional(String) })
+	local function problem_with_window(where)
+		--: is(where, places.Where)
+		return window.problem_with(shown, where)
+	end
+	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
+
+	-- On the same disk it's as well protected as what it's of, and gone with it.
+	local function may_keep(from, root)
+		--: is(from, String); is(root, String)
+		while not disk.kind(root) and path.dirname(root) ~= root do root = path.dirname(root) end
+		local real, own = disk.realpath(from), disk.realpath(root)
+		local one, other = real and disk.status(real), own and disk.status(own)
+		return one ~= nil and other ~= nil and one.device == other.device
+	end
+	--: is_function(may_keep, { String, String }, { Boolean })
+
+	return {
+		now_ms = now_ms,
+		unix_time = unix_time,
+		memory = memory,
+		fonts = fonts({ hb = hb, files = { open = open_font }, locale = files.about(c.WIN_LANGUAGE) or "C", system = fonts_of_system }),
+		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
+		decode_png = images.decode,
+		open_window = open_window,
+		problem_with_window = problem_with_window,
+		replace_file = disk.replace_file,
+		open_store = open_store,
+		open_index = index.open,
+		sound = output,
+		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms }),
+		open_picture = picture.open,
+		read_picture = picture.read,
+		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
+		listen = network.listen,
+		wait = turns.wait,
+		wake = turns.wake,
+		web = servers.new({ listen = network.listen, wake = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
+		network = network,
+		files = disk,
+		own_directory = own_directory,
+		zone = zone,
+		small_looks = function(most_bytes)
+			--: is(most_bytes, Function({}, { Number }))
+			local own, why = own_directory("cache")
+			if not own then return nil, why end
+			return thumbnails.new({ files = disk, may_keep = may_keep, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
+				name = opts.app_id, most_bytes = most_bytes, log = log })
+		end,
+		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
+		only_one = function(name, asked)
+			--: is(name, String); is(asked, Function({}, {}))
+			local is_first, code = c.win_only_one(name)
+			if not is_first then return nil, "cannot see whether it runs already: " .. why_of(code) end
+			if is_first == 0 then return nil, "it runs already" end
+			local is_called = false
+			return turns.watch(function()
+				is_called = c.win_was_called() ~= 0 or is_called
+				return is_called
+			end, function()
+				is_called = false
+				asked()
+			end)
+		end,
+		passing = function(directory) return passing.new({ files = disk, unix_time = unix_time, directory = directory }) end,
+		accessibility_bus = function() return nil end,
+	}
+end

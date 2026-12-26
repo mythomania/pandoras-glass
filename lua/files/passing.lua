@@ -1,15 +1,15 @@
 -- Files for other programs: what they are handed by name, as file managers want it, has to be somewhere under that name.
 --
---   passing({ files, unix_time, directory }) -> { put, tidy }; files: linux.files; directory: one that nothing else uses
+--   passing({ files, unix_time, directory }) -> { put, tidy }; files: files.on_disk's Files; directory: one that nothing else uses
 --   put(name, bytes) -> the path of a file with these bytes whose name is that, as far as a file can have it; or nil and why
 --   tidy(): takes away what is older than a day. Nobody says when they are done with a file, and a clipboard can hold a path for long
-local linux_files = require("linux.files")
+local on_disk = require("files.on_disk")
 local path = require("path")
 
 -- Each file has a directory of its own, as names can be the same. These are used again, so there are never more.
 local PLACES, OLD = 64, 86400
 
---: Options = { files = linux_files.M, unix_time = Function({}, { Number }), directory = String }
+--: Options = { files = on_disk.Files, unix_time = Function({}, { Number }), directory = String }
 
 local M = {}
 

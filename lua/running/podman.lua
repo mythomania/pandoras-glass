@@ -2,7 +2,7 @@
 -- linux.commands opens it. place: where to run it. environment: what it needs besides, such as where its storage is
 --
 -- Asking waits as long as it takes, although podman itself would end a container after ten seconds. A container that is started again is another program, though podman calls it the same.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local json = require("web.json")
 local places = require("commands.places")
 local podman = require("commands.made.podman")

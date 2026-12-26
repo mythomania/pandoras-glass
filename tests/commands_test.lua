@@ -269,7 +269,7 @@ end
 local function through_3_and_4(walled)
 	local commands, place, done = programs(walled)
 	local program = open(commands, "sh", "SH")
-	local got, _, ending = done(program, words.call("sh", {}, { words.raw("-c"), words.raw("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_3_and_4 = true }, "a line\n")
+	local got, _, ending = done(program, words.call("sh", {}, { words.raw("-c"), words.raw("read -r x <&3; echo \"got $x\" >&4; echo lost; exit 7") }), { directory = place, on_pipes_of_its_own = true }, "a line\n")
 	eq(got, "got a line\n")
 	eq(ending.code, 7)
 end

@@ -22,29 +22,9 @@ return function(ffi)
 		kernel.bind_SetLastError(code)
 	end })
 
-	-- In these, each function is looked for in turn.
-	local NAMES = { "kernel32", "advapi32", "ws2_32", "bcrypt", "user32", "gdi32", "shell32", "ole32", "userenv" }
-	local all = nil
+	-- What Lua needs of Windows itself comes through a library of ours (tools/win), as each other.
 	function system.library()
-		if not all then
-			all = {}
-			for index, name in ipairs(NAMES) do
-				all[index] = ffi.load(name)
-			end
-		end
-		local function get(library, name)
-			return library[name]
-		end
-		return setmetatable({}, { __index = function(self, name)
-			for _, library in ipairs(all) do
-				local ok, found = pcall(get, library, name)
-				if ok then
-					self[name] = found
-					return found
-				end
-			end
-			error("Windows has no " .. name, 0)
-		end })
+		error("the libraries of Windows aren't bound", 0)
 	end
 
 	local GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING = 0x80000000, 1, 3
