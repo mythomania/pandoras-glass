@@ -968,7 +968,10 @@ return function(o)
 					local unsaved = count()
 					if is_text or drafts.text() then return nil end
 					return unsaved > 0 and (unsaved == 1 and "Unsaved changes in 1 row" or "Unsaved changes in " .. unsaved .. " rows") or nil
-				end, out = out, actions = actions, label = label, tools = can_write and not is_text and { tool } or nil, history = history, zoom = function(by)
+				end, out = out, actions = actions, text = function()
+					local own_text = text
+					return is_text and own_text and own_text.field or nil
+				end, label = label, tools = can_write and not is_text and { tool } or nil, history = history, zoom = function(by)
 					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 					each(function(one) one.shown:resize(LETTERS * scale) end)
 					if list_shown then list_shown:resize(LETTERS * scale) end

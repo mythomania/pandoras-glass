@@ -10,6 +10,8 @@
 --   own:choose(entries, so): the entries of these indices are chosen from now on, or not
 --   own:show(row): selects a row of the list, by its key
 --   own:replace(set, left_out): the same proposal for texts that have changed, as edit_set.moved returns it
+--   own:add(texts, entries): more of them, after those that are there, which stay as they are. In the entries, 1 is the first of all texts of the set. They're chosen
+--   own:changed(): the replacements or labels of entries of own.set were changed, and nothing else
 --   own:status() -> such as "3 of 5 changes in 2 files"; own:trouble() -> why what is chosen can't be applied, or nil
 --   own:main(), own:side() -> for things.Page; own:side(row_look): row_look: of the rows of the list (things.Table); nil if there are no edits, as a page has nothing beside a main that is only a line
 --   own:close()
@@ -275,6 +277,27 @@ function Review:preview(key)
 	end
 	field:touched()
 	self.noted:wrote("shown")
+end
+
+function Review:add(texts, entries)
+	--: is(texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry))
+	local set = self.set
+	for _, one in ipairs(texts) do set.texts[#set.texts + 1] = one end
+	for _, one in ipairs(entries) do
+		set.entries[#set.entries + 1] = one
+		self.picked[#set.entries] = true
+	end
+	index_rows(self)
+	self.noted:wrote("rows")
+	self.noted:wrote("chosen")
+	if not self.field then self:show(self.keys[2] or self.keys[1]) end
+end
+--: is_function(Review.add, { Review, List(edit_set.EditedText), List(edit_set.EditEntry) }, {})
+
+function Review:changed()
+	self:preview(nil)
+	self.noted:wrote("rows")
+	self.noted:wrote("chosen")
 end
 
 function Review:replace(set, left_out)

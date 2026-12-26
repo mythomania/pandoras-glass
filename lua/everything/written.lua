@@ -6,6 +6,7 @@
 --     texts(key) -> its texts, by field, with their undo steps
 --     heard(key, name, how, edit, field): an edit, as reported by ui.kept. It's written when the next step begins, or after LATEST_MS
 --     adopt(key, name, saved): adds a text from elsewhere
+--     unsaved() -> the keys of the things whose texts aren't saved, as far as is known here: one in a window can have been saved since. is_unsaved(key): whether it's one of them
 --     before(key) -> the view's state from when the window was closed, as JSON, or nil
 --     closed(key, how, is_unsaved, is_wanted): the window was closed. how: the view's state. is_wanted: keep that state even if there are no texts
 --     settle(): writes pending edits
@@ -25,7 +26,7 @@ local M = {}
 -- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
---: Written_ = { texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
+--: Written_ = { unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
 -- The most that can be lost if the program or computer crashes (ms).
@@ -185,6 +186,12 @@ function M.new(o)
 			end
 		end,
 		before = function(key) return all[key] and all[key].how end,
+		unsaved = function()
+			local out = {} --: is(out, List(String))
+			for key, one in pairs(all) do if one.is_unsaved then out[#out + 1] = key end end
+			return out
+		end,
+		is_unsaved = function(key) return all[key] ~= nil and all[key].is_unsaved end,
 		closed = function(key, how, is_unsaved, is_wanted)
 			for name, one in pairs(live) do if one.key == key then
 				settle_one(one)

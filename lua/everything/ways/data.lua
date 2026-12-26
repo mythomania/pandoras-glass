@@ -517,7 +517,10 @@ return function(tools, coloring, view_of, schemas_)
 				if now then now.shown:end_typing() end
 				stop_following()
 				text.close(tell)
-			end, closing = text.closing, unsaved = text.unsaved, out = function()
+			end, closing = text.closing, unsaved = text.unsaved, text = function()
+				if not is_text then structure.to_text() end
+				return text.field
+			end, out = function()
 				if not is_text then structure.to_text() end
 				local open_now = {} --: is(open_now, List(json.Json))
 				-- In the text view, the text isn't parsed just for this.

@@ -21,7 +21,7 @@ local HALO = 0.14
 local floor, max, min = math.floor, math.max, math.min
 
 --: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, blur = Optional(Boolean), through = Boolean, sort = Map(String, String), filter = Map(String, String) }
---: Seen = { folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), colors = markings.Colors, marking = markings.Colors, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), colors = markings.Colors, marking = markings.Colors, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -209,6 +209,33 @@ function M.new(look, is_blurred)
 		return known
 	end
 	--: is_function(table_, { Number }, { looks.Sheet })
+	-- Finding and replacing in files: what is typed and chosen above, the matches in a list, and the text of the one that is selected.
+	local searches = {} --: is(searches, Map(Number, looks.Sheet))
+	local function search(size)
+		--: is(size, Number)
+		-- A rule for each place, as something is laid by the name of its rule.
+		local function label() return { size = 0.875, down = 0.1875 } end
+		--: is_function(label, {}, { looks.Rule })
+		local function input()
+			return { fill = color("field", thin(paper, 0.5)), line = lined, across = 0.375, down = 0.125, round = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil }
+		end
+		--: is_function(input, {}, { looks.Rule })
+		local known = searches[size] or looks.sheet({
+			find_label = label(), replace_label = label(), include_label = label(), exclude_label = label(), find = input(), replace = input(), include = input(), exclude = input(),
+			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.625 * space, down = 0.625 * space },
+			top = { bottom = 0.5, lay = { kind = "down", gap = 0.5 } },
+			typed = { lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } },
+				lines = { { "find_label", "find", "find", "find" }, { "replace_label", "replace", "replace", "replace" }, { "include_label", "include", "exclude_label", "exclude" } } } },
+			status = { size = 0.875, down = 0.3125 },
+			field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil },
+			options = { lay = { kind = "across", gap = 0.75 } }, check = { size = 0.875 }, box = { line = lined, round = 0.1875 * round },
+			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { off = true, color = palest } } },
+			row = { across = 0.375, down = 0.125, round = 0.375 * round, when = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { active = true, ring = accented } } },
+		})
+		searches[size] = known
+		return known
+	end
+	--: is_function(search, { Number }, { looks.Sheet })
 	local cells = { chosen = window_clear and selected or nil, ink = ink, ground = 0, solid = paper, accent = accent, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil } --: is(cells, grid_shown.Colors)
 	local function folder(size)
 		--: is(size, Number)
@@ -247,7 +274,7 @@ function M.new(look, is_blurred)
 	end
 	--: is_function(picture, { String }, { looks.Sheet })
 	return {
-		folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter,
+		search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter,
 		unknown = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1, down = 1 }, text = {} }),
 		palette = looks.sheet({
 			page = { fill = color("ground", thin(paper, finder)), color = inked, halo = finder_edge, size = letters },

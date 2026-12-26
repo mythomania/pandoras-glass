@@ -43,6 +43,7 @@ local shipped = require("everything.shipped")
 local slots = require("actions.slots")
 local smalls = require("everything.smalls")
 local taking = require("loose.taking")
+local texts_at = require("everything.texts_at")
 local thing = require("everything.thing")
 local presentations = require("everything.presentation")
 local typing = require("ui.typing")
@@ -258,6 +259,14 @@ function M.new(o)
 		end
 	end })
 
+	local texts = texts_at.new({ folder = o.folder, written = done_in, now_ms = o.now_ms, at_of = function(path) return disk.at_of(reach, path) end, windows = function()
+		local out = {} --: is(out, Map(String, texts_at.Open))
+		for _, one in ipairs(all) do
+			local path = disk.path_of(one.thing.at)
+			if path then out[path] = { field = one.text, is_unsaved = one.is_unsaved, save = one.save } end
+		end
+		return out
+	end })
 	local program, is_starting = nil, false --: is(program, Optional(thing_windows.Program)); is(is_starting, Boolean)
 	local function notice(text, clicked)
 		--: is(text, String); is(clicked, Optional(Function({}, {})))
@@ -681,7 +690,10 @@ function M.new(o)
 		open_finder(from, "all", "", function() end)
 	end
 
-	program = { cut = cutting, clock = o.clock, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+	program = { files_at = function(at)
+		local path = disk.path_of(at)
+		return path and { path = path, texts = texts } or nil
+	end, cut = cutting, clock = o.clock, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
 			local path, why = o.look_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
