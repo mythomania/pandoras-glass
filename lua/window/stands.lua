@@ -3,6 +3,7 @@
 --   Stands:
 --     look(told): told(standing); nil: it couldn't be read
 --     focus(tag, x, y): that window gets the keyboard. x, y: where the pointer is, which stays there
+--     pointer(told): told(x, y), where the pointer is; nil: it couldn't be read. nil where the desktop has no answer to that
 --     keeps_press: while a button is held, positions of the pointer count from where the surface was when it was pressed, and not from where it is now
 --     popups_above: popups of windows lie over what is pinned "above all"
 --   Standing: screens; windows: those that are visible, from back to front
@@ -13,6 +14,6 @@
 --: Screen = { name = String, x = Number, y = Number, w = Number, h = Number }
 --: Stand = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }
 --: Standing = { screens = List(Screen), windows = List(Stand) }
---: Stands = { look = Function({ Function({ Optional(Standing) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), keeps_press = Boolean, popups_above = Boolean }
+--: Stands = { pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), look = Function({ Function({ Optional(Standing) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), keeps_press = Boolean, popups_above = Boolean }
 
 return {}

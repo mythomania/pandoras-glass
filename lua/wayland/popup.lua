@@ -155,6 +155,8 @@ function Popups:open(parent, place)
 			popup:tell_margin()
 		elseif what == "shown" then
 			popup:move_later()
+		elseif what == "moved" then
+			-- Nothing here goes by the screen.
 		elseif popup.configured then
 			tell(what, popup)
 		end

@@ -32,23 +32,23 @@ return function(o)
 			--: is(room, types.Room)
 			--: is(kids, types.Kids)
 			local n = max(1, floor((room.w + gap) / (least + gap) + 1e-6))
-			local w, lines = (room.w - (n - 1) * gap) / n, {}
-			--: is(lines, List(Number))
+			local w, lines, count = (room.w - (n - 1) * gap) / n, {}, math.ceil(kids.count / n)
+			--: is(lines, Map(Number, Number))
 			for i = 1, kids.count do
 				local line = floor((i - 1) / n) + 1
 				lines[line] = max(lines[line] or 0, kids.height(i, w))
 			end
-			local high, y = max(0, #lines - 1) * gap, 0
-			for _, h in ipairs(lines) do high = high + h end
-			local more = max(0, (room.h or 0) - high) / max(1, #lines)
-			for line, h in ipairs(lines) do
-				h = h + more
+			local high, y = max(0, count - 1) * gap, 0
+			for line = 1, count do high = high + (lines[line] or 0) end
+			local more = max(0, (room.h or 0) - high) / max(1, count)
+			for line = 1, count do
+				local h = (lines[line] or 0) + more
 				for column = 1, min(n, kids.count - (line - 1) * n) do
 					kids.put((line - 1) * n + column, (column - 1) * (w + gap), y, w, h)
 				end
 				y = y + h + gap
 			end
-			return high + more * #lines
+			return high + more * count
 		end,
 		css = function()
 			local css = { "display: grid", ("grid-template-columns: repeat(auto-fill, minmax(min(%s, 100%%), 1fr))"):format(types.rem(least)) }

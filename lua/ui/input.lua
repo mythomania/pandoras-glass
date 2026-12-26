@@ -329,7 +329,9 @@ local function is_on_selected(node, field, x, y)
 	local from, to = field.on:selection()
 	if from == to or field.on.password then return false end
 	x, y = tree.place_in(node, x, y)
-	local at = typing.of(field):position_at(x - node.sx + tree.slide_of(node), y - node.sy)
+	local own = x - node.sx + tree.slide_of(node)
+	if typing.of(field):is_in_base(own) then return false end
+	local at = typing.of(field):position_at(own, y - node.sy)
 	return at >= from and at < to
 end
 
@@ -599,8 +601,18 @@ function Input:leave()
 	self:hover()
 end
 
--- A mouse wheel or touchpad. The innermost view that can scroll further in this direction gets the events, and keeps getting them until there's a pause, so that
--- its parents don't start to scroll when it reaches its end. dx: to the right. ctrl: zooms instead, where that is supported.
+-- Whether the view there handles zooming with Ctrl+wheel itself.
+function Input:zooms(x, y)
+	--: is(x, Number); is(y, Number)
+	catch_up(self)
+	for _, node in ipairs(self:at(x, y)) do
+		local is = node.el.is
+		if is and is.zoom then return true end
+	end
+	return false
+end
+--: is_function(Input.zooms, { Input, Number, Number }, { Boolean })
+
 function Input:wheel(x, y, dy, dx, ctrl)
 	--: is(x, Number)
 	--: is(y, Number)

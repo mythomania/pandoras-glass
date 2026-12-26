@@ -7,6 +7,7 @@
 --   typing.actions(field) -> the commands with a label that are available in this field: id, label, run()
 --   typing.edit(options): the `is` of the field's element; wear must have been called
 local bindings = require("ui.bindings")
+local changes_said = require("ui.changes_said")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local edits = require("text.edit")
@@ -71,8 +72,8 @@ end
 
 local function applies(command, of)
 	--: is(command, text_commands.Command); is(of, field.Field)
-	local on = of.on
-	return (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
+	local on, comparison = of.on, of.comparison
+	return (not command.swaps or comparison ~= nil and comparison.swap ~= nil) and (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
 end
 --: is_function(applies, { text_commands.Command, field.Field }, { Boolean })
 
@@ -148,11 +149,12 @@ function M.edit(o)
 			of:touched()
 			return true
 		end,
+		inner = of.comparison and function() return changes_said.of(ed, ed.width or 0) end or nil,
 		keeps = of.code and function(e) return e.key == "tab" and not e.ctrl and on.can_change end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end
-			local text = on:selected_text()
-			if text and cut then
+			local text, is_in_base = ed:selected_text()
+			if text and cut and not is_in_base then
 				on:put({ "" }, "delete")
 				of:touched()
 			end

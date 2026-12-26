@@ -22,6 +22,7 @@
 --   lens.count: another number after each change
 local display = require("draw.list")
 local shapes = require("draw.shape")
+local windows = require("window.window")
 
 local M = {}
 
@@ -120,7 +121,8 @@ function Lens:cut_to(on, list)
 	on:group(list, { cut = circle(self.x, self.y, self.r) })
 end
 
-function Lens:covers() return self.r + RIM / 2 end
+-- Two surfaces are never sure to change in the same frame. Near the inner edge of the ring, the hole can be behind by almost the whole width of that before it shows outside.
+function Lens:covers() return self.r + 2 end
 
 -- The ring and what is on it.
 function Lens:draw_frame(on)
@@ -161,5 +163,14 @@ function Lens:draw(on, content, w, h)
 	self:draw_through(on, content)
 	self:draw_frame(on)
 end
+
+-- Whether Escape in that window closes a lens over it: yes, unless a menu is open there, which is closed first.
+function M.is_closed_by(e, win)
+	--: is(e, windows.Key); is(win, windows.Window)
+	if e.key ~= "escape" then return false end
+	for _, popup in ipairs(win:popups_shown()) do if popup.grab then return false end end
+	return true
+end
+--: is_function(M.is_closed_by, { windows.Key, windows.Window }, { Boolean })
 
 return M

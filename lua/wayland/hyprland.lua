@@ -13,8 +13,9 @@
 --     own.place(told): told(place) where it is, by window.placed; nil: it can't be read, or it fills the screen
 --     own.prepare(place): reads the monitors and workspaces, before the window is shown, so that it's not seen elsewhere first. own.put(done, told): puts it to that place, once it is shown.
 --       done(): it's there. told(workspace): the one that it's on, if that isn't visible. The visible workspaces stay as they are
---   hyprland.stands: window.stands' Stands
+--     own.reshape(within, cannot): as window.window's. It isn't animated until rest(), as it follows the wheel
 --     own.go_to(): the workspace of the window becomes visible, and the window gets the keyboard
+--   hyprland.stands: window.stands' Stands
 --
 -- It's only asked for windows, monitors and workspaces, and only told what to do with those of this program; its settings stay as they are. What isn't understood is said in the log once, and then nothing happens.
 --
@@ -24,8 +25,9 @@ local json = require("web.json")
 local placed = require("window.placed")
 local stands = require("window.stands")
 local values = require("web.values")
+local windows = require("window.window")
 
-local M = {}
+local M = { NAME = "hyprland" }
 
 local abs, floor, max = math.abs, math.floor, math.max
 
@@ -41,12 +43,11 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), go_to = Function({}, {}) }
+--: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
 -- on: the names of the workspaces, as Hyprland is told them, with the name of the monitor that each is on.
 -- seen: those that are shown on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
 --: Hyprland = { stands = stands.Stands, window = Function({ String }, { Own }) }
-
 
 -- AGAIN: polls between two checks of whether the window's workspace is visible. RESTING: polls without movement until polling slows down.
 local AGAIN, RESTING = 30, 60
@@ -106,6 +107,13 @@ function M.new(o)
 	end
 	--: is_function(say, { String, List(String), Function({ Boolean }, {}) }, {})
 
+	local function box_in(f)
+		--: is(f, Map(String, Json))
+		local at, size = values.items(f.at), values.items(f.size)
+		return values.number(at[1]), values.number(at[2]), values.number(size[1]), values.number(size[2])
+	end
+	--: is_function(box_in, { Map(String, Json) }, { Number, Number, Number, Number })
+
 	local function found_in(value, tag)
 		--: is(value, Json); is(tag, String)
 		return (attempt(function()
@@ -113,8 +121,8 @@ function M.new(o)
 			if f.pid ~= o.pid then return nil end
 			-- Before it had tags, a window can't be told from the others of this program.
 			if f.xdgTag ~= tag then return nil end
-			local at, size = values.items(f.at), values.items(f.size)
-			local new = { address = values.text(f.address), x = values.number(at[1]), y = values.number(at[2]), w = values.number(size[1]), h = values.number(size[2]), floats = values.boolean(f.floating) }
+			local x, y, w, h = box_in(f)
+			local new = { address = values.text(f.address), x = x, y = y, w = w, h = h, floats = values.boolean(f.floating) }
 			--: is(new, Found)
 			return new
 		end))
@@ -461,12 +469,12 @@ function M.new(o)
 			local on = found and now.by_id[values.number(f.monitor)]
 			-- While it fills the screen, its position isn't its own. This was a boolean before 0.42.
 			if not found or not on or f.fullscreen ~= 0 and f.fullscreen ~= false then return nil end
-			return placed.of(found, now.screens, on, { workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
+			return placed.of(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
 		end))
 	end
 	--: is_function(place_in, { Json, String, Layout }, { Optional(Place) })
 
-	local function place(tag, now, told)
+	local function place_of(tag, now, told)
 		--: is(tag, String); is(now, Layout); is(told, Function({ Optional(Place) }, {}))
 		read("clients", function(all)
 			--: is(all, Optional(Json))
@@ -478,7 +486,7 @@ function M.new(o)
 			told(nil)
 		end)
 	end
-	--: is_function(place, { String, Layout, Function({ Optional(Place) }, {}) }, {})
+	--: is_function(place_of, { String, Layout, Function({ Optional(Place) }, {}) }, {})
 
 	local function put(tag, wanted, now, done, told)
 		--: is(tag, String); is(wanted, Place); is(now, Layout); is(done, Function({}, {})); is(told, Function({ Optional(String) }, {}))
@@ -526,7 +534,7 @@ function M.new(o)
 				done()
 				if not workspace or now.seen[workspace] then return told(nil) end
 				layout(function(after)
-					if after then place(tag, after, function(own)
+					if after then place_of(tag, after, function(own)
 						local is_on = own and own.workspace
 						told(is_on and not after.seen[is_on] and is_on:gsub("^name:", ""):gsub("^special:", "") or nil)
 					end) end
@@ -535,6 +543,23 @@ function M.new(o)
 		end)
 	end
 	--: is_function(put, { String, Place, Layout, Function({}, {}), Function({ Optional(String) }, {}) }, {})
+
+	local function reshape(tag, is_still, now, within, cannot)
+		--: is(tag, String); is(is_still, Boolean); is(now, Layout); is(within, windows.Within); is(cannot, Function({}, {}))
+		find(tag, function(found)
+			if not found or not found.floats then return cannot() end
+			local x, y, on = found.x + found.w / 2, found.y + found.h / 2, now.screens[1]
+			for _, s in ipairs(now.screens) do if x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h then on = s end end
+			if not on then return cannot() end
+			local work = on.work
+			local box = within({ x = work.x - found.x, y = work.y - found.y, w = work.w, h = work.h })
+			if not box then return end
+			local function go() place(found, found.x + box.x, found.y + box.y, box.w, box.h, nothing) end
+			--: is_function(go, {}, {})
+			if is_still then go() else set(found, "no_anim", "1", "noanim", go) end
+		end)
+	end
+	--: is_function(reshape, { String, Boolean, Layout, windows.Within, Function({}, {}) }, {})
 
 	local function go_to(tag)
 		--: is(tag, String)
@@ -575,16 +600,16 @@ function M.new(o)
 		for rank = 0, 9 do
 			for _, f in ipairs(shown) do
 				if rank_of(f, filled[values.text(values.fields(f.workspace).name)] or false) == rank then
-					local at, size, tag = values.items(f.at), values.items(f.size), nil --: is(tag, Optional(String))
+					local tag, x, y, w, h = nil, box_in(f) --: is(tag, Optional(String))
 					if f.pid == o.pid and type(f.xdgTag) == "string" and f.xdgTag ~= "" then tag = f.xdgTag end
-					standing.windows[#standing.windows + 1] = { tag = tag, x = values.number(at[1]), y = values.number(at[2]), w = values.number(size[1]), h = values.number(size[2]) }
+					standing.windows[#standing.windows + 1] = { tag = tag, x = x, y = y, w = w, h = h }
 				end
 			end
 		end
 		return standing
 	end
 	--: is_function(standing_in, { Json, Json }, { stands.Standing })
-	local all_stands = { keeps_press = false, popups_above = false, look = function(told)
+	local all_stands = { pointer = point, keeps_press = false, popups_above = false, look = function(told)
 		-- In one batch, so that both are from the same moment. Neither has empty lines in it, as strings are escaped.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))
@@ -608,8 +633,22 @@ function M.new(o)
 		-- What prepare() has read; waiting: put() goes on once it's there.
 		local wanted, now, is_reading, waiting = nil, nil, false, nil
 		--: is(wanted, Optional(Place)); is(now, Optional(Layout)); is(waiting, Optional(Function({}, {})))
-		return { place = function(told)
-			layout(function(there) if there then place(tag, there, told) else told(nil) end end)
+		-- For as long as somebody zooms: the monitors, and that it isn't animated.
+		local around = nil --: is(around, Optional(Layout))
+		return { reshape = function(within, cannot)
+			local known = around
+			if known then return reshape(tag, true, known, within, cannot) end
+			layout(function(there)
+				if not there then return cannot() end
+				around = there
+				reshape(tag, false, there, within, cannot)
+			end)
+		end, rest = function()
+			if not around then return end
+			around = nil
+			find(tag, function(found) if found then set(found, "no_anim", "unset", "noanim", nothing) end end)
+		end, place = function(told)
+			layout(function(there) if there then place_of(tag, there, told) else told(nil) end end)
 		end, prepare = function(to)
 			wanted, is_reading = to, true
 			layout(function(there)
