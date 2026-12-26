@@ -1,7 +1,7 @@
 -- A file that is read and written as a whole, by a program and by others beside it: what is in it, and changes that lose nothing that nobody has seen.
 --
 --   text_file(folder, name) -> TextFile:
---     read(told): what is in it; "" if there is none yet
+--     read(told): what is in it; "" if there is none yet. It isn't read again as long as the File says that it's the same (version)
 --     change(edit, told): edit(text) -> what it's to be, or nil and why not. It tells what is there then. Fails if somebody else changes it in between
 --     remove(told): done, too, if there is none
 local folders = require("folders.folder")
@@ -14,8 +14,9 @@ local results = require("results")
 local function text_file(folder, name)
 	--: is(folder, folders.Folder)
 	--: is(name, String)
-	local function look(steps, fail, next_)
-		--: is(steps, results.Steps)
+	local known = { version = nil, text = "" } --: is(known, { version = Optional(String), text = String })
+	local function look(steps, can_be_known, fail, next_)
+		--: is(steps, results.Steps); is(can_be_known, Boolean)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(folders.PlacedFile), String }, {}))
 		steps.now(folder.find_one(name, function(found)
@@ -23,17 +24,23 @@ local function text_file(folder, name)
 			local file = found.value
 			if not file then return next_(nil, "") end
 			if file.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
-			steps.now(file.file.read(function(read) if read.is == "done" then next_(file, read.value) else fail(read) end end))
+			local version = file.file.version
+			if can_be_known and version and version == known.version then return next_(file, known.text) end
+			steps.now(file.file.read(function(read)
+				if read.is ~= "done" then return fail(read) end
+				known.version, known.text = version, read.value
+				next_(file, read.value)
+			end))
 		end))
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ Optional(folders.PlacedFile), String }, {}) }, {})
+	--: is_function(look, { results.Steps, Boolean, Function({ results.Trouble }, {}), Function({ Optional(folders.PlacedFile), String }, {}) }, {})
 	local own = { read = function(told)
 		local steps = results.steps()
-		look(steps, told, function(_, text) told(results.done(text)) end)
+		look(steps, true, told, function(_, text) told(results.done(text)) end)
 		return steps.running
 	end, change = function(edit, told)
 		local steps = results.steps()
-		look(steps, told, function(file, text)
+		look(steps, false, told, function(file, text)
 			local content, why = edit(text)
 			if not content then return told(results.failed(why or "it can't be changed like that")) end
 			if content == text then return told(results.done(text)) end
@@ -49,7 +56,7 @@ local function text_file(folder, name)
 		return steps.running
 	end, remove = function(told)
 		local steps = results.steps()
-		look(steps, told, function(file)
+		look(steps, false, told, function(file)
 			if not file then return told(results.nothing) end
 			local remove = file.remove
 			if remove then steps.now(remove(told)) else told(results.failed("nothing can be removed there")) end
