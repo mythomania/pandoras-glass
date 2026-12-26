@@ -7,8 +7,8 @@
 -- Whoever shows any of it has to say that it's from "OpenStreetMap contributors" (ODbL).
 local folding = require("unicode.folding")
 local places = require("places.place")
+local property = require("finding.property")
 local results = require("results")
-local has_words = require("finding.words")
 local xml = require("net.xml")
 
 local M = {}
@@ -79,6 +79,15 @@ function M.read(text)
 end
 --: is_function(M.read, { String }, { Optional(Map_), Optional(String) })
 
+local function properties_of(place)
+	--: is(place, places.Place)
+	local all = { property.title(place.name), { is = "text", name = "address", text = place.address } }
+	--: is(all, List(property.Property))
+	for _, one in ipairs(place.tags) do all[#all + 1] = property.tag(one) end
+	return all
+end
+--: is_function(properties_of, { places.Place }, { List(property.Property) })
+
 --: PlacesOptions = { tools = results.Tools, map = Map_ }
 function M.places(options)
 	--: is(options, PlacesOptions)
@@ -87,9 +96,9 @@ function M.places(options)
 		local text, near = search.words, search.near
 		local all, order = {}, {}
 		--: is(all, List(places.Place)); is(order, Map(places.Place, Number))
-		local whole = folding(text)
+		local whole, wanted = folding(text), property.typed(text)
 		for i, one in ipairs(map.named) do
-			if text:find("%S") and has_words(table.concat({ one.name, one.address, table.concat(one.tags, " ") }, " "), text) then
+			if text:find("%S") and property.fits(properties_of(one), wanted) then
 				all[#all + 1] = one
 				-- The name itself first, then by the way there.
 				order[one] = (folding(one.name) == whole and 0 or 1e9) + (near and places.meters(near, one.position) or i)

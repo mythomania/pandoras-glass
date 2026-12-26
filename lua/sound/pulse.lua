@@ -11,6 +11,7 @@
 --     key: what the server has let its user's programs in with, 256 bytes; or nil
 --     told(command, reader): what the server says by itself
 --     let_in(): from now on it can be asked
+--     named(): the server has taken the name, or nil. PipeWire's finds what other programs have only from here on
 --     lost(why): nothing comes any more, maybe already before connection
 --       returns. Not called for one that was closed on this side
 --   conn.is_in, conn.dead (why it ended, or nil)
@@ -24,7 +25,7 @@ local char, floor = string.char, math.floor
 
 local M = {}
 
-M.COMMANDS = { error = 0, reply = 2, create = 3, delete = 4, auth = 8, name = 9, drain = 12, latency = 14, info = 20, request = 61, killed = 64,
+M.COMMANDS = { error = 0, reply = 2, create = 3, delete = 4, auth = 8, name = 9, drain = 12, latency = 14, info = 20, kill_recording = 50, request = 61, killed = 64,
 	moved = 78, started = 86 }
 
 -- PulseAudio 1.0's, since which all that is used here is there. PipeWire
@@ -148,7 +149,7 @@ end
 -- Either what came with the answer, or why the server refused.
 --: Answered = Function({ Optional(Reader), Optional(String) }, {})
 --: Told = Function({ Number, Reader }, {})
---: Options = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, key = Optional(String), name = String, id = String, told = Told, let_in = Function({}, {}), lost = Function({ String }, {}) }
+--: Options = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, key = Optional(String), name = String, id = String, told = Told, let_in = Function({}, {}), named = Optional(Function({}, {})), lost = Function({ String }, {}) }
 
 local Connection = {}
 Connection.__index = Connection
@@ -288,7 +289,7 @@ function M.connection(opts)
 		local version = answer:number() % 65536
 		if version < VERSION then return lose(self, "the sound server is too old: its protocol is " .. version .. ", " .. VERSION .. " is needed") end
 		self:ask(M.COMMANDS.name, M.properties({ { key = "application.name", text = opts.name }, { key = "application.id", text = opts.id } }),
-			function() end)
+			function() if opts.named then opts.named() end end)
 		self.is_in = true
 		opts.let_in()
 	end)

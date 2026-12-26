@@ -1,0 +1,269 @@
+-- net.connman.iwd.Station, made by tools/dbus/write.lua from data/dbus/net.connman.iwd.Station.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "net.connman.iwd.Station"
+
+--: Struct_on = { item1 = String, item2 = Number }
+--: GetOrderedNetworksAnswer = { networks = List(Struct_on) }
+--: Struct_sns = { item1 = String, item2 = Number, item3 = String }
+--: GetHiddenAccessPointsAnswer = { accesspoints = List(Struct_sns) }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { ConnectedNetwork = Optional(String),
+--:     ConnectedAccessPoint = Optional(String),
+--:     Scanning = Optional(Boolean),
+--:     State = Optional(String),
+--:     Affinities = Optional(List(String)) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local write = {}
+local reading = {}
+local writing = {}
+
+function reading.SonE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:o(), item2 = from:n() }
+	--: is(struct, Struct_on)
+	return struct
+end
+--: is_function(reading.SonE, { wire.Reader }, { Struct_on })
+
+function reading.aSonE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SonE)
+	--: is(list, List(Struct_on))
+	return list
+end
+--: is_function(reading.aSonE, { wire.Reader }, { List(Struct_on) })
+
+function reading.SsnsE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = from:n(), item3 = from:s() }
+	--: is(struct, Struct_sns)
+	return struct
+end
+--: is_function(reading.SsnsE, { wire.Reader }, { Struct_sns })
+
+function reading.aSsnsE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SsnsE)
+	--: is(list, List(Struct_sns))
+	return list
+end
+--: is_function(reading.aSsnsE, { wire.Reader }, { List(Struct_sns) })
+
+function reading.ao(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.o)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.ao, { wire.Reader }, { List(String) })
+
+function writing.an(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Number))
+	wire.write_items(to, 2, value, calls.writing.n)
+end
+
+function writing.ao(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.o)
+end
+
+function call.ConnectHiddenNetwork(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ConnectHiddenNetwork", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.Disconnect(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Disconnect", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.GetOrderedNetworks(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetOrderedNetworksAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetOrderedNetworks", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "a(on)", function(from)
+		--: is(from, wire.Reader)
+		local all = { networks = reading.aSonE(from) }
+		--: is(all, GetOrderedNetworksAnswer)
+		return all
+	end, done)
+end
+
+function call.GetHiddenAccessPoints(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetHiddenAccessPointsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetHiddenAccessPoints", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "a(sns)", function(from)
+		--: is(from, wire.Reader)
+		local all = { accesspoints = reading.aSsnsE(from) }
+		--: is(all, GetHiddenAccessPointsAnswer)
+		return all
+	end, done)
+end
+
+function call.Scan(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Scan", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.RegisterSignalLevelAgent(object, path, levels, options, done)
+	--: is(object, services.Object)
+	--: is(path, String)
+	--: is(levels, List(Number))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RegisterSignalLevelAgent", signature = "oan", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(path)
+		writing.an(to, levels)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnregisterSignalLevelAgent(object, path, options, done)
+	--: is(object, services.Object)
+	--: is(path, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnregisterSignalLevelAgent", signature = "o", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(path)
+	end }, "", calls.nothing, done)
+end
+
+function read.ConnectedNetwork(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ConnectedNetwork", "o", calls.reading.o, options, done)
+end
+
+function read.ConnectedAccessPoint(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ConnectedAccessPoint", "o", calls.reading.o, options, done)
+end
+
+function read.Scanning(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Scanning", "b", calls.reading.b, options, done)
+end
+
+function read.State(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "State", "s", calls.reading.s, options, done)
+end
+
+function read.Affinities(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Affinities", "ao", reading.ao, options, done)
+end
+
+function write.Affinities(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "Affinities", "ao", function(to)
+		--: is(to, wire.Writer)
+		writing.ao(to, value)
+	end, options, done)
+end
+
+local ROWS = {
+	["ConnectedNetwork"] = { signature = "o", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ConnectedNetwork = from:o()
+	end },
+	["ConnectedAccessPoint"] = { signature = "o", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ConnectedAccessPoint = from:o()
+	end },
+	["Scanning"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Scanning = from:b()
+	end },
+	["State"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.State = from:s()
+	end },
+	["Affinities"] = { signature = "ao", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Affinities = reading.ao(from)
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		ConnectedNetwork = calls.newer(all.ConnectedNetwork, old.ConnectedNetwork),
+		ConnectedAccessPoint = calls.newer(all.ConnectedAccessPoint, old.ConnectedAccessPoint),
+		Scanning = calls.newer(all.Scanning, old.Scanning),
+		State = calls.newer(all.State, old.State),
+		Affinities = calls.newer(all.Affinities, old.Affinities)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, write = write, NAME = NAME, follow = follow }

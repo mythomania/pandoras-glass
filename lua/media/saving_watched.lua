@@ -19,7 +19,7 @@ local sounds_watched = require("media.sounds_watched")
 local films = require("media.films")
 local films_watched = require("media.films_watched")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
 --: PictureToSave = { image = images_watched.Image, format = saving.PictureFormat, quality = saving.Quality, about = films_watched.About, exif = Optional(watching.Content), icc_profile = Optional(watching.Content) }
 --: FilmToSave = { film = films_watched.Film, to = saving.NewFile, format = saving.FilmFormat, quality = saving.FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
 --: PictureSaver_save = { does = "saving.PictureSaver.save", on = saving.PictureSaver, given = PictureToSave, result = Optional(results.Result(watching.SeenWithLosses(watching.Content))) }
@@ -27,9 +27,9 @@ local films_watched = require("media.films_watched")
 --: FilmSaver_save = { does = "saving.FilmSaver.save", on = saving.FilmSaver, given = FilmToSave, result = Optional(results.Result(watching.SeenWithLosses(file.File))) }
 --: FilmCutter_cut = { does = "saving.FilmCutter.cut", on = saving.FilmCutter, given = saving.FileToCut, result = Optional(results.Result(watching.SeenWithLosses(saving.Cut))) }
 --: FilmCutter_join = { does = "saving.FilmCutter.join", on = saving.FilmCutter, given = saving.FilesToJoin, result = Optional(results.Result(watching.SeenWithLosses(file.File))) }
---: Call = OneOf(PictureSaver_save, NewFile_begin_writing, FilmSaver_save, FilmCutter_cut, FilmCutter_join, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
+--: Call = OneOf(PictureSaver_save, NewFile_begin_writing, FilmSaver_save, FilmCutter_cut, FilmCutter_join, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})) }
+--: Visitor = { PictureSaver = Optional(Function({ saving.PictureSaver }, {})), NewFile = Optional(Function({ saving.NewFile }, {})), FilmSaver = Optional(Function({ saving.FilmSaver }, {})), FilmCutter = Optional(Function({ saving.FilmCutter }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -47,9 +47,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
-	return { keeps_content = watcher.keeps_content }
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
 --: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+local function property_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { UnreadText = visitor.UnreadText }
+end
+--: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function file_watcher(watcher)
 	--: is(watcher, Watcher)
@@ -58,7 +63,7 @@ end
 --: is_function(file_watcher, { Watcher }, { file_watched.Watcher })
 local function file_visitor(visitor)
 	--: is(visitor, Visitor)
-	return { Writing = visitor.Writing, File = visitor.File }
+	return { UnreadText = visitor.UnreadText, Writing = visitor.Writing, File = visitor.File }
 end
 --: is_function(file_visitor, { Visitor }, { file_watched.Visitor })
 local function kind_file_Coming(watcher)
@@ -579,7 +584,9 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
-	if call.does == "file.Writing.write" then
+	if call.does == "property.UnreadText.read" then
+		property_watched.visit(call, property_visitor(visitor))
+	elseif call.does == "file.Writing.write" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.Writing.finish" then
 		file_watched.visit(call, file_visitor(visitor))
@@ -633,7 +640,9 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
-	if call.does == "file.Writing.write" then
+	if call.does == "property.UnreadText.read" then
+		return property_watched.to_text(call)
+	elseif call.does == "file.Writing.write" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.Writing.finish" then
 		return file_watched.to_text(call)

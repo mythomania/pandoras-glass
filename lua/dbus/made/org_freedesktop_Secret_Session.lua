@@ -1,0 +1,20 @@
+-- org.freedesktop.Secret.Session, made by tools/dbus/write.lua from data/dbus/org.freedesktop.Secret.Session.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.Secret.Session"
+
+local call = {}
+
+function call.Close(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Close", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+return { call = call, NAME = NAME }

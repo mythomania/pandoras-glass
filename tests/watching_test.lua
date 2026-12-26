@@ -19,6 +19,16 @@ function M.wrappers_are_what_the_interfaces_say()
 	-- What is given back is what it was, also as what it extends. What isn't there isn't there in the wrapper, and what something contains is wrapped, too.
 	local text = module.write(syntax.parse, "a.b", function() return "--: Thing = { do_it = Optional(Function({ results.Told(String) }, { results.Running })), word = results.Password(String) }\n--: Other = { list = List(Thing) }\n" end)
 	assert(text:find("do_it = own_do_it and watching.called(", 1, true) and text:find("--: Thing = { do_it = ", 1, true) and not text:find("--: Thing = [^\n]*word") and text:find("list = watching.list(kinds.Thing(watcher)).unwrap(value.list)", 1, true), text)
+	-- Types of another interface are wrapped where they are.
+	local both = module.write(syntax.parse, "c.d", function(name)
+		if name == "c.d" then return "local b = require(\"a.b\")\n--: Own = { find = Function({ results.Told(b.Thing) }, { results.Running }) }\n" end
+		return "--: Thing = { do_it = Function({ results.Told(String) }, { results.Running }) }\n"
+	end)
+	assert(both:find("b_watched.kinds.Thing(b_watcher(watcher))", 1, true) and both:find("--: Call = OneOf(Own_find, b_watched.Thing_do_it)", 1, true) and both:find("Thing = Optional(Function({ b.Thing }, {}))", 1, true), both)
+	-- What nobody is told of is passed on.
+	local part = module.write(syntax.parse, "a.b", function() return "--: Often = { is = \"often\", count = Number }\n--: Seldom = { is = \"seldom\" }\n--: Happening = OneOf(results.Unwatched(Often), Seldom)\n--: Thing = { follow = Function({ results.Follower(Happening) }, { results.Running }), count = results.Unwatched(Function({}, { Number })), close = Function({}, {}) }\n" end)
+	assert(part:find('watching.followed_in_part(', 1, true) and part:find('function(value) return value.is ~= "often" end)', 1, true) and part:find("count = value.count,", 1, true)
+		and part:find("close = watching.ended(own_close, watcher.began", 1, true) and part:find("--: Call = OneOf(Thing_follow, Thing_close)", 1, true), part)
 	local ok_, why = pcall(module.write, syntax.parse, "a.b", function() return "--: Thing = { do_it = Function({ String, String }, {}) }\n" end)
 	eq(ok_, false)
 	assert(why:find("can't be watched yet", 1, true), why)

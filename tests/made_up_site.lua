@@ -1,10 +1,10 @@
--- A site for tests, in the process of the test: serve(world, answer) -> { port, asked: a list of the requests, close() }
+-- A site for tests, in the process of the test: serve(world, answer, port) -> { port, asked: a list of the requests, close() }. port: nil for any that is free
 --   answer(request) -> status, headers: { name = value }, body, how. request: { method, target, headers: small names, body }
 --     how: { cut_after: so many bytes of the body, then the connection breaks off; per_ms: so many bytes each millisecond }
-return function(world, answer)
+return function(world, answer, port)
 	local own = { asked = {} }
 	local listen = require("linux.listeners")(world.c, world.memory, world.sockets, function(message) error(message, 0) end)
-	local listener = assert(listen(0, function(stream)
+	local listener = assert(listen(port or 0, function(stream)
 		local text, out, is_over, sent, cut, rate, from = "", nil, false, 0, nil, nil, nil
 		local function finish()
 			if is_over then return end

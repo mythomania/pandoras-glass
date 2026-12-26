@@ -46,7 +46,7 @@ local ROLES = {
 	password = { number = 40, name = "password text" }, radio = { number = 44, name = "radio button" }, radiogroup = { number = 39, name = "panel" },
 	link = { number = 88, name = "link" },
 	progressbar = { number = 42, name = "progress bar" }, scrollbar = { number = 48, name = "scroll bar" }, separator = { number = 50, name = "separator" },
-	slider = { number = 51, name = "slider" }, text = { number = 29, name = "label" }, textbox = { number = 79, name = "entry" },
+	terminal = { number = 60, name = "terminal" }, slider = { number = 51, name = "slider" }, text = { number = 29, name = "label" }, textbox = { number = 79, name = "entry" },
 	["title bar"] = { number = 104, name = "title bar" }, window = { number = 23, name = "frame" },
 }
 --: is(ROLES, Map(String, Role))

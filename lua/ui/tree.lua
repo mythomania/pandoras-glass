@@ -1350,8 +1350,8 @@ function UI:update()
 				if wanted then reveal(node, wanted) end
 			end
 		end
-		local wants, focus = hub.wants, hub.focus
-		hub.wants = nil
+		local wants, focus = hub.wants or hub.state.wanted, hub.focus
+		hub.wants, hub.state.wanted = nil, nil
 		if wants and hub.by_path[wants] then
 			self:set_focus(wants, hub.by_key)
 		elseif focus and not hub.by_path[focus] then

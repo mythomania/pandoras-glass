@@ -1,0 +1,42 @@
+#!/bin/sh
+# Runs the tests in tests/vm in a virtual computer (tests/vm/computer.nix), with the services that look after disks, networks and so on, and hardware that
+# is made up. Nothing of them reaches this one.
+#
+#   tests/in_vm [PATTERN ...]        with what is on this machine already; if the computer has to be built first, they are skipped
+#   tests/in_vm get [PATTERN ...]    builds it, which fetches about 1 GB
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+skip() {
+	echo "SKIPPED vm: $1"
+	echo "0 passed, 0 failed, 1 skipped"
+	exit 0
+}
+how="--option substitute false --max-jobs 0"
+if [ "${1:-}" = get ]; then
+	how="--max-jobs 1 --cores 4"
+	shift
+fi
+command -v nix-build > /dev/null || skip "there is no nix-build"
+[ -w /dev/kvm ] || skip "there is no /dev/kvm"
+nixpkgs=$(nix --extra-experimental-features "nix-command flakes" flake metadata --json nixpkgs 2>/dev/null | grep -o '"path":"[^"]*"' | head -n 1 | cut -d '"' -f 4) || true
+[ -n "$nixpkgs" ] || skip "there is no nixpkgs"
+machine=$(nix-build $how --no-out-link --arg nixpkgs "$nixpkgs" "$here/vm" 2>/dev/null | tail -n 1) || true
+[ -n "$machine" ] || skip "it isn't built: tests/in_vm get"
+
+OUTCOME=$(mktemp -d)
+EVERYTHING=$(cd "$here/.." && pwd)
+export OUTCOME EVERYTHING
+trap 'rm -r "$OUTCOME"' EXIT
+echo "$*" > "$OUTCOME/wanted"
+truncate -s 64M "$OUTCOME/stick.img" "$OUTCOME/second.img"
+result=0
+( cd "$OUTCOME" && NIX_DISK_IMAGE="$OUTCOME/disk.qcow2" TMPDIR="$OUTCOME" timeout -k 10 1200 "$machine/bin/run-made-up-vm" < /dev/null > "$OUTCOME/console" 2>&1 ) || result=$?
+if [ ! -s "$OUTCOME/result" ]; then
+	tail -n 60 "$OUTCOME/console"
+	echo "FAIL vm: the computer ended without a result"
+	echo "0 passed, 1 failed"
+	exit 1
+fi
+cat "$OUTCOME/printed"
+[ -z "${KEEP_JOURNAL:-}" ] || cp "$OUTCOME/journal" "$KEEP_JOURNAL"
+exit "$(cat "$OUTCOME/result")"

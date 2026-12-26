@@ -1,0 +1,15 @@
+<node>
+ <!-- dconf 51.0 -->
+ <interface name="ca.desrt.dconf.Writer">
+  <method name="Init"/>
+  <method name="Change">
+   <arg name="blob" type="ay" direction="in"/>
+   <arg name="tag" type="s" direction="out"/>
+  </method>
+  <signal name="Notify">
+   <arg name="prefix" type="s"/>
+   <arg name="changes" type="as"/>
+   <arg name="tag" type="s"/>
+  </signal>
+ </interface>
+</node>

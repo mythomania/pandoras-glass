@@ -13,7 +13,7 @@ local property_watched = require("finding.property_watched")
 local mail = require("mails.mail")
 local mail_watched = require("mails.mail_watched")
 
---: Place = OneOf("Attachment.content", "Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "Mail.subject", "MailContent.html", "MailContent.text", "NewEvent.notes", "NewEvent.place", "NewEvent.title", "NewMail.html", "NewMail.subject", "NewMail.text", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words")
+--: Place = OneOf("Attachment.content", "Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "Mail.subject", "MailContent.html", "MailContent.text", "NewEvent.notes", "NewEvent.place", "NewEvent.title", "NewMail.html", "NewMail.subject", "NewMail.text", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
 --: Invited = { is = "invited", event = calendar_watched.Event, answer = Function({ calendar.Answer, results.Told(calendar.Event) }, { results.Running }) }
 --: Canceled = { is = "canceled", event = calendar_watched.Event, accept = Function({ results.Told(calendar.Event) }, { results.Running }) }
 --: Answered = { is = "answered", event = calendar_watched.Event, guest = calendar.Guest, accept = Function({ results.Told(calendar.Event) }, { results.Running }) }
@@ -23,9 +23,9 @@ local mail_watched = require("mails.mail_watched")
 --: Answered_accept = { does = "invitations.Answered.accept", on = Answered, result = Optional(results.Result(calendar_watched.Event)) }
 --: Invitations_read = { does = "invitations.Invitations.read", on = invitations.Invitations, given = mail_watched.MailContent, result = Optional(results.Result(watching.SeenWithLosses(List(Invitation)))) }
 --: Invitations_invite = { does = "invitations.Invitations.invite", on = invitations.Invitations, given = calendar_watched.Event, result = Optional(results.Result(List(mail.Unreached))) }
---: Call = OneOf(Invited_answer, Canceled_accept, Answered_accept, Invitations_read, Invitations_invite, calendar_watched.Series_change_all, calendar_watched.Series_change_from_here, calendar_watched.Series_repeat_differently, calendar_watched.Series_remove_all, calendar_watched.Series_remove_from_here, calendar_watched.Series_answer_all, calendar_watched.Event_change, calendar_watched.Event_remove, calendar_watched.Event_answer, calendar_watched.Calendar_list_events, calendar_watched.Calendar_add_event, calendar_watched.Calendar_follow_changes, calendar_watched.Calendar_remove_with_all_events, calendar_watched.CalendarAccount_list_calendars, calendar_watched.CalendarAccount_add_calendar, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail)
+--: Call = OneOf(Invited_answer, Canceled_accept, Answered_accept, Invitations_read, Invitations_invite, calendar_watched.Series_change_all, calendar_watched.Series_change_from_here, calendar_watched.Series_repeat_differently, calendar_watched.Series_remove_all, calendar_watched.Series_remove_from_here, calendar_watched.Series_answer_all, calendar_watched.Event_change, calendar_watched.Event_remove, calendar_watched.Event_answer, calendar_watched.Calendar_list_events, calendar_watched.Calendar_add_event, calendar_watched.Calendar_follow_changes, calendar_watched.Calendar_remove_with_all_events, calendar_watched.CalendarAccount_list_calendars, calendar_watched.CalendarAccount_add_calendar, property_watched.Call, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Invited = Optional(Function({ Invited }, {})), Canceled = Optional(Function({ Canceled }, {})), Answered = Optional(Function({ Answered }, {})), Invitations = Optional(Function({ invitations.Invitations }, {})), Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ calendar_watched.Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
+--: Visitor = { Invited = Optional(Function({ Invited }, {})), Canceled = Optional(Function({ Canceled }, {})), Answered = Optional(Function({ Answered }, {})), Invitations = Optional(Function({ invitations.Invitations }, {})), Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ calendar_watched.Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -86,9 +86,14 @@ end
 
 local function property_watcher(watcher)
 	--: is(watcher, Watcher)
-	return { keeps_content = watcher.keeps_content }
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
 end
 --: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+local function property_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { UnreadText = visitor.UnreadText }
+end
+--: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
 
 local function mail_watcher(watcher)
 	--: is(watcher, Watcher)
@@ -97,7 +102,7 @@ end
 --: is_function(mail_watcher, { Watcher }, { mail_watched.Watcher })
 local function mail_visitor(visitor)
 	--: is(visitor, Visitor)
-	return { Mail = visitor.Mail, Draft = visitor.Draft, Mailbox = visitor.Mailbox, MailAccount = visitor.MailAccount, MailSender = visitor.MailSender }
+	return { UnreadText = visitor.UnreadText, Mail = visitor.Mail, Draft = visitor.Draft, Mailbox = visitor.Mailbox, MailAccount = visitor.MailAccount, MailSender = visitor.MailSender }
 end
 --: is_function(mail_visitor, { Visitor }, { mail_watched.Visitor })
 local function kind_mail_MailContent(watcher)
@@ -418,6 +423,8 @@ function M.visit(call, visitor)
 		calendar_watched.visit(call, calendar_visitor(visitor))
 	elseif call.does == "calendar.CalendarAccount.add_calendar" then
 		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "property.UnreadText.read" then
+		property_watched.visit(call, property_visitor(visitor))
 	elseif call.does == "mail.Mail.read" then
 		mail_watched.visit(call, mail_visitor(visitor))
 	elseif call.does == "mail.Mail.mark_as_read" then
@@ -510,6 +517,8 @@ function M.to_text(call)
 		return calendar_watched.to_text(call)
 	elseif call.does == "calendar.CalendarAccount.add_calendar" then
 		return calendar_watched.to_text(call)
+	elseif call.does == "property.UnreadText.read" then
+		return property_watched.to_text(call)
 	elseif call.does == "mail.Mail.read" then
 		return mail_watched.to_text(call)
 	elseif call.does == "mail.Mail.mark_as_read" then

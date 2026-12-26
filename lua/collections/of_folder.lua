@@ -76,7 +76,7 @@ return function(options)
 		go_on()
 	end
 	--: is_function(describe, { results.Steps, folders.PlacedFile, List(property.Property), results.Told(files.File) }, {})
-	local own = { find = function(wanted, told) return collections.filter(all, wanted, told) end,
+	local own = { find = function(conditions, told) return collections.filter(all, conditions, told) end,
 		list_property_names = function(told) return collections.list_names(all, told) end } --: is(own, collections.Collection)
 	local name_new_file = options.name_new_file
 	if name_new_file then own.add_file, own.add_file_in_pieces = placing.new({ tools = tools, folder = folder, name_new_file = name_new_file, describe = describe }) end

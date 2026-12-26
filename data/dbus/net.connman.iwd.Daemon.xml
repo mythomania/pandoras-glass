@@ -1,0 +1,8 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.Daemon">
+  <method name="GetInfo">
+   <arg name="info" type="a{sv}" direction="out"/>
+  </method>
+ </interface>
+</node>

@@ -206,7 +206,7 @@ function M.mailbox(options)
 	end
 	--: is_function(list, { Optional(String), Number, Set(String), Optional(Number), results.Told(results.Part(Mail)) }, { results.Running })
 
-	return { name = "Mailpit", is_for = "inbox", list_mails = function(told) return list(nil, 0, {}, nil, told) end, find = function(wanted, told) return finding.find(tools, function(narrowed, hear)
+	return { name = "Mailpit", is_for = "inbox", list_mails = function(told) return list(nil, 0, {}, nil, told) end, find = function(conditions, told) return finding.find(false, function(narrowed, hear)
 		--: is(narrowed, finding.Narrowed)
 		--: is(hear, results.Told(results.Part(Mail)))
 		local query = {} --: is(query, List(String))
@@ -216,11 +216,10 @@ function M.mailbox(options)
 			if value then query[#query + 1] = '"' .. prefix .. value .. '"' end
 		end
 		-- It takes the U+FEFF away only once it has looked for "to:" or "-" at the beginning.
-		add("\239\187\191", narrowed.word)
-		add("from:", narrowed.sender)
-		-- To, Cc, Bcc and Reply-To.
-		add("addressed:", narrowed.recipient)
-		add("subject:", narrowed.subject)
+		for _, one in ipairs(narrowed.texts) do
+			-- "addressed:": To, Cc, Bcc and Reply-To. It has nothing for the text alone.
+			add(one.where == "sender" and "from:" or one.where == "recipient" and "addressed:" or one.where == "title" and "subject:" or "\239\187\191", one.text)
+		end
 		add("tag:", narrowed.label)
 		if narrowed.is_read ~= nil then query[#query + 1] = narrowed.is_read and "is:read" or "is:unread" end
 		local function add_time(prefix, seconds)
@@ -233,7 +232,7 @@ function M.mailbox(options)
 		add_time("after:", narrowed.arrived_since_unix_seconds)
 		add_time("before:", before and before + 1)
 		return list(#query > 0 and table.concat(query, " ") or nil, 0, {}, nil, hear)
-	end, wanted, told) end, follow_new_mails = function(given)
+	end, conditions, told) end, follow_new_mails = function(given)
 		--: is(given, results.Follower(Mail))
 		local steps, is_over, follower = results.steps(), false, results.steady(given)
 		-- The newest mails that were told, and when the newest of them came; nil: not looked yet.

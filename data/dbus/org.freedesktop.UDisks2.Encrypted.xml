@@ -1,0 +1,34 @@
+<node>
+ <!-- udisks 2.11.2 -->
+ <interface name="org.freedesktop.UDisks2.Encrypted">
+  <method name="Unlock">
+   <arg name="passphrase" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="cleartext_device" type="o" direction="out"/>
+  </method>
+  <method name="Lock">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="ChangePassphrase">
+   <arg name="passphrase" type="s" direction="in"/>
+   <arg name="new_passphrase" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Resize">
+   <arg name="size" type="t" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Convert">
+   <arg name="target_version" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="HeaderBackup">
+   <arg name="backup_file" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="ChildConfiguration" type="a(sa{sv})" access="read"/>
+  <property name="HintEncryptionType" type="s" access="read"/>
+  <property name="MetadataSize" type="t" access="read"/>
+  <property name="CleartextDevice" type="o" access="read"/>
+ </interface>
+</node>

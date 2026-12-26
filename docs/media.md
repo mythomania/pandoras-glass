@@ -400,6 +400,8 @@ ms (`ui.md`). So:
 ### What is built
 
 `sys.sound` of `lua/linux.lua` is an output, which a program is handed like a window. Nobody looks for a server before something is played.
+The film player only depends on `lua/sounds/sound_output.lua`. This one, for PulseAudio's protocol, is one impl of it; `lua/sounds/mixed_output.lua` makes another of anything that takes a
+single stream. `docs/computer.md` says which there are.
 
 ```lua
 local ready = require("sound.output").ready(samples, 48000, 2)       -- all in memory

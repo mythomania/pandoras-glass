@@ -1,0 +1,13 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.p2p.Device">
+  <method name="GetPeers">
+   <arg name="peers" type="a(on)" direction="out"/>
+  </method>
+  <method name="RequestDiscovery"/>
+  <method name="ReleaseDiscovery"/>
+  <property name="Enabled" type="b" access="readwrite"/>
+  <property name="Name" type="s" access="readwrite"/>
+  <property name="AvailableConnections" type="q" access="read"/>
+ </interface>
+</node>

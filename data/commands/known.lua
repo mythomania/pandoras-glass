@@ -10,6 +10,8 @@
 --   busy: Lua patterns of what it says when it could work later, as somebody else is using the same thing
 return {
 	brz = { help = "help", lists = "help commands" },
+	-- Its help leaves these out: @anthropic-ai/claude-agent-sdk 0.3.358, which starts it with them, resumeSessionAt in sdk.d.ts
+	claude = { says = { [""] = "Options:\n  --permission-prompt-tool <tool>  who is asked; stdio: whoever started it\n  --resume-session-at <uuid>  up to this message\n" } },
 	find = { zero = "\\0" },
 	-- timeline.c, find_option("format","F",1): it takes a value
 	fossil = { help = "help", lists = "help -a", says = { timeline = "Options:\n  -F, --format FORMAT  Entry format\n" } },
@@ -20,6 +22,8 @@ return {
 	-- `jj help -k templates`: json(value) exists for commits and the like
 	jj = { writes = { { command = "log", form = "json", words = { "--no-graph", "--template", "json(self) ++ \"\\n\"" }, from = "--template" } } },
 	sl = { help = "help", lists = "help commands", also = { "init" }, writes = { { command = "", form = "json", words = { "--template", "json" }, from = "--template" } } },
+	-- mkfs.fat(8). Its help has only one space between this option and what it does
+	["mkfs.fat"] = { says = { [""] = "Options:\n  --offset=NUMBER  Write at a specific sector\n" } },
 	-- svn_error_codes.h, SVN_ERR_WC_LOCKED
 	-- src/github.com/oniony/TMSU/cli: these take a value, which its help doesn't show
 	tmsu = { help = "help", lists = "help --list", says = {
@@ -31,4 +35,17 @@ return {
 		repair = "Options:\n  -p, --path PATH  limit repair to files in database under path\n",
 	} },
 	svn = { help = "help", busy = { "E155004" } },
+	-- The pages of its newer commands begin with one that is about "nix". These are of nix3-profile-*(1), nix3-store-*(1) and nix3-path-info(1).
+	nix = { says = {
+		["profile add"] = "Options:\n  --profile PATH  Profile\n",
+		["profile remove"] = "Options:\n  --profile PATH  Profile\n",
+		["profile upgrade"] = "Options:\n  --profile PATH  Profile\n  --all  All\n",
+		["profile list"] = "Options:\n  --profile PATH  Profile\n  --json  JSON\n",
+		["profile history"] = "Options:\n  --profile PATH  Profile\n",
+		["profile rollback"] = "Options:\n  --profile PATH  Profile\n  --to NUMBER  Version\n",
+		["store cat"] = "Options:\n  --help  Help\n",
+		["store diff-closures"] = "Options:\n  --help  Help\n",
+	} },
+	-- nix-env(1), "Operations"
+	["nix-env"] = { says = { [""] = "Options:\n  --profile PATH  Profile\n  --set PACKAGE  Set\n  --list-generations  List\n  --switch-generation NUMBER  Switch\n" } },
 }
