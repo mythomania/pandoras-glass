@@ -8,6 +8,7 @@ local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local c_tls = require("c.tls")
 local companions = require("windows.companions")
+local desks = require("windows.desk")
 local dbus = require("input.dbus")
 local files_of = require("windows.files")
 local films = require("film.film")
@@ -24,8 +25,10 @@ local net_http = require("net.http")
 local networks = require("windows.network")
 local on_disk = require("files.on_disk")
 local outline = require("text.outline")
+local panes = require("windows.pane")
 local paint = require("text.paint")
 local passing = require("files.passing")
+local passings = require("windows.passing")
 local path = require("path")
 local pictures = require("picture.picture")
 local players = require("film.player")
@@ -38,7 +41,10 @@ local texts = require("windows.texts")
 local turns_of = require("windows.turns")
 local waiting = require("waiting")
 local watching = require("windows.watching")
+local places = require("window.places")
 local win = require("c.win")
+local window = require("windows.window")
+local windows = require("window.window")
 
 -- Bytes of glyph images kept, as on Linux.
 local GLYPH_BYTES = 32 * 1024 * 1024
@@ -134,6 +140,29 @@ return function(opts)
 		or function() return nil, "this program was started without what stores need" end
 	local why_of = texts(c, memory).why
 
+	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
+	local all = {}
+	--: is(all, Map(windows.Window, Function({}, {})))
+	local shown = { c = c, memory = memory, turns = turns, desk = desk, passing = passing_of, windows = all, now_ms = now_ms, log = log }
+	--: is(shown, panes.System)
+	local function open_window(o, where)
+		--: is(o, windows.Options)
+		--: is(where, Optional(places.Where))
+		desk.own(0, function(event)
+			passing_of.heard(event)
+			if event.kind == c.WIN_PLACES then
+				for _, screens_changed in pairs(all) do screens_changed() end
+			end
+		end)
+		return window.open(shown, o, where)
+	end
+	--: is_function(open_window, { windows.Options, Optional(places.Where) }, { Optional(windows.Window), Optional(String) })
+	local function problem_with_window(where)
+		--: is(where, places.Where)
+		return window.problem_with(shown, where)
+	end
+	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
+
 	return {
 		now_ms = now_ms,
 		unix_time = unix_time,
@@ -141,6 +170,8 @@ return function(opts)
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = files.about(c.WIN_LANGUAGE) or "C", system = fonts_of_system }),
 		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
 		decode_png = images.decode,
+		open_window = open_window,
+		problem_with_window = problem_with_window,
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		sound = output,

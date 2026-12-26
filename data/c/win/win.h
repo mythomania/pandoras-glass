@@ -1,7 +1,7 @@
 // Windows, as much of it as Lua needs and can't have from Windows itself: what calls a program back, what goes on using memory after a call has returned, and
 // what is in UTF-16. It decides nothing. docs/windows.md
 //
-// Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share"; one with a name that Windows can't have fails with
+// Texts are UTF-8, in which also half of a pair of UTF-16 can stand alone, as in names of files. A path is that of lua/path.lua: "/C:/Users/me", or "/UNC/server/share", and without the first "/" is the same; one with a name that Windows can't have fails with
 // ERROR_INVALID_NAME. What fails gives -(the code of GetLastError), or NULL, and then GetLastError has it. Nothing here waits, except where it says so.
 // All of it belongs to one thread, the one that called first. Windows have a thread of their own in here.
 #include <stddef.h>
@@ -154,3 +154,115 @@ long long win_program_result(win_program *program);
 int win_ask_to_end(win_program *program);
 void win_end(win_program *program);
 void win_program_close(win_program *program);
+
+// Windows -----------------------------------------------------------------------------------------
+
+// Positions and sizes are in pixels of the screen, from the top-left of the first one, and without a title bar and borders of Windows'. A window isn't seen until win_window_present.
+// looks: any of these together. above: what it always lies over and is closed with, or NULL
+win_window *win_window_open(int looks, win_window *above, const char *title);
+#define WIN_FRAMED 1 // Windows draws a title bar and borders
+#define WIN_CLEAR 2 // what is behind shows where the picture isn't opaque
+#define WIN_POPUP 4 // the taskbar doesn't have it, and a press on it doesn't give it the keyboard
+#define WIN_PINNED 8 // the taskbar doesn't have it
+#define WIN_TOPMOST 16
+#define WIN_BOTTOM 32
+#define WIN_THROUGH 64 // the pointer doesn't see it
+#define WIN_FINGERS 128 // says what fingers do, instead of making a pointer of them
+#define WIN_NO_KEYBOARD 256
+void win_window_close(win_window *window);
+// The number that events have for it.
+int win_window_number(win_window *window);
+int win_window_name(win_window *window, const char *title);
+int win_window_put(win_window *window, int x, int y, int w, int h);
+int win_window_least(win_window *window, int w, int h);
+// How much at its edges isn't a part of it for the pointer.
+int win_window_margin(win_window *window, int left, int top, int right, int bottom);
+// about: WIN_WINDOW_ABOUT numbers: x, y, w, h; the same with a title bar and borders; device pixels for each logical one; 1 if it's minimized, 2 if it's as large as the screen, or 0
+int win_window_about(win_window *window, double *about);
+#define WIN_WINDOW_ABOUT 10
+// Draws a part of a picture that is as large as the window: rows of w pixels, 0xAARRGGBB, multiplied with their alpha. count: w * h
+int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
+// Shows what was drawn, and the window itself if it wasn't seen yet. WIN_FRAME says when the screen can take the next picture.
+int win_window_present(win_window *window);
+int win_window_take_keyboard(win_window *window);
+// The pointer, whose button is pressed, moves it, or an edge. edge: 0 to move, or 1 left, 2 right, 3 top, 4 top-left, 5 top-right, 6 bottom, 7 bottom-left, 8 bottom-right
+int win_window_grab(win_window *window, int edge);
+// Makes it as large as the screen has room, or as it was before.
+int win_window_fill(win_window *window, int is_full);
+// Shows what Windows lets one do with any window there, in the window.
+int win_window_menu(win_window *window, int x, int y);
+int win_window_pointer(win_window *window, int shape);
+#define WIN_POINTER_NONE 0
+#define WIN_POINTER_ARROW 1
+#define WIN_POINTER_HAND 2
+#define WIN_POINTER_TEXT 3
+#define WIN_POINTER_WAIT 4
+#define WIN_POINTER_PROGRESS 5
+#define WIN_POINTER_HELP 6
+#define WIN_POINTER_CROSS 7
+#define WIN_POINTER_MOVE 8
+#define WIN_POINTER_NOT_ALLOWED 9
+#define WIN_POINTER_UP_DOWN 10
+#define WIN_POINTER_LEFT_RIGHT 11
+#define WIN_POINTER_FALLING 12 // from the top-left to the bottom-right
+#define WIN_POINTER_RISING 13
+#define WIN_POINTER_SHAPES 14 // how many there are
+// Whether an input method may take keys here, and where the caret is, that its list doesn't lie on it.
+int win_window_typing(win_window *window, int is_on, int x, int y, int w, int h);
+// Keeps the edge of the screen that it's on free, so thick: 1 left, 2 top, 3 right, 4 bottom, or 0 for no longer. place: WIN_PLACE numbers: the x, y, w and h that it gets there
+int win_window_keep_free(win_window *window, int edge, int thickness, double *place);
+#define WIN_PLACE 4
+// Which are held now: 1 shift, 2 ctrl, 4 alt, 8 the Windows key.
+int win_modifiers(void);
+// The index-th screen from 0: WIN_SCREEN numbers: x, y, w, h; the same without what bars keep free; device pixels for each logical one; whether it's the first one. Returns the length of its name, or 0 if there is none.
+int win_screen(int index, double *about, unsigned char *room, size_t size);
+#define WIN_SCREEN 10
+
+// What happened to windows. Writes WIN_EVENT numbers: kind, window, milliseconds (from an unknown beginning, 0 again after 2^32), modifiers, and up to six of its own; and its text into room.
+// Returns 0 if there is nothing, or else 1 + the length of the text. If that is more than 1 + size, it's still there.
+int win_next_event(double *event, unsigned char *room, size_t size);
+int win_has_event(void);
+#define WIN_EVENT 10
+#define WIN_SIZED 1 // w, h, as win_window_about's last number
+#define WIN_SCALED 2 // device pixels for each logical one
+#define WIN_FRAME 3
+#define WIN_CLOSED 4 // somebody asks for it
+#define WIN_FOCUSED 5 // 1: it has the keyboard now, 0: not any more
+#define WIN_MOVED 6 // the pointer: x, y in the window
+#define WIN_LEFT 7
+#define WIN_BUTTON 8 // x, y, button (1 left, 2 middle, 3 right), whether it's down
+#define WIN_WHEEL 9 // x, y, steps to the right, steps down
+#define WIN_FINGER 10 // x, y, which, 0 down, 1 move, 2 up, 3 gone
+#define WIN_KEY 11 // its virtual key code, or 0; what it types without others, as a number of Unicode, or 0; whether it repeats. The text is what it types
+#define WIN_IME 12 // how many bytes of the text are done, or -1; how many after these aren't, or -1; in the latter, where the caret is, or -1, and from where to where it's being chosen
+#define WIN_PLACES 13 // for all windows: screens or bars changed
+#define WIN_PRESSED_ELSEWHERE 14 // on its title bar, or in another program
+#define WIN_DRAGGED_OVER 15 // x, y, 0 enters, 1 moves, 2 leaves, 3 is let go; whether it's from here. The text: "13 15 " and so on, the formats that it comes in
+#define WIN_ASKED 16 // somebody wants what is offered: a number for win_answer, the format, 0 of the clipboard, 1 of what is dragged
+#define WIN_DRAG_ENDED 17 // whether somebody took it
+#define WIN_GIVEN 18 // the number that win_ask gave, and how many bytes there are, or -1
+#define WIN_OFFER_GONE 19 // another program has the clipboard now
+#define WIN_WENT 20 // it lies elsewhere on the screen
+
+// The clipboard, and what is dragged --------------------------------------------------------------
+
+// Formats are numbers of Windows, or have a name, for which there is a number until the computer is turned off.
+int win_format(const char *name);
+int win_format_name(int format, unsigned char *room, size_t size);
+// Offers these on the clipboard; none: nothing is there any more. Fails while another program is at it
+int win_offer(const double *formats, size_t count);
+// Writes the formats that are there. Returns how many, also if they don't fit
+int win_offered(double *formats, size_t count);
+// What was asked for with WIN_ASKED. is_there: 0 if it can't be had after all
+int win_answer(int ask, const unsigned char *bytes, size_t length, int is_there);
+// Puts it there at once, so that it stays when this process ends. Only while its own offer is there
+int win_leave(int format, const unsigned char *bytes, size_t length);
+// Asks for what is on the clipboard, or, with is_dragged, over a window. Returns a number; WIN_GIVEN says when it's there
+int win_ask(int format, int is_dragged);
+// Writes it, whole, and then it's gone. Returns its length
+int win_take(int given, unsigned char *room, size_t size);
+// Whether what is dragged would be taken here. After WIN_DRAGGED_OVER said that it's let go, win_drag_done has to follow: the other program waits for that, but not for long
+int win_drag_take(int would);
+int win_drag_done(void);
+// The pointer, whose button is pressed in a window of ours, takes that along. along: a window that goes with it, or NULL
+int win_drag(const double *formats, size_t count, win_window *along);

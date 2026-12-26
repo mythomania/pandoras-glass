@@ -116,7 +116,7 @@ wchar_t *own_path(const char *path)
 	wchar_t *to = result;
 	*to = 0;
 	int names = 0;
-	bool is_right = wide[0] == L'/', is_shared = false;
+	bool is_right = wide[0] == L'/' || (iswalpha(wide[0]) && wide[1] == L':' && wide[2] == L'/'), is_shared = false;
 	for (const wchar_t *at = wide; is_right && *at;) {
 		while (*at == L'/')
 			at++;

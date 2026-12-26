@@ -1,10 +1,10 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file 07fd90d287f53c2e
-input 6d055f0fec3d5433 data/c/claims/win/looked-up.claims
+file b4e3f4f3b2065fac
+input 0fa4f2bf411c75e6 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 36462f260bd44e5c data/c/win/win.h
+input 8553a40c54a35217 data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
@@ -42,13 +42,22 @@ needs UInt32s
 needs UInt64s	
 needs win_about	declare win_about;
 needs win_accept	declare release_win_stream_close;declare win_accept;kind win_listener;kind win_stream;release win_stream_close;
+needs win_answer	declare win_answer;
+needs win_ask	declare win_ask;
 needs win_ask_to_end	declare win_ask_to_end;kind win_program;
 needs win_close	declare win_close;kind win_file;
 needs win_connect	declare release_win_stream_close;declare win_connect;kind win_stream;release win_stream_close;
 needs win_do	declare win_do;
+needs win_drag	declare win_drag;kind win_window;
+needs win_drag_done	declare win_drag_done;
+needs win_drag_take	declare win_drag_take;
 needs win_end	declare win_end;kind win_program;
+needs win_format	declare win_format;
+needs win_format_name	declare win_format_name;
+needs win_has_event	declare win_has_event;
 needs win_is_alive	declare win_is_alive;
 needs win_is_connected	declare win_is_connected;kind win_stream;
+needs win_leave	declare win_leave;
 needs win_let_at	declare win_let_at;kind win_container;
 needs win_list_close	declare win_list_close;kind win_list;
 needs win_list_next	declare win_list_next;kind win_list;
@@ -58,7 +67,11 @@ needs win_listener_close	declare win_listener_close;kind win_listener;
 needs win_listener_port	declare win_listener_port;kind win_listener;
 needs win_look	declare win_look;
 needs win_message	declare win_message;
+needs win_modifiers	declare win_modifiers;
+needs win_next_event	declare win_next_event;
 needs win_now_ms	declare win_now_ms;
+needs win_offer	declare win_offer;
+needs win_offered	declare win_offered;
 needs win_only_one	declare win_only_one;
 needs win_open	declare release_win_close;declare win_open;kind win_file;release win_close;
 needs win_open_note	declare release_win_close;declare win_open_note;kind win_file;release win_close;
@@ -72,6 +85,7 @@ needs win_random	declare win_random;
 needs win_read	declare win_read;kind win_file;
 needs win_read_link	declare win_read_link;
 needs win_real_path	declare win_real_path;
+needs win_screen	declare win_screen;
 needs win_seek	declare win_seek;kind win_file;
 needs win_shown	declare win_shown;
 needs win_shut	declare release_win_unshut;declare win_shut;kind win_container;release win_unshut;
@@ -84,6 +98,7 @@ needs win_stream_read	declare win_stream_read;kind win_stream;
 needs win_stream_waiting	declare win_stream_waiting;kind win_stream;
 needs win_stream_write	declare win_stream_write;kind win_stream;
 needs win_sync	declare win_sync;kind win_file;
+needs win_take	declare win_take;
 needs win_unix_time	declare win_unix_time;
 needs win_unshut	declare win_unshut;kind win_container;
 needs win_version	declare win_version;
@@ -92,62 +107,111 @@ needs win_was_called	declare win_was_called;
 needs win_watch_close	declare win_watch_close;kind win_watch;
 needs win_watch_folder	declare release_win_watch_close;declare win_watch_folder;kind win_watch;release win_watch_close;
 needs win_watch_next	declare win_watch_next;kind win_watch;
+needs win_window_about	declare win_window_about;kind win_window;
+needs win_window_close	declare win_window_close;kind win_window;
+needs win_window_draw	declare win_window_draw;kind win_window;
+needs win_window_fill	declare win_window_fill;kind win_window;
+needs win_window_grab	declare win_window_grab;kind win_window;
+needs win_window_keep_free	declare win_window_keep_free;kind win_window;
+needs win_window_least	declare win_window_least;kind win_window;
+needs win_window_margin	declare win_window_margin;kind win_window;
+needs win_window_menu	declare win_window_menu;kind win_window;
+needs win_window_name	declare win_window_name;kind win_window;
+needs win_window_number	declare win_window_number;kind win_window;
+needs win_window_open	declare release_win_window_close;declare win_window_open;kind win_window;release win_window_close;
+needs win_window_pointer	declare win_window_pointer;kind win_window;
+needs win_window_present	declare win_window_present;kind win_window;
+needs win_window_put	declare win_window_put;kind win_window;
+needs win_window_take_keyboard	declare win_window_take_keyboard;kind win_window;
+needs win_window_typing	declare win_window_typing;kind win_window;
 needs win_write	declare win_write;kind win_file;
 needs win_written	declare win_written;
 call win_about	0 770
 call win_accept	771 663
-call win_ask_to_end	1435 423
-call win_close	1859 432
-call win_connect	2292 651
-call win_do	2944 643
-call win_end	3588 347
-call win_is_alive	3936 367
-call win_is_connected	4304 493
-call win_let_at	4798 646
-call win_list_close	5445 457
-call win_list_next	5903 792
-call win_list_open	6696 577
-call win_listen	7274 598
-call win_listener_close	7873 497
-call win_listener_port	8371 439
-call win_look	8811 615
-call win_message	9427 589
-call win_now_ms	10017 278
-call win_only_one	10296 404
-call win_open	10701 660
-call win_open_note	11362 738
-call win_parent	12101 598
-call win_process_id	12700 286
-call win_program_close	12987 487
-call win_program_id	13475 423
-call win_program_result	13899 437
-call win_program_stream	14337 767
-call win_random	15105 580
-call win_read	15686 762
-call win_read_link	16449 650
-call win_real_path	17100 650
-call win_seek	17751 532
-call win_shown	18284 630
-call win_shut	18915 664
-call win_size	19580 457
-call win_start	20038 1529
-call win_stream_close	21568 477
-call win_stream_finish	22046 496
-call win_stream_is_ready	22543 431
-call win_stream_read	22975 822
-call win_stream_waiting	23798 428
-call win_stream_write	24227 825
-call win_sync	25053 455
-call win_unix_time	25509 284
-call win_unshut	25794 462
-call win_version	26257 286
-call win_wait	26544 426
-call win_was_called	26971 286
-call win_watch_close	27258 467
-call win_watch_folder	27726 681
-call win_watch_next	28408 736
-call win_write	29145 765
-call win_written	29911 640
+call win_answer	1435 736
+call win_ask	2172 515
+call win_ask_to_end	2688 423
+call win_close	3112 432
+call win_connect	3545 651
+call win_do	4197 643
+call win_drag	4841 917
+call win_drag_done	5759 355
+call win_drag_take	6115 433
+call win_end	6549 347
+call win_format	6897 398
+call win_format_name	7296 688
+call win_has_event	7985 284
+call win_is_alive	8270 367
+call win_is_connected	8638 493
+call win_leave	9132 652
+call win_let_at	9785 646
+call win_list_close	10432 457
+call win_list_next	10890 792
+call win_list_open	11683 577
+call win_listen	12261 598
+call win_listener_close	12860 497
+call win_listener_port	13358 439
+call win_look	13798 615
+call win_message	14414 589
+call win_modifiers	15004 284
+call win_next_event	15289 772
+call win_now_ms	16062 278
+call win_offer	16341 653
+call win_offered	16995 614
+call win_only_one	17610 404
+call win_open	18015 660
+call win_open_note	18676 738
+call win_parent	19415 598
+call win_process_id	20014 286
+call win_program_close	20301 487
+call win_program_id	20789 423
+call win_program_result	21213 437
+call win_program_stream	21651 767
+call win_random	22419 580
+call win_read	23000 762
+call win_read_link	23763 650
+call win_real_path	24414 650
+call win_screen	25065 827
+call win_seek	25893 532
+call win_shown	26426 630
+call win_shut	27057 664
+call win_size	27722 457
+call win_start	28180 1529
+call win_stream_close	29710 477
+call win_stream_finish	30188 496
+call win_stream_is_ready	30685 431
+call win_stream_read	31117 822
+call win_stream_waiting	31940 428
+call win_stream_write	32369 825
+call win_sync	33195 455
+call win_take	33651 649
+call win_unix_time	34301 284
+call win_unshut	34586 462
+call win_version	35049 286
+call win_wait	35336 426
+call win_was_called	35763 286
+call win_watch_close	36050 467
+call win_watch_folder	36518 681
+call win_watch_next	37200 736
+call win_window_about	37937 728
+call win_window_close	38666 477
+call win_window_draw	39144 1250
+call win_window_fill	40395 582
+call win_window_grab	40978 570
+call win_window_keep_free	41549 937
+call win_window_least	42487 631
+call win_window_margin	43119 832
+call win_window_menu	43952 626
+call win_window_name	44579 555
+call win_window_number	45135 425
+call win_window_open	45561 857
+call win_window_pointer	46419 586
+call win_window_present	47006 499
+call win_window_put	47506 755
+call win_window_take_keyboard	48262 517
+call win_window_typing	48780 862
+call win_write	49643 765
+call win_written	50409 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -155,15 +219,25 @@ declare release_win_program_close	void @release_win_program_close(void *) __asm_
 declare release_win_stream_close	void @release_win_stream_close(void *) __asm__("win_stream_close");
 declare release_win_unshut	void @release_win_unshut(void *) __asm__("win_unshut");
 declare release_win_watch_close	void @release_win_watch_close(void *) __asm__("win_watch_close");
+declare release_win_window_close	void @release_win_window_close(void *) __asm__("win_window_close");
 declare win_about	int32_t @win_about(int32_t, void *, uint64_t) __asm__("win_about");
 declare win_accept	void * @win_accept(void *) __asm__("win_accept");
+declare win_answer	int32_t @win_answer(int32_t, void *, uint64_t, int32_t) __asm__("win_answer");
+declare win_ask	int32_t @win_ask(int32_t, int32_t) __asm__("win_ask");
 declare win_ask_to_end	int32_t @win_ask_to_end(void *) __asm__("win_ask_to_end");
 declare win_close	void @win_close(void *) __asm__("win_close");
 declare win_connect	void * @win_connect(const char *, int32_t) __asm__("win_connect");
 declare win_do	int32_t @win_do(int32_t, const char *, const char *) __asm__("win_do");
+declare win_drag	int32_t @win_drag(void *, uint64_t, void *) __asm__("win_drag");
+declare win_drag_done	int32_t @win_drag_done(void) __asm__("win_drag_done");
+declare win_drag_take	int32_t @win_drag_take(int32_t) __asm__("win_drag_take");
 declare win_end	void @win_end(void *) __asm__("win_end");
+declare win_format	int32_t @win_format(const char *) __asm__("win_format");
+declare win_format_name	int32_t @win_format_name(int32_t, void *, uint64_t) __asm__("win_format_name");
+declare win_has_event	int32_t @win_has_event(void) __asm__("win_has_event");
 declare win_is_alive	int32_t @win_is_alive(int32_t) __asm__("win_is_alive");
 declare win_is_connected	int32_t @win_is_connected(void *) __asm__("win_is_connected");
+declare win_leave	int32_t @win_leave(int32_t, void *, uint64_t) __asm__("win_leave");
 declare win_let_at	int32_t @win_let_at(void *, const char *, int32_t) __asm__("win_let_at");
 declare win_list_close	void @win_list_close(void *) __asm__("win_list_close");
 declare win_list_next	int32_t @win_list_next(void *, void *, uint64_t) __asm__("win_list_next");
@@ -173,7 +247,11 @@ declare win_listener_close	void @win_listener_close(void *) __asm__("win_listene
 declare win_listener_port	int32_t @win_listener_port(void *) __asm__("win_listener_port");
 declare win_look	int32_t @win_look(const char *, int32_t, void *) __asm__("win_look");
 declare win_message	int32_t @win_message(int32_t, void *, uint64_t) __asm__("win_message");
+declare win_modifiers	int32_t @win_modifiers(void) __asm__("win_modifiers");
+declare win_next_event	int32_t @win_next_event(void *, void *, uint64_t) __asm__("win_next_event");
 declare win_now_ms	double @win_now_ms(void) __asm__("win_now_ms");
+declare win_offer	int32_t @win_offer(void *, uint64_t) __asm__("win_offer");
+declare win_offered	int32_t @win_offered(void *, uint64_t) __asm__("win_offered");
 declare win_only_one	int32_t @win_only_one(const char *) __asm__("win_only_one");
 declare win_open	void * @win_open(const char *, int32_t) __asm__("win_open");
 declare win_open_note	void * @win_open_note(const char *, const char *, int32_t) __asm__("win_open_note");
@@ -187,6 +265,7 @@ declare win_random	int32_t @win_random(void *, uint64_t) __asm__("win_random");
 declare win_read	int32_t @win_read(void *, void *, uint64_t) __asm__("win_read");
 declare win_read_link	int32_t @win_read_link(const char *, void *, uint64_t) __asm__("win_read_link");
 declare win_real_path	int32_t @win_real_path(const char *, void *, uint64_t) __asm__("win_real_path");
+declare win_screen	int32_t @win_screen(int32_t, void *, void *, uint64_t) __asm__("win_screen");
 declare win_seek	int32_t @win_seek(void *, int64_t) __asm__("win_seek");
 declare win_shown	int32_t @win_shown(const char *, void *, uint64_t) __asm__("win_shown");
 declare win_shut	void * @win_shut(const char *, int32_t) __asm__("win_shut");
@@ -199,6 +278,7 @@ declare win_stream_read	int32_t @win_stream_read(void *, void *, uint64_t) __asm
 declare win_stream_waiting	int32_t @win_stream_waiting(void *) __asm__("win_stream_waiting");
 declare win_stream_write	int32_t @win_stream_write(void *, void *, uint64_t) __asm__("win_stream_write");
 declare win_sync	int32_t @win_sync(void *) __asm__("win_sync");
+declare win_take	int32_t @win_take(int32_t, void *, uint64_t) __asm__("win_take");
 declare win_unix_time	double @win_unix_time(void) __asm__("win_unix_time");
 declare win_unshut	void @win_unshut(void *) __asm__("win_unshut");
 declare win_version	const char * @win_version(void) __asm__("win_version");
@@ -207,6 +287,23 @@ declare win_was_called	int32_t @win_was_called(void) __asm__("win_was_called");
 declare win_watch_close	void @win_watch_close(void *) __asm__("win_watch_close");
 declare win_watch_folder	void * @win_watch_folder(const char *, int32_t) __asm__("win_watch_folder");
 declare win_watch_next	int32_t @win_watch_next(void *, void *, uint64_t) __asm__("win_watch_next");
+declare win_window_about	int32_t @win_window_about(void *, void *) __asm__("win_window_about");
+declare win_window_close	void @win_window_close(void *) __asm__("win_window_close");
+declare win_window_draw	int32_t @win_window_draw(void *, void *, uint64_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) __asm__("win_window_draw");
+declare win_window_fill	int32_t @win_window_fill(void *, int32_t) __asm__("win_window_fill");
+declare win_window_grab	int32_t @win_window_grab(void *, int32_t) __asm__("win_window_grab");
+declare win_window_keep_free	int32_t @win_window_keep_free(void *, int32_t, int32_t, void *) __asm__("win_window_keep_free");
+declare win_window_least	int32_t @win_window_least(void *, int32_t, int32_t) __asm__("win_window_least");
+declare win_window_margin	int32_t @win_window_margin(void *, int32_t, int32_t, int32_t, int32_t) __asm__("win_window_margin");
+declare win_window_menu	int32_t @win_window_menu(void *, int32_t, int32_t) __asm__("win_window_menu");
+declare win_window_name	int32_t @win_window_name(void *, const char *) __asm__("win_window_name");
+declare win_window_number	int32_t @win_window_number(void *) __asm__("win_window_number");
+declare win_window_open	void * @win_window_open(int32_t, void *, const char *) __asm__("win_window_open");
+declare win_window_pointer	int32_t @win_window_pointer(void *, int32_t) __asm__("win_window_pointer");
+declare win_window_present	int32_t @win_window_present(void *) __asm__("win_window_present");
+declare win_window_put	int32_t @win_window_put(void *, int32_t, int32_t, int32_t, int32_t) __asm__("win_window_put");
+declare win_window_take_keyboard	int32_t @win_window_take_keyboard(void *) __asm__("win_window_take_keyboard");
+declare win_window_typing	int32_t @win_window_typing(void *, int32_t, int32_t, int32_t, int32_t, int32_t) __asm__("win_window_typing");
 declare win_write	int32_t @win_write(void *, void *, uint64_t) __asm__("win_write");
 declare win_written	int32_t @win_written(const char *, void *, uint64_t) __asm__("win_written");
 kind win_container	address
@@ -216,6 +313,7 @@ kind win_listener	address
 kind win_program	address
 kind win_stream	address
 kind win_watch	address
+kind win_window	address
 release win_close	release_win_close
 release win_list_close	release_win_list_close
 release win_listener_close	release_win_listener_close
@@ -223,7 +321,8 @@ release win_program_close	release_win_program_close
 release win_stream_close	release_win_stream_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
-values 30552
+release win_window_close	release_win_window_close
+values 51050
 
 -- win_about
 local core, library = ...
@@ -265,6 +364,47 @@ return function(listener)
 		return nil, reason ~= 0 and reason or nil
 	end
 	local o1 = core.object(library.kinds.win_stream, result, library.endings.win_stream_close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- win_answer
+local core, library = ...
+local C = library.find("win_answer")
+
+return function(ask, bytes, is_there)
+	core.whole("win_answer, ask", ask, -2147483648, 2147483647)
+	core.memory("win_answer, bytes", library.layouts.Bytes, bytes, 0)
+	core.whole("win_answer, is_there", is_there, -2147483648, 2147483647)
+	local length_size = bytes.length
+	core.whole("win_answer, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or bytes.store.leads_back then call = core.calling(library, C, core.list(bytes)) end
+	local result = call(ask, bytes.p, length_size, is_there)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_ask
+local core, library = ...
+local C = library.find("win_ask")
+
+return function(format, is_dragged)
+	core.whole("win_ask, format", format, -2147483648, 2147483647)
+	core.whole("win_ask, is_dragged", is_dragged, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call(format, is_dragged)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
 	core.raise()
 	return o1
 end
@@ -341,6 +481,66 @@ return function(what, from, to)
 	return o1
 end
 
+-- win_drag
+local core, library = ...
+local C = library.find("win_drag")
+
+return function(formats, along)
+	core.memory("win_drag, formats", library.layouts.Doubles, formats, 0)
+	if along ~= nil then
+		core.handle("win_drag, along", library.kinds.win_window, along)
+	end
+	core.apart("win_drag, formats and along", formats.store, (along and along.cell), false, true)
+	core.connect("win_drag, formats", formats, true, core.none, library)
+	local count_size = formats.length
+	core.whole("win_drag, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or formats.store.leads_back or along and along.cell.leads_back then call = core.calling(library, C, core.list(formats, along)) end
+	local result = call(formats.p, count_size, (along and along.cell.pointer))
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_drag_done
+local core, library = ...
+local C = library.find("win_drag_done")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_drag_take
+local core, library = ...
+local C = library.find("win_drag_take")
+
+return function(would)
+	core.whole("win_drag_take, would", would, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call(would)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_end
 local core, library = ...
 local C = library.find("win_end")
@@ -351,6 +551,59 @@ return function(program)
 	if library.callback_count > 0 or program.cell.leads_back then call = core.calling(library, C, core.list(program)) end
 	call(program.cell.pointer)
 	core.raise()
+end
+
+-- win_format
+local core, library = ...
+local C = library.find("win_format")
+
+return function(name)
+	core.text("win_format, name", name)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(name)) end
+	local result = call(name)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_format_name
+local core, library = ...
+local C = library.find("win_format_name")
+
+return function(format, room)
+	core.whole("win_format_name, format", format, -2147483648, 2147483647)
+	core.memory("win_format_name, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	local size_size = room.length
+	core.whole("win_format_name, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or room.store.leads_back then call = core.calling(library, C, core.list(room)) end
+	local result = call(format, room.p, size_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_has_event
+local core, library = ...
+local C = library.find("win_has_event")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
 end
 
 -- win_is_alive
@@ -376,6 +629,27 @@ return function(stream)
 	local call = C
 	if library.callback_count > 0 or stream.cell.leads_back then call = core.calling(library, C, core.list(stream)) end
 	local result = call(stream.cell.pointer)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_leave
+local core, library = ...
+local C = library.find("win_leave")
+
+return function(format, bytes)
+	core.whole("win_leave, format", format, -2147483648, 2147483647)
+	core.memory("win_leave, bytes", library.layouts.Bytes, bytes, 0)
+	local length_size = bytes.length
+	core.whole("win_leave, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or bytes.store.leads_back then call = core.calling(library, C, core.list(bytes)) end
+	local result = call(format, bytes.p, length_size)
 	if result < 0 then
 		core.raise()
 		return nil, tonumber(result)
@@ -553,6 +827,39 @@ return function(code, room)
 	return o1
 end
 
+-- win_modifiers
+local core, library = ...
+local C = library.find("win_modifiers")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_next_event
+local core, library = ...
+local C = library.find("win_next_event")
+
+return function(event, room)
+	core.memory("win_next_event, event", library.layouts.Doubles, event, 10)
+	core.writable(event)
+	core.memory("win_next_event, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.separate("win_next_event", { event or false, true, core.none, room or false, true, core.none })
+	local size_size = room.length
+	core.whole("win_next_event, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or event.store.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(event, room)) end
+	local result = call(event.p, room.p, size_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_now_ms
 local core, library = ...
 local C = library.find("win_now_ms")
@@ -561,6 +868,48 @@ return function()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_offer
+local core, library = ...
+local C = library.find("win_offer")
+
+return function(formats)
+	core.memory("win_offer, formats", library.layouts.Doubles, formats, 0)
+	core.connect("win_offer, formats", formats, true, core.none, library)
+	local count_size = formats.length
+	core.whole("win_offer, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or formats.store.leads_back then call = core.calling(library, C, core.list(formats)) end
+	local result = call(formats.p, count_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_offered
+local core, library = ...
+local C = library.find("win_offered")
+
+return function(formats)
+	core.memory("win_offered, formats", library.layouts.Doubles, formats, 0)
+	core.writable(formats)
+	local count_size = formats.length
+	core.whole("win_offered, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or formats.store.leads_back then call = core.calling(library, C, core.list(formats)) end
+	local result = call(formats.p, count_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
 	local o1 = tonumber(result)
 	core.raise()
 	return o1
@@ -818,6 +1167,27 @@ return function(path, room)
 	return o1
 end
 
+-- win_screen
+local core, library = ...
+local C = library.find("win_screen")
+
+return function(index, about, room)
+	core.whole("win_screen, index", index, -2147483648, 2147483647)
+	core.memory("win_screen, about", library.layouts.Doubles, about, 10)
+	core.writable(about)
+	core.memory("win_screen, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.separate("win_screen", { about or false, true, core.none, room or false, true, core.none })
+	local size_size = room.length
+	core.whole("win_screen, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or about.store.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(about, room)) end
+	local result = call(index, about.p, room.p, size_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_seek
 local core, library = ...
 local C = library.find("win_seek")
@@ -1056,6 +1426,28 @@ return function(file)
 	return o1
 end
 
+-- win_take
+local core, library = ...
+local C = library.find("win_take")
+
+return function(given, room)
+	core.whole("win_take, given", given, -2147483648, 2147483647)
+	core.memory("win_take, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	local size_size = room.length
+	core.whole("win_take, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or room.store.leads_back then call = core.calling(library, C, core.list(room)) end
+	local result = call(given, room.p, size_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_unix_time
 local core, library = ...
 local C = library.find("win_unix_time")
@@ -1184,6 +1576,351 @@ return function(watch, room)
 	return o1
 end
 
+-- win_window_about
+local core, library = ...
+local C = library.find("win_window_about")
+
+return function(window, about)
+	core.handle("win_window_about, window", library.kinds.win_window, window)
+	core.memory("win_window_about, about", library.layouts.Doubles, about, 10)
+	core.writable(about)
+	core.apart("win_window_about, window and about", window.cell, about.store, true, true)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back or about.store.leads_back then call = core.calling(library, C, core.list(window, about)) end
+	local result = call(window.cell.pointer, about.p)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_close
+local core, library = ...
+local C = library.find("win_window_close")
+
+return function(window)
+	core.handle("win_window_close, window", library.kinds.win_window, window)
+	local cell = core.ending("win_window_close", window, "win_window_close", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- win_window_draw
+local core, library = ...
+local C = library.find("win_window_draw")
+
+return function(window, pixels, w, h, x0, y0, x1, y1)
+	core.handle("win_window_draw, window", library.kinds.win_window, window)
+	core.memory("win_window_draw, pixels", library.layouts.UInt32s, pixels, 0)
+	core.whole("win_window_draw, w", w, -2147483648, 2147483647)
+	core.whole("win_window_draw, h", h, -2147483648, 2147483647)
+	core.whole("win_window_draw, x0", x0, -2147483648, 2147483647)
+	core.whole("win_window_draw, y0", y0, -2147483648, 2147483647)
+	core.whole("win_window_draw, x1", x1, -2147483648, 2147483647)
+	core.whole("win_window_draw, y1", y1, -2147483648, 2147483647)
+	core.apart("win_window_draw, window and pixels", window.cell, pixels.store, true, false)
+	local count_size = pixels.length
+	core.whole("win_window_draw, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back or pixels.store.leads_back then call = core.calling(library, C, core.list(window, pixels)) end
+	local result = call(window.cell.pointer, pixels.p, count_size, w, h, x0, y0, x1, y1)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_fill
+local core, library = ...
+local C = library.find("win_window_fill")
+
+return function(window, is_full)
+	core.handle("win_window_fill, window", library.kinds.win_window, window)
+	core.whole("win_window_fill, is_full", is_full, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, is_full)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_grab
+local core, library = ...
+local C = library.find("win_window_grab")
+
+return function(window, edge)
+	core.handle("win_window_grab, window", library.kinds.win_window, window)
+	core.whole("win_window_grab, edge", edge, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, edge)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_keep_free
+local core, library = ...
+local C = library.find("win_window_keep_free")
+
+return function(window, edge, thickness, place)
+	core.handle("win_window_keep_free, window", library.kinds.win_window, window)
+	core.whole("win_window_keep_free, edge", edge, -2147483648, 2147483647)
+	core.whole("win_window_keep_free, thickness", thickness, -2147483648, 2147483647)
+	core.memory("win_window_keep_free, place", library.layouts.Doubles, place, 4)
+	core.writable(place)
+	core.apart("win_window_keep_free, window and place", window.cell, place.store, true, true)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back or place.store.leads_back then call = core.calling(library, C, core.list(window, place)) end
+	local result = call(window.cell.pointer, edge, thickness, place.p)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_least
+local core, library = ...
+local C = library.find("win_window_least")
+
+return function(window, w, h)
+	core.handle("win_window_least, window", library.kinds.win_window, window)
+	core.whole("win_window_least, w", w, -2147483648, 2147483647)
+	core.whole("win_window_least, h", h, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, w, h)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_margin
+local core, library = ...
+local C = library.find("win_window_margin")
+
+return function(window, left, top, right, bottom)
+	core.handle("win_window_margin, window", library.kinds.win_window, window)
+	core.whole("win_window_margin, left", left, -2147483648, 2147483647)
+	core.whole("win_window_margin, top", top, -2147483648, 2147483647)
+	core.whole("win_window_margin, right", right, -2147483648, 2147483647)
+	core.whole("win_window_margin, bottom", bottom, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, left, top, right, bottom)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_menu
+local core, library = ...
+local C = library.find("win_window_menu")
+
+return function(window, x, y)
+	core.handle("win_window_menu, window", library.kinds.win_window, window)
+	core.whole("win_window_menu, x", x, -2147483648, 2147483647)
+	core.whole("win_window_menu, y", y, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, x, y)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_name
+local core, library = ...
+local C = library.find("win_window_name")
+
+return function(window, title)
+	core.handle("win_window_name, window", library.kinds.win_window, window)
+	core.text("win_window_name, title", title)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window, title)) end
+	local result = call(window.cell.pointer, title)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_number
+local core, library = ...
+local C = library.find("win_window_number")
+
+return function(window)
+	core.handle("win_window_number, window", library.kinds.win_window, window)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_open
+local core, library = ...
+local C = library.find("win_window_open")
+
+return function(looks, above, title)
+	core.sweep()
+	core.whole("win_window_open, looks", looks, -2147483648, 2147483647)
+	if above ~= nil then
+		core.handle("win_window_open, above", library.kinds.win_window, above)
+	end
+	core.text("win_window_open, title", title)
+	local call = C
+	if library.callback_count > 0 or above and above.cell.leads_back then call = core.calling(library, C, core.list(above, title)) end
+	core.errno[0] = 0
+	local result = call(looks, (above and above.cell.pointer), title)
+	local reason = core.last_errno()
+	if result == nil then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.win_window, result, library.endings.win_window_close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- win_window_pointer
+local core, library = ...
+local C = library.find("win_window_pointer")
+
+return function(window, shape)
+	core.handle("win_window_pointer, window", library.kinds.win_window, window)
+	core.whole("win_window_pointer, shape", shape, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, shape)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_present
+local core, library = ...
+local C = library.find("win_window_present")
+
+return function(window)
+	core.handle("win_window_present, window", library.kinds.win_window, window)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_put
+local core, library = ...
+local C = library.find("win_window_put")
+
+return function(window, x, y, w, h)
+	core.handle("win_window_put, window", library.kinds.win_window, window)
+	core.whole("win_window_put, x", x, -2147483648, 2147483647)
+	core.whole("win_window_put, y", y, -2147483648, 2147483647)
+	core.whole("win_window_put, w", w, -2147483648, 2147483647)
+	core.whole("win_window_put, h", h, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, x, y, w, h)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_take_keyboard
+local core, library = ...
+local C = library.find("win_window_take_keyboard")
+
+return function(window)
+	core.handle("win_window_take_keyboard, window", library.kinds.win_window, window)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_typing
+local core, library = ...
+local C = library.find("win_window_typing")
+
+return function(window, is_on, x, y, w, h)
+	core.handle("win_window_typing, window", library.kinds.win_window, window)
+	core.whole("win_window_typing, is_on", is_on, -2147483648, 2147483647)
+	core.whole("win_window_typing, x", x, -2147483648, 2147483647)
+	core.whole("win_window_typing, y", y, -2147483648, 2147483647)
+	core.whole("win_window_typing, w", w, -2147483648, 2147483647)
+	core.whole("win_window_typing, h", h, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, is_on, x, y, w, h)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_write
 local core, library = ...
 local C = library.find("win_write")
@@ -1231,24 +1968,64 @@ end
 
 constant WIN_ABOUT	9
 constant WIN_ADD_NAME	5
+constant WIN_ASKED	16
+constant WIN_BOTTOM	32
+constant WIN_BUTTON	8
 constant WIN_CERTIFICATES	8
+constant WIN_CLEAR	2
+constant WIN_CLOSED	4
 constant WIN_CREATE	1
 constant WIN_DIRECTORY	0
+constant WIN_DRAGGED_OVER	15
+constant WIN_DRAG_ENDED	17
+constant WIN_EVENT	10
 constant WIN_FILE	0
+constant WIN_FINGER	10
+constant WIN_FINGERS	128
+constant WIN_FOCUSED	5
 constant WIN_FOLDER	1
 constant WIN_FONTS	4
+constant WIN_FRAME	3
+constant WIN_FRAMED	1
 constant WIN_FREEZE	8
+constant WIN_GIVEN	18
 constant WIN_HOME	3
+constant WIN_IME	12
+constant WIN_KEY	11
 constant WIN_LANGUAGE	5
+constant WIN_LEFT	7
 constant WIN_LINK	2
 constant WIN_LINK_TO	6
 constant WIN_LOCAL_DATA	2
 constant WIN_MAKE_FOLDER	0
 constant WIN_MAKE_OWN_FOLDER	10
+constant WIN_MOVED	6
 constant WIN_NOT_YET	-1
+constant WIN_NO_KEYBOARD	256
+constant WIN_OFFER_GONE	19
 constant WIN_OTHER	3
+constant WIN_PINNED	8
 constant WIN_PIPES_3_AND_4	1
 constant WIN_PIPES_FOR_US	2
+constant WIN_PLACE	4
+constant WIN_PLACES	13
+constant WIN_POINTER_ARROW	1
+constant WIN_POINTER_CROSS	7
+constant WIN_POINTER_FALLING	12
+constant WIN_POINTER_HAND	2
+constant WIN_POINTER_HELP	6
+constant WIN_POINTER_LEFT_RIGHT	11
+constant WIN_POINTER_MOVE	8
+constant WIN_POINTER_NONE	0
+constant WIN_POINTER_NOT_ALLOWED	9
+constant WIN_POINTER_PROGRESS	5
+constant WIN_POINTER_RISING	13
+constant WIN_POINTER_SHAPES	14
+constant WIN_POINTER_TEXT	3
+constant WIN_POINTER_UP_DOWN	10
+constant WIN_POINTER_WAIT	4
+constant WIN_POPUP	4
+constant WIN_PRESSED_ELSEWHERE	14
 constant WIN_PROGRAM	1
 constant WIN_READ	0
 constant WIN_REMOVE	2
@@ -1256,7 +2033,15 @@ constant WIN_REMOVE_FOLDER	1
 constant WIN_REMOVE_NOTE	7
 constant WIN_RENAME	3
 constant WIN_RENAME_TO_FREE	4
+constant WIN_SCALED	2
+constant WIN_SCREEN	10
+constant WIN_SIZED	1
 constant WIN_TEMPORARY	6
 constant WIN_THAW	9
+constant WIN_THROUGH	64
+constant WIN_TOPMOST	16
 constant WIN_USUAL_PIPES	0
+constant WIN_WENT	20
+constant WIN_WHEEL	9
+constant WIN_WINDOW_ABOUT	10
 constant WIN_ZONE	7
