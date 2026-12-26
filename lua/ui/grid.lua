@@ -21,6 +21,8 @@
 --   grid.changing: more than 0 while rows are being read for a change, which can't be saved until then
 --   grid:go_to(key, column): makes this cell active
 --   grid:sort(column, how): "up", "down" or nil. The previous sorting applies to equal values. grid:only(conditions): only shows rows that meet all of them. grid:say(condition) -> its description for users
+--   grid.count: how many rows meet the conditions, grid.total: how many there are; nil while that isn't known
+--   grid:common(column, most) -> conditions for the most frequent values of this column among the loaded rows. grids.name_of(column): as users see it. grids.containing(column, text) -> the condition for cells that contain a text, or have this number
 --   grid:about() -> what is active, and the number of rows if known
 --   grid:values(told): tells the selected values, immediately if they're loaded. grid:text(told): the same as tab-separated text, as spreadsheets exchange it. grids.text_of_values(rows)
 --   grid:paste_values(rows): pastes values with their types
@@ -65,6 +67,8 @@ local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 --: About = { name = String, column = String, number = Optional(Number), text = String, count = Optional(Number), trouble = Optional(String), hint = Optional(String), left_out = List(String) }
 -- The cell being edited. text: the initial text. column_shown: of the table. problem: why the entered value isn't valid
 --: Typed = { key = String, at = Number, column = Number, column_shown = tables.Column, text = String, row = tables.Row, first = Number, before = tables.Value, is_new_text = Boolean, problem = Optional(String) }
+-- How often a value occurs among the loaded rows, and in which of them first.
+--: Frequent = { condition = property.Condition, count = Number, at = Number }
 -- The last copied values, so that pasting them here keeps their types.
 --: Copied = { text = String, values = List(List(tables.Value)) }
 --: Command = Function({ Function({}, {}) }, {})
@@ -86,6 +90,12 @@ local NONE = {} --: is(NONE, List(property.Condition))
 local NO_SHAPE = { widths = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {} } --: is(NO_SHAPE, tables.Shape)
 local NO_EXTRAS = { merged = {}, left_out = {} } --: is(NO_EXTRAS, tables.Extras)
 local NO_MERGED = {} --: is(NO_MERGED, List(tables.Merged))
+
+local function name_of(column)
+	--: is(column, tables.Column)
+	return column.name ~= "" and column.name or column.letter or column.id
+end
+--: is_function(name_of, { tables.Column }, { String })
 
 local Grid = {}
 Grid.__index = Grid
@@ -658,10 +668,19 @@ local function count_rows(self)
 	--: is(self, Grid)
 	self.count = nil
 	local table_, conditions = self.table, self.conditions
+	if #conditions > 0 and not self.total then
+		hear_count(table_, {}, function(counted)
+			--: is(counted, results.Result(Number))
+			if counted.is ~= "done" or self.table ~= table_ then return end
+			self.total = counted.value
+			tell(self)
+		end)
+	end
 	hear_count(table_, conditions, function(counted)
 		--: is(counted, results.Result(Number))
 		if counted.is ~= "done" or self.table ~= table_ or self.conditions ~= conditions then return end
 		self.count = counted.value
+		if #conditions == 0 then self.total = counted.value end
 		tell(self)
 	end)
 end
@@ -1375,13 +1394,9 @@ function Grid:cancel()
 end
 --: is_function(Grid.cancel, { Grid }, {})
 
--- The condition for rows with the same value as the active cell in this column, or nil if there is no active cell or its value can't be searched for.
-function Grid:same()
-	local active = self.active
-	local index, column = index_of(self, active), active and self.table.columns[active.column]
-	local line = index and self.lines[index]
-	if not active or not line or not column then return nil end
-	local value = tables.given(line.row.values[active.column - line.first + 1])
+-- The condition for rows with this value in this column, or nil if it can't be searched for.
+local function condition_of(column, value)
+	--: is(column, tables.Column); is(value, tables.Value)
 	if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else value = tables.given(value) end end
 	if type(value) == "string" then
 		if value == "" then return { is = "not", condition = { is = "has", name = column.id } } end
@@ -1398,7 +1413,65 @@ function Grid:same()
 	else return nil end
 	return nil
 end
+--: is_function(condition_of, { tables.Column, tables.Value }, { Optional(property.Condition) })
+
+local function value_in(line, index)
+	--: is(line, Line); is(index, Number)
+	local fixed = line.fixed
+	if index < line.first then return tables.given(fixed and fixed.values[index]) end
+	return tables.given(line.row.values[index - line.first + 1])
+end
+--: is_function(value_in, { Line, Number }, { tables.Value })
+
+-- The same for the active cell, or nil without one.
+function Grid:same()
+	local active = self.active
+	local index, column = index_of(self, active), active and self.table.columns[active.column]
+	local line = index and self.lines[index]
+	if not active or not line or not column then return nil end
+	return condition_of(column, value_in(line, active.column))
+end
 --: is_function(Grid.same, { Grid }, { Optional(property.Condition) })
+
+function Grid:common(index, most)
+	--: is(index, Number); is(most, Number)
+	local column, by, all = self.table.columns[index], {}, {}
+	--: is(by, Map(String, Frequent)); is(all, List(Frequent))
+	local out = {} --: is(out, List(property.Condition))
+	if not column then return out end
+	for i, line in ipairs(self.lines) do
+		local condition = condition_of(column, value_in(line, index))
+		if condition then
+			local key = self:say(condition)
+			local one = by[key]
+			if one then one.count = one.count + 1
+			else
+				local new = { condition = condition, count = 1, at = i }
+				--: is(new, Frequent)
+				by[key], all[#all + 1] = new, new
+			end
+		end
+	end
+	table.sort(all, function(a, b)
+		if a.count ~= b.count then return a.count > b.count end
+		return a.at < b.at
+	end)
+	for i = 1, min(most, #all) do
+		local one = all[i]
+		if one then out[i] = one.condition end
+	end
+	return out
+end
+--: is_function(Grid.common, { Grid, Number, Number }, { List(property.Condition) })
+
+function M.containing(column, text)
+	--: is(column, tables.Column); is(text, String)
+	local number, has = tonumber(text), { is = "text has", name = column.id, text = text }
+	--: is(has, property.Condition)
+	if not number then return has end
+	return { is = "any of", conditions = { has, { is = "number from to", name = column.id, from = number, to = number } } }
+end
+--: is_function(M.containing, { tables.Column, String }, { property.Condition })
 
 local function day_of(seconds)
 	--: is(seconds, Number)
@@ -1419,6 +1492,7 @@ function Grid:say(one)
 		return table.concat(all, " or ")
 	end
 	local name = one.name or "anything"
+	for _, column in ipairs(self.table.columns) do if column.id == name then name = name_of(column) break end end
 	if one.is == "has" then return name .. " isn't empty"
 	elseif one.is == "text has" then return name .. " contains “" .. one.text .. "”"
 	elseif one.is == "text is" then return name .. " is “" .. one.text .. "”"
@@ -1981,7 +2055,7 @@ function Grid:about()
 	local index = index_of(self, active)
 	local line, column = index and self.lines[index], active and columns[active.column]
 	local text = line and active and tables.text(tables.given(line.row.values[active.column - line.first + 1])) or ""
-	return { name = self.table.name, column = column and (column.name ~= "" and column.name or column.letter or column.id) or "", number = active and active.number, text = text, count = self.count, trouble = self.trouble, hint = self.hint, left_out = self.extras.left_out }
+	return { name = self.table.name, column = column and name_of(column) or "", number = active and active.number, text = text, count = self.count, trouble = self.trouble, hint = self.hint, left_out = self.extras.left_out }
 end
 --: is_function(Grid.about, { Grid }, { About })
 
@@ -2063,6 +2137,6 @@ function Grid:seen()
 end
 --: is_function(Grid.seen, { Grid }, { Seen })
 
-M.text_of, M.text_of_values, M.Grid = text_of, text_of_values, Grid
+M.text_of, M.text_of_values, M.name_of, M.Grid = text_of, text_of_values, name_of, Grid
 
 return M

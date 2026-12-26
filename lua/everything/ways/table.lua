@@ -7,6 +7,7 @@
 -- A CSV file can also be shown as text (everything.open_text). Unsaved changes are transferred: those in the table are applied to the text, and the table reads a changed text instead of the file (everything.drafted). How the user wants a table to be read is stored with the window.
 local changeds = require("tables.changed")
 local changes = require("things.changes")
+local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local csv = require("tables.csv")
 local drafted = require("everything.drafted")
@@ -16,6 +17,7 @@ local file_at = require("everything.file_at")
 local files = require("files.file")
 local first_of = require("tables.first")
 local grid_actions = require("everything.grid_actions")
+local grid_choosers = require("everything.grid_choosers")
 local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
 local invoking = require("actions.invoking")
@@ -36,7 +38,7 @@ local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
 
 --: Options = { tools = zips.Tools, open_database = Optional(Function({ String }, { sqlite.Asking })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
---: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.Shown }
+--: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.Shown, choosers = Function({}, { List(choosers.Chooser) }) }
 -- How the user wants a table to be read, where the file doesn't specify it. reads: "number" or "text", by column id
 --: Choice = { has_names = Optional(Boolean), reads = Map(String, String) }
 --: extends(grid_shown.Shown, shown.Shown)
@@ -351,7 +353,7 @@ return function(o)
 					local key = around.key("edit")
 					local grid = grids.new({ tools = tools, table = changed.table, writes = can_write and changed:writes() or nil, saved = was.grid, say = around.say,
 						view_only = "View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit.") })
-					local new = { name = name, changed = changed, grid = grid, shown = draw(grid, name) } --: is(new, One)
+					local new = { name = name, changed = changed, grid = grid, shown = draw(grid, name), choosers = grid_choosers.new(grid, around) } --: is(new, One)
 					one, by_name[name], kept[name] = new, new, nil
 					grid:let_change(is_editing)
 					local function ready() when_there(grid, function() next_(new, "") end) end
@@ -1023,7 +1025,11 @@ return function(o)
 					local unsaved = count()
 					if is_text or drafts.text() then return nil end
 					return unsaved > 0 and (unsaved == 1 and "Unsaved changes in 1 row" or "Unsaved changes in " .. unsaved .. " rows") or nil
-				end, out = out, actions = actions, label = label, tools = can_write and not is_text and { tool } or nil, history = history, zoom = function(by)
+				end, out = out, actions = actions, choosers = function()
+					noted:read("page")
+					local one = current
+					return one and not is_text and one.choosers() or {}
+				end, label = label, tools = can_write and not is_text and { tool } or nil, history = history, zoom = function(by)
 					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 					each(function(one) one.shown:resize(LETTERS * scale) end)
 					if list_shown then list_shown:resize(LETTERS * scale) end
