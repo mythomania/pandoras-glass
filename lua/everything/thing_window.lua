@@ -34,6 +34,7 @@ local everything_looks = require("everything.look")
 local lists = require("draw.list")
 local markings = require("ui.marking")
 local nears = require("ui.near")
+local planes = require("ui.plane")
 local palettes = require("ui.palette")
 local pendings = require("actions.pending")
 local popups = require("window.popup")
@@ -55,6 +56,7 @@ local values = require("web.values")
 local way = require("everything.way")
 local windows = require("window.window")
 
+--: extends(planes.Within, windows.Within)
 local M = {}
 
 --: local Json = json.Json
@@ -554,6 +556,7 @@ function M.open(program, first, saved, told)
 		if zoom then
 			add("larger", now(function() zoom(1.25) end))
 			add("smaller", now(function() zoom(0.8) end))
+			add("reset_zoom", now(function() zoom(nil) end))
 		end
 		return out
 	end
@@ -631,10 +634,10 @@ function M.open(program, first, saved, told)
 		--: is(event, bindings.Event)
 		--: is(id, Optional(String))
 		local x, y, now_inside = event.x, event.y, inside
-		if event.on then return { mine } end
+		local person = id and people[id]
+		if event.on or person and person.is_here then return { mine } end
 		if x and y and now_inside then return what_at(now_inside.at(x, y)) end
-		local all, person = chosen(), id and people[id]
-		if person and person.is_here then return { mine } end
+		local all = chosen()
 		if #all > 0 then return all end
 		if view and view.things and person and person.only_chosen then return {} end
 		return { mine }
@@ -913,7 +916,7 @@ function M.open(program, first, saved, told)
 			--: is(e, windows.Key)
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
-			local name = bindings.of_key(key)
+			local name, by_text = bindings.of_key(key), bindings.of_text(key)
 			local event = { x = nil, y = nil, is_held = false, on = nil } --: is(event, bindings.Event)
 			if marks:is_open() then
 				if name then press("menu", name, false, event) end
@@ -927,9 +930,31 @@ function M.open(program, first, saved, told)
 			if not given.input:field() and given.input:uses(key) then return false end
 			-- Who types wants to see what is typed.
 			if key.text and not key.ctrl then stands:hide() end
-			return name ~= nil and press("thing", name, given.input:field() ~= nil, event)
+			local is_in_text = given.input:field() ~= nil
+			return name ~= nil and press("thing", name, is_in_text, event) or by_text ~= nil and press("thing", by_text, is_in_text, event)
 		end
 		--: is_function(key_event, { windows.Key }, { Boolean })
+		-- A wheel with a modifier is pressed once for each step, which a touchpad comes to in many small ones (logical pixels).
+		local WHEEL_STEP, turned = 60, 0
+		local function wheel_event(e)
+			--: is(e, windows.Scroll)
+			local shift, ctrl, alt, super = win:modifiers()
+			local x, y, steps = e.x / win.scale, e.y / win.scale, e.steps_y
+			if not (ctrl or alt or super) or given.input:zooms(x, y) then
+				turned = 0
+				return false
+			end
+			turned = turned + (steps or e.dy / win.scale / WHEEL_STEP)
+			local name = bindings.of_key({ key = turned < 0 and "wheel:up" or "wheel:down", text = nil, shift = shift, ctrl = ctrl, alt = alt, super = super, again = false, time = 0 })
+			if not name or #(program.bindings.by_press["thing " .. name] or {}) == 0 then return false end
+			local event = { x = x, y = y, is_held = false, on = nil } --: is(event, bindings.Event)
+			while math.abs(turned) >= 1 do
+				turned = turned - (turned < 0 and -1 or 1)
+				press("thing", name, given.input:field() ~= nil, event)
+			end
+			return true
+		end
+		--: is_function(wheel_event, { windows.Scroll }, { Boolean })
 		return { event = function(e)
 			if e.type == "resize" and not e.popup then
 				local now = ("%d %d"):format(e.w, e.h)
@@ -940,6 +965,7 @@ function M.open(program, first, saved, told)
 				end
 				return false
 			elseif e.type == "key" then return key_event(e)
+			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e)
 			elseif e.type == "focus" then
 				if e.focused then
 					if own then program.came_forward(own) end
@@ -1242,7 +1268,11 @@ function M.open(program, first, saved, told)
 			end)
 		end
 		--: is_function(read_again, { results.Told(String) }, {})
-		by.open({ applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
+		local frame = { reshape = function(within, cannot)
+			local one = opened
+			if one then one.reshape(within, cannot) else cannot() end
+		end, after = function(ms, f) kept:timers():after(ms, f) end } --: is(frame, planes.Frame)
+		by.open({ frame = frame, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, replace = function(bytes, hear)
 				local at = exact_at
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end
@@ -1257,7 +1287,7 @@ function M.open(program, first, saved, told)
 			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
-			end, key = function(id) return bindings.shown(program.bindings, id) end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
+			end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)

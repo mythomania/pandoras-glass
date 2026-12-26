@@ -1,6 +1,7 @@
 -- Starts the program, and hands it what it uses of the computer. This is the only file of it that has the computer, and that knows which impls there are.
 --
---   bin/everything           finds, if it runs already: something for a key of the desktop
+--   bin/everything           opens finding, if it runs already: something for a key of the desktop
+--   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
@@ -15,17 +16,47 @@ end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
 local home = sys.home
 local state
-for _, one in ipairs(arg) do state = one:match("^state=(.+)$") or state end
+local named, is_path = {}, false
+for _, one in ipairs(arg) do
+	local where = not is_path and one:match("^state=(.+)$")
+	if where then state = where
+	elseif one == "--" and not is_path then is_path = true
+	elseif one:sub(1, 1) == "-" and not is_path then
+		log("There is no option " .. one .. ". Usage: everything [state=DIR] [--] [PATH...]")
+		os.exit(1)
+	else named[#named + 1] = one end
+end
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
 	assert(sys.files.make_private(state))
 else state = assert(sys.own_directory("state")) end
 
+local asks = require("everything.asked")
+local asked = asks.new({ files = sys.files, directory = state .. "/asked", unix_time = sys.unix_time, random = sys.random })
+local wanted, not_there = asks.files_in(named, sys.files)
+for _, one in ipairs(not_there) do log(one) end
+if #named > 0 and #wanted == 0 then os.exit(1) end
+-- Before it's known which instance opens them, so that none is lost when several are started at once.
+local token = sys.launch_token()
+if #wanted > 0 or token then
+	local ok, trouble = asked.put(wanted, token)
+	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
+end
+
 local program
-local free, why = sys.only_one("everything " .. state, function() if program then program.find() end end)
+local function hear_asked(is_start)
+	local paths, by = {}, nil
+	for _, one in ipairs(asked.take()) do
+		for _, path in ipairs(one.paths) do paths[#paths + 1] = path end
+		by = one.token or by
+	end
+	if #paths > 0 or not is_start then program.asked(paths, by) end
+end
+-- Until the program is there, what is asked for waits in its folder.
+local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false) end end)
 if not free then
 	if why ~= "it runs already" then log(why) end
-	os.exit(why == "it runs already" and 0 or 1)
+	os.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
 end
 
 local described, hash = require("web.described"), require("web.hash")
@@ -187,9 +218,9 @@ sys.hear_shade(look.by_desktop)
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
 local ways = {
 	require("everything.ways.folder")({ blank = blank, tools = { now_ms = sys.now_ms, wake = sys.wake } }),
-	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
-	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of }),
-	require("everything.ways.data")(coloring, function() return "tree" end),
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
+	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
+	require("everything.ways.data")(coloring, look.view),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
@@ -202,6 +233,11 @@ for i, kind in ipairs(lenses) do
 	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
 	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, wake = sys.wake, log = log }, kind)
 end
+-- What a text can do by keys. The text runs these itself (ui.typing); here they get their labels, and show their keys.
+local keys, commands = {}, require("ui.text_commands")
+for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
+for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
+for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 program = require("everything.program").new({ tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	picture_of = function(list, w, h, scale)
@@ -210,7 +246,7 @@ program = require("everything.program").new({ tools = tools, reach = reach, type
 		return surface
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { people = people, bindings = keys, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
@@ -223,6 +259,7 @@ repeat
 		if not is_started then
 			is_started = true
 			program.start()
+			hear_asked(true)
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat
