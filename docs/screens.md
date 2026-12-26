@@ -1016,7 +1016,7 @@ A lens (`lens.lens`) is a round area that shows the content under it changed, su
 
 `lens.over_windows` puts one over all windows of the program. It's a small layer-shell surface on each screen that the lens reaches, moved by its margins in the same commit as its picture. Three things follow from how Wayland works:
 
-- A program isn't told where its windows are. `window.stands` asks the desktop: Hyprland over its control socket (`j/clients`, `j/monitors`), sway with `get_tree`. Neither sends an event for every move, so they're asked again every 100 ms, and every 16 ms while something moves. Our windows are recognized by their `xdg-toplevel-tag-v1` tag and the process id.
+- A program isn't told where its windows are. `window.stands` asks the desktop: Hyprland over its control socket (`j/clients`, `j/monitors`), sway with `get_tree`. Neither sends an event for every move, so they're asked again every 100 ms, and every 16 ms while something moves. Our windows are recognized by their `xdg-toplevel-tag-v1` tag and the process id. (Windows does tell: docs/windows.md.)
 - Most of our windows aren't opaque, so the original would show behind the lens. Each window leaves out the circle under it. Those are separate surfaces, so while the lens is dragged the hole can be one frame ahead or behind. It ends near the inner edge of the ring, which hides most of that.
 - Positions of the pointer are relative to the lens's surface, which moves while it's dragged. sway counts them from where the surface was at the press, Hyprland from where it is when the event is sent. For the latter, `wl_display.sync` after each commit says which margins an event belongs to.
 
