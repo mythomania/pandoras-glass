@@ -205,7 +205,7 @@ return function(tools, coloring, view_of)
 			-- A press on the mark opens and closes.
 			list.o.pressed = function(key, p)
 				local line = structure.line(key)
-				if not line or line.entry.count == 0 or p.shift or p.ctrl then return false end
+				if not line or line.is_open == nil or line.entry.count == 0 and not line.unset or p.shift or p.ctrl then return false end
 				local em = around.person.style(16).size * scale
 				if p.x > (BEFORE + (line.level - 1) * LEVEL + MARK) * em then return false end
 				structure.toggle(key)

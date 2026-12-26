@@ -762,7 +762,7 @@ function M.new(o)
 		elseif key == "insert" then add()
 		elseif not line then return false
 		elseif key == "right" then
-			if line.is_open == false and line.entry.count > 0 then toggle(line, true)
+			if line.is_open == false and (line.unset or line.entry.count > 0) then toggle(line, true)
 			elseif line.is_open then choose(key_at((source.index_of(line.entry.key) or 0) + 1)) end
 		elseif key == "left" then
 			if line.is_open then toggle(line, false) else choose(key_at(line.over)) end
@@ -802,7 +802,7 @@ function M.new(o)
 		local line = line_of(key)
 		if not line then return nil, nil end
 		local level, is_open = { level = line.level, index = math.max(1, line.entry.index), count = line.count }, line.is_open --: is(level, controls.Level)
-		if line.entry.count == 0 then is_open = nil end
+		if line.entry.count == 0 and not line.unset then is_open = nil end
 		return level, is_open
 	end, pressed = nil })
 	list = made
@@ -888,7 +888,7 @@ function M.new(o)
 	end, toggle = function(key)
 		--: is(key, String)
 		local line = line_of(key)
-		if line and holds_others(line.entry) then toggle(line, not line.is_open) end
+		if line and line.is_open ~= nil then toggle(line, not line.is_open) end
 	end, press = function(key)
 		--: is(key, String)
 		choose(key)

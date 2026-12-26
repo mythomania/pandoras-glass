@@ -8,6 +8,7 @@ struct win_container {
 	DWORD count;
 	wchar_t **paths;
 	int path_count;
+	HANDLE note;
 };
 
 struct win_program {
@@ -22,7 +23,7 @@ struct win_program {
 };
 
 // Has its name and its rights. Also makes a folder and entries in the registry: without them CreateProcess fails with ERROR_FILE_NOT_FOUND. Lets go of it if it fails.
-win_container *own_new_container(win_container *container);
+win_container *own_new_container(win_container *container, const char *notes);
 DWORD own_change_access(const wchar_t *path, PSID sid, ACCESS_MODE mode, DWORD rights);
 // Ours can be waited for in the port, and theirs is like any other pipe. both_ways: theirs reads and writes.
 bool own_new_pipe(bool is_input, bool is_for_us, bool both_ways, HANDLE *ours, HANDLE *theirs);

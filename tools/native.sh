@@ -34,6 +34,7 @@ esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
 case "$target" in
+	# Its colors and languages only if they are asked for: docs/windows.md
 	windows-*) all="win shut harfbuzz ffmpeg rows tls" ;;
 	*) all="zlib harfbuzz box2d box3d ffmpeg ffmpeg_small rows tls colors languages" ;;
 esac
@@ -281,6 +282,19 @@ build_rows() {
 # Tree-sitter behind colors.c, whose functions are all that is exported, and what unpacks grammars.
 build_colors() {
 	src=$(fetch tree-sitter "$work")
+	case "$target" in windows-*)
+		# Its expressions are POSIX', which Windows' C library doesn't have, so musl's are in it. It takes one byte for one letter, as musl does it in Lua's locale.
+		musl=$(fetch musl "$work")
+		mkdir "$work/regex"
+		cp "$musl"/src/regex/*.[ch] "$work/regex/"
+		sed -e '/#include <features.h>/d' -e 's/#include <bits.alltypes.h>/#include <stddef.h>\ntypedef ptrdiff_t regoff_t;/' "$musl/include/regex.h" >"$work/regex/regex.h"
+		printf '#include <stddef.h>\n#define hidden\n#define CHARCLASS_NAME_MAX 14\n#define RE_DUP_MAX 255\nstatic inline int one_letter(wchar_t *to, const char *from, size_t most) {\n\tif (!most) return -1;\n\tif (to) *to = (unsigned char)*from;\n\treturn *from != 0;\n}\n#define mbtowc one_letter\n' >"$work/regex/around.h"
+		for each in regcomp regexec tre-mem; do sed -i '1i #include <stdlib.h>\n#include "around.h"' "$work/regex/$each.c"; done
+		shared libcolors.so -std=gnu11 -I"$src/lib/include" -I"$src/lib/src" -I"$here/../data/c/colors" -I"$work/regex" -DTREE_SITTER_HIDE_SYMBOLS -DNDEBUG \
+			"$src/lib/src/lib.c" "$here/colors.c" "$work/regex/regcomp.c" "$work/regex/regexec.c" "$work/regex/tre-mem.c"
+		return
+		;;
+	esac
 	z=$(fetch zlib "$work")
 	shared libcolors.so -std=gnu11 -idirafter "$here/../data/c/linux/${target#linux-}" -idirafter "$here/../data/c/linux" -I"$src/lib/include" -I"$src/lib/src" -I"$here/../data/c/colors" -I"$z" -fvisibility=hidden -DTREE_SITTER_HIDE_SYMBOLS -DNDEBUG \
 		-Wl,-z,defs "$src/lib/src/lib.c" "$here/colors.c" "$z/adler32.c" "$z/crc32.c" "$z/inflate.c" "$z/inffast.c" "$z/inftrees.c" "$z/zutil.c"
@@ -299,6 +313,13 @@ build_language() {
 	shift 2
 	[ ! -f "$dir/scanner.c" ] || set -- "$@" "$dir/scanner.c"
 	[ ! -f "$dir/../scanner.c" ] || set -- "$@" "$dir/../scanner.c"
+	case "$target" in windows-*)
+		# Windows loads no library from memory, so they aren't packed.
+		shared "languages/$language.so" -std=gnu11 -I"$dir" -I"$dir/.." -I"$dir/../include" -I"$dir/tree_sitter" -ffile-prefix-map="$work=." -Wl,--no-insert-timestamp "$dir/parser.c" "$@"
+		$strip -s "$out/languages/$language.dll"
+		return
+		;;
+	esac
 	shared "languages/$language.so" -std=c11 -D_DEFAULT_SOURCE -I"$dir" -I"$dir/.." -I"$dir/../include" -I"$dir/tree_sitter" -ffile-prefix-map="$work=." -Wl,-z,defs "$dir/parser.c" "$@"
 	$strip -s "$out/languages/$language.so"
 	gzip -9n <"$out/languages/$language.so" >"$out/languages/$language.so.gz"

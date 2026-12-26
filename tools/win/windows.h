@@ -24,7 +24,7 @@ struct win_window {
 	double *taken;
 	size_t taken_count;
 	bool is_taken_partly;
-	bool is_shown, is_tracked, is_typing, is_bar, wants_frame;
+	bool is_shown, is_hidden, is_tracked, is_typing, is_bar, wants_frame;
 	int buttons;
 	HIMC typing;
 	wchar_t half; // the first half of a pair that came alone

@@ -6,14 +6,15 @@
 --     Process, or nil and why. directory, module, libraries: as in start.lua;
 --     film: a file for it to read (files.on_disk), or nil. It stays the caller's, and
 --     where it is in the file has nothing to do with where the process is;
---     limits: how much memory it may have, and how much may be in what it shares with this side (bytes); start_ms: how long it may take until it's locked
+--     limits: how much memory it may have, and how much may be in what it shares with this side (bytes); start_ms: how long it may calculate until it's locked. What only waits to be started has
+--     minutes: a virus scanner can read a whole library first, which takes half a minute on a slow computer
 --   Process:
 --     ask(numbers, text, most_ms, done): done(answer, why) runs while a recv
 --       waits: with { numbers, text }, or with nil and why it has none. It may
 --       calculate for most_ms to find the answer, all its threads together: one
 --       question after the other. If that isn't enough, the process is ended, and
 --       with it all that was asked. Waiting for a slow disk doesn't count, but
---       if it neither calculates nor reads for 30 seconds, it is ended as well
+--       if it neither calculates nor reads for 30 seconds, it is ended as well. Until it has started, nothing of that counts
 --     calculated_ms() -> for how long it has calculated so far, in steps of 10
 --     read(at, into) -> whether the file in its memory has bytes for all of
 --       `into` (bind.memory's Bytes) from byte `at`, which are there then. They
@@ -35,7 +36,8 @@ local on_disk = require("files.on_disk")
 -- How long one that closed its socket has until it's told to end.
 local LEAVE_MS = 200
 -- How often one that hasn't answered yet is looked after, and after which time without any sign it won't answer any more.
-local LOOK_MS, STILL_MS = 1000, 30000
+-- START_STILL_MS: the same until it has started.
+local LOOK_MS, STILL_MS, START_STILL_MS = 1000, 30000, 300000
 local LEAST_MS = 10
 
 --: Limits = { memory = Number, file = Number }
@@ -193,7 +195,7 @@ return function(opts)
 			self.calculated, self.read_bytes = calculated, read_bytes
 			local spent = calculated and calculated - self.calculated_before or now - self.began_at
 			if spent >= self.most_ms then return stop(self, "it took too long") end
-			if now - self.changed_at >= STILL_MS then return stop(self, "it has done nothing for 30 seconds") end
+			if now - self.changed_at >= (self.is_ready and STILL_MS or START_STILL_MS) then return stop(self, self.is_ready and "it has done nothing for 30 seconds" or "it hasn't started within 5 minutes") end
 			opts.wake(self.on_time, now + math.max(LEAST_MS, math.min(self.most_ms - spent, LOOK_MS)))
 		end
 		other.hear(function() receive(self) end)

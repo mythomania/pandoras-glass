@@ -1,8 +1,8 @@
 -- Runs programs, on Windows. Nothing here waits: what a program writes and how it ends is told while the program waits for something.
 --
---   commands(opts) -> commands.running's Commands; opts: { c, memory, turns, files, random, now_ms, environment, is_shut_in, log }: as windows.system has them.
+--   commands(opts) -> commands.running's Commands; opts: { c, memory, turns, files, random, notes, now_ms, environment, is_shut_in, log }: as windows.system has them.
 --     environment: "NAME=value", what every program gets; without SystemRoot, most don't start. is_shut_in: whether each runs in an AppContainer of its own, which gets at nothing but the
---     places that it's given and the network, if it may. What it can use is noted in the access lists of these files while it runs. What Windows can't shut in isn't run
+--     places that it's given and the network, if it may. What it can use is noted in the access lists of these files while it runs, and in `notes`, a folder where windows.system finds it after a crash. What Windows can't shut in isn't run
 -- A program and all that it starts are in a job object, so they end together.
 local hash = require("web.hash")
 local memories = require("bind.memory")
@@ -24,7 +24,7 @@ local words = require("commands.words")
 --: local Changes = running.Changes
 --: local Ending = running.Ending
 --: local On = running.On
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), environment = List(String), is_shut_in = Boolean, log = Function({ String }, {}) }
+--: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files, random = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), environment = List(String), is_shut_in = Boolean, log = Function({ String }, {}) }
 --: Seen = { size = Number, mtime = Number, mtime_ns = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
 
@@ -93,7 +93,7 @@ return function(opts)
 
 	local function shut(program, handed, has_network)
 		--: is(program, String); is(handed, List(Place)); is(has_network, Boolean)
-		local container, code = c.win_shut("everything." .. hash.hex(opts.random(16)), has_network and 1 or 0)
+		local container, code = c.win_shut("everything." .. hash.hex(opts.random(16)), has_network and 1 or 0, opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code), refusal(code) end
 		-- What comes with it is usually beside it.
 		local wanted, rights = { path.dirname(program) }, { "read" } --: is(rights, List(String))

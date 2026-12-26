@@ -11,6 +11,7 @@ mbedtls    3.6.8    bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9
 tree-sitter  0.27.3  4aa0c32f52ea3088a26e96caded6c663ff8f10069a0e11011f15f320c0e0e0d7  https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v0.27.3.tar.gz
 tree-sitter-rust  0.24.2  061e90a539a55a6aa65dceb0ad6425c50ab1a6e3e6d4ba430e2795ed4550f10e  https://github.com/tree-sitter/tree-sitter-rust/archive/refs/tags/v0.24.2.tar.gz
 tree-sitter-markdown  0.5.4  481ce2c1cce7b1130bc8455c186052bd0fa461f1ff488666994c6a3da7fca2ac  https://github.com/tree-sitter-grammars/tree-sitter-markdown/archive/refs/tags/v0.5.4.tar.gz
+musl       1.2.5    a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4  https://musl.libc.org/releases/musl-1.2.5.tar.gz
 luajit     b82d612fe6d4d9901e63cb9fb9d7ddd201b03180  f3d3ac2702e8fac5e7db30d8ac8092e5180113f769d6f5ae0ac88d1f79c2ae9e  https://github.com/LuaJIT/LuaJIT/archive/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180.tar.gz
 libx11     1.8.14   bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950  https://www.x.org/releases/individual/lib/libX11-1.8.14.tar.xz
 libc6-x86_64  2.19-18+deb8u10  0a95ee1c5bff7f73c1279b2b78f32d40da9025a76f93cb67c03f2867a7133e61  https://archive.debian.org/debian/pool/main/g/glibc/libc6_2.19-18+deb8u10_amd64.deb
