@@ -100,7 +100,7 @@ bin/everything web=~/Pictures              # shares it until the program ends, a
 bin/everything change=~/Pictures           # the same, and the browser can change it
 ```
 
-- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 40 seconds. The result is in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `check/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
+- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `check/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `page/everything/page_presentation.js` shows the windows. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.

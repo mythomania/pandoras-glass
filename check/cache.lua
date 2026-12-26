@@ -1,7 +1,9 @@
 -- Keeps results between runs, each in a file named after a hash of everything that it depends on. So nothing in it is ever
 -- out of date, any number of runs and checkouts can use it at once, and all of it can be deleted at any time.
 --
--- cache(version) -> store, or nil if there is no place for it. version: a text that stands for the program and what runs it
+-- cache(version, sha256, given) -> store, or nil if there is no place for it. version: a text that stands for the program and what runs it
+--   given?: { directory, most, files, id }: another place, which ends in "/"; its limit in KB; files.on_disk, so that no other program is run; and
+--     what tells this process from others that write there
 --   store.key(text...) -> the key for what follows from these texts and the version. Texts that differ in where one ends
 --     and the next begins have another key
 --   store.encode(list) -> a text, the same for equal lists of numbers, strings and booleans. store.decode(text) -> the list
@@ -108,20 +110,41 @@ local function decode(text)
 	return list
 end
 
-return function(version, sha256)
-	local base = os.getenv("XDG_CACHE_HOME")
+return function(version, sha256, given)
+	local base = given and given.directory or os.getenv("XDG_CACHE_HOME")
 	if not base or base:sub(1, 1) ~= "/" then
 		local home = os.getenv("HOME")
 		base = home and home:sub(1, 1) == "/" and home .. "/.cache"
 	end
-	if not base or jit.os == "Windows" then
+	if not base or jit.os == "Windows" and not given then
 		return nil
 	end
-	local root = base .. "/everything-check/"
-	ffi.C.mkdir(base, 448)
-	ffi.C.mkdir(root, 448)
+	local root = given and base or base .. "/everything-check/"
 	local new, old = root .. "new/", root .. "old/"
-	ffi.C.mkdir(new, 448)
+	local function make_new()
+		if given then
+			given.files.make_private(new:sub(1, -2))
+		else
+			ffi.C.mkdir(base, 448)
+			ffi.C.mkdir(root, 448)
+			ffi.C.mkdir(new, 448)
+		end
+	end
+	make_new()
+	local process_id = given and given.id or ffi.C.getpid()
+	-- What replaces a directory: how large it is, in KB, and deleting it.
+	local function size_of(directory)
+		local size = 0
+		for _, one in ipairs(given.files.list(directory) or {}) do
+			local status = given.files.status(directory .. "/" .. one.name)
+			size = size + (status and status.size or 0) / 1024
+		end
+		return size
+	end
+	local function delete(directory)
+		for _, one in ipairs(given.files.list(directory) or {}) do given.files.remove(directory .. "/" .. one.name) end
+		given.files.remove_dir(directory)
+	end
 
 	local store = { encode = encode, decode = decode }
 	local written = 0
@@ -166,11 +189,11 @@ return function(version, sha256)
 	function store.put(key, value)
 		local bytes = buffer.encode(value)
 		written = written + 1
-		local part = ("%spart-%d-%d"):format(new, ffi.C.getpid(), written)
+		local part = ("%spart-%d-%d"):format(new, process_id, written)
 		local file = io.open(part, "wb")
 		if not file then
 			-- Another run has just made it `old`.
-			ffi.C.mkdir(new, 448)
+			make_new()
 			file = io.open(part, "wb")
 		end
 		if not file then
@@ -186,6 +209,13 @@ return function(version, sha256)
 
 	function store.finish()
 		if written == 0 then
+			return
+		end
+		if given then
+			if size_of(new:sub(1, -2)) > given.most then
+				delete(old:sub(1, -2))
+				os.rename(new:sub(1, -2), old:sub(1, -2))
+			end
 			return
 		end
 		local function quoted(path)
