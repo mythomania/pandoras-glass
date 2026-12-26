@@ -449,7 +449,7 @@ return function(opts)
 
 	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
 		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
-		share = function(size) return descriptor.shared_memory("model", size) end, which = wanted or "none", files = on_disk,
+		share = function(size) return descriptor.shared_memory("model", size) end, which = wanted or "none", preferred = function() return card_of_all():preferred() end, files = on_disk,
 		reading = { start = start, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms } })
 
 	local rows = opts.rows

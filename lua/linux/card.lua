@@ -19,6 +19,7 @@
 --     is called once they are there, in a later poll, or done(false) if they
 --     never will be
 --   prefer(major, minor): the compositor uses the card with this file in /dev/dri; nil: it doesn't say. "auto" waits for that
+--   preferred() -> major, minor: what prefer() was last told, or nil
 --   shares(major, minor): whether pictures can be handed to whoever draws on the card with this file; nil: to
 --     whoever doesn't say with which
 --   export(id, w, h, modifiers, done): makes a picture that others can show, for writer():copy. modifiers: { high, low } of
@@ -292,6 +293,12 @@ function Card:prefer(major, minor)
 	if major and minor then self.wanted = { major, minor } end
 	self.is_told = true
 end
+
+function Card:preferred()
+	local wanted = self.wanted
+	return wanted and wanted[1], wanted and wanted[2]
+end
+--: is_function(Card.preferred, { Card }, { Optional(Number), Optional(Number) })
 
 function Card:choose(which)
 	--: is(which, String)

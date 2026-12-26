@@ -2,12 +2,13 @@
 -- are drawn on a graphics card (linux.card), apart from the one that draws windows: a model that takes too long for a
 -- frame ends its process, and the windows stay. It starts with the first model.
 --
---   models.new({ card, share, which, files, reading }) -> { read, drawing, choose }
+--   models.new({ card, share, which, preferred, files, reading }) -> { read, drawing, choose }
 --     files: files.on_disk's. reading: model.reading's options. read(from, done) -> { cancel }: model.reading's read
 --       for { path } or { bytes }, as film.source has them. Whoever gets a model closes it
 --     card: linux.card's options, without new_writer. share(size): linux.descriptors' shared_memory
---     which, choose(which): the card that draws windows, as linux.card's choose has it. Models are to be drawn on the
---       same one; for now the driver that calculates on the processor draws them (see `on`)
+--     preferred(): which file in /dev/dri "auto" means, as linux.card's preferred()
+--     which, choose(which): the card that draws windows, as linux.card's choose has it. Models are
+--       drawn on the same one
 --     drawing: model.card_drawer's Card
 local cards = require("linux.card")
 local card_drawers = require("model.card_drawer")
@@ -21,10 +22,9 @@ local sources = require("film.source")
 local M = {}
 
 --: extends(card_writers.Writer, cards.Writer)
---: Options = { card = cards.Options, share = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), which = String,
+--: Options = { card = cards.Options, share = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), which = String, preferred = Function({}, { Optional(Number), Optional(Number) }),
 --:     files = on_disk.Files, reading = readings.Options }
 --: Own = { read = Function({ sources.From, readings.Done }, { readings.Request }), drawing = card_drawers.Card, choose = Function({ String }, {}) }
-
 
 function M.new(o)
 	--: is(o, Options)
@@ -49,8 +49,7 @@ function M.new(o)
 		end
 		local own = cards.new(opts)
 		card = own
-		-- Nobody says which card the compositor uses for these, so "auto" takes what it finds.
-		own:prefer(nil, nil)
+		own:prefer(o.preferred())
 		own:choose(on(which))
 		return own
 	end
