@@ -124,6 +124,12 @@ end
 
 function IMPLS.our_store(world)
 	local path = world.directory().path .. "/things"
+	-- Its helping processes only end a moment after it's closed, and would make files where the folder is just being removed.
+	world.finally(function()
+		local ends = world.tools.now_ms() + 150
+		world.tools.wake(function() end, ends)
+		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
+	end)
 	local open = require("linux.stores")({ c = support.libc, memory = support.memory, library = support.rows, architecture = support.architecture, root = support.root, socket = world.sockets, files = support.files,
 		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
@@ -418,6 +424,64 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	eq(done[1].is .. done[2].is, "donedone", "both are written: " .. (done[1].why or "") .. (done[2].why or ""))
 	for i = 1, 2 do eq(#all_notes(world, book, { words = "written down by " .. i, conditions = {} }), 1, "it's there: " .. i) end
 	assert(plain(page_of(world, book, "Two")):find("from somebody else", 1, true), "theirs is there")
+end
+
+-- What both have changed is put together, where it isn't in the same place.
+function CHECKS.joining(world, own, eq)
+	local book = own.notebook
+	add(world, book, "Both", { paragraph("one two three"), paragraph("last") })
+	local page = page_of(world, book, "Both")
+	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { is = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
+	local mine = edit(page, "one", "1")
+	local other = own.again()
+	local theirs = page_of(world, other, "Both")
+	change(world, other, { { is = "new content", page = theirs, document = edit(theirs, "last", "the end") } })
+	eq(world.ask(function(told) return book.change({ { is = "new content", page = page, document = mine } }, told) end).is, "failed", "not unless it's asked for")
+	local changed = change(world, book, { { is = "new content", page = page, document = mine, joins = true } })
+	eq((only(read(world, changed.notes[1])):gsub("\n+", "/")), "1 two three/the end", "both")
+	-- The same place.
+	page, theirs = page_of(world, book, "Both"), page_of(world, other, "Both")
+	mine = edit(page, "1 two", "one or two")
+	change(world, other, { { is = "new content", page = theirs, document = edit(theirs, "1 two", "nothing") } })
+	local before = own.raw()
+	local result = world.ask(function(told) return book.change({ { is = "new content", page = page, document = mine, joins = true } }, told) end)
+	eq(result.is, "failed", "both changed that")
+	assert(result.why:find("same place", 1, true), result.why)
+	same_raw(eq, own.raw(), before, "theirs stays")
+end
+
+-- Notes that lead to each other are made in one step.
+function CHECKS.several_new_ones(world, own, eq)
+	local book = own.notebook
+	add(world, book, "There", { paragraph("before") })
+	local before = own.raw()
+	local first, last = { is = "new note", title = "First", properties = { property.tag("new") } }, { is = "new note", title = "Last", properties = {} }
+	local text, more, part = paragraph("To the last and its part, to itself, and to one that was there."), paragraph("Back to first."), heading(1, "Part")
+	first.blocks, last.blocks = { text, paragraph("Behind.") }, { part, more }
+	local function to(block, said, goal) local from, till = block.text:find(said, 1, true) return { block = block, from_byte = from - 1, to_byte = till, is_embedded = false, to = goal } end
+	first.links = { to(text, "the last", { is = "new note", note = last }), to(text, "its part", { is = "new note", note = last, block = part }), to(text, "itself", { is = "new note", note = first }), to(text, "one that was there", { is = "note", page = page_of(world, book, "There") }) }
+	last.links = { to(more, "first", { is = "new note", note = first }) }
+	local foreseen = world.value(function(told) return book.foresee({ first, last }, told) end)
+	same_raw(eq, own.raw(), before, "nothing is written")
+	eq(#foreseen.losses, own.only_notes and 1 or 0, "lost: " .. (foreseen.losses[1] and foreseen.losses[1].why or ""))
+	eq(foreseen.pages[1].note.title .. " " .. #foreseen.pages[1].links .. " " .. #foreseen.pages[2].links, "First " .. ((own.only_notes and 3 or 4) + (own.tags_are_links and 1 or 0)) .. " 1", "as it would be")
+	eq(world.ask(foreseen.pages[1].note.read).is, "failed", "it isn't there")
+	local changed = change(world, book, { first, last })
+	eq(#changed.notes .. " " .. #changed.losses, "2 " .. #foreseen.losses, "both")
+	local again = own.again()
+	local page = page_of(world, again, "First")
+	eq(only(page):match("^[^\n]*"), text.text, "the text")
+	local goals = {}
+	for _, one in ipairs(page.links) do
+		if one.to.is ~= "note" then break end
+		local spot = world.value(one.to.open)
+		goals[#goals + 1] = one.block.text:sub(one.from_byte + 1, one.to_byte) .. ": " .. spot.page.note.title .. (spot.block and " " .. spot.block.text or "")
+	end
+	eq(table.concat(goals, "; "), "the last: Last; " .. (own.only_notes and "" or "its part: Last Part; ") .. "itself: First; one that was there: There", "links")
+	eq(world.value(page_of(world, again, "Last").links[1].to.open).page.note.title, "First", "and back")
+	for _, content in pairs(own.raw()) do assert(not content:find("f00dfeed", 1, true), content) end
+	world.value(changed.undo)
+	same_raw(eq, own.raw(), before, "both are gone again")
 end
 
 function CHECKS.removing_and_undoing(world, own, eq)

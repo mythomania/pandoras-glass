@@ -18,7 +18,7 @@
 --     has_days: whether a new note can be one for a day. say(content, read, block, taken, put), do_task(content, task, doing): the content, or nil and why
 --   Read: what notes.kept needs: links and tasks with their places in the content
 --   Index: all that is there. called: by name; the first is the one that is meant if nothing else decides. files_called: keys of files, by the last part of the name, folded
---   keeping.index(notation, heads, files), keeping.folded(name), keeping.wrote(key)
+--   keeping.index(notation, heads, files), keeping.put_in(notation, index, head), keeping.folded(name), keeping.wrote(key)
 local boards = require("boards.board")
 local days = require("times.days")
 local documents = require("documents.document")
@@ -80,18 +80,22 @@ function M.folded(name)
 end
 --: is_function(M.folded, { String }, { String })
 
+-- One more, behind all others.
+function M.put_in(notation, index, head)
+	--: is(notation, Notation); is(index, Index); is(head, Head)
+	index.heads[#index.heads + 1], index.by_key[head.key] = head, head
+	for _, name in ipairs(notation.names_of(head.key, head.read)) do
+		local own = index.called[name] or {}
+		if own[#own] ~= head then own[#own + 1] = head end
+		index.called[name] = own
+	end
+end
+--: is_function(M.put_in, { Notation, Index, Head }, {})
 function M.index(notation, heads, files)
 	--: is(notation, Notation); is(heads, List(Head)); is(files, List(String))
-	local index = { heads = heads, by_key = {}, called = {}, files = {}, files_called = {} }
+	local index = { heads = {}, by_key = {}, called = {}, files = {}, files_called = {} }
 	--: is(index, Index)
-	for _, head in ipairs(heads) do
-		index.by_key[head.key] = head
-		for _, name in ipairs(notation.names_of(head.key, head.read)) do
-			local own = index.called[name] or {}
-			if own[#own] ~= head then own[#own + 1] = head end
-			index.called[name] = own
-		end
-	end
+	for _, head in ipairs(heads) do M.put_in(notation, index, head) end
 	for _, key in ipairs(files) do
 		index.files[key] = true
 		local name = M.folded(key:match("[^/]*$") or key)

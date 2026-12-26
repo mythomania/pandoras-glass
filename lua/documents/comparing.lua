@@ -4,6 +4,7 @@
 --     "same": both blocks have the same text, and are the same kind of block. "changed": they have much in common. parts: what stayed, went and came, by whole words. "removed", "added": the block is only in one of them
 --   comparing.new_texts(differences) -> the changes that make the old texts of all that is "changed" into the new ones, for document.change or document.suggest. What was removed or added isn't in there
 --   comparing.words(before, after) -> the same Parts for any two texts
+--   comparing.pieces(text) -> the words of it, with what is between them. comparing.same_places(before, after) -> by the number of a piece in `before`: which one of `after` it still is
 --   comparing.lost(before, after) -> what is in the blocks `before` and not in `after`, as Losses: words, looks, links, notes and so on, by how often each is there. Where it is doesn't count, nor
 --     does what was added
 local documents = require("documents.document")
@@ -86,7 +87,7 @@ end
 --: is_function(steps_between, { List(String), List(String) }, { List(Step) })
 
 -- Words, what is between them, and each letter of scripts that have no such things.
-local function pieces_of(text)
+function M.pieces(text)
 	--: is(text, String)
 	local all, at = {}, 1
 	--: is(all, List(String))
@@ -97,11 +98,20 @@ local function pieces_of(text)
 	end
 	return all
 end
---: is_function(pieces_of, { String }, { List(String) })
+--: is_function(M.pieces, { String }, { List(String) })
+
+function M.same_places(before, after)
+	--: is(before, List(String)); is(after, List(String))
+	local all = {}
+	--: is(all, Map(Number, Number))
+	for _, step in ipairs(steps_between(before, after)) do if step.is == "same" then all[step.before] = step.after end end
+	return all
+end
+--: is_function(M.same_places, { List(String), List(String) }, { Map(Number, Number) })
 
 function M.words(before, after)
 	--: is(before, String); is(after, String)
-	local a, b, parts = pieces_of(before), pieces_of(after), {}
+	local a, b, parts = M.pieces(before), M.pieces(after), {}
 	--: is(parts, List(DifferentPart))
 	local gone, new = {}, {}
 	--: is(gone, List(String)); is(new, List(String))

@@ -3,6 +3,7 @@
 --   Notebook: knows what a link in one of its notes means. It can be used as a finding.Findable of Notes
 --     find(wanted, told): words are looked for in the title, in what is said about a note, and in what it says
 --     change(edits, told): all of them or none. What is changed in other notes so that links still lead where they did belongs to it
+--     foresee(edits, told): what would become of them, and nothing is written. It fails if `change` would
 --     write_down(text, told): the Note in which it is now. Where that is, is a habit of whoever keeps the notes. The text is one that is typed: nothing in it is a sign of a format
 --     note_of_day(day, told): the one for that day, which is made if there is none, as the app would make it. nil: there are no such notes here
 --     add_file(file, told): a file that notes can show. It gets another name if there is one with this name. nil: there are none here
@@ -25,11 +26,14 @@
 --   Edit, by `is`. Note and Page are as they were told; if anybody has changed that note since, all of the edits fail
 --     "new note": title: nil: whoever keeps the notes finds one. If there is one with this title, it fails. day: a daily one, without a title
 --       board: nil: it's a text. Else it's that, without blocks; fails if there are no such boards here
---     "new content": of the page's note. "new board": the same for one that is a board, with what the board's `change` made. "new title". "removal"
+--       links: of blocks of its own, as they're told in `blocks`, which have no marks for them. "new note": to one that is in the same edits, and block: of its blocks. One that can't be made is told as lost
+--     "new content": of the page's note. "new board": the same for one that is a board, with what the board's `change` made.
+--       joins: if somebody else changed the note since, then the content gets the changes of both; fails if they are in the same place. Without it, it fails in any case "new title". "removal"
 --     "new properties": taken: exactly these go. put: these come. "folder" is moved with one that is taken and one that is put. Fails for what can't be said there, or only in the text
 --     "new heading": the text of a heading, and links to it go along
 --     "new sayings": the same as "new properties", about a block. "new link": on a part of a text, or at a place, then with the title as its text. to: a Goal
 --   Goal.is: "note": block: of page, or nil for all of it. "file", "address", and "nothing yet": title
+--   Foreseen: pages: of the new notes among the edits, in that order, as they would be read. Nothing can be asked of these notes, as they aren't there
 --   Changed: notes: those that the edits were about, as they are now, in that order, without removed ones. count_others: in how many others links were changed
 --     undo(told): all of it is as it was, or nothing if anybody has changed one of these since
 --   Happening.is: "added", "changed", "removed": the note as it is or was. One that somebody else renamed is one that is removed and one that is added
@@ -68,9 +72,11 @@ local M = {}
 --: Reference = { page = Page, link = Link }
 --: GoalNote = { is = "note", page = Page, block = Optional(documents.Block) }
 --: Goal = OneOf(GoalNote, ToFile, ToAddress, ToNothing)
---: NewNote = { is = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property), board = Optional(boards.Board) }
+--: NewNote = { is = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property), board = Optional(boards.Board), links = Optional(List(NewNoteLink)) }
+--: GoalNew = { is = "new note", note = NewNote, block = Optional(documents.Block) }
+--: NewNoteLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = OneOf(GoalNote, ToFile, ToAddress, ToNothing, GoalNew) }
 --: NewBoard = { is = "new board", page = Page, board = boards.Board }
---: NewContent = { is = "new content", page = Page, document = Document }
+--: NewContent = { is = "new content", page = Page, document = Document, joins = Optional(Boolean) }
 --: NewTitle = { is = "new title", note = Note, title = results.Content(String) }
 --: NewProperties = { is = "new properties", note = Note, taken = List(property.Property), put = List(property.Property) }
 --: NewHeading = { is = "new heading", page = Page, block = documents.TextBlock, text = results.Content(String) }
@@ -79,11 +85,12 @@ local M = {}
 --: Removal = { is = "removal", note = Note }
 --: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
 --: Changed = { notes = List(Note), count_others = Number, losses = List(results.Loss), undo = Function({ results.Told(Nothing) }, { Running }) }
+--: Foreseen = { pages = List(Page), count_others = Number, losses = List(results.Loss) }
 --: NoteAdded = { is = "added", note = Note }
 --: NoteChanged = { is = "changed", note = Note }
 --: NoteRemoved = { is = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { name = String, find = Function({ property.Wanted, results.Told(results.Part(Note)) }, { Running }), change = Function({ List(Edit), results.Told(Changed) }, { Running }), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(Function({ days.Day, results.Told(Note) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(Function({ results.Follower(Happening) }, { Running })) }
+--: Notebook = { name = String, find = Function({ property.Wanted, results.Told(results.Part(Note)) }, { Running }), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = Function({ List(Edit), results.Told(Foreseen) }, { Running }), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(Function({ days.Day, results.Told(Note) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(Function({ results.Follower(Happening) }, { Running })) }
 --: extends(Notebook, finding.Findable(Note))
 
 M.names = { alias = "alias", folder = "folder" }
