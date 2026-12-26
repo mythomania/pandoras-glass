@@ -6,7 +6,7 @@
 --   gpu(vk, memory, shaders) -> { list, open }, or raises an error if the
 --     shaders and gpu.interface disagree. vk: a Library of c/vulkan.lua;
 --     shaders: { vertex, fragment, plain_fragment, planes_fragment }, Strings: plain_fragment: for
---     plain items (gpu.interface); planes_fragment: converts pictures of films; solid_vertex, solid_fragment: those for
+--     plain items (gpu.interface); planes_fragment: converts pictures of films; solid_vertex, solid_fragment, solid_shrink: those for
 --     triangles (gpu.solid), or nil
 --   list() -> the cards; open(number) -> a Card, or nil and why not
 --   card:buffer(bytes) -> a copy of them for the card, which never changes
@@ -50,9 +50,11 @@
 --       index of each vertex, so that it can use the result for a vertex again: whole numbers of so many bytes, one after the other
 --       from byte index_at of the records, a multiple of index_size, and each below 2^24 (Vulkan's least maxDrawIndexedIndexValue),
 --       which whoever draws has to see to
---   card.no_solid: why it draws no "solid" steps, or nil
---   card.costs: what draws of "solid" steps cost here (gpu.solid's Costs). An order that could take longer than their `longest` is an error. nil until
---     gpu.solid_costs measures them; without them, "solid" steps are an error
+--     { kind = "shrink", from, into, by, x, y, w, h }: x, y, w, h of a "color" picture, each pixel the mean of `by` x `by` stored
+--       pixels of a "solid" one that is exactly `by` times as large, for smooth edges. by: 2 to gpu.solid.MOST_SHRINK
+--   card.no_solid: why it draws no "solid" and "shrink" steps, or nil
+--   card.costs: what "solid" and "shrink" steps cost here (gpu.solid's Costs). An order that could take longer than their `longest` is an error. nil until
+--     gpu.solid_costs measures them; without them, these steps are an error
 --   ticket:wait(ms) -> "done", "waiting" or "lost"
 --   ticket.exported: the exported pictures that the order fills. ticket.signal: a descriptor that the kernel signals
 --     when the order is finished (a sync file, https://docs.kernel.org/driver-api/sync_file.html), or -1 if it already
@@ -73,7 +75,7 @@ local floor, min, max = math.floor, math.min, math.max
 
 --: local Vk = vulkan.Library
 --: local Bytes = memories.Bytes
---: Shaders = { vertex = String, fragment = String, plain_fragment = String, planes_fragment = String, solid_vertex = Optional(String), solid_fragment = Optional(String) }
+--: Shaders = { vertex = String, fragment = String, plain_fragment = String, planes_fragment = String, solid_vertex = Optional(String), solid_fragment = Optional(String), solid_shrink = Optional(String) }
 -- nodes: { major, minor } of its files in /dev/dri, as far as they're known
 --: Listed = { name = String, kind = Number, vendor = Number, device = Number, nodes = List(List(Number)) }
 --: local Modifier = vulkan.Modifier
@@ -100,7 +102,8 @@ local floor, min, max = math.floor, math.min, math.max
 -- constants: gpu.solid.CONSTANTS numbers, the whole ones first; each is 32 bits as the shader reads them, so a float is given by its bits
 --: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, pixels = Number, index_at = Number, index_size = Number, constants = List(Number) }
 --: Solid = { kind = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
---: Step = OneOf(Upload, Copy, Drawing, Reading, Solid)
+--: Shrinking = { kind = "shrink", from = Picture, into = Picture, by = Number, x = Number, y = Number, w = Number, h = Number }
+--: Step = OneOf(Upload, Copy, Drawing, Reading, Solid, Shrinking)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
 --: Order = { commands = vulkan.VkCommandBuffer, family = Number, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room), shared = List(Shared) }
 
@@ -126,7 +129,8 @@ return function(vk, memory, shaders)
 		local wrong = spirv.wrong(code, stage)
 		if wrong then error("the " .. stage .. " shader: " .. wrong, 0) end
 	end
-	for stage, code in pairs({ vertex = shaders.solid_vertex, fragment = shaders.solid_fragment }) do
+	for name, code in pairs({ vertex = shaders.solid_vertex, fragment = shaders.solid_fragment, shrink = shaders.solid_shrink }) do
+		local stage = name == "vertex" and "vertex" or "fragment"
 		local wrong = spirv.wrong(code, stage, { bindings = solid.bindings, constants = solid.constants, reals = solid.reals, between = solid.between,
 			built_ins = solid.built_ins })
 		if wrong then error("the " .. stage .. " shader for triangles: " .. wrong, 0) end
@@ -267,7 +271,7 @@ return function(vk, memory, shaders)
 		if not device then return nil, "it can't be opened: " .. (code or 0) end
 		local card = setmetatable({ physical = physical, shares = shares, signals = signals, device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
 			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {},
-			solid_passes = {}, solid_clears = nil, solid_covers = nil, solid_blends = nil, solid_layout = nil, costs = nil }, Card)
+			solid_passes = {}, solid_clears = nil, solid_covers = nil, solid_blends = nil, solid_shrinks = nil, solid_layout = nil, costs = nil }, Card)
 		local why = card:prepare()
 		if why then return nil, why end
 		card.no_solid = card:prepare_solid()
@@ -758,8 +762,8 @@ return function(vk, memory, shaders)
 	-- Returns why triangles can't be drawn, or nil. Everything else works without them.
 	function Card:prepare_solid()
 		local device, set_layout = self.device, self.set_layout
-		local vertex_code, fragment_code = shaders.solid_vertex, shaders.solid_fragment
-		if not self.most.depth or not set_layout or not vertex_code or not fragment_code then return "there's no depth, or no shaders for it" end
+		local vertex_code, fragment_code, shrink_code = shaders.solid_vertex, shaders.solid_fragment, shaders.solid_shrink
+		if not self.most.depth or not set_layout or not vertex_code or not fragment_code or not shrink_code then return "there's no depth, or no shaders for it" end
 		local layout = vk.vkCreatePipelineLayout(device, { pSetLayouts = { set_layout }, pPushConstantRanges = { { size = 4 * solid.CONSTANTS } } })
 		if not layout then return "no layout" end
 		for _, keeps in ipairs({ true, false }) do
@@ -787,7 +791,15 @@ return function(vk, memory, shaders)
 			if not pipeline then return "the driver can't compile the shaders: " .. (code or 0) end
 			if name == "clears" then self.solid_clears = pipeline elseif name == "covers" then self.solid_covers = pipeline else self.solid_blends = pipeline end
 		end
-		self.solid_layout = layout
+		local flat, shrink = self.passes[true], vk.vkCreateShaderModule(device, { pCode = memory.view(shrink_code) })
+		if not flat or not shrink then return "the driver takes no shaders" end
+		local pipeline, code = vk.vkCreateGraphicsPipelines(device, { { pStages = { { stage = vk.VK_SHADER_STAGE_VERTEX_BIT, module = vertex },
+			{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = shrink } }, pVertexInputState = {},
+			pInputAssemblyState = { topology = vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST }, pViewportState = {}, pRasterizationState = {}, pMultisampleState = {},
+			pColorBlendState = { pAttachments = { { blendEnable = false } } },
+			pDynamicState = { pDynamicStates = { vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR } }, layout = layout, renderPass = flat } })
+		if not pipeline then return "the driver can't compile the shaders: " .. (code or 0) end
+		self.solid_shrinks, self.solid_layout = pipeline, layout
 		return nil
 	end
 	--: is_function(Card.prepare_solid, { Card }, { Optional(String) })
@@ -888,7 +900,39 @@ return function(vk, memory, shaders)
 		return nil
 	end
 
-	-- What draws of "solid" steps cost here from now on, or nil: nobody knows.
+	function run.shrink(card, order, step)
+		--: is(card, Card)
+		--: is(order, Order)
+		--: is(step, Shrinking)
+		local from, into, by, mask, color, clearing = step.from, step.into, step.by, card.nothing.mask, card.nothing.color, card.clearing
+		local pipeline, layout = card.solid_shrinks, card.solid_layout
+		if not pipeline or not layout or not mask or not color or not clearing then return "this card draws no triangles" end
+		if not from.depth or into.kind ~= "color" or into.is_exported then error("only a picture of triangles becomes smaller, in one of colors", 3) end
+		if by < 2 or by > solid.MOST_SHRINK or by % 1 ~= 0 or from.w ~= by * into.w or from.h ~= by * into.h then error("these sizes don't fit", 3) end
+		local is_all = within(into, step.x, step.y, step.w, step.h)
+		local set = card:bind(order, into, clearing, mask, from, color)
+		if not set then return "no memory for what is drawn" end
+		filled(order, into, is_all)
+		become(order, into, DRAWN)
+		local pass, frame = card.passes[not is_all], card:frame(into, not is_all)
+		if not pass or not frame then return "no memory for what is drawn" end
+		local area = { offset = { x = step.x, y = step.y }, extent = { width = step.w, height = step.h } }
+		--: is(area, vulkan.VkRect2D)
+		-- `clears` is `by`; nothing else counts.
+		local commands, constants = order.commands, memory.UInt32s(solid.CONSTANTS)
+		constants:set(1, by)
+		vk.vkCmdBeginRenderPass(commands, { renderPass = pass, framebuffer = frame, renderArea = area })
+		vk.vkCmdSetViewport(commands, { { width = into.w, height = into.h } })
+		vk.vkCmdSetScissor(commands, { area })
+		vk.vkCmdBindPipeline(commands, pipeline)
+		vk.vkCmdBindDescriptorSets(commands, layout, 0, { set })
+		vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * solid.CONSTANTS))
+		vk.vkCmdDraw(commands, 3, 1, 0)
+		vk.vkCmdEndRenderPass(commands)
+		return nil
+	end
+
+	-- What "solid" and "shrink" steps cost here from now on, or nil: nobody knows.
 	function Card:measured(costs)
 		--: is(costs, Optional(solid.Costs))
 		self.costs = costs
@@ -901,6 +945,9 @@ return function(vk, memory, shaders)
 			if step.kind == "solid" then
 				if not costs then error("nobody has measured what triangles cost here", 3) end
 				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, math.min(one.pixels, solid.most_pixels(one.count, one.w, one.h))) end
+			elseif step.kind == "shrink" then
+				if not costs then error("nobody has measured what triangles cost here", 3) end
+				most = most + solid.shrink_cost(costs, step.by, step.w, step.h)
 			else
 				-- What other steps cost depends on the size of a picture alone, which is limited.
 			end
@@ -919,6 +966,8 @@ return function(vk, memory, shaders)
 			--: is(why, Optional(String))
 			if step.kind == "solid" then
 				why = run.solid(self, order, step)
+			elseif step.kind == "shrink" then
+				why = run.shrink(self, order, step)
 			elseif step.kind == "upload" then
 				why = run.upload(self, order, step)
 			elseif step.kind == "copy" then

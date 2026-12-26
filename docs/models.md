@@ -400,6 +400,10 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
    Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.
 
+   **Smooth edges:** a "shrink" step (`gpu/card.lua`, `solid_shrink.frag`) makes a picture that was drawn 2 or 3 times as large into one of the wanted size, each pixel the mean of 2x2 or 3x3.
+   It's the mean of the stored values, which are multiplied by their alpha, so an edge against nothing doesn't get darker. Like windows and the compositor, it mixes the encoded colors, not linear light.
+   Its time is part of the count (`solid.shrink_cost`), which is far above the real one: for 4096x4096 pixels 11 ms are counted, and the built-in graphics takes about 1 ms.
+
    **On the software driver** nothing resets anything, so an order has no strict limit: it's filled so that it takes about 50 ms, by how long the last one took. The torus takes 80 to 88 ms there (median; 90 % within 111).
    Models are drawn on the card that draws windows, and by the software driver if none does; `MODELS_ON` in the environment names another for trials.
    With both allowances and windows on the built-in graphics by `graphics_card` (800x600, three short runs): the scene with 20 draws 2 to 3 ms per picture in one order, the torus 6 to 7 ms in 4 orders, the longest order 9 ms.
