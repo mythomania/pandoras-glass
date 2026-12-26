@@ -218,5 +218,122 @@ function CHECKS.random_changes(world, own, eq)
 	assert(done >= 120, done .. " of 150 worked:\n" .. table.concat(failed, "\n"))
 end
 
-local tests = neighbors.each(support, FORMATS, CHECKS)
+local IMPLS = {}
+for name, make in pairs(FORMATS) do IMPLS[name] = make end
+-- Two are enough to see that the wrapper changes nothing: one that is a text and one that isn't.
+for _, name in ipairs({ "markdown", "docx" }) do
+	IMPLS[name .. "_watched"] = function(world)
+		local own = FORMATS[name](world)
+		own.reader = require("documents.document_watched").Reader(own.reader, world.watcher)
+		return own
+	end
+end
+local tests = neighbors.each(support, IMPLS, CHECKS)
+
+local function with_world(test)
+	return function()
+		local world = neighbors.new(support)
+		local ok, why = xpcall(function() test(world, support.eq) end, function(e) return type(e) == "table" and e or support.traceback(e) end)
+		world.close()
+		if not ok then error(why, 0) end
+	end
+end
+
+tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(world, eq)
+	local own = IMPLS.markdown_watched(world)
+	local document = read(world, own)
+	change(world, document, new_text(only(document, "strong"), "very secret"))
+	local text = world.texts_in_log()
+	assert(#world.log > 0, "there is a log")
+	for _, content in ipairs({ "very secret", "world", "Made up", "doe99", "example.org", "The note" }) do assert(not text:find(content, 1, true), content .. " is in the log") end
+	assert(text:find("document.Document.change", 1, true), "what was done is in it")
+end)
+
+-- What somebody else made of it becomes suggestions in the first. What is different is the same for all, whatever format the other has.
+tests.two_versions_become_suggestions = with_world(function(world, eq)
+	local comparing = require("documents.comparing")
+	local markdown = FORMATS.markdown(world)
+	local newer = read(world, markdown, (markdown.content:gsub("a %*%*strong%*%* word", "a very **strong** term"):gsub("Pear", "Plum"):gsub("Quoted words%.", "Quoted words, and more."):gsub("%- two", "- two\n- three"):gsub("<!%-%-.-Last[^\n]*", "")))
+	for _, name in ipairs({ "markdown", "html", "epub", "docx" }) do
+		local own = FORMATS[name](world)
+		local before = read(world, own)
+		local counts, whole = { same = 0, changed = 0, added = 0, removed = 0 }, {}
+		local differences = comparing.compare(before.blocks, newer.blocks)
+		for _, one in ipairs(differences) do
+			counts[one.is] = counts[one.is] + 1
+			if one.is == "changed" then
+				local old, new = "", ""
+				for _, part in ipairs(one.parts) do
+					if part.is ~= "added" then old = old .. part.text end
+					if part.is ~= "removed" then new = new .. part.text end
+				end
+				eq(old, one.before.text, "the parts are the old text")
+				eq(new, one.after.text, "and the new one")
+				whole[#whole + 1] = one.after.text
+			end
+		end
+		-- "Pear" and "Plum" have nothing in common.
+eq(counts.changed .. " " .. counts.added .. " " .. counts.removed, "2 2 2", name .. ": what is different")
+		-- How a citation is said is calculated in some formats, so nobody can suggest what Markdown has there.
+		local other = change(world, before, new_text(only(before, "a strong word"), "a very strong term"), new_text(only(before, "Quoted words"), "Quoted words, and more"), new_text(only(before, "link"), "")).value
+		differences, whole = comparing.compare(before.blocks, other.blocks), {}
+		for _, one in ipairs(differences) do if one.is == "changed" then whole[#whole + 1] = one.after.text end end
+		eq(#whole, 2, "of the same format")
+		local suggested = world.value(function(told) return before.suggest({ texts = comparing.new_texts(differences), by = "Somebody", at_unix_seconds = 1700000000 }, told) end).value
+		local all = {}
+		for _, block in ipairs(documents.texts(suggested.blocks)) do all[documents.accepted(block)] = true end
+		for _, text in ipairs(whole) do assert(all[text], name .. ": it isn't suggested: " .. text) end
+	end
+end)
+
+tests.searching_in_many = with_world(function(world, eq)
+	local searching = require("documents.searching")
+	local results = require("results")
+	local own, tools = world.directory(), samples.archive_tools(world)
+	local folder = world.folder(own.path)
+	local markdown, docx = FORMATS.markdown(world), FORMATS.docx(world)
+	local reader = documents.any_reader(world.tools, { markdown.reader, docx.reader, require("documents.plain").reader(world.tools) })
+	local function add(to, name, content) world.value(function(told) return to.add_file({ name = name, content = content }, told) end) end
+	add(folder, "b.md", markdown.content)
+	add(folder, "a.txt", "The WORLD is there, and the world again.\n")
+	add(folder, "c.bin", "world")
+	add(folder, "d.docx", "this is no archive, world")
+	add(folder, "e.txt", "nothing here\n")
+	add(folder, "f.txt", ("x"):rep(5000) .. "world")
+	local inner = world.value(function(told) return folder.add_folder("deep", told) end)
+	add(world.value(function(told) return inner.add_folder("er", told) end), "One.DOCX", docx.content)
+	local function find(wanted, ignores_case, most_bytes, from)
+		return function(told) return searching.find(world.tools, from or folder, { wanted = wanted, ignores_case = ignores_case, reader = reader, format_of = searching.by_name(reader.formats), most_bytes = most_bytes }, told) end
+	end
+	local function shown(list)
+		local all = {}
+		for i, one in ipairs(world.value(function(told) return results.list_all(list, told) end)) do
+			local path = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. one.file.name
+			all[i] = path .. ":" .. (one.is == "found" and #one.passages or "?")
+		end
+		return table.concat(all, " ")
+	end
+	-- "world" is split by its look in two of them.
+	eq(shown(find("world", true, 100000)), "a.txt:2 b.md:1 d.docx:? deep/er/One.DOCX:1 f.txt:1", "ignoring case")
+	eq(shown(find("world", false, 100000)), "a.txt:1 b.md:1 d.docx:? deep/er/One.DOCX:1 f.txt:1", "with case")
+	eq(shown(find("world", false, 5000)), "a.txt:1 b.md:1 d.docx:? deep/er/One.DOCX:1 f.txt:?", "too large")
+	eq(shown(find("isn't anywhere", false, 100000)), "d.docx:?", "nothing")
+	eq(world.ask(find("", false, 1)).is, "failed", "nothing to search for")
+	-- What was found can be changed and written back where it was.
+	local part = world.value(find("world", false, 100000))
+	eq(#part.items, 1, "the first comes by itself")
+	local found = part.items[1]
+	local changed = change(world, found.document, new_text(found.passages[1], "sea")).value
+	world.value(function(told) return found.file.replace(changed.content, told) end)
+	eq(support.files.read_file(own.path .. "/a.txt"), "The WORLD is there, and the sea again.\n", "in the file")
+	eq(shown(part.list_more), shown(part.list_more), "a part can be asked for twice")
+	local running
+	local stopped = world.ask(function(told)
+		running = find("world", false, 100000)(told)
+		running.stop()
+		return running
+	end)
+	eq(stopped.is, "stopped", "it can be stopped")
+end)
+
 return tests

@@ -15,10 +15,10 @@ local results = require("results")
 local M = {}
 
 --: What = OneOf("file", "function", "type", "variable", "call", "name", "text", "number", "comment", "condition", "loop", "result", "block", "other")
---: Node = { what = What, called = String, from_byte = Number, to_byte = Number, name = Optional(String), is_wrong = Boolean, nodes = List(Node) }
---: Problem = { from_byte = Number, to_byte = Number, message = String }
+--: Node = { what = What, called = String, from_byte = Number, to_byte = Number, name = Optional(results.Content(String)), is_wrong = Boolean, nodes = List(Node) }
+--: Problem = { from_byte = Number, to_byte = Number, message = results.Content(String) }
 --: Syntax = { tree = Node, problems = List(Problem) }
---: SyntaxReader = { language_name = String, read = Function({ String, results.Told(Syntax) }, { results.Running }) }
+--: SyntaxReader = { language_name = String, read = Function({ results.Content(String), results.Told(Syntax) }, { results.Running }) }
 
 function M.at(node, byte)
 	--: is(node, Node); is(byte, Number)

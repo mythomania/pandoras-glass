@@ -80,6 +80,11 @@ function CHECKS.an_old_text_is_not_asked(world, own, eq)
 	eq(world.ask(function(told) return own.helper.open({ name = "x", content = "" }, told) end).is, "failed", "a closed Helper")
 end
 
+function IMPLS.hunspell_watched(world)
+	local own = IMPLS.hunspell(world)
+	own.helper = require("writing.helper_watched").Helper(own.helper, world.watcher)
+	return own
+end
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 local function with_world(test)
@@ -132,7 +137,7 @@ tests.the_words_of_a_document = with_world(function(world, eq)
 	eq(#problems_of(world, open(world, own, "x", "Xqzzy")), 0, "a word that was said to be right")
 	local reader = require("documents.markdown").reader(world.tools)
 	local document = world.value(function(told) return reader.read({ content = "# Teh title\n\nA *wro*ld, `sentense` and [@sentense].\n\n- anothr\n", format = reader.formats[1] }, told) end).value
-	local found = world.value(function(told) return helpers.list_problems_in(world.tools, own.helper, document.blocks, told) end)
+	local found = world.value(function(told) return require("writing.in_documents").list_problems(world.tools, own.helper, document.blocks, told) end)
 	local words = {}
 	for i, one in ipairs(found) do words[i] = one.passage.block.text:sub(one.passage.from_byte + 1, one.passage.to_byte) end
 	eq(table.concat(words, " "), "Teh wrold anothr", "not those in code and citations")

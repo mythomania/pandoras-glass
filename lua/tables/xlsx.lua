@@ -374,7 +374,7 @@ function M.tables(options)
 				told(result)
 				go_on()
 			end
-			--: is_function(done, { results.Result(T) }, {})
+			--: is(done, results.Told(T))
 			if steps.is_stopped() then return done({ is = "stopped" }) end
 			start(steps, done)
 		end

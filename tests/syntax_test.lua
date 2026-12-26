@@ -90,4 +90,9 @@ function CHECKS.nothing_and_a_lot(world, own, eq)
 	eq(#syntax.all(world.value(function(told) return own.reader.read(many, told) end).tree, "function"), 900, "many")
 end
 
+function IMPLS.our_parser_watched(world)
+	local own = IMPLS.our_parser(world)
+	own.reader = require("documents.syntax_watched").SyntaxReader(own.reader, world.watcher)
+	return own
+end
 return neighbors.each(support, IMPLS, CHECKS)

@@ -210,7 +210,8 @@ function M.collect(reading, part, text, is_xhtml)
 
 	local function finish(flow, make, at, kind, empty_at)
 		--: is(flow, Flow); is(make, Function({ String, List(Mark) }, { documents.TextBlock })); is(at, source.BlockPlace); is(kind, String); is(empty_at, Optional(Number))
-		if not flow.is_code then flow.own.trim() end
+		-- What nobody sees: a space at the end, or the line break after the last line of code.
+		flow.own.trim(flow.is_code and "\n" or " ")
 		local block = make(flow.own.text(), flow.own.marks)
 		reading.texts[block] = flow.own.place(kind, empty_at, "")
 		return block, at
@@ -351,7 +352,7 @@ function M.collect(reading, part, text, is_xhtml)
 			local own = flow
 			flow = nil
 			if not own then return end
-			own.own.trim()
+			own.own.trim(" ")
 			if own.own.length() == 0 and #own.own.marks == 0 then return end
 			local at = place(first, last)
 			local block = finish(own, paragraph, at, "text", nil)
@@ -461,7 +462,7 @@ function M.written(blocks, lose, first_note)
 					local level = math.min(own.level, 6)
 					if own.level > 6 then lose(("level %d of %q"):format(own.level, own.text), "HTML has six") end
 					put(indent .. "<h" .. level .. (own.name and ' id="' .. tags.escaped(own.name) .. '"' or "") .. ">" .. text .. "</h" .. level .. ">\n")
-				elseif own.is == "code" then put(indent .. "<pre><code" .. (own.language and ' class="language-' .. tags.escaped(own.language) .. '"' or "") .. ">" .. text .. "</code></pre>\n")
+				elseif own.is == "code" then put(indent .. "<pre><code" .. (own.language and ' class="language-' .. tags.escaped(own.language) .. '"' or "") .. ">" .. text .. (own.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n")
 				else put(indent .. "<p>" .. text .. "</p>\n") end
 				for _, note in ipairs(notes) do
 					put(indent .. '<aside id="' .. note.name .. '" role="doc-footnote">\n')

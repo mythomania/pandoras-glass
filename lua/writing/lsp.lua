@@ -19,10 +19,9 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: Options = { tools = results.Tools, reach = streams.Reach, folder = folders.Folder, path = String, languages = Map(String, String), patience_ms = Number }
---: Waiting = Function({ List(Json) }, {})
 --: Session = { peer = rpc.Peer, link = streams.Link, can = Fields, is_utf8 = Boolean, texts = Map(String, Text), stops = Set(Function({}, {})) }
 -- A text that the server has open. problems: what it said about this version; nil until it did. waiting: for that
---: Text = { version = Number, content = String, problems = Optional(List(Json)), waiting = List(Waiting) }
+--: Text = { version = Number, content = String, problems = Optional(List(Json)), waiting = List(Function({ List(Json) }, {})) }
 --: Opened = Function({ Optional(Session), String }, {})
 --: Spot = { uri = String, range = Json, text = String }
 

@@ -16,7 +16,7 @@ local M = {}
 local function held(tools, holder)
 	--: is(tools, zips.Tools); is(holder, Holder)
 	local content = holder.content
-	return { is = "file", name = "archive", size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, read = function(told) return results.later(tools, told, results.done(content)) end, read_part = function(range, told)
+	return { is = "file", name = "archive", is_same_as = function() return true end, size_bytes = #content, changed_at_unix_seconds = nil, is_program = nil, read = function(told) return results.later(tools, told, results.done(content)) end, read_part = function(range, told)
 		return results.later(tools, told, results.done(content:sub(range.from_byte + 1, range.from_byte + range.count_bytes)))
 	end, replace = function(new, told)
 		holder.content = new
@@ -79,7 +79,7 @@ function M.open(tools, content, told)
 						local go = go_on
 						if go then go() end
 					end
-					--: is_function(written, { results.Result(folders.File) }, {})
+					--: is(written, results.Told(folders.File))
 					for _, entry in ipairs(listed.value) do
 						if entry.name == name then
 							if entry.is == "folder" and #names > 0 then return put(entry, names, text)

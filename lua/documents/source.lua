@@ -22,7 +22,7 @@
 --   What is changed is read again, and only told if it says what it should.
 --
 -- For Languages:
---   source.texts(part) -> a Builder: add(text, from_source, to_source, is_exact, run), mark(mark, from_source, inner_from, inner_to, to_source), length(), pieces, text(), marks, place()
+--   source.texts(part) -> a Builder: add(text, from_source, to_source, is_exact, run), mark(mark, from_source, inner_from, inner_to, to_source), length(), pieces, text(), marks, place(), trim(sign): a last " " or "\n" isn't there
 --   source.covered(place, from_byte, to_byte) -> what of the source a part of a text comes from, as Pieces
 --   source.around(parts, block, place, mark, opening, closing): Edits that put these around a part of a text, or nil and why if it's only a part of what another mark is on
 --   source.instead(...): the same, but written there instead of the text
@@ -44,11 +44,9 @@ local M = {}
 --: Edit = { part = Number, from_source = Number, to_source = Number, text = String, kind = Optional(String) }
 --: Reading = { blocks = List(Block), title = Optional(String), author_names = List(String), texts = Map(TextBlock, TextPlace), marks = Map(Mark, MarkPlace), blocks_at = Map(Block, BlockPlace), begin_at = Optional(BlockPlace), goes_with = Map(Mark, List(MarkPlace)) }
 --: Pack = Function({ List(String), Set(Number), results.Told(String) }, { results.Running })
---: Edits = Function({ List(String), TextBlock, TextPlace, Mark, Reading }, { Optional(List(Edit)), Optional(String) })
---: Taking = Function({ List(String), TextBlock, TextPlace, Mark, Reading, Boolean }, { Optional(List(Edit)), Optional(String) })
---: Language = { read = Function({ List(String) }, { Optional(Reading), Optional(String) }), escape = Function({ String, TextPlace, Piece }, { Optional(String), Optional(String) }), fresh = Function({ String, TextPlace }, { Optional(String), Optional(String) }), mark = Edits, unmark = Taking, blocks = Function({ List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), suggest = Optional(Function({ List(String), TextBlock, TextPlace, documents.NewText, documents.Suggestion }, { Optional(List(Edit)), Optional(String) })), mend = Function({ List(String), List(Edit) }, { List(Edit) }) }
+--: Language = { read = Function({ List(String) }, { Optional(Reading), Optional(String) }), escape = Function({ String, TextPlace, Piece }, { Optional(String), Optional(String) }), fresh = Function({ String, TextPlace }, { Optional(String), Optional(String) }), mark = Function({ List(String), TextBlock, TextPlace, Mark, Reading }, { Optional(List(Edit)), Optional(String) }), unmark = Function({ List(String), TextBlock, TextPlace, Mark, Reading, Boolean }, { Optional(List(Edit)), Optional(String) }), blocks = Function({ List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), suggest = Optional(Function({ List(String), TextBlock, TextPlace, documents.NewText, documents.Suggestion }, { Optional(List(Edit)), Optional(String) })), mend = Function({ List(String), List(Edit) }, { List(Edit) }) }
 --: Held = { content = String, parts = List(String), reading = Reading, pack = Pack, finish = Function({ Document, Reading }, {}), is_text = Boolean }
---: Builder = { add = Function({ String, Number, Number, Boolean, String }, {}), mark = Function({ Mark, Number, Number, Number, Number }, {}), length = Function({}, { Number }), text = Function({}, { String }), marks = List(Mark), pieces = List(Piece), place = Function({ String, Optional(Number), String }, { TextPlace }), trim = Function({}, {}) }
+--: Builder = { add = Function({ String, Number, Number, Boolean, String }, {}), mark = Function({ Mark, Number, Number, Number, Number }, {}), length = Function({}, { Number }), text = Function({}, { String }), marks = List(Mark), pieces = List(Piece), place = Function({ String, Optional(Number), String }, { TextPlace }), trim = Function({ String }, {}) }
 
 function M.reading()
 	return { blocks = {}, title = nil, author_names = {}, texts = {}, marks = {}, blocks_at = {}, begin_at = nil, goes_with = {} }
@@ -74,11 +72,11 @@ function M.texts(part, places)
 	end, mark = function(mark, from_source, inner_from, inner_to, to_source)
 		marks[#marks + 1] = mark
 		places[mark] = { part = part, from_source = from_source, inner_from = inner_from, inner_to = inner_to, to_source = to_source }
-	end, trim = function()
-		-- A space at the end, as in HTML, isn't there.
+	end, trim = function(sign)
+		--: is(sign, String)
 		local last = pieces[#pieces]
-		if not last or texts[#texts] ~= " " or last.is_exact then
-			if not last or not last.is_exact or (texts[#texts] or ""):sub(-1) ~= " " then return end
+		if not last or texts[#texts] ~= sign or last.is_exact then
+			if not last or not last.is_exact or (texts[#texts] or ""):sub(-1) ~= sign then return end
 			texts[#texts] = (texts[#texts] or ""):sub(1, -2)
 			last.to_byte, last.to_source, length = last.to_byte - 1, last.to_source - 1, length - 1
 			if last.to_byte == last.from_byte then

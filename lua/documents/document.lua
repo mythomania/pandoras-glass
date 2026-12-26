@@ -52,20 +52,20 @@ local M = {}
 --: Notation = OneOf("TeX", "MathML", "Office")
 --: Look = { is = "look", from_byte = Number, to_byte = Number, look = LookOf }
 --: InlineCode = { is = "code", from_byte = Number, to_byte = Number }
---: Link = { is = "link", from_byte = Number, to_byte = Number, address = String, title = Optional(String) }
---: Picture = { is = "picture", from_byte = Number, to_byte = Number, address = String, title = Optional(String) }
---: Formula = { is = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = String, is_alone = Boolean }
+--: Link = { is = "link", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
+--: Picture = { is = "picture", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
+--: Formula = { is = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = results.Content(String), is_alone = Boolean }
 --: Note = { is = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
---: Cited = { key = String, before = String, after = String }
+--: Cited = { key = results.Content(String), before = results.Content(String), after = results.Content(String) }
 --: Citation = { is = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
---: Insertion = { is = "insertion", from_byte = Number, to_byte = Number, by = Optional(String), at_unix_seconds = Optional(Number) }
---: Deletion = { is = "deletion", from_byte = Number, to_byte = Number, by = Optional(String), at_unix_seconds = Optional(Number) }
---: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(String), text = String }
+--: Insertion = { is = "insertion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
+--: Deletion = { is = "deletion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
+--: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), text = results.Content(String) }
 --: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, what = String }
 --: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, UnknownMark)
---: Paragraph = { is = "paragraph", text = String, marks = List(Mark) }
---: Heading = { is = "heading", text = String, marks = List(Mark), level = Number, name = Optional(String) }
---: Code = { is = "code", text = String, marks = List(Mark), language = Optional(String) }
+--: Paragraph = { is = "paragraph", text = results.Content(String), marks = List(Mark) }
+--: Heading = { is = "heading", text = results.Content(String), marks = List(Mark), level = Number, name = Optional(String) }
+--: Code = { is = "code", text = results.Content(String), marks = List(Mark), language = Optional(String) }
 --: TextBlock = OneOf(Paragraph, Heading, Code)
 --: Item = { blocks = List(Block), is_checked = Optional(Boolean) }
 --: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
@@ -78,7 +78,7 @@ local M = {}
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, Line, Unknown)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
 --: Span = { from_byte = Number, to_byte = Number }
---: NewText = { is = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = String }
+--: NewText = { is = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = results.Content(String) }
 --: Marking = { is = "marking", block = TextBlock, mark = Mark }
 --: Unmarking = { is = "unmarking", block = TextBlock, mark = Mark }
 --: Removal = { is = "removal", block = Block }
@@ -87,11 +87,11 @@ local M = {}
 --: Rejection = { is = "rejection", block = TextBlock, mark = Mark }
 --: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
 --: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
---: Document = { format = Format, content = String, title = Optional(String), author_names = List(String), blocks = List(Block), change = Optional(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running })), suggest = Optional(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running })), read_picture = Optional(Function({ Picture, results.Told(String) }, { results.Running })), find_in_source = Optional(Function({ Passage, results.Told(Span) }, { results.Running })) }
---: Original = { content = String, format = Format }
+--: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running })), suggest = Optional(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running })), read_picture = Optional(Function({ Picture, results.Told(results.Content(String)) }, { results.Running })), find_in_source = Optional(Function({ Passage, results.Told(Span) }, { results.Running })) }
+--: Original = { content = results.Content(String), format = Format }
 --: Reader = { formats = List(Format), read = Function({ Original, results.Told(results.WithLosses(Document)) }, { results.Running }) }
---: New = { format = Format, title = Optional(String), blocks = List(Block) }
---: Writer = { formats = List(Format), write = Function({ New, results.Told(results.WithLosses(String)) }, { results.Running }) }
+--: New = { format = Format, title = Optional(results.Content(String)), blocks = List(Block) }
+--: Writer = { formats = List(Format), write = Function({ New, results.Told(results.WithLosses(results.Content(String))) }, { results.Running }) }
 
 function M.text_block(block)
 	--: is(block, Block)

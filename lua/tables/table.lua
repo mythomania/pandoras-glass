@@ -221,7 +221,7 @@ function M.group(table_, conditions, by, told)
 		table.sort(groups, function(a, b) return M.compare(a.value, b.value) < 0 end)
 		told(results.done(groups))
 	end
-	--: is_function(hear, { results.Result(results.Part(Row)) }, {})
+	--: is(hear, results.Told(results.Part(Row)))
 	steps.now(M.find_rows(table_, conditions, hear))
 	return steps.running
 end
