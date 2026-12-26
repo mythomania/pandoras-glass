@@ -9,7 +9,8 @@
 --     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil. is_preparing(): it's about to be on
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
 --     changes: things.changes, "sharing"
---   sharing.written(settings) -> the file. sharing.gives(path) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
+--   sharing.written(settings) -> the file. sharing.gives(path, can_change) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
+--   sharing.may_change(settings, gives, is_private) -> whether such a device can change what it gets. is_private: as in web.devices. sharing.is_private(link): whether nobody on the way can read what is sent there
 local changes = require("things.changes")
 local devices = require("web.devices")
 local json = require("web.json")
@@ -23,7 +24,7 @@ M.PORT = 8427
 M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 
 --: local Json = json.Json
---: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String) }
+--: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String), changes_without_encryption = Boolean, keeps_versions = Boolean }
 --: Sharing = { settings = Function({}, { Settings }), set = Function({ Settings }, { Optional(String) }), again = Function({}, {}), handing = Function({}, { Optional(servers.Handing) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
 --: Options = { read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.Handing), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
 
@@ -46,7 +47,7 @@ end
 -- What isn't said is as it is at first. An error: it isn't written as it should be.
 local function read_settings(text)
 	--: is(text, Optional(String))
-	local settings = { is_on = false, listen = { M.HERE }, port = M.PORT, addresses = {} } --: is(settings, Settings)
+	local settings = { is_on = false, listen = { M.HERE }, port = M.PORT, addresses = {}, changes_without_encryption = false, keeps_versions = true } --: is(settings, Settings)
 	if not text then return settings end
 	local value, why = json.read(text)
 	if value == nil then error("it isn't valid JSON: " .. tostring(why), 0) end
@@ -55,6 +56,8 @@ local function read_settings(text)
 	if f.listen ~= nil then settings.listen = texts_in(f.listen) end
 	if f.port ~= nil then settings.port = values.number(f.port) end
 	if f.addresses ~= nil then settings.addresses = texts_in(f.addresses) end
+	if f.changes_without_encryption ~= nil then settings.changes_without_encryption = f.changes_without_encryption == true end
+	if f.keep_previous_versions ~= nil then settings.keeps_versions = f.keep_previous_versions ~= false end
 	if settings.port < 0 or settings.port > 65535 or settings.port % 1 ~= 0 then error("“port” must be a whole number up to 65535", 0) end
 	for _, one in ipairs(settings.addresses) do
 		if not servers.address(one) then error("“" .. one .. "” isn't an address such as https://example.org or https://example.org/files/", 0) end
@@ -65,16 +68,17 @@ end
 
 function M.written(settings)
 	--: is(settings, Settings)
-	return ('{\n\t"on": %s,\n\t"listen": %s,\n\t"port": %d,\n\t"addresses": %s\n}\n'):format(settings.is_on and "true" or "false", json.write(list_of(settings.listen)), settings.port, json.write(list_of(settings.addresses)))
+	return ('{\n\t"on": %s,\n\t"listen": %s,\n\t"port": %d,\n\t"addresses": %s,\n\t"changes_without_encryption": %s,\n\t"keep_previous_versions": %s\n}\n'):format(settings.is_on and "true" or "false", json.write(list_of(settings.listen)), settings.port, json.write(list_of(settings.addresses)),
+		settings.changes_without_encryption and "true" or "false", settings.keeps_versions and "true" or "false")
 end
 --: is_function(M.written, { Settings }, { String })
 
-function M.gives(path)
-	--: is(path, String)
-	local fields = { path = path } --: is(fields, Map(String, Json))
+function M.gives(path, can_change)
+	--: is(path, String); is(can_change, Boolean)
+	local fields = { path = path, can_change = can_change or nil } --: is(fields, Map(String, Json))
 	return json.write_any({ is = "object", fields = fields })
 end
---: is_function(M.gives, { String }, { String })
+--: is_function(M.gives, { String, Boolean }, { String })
 function M.path_of(gives)
 	--: is(gives, String)
 	return (attempt(function()
@@ -83,13 +87,26 @@ function M.path_of(gives)
 	end))
 end
 --: is_function(M.path_of, { String }, { Optional(String) })
+local function wants_change(gives)
+	--: is(gives, String)
+	return (attempt(function() return values.fields(json.read_any(gives)).can_change == true end)) == true
+end
+M.wants_change = wants_change
+function M.may_change(settings, gives, is_private)
+	--: is(settings, Settings); is(gives, String); is(is_private, Boolean)
+	return wants_change(gives) and (is_private or settings.changes_without_encryption)
+end
+function M.is_private(link)
+	--: is(link, String)
+	return link:sub(1, 6) == "https:" or servers.is_here(link)
+end
 
 local function read_devices(text)
 	--: is(text, String)
 	local all = {} --: is(all, List(devices.Device))
 	for i, one in ipairs(values.items(json.read_any(text))) do
 		local f = values.fields(one)
-		all[i] = { id = values.text(f.id), since = values.number(f.since), says = values.text(f.says), hash = values.text(f.hash), gives = values.text(f.gives) }
+		all[i] = { id = values.text(f.id), since = values.number(f.since), says = values.text(f.says), hash = values.text(f.hash), gives = values.text(f.gives), is_private = f.is_private == true }
 	end
 	return all
 end
@@ -98,7 +115,7 @@ local function devices_text(all)
 	--: is(all, List(devices.Device))
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(all) do
-		local fields = { id = one.id, since = one.since, says = one.says, hash = one.hash, gives = one.gives or "" } --: is(fields, Map(String, Json))
+		local fields = { id = one.id, since = one.since, says = one.says, hash = one.hash, gives = one.gives or "", is_private = one.is_private == true } --: is(fields, Map(String, Json))
 		items[i] = { is = "object", fields = fields }
 	end
 	return json.write_any({ is = "list", items = items })

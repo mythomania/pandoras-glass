@@ -1,7 +1,8 @@
 -- The first pass over the trees of syntax.lua: every name leads to a declaration, every `require` to a file, and what
 -- reaches outside the program is refused in the files inside, where it doesn't exist.
 --
--- checker(data, inside, files) -> check(file, chunk) -> result, errors. files: the paths of all files of the codebase.
+-- checker(data, inside, files) -> check(file, chunk) -> result, errors; resolve(file, name) -> the path of the file that
+--   `require(name)` finds in that file, or nil. files: the paths of all files of the codebase.
 -- inside: { globals, modules }: the names that exist inside, from lua/sandbox.lua's names(). data:
 --   provided = { globals, modules }: what LuaJIT provides, by name, and what `require` returns for built-in modules.
 --     Each is true, or a table of such names, a library. `inside` has the same form. A global that only it has doesn't
@@ -15,7 +16,7 @@
 --     the name itself, a string, when it was handed in. For a type that an annotation declares, `Song = { ... }` or
 --     `Event = OneOf(...)`, it is the Name before the "=", also for that Name itself; and in `function Signal(T) ... end`
 --     the Name `Signal`. A capital letter that nothing declares, as in `is(x, T)`, has none: walk.lua says what it is.
---   requires = { file, call = Call, level }[]: the files it requires, in source order. level: that of the code that
+--   requires = { file, name, call = Call, level }[]: the files it requires, in source order. level: that of the code that
 --     requires it, 0 outside annotations
 -- errors: a list of errors of the form in source_file.lua, without their file, in source order. A place is that of the
 --   declaration that the message is about.
@@ -89,6 +90,25 @@ local function checker(data, inside, files)
 		end
 	end
 	local below = modules_below(data.module_roots, files)
+
+	-- directories: an entry of module_roots
+	local function directories_of(file)
+		for _, root in ipairs(data.module_roots) do
+			if sub(file, 1, #root[1]) == root[1] then
+				return root
+			end
+		end
+		return {}
+	end
+	local function find_module(directories, name)
+		for index = 2, #directories do
+			local file = below[directories[index]][name]
+			if file then
+				return file
+			end
+		end
+		return nil
+	end
 
 	-- Of the file being checked: the directories of its modules, and whether it is outside.
 	local directories, is_outside
@@ -213,15 +233,13 @@ local function checker(data, inside, files)
 			refuse(argument, entry)
 			return nil
 		end
-		for index = 2, #directories do
-			local file = below[directories[index]][name]
-			if file and data.outside[file] then
-				report(argument, "'" .. name .. "' can't be required: " .. file .. " is outside the program")
-				return nil
-			elseif file then
-				requires[#requires + 1] = { file = file, call = call, level = level }
-				return nil
-			end
+		local file = find_module(directories, name)
+		if file and data.outside[file] then
+			report(argument, "'" .. name .. "' can't be required: " .. file .. " is outside the program")
+			return nil
+		elseif file then
+			requires[#requires + 1] = { file = file, name = name, call = call, level = level }
+			return nil
 		end
 		report(argument, "'" .. name .. "' is not a module that this file can require")
 		return nil
@@ -523,14 +541,8 @@ local function checker(data, inside, files)
 		return a.call.from < b.call.from
 	end
 
-	return function(file, chunk)
-		directories = {}
-		for _, root in ipairs(data.module_roots) do
-			if sub(file, 1, #root[1]) == root[1] then
-				directories = root
-				break
-			end
-		end
+	local function check(file, chunk)
+		directories = directories_of(file)
 		is_outside = data.outside[file]
 		declarations, requires, errors = {}, {}, {}
 		level = 0
@@ -552,6 +564,10 @@ local function checker(data, inside, files)
 		declarations, requires, errors, names, declared, libraries, visible, around = nil, nil, nil, nil, nil, nil, nil, nil
 		types, unresolved, are_values = nil, nil, nil
 		return result, found
+	end
+	return check, function(file, name)
+		local found = find_module(directories_of(file), name)
+		return found and not data.outside[found] and found or nil
 	end
 end
 

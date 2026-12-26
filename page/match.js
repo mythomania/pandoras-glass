@@ -5,6 +5,14 @@
 /** @type {WeakMap<Element, Wanted>} */
 const made = new WeakMap();
 
+/** Elements that somebody else has put between those of the page, and removes again. @type {WeakSet<Element>} */
+export const guests = new WeakSet();
+/** That one, or the next that isn't a guest. @param {Element | null} node */
+function own(node) {
+	while (node && guests.has(node)) node = node.nextElementSibling;
+	return node;
+}
+
 /**
  * What the innermost element from node on was made from, and that element.
  * @param {EventTarget | null} node
@@ -101,20 +109,20 @@ export function match(node, piece) {
  * @param {Element | null} [end]
  */
 export function match_all(parent, pieces, end = null) {
-	let next = parent.firstElementChild;
+	let next = own(parent.firstElementChild);
 	for (const piece of pieces) {
 		if (piece.kind === "words") throw new Error("a text stands beside elements");
 		const id = piece.attributes.find(([name]) => name === "id")?.[1];
 		const known = next !== end && next?.id === (id ?? "") ? next : id !== undefined ? document.getElementById(id) : null;
 		const node = known?.localName === piece.tag ? known : create(piece);
-		if (node === next) next = next.nextElementSibling;
+		if (node === next) next = own(next.nextElementSibling);
 		else if (node === known && parent.isConnected && "moveBefore" in parent) parent.moveBefore(node, next);
 		else parent.insertBefore(node, next);
 		if (node === known) match(node, piece);
 	}
 	while (next && next !== end) {
 		const gone = next;
-		next = next.nextElementSibling;
+		next = own(next.nextElementSibling);
 		gone.remove();
 	}
 }

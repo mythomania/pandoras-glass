@@ -1,0 +1,45 @@
+# Questions for the user
+
+Open questions that work didn't wait for. The user asked for this list on December 27, 2026: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later". Each entry says what was taken meanwhile, so an answer only has to say where that's wrong. Answered ones move to `docs/everything.md` with the user's words and are removed here.
+
+## Editing and cropping
+- **A cropped image keeps its location** when saved; the original goes to the trash. Taken: yes.
+- **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
+- **Edit begins with the crop tool.** Taken: yes, and the crop shows nothing until something is dragged.
+
+## Windows
+- **New windows open on top of the previous one** where windows float. Taken: left as it is.
+- **The same file can't be open in two windows.** Taken: left as it is.
+- **The marking menu and its panels are at least 90 % opaque** unless `opacity.marking` is set. Taken: yes.
+
+## Texts and code
+- **Marks beside lines for what changed since the last Git commit.** Taken: not built.
+- **Go to definition and find uses,** and what "our own" language support covers. Taken: not built; language servers are parked on branch `language-servers`.
+- **Line and column show only on hover.** Taken: yes, with a setting for always.
+
+## Films and models
+- **Mouse wheel and click on a film** have no default. Taken: none.
+- **Dragging turns a 3D model,** Shift+drag and the middle button pan. Taken: yes.
+
+## Fonts and look
+- **With nothing set, the app's own font comes before the system's.** Taken: yes; the system's default can be chosen.
+- **The page blurs only if `blur` is on.** Taken: yes.
+
+## Sharing and devices
+- **Other devices can only change files over encrypted connections** unless that's allowed in the sharing window. Taken: yes.
+- **A file that a device saves over goes to the trash** once per series of saves. Taken: yes.
+- **A folder is only indexed after a click.** Taken: yes.
+
+## Clipboard
+- **The clipboard history records the app's own copies from the first start,** other programs' only when switched on. Taken: yes.
+
+## Graphics cards
+- **The private compositor of an agent also renders on the built-in graphics** during trials there. Taken: yes.
+
+## Repository
+- **Full FFmpeg sources in git,** and cleaning the history before publishing. Taken: nothing changed.
+- **Demos and `bin/loose`:** delete? Taken: kept.
+- **CI or GitHub one day.** Taken: nothing.
+
+## Launcher
+The design is being written; its questions will be added here.

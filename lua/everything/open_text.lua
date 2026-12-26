@@ -13,6 +13,7 @@
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
+local elements = require("ui.elements")
 local encoded = require("everything.encoded")
 local fields = require("ui.field")
 local invoking = require("actions.invoking")
@@ -50,14 +51,13 @@ local function open(around, coloring, join, told, given_encoding)
 	around.begins(function(begins) if begins.is ~= "done" or not text_files.recognized(begins.value, coloring.language, way.BEGINS) then return told(nil) end
 		local saved = around.saved
 		local own = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(own, Map(String, json.Json))
-		local encoding = given_encoding or encoded.new({ around = around, language = coloring.language, saved = own }) encoding.read(function(read)
-		if read.is ~= "done" or not text_files.is_text(read.value) then return told(nil) end
+		local encoding = given_encoding or encoded.new({ around = around, language = coloring.language, saved = own }) encoding.read(false, function(_, read)
+		if not read then return told(nil) end
 		local kept, noted = around.kept, changes.new()
 		-- given: what is in the file, as far as is known here. coming: what is being written into it. theirs: what somebody else has put there while something was typed here. Until the
 		-- person says which of the two stays, nothing is written. trouble: why what was to be saved isn't in the file.
 		-- All three as versions, which share the text with what is typed as far as possible: comparing them is cheap, and a long text is in memory only once.
-		local text_read, form = text_files.read(read.value)
-		local given = fields.version(text_read)
+		local given, form = read.content, read.form
 		local coming, theirs, trouble = nil, nil, nil
 		--: is(coming, Optional(Version)); is(theirs, Optional(Version)); is(trouble, Optional(String))
 		-- is_said: that it's saved is still to be read.
@@ -83,6 +83,7 @@ local function open(around, coloring, join, told, given_encoding)
 		local function now_given(content)
 			--: is(content, Version)
 			given = content
+			if field then field:know(content) end
 			if is_comparing then show_difference() end
 		end
 		--: is_function(now_given, { Version }, {})
@@ -127,7 +128,7 @@ local function open(around, coloring, join, told, given_encoding)
 			coming, version = content, nil
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
-			encoding.replace(text_files.write(fields.text_of(content), form), function(result)
+			encoding.replace(content, form, function(result)
 				coming = nil
 				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
 				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
@@ -164,35 +165,34 @@ local function open(around, coloring, join, told, given_encoding)
 					settled()
 				end)
 			end
-			encoding.read_again(function(now)
+			encoding.read(true, function(result, now)
 				if coming then
 					is_again = true
 					return
 				end
 				local heard = hearers
 				hearers = {}
-				for _, hear in ipairs(heard) do hear(now.is ~= "done" and "Can't read the file." or nil) end
-				if now.is ~= "done" then wrong("Can't read the file: " .. results.why(now))
-				elseif not text_files.is_text(now.value) then
+				for _, hear in ipairs(heard) do hear(result.is ~= "done" and "Can't read the file." or nil) end
+				if result.is ~= "done" then wrong("Can't read the file: " .. results.why(result))
+				elseif not now then
 					theirs = theirs or fields.version("")
 					wrong("Another program changed this file, and it's no longer text.")
 				else
 					version = around.version and around.version()
-					local text, new_form = text_files.read(now.value)
-					local mine, on, content = typed(), field, fields.version(text)
+					local mine, on, content, new_form = typed(), field, now.content, now.form
 					if fields.is_same(content, mine) or fields.is_same(mine, given) then
 						-- Nothing is here that isn't in the file.
 						form, theirs = new_form, nil
 						wrong(nil)
 						if on and starts_over then
-							on.on:start_over(text)
+							on.on:start_over(fields.text_of(content))
 							on:touched()
-						elseif on then on:replace_with(text) end
+						elseif on then on:become(content) end
 						starts_over = false
 						now_given(on and on:version() or content)
 					elseif not fields.is_same(content, given) then
 						local both, said = nil, nil --: is(both, Optional(String)); is(said, Optional(String))
-						if join then both, said = join(fields.text_of(given), fields.text_of(mine), text) end
+						if join then both, said = join(fields.text_of(given), fields.text_of(mine), fields.text_of(content)) end
 						if both and on then
 							form, theirs = new_form, nil
 							now_given(content)
@@ -216,7 +216,7 @@ local function open(around, coloring, join, told, given_encoding)
 			end)
 		end
 		--: is_function(look_again, { Optional(String), Boolean, Optional(Boolean) }, {})
-		local on = kept:field("text", { text = text_read, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
+		local on = kept:field("text", { content = given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
 			noted:wrote("unsaved")
 			if applying then applying.changed() end
 			if is_said then
@@ -234,10 +234,9 @@ local function open(around, coloring, join, told, given_encoding)
 		end
 		--: is_function(was, { Optional(json.Json), Version }, { Boolean })
 		if is_changed() and not was(own.given, given) and not was(own.coming, given) then
-			if was(own.given, typed()) then on:replace_with(text_read) else conflict(given, nil) end
+			if was(own.given, typed()) then on:become(given) else conflict(given, nil) end
 		end
-		text_read = ""
-		local language, outer = languages.of(coloring.languages, around.thing.name, on:text())
+		local language, outer = languages.of(coloring.languages, around.thing.name, begins.value)
 		if language then
 			local name, around_it = language.name, outer and outer.name
 			on:color(coloring.colorer.open(name, function(most) return fields.text_within(on:version(), most) end, around_it))
@@ -248,7 +247,7 @@ local function open(around, coloring, join, told, given_encoding)
 		end
 		local is_code = language ~= nil and not PROSE[language.name]
 		if language and is_code then
-			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
+			local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
 			on:write_as(code)
 		end
 		local folding, folds = on.folding, own.folds
@@ -287,6 +286,7 @@ local function open(around, coloring, join, told, given_encoding)
 			if held and not is_changed() then on:replace_with(held) end
 			now.changed()
 		end
+		local shows = nil --: is(shows, Optional(elements.Shows))
 		local function top(sheet)
 			--: is(sheet, looks.Sheet)
 			noted:read("trouble")
@@ -294,18 +294,32 @@ local function open(around, coloring, join, told, given_encoding)
 			local why = applied and applied.problem()
 			if why then out[#out + 1] = { kind = "text", key = "problem", look = sheet.trouble, text = why } end
 			if now then out[#out + 1] = { kind = "text", key = "trouble", look = sheet.trouble, text = now, live = "alert" } end
+			local choices = {} --: is(choices, List(String))
 			if theirs then
-				for _, id in ipairs({ "keep_mine", "take_theirs" }) do out[#out + 1] = { kind = "button", key = id, look = sheet.choice, text = around.label(id), press = function() around.run(id, { around.thing }) end } end
+				noted:read("unsaved")
+				choices[1], choices[2], choices[3] = "keep_mine", "take_theirs", is_comparing and "hide_changes" or "show_changes"
 			end
-			if now and encoding.is_other() and is_changed() then out[#out + 1] = { kind = "button", key = "save_as_utf8", look = sheet.choice, text = around.label("save_as_utf8"), press = function() around.run("save_as_utf8", { around.thing }) end } end
+			if now and encoding.is_other() and is_changed() then choices[#choices + 1] = "save_as_utf8" end
+			if #choices > 0 then
+				local buttons = {} --: is(buttons, List(things.Thing))
+				for i, id in ipairs(choices) do buttons[i] = { kind = "button", key = id, look = sheet.choice, text = around.label(id), press = function() around.run(id, { around.thing }) end } end
+				out[#out + 1] = { kind = "group", key = "choices", look = sheet.both, children = buttons }
+			end
 			return out
 		end
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
 		told({ field = on, saved = own, top = top, page = function(sheet, more)
 			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
-			local above = top(sheet)
+			local above, set = top(sheet), around.seen("text", around.thing).editor
 			for _, one in ipairs(more) do above[#above + 1] = one end
-			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = is_code } }
+			local numbers, guides = set.line_numbers, set.indent_guides
+			if numbers == nil then numbers = is_code end
+			if guides == nil then guides = is_code end
+			-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
+			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false } --: is(now, elements.Shows)
+			local old = shows
+			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same then shows = now end
+			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = numbers, shows = shows } }
 		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil or #encoding.top(nil) > 0
@@ -361,21 +375,22 @@ local function open(around, coloring, join, told, given_encoding)
 				-- What isn't chosen is one step back.
 				local function choose(is_mine)
 					--: is(is_mine, Boolean)
-					local mine = on:text()
+					local mine = on:version()
 					theirs = nil
-					on:replace_with(fields.text_of(other))
+					on:become(other)
 					now_given(on:version())
-					if is_mine then on:replace_with(mine) end
+					if is_mine then on:become(mine) end
 					wrong(nil)
 					around.note()
 					if is_mine then write(false) end
 				end
+				add("save", function() around.say("Not saved. Choose a version first.") end)
 				add("keep_mine", function() choose(true) end)
 				add("take_theirs", function() choose(false) end)
 			elseif is_unsaved then
 				add("save", function() write(false) end)
 				add("discard", function()
-					on:replace_with(fields.text_of(given))
+					on:become(given)
 					around.note()
 				end)
 			end

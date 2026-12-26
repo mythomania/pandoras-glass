@@ -1,7 +1,7 @@
 -- The window in which something is shared with another device: who can connect, a link to it, and the devices that are connected.
 --
 --   sharing_window.open(options, path) -> nil, or why there's no window. options:
---     sharing: everything.sharing's. shown(path): as people read it. is_folder(path) open_settings(): the file with the settings, for all that isn't in this window
+--     sharing: everything.sharing's. shown(path): as people read it. is_folder(path). has_home(path): whether the user's home folder is that, or in it. open_settings(): the file with the settings, for all that isn't in this window
 local bindings = require("ui.bindings")
 local connecting = require("web.connecting")
 local controls = require("ui.control")
@@ -17,10 +17,11 @@ local ui_windows = require("ui.window")
 
 local M = {}
 
---: Options = { sharing = sharings.Sharing, shown = Function({ String }, { String }), is_folder = Function({ String }, { Boolean }), open_settings = Function({}, {}), memory = memories.Memory, seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
+--: Options = { sharing = sharings.Sharing, shown = Function({ String }, { String }), is_folder = Function({ String }, { Boolean }), has_home = Function({ String }, { Boolean }), open_settings = Function({}, {}), memory = memories.Memory, seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
 
 local WIDE, HIGH = 520, 680
 local OTHER = "other"
+local VIEW, CHANGE = "view", "change"
 
 --: Names = Map(String, String)
 local function source(keys, names)
@@ -43,13 +44,13 @@ function M.open(o, path)
 	--: is(o, Options); is(path, String)
 	local sharing, kept, name = o.sharing, keeping.new(nil), path:match("([^/]+)/*$") or path
 	-- What a link was made for, so that it's replaced by another when that changes.
-	local base, view, made_for, trouble, opened, is_over = nil, nil, nil, nil, nil, false
+	local base, view, made_for, trouble, opened, is_over, can_change = nil, nil, nil, nil, nil, false, false
 	--: is(base, Optional(String)); is(view, Optional(connecting.Connecting)); is(made_for, Optional(String)); is(trouble, Optional(String)); is(opened, Optional(ui_windows.Opened))
 	local noted = sharing.changes
 	local function change(with)
 		--: is(with, Function({ sharings.Settings }, {}))
 		local now = sharing.settings()
-		local new = { is_on = now.is_on, listen = now.listen, port = now.port, addresses = now.addresses } --: is(new, sharings.Settings)
+		local new = { is_on = now.is_on, listen = now.listen, port = now.port, addresses = now.addresses, changes_without_encryption = now.changes_without_encryption, keeps_versions = now.keeps_versions } --: is(new, sharings.Settings)
 		with(new)
 		trouble = sharing.set(new)
 		noted:wrote("sharing")
@@ -62,13 +63,18 @@ function M.open(o, path)
 		local at = bases[1] or ""
 		for _, one in ipairs(bases) do if one == base then at = one end end
 		base = at
-		local own = handing.cookie .. tostring(handing) .. " " .. at
+		local settings, whole = sharing.settings(), name .. (o.is_folder(path) and "” and everything in it" or "”")
+		local changes = sharings.may_change(settings, sharings.gives(path, can_change), sharings.is_private(at))
+		local own = handing.cookie .. tostring(handing) .. " " .. at .. (can_change and " change" or "")
 		if made_for ~= own then
 			made_for = own
-			view = connecting.new({ handing = handing, invite = function() return handing:invite(sharings.gives(path), at) end, about = function(gives)
+			view = connecting.new({ handing = handing, invite = function() return handing:invite(sharings.gives(path, can_change), at) end, about = function(device)
+				local gives = device.gives or ""
 				local its = sharings.path_of(gives)
-				return its and o.shown(its) or "Nothing"
-			end, gives = ("The device can see “%s”%s, but can't change anything."):format(name, o.is_folder(path) and " and everything in it" or ""), copy = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
+				if not its then return "Nothing" end
+				local now = sharing.settings()
+				return o.shown(its) .. (sharings.may_change(now, gives, device.is_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it, because the connection isn't encrypted" or ", can only view it")
+			end, gives = changes and ("The device can see “%s, and change it: save, add, rename and move files, and move them to the trash."):format(whole) or ("The device can see “%s, but can't change anything."):format(whole), copy = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
 		end
 		return view
 	end
@@ -103,15 +109,44 @@ function M.open(o, path)
 			{ kind = "button", key = "settings", look = look.button, text = "Settings file", press = o.open_settings },
 		} }
 		say("about on", settings.is_on and "Sharing stays on until you turn it off: the app keeps running without windows, and sharing is on again when the app is restarted." or "Sharing is off, so nobody can connect.")
-		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page. The first time after an update, this takes about half a minute.", live = "status" } end
+		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page. The first time after an update, this takes up to a minute.", live = "status" } end
 		local own = view_now(bases)
 		if own then
-			if #bases > 1 then
+			children[#children + 1] = { kind = "text", key = "can", text = "What the next device can do:" }
+			children[#children + 1] = { kind = "one_of", key = "change", label = "What the next device can do", look = look.choice, source = source({ VIEW, CHANGE }, { [VIEW] = "View", [CHANGE] = "View and change" }), value = can_change and CHANGE or VIEW, set = function(to)
+				can_change = to == CHANGE
+				noted:wrote("sharing")
+			end }
+			if #bases > 1 or can_change then
+				local kinds = {} --: is(kinds, Names)
+				for _, one in ipairs(bases) do kinds[one] = one .. (one:sub(1, 6) == "https:" and " (encrypted)" or sharings.is_private(one) and " (this computer only)" or " (not encrypted)") end
 				children[#children + 1] = { kind = "text", key = "which", text = "Address in the link:" }
-				children[#children + 1] = { kind = "one_of", key = "base", label = "Address in the link", look = look.choice, source = source(bases, {}), value = base, set = function(to)
+				children[#children + 1] = { kind = "one_of", key = "base", label = "Address in the link", look = look.choice, source = source(bases, kinds), value = base, set = function(to)
 					base = to
 					noted:wrote("sharing")
 				end }
+			end
+			if can_change then
+				local function warn(key, text) children[#children + 1] = { kind = "text", key = key, text = text, live = "alert" } end
+				--: is_function(warn, { String, String }, {})
+				if o.has_home(path) then warn("home", "Warning: this contains your whole home folder. Whoever uses the device can run programs on this computer and read everything in your account, because they can change your settings files and scripts.")
+				elseif o.is_folder(path) then warn("scripts", "If there are scripts or settings files in it, whoever uses the device can change what this computer runs.") end
+				if not sharings.is_private(base or "") then
+					if settings.changes_without_encryption then warn("open", "This address isn't encrypted: others in the network can read along, take over the device's access and change these files. You have allowed that.")
+					else warn("open", "This address isn't encrypted: others in the network could read along, take over the device's access and change these files. So a device that uses this link can only view them.") end
+				end
+				if not sharings.is_private(base or "") or settings.changes_without_encryption then
+					children[#children + 1] = { kind = "group", key = "open or not", look = look.actions, children = { { kind = "button", key = "allow", look = look.button, text = settings.changes_without_encryption and "Don't allow changes without encryption" or "Allow changes without encryption", press = function()
+						change(function(new) new.changes_without_encryption = not new.changes_without_encryption end)
+					end } } }
+				end
+				local has_https = false
+				for _, one in ipairs(bases) do has_https = has_https or one:sub(1, 6) == "https:" end
+				if not has_https then say("about https", "For an encrypted address, use a proxy with HTTPS on this computer, such as “tailscale serve” or Caddy, and enter its address in the settings file.") end
+				say("about versions", settings.keeps_versions and "When a device saves over a file, the previous version goes to the trash." or "When a device saves over a file, the previous version is lost.")
+				children[#children + 1] = { kind = "group", key = "versions", look = look.actions, children = { { kind = "button", key = "keep", look = look.button, text = settings.keeps_versions and "Don't keep previous versions" or "Keep previous versions", press = function()
+					change(function(new) new.keeps_versions = not new.keeps_versions end)
+				end } } }
 			end
 			children[#children + 1] = { kind = "group", key = "connecting", look = look.everything, children = own:things(look) }
 		end

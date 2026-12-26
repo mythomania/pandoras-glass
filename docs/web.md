@@ -90,19 +90,20 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
-What works so far: folders, pictures and texts, in windows of their own, read-only, on this computer. Not yet in the page: editing, dragging things and pasting. Everything a page gets is read-only so far.
+What works: folders, pictures and texts, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files. Not yet in the page: editing pictures, other text encodings, and dragging files out to other programs.
 
 **Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
 
 ```sh
 bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
+bin/everything change=~/Pictures           # the same, and the browser can change it
 ```
 
-- `page/app` builds the page's program when sharing is turned on, if the sources have changed since; that takes about half a minute. The result is in the cache directory.
+- `page/app` builds the page's program when sharing is turned on, if the sources have changed since; that takes about 40 seconds. The result is in the cache directory.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `page/everything/page_presentation.js` shows the windows.
-- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`. The views themselves are the same.
+- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`, `ui/field`, `window/transfer`. The views themselves are the same.
 - `page/sheets.js` turns looks into style sheets in the page, so `look.json` and the size of things apply there, too.
 
 ### Where the two implementations meet
@@ -120,7 +121,11 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 - **`page/show.js` shows a page in any element.** `prefix` begins the IDs of each window, `page/port.js` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
   Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
-- **Transparency:** what is behind a window shows through it, blurred with `backdrop-filter`. Clicking through the transparent parts of a picture isn't there yet.
+- **Transparency:** what is behind a window shows through it, as opaque as `look.json` says, and as it is. It's only blurred (`backdrop-filter`) if `look.json` has `"blur": true`: without that setting it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
+
+### Appearance settings
+
+The page begins with the computer's `look.json`. What is changed in the page (`page/everything/look_here.js`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
 
 ### HTML
 
@@ -131,6 +136,35 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 - Heading levels follow the nesting. So far everything is an `h1`, one in each `article`.
 - Without CSS, and in reader mode, the page is readable and in a sensible order: the elements of windows are in the order in which they were opened, and stacking is only `z-index`.
 - The browser's find, zoom, selection and printing keep working.
+
+
+### Changing files
+
+`everything/doing.lua` does and undoes things in the page as on the desktop. What differs is behind its interface `Files`: `files_here.lua` works on the disk, `files_there.lua` asks the computer (`everything/remote_files.lua`), so that copying a folder doesn't send its content to the browser and back. `everything/pasting.lua` is shared, too.
+
+- **Saving** fails if the file has changed since it was read. The page then offers to overwrite it or to load it, as the desktop does. A request that is sent again after a broken connection isn't carried out twice.
+- **Unsaved text** is kept in the browser's `localStorage` until it's saved, and is there again when the file is opened. If the browser refuses to keep it, the page says so.
+- **"Show changes"** lists what is different from the saved file beside the text, or below it in a narrow window, also while typing (`page/differences.js`, by lines). A button at each change goes to its place in the text. On the desktop the changes are shown in the text itself, which a `textarea` can't do.
+- **Uploading:** files and folders can be dropped, pasted or chosen with "Upload files…". Above 1 MB they are sent in pieces of 4 MB. Escape stops it. Dropped files never replace the page.
+- **Clipboard:** browsers don't pass on our own type everywhere, so the page also remembers what was copied in it. Files copied in other programs can be pasted if the browser hands them over.
+
+### Syntax highlighting
+
+The computer runs tree-sitter (`everything/coloring_texts.lua`) and answers with ranges and names; the page chooses the colors (`page/colored.js`) and applies them with the CSS Custom Highlight API, so the text stays one plain text without a `span` for each word. That API doesn't reach into a `textarea`. There, a `pre` with the same text lies over the field, hidden from screen readers and find in page, and the field's own text is transparent; the caret, selection and undo remain the browser's.
+
+- After each pause in typing the whole text is sent, so texts longer than 262,144 characters stay plain.
+- Browsers without that API show plain text. With forced colors the text also stays plain.
+- The page knows the languages that come with the program (`writing/languages.lua`). There is no way to add others yet, on the desktop either; once there is, the page needs their names and endings from the computer.
+
+### Errors, suggestions and explanations
+
+For data files (JSON, YAML, TOML and so on), the page shows the same help as a window (`page/helped.js`). The computer finds it (`everything/text_helping.lua`, `everything/helping_texts.lua`) and gets the file name and the whole text with each request, so texts longer than 262,144 characters get no help.
+
+- **Schemas:** the text comes from the device, so it decides neither what is read on the computer nor what is downloaded. Only schemas from the shipped list and schemas that were already downloaded are used, never local files or the user's own choices (`everything/device_helpers.lua`).
+- **Limits:** 1 MB per text, 4 requests at once, 10 s each.
+- **Markdown** in explanations is read on the computer and sent as paragraphs and runs of text. The page only creates elements with text from it. Links have no address and images are their alternative text.
+- **Drawing:** underlines are in a transparent copy of the text over the field, because Firefox can't underline with the Custom Highlight API. Accepting a suggestion uses `execCommand("insertText")`, so the browser can undo it.
+- On touch, tapping an underlined place shows its message and fixes.
 
 ### Input depends on the device, not on the page
 
@@ -143,7 +177,13 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 What is shared is a thing: a file, a folder, or the whole app, which can open any path. The page gets that thing and whatever can be reached from it (`web.reaching`). There's no separate list of allowed folders.
 
-Read-only is chosen each time something is shared. The server then offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons. What a device gets is stored with it (`gives` in `web/devices.lua`, in `devices.json`). So far that's a path, always read-only, because the page can't change anything yet; the choice comes with editing in the page.
+"View" or "View and change" is chosen for each link; "View" is preselected. What a device gets is stored with it (`gives` in `web/devices.lua`, in `devices.json`), and the list of devices shows it. To change it, disconnect the device and make a new link.
+
+- **View:** the server offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons.
+- **View and change:** saving, creating files and folders, renaming, moving, copying and moving to the trash, only within what is shared (`everything/shared_folder.lua`). Not possible: deleting permanently, creating links, making files executable, changing the app's settings. For a single file, only saving.
+- **The trash:** a page doesn't get the trash of the computer, only what was removed from that device (`removed`), so that it can undo that.
+- **Symbolic links** that lead out of the shared folder can't be followed, neither for reading nor for changing.
+- **Whoever can change scripts or settings files can run programs on the computer.** The window says so, and warns more clearly if the home folder is shared.
 
 "Share with a device…" in the menu of a file or folder opens `everything/sharing_window.lua`, with a link, a QR code and the connected devices. A single file is shared as a folder in which only that file can be seen (`folders/single.lua`). A device keeps its access until it's disconnected, also if sharing is turned off and on again.
 
@@ -156,7 +196,9 @@ Off until the user turns it on. `everything/sharing.lua` keeps the configuration
 	"on": true,
 	"listen": ["localhost", "/run/user/1000/everything.sock"],
 	"port": 8427,
-	"addresses": ["https://machine.example.ts.net", "https://example.org/files/"]
+	"addresses": ["https://machine.example.ts.net", "https://example.org/files/"],
+	"changes_without_encryption": false,
+	"keep_previous_versions": true
 }
 ```
 
@@ -164,6 +206,8 @@ Off until the user turns it on. `everything/sharing.lua` keeps the configuration
 - **`listen`:** `localhost`, an address of the computer, `0.0.0.0` (all IPv4 addresses), `::` (all addresses), or the path of a Unix socket. If one of them doesn't work, the others still do, and the window shows the reason. Everyone who can enter the directory of a socket can connect to it, as with localhost; they still need a link. On Windows only `localhost` works so far.
 - While sharing is on, the program keeps running without windows. "Quit" ends it, and at the next start sharing is on again. The window says so.
 - **`addresses`:** how it's reached through a proxy or a name. The first is used for links, and the window lets one choose another. These decide which `Host` and `Origin` are accepted. The proxy in front (tailscale serve, Caddy, nginx, SSH) may remove the path prefix or keep it. If it listens on more than localhost, IP addresses are accepted as well: no other website can have one as its name, so DNS rebinding doesn't work with them.
+- **`changes_without_encryption`:** whether devices can change files over a connection that isn't encrypted. Otherwise they can only view there, because others in the network could take over their access. The window explains this, marks which addresses are encrypted, and can turn it on. Connections from this computer don't need it.
+- **`keep_previous_versions`:** when a device saves over a file, the previous version goes to the trash, once per series of saves. The trash is temporary: these versions belong in the store with its history (store.md), but the app has no history of files there yet and no way to restore from it. `keep` in `everything/shared_folder.lua` is the only place that has to change.
 - **Under a prefix,** the cookie, `/enter` and `/enter.js` are below it, too.
 - **Without HTTPS** browsers disable the clipboard, installing the page and service workers, and others in the network can read along. The window says so.
 
@@ -182,6 +226,7 @@ Nothing can be shown outside the page, and files can't be dragged from it to oth
 1. **Views:** `folder`, `picture` and `text` in the page, without window controls, one filling the page. Input types as above. Done.
 2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done.
 3. **Windows in a page:** `stack.lua`, several windows in `show.js`, and the controls around a window. Done.
-4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes. Done, except for allowing changes.
+4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes. Done.
+5. **Changing:** editing, files, pasting, dragging, uploading, syntax highlighting. Done, except for what is listed at the beginning.
 
 

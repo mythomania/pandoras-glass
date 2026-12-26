@@ -22,12 +22,14 @@ local looks = require("ui.looks")
 local open_text = require("everything.open_text")
 local records = require("data.records")
 local results = require("results")
+local named_schema = require("data.named_schema")
 local schemas = require("data.schemas")
 local selections = require("window.selections")
 local settings = require("data.setting")
 local shown = require("ui.shown")
 local structures = require("data.structure")
 local text_help = require("everything.text_help")
+local text_place = require("everything.text_place")
 local things = require("ui.things")
 local values = require("web.values")
 local way = require("everything.way")
@@ -88,8 +90,6 @@ local function at_level(name, level, color)
 end
 --: is_function(at_level, { String, Number, Optional(looks.Color) }, { looks.Rule })
 
--- So many bytes at the beginning of a file, and so many of the first entries, are looked at for the schema that it names.
-local BEGINS, FIRST = 4096, 100
 
 return function(tools, coloring, view_of, schemas_)
 	--: is(schemas_, Schemas)
@@ -115,7 +115,7 @@ return function(tools, coloring, view_of, schemas_)
 			local chosen = nil --: is(chosen, Optional(String))
 			for _, one in ipairs({ "text", "tree", "table", "graph" }) do if saved.as == one then chosen = one end end
 			local wanted = chosen or view_of(format.id)
-			local is_large = wanted == nil and format.is_large(text.field:text())
+			local is_large = wanted == nil and format.is_large(text.field:version())
 			local is_text = wanted == "text" or is_large
 			if type(saved.scale) == "number" then scale = saved.scale end
 			local opened = nil --: is(opened, Optional(List(String)))
@@ -277,16 +277,10 @@ return function(tools, coloring, view_of, schemas_)
 			-- Which schema it goes by now.
 			function told_schema()
 				if around.applied or around.is_derived then return end
-				local doc, named = is_text and read or not is_text and structure.doc() or nil, nil --: is(named, Optional(String))
+				local doc = is_text and read or not is_text and structure.doc() or nil
 				if not doc then return end
-				local whole = doc.inside(language.WHOLE, "")
-				local top = whole.entry(1)
-				local inside = top and top.kind == "record" and doc.inside(top.value_from, top.key) or whole
-				for i = 1, math.min(FIRST, inside.count) do
-					local one = inside.entry(i)
-					if one and one.name == "$schema" and one.kind == "text" then named = spoken.typed_of(doc, one) end
-				end
-				local before, now = found, schemas_.known.find(format.id, here(), doc.between(0, math.min(BEGINS, doc.content.bytes)), named)
+				local begins, named = named_schema(spoken, doc)
+				local before, now = found, schemas_.known.find(format.id, here(), begins, named)
 				found = now
 				if not is_text and described ~= now.description then
 					described = now.description
@@ -606,9 +600,13 @@ return function(tools, coloring, view_of, schemas_)
 					now.grid:end_cut(nil)
 				end
 				stop_following()
+				structure.close()
 				text.field:help_with(nil)
 				text.close(tell)
-			end, closing = text.closing, unsaved = text.unsaved, text = function()
+			end, closing = text.closing, unsaved = text.unsaved, notes = function()
+				noted:read("page")
+				return is_text and text_place(around, text.field) or nil
+			end, text = function()
 				if not is_text then structure.to_text() end
 				return text.field
 			end, out = function()

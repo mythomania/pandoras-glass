@@ -1,7 +1,8 @@
 -- Shows a text (everything.open_text).
 --
---   text(coloring) -> a Way. coloring: as for open_text.open
+--   text(coloring, help) -> a Way. coloring: as for open_text.open. help(around, field): gives the field of a text that was opened its help; nil: there is none
 local changes = require("things.changes")
+local fields = require("ui.field")
 local open_text = require("everything.open_text")
 local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
@@ -9,14 +10,18 @@ local way = require("everything.way")
 
 -- Logical pixels. LETTERS: the approximate number of letters per line at that width.
 local WIDE, LEAST_HIGH, MOST_HIGH, LETTERS, AROUND = 520, 96, 640, 62, 40
+-- Code: as wide as nearly all of its lines, from LEAST_LETTERS to MOST_LETTERS. LETTER: the width of one in a fixed-width font, in heights of the font. BESIDE: the line numbers and the edges.
+local LEAST_LETTERS, MOST_LETTERS, NEARLY_ALL, LETTER, BESIDE, CODE_HIGH = 60, 110, 0.95, 0.602, 96, 760
 local SMALL_LETTERS = 220
 -- The number of bytes from which its height is estimated.
 local BEGINS = 65536
 -- The additional height while an error message is visible.
 local TROUBLE = 96
 
-return function(coloring)
-	--: is(coloring, open_text.Coloring)
+-- place: everything.text_place, where the program knows the caret.
+return function(coloring, help, place)
+	--: is(coloring, open_text.Coloring); is(help, Optional(Function({ way.Around, fields.Field }, {})))
+	--: is(place, Optional(Function({ way.Around, fields.Field }, { Optional(String) })))
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
@@ -34,19 +39,27 @@ return function(coloring)
 			local scale, noted, field = 1, changes.new(), text.field
 			local kept_scale = text.saved.scale
 			if type(kept_scale) == "number" then scale = kept_scale end
-			local lines = 0
-			for line in (field.on:between(0, BEGINS) .. "\n"):gmatch("(.-)\n") do
-				lines = lines + math.max(1, math.ceil(texts.size(line) / LETTERS))
+			local lines, letters, sizes = 0, LETTERS, {} --: is(sizes, List(Number))
+			local begins = field.on:between(0, BEGINS) .. "\n"
+			if field.code then
+				for line in begins:gmatch("(.-)\n") do sizes[#sizes + 1] = texts.size((line:gsub("\t", "    "))) end
+				table.sort(sizes)
+				letters = math.max(LEAST_LETTERS, math.min(MOST_LETTERS, sizes[math.ceil(#sizes * NEARLY_ALL)] or 0))
+			end
+			for line in begins:gmatch("(.-)\n") do
+				lines = lines + math.max(1, math.ceil(texts.size(line) / letters))
 				if lines > 40 then break end
 			end
+			if help then help(around, field) end
 			field:ask()
 			told({ page = function()
 				noted:read("scale")
 				return text.page(around.seen("text", around.thing).text(scale), {})
 			end, size = function()
-				local high = lines * around.person.style(16).size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
-				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
-			end, close = text.close, closing = text.closing, unsaved = text.unsaved, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
+				local size = around.person.style(16).size
+				local high = lines * size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
+				return field.code and math.ceil(letters * LETTER * size) + BESIDE or WIDE, math.floor(math.max(LEAST_HIGH, math.min(field.code and CODE_HIGH or MOST_HIGH, high)))
+			end, close = text.close, closing = text.closing, unsaved = text.unsaved, notes = place and function() return place(around, field) end or nil, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("scale")
 				around.keep()

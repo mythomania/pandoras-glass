@@ -9,13 +9,21 @@ local own = {
 			{ name = "is_folder", kind = { is = "yes or no" } },
 			{ name = "places", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
 			{ name = "line", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "rank", kind = { is = "number" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["everything.search.Wanted"] = { is = "record",
+		fields = {
+			{ name = "words", kind = { is = "text", holds = "nothing private" } },
+			{ name = "reads", kind = { is = "text", holds = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
 	["everything.search.Search"] = { is = "record",
 		fields = {},
 		functions = {
-			{ name = "find", does = "reads", destroys = false, way = "listed", takes = { is = "text", holds = "nothing private" }, gives = { is = "part", of = { is = "type", name = "everything.search.Match" } }, is_optional = false },
+			{ name = "find", does = "reads", destroys = false, way = "listed", takes = { is = "type", name = "everything.search.Wanted" }, gives = { is = "part", of = { is = "type", name = "everything.search.Match" } }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

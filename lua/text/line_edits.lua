@@ -6,7 +6,8 @@
 --   indent(on, unit): by a tab or by spaces, except for empty lines. outdent(on, width): by a tab or by up to `width` spaces
 --   join(on): with the next line, or all lines of a selection
 --   comment(on, marks): with { line } before each line or { around } before and after its text; takes them away if all lines have them already
---   break_line(on): a new line with the same indentation as the one before
+--   break_line(on, code): a new line with the same indentation as the one before. With code, one level more after a line that opens a block, and a line that only begins with what closes one goes a level back
+--   type_closing(on, code): after a closing bracket was typed: if it's the first in its line, the line goes a level back
 --   insert_tab(on, unit): a tab, or spaces up to the next step
 --   indentation(content) -> what the text is indented with: "\t", or as many spaces. nil if nothing in its beginning is
 -- on: from text.edit. Each returns whether it changed anything.
@@ -25,6 +26,11 @@ local BEGINNING = 65536
 -- Lines from the start of the first to the end of the last, with its break.
 --: Block = { from = Number, to = Number }
 --: Marks = { line = Optional(String), around = Optional(List(String)) }
+-- What a language has for blocks besides brackets. opens: what a line ends with if the next ones are inside. heads: words that open a block in a line that has nothing from `closes` after them. closes: the
+-- words that a line begins with if it's outside again. A word is told from others by its edges, so ":" can also be one
+--: Blocks = { opens = List(String), heads = List(String), closes = List(String) }
+-- unit: one level of indentation. line: the marker for line comments
+--: CodeLines = { unit = String, line = Optional(String), blocks = Optional(Blocks) }
 
 local function start_of(content, at)
 	--: is(content, pieces.Pieces); is(at, Number)
@@ -296,19 +302,108 @@ function M.comment(on, marks)
 end
 --: is_function(M.comment, { edits.Text, Marks }, { Boolean })
 
-function M.break_line(on)
-	--: is(on, edits.Text)
+-- How much of a line decides about the indentation of the next one.
+local LINE = 4096
+
+-- The last place in a line where one of these words is, or nil. at_start, at_end: only there.
+local function word_in(line, words, at_start, at_end)
+	--: is(line, String); is(words, List(String)); is(at_start, Boolean); is(at_end, Boolean)
+	local last = nil --: is(last, Optional(Number))
+	for _, word in ipairs(words) do
+		local at = 1
+		while true do
+			local from, to = line:find(word, at, true)
+			if not from or not to then break end
+			at = from + 1
+			local before, after = line:sub(from - 1, from - 1), line:sub(to + 1, to + 1)
+			if from > 1 and word:find("^[%w_]") and before:find("[%w_.:]") or word:find("[%w_]$") and after:find("[%w_]") then continue end
+			if at_start and from > 1 or at_end and to < #line then continue end
+			last = max(last or 0, from)
+		end
+	end
+	return last
+end
+--: is_function(word_in, { String, List(String), Boolean, Boolean }, { Optional(Number) })
+
+local function opens_block(line, code)
+	--: is(line, String); is(code, CodeLines)
+	local own, blocks, comment = line:match("^%s*(.-)%s*$") or "", code.blocks, code.line
+	if comment and own:sub(1, #comment) == comment then return false end
+	if own:find("[%[%({]$") then return true end
+	if not blocks then return false end
+	if word_in(own, blocks.opens, false, true) then return true end
+	local head = word_in(own, blocks.heads, false, false)
+	return head ~= nil and not word_in(own:sub(head + 1), blocks.closes, false, false)
+end
+--: is_function(opens_block, { String, CodeLines }, { Boolean })
+
+local function indentation_of(line)
+	--: is(line, String)
+	return line:match("^[ \t]*") or ""
+end
+--: is_function(indentation_of, { String }, { String })
+
+-- The indentation of a line that closes a block: a level less than what is inside. nil if it has that already, or if it isn't known what is inside.
+local function closed_at(on, start, line, code)
+	--: is(on, edits.Text); is(start, Number); is(line, String); is(code, CodeLines)
+	local own, at = indentation_of(line), start
+	if own == "" then return nil end
+	-- The one before that isn't empty.
+	for _ = 1, 100 do
+		if at == 0 then return nil end
+		local finish = at
+		at = start_of(on.content, at - 1)
+		local before = on:between(at, min(finish, at + LINE)):gsub("[\r\n]+$", "")
+		if before:find("%S") then
+			local inside = indentation_of(before) .. (opens_block(before, code) and code.unit or "")
+			if own ~= inside or own:sub(-#code.unit) ~= code.unit then return nil end
+			return own:sub(1, -#code.unit - 1)
+		end
+	end
+	return nil
+end
+--: is_function(closed_at, { edits.Text, Number, String, CodeLines }, { Optional(String) })
+
+function M.break_line(on, code)
+	--: is(on, edits.Text); is(code, Optional(CodeLines))
 	if not on.can_change then return false end
-	local put = {} --: is(put, List(String))
-	for i, one in ipairs(on:in_order()) do
+	local put, all = {}, on:in_order() --: is(put, List(String))
+	for i, one in ipairs(all) do
 		local from = min(one.anchor, one.caret)
 		local start = start_of(on.content, from)
-		put[i] = "\n" .. (on:between(start, min(from, start + 1000)):match("^[ \t]*") or "")
+		local line = on:between(max(start, from - LINE), from)
+		local space = indentation_of(on:between(start, min(from, start + 1000)))
+		local blocks = code and code.blocks
+		if code and blocks and #all == 1 and from - start <= LINE and word_in(line:match("^%s*(.*)$") or "", blocks.closes, true, false) then
+			local now = closed_at(on, start, line, code)
+			if now then
+				local to = max(one.anchor, one.caret)
+				local new = now .. line:sub(#space + 1) .. "\n" .. now .. (opens_block(line, code) and code.unit or "")
+				on:change({ { pos = start, removed = on:between(start, to), inserted = new } }, "type", { { anchor = start + #new, caret = start + #new } })
+				return true
+			end
+		end
+		put[i] = "\n" .. space .. (code and opens_block(line, code) and code.unit or "")
 	end
 	on:put(put, "type")
 	return true
 end
---: is_function(M.break_line, { edits.Text }, { Boolean })
+--: is_function(M.break_line, { edits.Text, Optional(CodeLines) }, { Boolean })
+
+function M.type_closing(on, code)
+	--: is(on, edits.Text); is(code, CodeLines)
+	local at, one = on.caret, on.selected[1]
+	if #on.selected > 1 or not one or one.anchor ~= one.caret then return false end
+	local start = start_of(on.content, at)
+	local line = on:between(start, min(at, start + LINE))
+	if not line:find("^[ \t]+[%]%)}]$") then return false end
+	local now = closed_at(on, start, line, code)
+	if not now then return false end
+	local new = now .. line:sub(-1)
+	on:change({ { pos = start, removed = line, inserted = new } }, "type", { { anchor = start + #new, caret = start + #new } })
+	return true
+end
+--: is_function(M.type_closing, { edits.Text, CodeLines }, { Boolean })
 
 function M.insert_tab(on, unit)
 	--: is(on, edits.Text); is(unit, String)

@@ -29,6 +29,7 @@
 --   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
+--   ed.found: between(from, to) gives what a search has found there, to be marked (ui.field_search), or nil. ed.wants_sight: the caret is scrolled into view the next time it is drawn, also without the focus
 --   ed.help: marks(from, to) gives the problems to mark (ui.field_help), or nil. ed:problem_marks(first, last) -> what to mark in these lines: kind, rects. ed:folded_problems(first, last) -> the FoldMarks whose hidden lines have problems, and their kinds
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
 --     where the layout's origin is at device pixel (x, y).
@@ -54,7 +55,8 @@
 --
 --   ed:add_caret(dir): on the line above the topmost (-1) or below the lowest caret (1), at the same x
 --   ed:select_same(): the word at each caret; or if something is selected, also the next text that is the same. -> whether there was more
---   ed:select_all_same(): everything that is the same as the main selection, or as the word at its caret
+--     After it has selected a word itself, only whole words are the same
+--   ed:select_all_same(): everything that is the same as the main selection, or whole words that are the same as the one at its caret
 --
 --   ed:delete(direction, unit): deletes the selections, or if all are empty one "char" or
 --     "word" before (-1) or after (1) each caret.
@@ -68,8 +70,10 @@ local difference = require("text.difference")
 local edits = require("text.edit")
 local foldings = require("text.folding")
 local helped = require("writing.helped")
+local line_edits = require("text.line_edits")
 local layout = require("text.layout")
 local long = require("text.long")
+local pattern = require("text.pattern")
 local pieces = require("text.pieces")
 local segment = require("unicode.segment")
 local utf8 = require("unicode.utf8")
@@ -82,6 +86,7 @@ local one_line = edits.one_line
 -- About how many bytes of text around the caret the input method is given.
 local SURROUNDING = 4000
 
+--: Finding = { between = Function({ Number, Number }, { List(pattern.Match) }) }
 --: Marking = { marks = Method({ Number, Number }, { List(helped.Found) }) }
 
 -- Where the text shows, in positions in the text itself: a layout, or what
@@ -239,7 +244,7 @@ local function lay_out(on, style, revealed, before)
 end
 --: is_function(lay_out, { edits.Text, layout.Wanted, Boolean, Optional(long.Long) }, { Shown, layout.Layout, Optional(long.Long) })
 
--- What a map has for the name of a mark: who has nothing for "function.call" means it as "function".
+-- editor.named(all, name): what a map has for the name of a mark: who has nothing for "function.call" means it as "function".
 local function named(all, name)
 	--: is(name, String)
 	local found = all[name]
@@ -249,6 +254,7 @@ local function named(all, name)
 	end
 	return found
 end
+M.named = named
 
 function M.new(on, style)
 	--: is(on, edits.Text)
@@ -262,10 +268,13 @@ function M.new(on, style)
 	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
 	local base_chosen, folding = nil, nil --: is(base_chosen, Optional(BaseChosen)); is(folding, Optional(foldings.Folding))
 	local help = nil --: is(help, Optional(Marking))
-	local self = setmetatable({ help = help, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local unit_of = nil --: is(unit_of, Optional(pieces.Pieces))
+	local found, words_selected = nil, nil --: is(found, Optional(Finding)); is(words_selected, Optional(List(edits.Selection)))
+	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
+		shares = function(content) if parts then parts.content = content end end,
 	}
 	self:follow_marks()
 	return self
@@ -327,6 +336,7 @@ local function color_lines(lines, first, last, marks, by, colors)
 	return out
 end
 --: is_function(color_lines, { List(layout.Line), Number, Number, List(colorers.Mark), Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
+M.color_lines = color_lines
 
 function Editor:colors(first, last, colors)
 	--: is(first, Number)
@@ -831,6 +841,132 @@ function Editor:visible(top, bottom)
 	return { first = first, last = last, selection = selection, underline = underline, highlight = highlight, pair = self:pair(first, last), changes = self:changes(top, bottom, first, last) }
 end
 
+-- What a search has found in these lines, besides what is selected.
+function Editor:found_boxes(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, found, lines = {}, self.found, self.layout.lines --: is(out, List(layout.Rect))
+	local start, finish = lines[first], lines[last]
+	if not found or not start or not finish or self.preedit then return out end
+	for _, one in ipairs(found.between(start.start, finish.finish)) do
+		if not self.parts or self.parts:is_seen(one.from) then
+			for _, r in ipairs(self.tl:selection_rects(one.from, one.to, first, last)) do out[#out + 1] = r end
+		end
+	end
+	return out
+end
+--: is_function(Editor.found_boxes, { Editor, Number, Number }, { List(layout.Rect) })
+
+-- Text that is selected on one line is marked in other places, too, up to this many bytes. If it's a whole word, only as one.
+local MOST_SAME = 200
+local function is_word_byte(byte) return byte ~= nil and (byte >= 128 or byte == 95 or byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 97 and byte <= 122) end
+--: is_function(is_word_byte, { Optional(Number) }, { Boolean })
+
+function Editor:same_boxes(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, on, lines = {}, self.on, self.layout.lines --: is(out, List(layout.Rect))
+	local start, finish = lines[first], lines[last]
+	local from, to = on:selection()
+	if not start or not finish or self.preedit or #on.selected ~= 1 or to <= from or to - from > MOST_SAME then return out end
+	local wanted = pieces.between(on.content, from, to)
+	if not wanted:find("%S") or wanted:find("[\r\n]") then return out end
+	local begins = max(0, start.start - 1)
+	local text = pieces.between(on.content, begins, min(on.content.bytes, finish.finish + 1))
+	local function is_alone(a, b)
+		--: is(a, Number); is(b, Number)
+		return (not is_word_byte(text:byte(a)) or not is_word_byte(text:byte(a - 1))) and (not is_word_byte(text:byte(b)) or not is_word_byte(text:byte(b + 1)))
+	end
+	--: is_function(is_alone, { Number, Number }, { Boolean })
+	local around = pieces.between(on.content, max(0, from - 1), min(on.content.bytes, to + 1))
+	local shift = from > 0 and 1 or 0
+	local is_whole = not wanted:find("[^%w_\128-\255]") and not is_word_byte(from > 0 and around:byte(1) or nil) and not is_word_byte(around:byte(shift + #wanted + 1))
+	local at = 1
+	while true do
+		local a, b = text:find(wanted, at, true)
+		if not a or not b then return out end
+		local place = begins + a - 1
+		if place ~= from and (not is_whole or is_alone(a, b)) and (not self.parts or self.parts:is_seen(place)) then
+			for _, r in ipairs(self.tl:selection_rects(place, place + #wanted, first, last)) do out[#out + 1] = r end
+		end
+		at = b + 1
+	end
+end
+--: is_function(Editor.same_boxes, { Editor, Number, Number }, { List(layout.Rect) })
+
+-- Longer indentation isn't looked at (bytes).
+local MOST_INDENT = 200
+-- Where the levels of indentation begin, as vertical lines. A line without text goes along with the shallower one of its neighbors.
+function Editor:guides(first, last)
+	--: is(first, Number); is(last, Number)
+	-- What a text is indented with is decided by its beginning, so it's only looked at again after an edit.
+	if self.unit_of ~= self.on.content then self.unit, self.unit_of = line_edits.indentation(self.on.content) or "    ", self.on.content end
+	local unit = self.unit
+	local lines, out, places, is_empty = self.layout.lines, {}, {}, {} --: is(out, List(layout.Rect)); is(places, List(List(Number))); is(is_empty, List(Boolean))
+	local spaces, before, none = unit == "\t" and 0 or #unit, nil, {} --: is(before, Optional(layout.Para)); is(none, List(Number)); is(spaces, Number)
+	for i = first, last do
+		local line, n = lines[i], i - first + 1
+		places[n], is_empty[n] = none, false
+		if not line then continue end
+		if line.par == before or line.rstart > 0 or line.par.is_continued then
+			-- Wrapped: like the line that it belongs to.
+			places[n], is_empty[n] = places[n - 1] or none, is_empty[n - 1] or false
+			before = line.par
+			continue
+		end
+		before = line.par
+		local text = pieces.between(self.on.content, line.start, min(line.content_end, line.start + MOST_INDENT))
+		local indent, all, wide = text:match("^[ \t]*") or "", {}, 0 --: is(all, List(Number)); is(wide, Number)
+		if indent == text then
+			is_empty[n] = true
+			continue
+		end
+		for j = 1, #indent do
+			local is_tab = indent:byte(j) == 9
+			if is_tab or spaces > 0 and wide % spaces == 0 then
+				local x = self.tl:caret_rect(line.start + j - 1, "down")
+				all[#all + 1] = x
+			end
+			wide = is_tab and 0 or wide + 1
+		end
+		places[n] = all
+	end
+	local count = last - first + 1
+	for n = 1, count do
+		if not is_empty[n] then continue end
+		local a, b = n - 1, n + 1
+		while b <= count and is_empty[b] do b = b + 1 end
+		local above, below = places[a] or none, places[b] or none
+		places[n], is_empty[n] = #above < #below and above or below, false
+	end
+	for n = 1, count do
+		local line = lines[first + n - 1]
+		if line then for _, x in ipairs(places[n] or none) do out[#out + 1] = { x = x, y = line.top, w = 1, h = line.height, line = first + n - 1 } end end
+	end
+	return out
+end
+--: is_function(Editor.guides, { Editor, Number, Number }, { List(layout.Rect) })
+
+-- Spaces and tabs in these lines. is_tab: whether it's a tab
+--: Blank = { x = Number, y = Number, w = Number, h = Number, is_tab = Boolean }
+function Editor:blanks(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, lines = {}, self.layout.lines --: is(out, List(Blank))
+	if self.preedit then return out end
+	for i = first, last do
+		local line = lines[i]
+		if not line then continue end
+		local text = pieces.between(self.on.content, line.start, line.finish)
+		local at = 1
+		while true do
+			local a = text:find("[ \t]", at)
+			if not a then break end
+			for _, r in ipairs(self.tl:selection_rects(line.start + a - 1, line.start + a, i, i)) do out[#out + 1] = { x = r.x, y = r.y, w = r.w, h = r.h, is_tab = text:byte(a) == 9 } end
+			at = a + 1
+		end
+	end
+	return out
+end
+--: is_function(Editor.blanks, { Editor, Number, Number }, { List(Blank) })
+
 --: MarkBox = { x = Number, y = Number, w = Number, h = Number }
 --: Marked = { kind = String, rects = List(MarkBox) }
 function Editor:problem_marks(first, last)
@@ -1169,6 +1305,17 @@ function Editor:add_caret(dir)
 	self.on:select_several(with)
 end
 
+-- The first place at or after `from` where this text is; is_word: not within a longer word.
+local function next_same(content, text, from, is_word)
+	--: is(content, pieces.Pieces); is(text, String); is(from, Number); is(is_word, Boolean)
+	local at = pieces.search(content, text, from)
+	while at and is_word and (pieces.between(content, at - 1, at) .. " " .. pieces.between(content, at + #text, at + #text + 1)):find("[%w_\128-\255]") do
+		at = pieces.search(content, text, at + #text)
+	end
+	return at
+end
+--: is_function(next_same, { pieces.Pieces, String, Number, Boolean }, { Optional(Number) })
+
 function Editor:select_same()
 	self:drop_preedit()
 	local on = self.on
@@ -1184,8 +1331,10 @@ function Editor:select_same()
 	end
 	if is_new then
 		on:select_several(all)
+		self.words_selected = on.selected
 		return true
 	end
+	local is_word = self.words_selected == on.selected
 	local main = on.selected[#on.selected]
 	if not main or main.anchor == main.caret then return false end
 	local text, from = on:between(min(main.anchor, main.caret), max(main.anchor, main.caret)), max(main.anchor, main.caret)
@@ -1193,15 +1342,16 @@ function Editor:select_same()
 	--: is(taken, Set(Number))
 	for _, one in ipairs(on.selected) do taken[min(one.anchor, one.caret)] = true end
 	-- From the main one on, and from the start again.
-	local at = pieces.search(on.content, text, from)
-	while at and taken[at] do at = pieces.search(on.content, text, at + #text) end
+	local at = next_same(on.content, text, from, is_word)
+	while at and taken[at] do at = next_same(on.content, text, at + #text, is_word) end
 	if not at then
-		at = pieces.search(on.content, text, 0)
-		while at and taken[at] do at = pieces.search(on.content, text, at + #text) end
+		at = next_same(on.content, text, 0, is_word)
+		while at and taken[at] do at = next_same(on.content, text, at + #text, is_word) end
 	end
 	if not at then return false end
 	all[#all + 1] = { anchor = at, caret = at + #text }
 	on:select_several(all)
+	if is_word then self.words_selected = on.selected end
 	return true
 end
 
@@ -1210,14 +1360,15 @@ function Editor:select_all_same()
 	local on = self.on
 	local from, to = on:selection()
 	if on.password then return end
+	local is_word = from == to or self.words_selected == on.selected
 	if from == to then from, to = self.tl:word_at(on.caret) end
 	if from == to then return end
 	local text, all = on:between(from, to), {}
 	--: is(all, List(edits.Selection))
-	local at = pieces.search(on.content, text, 0)
+	local at = next_same(on.content, text, 0, is_word)
 	while at do
 		if at ~= from then all[#all + 1] = { anchor = at, caret = at + #text } end
-		at = pieces.search(on.content, text, at + #text)
+		at = next_same(on.content, text, at + #text, is_word)
 	end
 	all[#all + 1] = { anchor = from, caret = to }
 	on:select_several(all)

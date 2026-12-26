@@ -44,6 +44,8 @@ local SETTLED, HIDDEN = 150, 1000
 local LOUDER, HELD = 0.05, 250
 -- The position is saved this often while the film plays (ms).
 local KEEP = 30000
+-- The pixels of so many drawn pictures, and the last one, stay as they are.
+local DRAWN = 3
 -- The picture at the pointer on the timeline: its largest sides (logical pixels), and how long its process stays when the pointer has left (ms).
 local TIP_W, TIP_H, TIP_STAYS = 176, 132, 3000
 -- Seconds.
@@ -139,6 +141,8 @@ return function(o)
 			-- image: what is drawn of `picture`, or the cover. lines: the subtitles. waits_since: when something new was there that isn't drawn yet
 			local picture, image, lines, waits_since = nil, nil, {}, nil
 			--: is(picture, Optional(films.Picture)); is(image, Optional(raster.Image)); is(lines, List(films.Line)); is(waits_since, Optional(Number))
+			-- The pixels of the last pictures that were drawn. A window can draw its last list again while it makes the next one, and so can a magnifier that shows it.
+			local drawn = {} --: is(drawn, List(memories.UInt32s))
 			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
 			-- As it's seen: the film's own size, turned.
 			local wide, high = 1, 1
@@ -161,13 +165,14 @@ return function(o)
 					if new and new ~= picture then
 						picture, image = new, new
 						local degrees = own.pictures and own.pictures.turned or 0
-						if degrees ~= 0 then image = turned(o.memory, new, degrees) end
+						if degrees ~= 0 then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.px) end
 					end
 					lines = new_lines
 					seen_changes:wrote("")
 					waits_since = waits_since or time
 				end
 				if waits_since and time - waits_since > HIDDEN then now:see(false) end
+				if not now.is_playing then drawn = { drawn[#drawn] } end
 				local text = ("%s %s %d %s"):format(tostring(now.is_playing), tostring(now.is_over), floor(at * 4), now.problem or "")
 				if text ~= state_text then
 					state_text = text
@@ -252,9 +257,12 @@ return function(o)
 				if player then player:see(true) end
 				local one = image
 				if one then
-					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h)
+					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
 					else list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
 				end
+				if one and one.px ~= drawn[#drawn] then drawn[#drawn + 1] = one.px end
+				local oldest = #drawn > DRAWN and table.remove(drawn, 1)
+				if oldest and film then film:give(oldest) end
 				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.w), h = min(h, seen.h), style = function(letters) return around.person.style(letters) end }) end
 			end
 			--: is(paint, Paint)
@@ -371,7 +379,7 @@ return function(o)
 				local by = min(most_w / w, most_h / h) * scale_now
 				own:key_picture(at, function(new)
 					tip_asked = nil
-					if new then tip_image = about.turned ~= 0 and turned(o.memory, new, about.turned) or new end
+					if new then tip_image = about.turned ~= 0 and turned(o.memory.UInt32s, new, about.turned) or new end
 					noted:wrote("tip")
 					if tip_at and tip_at ~= at then ask_tip() end
 				end, { width = max(1, floor(w * by + 0.5)), height = max(1, floor(h * by + 0.5)) })

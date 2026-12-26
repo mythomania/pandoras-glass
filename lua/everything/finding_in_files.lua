@@ -340,8 +340,8 @@ return function(o)
 				below[#below + 1] = { kind = "button", key = key, look = sheet.choice, text = text, off = off, press = press }
 			end
 			if deletes then
-				-- First, so that a second click on "Delete matches…" deletes nothing.
-				button("keep", "Cancel", is_applying, function() set_deletes(false) end)
+				-- First, so that a second click on "Delete matches…" deletes nothing. It has the same key, so that it gets the keyboard focus from there.
+				button("delete", "Cancel", is_applying, function() set_deletes(false) end)
 				button("apply", "Delete matches", not can_apply(), apply)
 			else
 				if replaces() then button("apply", "Replace", not can_apply(), apply) else button("delete", around.label("delete_matches"), not is_ready(), function() set_deletes(true) end) end
@@ -372,7 +372,13 @@ return function(o)
 			first:ask()
 		end
 		if typed_in("find") ~= "" then search() end
-		return { page = page, out = function()
+		return { set_text = function(text)
+			local field = typed.find
+			if not field then return end
+			field.on:set_text(text)
+			field.on:select_all()
+			field:touched()
+		end, page = page, out = function()
 			local out = {} --: is(out, Map(String, Json))
 			for _, id in ipairs(TYPED) do out[id] = typed_in(id) end
 			for _, id in ipairs(CHECKS) do out[id] = checks[id] == true end

@@ -6,6 +6,9 @@
 --   pieces.of(text) -> Pieces. pieces.length(all); pieces.whole(all) -> string, without a copy if it is one piece
 --   pieces.between(all, from, to) -> string: the bytes from `from` to before `to`, clamped to the text
 --   pieces.replaced(all, from, to, text) -> Pieces. O(log n) for a small edit
+--   pieces.joined(before, after) -> both. O(log n)
+--   pieces.changed(all, other) -> from, to, other_to: `other` is the same as `all` but for the bytes from `from` to before `to`, which are those to before
+--     `other_to` there. Between characters
 --   pieces.search(all, text, from) -> the first byte at or after `from` where this text is, or nil
 --   pieces.is_equal(all, other): compares only what they don't share
 --   pieces.sharing(all, other) -> `all`, but it shares with `other` what is the same in both up to the first difference, and from the last one on
@@ -238,6 +241,21 @@ function M.replaced(all, from, to, text)
 end
 --: is_function(M.replaced, { Pieces, Number, Number, String }, { Pieces })
 
+function M.joined(before, after)
+	--: is(before, Pieces); is(after, Pieces)
+	if before.bytes == 0 then return after end
+	if after.bytes == 0 then return before end
+	-- No range may begin within a code point or CR LF, so what is cut there goes to the one before.
+	local begins = M.between(after, 0, 3)
+	local cut = begins:match("^[\128-\191]+") or begins:sub(1, 1) == "\n" and M.between(before, before.bytes - 1, before.bytes) == "\r" and "\n"
+	if cut then
+		before, after = M.replaced(before, before.bytes, before.bytes, cut), M.replaced(after, 0, #cut, "")
+		if after.bytes == 0 then return before end
+	end
+	return joined(before, after)
+end
+--: is_function(M.joined, { Pieces, Pieces }, { Pieces })
+
 -- How much is joined or compared at once. LuaJIT gives the memory of strings of more than 128 KB back to the system; many smaller ones leave holes.
 local WINDOW = 262144
 
@@ -335,23 +353,50 @@ end
 
 -- Measures --------------------------------------------------------------------
 
--- Until where `all` and `other` are the same, in windows.
-local function same_until(all, other)
-	--: is(all, Pieces); is(other, Pieces)
-	local at, most = 0, min(all.bytes, other.bytes)
-	while at < most and M.between(all, at, at + WINDOW) == M.between(other, at, at + WINDOW) do at = at + WINDOW end
-	return min(at, most)
+local function is_middle(all, at)
+	--: is(all, Pieces); is(at, Number)
+	return at < all.bytes and M.between(all, at, at + 1):find("^[\128-\191]") ~= nil
 end
---: is_function(same_until, { Pieces, Pieces }, { Number })
+--: is_function(is_middle, { Pieces, Number }, { Boolean })
+
+function M.changed(all, other)
+	--: is(all, Pieces); is(other, Pieces)
+	if all == other then return all.bytes, all.bytes, all.bytes end
+	local from, most = 0, min(all.bytes, other.bytes)
+	while from < most do
+		local a, b = M.between(all, from, min(most, from + WINDOW)), M.between(other, from, min(most, from + WINDOW))
+		if a ~= b then
+			local i = 1
+			while byte(a, i) == byte(b, i) do i = i + 1 end
+			from = from + i - 1
+			break
+		end
+		from = from + #a
+	end
+	while from > 0 and (is_middle(all, from) or is_middle(other, from)) do from = from - 1 end
+	local after, rest = 0, most - from
+	while after < rest do
+		local count = min(WINDOW, rest - after)
+		local a, b = M.between(all, all.bytes - after - count, all.bytes - after), M.between(other, other.bytes - after - count, other.bytes - after)
+		if a ~= b then
+			local i = 0
+			while byte(a, count - i) == byte(b, count - i) do i = i + 1 end
+			after = after + i
+			break
+		end
+		after = after + count
+	end
+	while after > 0 and (is_middle(all, all.bytes - after) or is_middle(other, other.bytes - after)) do after = after - 1 end
+	return from, all.bytes - after, other.bytes - after
+end
+--: is_function(M.changed, { Pieces, Pieces }, { Number, Number, Number })
 
 function M.sharing(all, other)
 	--: is(all, Pieces); is(other, Pieces)
-	local from, after = same_until(all, other), 0
-	local most = min(all.bytes, other.bytes) - from
-	while after + WINDOW <= most and M.between(all, all.bytes - after - WINDOW, all.bytes - after) == M.between(other, other.bytes - after - WINDOW, other.bytes - after) do after = after + WINDOW end
-	if from == 0 and after == 0 then return all end
-	if from == all.bytes and from == other.bytes then return other end
-	return M.replaced(other, from, other.bytes - after, M.between(all, from, all.bytes - after))
+	local from, to, other_to = M.changed(all, other)
+	if from == 0 and to == all.bytes then return all end
+	if from == to and from == other_to then return other end
+	return M.replaced(other, from, other_to, M.between(all, from, to))
 end
 --: is_function(M.sharing, { Pieces, Pieces }, { Pieces })
 

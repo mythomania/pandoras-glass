@@ -40,7 +40,7 @@ function M.wear(one, style)
 		ed:compare(one.comparison)
 		ed:fold_with(one.folding)
 		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
-		one.worn = { style = style, editor = ed }
+		one.worn, ed.wants_sight, one.sought = { style = style, editor = ed }, one.sought, false
 		return ed
 	elseif known.style ~= style then
 		known.style = style
@@ -168,8 +168,9 @@ function M.edit(o)
 			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
 			elseif done and e.key == "escape" then finish("escape")
 			elseif not type_key(on, e) then return false end
-			of:touched()
 			local typed = e.text
+			if typed then text_commands.typed(ed, of, typed) end
+			of:touched()
 			if help and typed then help:typed(typed) end
 			return true
 		end,

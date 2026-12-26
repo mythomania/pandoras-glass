@@ -22,6 +22,7 @@
 --     only_reads(device): whether the functions that change something are missing for it; nil: none are
 --     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
+--   server.is_here(link) -> whether it leads every device to itself, so that only what is on this computer gets here by it, or through a tunnel such as that of SSH
 --   server.address(text) -> { origin, prefix }, or nil: the same, which may have a path; prefix: "" or as "/files"
 --   handing:invite(gives, at) -> a link that lets one device in, once and for five minutes. gives: as for web.devices. at: the address that it begins with; nil: the first of origins
 --   handing.troubles: why it doesn't listen at some of the places
@@ -115,9 +116,9 @@ try { kept = localStorage.getItem(name); } catch {}
 const keep = (path) => { try { if (path) localStorage.setItem(name, path); else localStorage.removeItem(name); } catch {} };
 const enter = async () => {
 	says.textContent = "Connecting…";
-	// One that is connected already isn't connected a second time.
-	if (kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
 	const answer = await fetch(`${base}enter`, { method: "POST", body: word });
+	// The same link again, such as from the history.
+	if (!answer.ok && kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
 	if (!answer.ok) return says.textContent = "This link has expired or was already used. Create a new one on the computer.";
 	const path = await answer.text();
 	keep(path);
@@ -129,6 +130,13 @@ else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
 --: Coming = { request = http.Request, parts = List(String), missing = Number }
+
+local function is_here(link)
+	--: is(link, String)
+	local host = link:match("^%l+://(%[[^%]]*%])") or link:match("^%l+://([^:/]+)") or ""
+	return host == "localhost" or host:sub(-10) == ".localhost" or host == "[::1]" or host:find("^127%.%d+%.%d+%.%d+$") ~= nil
+end
+M.is_here = is_here
 
 local Handing = {}
 Handing.__index = Handing
@@ -494,9 +502,10 @@ local function respond(self, request)
 	if whole == "/enter" then
 		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
 		if request.method ~= "POST" then return plain(self, 405, "Only POST is allowed.") end
-		local way, key = handing.devices:enter(request.body, headers["user-agent"] or "")
-		if not way or not key then return plain(self, 403, "This link has expired or was already used.") end
 		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
+		-- The cookie stays with this address, and a browser sends one that is Secure only over HTTPS. So whoever got it like that never sends it where others can read it.
+		local way, key = handing.devices:enter(request.body, headers["user-agent"] or "", is_secure or is_here(headers.origin or ""))
+		if not way or not key then return plain(self, 403, "This link has expired or was already used.") end
 		way = address.prefix .. "/" .. way .. "/"
 		local more = { { "Content-Type", "text/plain; charset=utf-8" },
 			{ "Set-Cookie", handing.cookie .. "=" .. key .. ("; Max-Age=%d; Path=%s; HttpOnly; SameSite=Lax"):format(COOKIE_AGE, way) .. (is_secure and "; Secure" or "") } }

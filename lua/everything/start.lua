@@ -4,6 +4,7 @@
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
+--   bin/everything change=PATH  the same, and it can be changed there
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -16,16 +17,17 @@ local function log(message)
 end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
 local home = sys.home
-local state, on_web
+local state, on_web, on_web_changes
 local named, is_path = {}, false
 for _, one in ipairs(arg) do
 	local where = not is_path and one:match("^state=(.+)$")
 	local shares = not is_path and one:match("^web=(.+)$")
+	local changes = not is_path and one:match("^change=(.+)$")
 	if where then state = where
-	elseif shares then on_web = shares
+	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [state=DIR] [web=PATH] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
@@ -46,7 +48,7 @@ if #wanted > 0 or token then
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
-local program, sharing, indexes
+local program, sharing, indexes, windows
 local function hear_asked(is_start)
 	local paths, by = {}, nil
 	for _, one in ipairs(asked.take()) do
@@ -84,6 +86,14 @@ local journal = require("everything.journal").new({
 		end, close = function() file:close() end }
 	end,
 	remove = function(name) sys.files.remove(state .. "/" .. name) end,
+	part = function(name, from, count)
+		local file = sys.files.open(state .. "/" .. name)
+		if not file then return nil end
+		local bytes = file:bytes(from, count)
+		file:close()
+		return bytes and bytes:text(0, bytes:size())
+	end,
+	freed = function() if windows then windows:freed() end end,
 	list = function()
 		local names = {}
 		for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
@@ -95,6 +105,7 @@ local journal = require("everything.journal").new({
 --
 -- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
 local disk = sys.disk_folders()
+local trash = sys.trash(disk.at)
 local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake } })
 local copying = require("everything.copies")
 local stores_at = state .. "/stores"
@@ -175,7 +186,7 @@ local person = require("ui.person").new(fonts, 1, false, nil, function(letters)
 end)
 local bus = sys.accessibility_bus()
 local copies
-local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
+windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
 local pixels = sys.memory.UInt32s(1)
 pixels:set(0, 0)
 local blank = { px = pixels, w = 1, h = 1 }
@@ -347,13 +358,15 @@ local function read_local_schema(path)
 end
 local fetch_schema = sys.network and require("data.schema_fetching")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = schema_files.MOST_BYTES })
 	or function(_, _, _, told) told(nil, "downloading isn't supported on this system") end
-local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = function()
+local function listed_schemas()
 	if not schema_list then
 		local packed = sys.files.read_file(root .. "/data/schemas/schemastore.txt.gz")
 		schema_list = packed and require("inflate")(sys.memory).decompress(packed)
 	end
 	return schema_list
-end, kept = function(address) return (sys.files.read_file(kept_schema(address))) end, keep = function(address, text)
+end
+local function read_kept_schema(address) return (sys.files.read_file(kept_schema(address))) end
+local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
 	local ok, why = sys.files.make_private(schemas_kept)
 	if ok then ok, why = sys.replace_file(kept_schema(address), text) end
 	return not ok and "Can't keep the schema: " .. tostring(why) or nil
@@ -390,7 +403,7 @@ local ways = {
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
-	require("everything.ways.text")(coloring),
+	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
 	require("everything.ways.unknown")(),
 }
 
@@ -398,13 +411,30 @@ local ways = {
 --
 -- Off until the person turns it on.
 local tiles
-local function begin_shared(gives)
+-- What each device has done, for as long as the program runs.
+local histories = {}
+local function begin_shared(now, gives, device, is_private)
+	local shared_folder = require("everything.shared_folder")
+	histories[device] = histories[device] or shared_folder.history()
+	local change = nil
+	if sharings.may_change(now, gives, is_private) then
+		change = { only_saves = false, trash = trash, at = disk.at, copy = disk.copy, keep = now.keeps_versions and trash.add or nil }
+	end
+	local function limited(folder, path, only_saves)
+		if change then change.only_saves = only_saves end
+		return shared_folder.new({ folder = folder, path = path, history = histories[device], tools = { now_ms = sys.now_ms, wake = sys.wake }, change = change })
+	end
 	local path = sharings.path_of(gives)
 	local kind = path and sys.files.kind(path)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
-	if kind == "dir" then return { folder = disk.at(path), name = name or "/" } end
+	if kind == "dir" then
+		local own = limited(disk.at(path), path, false)
+		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed }
+	end
 	if kind == "file" and name then
-		return { folder = require("folders.single")(disk.at(place == "" and "/" or place), name), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
+		place = place == "" and "/" or place
+		local own = limited(require("folders.single")(disk.at(place), name), place, true)
+		return { folder = own.folder, can_change = change ~= nil, name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
@@ -428,7 +458,8 @@ local function serve(now, bases, devices, keep)
 	if not script then return nil, "The web page couldn't be built." end
 	local tools = { now_ms = sys.now_ms, wake = sys.wake }
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
-	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = begin_shared, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, script = script,
+	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, tools),
+		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return (sys.files.read_file(look_path)) end })
 end
 local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
@@ -538,14 +569,14 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
 	end },
 	share = function(path, bound)
-		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, open_settings = function()
+		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = function()
 			local ok, why = keep_sharing()
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
-	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 
 local page
@@ -553,9 +584,9 @@ if on_web then
 	local path = assert(sys.files.written(on_web), "no folder can be called that")
 	assert(sys.files.kind(path), path .. " doesn't exist")
 	prepare(function(why)
-		if not why then page, why = serve({ is_on = true, listen = { sharings.HERE }, port = 0, addresses = {} }, {}, {}, function() end) end
+		if not why then page, why = serve({ is_on = true, listen = { sharings.HERE }, port = 0, addresses = {}, changes_without_encryption = false, keeps_versions = true }, {}, {}, function() end) end
 		if not page then return log(tostring(why)) end
-		io.stdout:write(page:invite(sharings.gives(path)), "\n")
+		io.stdout:write(page:invite(sharings.gives(path, on_web_changes == true)), "\n")
 		io.stdout:flush()
 	end)
 end

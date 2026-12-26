@@ -1,6 +1,8 @@
 -- Texts in other encodings than UTF-8 (lua/unicode/encodings.lua).
 local encodings = require("unicode.encodings")
 local json = require("web.json")
+local pieces = require("text.pieces")
+local text_files = require("everything.text_files")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -64,6 +66,34 @@ function T.what_cannot_be_written()
 	-- NEC's own code for a character goes on being used in a text that has it.
 	local text, nec = encodings.decoded("\237\64", "shift_jis")
 	eq(text, "纊") eq((encodings.encoded(text .. text, nec)), "\237\64\237\64") eq((encodings.encoded(text, encodings.new("shift_jis"))), "\250\92")
+end
+
+-- However the bytes of a file are cut, it's the same text, and the same bytes again.
+function T.a_file_in_parts()
+	local function read(bytes, size, id)
+		local reader = text_files.reader({ id = id, is_guess = false })
+		for at = 1, #bytes, size do
+			local state = reader.add(bytes:sub(at, at + size - 1), at + size > #bytes)
+			if state == "again" then return read(bytes, size, reader.next_id()) end
+			if state == "none" then return nil end
+		end
+		return reader.finish()
+	end
+	local LINES = { "\239\187\191one é 👩\r\ntwo\r\n", "one\r\ntwo\nthree\r\n", "a\r\r\nb\r", "a\195\r\nb", "\n" }
+	for _, one in ipairs(SAMPLES) do LINES[#LINES + 1] = encodings.encoded(one[2] .. "\r\n" .. one[2] .. "\r\n", encodings.new(one[1])) end
+	for i, bytes in ipairs(LINES) do
+		local id = SAMPLES[i - 5] and SAMPLES[i - 5][1] or i == 4 and "utf-8" or nil
+		local text, form = text_files.read((text_files.decoded(bytes, id or "utf-8")))
+		for size = 1, 7 do
+			local found = read(bytes, size, id)
+			eq(pieces.whole(found.content), text)
+			eq(found.form.ends, form.ends)
+			eq(found.form.mark, form.mark)
+			eq((text_files.writer(found.content, found.form, found.written)()), bytes)
+		end
+	end
+	eq(read("plain, then f\252r", 6, nil).id, "windows-1252")
+	eq(read("a\1b", 2, nil), nil)
 end
 
 return T

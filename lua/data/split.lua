@@ -27,7 +27,8 @@ local M = {}
 -- A list or record that is cut, or the file. frame: itself, as an entry.
 -- where: the parts of names that somebody has seen.
 --: Whole = { where = Map(String, Part), key = String, kind = String, parts = List(Part), is_counted = Boolean, frame = Optional(Entry), inside = Optional(Inside), over = Optional(Whole), over_part = Optional(Part) }
---: Made = { text = String, top = Whole, part_at = Function({ Number }, { Part, Whole }), alone = Function({ Entry }, { Optional(Part), Optional(Whole) }), inner_doc = Function({ Part }, { Doc }), to_part = Function({ Part, Whole, Entry }, { Entry }) }
+-- cores: its parts by their texts, which are used again when it's read as a whole after a change.
+--: Made = { cores = Map(String, Core), text = String, top = Whole, part_at = Function({ Number }, { Part, Whole }), alone = Function({ Entry }, { Optional(Part), Optional(Whole) }), inner_doc = Function({ Part }, { Doc }), to_part = Function({ Part, Whole, Entry }, { Entry }) }
 
 local WHOLE = language.WHOLE
 -- Why a part can't do something that the whole may.
@@ -60,8 +61,19 @@ local function entry_in(doc, key)
 end
 --: is_function(entry_in, { Doc, String }, { Optional(Entry) })
 
--- What was made of each document of any such language, for what is asked with it.
-local made_of = weak_map() --: is(made_of, Map(Doc, Made))
+-- What was made of a document of any such language, for what is asked with it. The document has it, and tells it here when it's asked: in a weak table by document it would never be
+-- freed, as its functions lead back to the document.
+local answer = nil --: is(answer, Optional(Made))
+local function made_of(doc)
+	--: is(doc, Doc)
+	local tell = doc.tell_parts
+	if not tell then return nil end
+	tell()
+	local made = answer
+	answer = nil
+	return made
+end
+--: is_function(made_of, { Doc }, { Optional(Made) })
 -- By the function that reads, which others that take more pasted languages have, too.
 local asked = weak_map() --: is(asked, Map(Function({ pieces.Pieces, Optional(language.Before), language.Pause }, { Doc }), Options))
 
@@ -98,8 +110,8 @@ function M.language(whole, o)
 	end
 	--: is_function(part_of, { Number, Number, String, Core, Optional(Number) }, { Part })
 
-	local function document(content, text, top)
-		--: is(content, pieces.Pieces); is(text, String); is(top, Whole)
+	local function document(content, text, top, cores)
+		--: is(content, pieces.Pieces); is(text, String); is(top, Whole); is(cores, Map(String, Core))
 		-- What the part has of the list or record that it's a part of.
 		local function own_inside(part)
 			--: is(part, Part)
@@ -736,13 +748,12 @@ function M.language(whole, o)
 			--: is(at, Number); is(key, String); is(after, Number); is(new, List(language.New))
 			return add_all({ { at = at, key = key, after = after, new = new } })
 		end } --: is(doc, Doc)
-		made_of[doc] = { text = text, top = top, part_at = part_at, alone = alone, inner_doc = function(part) return doc_of(part.core) end, to_part = to_part }
+		local made = { cores = cores, text = text, top = top, part_at = part_at, alone = alone, inner_doc = function(part) return doc_of(part.core) end, to_part = to_part } --: is(made, Made)
+		doc.tell_parts = function() answer = made end
 		return doc
 	end
-	--: is_function(document, { pieces.Pieces, String, Whole }, { Doc })
+	--: is_function(document, { pieces.Pieces, String, Whole, Map(String, Core) }, { Doc })
 
-	-- The texts of the last one, whose parts are used again.
-	local last = {} --: is(last, Map(String, Core))
 	local function built(text, held, key, known, new)
 		--: is(text, String); is(held, cuts.Held); is(key, String); is(known, Map(String, Core)); is(new, Map(String, Core))
 		local out = { where = {}, key = key, kind = held.kind, parts = {}, is_counted = false, frame = nil, inside = nil, over = nil, over_part = nil } --: is(out, Whole)
@@ -809,25 +820,26 @@ function M.language(whole, o)
 		--: is(content, pieces.Pieces); is(before, Optional(language.Before)); is(pause, language.Pause)
 		if pieces.length(content) < LEAST then return whole.read(content, before, pause) end
 		local text = pieces.whole(content)
-		local was = before and made_of[before.doc]
+		local was = before and made_of(before.doc)
 		local top = was and before and changed(was, text, before, false) or nil
+		local cores = was and was.cores or {} --: is(cores, Map(String, Core))
 		if not top then
 			local held = o.cut(text, pause)
 			if held then
 				local new = {} --: is(new, Map(String, Core))
-				top = built(text, held, held.kind == "file" and "" or "/0", last, new)
-				last = new
+				top = built(text, held, held.kind == "file" and "" or "/0", cores, new)
+				cores = new
 			elseif was and before then top = changed(was, text, before, true) end
 			if not top then return whole.read(content, before, pause) end
 		end
-		return document(content, text, top)
+		return document(content, text, top, cores)
 	end
 	--: is_function(read, { pieces.Pieces, Optional(language.Before), language.Pause }, { Doc })
 
 	-- What is asked of the whole with an entry, of the part that has it.
 	local function near(doc, entry)
 		--: is(doc, Doc); is(entry, Entry)
-		local made = made_of[doc]
+		local made = made_of(doc)
 		if not made then return doc, entry end
 		local part, all = made.alone(entry)
 		if part and all then return made.inner_doc(part), made.to_part(part, all, entry) end
