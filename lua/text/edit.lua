@@ -54,7 +54,7 @@ local HELD = 262144
 -- parts: at least one, in the order of the text. before, after: the selections, the main one last. at: when, in now_ms'.
 -- affinity: "down" if nothing is said. goal: the x that the caret keeps while it is moved up and down.
 --: Selection = { anchor = Number, caret = Number, affinity = Optional(String), goal = Optional(Number) }
---: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
+--: Saved = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
 --: State = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
 --: Edit = { kind = String, parts = List(Part), before = List(Selection), after = List(Selection), at = Number }
 --: Hearing = Function({ Number, Number, String }, {})
@@ -115,8 +115,9 @@ function M.new(opts)
 	--: Options = { text = Optional(String), content = Optional(pieces.Pieces), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
 	--: is(opts, Options)
 	local saved = opts.saved
-	local text, multiline, password = saved and saved.text or opts.text or "", opts.multiline or false, opts.password or false
-	if not multiline then text = one_line(text) end
+	local multiline, password = opts.multiline or false, opts.password or false
+	local content = saved and saved.content or opts.content or pieces.of(opts.text or "")
+	if not multiline then content = pieces.of(one_line(pieces.whole(content))) end
 	local shown = nil
 	--: is(shown, Optional(Showing))
 	local heard = nil
@@ -126,11 +127,10 @@ function M.new(opts)
 	--: is(following, List(Hearing))
 	-- Closed, as the times of saved edits are of another clock.
 	local joined = nil --: is(joined, Optional(Joined))
-	local finish = not saved and opts.content and opts.content.bytes or #text
+	local finish = content.bytes
 	local anchor, caret, affinity = saved and saved.anchor or finish, saved and saved.caret or finish, saved and saved.affinity or "down"
 	local selected = { { anchor = anchor, caret = caret, affinity = affinity } }
 	--: is(selected, List(Selection))
-	local content = not saved and opts.content or pieces.of(text)
 	return setmetatable({ content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
 		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, stuck = stuck, following = following }, Text)
 end
@@ -170,7 +170,7 @@ end
 
 function Text:out()
 	if self.password then return nil end
-	local saved = { text = self:text(), anchor = self.anchor, caret = self.caret, affinity = self.affinity,
+	local saved = { content = self.content, anchor = self.anchor, caret = self.caret, affinity = self.affinity,
 		done = copied(self.done), undone = copied(self.undone) }
 	--: is(saved, Saved)
 	return saved

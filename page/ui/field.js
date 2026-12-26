@@ -20,7 +20,7 @@ export const sharing = (one, _other) => one;
 /**
  * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
  * @typedef {object} Saved
- * @property {string} text
+ * @property {string} content a Version
  * @property {number} anchor
  * @property {number} caret
  * @property {string} affinity
@@ -70,7 +70,7 @@ export class Field {
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
-			text: saved?.text ?? options.content ?? options.text ?? "",
+			text: saved?.content ?? options.content ?? options.text ?? "",
 			/** All of it is to be selected when it gets the focus. */
 			is_selected: false,
 			select_all() {
@@ -102,7 +102,7 @@ export class Field {
 	/** @returns {Saved} */
 	out() {
 		const [anchor, caret] = this.kept ?? [0, 0];
-		return { text: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
+		return { content: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
 	}
 
 	/**

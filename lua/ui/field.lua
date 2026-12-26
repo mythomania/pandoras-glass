@@ -47,7 +47,7 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 --: local Version = pieces.Pieces
 
 -- The saved state, as in text.edit.
---: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
+--: Saved = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
 -- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
 --: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
@@ -68,7 +68,7 @@ function M.new(o, saved)
 	local before = nil
 	--: is(before, Optional(edits.Saved))
 	if saved then
-		before = { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
+		before = { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
 	end
 	local on = edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
 	local coloring = nil
@@ -91,7 +91,7 @@ end
 -- nil for a password, which must never be exposed.
 function Field:out()
 	local saved = self.on:out()
-	return saved and { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
+	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
 end
 --: is_function(Field.out, { Field }, { Optional(Saved) })
 
