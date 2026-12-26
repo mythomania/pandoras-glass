@@ -39,6 +39,8 @@ local services = require("net.service")
 
 -- How many mails are told at a time, and when to look again if the server refused to show the mailbox.
 local PART, AGAIN_MS = 50, 60000
+-- When a follower looks by itself: after something was new, and after nothing was.
+local SOON_MS, RARELY_MS = 1000, 300000
 
 local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
 --: is(MONTHS, Map(String, Number))
@@ -556,16 +558,24 @@ local function mailbox_of(options, surroundings)
 			local own, from, is_looking, is_again = nil, 0, false, false
 			--: is(own, Optional(Number))
 			local look
-
-			local function looked()
-				is_looking = false
+			-- Stalwart 0.15.5 never tells of a mail that came after the last command, but before it began with IDLE. So it's asked again: soon, and then rarely.
+			local is_check = false
+			local function check()
+				if is_over then return end
+				is_check = not is_looking
+				look()
+			end
+			local function looked(has_new)
+				--: is(has_new, Boolean)
+				tools.wake(check, tools.now_ms() + (is_check and not has_new and RARELY_MS or SOON_MS))
+				is_looking, is_check = false, false
 				if is_again and not is_over then look() end
 			end
 			local function fail(result)
 				--: is(result, results.Trouble)
 				if is_over then return end
 				follower.interrupted(results.why(result))
-				is_looking = false
+				is_looking, is_check = false, false
 				tools.wake(function() if not is_over then look() end end, tools.now_ms() + AGAIN_MS)
 			end
 			look = function()
@@ -588,7 +598,7 @@ local function mailbox_of(options, surroundings)
 							from = math.max(from, (fresh[#fresh] or 0) + 1)
 							follower.started({ can_have_missed_some = not is_known and not is_first })
 							for _, one in ipairs(all) do if not is_over then follower.heard(one) end end
-							looked()
+							if not is_over then looked(#all > 0) end
 						end)
 					end)
 				end)
@@ -604,6 +614,7 @@ local function mailbox_of(options, surroundings)
 			return { stop = function()
 				is_over = true
 				followers[hear] = nil
+				tools.wake(check, nil)
 				steps.running.stop()
 			end }
 		end,
