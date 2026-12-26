@@ -57,7 +57,8 @@ local M = {}
 -- link_to: the address of a thing, where things are links.
 -- has(at): it was cut and hasn't been pasted yet. begin(things) -> what is to be called once they aren't on the clipboard any more. stop() -> what was cut, or nil if nothing was
 --: Cutting = { has = Function({ String }, { Boolean }), begin = Function({ List(Thing) }, { Function({}, {}) }), stop = Function({}, { Optional(List(Thing)) }) }
---: Program = { cut = Cutting, clock = Function({}, { arranging.Clock }), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
+-- share: shows how others can see what is at that path; nil: that can't be done here.
+--: Program = { cut = Cutting, clock = Function({}, { arranging.Clock }), share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), usage = usages.Usage, slots = slots.Slots, windows = presentations.Presentation, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
 --:   open_with = Optional(OpenWith), open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
 
@@ -492,6 +493,11 @@ function M.open(program, first, saved, told)
 				if context.trigger.via == "control" then show_copied() else say("Copied: " .. (#paths == 1 and end_of(first_path) or #paths .. " paths")) end
 				context.finish()
 			end)
+			local share = program.share
+			if share and own and #paths == 1 then
+				local by = own
+				add("share", now(function() share(first_path, by) end))
+			end
 			if is_self then add("show_path", now(function() show_text(people.show_path and people.show_path.asks or "", first_path) end)) end
 		end
 		if can_move then

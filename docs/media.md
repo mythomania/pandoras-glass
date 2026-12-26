@@ -78,7 +78,7 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 
 `lua/draw/png.lua` is a separate PNG reader without color profiles, for the program's own resources, such as color emoji. Files of users always go through FFmpeg in the sandbox.
 
-**Each file has its own process,** so a malicious picture can't affect another one. At most four processes work at a time. An open picture can lose its process to another one, and gets a new one at the next read. Animations keep theirs, up to 12 in all, because a new one has to start from the first picture.
+**Each file has its own process,** so a malicious picture can't affect another one. At most four processes work at a time. An open picture can lose its process to another one, and gets a new one at the next read.
 
 | | FFmpeg | here |
 |---|---|---|
@@ -95,8 +95,8 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 - **Damaged pictures** are decoded strictly first. If that fails, they're decoded again without checks, and `picture.problem` says that a part may be broken. FFmpeg's documentation warns that valid parts can be reported as broken, so it can't be more specific. TIFF isn't decoded strictly, as FFmpeg then rejects valid files.
   Only the first picture of an animation is checked. Most formats can't detect a changed byte that still decodes.
 - **The number of repetitions of an animation** isn't known, because FFmpeg doesn't report it.
-- **Animations follow a clock** (`lua/picture/large.lua`): the time of each picture is counted from the first one. The next 300 ms are read ahead, up to 32 MB, and pictures whose time has passed are skipped. If it's more than 1 s late, it continues from where it is. While the window isn't visible, nothing is read or drawn. Durations of up to 10 ms count as 100 ms, as in Firefox and Chromium.
-- **A process only decodes forward,** so reading an earlier picture of an animation starts again from the first one. It keeps up to 32 MB of the last ones to avoid that. Anything else that reads all pictures, such as `lua/picture/solid.lua`, uses a process of its own.
+- **Timing of animations** (`lua/picture/large.lua`): each picture is due at a time counted from the first one. The next 300 ms are decoded in advance, up to 32 MB, and pictures whose time has passed are skipped. If playback is more than 1 s late, it continues from the current picture. Nothing is decoded or drawn while the window is hidden. Durations of up to 10 ms count as 100 ms, as in Firefox and Chromium.
+- **Decoding only goes forward,** so requesting an earlier picture restarts at the first one. The process keeps up to 32 MB of recent pictures to avoid that. Anything else that reads all pictures, such as `lua/picture/solid.lua`, uses its own process. Animations keep their processes, up to 12 in total; at most four work at a time.
 - **Only JPEG can be decoded at a reduced size** (1/2, 1/4, 1/8). Other formats are decoded completely, also for a small version or a part.
 - **Starting the process takes about 25 ms,** most of the time for small files.
 

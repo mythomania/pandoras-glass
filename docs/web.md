@@ -73,7 +73,7 @@ The live connection is a WebSocket, because browsers allow only six HTTP/1.1 con
 - All addresses in a page must be relative.
 - The page keeps its path in `localStorage`, which is separate for each port, never in a cookie. Never put it into logs or error messages.
 - An unknown path and a wrong cookie get the same answer.
-- Several programs can't share one origin under different paths; the server refuses that.
+- If another program is reachable at the same origin under a different path (see "How it's reached"), its pages can read our `localStorage` and so learn the private path. They still can't read the cookie, but they can send requests with it, so only put programs you trust on the same origin.
 
 The server also answers only requests with its own `Host` and `Origin`, which prevents DNS rebinding and cross-site requests, and its Content-Security-Policy allows only our own scripts.
 
@@ -81,7 +81,7 @@ The server also answers only requests with its own `Host` and `Origin`, which pr
 
 ### HTTPS
 
-The server listens only on localhost and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`address=` in `examples/run.lua`).
+The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`address=` in `examples/run.lua`).
 Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`tests/front.js`), not with Tailscale itself.
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.
@@ -90,11 +90,11 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
-What works so far: folders, pictures and texts, in windows of their own, read-only, on this computer. Not yet in the page: search, editing, dragging things and pasting. The rest of this section is a plan (see "Order").
+What works so far: folders, pictures and texts, in windows of their own, read-only, on this computer. Not yet in the page: search, editing, dragging things and pasting. Everything a page gets is read-only so far.
 
 ```sh
 page/build built one=everything/start.js   # the page's program
-bin/everything web=~/Pictures              # prints a link that connects one browser
+bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
 ```
 
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
@@ -141,16 +141,29 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 What is shared is a thing: a file, a folder, or the whole app, which can open any path. The page gets that thing and whatever can be reached from it (`web.reaching`). There's no separate list of allowed folders.
 
-Read-only is chosen each time something is shared. The server then offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons. `web/server.lua` always sets a `change_key` and gives every device the same things; both become part of what is stored for each connected device.
+Read-only is chosen each time something is shared. The server then offers only the functions that read (`web.reaching` without `change_key`), so it doesn't depend on hidden buttons. What a device gets is stored with it (`gives` in `web/devices.lua`, in `devices.json`). So far that's a path, always read-only, because the page can't change anything yet; the choice comes with editing in the page.
+
+"Share with a device…" in the menu of a file or folder opens `everything/sharing_window.lua`, with a link, a QR code and the connected devices. A single file is shared as a folder in which only that file can be seen (`folders/single.lua`). A device keeps its access until it's disconnected, also if sharing is turned off and on again.
 
 ### How it's reached
 
-Off until the user turns it on. Then it's configuration:
+Off until the user turns it on. `everything/sharing.lua` keeps the configuration in `sharing.json`, next to `look.json`, and applies changes to the file immediately. The window offers "Only this computer" and "Devices in the same network"; everything else is in the file:
 
-- **Listening on** localhost, any address of the computer, or a Unix socket. `linux/listeners.lua` only allows localhost so far.
-- **Public addresses,** such as `https://machine.example.ts.net` or `https://example.org/files/`. These decide which `Host` and `Origin` are accepted. The proxy in front (tailscale serve, Caddy, nginx, SSH) may remove the path prefix or keep it.
-- **Under a prefix,** cookies are limited to it, and `/enter` and `/enter.js` have to become relative. Other programs on the same origin can read our `localStorage`, and so learn the private path, but not the cookie. "Authorization" above has to say so instead of refusing prefixes.
-- **Without HTTPS** browsers disable the clipboard, installing the page and service workers, and others in the network can read along. The page says so where it matters.
+```json
+{
+	"on": true,
+	"listen": ["localhost", "/run/user/1000/everything.sock"],
+	"port": 8427,
+	"addresses": ["https://machine.example.ts.net", "https://example.org/files/"]
+}
+```
+
+
+- **`listen`:** `localhost`, an address of the computer, `0.0.0.0` (all IPv4 addresses), `::` (all addresses), or the path of a Unix socket. If one of them doesn't work, the others still do, and the window shows the reason. Everyone who can enter the directory of a socket can connect to it, as with localhost; they still need a link. On Windows only `localhost` works so far.
+- While sharing is on, the program keeps running without windows. "Quit" ends it, and at the next start sharing is on again.
+- **`addresses`:** how it's reached through a proxy or a name. The first is used for links, and the window lets one choose another. These decide which `Host` and `Origin` are accepted. The proxy in front (tailscale serve, Caddy, nginx, SSH) may remove the path prefix or keep it. If it listens on more than localhost, IP addresses are accepted as well: no other website can have one as its name, so DNS rebinding doesn't work with them.
+- **Under a prefix,** the cookie, `/enter` and `/enter.js` are below it, too.
+- **Without HTTPS** browsers disable the clipboard, installing the page and service workers, and others in the network can read along. The window says so.
 
 ### Loading
 
@@ -167,6 +180,6 @@ Nothing can be shown outside the page, and files can't be dragged from it to oth
 1. **Views:** `folder`, `picture` and `text` in the page, without window controls, one filling the page. Input types as above. Done.
 2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done.
 3. **Windows in a page:** `stack.lua`, several windows in `show.js`, and the controls around a window. Done.
-4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes.
+4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes. Done, except for allowing changes.
 
 

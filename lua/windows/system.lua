@@ -246,6 +246,8 @@ return function(opts)
 		listen = network.listen,
 		wait = turns.wait,
 		wake = turns.wake,
+		-- Nothing can listen there so far.
+		addresses = function() return {} end,
 		web = servers.new({ listen = network.listen, wake = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
 		network = network,
 		files = disk,

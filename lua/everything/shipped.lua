@@ -41,6 +41,7 @@ M.people = {
 	sort_for_all = { label = "Use this order for all folders", words = "sort default", is_here = true },
 	filter_always = { label = "Always open this folder with this filter", words = "default remember", is_here = true },
 	marking_opacity = { label = "Marking menu opacity…", words = "transparency transparent see-through context menu", asks = "Marking menu opacity (0–100 %)", is_here = true },
+	share = { label = "Share with a device…", words = "web browser phone link qr code network connect send devices" },
 	show_path = { label = "Show path", is_here = true, asks = "Path" },
 	edit = { label = "Edit", is_here = true },
 	apply = { label = "Done editing", is_here = true },
@@ -273,6 +274,9 @@ picture.behind = "nothing"
 all.through, picture.through = false, true
 M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
+
+-- Whether things can be shared with other devices. Off until disconnecting a device works and the page is built automatically.
+M.shares = false
 
 -- What is around a thing, by the name of one of everything.around: nothing.
 M.around = "nothing"
