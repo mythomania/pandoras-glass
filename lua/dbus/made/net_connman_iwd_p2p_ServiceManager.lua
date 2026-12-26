@@ -1,0 +1,40 @@
+-- net.connman.iwd.p2p.ServiceManager, made by tools/dbus/write.lua from data/dbus/net.connman.iwd.p2p.ServiceManager.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "net.connman.iwd.p2p.ServiceManager"
+
+local call = {}
+local writing = {}
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.RegisterDisplayService(object, properties, options, done)
+	--: is(object, services.Object)
+	--: is(properties, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RegisterDisplayService", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, properties)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnregisterDisplayService(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnregisterDisplayService", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+return { call = call, NAME = NAME }

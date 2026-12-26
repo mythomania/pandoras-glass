@@ -1,0 +1,17 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.AgentManager">
+  <method name="RegisterAgent">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+  <method name="UnregisterAgent">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+  <method name="RegisterNetworkConfigurationAgent">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+  <method name="UnregisterNetworkConfigurationAgent">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+ </interface>
+</node>
