@@ -1,5 +1,5 @@
 -- What one device asks for over HTTP, and what became of it: a change that breaks isn't done a second time, and the device can find out how it ended. An answer that
--- takes long doesn't keep its connection. docs/interfaces.md, "When the line breaks", has the reasons.
+-- takes long doesn't keep its connection. docs/interfaces.md, "When the connection breaks", has the reasons.
 --
 --   calls.new({ reached, now_ms(), random(count), began_ms, soon() }) -> Calls; reached: web.reaching's, of the device. began_ms: since when it's certain that a key that
 --     isn't known never came: the start of the program. soon(): turn has to be called in the next turn of the program

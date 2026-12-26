@@ -1,15 +1,15 @@
 -- Folders on the disks of this computer.
 --
 --   folders({ start, wake, now_ms, watch }) -> { at(path) -> a folder.Folder, close() }. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
---     heard: files.on_disk's Heard; or nil: then nobody hears of changes
+--     heard: files.on_disk's Heard; or nil: then changes can't be followed
 --
--- Whoever has `at` can reach every file, so it's for the part of a program that decides who may reach what; the others get a Folder.
--- A process of its own waits for the disk (files.disks), one for each `at`. What is written goes into ".NAME.part-..." beside it first. If the program ends just
--- then, that one stays. What is done to an entry is done to the very thing that was listed; the few cases in which that can't be sure are in files.disk_work. What was sent to the disk can't be stopped any more, so a
--- change that waits for a disk that is gone is told once that is back. Only following changes waits for the disk itself, once, at its start.
--- A File that is replaced keeps its rights, a new one gets 0644, and links are never followed.
--- Properties are extended attributes, "user.NAME" to other programs (files.named_texts): texts of any bytes. Other programs keep them if they change the file in place, but
--- some lose them.
+-- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
+-- Each `at` has its own process that waits for the disk (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
+-- apply to exactly the listed item; files.disk_work lists the remaining race conditions. A change that was sent to the process can't be stopped, so on an unreachable disk its result
+-- comes once the disk is back. Only starting to follow changes blocks the program itself.
+-- Replaced files keep their permissions, new ones get 0644, and links are never followed.
+-- Properties are extended attributes, "user.NAME" for other programs (files.named_texts), with texts of any bytes. Programs that change the file in place keep them, but some others lose
+-- them.
 local on_disk = require("files.on_disk")
 local apart_values = require("apart.values")
 local companions = require("companions")
@@ -29,11 +29,11 @@ local results = require("results")
 --: local Status = on_disk.Status
 --: Known = { path = String, identity = String, status = Status }
 --: Latest = { status = Status }
--- "outermost": what somebody chose by its path, whatever is there
+-- "outermost": a root that a user chose by path, whatever is there now
 --: Where = OneOf({ is = "outermost", path = String }, { is = "listed", path = String, status = Status })
 --: KnownFolder = { identity = String, status = Status }
 
--- Bytes of one message.
+-- Bytes per message.
 local PIECE = 4 * 2 ^ 20
 local LOOK_AGAIN_MS = 1000
 local NONE = apart_values.NONE
@@ -44,7 +44,7 @@ return function(options)
 	local open = {}
 	--: is(open, List(disks.Disk))
 	local tools = { now_ms = options.now_ms, wake = options.wake } --: is(tools, results.Tools)
-	-- Where each folder is that was given out, for what is moved into one.
+	-- The locations of all returned folders, for moving items into them.
 	local places = weak_map() --: is(places, Map(folders.Folder, Where))
 	local known_files = weak_map() --: is(known_files, Map(files.File, Known))
 	local known_places = weak_map() --: is(known_places, Map(folders.PlacedFile, String))
@@ -55,12 +55,12 @@ return function(options)
 		--: is(other, Optional(Known))
 		if not one or not other then return false end
 		if one.identity == other.identity then return true end
-		-- Only then the number is of use: a disk gives it to the next file once one is gone.
+		-- Inode numbers are reused after deletion, so they only prove identity if there are several hard links.
 		return (one.status.places > 1 or other.status.places > 1) and one.status.number == other.status.number and one.status.device == other.status.device
 	end
 	--: is_function(is_same, { Optional(Known), Optional(Known) }, { Boolean })
 
-	-- By the same as disk_work compares.
+	-- Must use the same fields as disk_work's comparison.
 	local function told_by(status)
 		--: is(status, Status)
 		local own = ("%s %.0f %.0f %s"):format(status.kind, status.device, status.number, status.born)
@@ -87,7 +87,7 @@ return function(options)
 		end
 		--: is_function(ask, { String, List(Value), Boolean, Function({ results.Trouble }, {}), Function({ List(Value) }, {}) }, {})
 
-		-- What only looks can be stopped at any time, as nobody has to know how it ended.
+		-- Read-only operations can be stopped at any time, because their outcome doesn't matter.
 		local function looking(begin, told)
 			--: is(begin, Function({ results.Told(T) }, {}))
 			--: is(told, results.Told(T))
@@ -103,7 +103,7 @@ return function(options)
 		end
 		--: is_function(looking, { Function({ results.Told(T) }, {}), results.Told(T) }, { Running })
 
-		-- What disk_work is told about a folder.
+		-- The arguments that identify a folder for disk_work.
 		local function folder_values(where)
 			--: is(where, Where)
 			if where.is == "outermost" then return where.path, disk_work.OUTERMOST end
@@ -115,7 +115,7 @@ return function(options)
 			return where.path .. (where.path:sub(-1) == "/" and "" or "/") .. name
 		end
 
-		-- before: what the file has to be; nil: as it is now, which only File.read may ask for
+		-- before: the expected state of the file; nil: any, which only File.read may use
 		local function read(full, before, from, count, told)
 			--: is(full, String)
 			--: is(before, Optional(Status))
@@ -161,7 +161,7 @@ return function(options)
 		end
 		--: is_function(change, { String, List(Value), results.Told(Nothing) }, { Running })
 
-		-- how, given: "begin" or "begin_again" of disk_work, and what that takes. make: of what is there then.
+		-- how, given: "begin" or "begin_again" of disk_work, and its arguments. make: creates the result.
 		local function begin(how, given, make, fail, next_)
 			--: is(how, OneOf("begin", "begin_again"))
 			--: is(given, List(Value))
@@ -224,7 +224,7 @@ return function(options)
 		end
 		--: is_function(beginning, { OneOf("begin", "begin_again"), List(Value), Function({ Status }, { T }) }, { Function({ results.Told(results.Writing(T)) }, { Running }) })
 
-		-- fail for what can't be a name, and later.
+		-- Fails for invalid names, after this function has returned.
 		local function checked(name, told, next_)
 			--: is(name, String)
 			--: is(told, Function({ results.Trouble }, {}))
@@ -237,7 +237,7 @@ return function(options)
 		end
 		--: is_function(checked, { String, Function({ results.Trouble }, {}), Function({}, { Running }) }, { Running })
 
-		-- before: what was listed there
+		-- before: the status when it was listed
 		local function rename(full, before, to_folder, to_name, told, next_)
 			--: is(full, String)
 			--: is(before, Status)
@@ -253,7 +253,7 @@ return function(options)
 			return { stop = function() end }
 		end
 		--: is_function(rename, { String, Status, Where, String, Function({ results.Trouble }, {}), Function({ String, Status }, {}) }, { Running })
-		-- In the folder that it's in by then, as it's looked for there.
+		-- Renames within the current parent folder, whichever that is.
 		local function rename_beside(full, name, before, to_name, told, next_)
 			--: is(full, String); is(name, String); is(before, Status); is(to_name, String)
 			--: is(told, Function({ results.Trouble }, {}))
@@ -279,7 +279,7 @@ return function(options)
 		end
 		--: is_function(move, { String, Status, folders.NewPlace, Function({ results.Trouble }, {}), Function({ String, Status }, {}) }, { Running })
 
-		-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+		-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
 		function M.file(full, name, status, latest)
 			--: is(full, String)
 			--: is(name, String)
@@ -321,7 +321,7 @@ return function(options)
 			end
 			local function changing(how) return function(this_property, told)
 				local _, why = named_texts.write(this_property)
-				-- What it can't have it doesn't have.
+				-- A property that can't be stored doesn't exist, so removing it succeeds.
 				if why or this_property.is ~= "text" then return results.later(tools, told, how == "remove" and results.nothing or results.failed(why or "")) end
 				return change("change_properties", { full, disk_work.to_value(status), how, this_property.name, this_property.text }, told)
 			end end

@@ -1,11 +1,11 @@
--- What libarchive reads and packs, for formats that nothing of our own knows. It's C code that handles what strangers made, so each archive that is being read has a process
--- of its own (lua/apart/archives.lua), which gets nothing but the bytes it asks for.
+-- Reads and packs the formats that only libarchive supports. It's C code that processes untrusted data, so each open archive has its own process (lua/apart/archives.lua), which only
+-- receives the bytes that it requests.
 --
 --   libarchive(tools, start) -> { read, packer }. start() -> a new process of lua/apart/libraries.lua, or nil and why
---     read(file, size, formats, filters) -> an Archive: size: nil if nobody knows, which not every format can do with. formats, filters: such as { "7zip" }, { "zstd" }
+--     read(file, size, formats, filters) -> an Archive: size: nil if unknown, which some formats don't support. formats, filters: such as { "7zip" }, { "zstd" }
 --     packer(filter) -> a files.one_content's Packer
---   Archive: next_entry(told): the next one, or nothing after the last. read(told): what comes next of its content, "" at the end. One after the other. close()
---     Nobody has to call close: what isn't used for IDLE_MS closes by itself. is_closed()
+--   Archive: next_entry(told): the next entry, or nothing after the last. read(told): the next part of its content, "" at the end. One call at a time. close(): optional, because it closes
+--     by itself after IDLE_MS without use. is_closed()
 local files = require("files.file")
 local libraries = require("apart.libraries")
 local one_content = require("files.one_content")
@@ -13,7 +13,7 @@ local results = require("results")
 local values = require("apart.values")
 
 --: local Running = results.Running
--- seconds: when it was changed. mode: its rights, as on Unix. same_as: the path of another one that is the same file
+-- seconds: the modification time, in Unix time. mode: Unix permissions. same_as: the path of the entry that this is a hard link to
 --: Entry = { path = String, is = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), seconds = Optional(Number), mode = Number, leads_to = Optional(String), same_as = Optional(String), is_encrypted = Boolean }
 --: Got = List(values.Value)
 --: Next = { entry = Optional(Entry) }
@@ -47,7 +47,7 @@ return function(tools, start)
 	--: is(tools, results.Tools)
 	--: is(start, Start)
 
-	-- A process that ends when nobody has asked for anything for a while.
+	-- Ends when it hasn't been used for IDLE_MS.
 	local function process()
 		local library, trouble = start()
 		local uses, is_closed = 0, false
@@ -66,15 +66,14 @@ return function(tools, start)
 				if why then
 					close()
 					if is_stopped then return told({ is = "stopped" }) end
-					-- That says nothing about the file.
+					-- The process can have been killed for other reasons, so the file isn't necessarily broken.
 					if why.kind == "gone" then return told({ is = "not now", why = "what unpacks it ended by itself: " .. why.text }) end
 					return told(results.failed(why.kind == "missing" and "there is no libarchive here: " .. why.text or "it's broken, or of a kind that can't be read here: " .. why.text))
 				end
-				-- What lies around unused has no reason to stay.
 				tools.wake(function() if uses == own then close() end end, tools.now_ms() + IDLE_MS)
 				told(results.done(got or {}))
 			end)
-			-- It answers soon, or waits for what is around it, which can take as long as it wants. Then only ending it helps.
+			-- The process may be waiting for data for any length of time, so it can only be stopped by ending it.
 			return { stop = function()
 				is_stopped = true
 				close()
@@ -84,7 +83,7 @@ return function(tools, start)
 		return { call = call, close = close, library = library, is_closed = function() return is_closed end }
 	end
 
-	-- told, but with what `take` makes of what came. trouble() is what failed around it, and says more.
+	-- Converts the result with take. trouble(): an error of the surrounding file, which is more specific.
 	local function made(told, take, trouble)
 		--: is(told, results.Told(T))
 		--: is(take, Function({ Got }, { T }))

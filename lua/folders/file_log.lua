@@ -1,7 +1,7 @@
--- Finds in a log of folders (folders.folder_watched) what was done with one file, under whatever name it had by then.
+-- Finds everything that was done with one file in a log of folders.folder_watched, also under earlier or later names.
 --
---   file_log.about(file) -> is_about(call): whether the call was on the file, or on a place that it had, made it, or was given it. That a folder told it in a list
---     doesn't count, and neither does what was done with the folder that it's in. What another program renamed is another file, unless the disk says that it's the same
+--   file_log.about(file) -> is_about(call): whether the call was on the file or one of its places, created it, or received it as an argument. Listing a folder that contains it doesn't
+--     count, and neither do operations on that folder. A file that another program has renamed counts as another file, unless the disk identifies it
 local files = require("files.file")
 local watched = require("folders.folder_watched")
 

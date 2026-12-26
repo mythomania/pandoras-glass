@@ -32,12 +32,12 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Over = { color = Number, rects = List(Rect) }
 --: local Colored = layouts.Colored
 --: local Glyphs = images.M
--- What is drawn, each within x0, y0, x1, y1.
+-- Recorded operations, each with its bounds x0, y0, x1, y1.
 --: Fill = { kind = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
 --: RoundRect = { kind = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }
 --: Stroke = { kind = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
 --: Text = { kind = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, over = Optional(Over), halo = Optional(Halo) }
--- What is around letters, so that they can be read over anything: wide: how far it goes, in parts of their size.
+-- An outline around letters that keeps them readable on any background. wide: its width relative to the text size.
 --: Halo = { color = Number, wide = Number }
 -- size: its layout's.
 --: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over), colors = Optional(List(Colored)), halo = Optional(Halo) }
@@ -46,25 +46,26 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: local Painter = painters.Painter
 --: Paint = OneOf(Number, paints.Paint)
 --: Shape = { kind = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
--- map: nil: as it is. movable: x0 and so on are only what it can't leave.
+-- map: nil: identity. movable: x0 and so on are then the bounds that it can't leave.
 --: Group = { kind = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, own = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.Movable), solid = Number, blend = String, cut = Optional(shapes.Shape), what = painters.What }
 --: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group)
 --: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box)
--- What is in a list, for all that it's in. is_closed: nothing comes to it any more. what: for painters that keep what they drew of it. tree: of the ops, once there are many.
+-- The content of a list, shared by all lists that contain it. is_closed: nothing can be added. what: identity for painters that cache its rendering. tree: over the operations, once there
+-- are many.
 --: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.What, tree = Optional(boxes.Tree) }
--- What of a group is other than its list: map: { a, b, c, d, e, f }, as CSS's matrix() has it.
+-- The properties of a group besides its list. map: { a, b, c, d, e, f }, as in CSS's matrix().
 --: As = { at = Optional(List(Number)), within = Optional(Rect), map = Optional(List(Number)), movable = Optional(movables.Movable), solid = Optional(Number), blend = Optional(String), cut = Optional(shapes.Shape) }
 
 local M = {}
 
--- The images of glyphs as pictures.
+-- The glyph images as pictures.
 --: extends(raster.Image, paints.Image)
 local pictures = weak_map()
 --: is(pictures, Map(outlines.Image, paints.Image))
 
--- Further than any screen goes, in case nothing says how far something can be.
+-- Bounds for unlimited content, larger than any screen.
 local FAR = 1e7
--- With so many, a list gets a tree.
+-- The number of operations from which a list gets a tree.
 local MANY = 48
 
 local function nothing()
@@ -99,7 +100,7 @@ function M.turned(x, y, angle, across, down)
 	return { a, b, e, d, x - a * x - e * y, y - b * x - d * y }
 end
 
--- What it was in stays as it is.
+-- Returns a new state; the one passed in isn't changed.
 function DisplayList:clear()
 	local contents = nothing()
 	self.contents, self.ops, self.x0, self.y0, self.x1, self.y1, self.blends = contents, contents.ops, huge, huge, -huge, -huge, false
@@ -155,7 +156,7 @@ function DisplayList:stroke(points, t, color)
 		points = points, t = t, color = color })
 end
 
--- How far a halo goes at most, in logical pixels; at a small scale one is wider than it says.
+-- The maximum extent of a halo in logical pixels. At small scales it's drawn wider than its nominal width.
 local function beyond(halo, size)
 	--: is(halo, Optional(Halo)); is(size, Number)
 	return halo and halo.wide * size * 1.5 + 2 or 0
@@ -164,8 +165,8 @@ end
 
 -- A text layout (text.layout) with its top-left at (x, y). over (or nil):
 -- { color, rects = { { x, y, w, h }, ... } in the layout's coordinates, as
--- its selection_rects gives them }: where the text is drawn in that color
--- instead, as selected text is. halo (or nil): what is around the letters; not while they are turned or skewed.
+-- its selection_rects gives them }: the text within them is drawn in that color,
+-- for selections. halo (or nil): not drawn while the text is rotated or skewed.
 function DisplayList:text(layout, x, y, color, over, halo)
 	--: is(layout, Layout)
 	--: is(over, Optional(Over))
@@ -178,9 +179,8 @@ end
 
 -- One line of a text layout with its origin (line.x, line.top in the
 -- layout) at (x, y); over as for text, its rectangles relative to (x, y).
--- colors: stretches of it that have another color, in the order of the text,
--- none in another. A glyph has the color of the place that its cluster begins
--- at. What over covers is in the color of that all the same.
+-- colors: non-overlapping ranges with other colors, in text order. A glyph
+-- has the color at the start of its cluster. over takes precedence.
 function DisplayList:text_line(layout, line, x, y, color, over, colors, halo)
 	--: is(layout, Sized)
 	--: is(line, layouts.Drawn)
@@ -209,23 +209,23 @@ function DisplayList:shape(shape, paint)
 	add(self, { kind = "shape", x0 = x0, y0 = y0, x1 = x1, y1 = y1, shape = shape, paint = paint })
 end
 
--- What list has so far, as a whole:
---   at     { x, y }: with its origin there. Unlike with a map, its boxes are
---          still fitted to whole pixels
---   within { x, y, w, h }: only what is in this box
---   map    moved, turned, scaled or skewed: { a, b, c, d, e, f }, x to
---          a x + c y + e and y to b x + d y + f
---   movable: the same, but it can change (draw.movable): then what shows the
---          list has to be told. How far it can come is up to a group around it
---   cut    only what a shape covers, before all these
---   solid  let through: from 0, not to be seen, to 1
---   blend  mixed with what is behind it as CSS's mix-blend-mode does: "multiply",
---          "screen", "overlay", "darken", "lighten", "color_dodge",
---          "color_burn", "hard_light", "soft_light", "difference",
---          "exclusion", "hue", "saturation", "color" or "luminosity"
--- What is blended within a group is so with what is behind it in that group only, unless
--- the group has nothing but at and within. list may be
--- drawn by itself and be in several groups, but nothing can be added to it any more.
+-- Draws a list as a whole:
+--   at      { x, y }: at this origin. Unlike with a map, its boxes are still
+--           rounded to whole pixels
+--   within  { x, y, w, h }: clips to this box
+--   map     a transformation { a, b, c, d, e, f }: x to a x + c y + e and
+--           y to b x + d y + f
+--   movable a transformation that can change (draw.movable); whoever displays the
+--           list must be notified. An enclosing group limits how far it moves
+--   cut     clips to a shape, before all of the above
+--   solid   opacity, from 0 to 1
+--   blend   as CSS's mix-blend-mode: "multiply",
+--           "screen", "overlay", "darken", "lighten", "color_dodge",
+--           "color_burn", "hard_light", "soft_light", "difference",
+--           "exclusion", "hue", "saturation", "color" or "luminosity"
+-- Blending inside a group only affects the content of that group, unless the
+-- group has nothing but at and within. A list can be drawn by itself and be in
+-- several groups, but nothing can be added to it afterwards.
 function DisplayList:group(list, as)
 	--: is(list, DisplayList)
 	--: is(as, As)
@@ -301,8 +301,8 @@ local function color_at(colors, cp)
 end
 --: is_function(color_at, { List(Colored), Number }, { Optional(Number) })
 
--- The glyphs of a layout line at px pixels per em, its origin at logical
--- (x, y). far: nil, or how many device pixels around them are drawn instead of them.
+-- The glyphs of a layout line at px pixels per em, with its origin at logical
+-- (x, y). far: nil, or the halo's width in device pixels, to draw the halo instead.
 local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors, far)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
@@ -336,7 +336,7 @@ local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors, far)
 end
 
 -- Draws one line of a layout at (x, y), or all of them.
--- wide: nil, or a halo's width, which is drawn instead of the letters.
+-- wide: nil, or the halo's width, to draw the halo instead of the letters.
 local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, wide)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
@@ -352,13 +352,13 @@ local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, wide)
 	end
 end
 
--- The same, and then again in over.color clipped to each of over's rectangles, within the clip already set.
+-- Draws the text, and then again in over.color clipped to each of over's rectangles, within the current clip.
 local function draw_text(on, glyphs, op, ox, oy, scale)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
 	local over, halo = op.over, op.halo
-	-- All halos first, as they would cover the letters beside them.
+	-- All halos first, as they would cover neighboring letters.
 	if halo then draw_lines(on, glyphs, op, ox, oy, scale, halo.color, true, halo.wide) end
 	draw_lines(on, glyphs, op, ox, oy, scale, op.color, false)
 	if not over then return end
@@ -371,15 +371,15 @@ local function draw_text(on, glyphs, op, ox, oy, scale)
 	on:clip(a, b, c, d)
 end
 
--- What is drawn at place, in list coordinates within x0, y0, x1, y1: the box in device pixels.
+-- The box in device pixels of what is within x0, y0, x1, y1 in list coordinates, drawn at place.
 local function box_at(place, x0, y0, x1, y1)
 	--: is(place, painters.Place)
 	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
 	return floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 end
 
--- Draws the glyphs of a line whose origin is at (x, y) as they are once turned: outlines anew, and
--- the pictures of colored ones bent.
+-- Draws the glyphs of a transformed line whose origin is at (x, y): outlines are rasterized
+-- under the transformation, and colored glyphs are transformed as pictures.
 local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
@@ -427,8 +427,8 @@ end
 
 local draw = {}
 
--- Calls contents with a surface for what is seen only as far as cut covers it, `solid` of it, or blended,
--- within the device box x0, y0, x1, y1. blends: it blends within itself; is_open: or with what is behind it.
+-- Calls contents with a surface whose result is composited with cut, opacity `solid` and blending,
+-- within the device box x0, y0, x1, y1. blends: the content blends within itself; is_open: or with the background.
 local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, is_open, depth, contents)
 	--: is(on, Painter)
 	--: is(place, painters.Place)
@@ -443,7 +443,7 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 	local source = nil
 	if cut then source = shapes.source(on, cut, place) end
 	if source and source.is.kind == "box" then
-		-- One of whole pixels without round corners cuts like a clip.
+		-- A cut of whole pixels without round corners is a clip.
 		local r, at = source.is.r, source.is.at
 		if r.tlx + r.trx + r.brx + r.blx == 0 and at.x0 % 1 == 0 and at.y0 % 1 == 0 and at.x1 % 1 == 0 and at.y1 % 1 == 0 then
 			on:clip(max(x0, at.x0), max(y0, at.y0), min(x1, at.x1), min(y1, at.y1))
@@ -451,7 +451,7 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 		end
 	end
 	if on.x0 >= on.x1 or on.y0 >= on.y1 then
-		-- Nothing of it is seen.
+		-- Nothing is visible.
 	elseif not source and not cut and solid >= 1 and blend == "normal" and (is_open or not blends) then
 		contents(on)
 	elseif source or not cut then
@@ -460,7 +460,7 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 	on:clip(a, b, c, d)
 end
 
--- Place with its origin at x, y.
+-- place, with its origin moved to x, y.
 local function moved(place, x, y)
 	--: is(place, painters.Place)
 	--: is(x, Number)
@@ -471,7 +471,7 @@ local function moved(place, x, y)
 end
 --: is_function(moved, { painters.Place, Number, Number }, { painters.Place })
 
--- Where what is movable lies now: at rest, if it's only moved and zoomed, as if all had been made that large.
+-- The current place of a movable. While it's only moved and zoomed, it's rendered at that scale instead of transformed.
 local function put(place, movable)
 	--: is(place, painters.Place)
 	--: is(movable, movables.Movable)
@@ -507,7 +507,7 @@ local function draw_group(on, op, place, glyphs, depth)
 		end
 		--: is(contents, painters.Contents)
 		local at = put(inner, movable)
-		-- What is blended depends on what is behind it, wherever it is by then.
+		-- A blended result depends on its background, so it can't be cached.
 		if op.blend ~= "normal" then return contents(on, at) end
 		on:moving(movable, op.what, shapes.times(inner.by, movable.map), not movable.is_going_on and at or nil, own.x0, own.y0, own.x1, own.y1, contents)
 		return
@@ -518,7 +518,7 @@ local function draw_group(on, op, place, glyphs, depth)
 	end)
 end
 
--- What draw_op does, where it's more than an origin and a scale.
+-- draw_op for places that aren't just an origin and a scale.
 local function draw_bent(on, op, place, glyphs, depth)
 	--: is(on, Painter)
 	--: is(op, Op)
@@ -540,11 +540,11 @@ local function draw_bent(on, op, place, glyphs, depth)
 			local x, y = p[i] or 0, p[i + 1] or 0
 			device[i], device[i + 1] = by.a * x + by.c * y + by.e, by.b * x + by.d * y + by.f
 		end
-		-- As wide everywhere, also when it's skewed.
+		-- The line width stays uniform, also when skewed.
 		on:stroke(device, op.t * sqrt(abs(by.a * by.d - by.b * by.c)), op.color)
 	elseif op.kind == "text" or op.kind == "line" then
 		if by.b == 0 and by.c == 0 and by.a == by.d and by.a > 0 then
-			-- Only larger or smaller, which it's drawn anew for as for any other scale.
+			-- For pure scaling, it's rendered at the new scale.
 			draw_text(on, glyphs, op, op.x + by.e / by.a, op.y + by.f / by.a, by.a)
 			return
 		end
@@ -578,7 +578,7 @@ local function draw_bent(on, op, place, glyphs, depth)
 	end
 end
 
--- place: the same as the origin and the scale, if it is there already.
+-- place: the origin and scale as a place, if it already exists.
 local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	--: is(on, Painter)
 	--: is(op, Op)
@@ -625,7 +625,7 @@ local function draw_ops(on, own, place, ox, oy, scale, glyphs, depth)
 	--: is(place, Optional(painters.Place))
 	--: is(glyphs, Glyphs)
 	local ops, tree = own.ops, tree_of(own)
-	-- The clip in the list's coordinates, with the pixels that device_box allows.
+	-- The clip in list coordinates, plus the pixels that device_box allows.
 	local a, b, c, d = (on.x0 - 2) / scale - ox, (on.y0 - 2) / scale - oy, (on.x1 + 2) / scale - ox, (on.y1 + 2) / scale - oy
 	local index = 1
 	--: is(index, Optional(Number))
@@ -639,7 +639,7 @@ local function draw_ops(on, own, place, ox, oy, scale, glyphs, depth)
 	end
 end
 
--- Draws what is in a list at place, in depth - 1 groups.
+-- Draws the content of a list at place, nested in depth - 1 groups.
 function draw.contents(on, own, place, glyphs, depth)
 	--: is(on, Painter)
 	--: is(own, Contents)
@@ -668,7 +668,7 @@ end
 function DisplayList:draw(on, ox, oy, scale, glyphs)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
-	-- Most lists have nothing that needs a place, and in a frame all are replayed.
+	-- Most lists don't need a place, and every frame replays all of them.
 	draw_ops(on, close(self), nil, ox, oy, scale, glyphs, 1)
 end
 

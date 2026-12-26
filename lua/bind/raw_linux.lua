@@ -1,12 +1,12 @@
--- What raw.lua needs of the system, for Linux. Like raw.lua, no type checker reads it, and it decides nothing.
+-- The parts of raw.lua that depend on the system, for Linux. Like raw.lua, it isn't type-checked and makes no decisions.
 --
 -- system(ffi) -> { errno, last_errno, move, open, protect, library, libc_image, channel_test }; raw_windows.lua has the same for Windows
 --   errno[0] = 0: before a call. last_errno() -> why the last call failed
---   move(to, from, size): bytes that may overlap
---   open(path) -> read, close; or nil. read(address, size) -> how many bytes, 0 at the end
---   protect(path, name) -> a file that nobody can change any more, or nil if there's none: { size, with_content(f), load(), close() }
---   library(): what is in the process, by name
---   libc_image() -> bytes(from, count) of the C library as it is in memory, or nil if nobody knows where that is
+--   move(to, from, size): the ranges may overlap
+--   open(path) -> read, close; or nil. read(address, size) -> the number of bytes read, 0 at the end
+--   protect(path, name) -> an immutable copy of a file, or nil if it doesn't exist: { size, with_content(f), load(), close() }
+--   library(): the symbols of the process
+--   libc_image() -> bytes(from, count) of the C library as loaded in memory, or nil if its location is unknown
 return function(ffi)
 	local cast, C_string = ffi.cast, ffi.string
 	ffi.cdef([[
@@ -25,7 +25,7 @@ return function(ffi)
 	]])
 	local C = ffi.C
 	local READ_AND_CLOEXEC = 0x80000
-	-- errno: where C has it, for the thread that runs Lua. LuaJIT doesn't compile ffi.errno(0).
+	-- errno: C's own variable for the thread that runs Lua. LuaJIT doesn't compile ffi.errno(0).
 	local system = { errno = C.bind_errno(), last_errno = ffi.errno, move = C.bind_memmove }
 
 	function system.library()
@@ -44,8 +44,8 @@ return function(ffi)
 		end
 	end
 
-	-- A program that could write to a library that is loaded would write our code. So it's loaded from a file that is only
-	-- in memory, and sealed.
+	-- If the program could write to a loaded library, it could change our code. So libraries are loaded from a sealed file
+	-- in memory.
 	function system.protect(path, name)
 		local CLOEXEC_AND_SEALING, ADD_SEALS, ALL_SEALS = 3, 1033, 15
 		local READ, PRIVATE = 1, 2
@@ -94,13 +94,13 @@ return function(ffi)
 		end
 	end
 
-	-- is_channel(descriptor) -> whether it's of a pipe or a socket, or was opened without the right to write, so that the
-	-- kernel refuses that to everybody who gets it. loaded: the C library, as core.load gives it
+	-- is_channel(descriptor) -> whether it's a pipe or a socket, or was opened without write access, so that the
+	-- kernel refuses writes by anyone who receives it. loaded: the C library, as returned by core.load
 	function system.channel_test(loaded, constants)
 		local stat, lstat, buffer = loaded.calls.stat, loaded.calls.lstat, loaded.new.stat(1)
 		return function(number)
 			local path = "/proc/self/fd/" .. ("%d"):format(number)
-			-- The link itself says what the descriptor may do (tid_fd_update_inode in fs/proc/fd.c of Linux 7.3.5).
+			-- The permissions of the link are those of the descriptor (tid_fd_update_inode in fs/proc/fd.c of Linux 7.3.5).
 			if not lstat(path, buffer) or bit.band(buffer:get_st_mode(0), constants.S_IFMT) ~= constants.S_IFLNK then
 				return false
 			elseif bit.band(buffer:get_st_mode(0), constants.S_IWUSR) == 0 then

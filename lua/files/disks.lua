@@ -1,9 +1,9 @@
--- A disk that nobody waits for: a process does everything with it (files.disk_work), one thing after the other, and the program goes on. However long a disk
--- takes that has to start first, or that is on a network that is gone.
+-- Asynchronous disk access: a separate process does all blocking operations (files.disk_work), one at a time, so that a disk that must spin up, or an unreachable network drive, never
+-- blocks the program.
 --
---   disks({ start, wake, now_ms }) -> disk() -> a Disk, for one folder: a slow one holds up only itself. start: of companions.lua
---   Disk: ask(name, given, done): done(values, why): values: nil if it wasn't done. why: nil if the process ended before it said so: nobody knows then
---     It starts with the first thing that is asked, and ends when nothing was for IDLE_MS, unless a file is being written: hold(), let_go()
+--   disks({ start, wake, now_ms }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself. start: of companions.lua
+--   Disk: ask(name, given, done): done(values, why): values: nil if it failed. why: nil if the process ended before it answered, so that the outcome is unknown
+--     The process starts with the first request, and ends after IDLE_MS without any, unless a file is being written: hold(), let_go()
 --     close()
 local apart_values = require("apart.values")
 local companions = require("companions")

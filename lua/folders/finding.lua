@@ -1,13 +1,14 @@
--- Finding in a folder and in those in it, wherever it is.
+-- Finding in a folder and all its subfolders.
 --
---   finding.findable(tools, folder, read_text) -> a finding.Findable(Found) (docs/finding.md). read_text: a files.finding.ReadText for what is written in files; nil: they aren't found by that
---     Found: entry: a folders.Entry. folder_names: the folders in which it is, from the outside in
---     Properties: "title": its name. "is_folder". Of files "size_bytes", "changed_at", "is_program", what is said about them, and "text"
---   finding.list_below(tools, folder) -> a function that tells parts of all that is in it: of each folder what is directly in it, by name, before what is in the folders there
---   finding.source({ tools, folder, read_text }) -> a finding.sources Source(Found) of the same, for the index. A key is the path from the folder on. Each folder in it is followed by itself, as far as that goes
---   finding.read_text_if(is_opened, read_text) -> read_text, or nil: whether what is written in the files of a place is filed
+--   finding.findable(tools, folder, read_text) -> a finding.Findable(Found) (docs/finding.md). read_text: a files.finding.ReadText for search in texts; nil: none
+--     Found: entry: a folders.Entry. folder_names: the folders that lead to it, outermost first
+--     Properties: "title": its name. "is_folder". For files also "size_bytes", "changed_at", "is_program", "text", and those of the file
+--   finding.list_below(tools, folder) -> a function that returns everything in Parts: first the direct content of a folder by name, then that of its subfolders
+--   finding.source({ tools, folder, read_text }) -> a finding.sources Source(Found) for the index. A key is the path relative to the folder. Each subfolder is watched separately, as far
+--     as the system allows
+--   finding.read_text_if(is_opened, read_text) -> read_text, or nil: whether the texts of a place's files are indexed
 --
--- Links are found, but not followed. A folder in it that can't be listed is a loss.
+-- Links are found, but not followed. A subfolder that can't be listed is a loss.
 local changes = require("finding.changes")
 local file_finding = require("files.finding")
 local finding = require("finding.finding")
@@ -23,16 +24,16 @@ local M = {}
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.Tools)
 --: ToFind = { tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText) }
--- How long a name isn't told again after it was told, and whether it was heard again since
+-- ms: how long a name isn't reported again. is_again: whether it changed again in that time
 --: Recent = { ms = Number, is_again = Boolean }
 --: List_ = Function({ results.Told(results.Part(folders.Entry)) }, { Running })
--- What is left: a folder to be listed, or things of one that are known already, from `at` on. Nothing in it is changed, so that a Part can be asked for its next more than once.
+-- The remaining work: a folder to list, or known items from `at` on. Immutable, so that the next Part can be requested more than once.
 --: Left = { folder_names = List(String), list = Optional(List_), known = List(Found), at = Number, below = Optional(Left) }
 
--- The loss for a folder that can't be listed. content: its path.
+-- The `what` of the loss for a folder that can't be listed. content: its path.
 M.LOST_FOLDER = "what is in a folder"
 
--- Files are read one after the other, so with few in a part, what is found is told soon.
+-- Files are read one at a time, so small parts give results early.
 local PIECE = 8
 
 function M.list_below(tools, folder)
@@ -119,16 +120,16 @@ function M.findable(tools, folder, read_text)
 end
 --: is_function(M.findable, { results.Tools, folders.Folder, Optional(file_finding.ReadText) }, { finding.Findable(Found) })
 
--- Until the user says otherwise, only of those places that somebody has opened as a source (docs/finding.md). This is the only place that decides it.
+-- By default, only for places that the user has opened as a source (docs/finding.md). This is the only place that decides it.
 function M.read_text_if(is_opened, read_text)
 	--: is(is_opened, Boolean); is(read_text, file_finding.ReadText)
 	return is_opened and read_text or nil
 end
 --: is_function(M.read_text_if, { Boolean, file_finding.ReadText }, { Optional(file_finding.ReadText) })
 
--- A file that is being written is told at once, and then again after this long, twice as long each time. The first is long enough for its time to say whether it's another one (finding.changes).
+-- A file that is being written is reported at once and then in these intervals, doubling each time. The first is long enough for modification times to differ (finding.changes).
 local SOON_MS, LATE_MS = 3000, 5 * 60 * 1000
--- A system lets a program follow only so many. The others are listed again now and then.
+-- Systems limit the number of watched folders. The others are listed again from time to time.
 local MOST_FOLLOWED = 20000
 
 local function in_it(path, name)
@@ -165,7 +166,7 @@ function M.source(options)
 	end
 	--: is_function(unfollow, { String }, {})
 	local follow_one
-	-- What is in a folder that has just come.
+	-- For the content of a new folder.
 	local function follow_below(path, folder)
 		--: is(path, String); is(folder, folders.Folder)
 		follow_one(path, folder)
@@ -238,7 +239,7 @@ function M.source(options)
 			if hear and gap.can_have_missed_some and not is_first then hear(nil, true) end
 			is_first = false
 		end, heard = function(name) heard(path, folder, name) end, interrupted = function()
-			-- It's gone, or there are too many already.
+			-- It was removed, or the system's limit is reached.
 			if path ~= "" then unfollow(path) end
 			are_some_left = true
 		end })

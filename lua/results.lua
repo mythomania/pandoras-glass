@@ -1,40 +1,39 @@
--- What becomes of something that was asked for. What takes a Told returns at once, and calls it exactly once, later, while the program waits.
+-- Results of asynchronous operations. A function that takes a Told returns at once and calls it exactly once, later, from the event loop.
+-- docs/interfaces.md, "Results", has the rules for interfaces.
 --
 --   Result.is:
---     "done": it happened, with its value
---     "failed": it didn't, and the same again would fail, too. Where only a part of it can have happened, the interface says so
---     "not now": it didn't, but the same can work later. again_in_ms: when to try it, if anybody knows
---     "unclear": nobody knows whether it happened. To do it again could be to do it twice
---     "stopped": it didn't, as whoever asked for it stopped it in time
---   why: for people
---   Running: stop() asks for its end. What became of it is still told: often "stopped", but it can be anything else. follow_progress(hear): how far it is, from
---     then on; nil if nothing can be said on the way. total: nil if nobody knows
---   WithLosses: a value that isn't all that was asked for: what is lost, and why. No losses: nothing is. content: which one of these, in the words of whoever wrote it: they are never in what or why
---     since_unix_seconds: what is lost is only what has changed since then, as nobody has looked again
---   Content(String), Password(String): a String, and what it is, for who watches what is done (lua/watching.lua): content, which is what somebody wrote or made, only
---     if that was asked for, and a password never. Names aren't content
---   What a function of an interface does, for who reads the annotation, such as tools/watched: the type is the same. The words are those of fractal and server-less.
---     ReadOnly(F): it changes nothing that anybody could see later. So it's Idempotent, too, and never Destructive
---     Lasting(F): it's ReadOnly, and what it gives depends on nothing but what it's given and what it belongs to, so whoever has an answer need never ask again
---     Idempotent(F): doing it again with the same leaves everything as doing it once did, also if it fails the second time
---     Destructive(F): something is gone that nothing in the interface brings back
---     Without one of them nobody knows, and it counts as neither
---   Key(String): which one this is, among those that the same thing gives: it has the same key each time, and no other has it
---   Unwatched(T): a T, and that who watches isn't told of it, as it happens many times a second or is somebody's voice
---   Login: what something needs that tells "needs login"
---   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last. losses: what else would be in this part, or could be, and why it isn't:
---     such as an event that can't be read. So whoever looks for something can tell "it isn't there" from "it isn't among what could be read"
---   Follower: started(gap): from now on it hears: told once at first, and again after each interruption. heard(value): one more. interrupted(why):
---     nothing can be heard for now, or it can't begin yet, but it goes on by itself. can_have_missed_some: whether something in between may be missing
+--     "done": it happened; value is the result
+--     "failed": it didn't happen, and retrying won't help. Interfaces say where it can have happened partly
+--     "not now": it didn't happen, but can work later. again_in_ms: when to retry, or nil if unknown
+--     "unclear": it's unknown whether it happened, so a retry could do it twice
+--     "stopped": it didn't happen, because the caller stopped it in time
+--   why: a reason for the user
+--   Running: stop() requests an end. Told is still called, usually with "stopped", but any result is possible. follow_progress(hear): reports progress from then on; nil if
+--     none is known. total: nil if unknown
+--   Loss: something that a successful operation couldn't keep or read. content: user-written text that identifies it; it must not be repeated in what or why, so that logs can omit it.
+--     since_unix_seconds: only changes since then can be missing
+--   Part: one part of a long list, in the order of the list. list_more: fetches the next part; nil in the last one. losses: items that exist or may exist but can't be read
+--   Follower: started(gap) when listening begins, and again after each interruption; heard(value) for each event; interrupted(why) when nothing can be received for now. It
+--     resumes by itself. can_have_missed_some: events may have been missed since the interruption
+--   Login: the answer to "needs login"
 --
---   results.later(tools, told, result) -> a Running: tells it, but not before this returns
---   results.done(value), results.with_losses(value, losses), results.part(items, list_more, losses), results.failed(why), results.nothing
---   results.why(trouble) -> why it isn't "done"
---   results.steps() -> a Steps: several things, one after the other, as a single Running. now(running) says which one is under way
---   results.steps_with_progress() -> the same, and tell_progress(Progress)
---   results.steady(follower) -> a Follower that passes on what follows from the one before: started only if it doesn't hear already, heard only
---     while it does, and interrupted if it did or if the reason is another one
---   results.list_all(list, told) -> a Running: all parts of a list as one, for lists that lose nothing. list_all_with_losses(list, told): with what the parts lost
+--   Marks for annotations. The type checker treats each as its argument; tools/watched and tools/carried read them.
+--     Content(String): written or made by a user. Watchers only get it on request. Names aren't content
+--     Password(String): never given to watchers and never cached
+--     Key(String): identifies an item among its siblings; stable and unique there
+--     Unwatched(T): not reported to watchers, because it's too frequent or too private
+--     ReadOnly(F): changes nothing observable. Implies Idempotent, excludes Destructive
+--     Lasting(F): ReadOnly, and the answer depends only on the arguments and the object, so it can be cached forever
+--     Idempotent(F): repeating it has the same effect as doing it once, also if the repetition fails
+--     Destructive(F): destroys something that the interface can't restore
+--     Unmarked functions count as neither read-only nor idempotent
+--
+--   results.later(tools, told, result) -> a Running that delivers the result after this call has returned
+--   results.why(trouble) -> the reason, for any result but "done"
+--   results.steps() -> several operations as one Running. now(running) sets the current one
+--   results.steps_with_progress() -> the same, with tell_progress(Progress)
+--   results.steady(follower) -> a Follower that drops repeated started and interrupted events, and values that come while interrupted
+--   results.list_all(list, told) -> all parts of a list as one, ignoring losses. list_all_with_losses(list, told): with all losses
 local M = {}
 
 --: function Done(T) return { is = "done", value = T } end
@@ -62,7 +61,7 @@ local M = {}
 --: function Writing(T) return { write = Function({ Content(String), Told(Nothing) }, { Running }), finish = Function({ Told(T) }, { Running }), give_up = Function({ Told(Nothing) }, { Running }) } end
 --: Gap = { can_have_missed_some = Boolean }
 --: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end
--- The value of what has none.
+-- The value of operations that return none.
 --: Nothing = {}
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: Steps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }) }
