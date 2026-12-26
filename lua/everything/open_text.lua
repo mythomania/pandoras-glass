@@ -325,9 +325,9 @@ local function open(around, coloring, join, told, given_encoding)
 			if numbers == nil then numbers = is_code end
 			if guides == nil then guides = is_code end
 			-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
-			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false } --: is(now, elements.Shows)
+			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false, place = set.position ~= false and (set.position or is_code), place_stays = set.position_always == true } --: is(now, elements.Shows)
 			local old = shows
-			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same then shows = now end
+			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same or old.place ~= now.place or old.place_stays ~= now.place_stays then shows = now end
 			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = numbers, shows = shows } }
 		end, is_troubled = function()
 			noted:read("trouble")

@@ -47,8 +47,9 @@ local M = {}
 -- marks: without an editor: what has another color, by `colors`, or is bold or italic, by ui.code_colors' emphasis. In order, and not overlapping.
 -- wide: takes the full available width, like a paragraph, instead of that of its longest line. whole: stays on one line, and is cut off if it doesn't fit.
 -- What a field shows besides its text, and how. wraps: whether long lines are wrapped; otherwise they're scrolled sideways. guides: vertical lines for the levels of indentation.
--- spaces: spaces and tabs are visible. same: other places with the selected text are marked. Compared by identity.
---: Shows = { wraps = Boolean, guides = Boolean, spaces = Boolean, same = Boolean }
+-- spaces: spaces and tabs are visible. same: other places with the selected text are marked. place, place_stays: line and column are shown, and also without the pointer over the text; only for
+-- pages (page/edited.js), as a window has them beside its name. Compared by identity.
+--: Shows = { wraps = Boolean, guides = Boolean, spaces = Boolean, same = Boolean, place = Boolean, place_stays = Boolean }
 --: Text = { kind = "text", shows = Optional(Shows), key = Optional(String), is = Optional(controls.Is), text = String, marks = Optional(List(colorer.Mark)), style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), selection_line = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean), halo = Optional(display.Halo) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or the status changed, so draw must not be a function created in the part. w, h: 0 for all available space.
 -- parted: it gets the visible area and is called again when that changes.

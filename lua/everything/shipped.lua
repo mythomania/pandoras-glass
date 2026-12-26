@@ -135,6 +135,8 @@ M.people = {
 	show_same_word = { label = "Highlight other places with the selected text", words = "same word occurrences matches", is_here = true },
 	hide_same_word = { label = "Don't highlight other places with the selected text", words = "same word occurrences matches", is_here = true },
 	show_position = { label = "Show line and column", words = "position caret cursor count selection", is_here = true },
+	show_position_always = { label = "Always show line and column", words = "position caret cursor count selection status", is_here = true },
+	hide_position_always = { label = "Show line and column on hover only", words = "position caret cursor count selection status", is_here = true },
 	hide_position = { label = "Hide line and column", words = "position caret cursor count selection", is_here = true },
 	more_clear = { label = "Make window more transparent", is_here = true },
 	all_clear = { label = "Make window fully transparent", is_here = true },

@@ -13,11 +13,12 @@ local function counted(count, one, many)
 end
 --: is_function(counted, { Number, String, String }, { String })
 
--- nil if it isn't to be shown.
+-- nil if it isn't to be shown; and whether it's to be there all the time.
 return function(around, field)
 	--: is(around, way.Around); is(field, fields.Field)
-	local wanted = around.seen("text", around.thing).editor.position
-	if wanted == false or wanted == nil and not field.code then return nil end
+	local set = around.seen("text", around.thing).editor
+	local wanted, stays = set.position, set.position_always == true
+	if wanted == false or wanted == nil and not field.code then return nil, false end
 	field:shown()
 	local on, content, letters, from, to = field.on, field.on.content, 0, math.huge, 0 --: is(letters, Optional(Number))
 	for _, one in ipairs(on.selected) do
@@ -32,10 +33,10 @@ return function(around, field)
 	--: is_function(line_of, { Number }, { Number })
 	local count = #on.selected
 	if letters == 0 then
-		if count > 1 then return count .. " carets" end
+		if count > 1 then return count .. " carets", stays end
 		local line = line_of(on.caret)
 		local start = pieces.line_start(content, line)
-		return on.caret - start <= MOST and ("Line %d, column %d"):format(line, texts.size(pieces.between(content, start, on.caret)) + 1) or ("Line %d"):format(line)
+		return on.caret - start <= MOST and ("Line %d, column %d"):format(line, texts.size(pieces.between(content, start, on.caret)) + 1) or ("Line %d"):format(line), stays
 	end
 	local out = {} --: is(out, List(String))
 	if count > 1 then out[1] = counted(count, "selection", "selections")
@@ -44,5 +45,5 @@ return function(around, field)
 		if lines > 1 then out[1] = counted(lines, "line", "lines") end
 	end
 	if letters then out[#out + 1] = counted(letters, "character", "characters") end
-	return table.concat(out, ", ") .. " selected"
+	return table.concat(out, ", ") .. " selected", stays
 end
