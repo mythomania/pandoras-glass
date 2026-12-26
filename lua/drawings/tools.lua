@@ -256,7 +256,7 @@ function M.new(o)
 	end
 
 	-- What the list shows: what is being moved, erased or drawn is seen as it's going to be.
-	local units = 1
+	local units, latest = 1, nil --: is(latest, Optional(List(Shape)))
 	local function draw(list, w)
 		--: is(list, display.DisplayList); is(w, Number)
 		local x, y = o.origin()
@@ -334,6 +334,9 @@ function M.new(o)
 	return { tools = tools, over = function(w)
 		noted:read("")
 		units = w
+		-- They also change without the tools, such as by undoing.
+		local now = o.shapes()
+		if now ~= latest then latest, version = now, version + 1 end
 		return { draw = draws, version = version }
 	end, choosers = function()
 		noted:read("")
