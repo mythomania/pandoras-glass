@@ -320,7 +320,7 @@ On branch `launcher`, December 27, 2026. Tried once each with made-up files: in 
 **Sources with a `Findable`: none was connected.** "Only needs a place in the list" in section 2 was wrong. Games, mail, calendars, people and the rest have a Findable, but none has an address that the windows can reach (`begins` in `start.lua` has only the opener for folders), a Way to show it, or an account or folder that somebody set. Each needs those first. The app's own open windows needed nothing: a found file that is open goes to its window.
 
 **Summoning.**
-- A second start of `bin/everything` took 69 to 78 ms until it returned (LuaJIT alone starts in 4 to 6 ms), nearly all of it loading the system module. Now a start without arguments and without an activation token looks for the running instance with the C library alone (`linux/calling.lua`): 14 to 18 ms in six runs. A start with a path still takes the long way (94 ms), as it has to write what is to be opened.
+- A second start of `bin/everything` took 69 to 78 ms until it returned (LuaJIT alone starts in 4 to 6 ms), nearly all of it loading the system module. Now a start looks for the running instance with the C library alone (`linux/calling.lua`), after it has written what is to be opened: 14 to 18 ms without a path, 25 to 33 ms with one (94 before). `state=`, `web=` and `change=` take the long way.
 - It now closes the search window if that is open.
 - "Open search with a key from anywhere" in the search window turns on following `keys.keys` (`sys.keys`, the portal). The preferred key is Super+Space. If the desktop gives a key, a message says how it's pressed; otherwise it says which command to set a key for. Nothing is written into any desktop's settings.
 - **On Hyprland** the message has the line in both forms, as Hyprland reads `hyprland.lua` from 0.55 and no `hyprland.conf` from 0.57: `hl.bind("SUPER + space", hl.dsp.exec_cmd("…/bin/everything"))` and `bind = SUPER, space, exec, …/bin/everything`.
@@ -336,7 +336,7 @@ On branch `launcher`, December 27, 2026. Tried once each with made-up files: in 
 **Applications** (`lua/applications/`): `Application` with `start`; `desktop_entries.lua` reads the menu's .desktop files (shared with the games' reader through `programs/desktop_entry.lua`); `starting.lua` runs one through `/bin/sh`, detached, in a systemd scope `app-everything-NAME-N.scope` where the user's systemd can be reached. The source (`everything/application_source.lua`) is the last one, gives nothing for an empty field, reads the list when first asked and keeps a trigram index of it (`finding.by_pieces`).
 - Tried with one made-up entry that creates files in the trial's own folder: found by name and by keyword, started on Enter; an entry with `Terminal=true` wasn't listed. With `$HOME` and `;` in its quoted arguments, the files got exactly those names, and `%c` became the entry's name.
 - **Who holds what.** `linux/apart.lua` can start any program as the user. Only `linux/system.lua` makes one, and hands it to `applications/on_linux.lua` and nowhere else. `sys.applications(folder_at)` gives the app the list of the menu's entries, each with a `start` of its own: whoever holds an `Application` can start that entry and nothing else, and nobody can pass a command, a path or arguments. What runs is what a `.desktop` file in the menu's folders names (or `systemd-run` with it); `Exec` is split and its field codes are expanded by the specification's rules in `programs/desktop_entry.lua`, each word one argument, and no shell is involved. The search window gets the applications source, and through it only `start` of entries. A second start of `bin/everything` and the key's message start nothing.
-- A started program's standard outputs are `/dev/null` opened for reading, because the C binding opens nothing for writing for a new program (c.md); a program that insists on writing there gets an error.
+- **Standard outputs.** Where the user's systemd can be reached, it starts the program, as a service `app-everything-NAME-N.service` in `app.slice` with our environment and directory, and what the program writes is in the journal. The command line was tried by hand with a made-up command (the line it printed was in the journal); from the app it wasn't, as the private session has no systemd. Without systemd the app starts the program itself, and the program inherits the app's own standard outputs, as with any launcher: the journal or nothing where a desktop started the app, the terminal where a person did (tried: the line a made-up entry printed was in the app's own output). The C binding wasn't changed for this: it still opens files for a new program only for reading (c.md, "Files that lead into memory"). Opening exactly `/dev/null` for writing would need a new kind of claim in the binding's generator (none says that a text is one fixed text), which is a larger change than this rare case is worth unless somebody wants the outputs thrown away.
 - Not tried: the systemd scope (the private session has no user systemd), real applications, many entries.
 - Not built: `DBusActivatable`, the activation token, the entry's `Actions`, entries in subfolders, Windows. "Open with" in the app registers the app with Windows' menus; it doesn't open a thing in another program, so an application isn't offered as another way to open a file yet.
 
@@ -347,6 +347,36 @@ On branch `launcher`, December 27, 2026. Tried once each with made-up files: in 
 **Staying, agreed with `a73b444c073794419`:** Quit always ends the process, and switching the setting off while no window is open ends it too, once the message about it is closed (tried).
 
 **Known rough edges:** an answer's row says "Press Enter to copy" in its note, as there is no place for what Enter does.
+
+### Our own things as sources: the pattern, and the first ones
+
+`sources.found(findable, conditions, most, entry_of, add, ended)` asks anything that is a `finding.Findable` and turns what it finds into rows; `everything/typed_search.lua` makes the conditions of the typed text. A source of our own is that call plus three answers: what is asked, what a row says, and what Enter does.
+
+| Source | What is asked | Enter | Where |
+|---|---|---|---|
+| Open windows | the program's list of windows, by name, for a typed text | goes to the window | `program.lua` |
+| Recently opened | as before | opens it | `program.lua` |
+| Notes | the notebooks of the folders that the person named (`notes/obsidian.lua`: Markdown files, Obsidian's vaults), by title, properties and text | opens the note's file in the text way | `everything/notes_source.lua`, wired in `start.lua` |
+
+- An open thing is one row: the window's row has the key of its thing, so the row of the file or the recent thing doesn't come beside it. The same holds for a note and its file.
+- **Naming a notebook:** with a folder in the front window, the search window has "Search this folder as notes" and "Stop searching this folder as notes". The folders are in `notebooks.json` in the settings folder. Nothing looks for notebooks by itself.
+- Tried on a made-up folder with three notes: found by title ("pear"), by text ("varnish", in a subfolder, which the row names), Enter opened the file, and taking the folder away emptied `notebooks.json`.
+- Not tried: a large notebook, two notebooks, a note that changes while the app runs (the notebook is opened once and kept).
+- **With no window open, the search offers only "Quit"** besides what is typed for. The clipboard history and the program's other actions run in a window (`copies.lua`, `thing_window.lua`), so the launcher can't reach them when all is closed.
+- **Copies while no window is open** (asked by `a60484ead01c5c27b`): with "Keep running" on, copies from other programs switched on and all windows closed, a text copied with `wl-copy` was in the clipboard history afterwards.
+
+What each further one costs, from the app's own code:
+
+| Source | Cost | Why |
+|---|---|---|
+| Logseq graphs, Org folders | small each | `notes/logseq.lua` and `notes/org.lua` open a folder as `obsidian.lua` does; it needs a kind beside the path in `notebooks.json`, and a way to say it when the folder is named |
+| Tasks in notes | small | `notebook.task_list` gives them; Enter opens the note |
+| Joplin, Notion | medium, and they ask a server | an address and a secret to keep; nothing is built for keeping secrets of a source |
+| Agent sessions | small for a row that opens the session's folder; large for showing the session | `agent_sessions.findable` over saved sessions exists; no way shows a session |
+| People, calendars | medium each | something to ask is a file or folder the person names, as with notes; a way to show a person or an event is missing, and without one Enter can only open the file as text |
+| Games | medium | libraries exist; `games/running.lua` starts them through the general way to run programs, which would have to become as narrow as the applications' first |
+| Marks, money, cards to learn | medium each | each needs what it's kept in named, and a way to show one |
+| Feeds, mail, chats | large | accounts, secrets, a server, and ways to show them; chats have no Findable |
 
 ### What each of our own sources needs before it can be found
 
