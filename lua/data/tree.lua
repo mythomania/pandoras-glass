@@ -15,17 +15,19 @@
 local edits = require("text.edit")
 local language = require("data.language")
 local parts = require("data.parts")
+local pieces = require("text.pieces")
 
 local M = {}
 
 --: local Entry = language.Entry
 --: local Inside = language.Inside
+--: local Listed = language.Listed
 --: local New = language.New
 --: local Part = edits.Part
 --: Span = { from = Number, to = Number }
 -- value: of a text, what it says; of others, their source. style: how it's written, in the words of its language. tag, anchor: of YAML, without their marks. comments: those that stand in it by themselves, in the order of the text. same: the one that this is the same as.
 -- spots: where else its name stands, as in TOML. spans: all lines that say something of it, if that isn't one piece.
---: Node = { kind = String, value = String, style = String, tag = String, anchor = String, items = List(Node), comments = List(Span), entry = Entry, over = Optional(Node), inside = Optional(Inside), same = Optional(Node), spots = List(Span), spans = List(Span) }
+--: Node = { kind = String, value = String, style = String, tag = String, anchor = String, items = List(Node), comments = List(Span), entry = Entry, over = Optional(Node), inside = Optional(Listed), same = Optional(Node), spots = List(Span), spans = List(Span) }
 --: Read = { root = Node, comments = List(Span), starts = List(Entry), mistakes = List(language.Mistake) }
 -- A value as a language writes it in one line, whichever it's from; or nil and why it can't.
 --: Inline = Function({ Node }, { Optional(String), Optional(String) })
@@ -265,8 +267,9 @@ function M.language(spec)
 	end
 	--: is_function(nodes_by_key, { Read }, { Map(String, Node) })
 
-	local function read(text)
-		--: is(text, String)
+	local function read(content, _)
+		--: is(content, pieces.Pieces)
+		local text = pieces.whole(content)
 		local now = read_of(text)
 		local root, node_of, by_place = now.root, nodes_by_key(now), {}
 		--: is(by_place, Map(Number, Node))
@@ -277,7 +280,8 @@ function M.language(spec)
 		end
 		--: is_function(note, { Node }, {})
 		note(root)
-		local empty = { at = 0, key = "", kind = "file", items = {}, entries = {}, ends = #text, is_closed = true } --: is(empty, Inside)
+		local empty = { at = 0, key = "", kind = "file", items = {}, entries = {}, ends = #text, is_closed = true } --: is(empty, Listed)
+		local insides = {} --: is(insides, Map(Number, Inside))
 
 		-- lost: how many comments go, or come if it's below 0. The edit, if the text then says that: `changed` in the lists and records in it, and as it did elsewhere. holder: where the entry is that it was about, and index: which one there.
 		local function done(made, changed, lost, holder, index)
@@ -301,10 +305,12 @@ function M.language(spec)
 		end
 		--: is_function(done, { List(Part), Map(Node, List(Want)), Number, List(Number), Number }, { Optional(language.Edit), Optional(String) })
 
-		local doc = { text = text, inside = function(at, _)
+		local doc = { content = content, between = function(from, to) return text:sub(from + 1, to) end, whole = function() return text end, inside = function(at, _)
 			--: is(at, Number)
-			local node = by_place[at]
-			return node and node.inside or empty
+			local node, there = by_place[at], insides[at]
+			there = there or language.inside(node and node.inside or empty)
+			insides[at] = there
+			return there
 		end, around = function(place)
 			--: is(place, Number)
 			local low, high, starts = 1, #now.starts, now.starts
@@ -324,7 +330,7 @@ function M.language(spec)
 				over = over.over
 			end
 			return out
-		end, mistakes = function() return now.mistakes end, set = function(entry, source)
+		end, mistakes = function() return now.mistakes end, found = function() return now.mistakes end, set = function(entry, source)
 			--: is(entry, Entry); is(source, String)
 			local node = node_of[entry.key]
 			local over = node and node.over
@@ -460,14 +466,15 @@ function M.language(spec)
 		--: is(doc, language.Doc)
 		return doc
 	end
-	--: is_function(read, { String }, { language.Doc })
+	--: is_function(read, { pieces.Pieces, Optional(language.Before) }, { language.Doc })
 
-	local own = { read = read, source_of = spec.source_of, typed_of = spec.typed_of, glimpse = function(text, entry)
-		--: is(text, String); is(entry, Entry)
-		local node = nodes_by_key(read_of(text))[entry.key]
+	local own = { read = read, source_of = spec.source_of, typed_of = function(doc, entry) return spec.typed_of(doc.whole(), entry) end, glimpse = function(doc, entry)
+		--: is(doc, language.Doc); is(entry, Entry)
+		local node = nodes_by_key(read_of(doc.whole()))[entry.key]
 		return node and glimpse_of(node) or ""
-	end, copied = function(text, entries)
-		--: is(text, String); is(entries, List(Entry))
+	end, copied = function(doc, entries)
+		--: is(doc, language.Doc); is(entries, List(Entry))
+		local text = doc.whole()
 		local by_key, nodes = nodes_by_key(read_of(text)), {}
 		--: is(nodes, List(Node))
 		for _, one in ipairs(entries) do nodes[#nodes + 1] = by_key[one.key] end

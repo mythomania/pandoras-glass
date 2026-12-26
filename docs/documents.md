@@ -285,9 +285,18 @@ lowest depth in it, and how many commas are there. The branches add that up, so 
 | put right after a change in one piece | 14 µs | 14 µs |
 | memory besides the text | 0.4 MB | 6 MB |
 
-Only adding up and counting were tried, and only for JSON. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; problems and conditions in all of it, which are looked
-for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any order, so its headers are kept by their path; YAML's names for values, too. Until the text has its tree, all of it is read again after each change, up to the 4 MB that are
-the limit for texts now.
+**Built for JSON** (`data/brackets.lua`), with commas and what is irregular in each piece, but only for the state that it really begins in. A list of 32 KB or more, and a file with a value on each line, is read only where somebody looks, as long as it's plain: no comments of its own and nothing missing. All else is read a whole list or record at a time, passing over what is
+in brackets there. The tree makes a line only once it's asked for (`data/structure.lua`), and mistakes that are known are carried on after a change, by looking around it. Tried without a window, with 50 lines read again after each change [T]:
+
+| | 1 MB | 4 MB | 57 MB |
+|---|---|---|---|
+| list of records, first look | 4 ms | 11 ms | 160 ms |
+| change a value, delete, move, undo | 1 to 2 ms | 1 to 2 ms | 1 to 2 ms |
+| look for all mistakes, once asked | 0.24 s | 1.1 s | 18 s |
+| 17,000 and 68,000 names in one record, a change | 40 to 80 ms | 0.2 to 0.4 s | |
+
+It was compared with the reader before it on random texts and changes, also broken ones: the same. *Missing:* looking for mistakes in slices, and all of this for YAML, TOML and INI, which are still read whole after each change. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; problems and conditions in all of it, which are looked
+for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any order, so its headers are kept by their path; YAML's names for values, too. A file opens up to 4 MB now, which is the limit of `everything/open_text.lua`.
 
 ### What is allowed
 
@@ -338,8 +347,8 @@ its name. *Not tried.*
 ### In which order
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
-   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: 1 MB of JSON, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
+   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked, and then stay known. Comments
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: none of JSON that opens at all, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
 3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
 4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.

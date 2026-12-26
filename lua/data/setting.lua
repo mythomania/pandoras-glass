@@ -29,14 +29,14 @@ end
 -- What is in the file's one record.
 local function top_of(doc)
 	--: is(doc, Doc)
-	local one = doc.inside(language.WHOLE, "").entries[1]
+	local one = doc.inside(language.WHOLE, "").entry(1)
 	return one and one.kind == "record" and doc.inside(one.value_from, one.key) or nil
 end
 --: is_function(top_of, { Doc }, { Optional(Inside) })
 
 local function named(inside, name)
 	--: is(inside, Inside); is(name, String)
-	for _, one in ipairs(inside.entries) do if one.name == name then return one end end
+	for _, one in ipairs(language.entries(inside)) do if one.name == name then return one end end
 	return nil
 end
 --: is_function(named, { Inside, String }, { Optional(Entry) })
@@ -44,7 +44,7 @@ end
 function M.put(spoken, text, names, piece)
 	--: is(spoken, Language); is(text, String); is(names, List(String)); is(piece, String)
 	if not text:find("%S") then text = "{}\n" end
-	local doc = spoken.read(text)
+	local doc = language.read_text(spoken, text)
 	local inside = top_of(doc)
 	if not inside then return nil, parts.FAILED end
 	local new, no = spoken.pieces(piece, true)
@@ -70,7 +70,7 @@ function M.put(spoken, text, names, piece)
 			source = whole.source
 		end
 		local edit, why
-		if there then edit, why = doc.set(there, source) else edit, why = doc.add(inside.at, inside.key, #inside.entries, { { name = name, source = source } }) end
+		if there then edit, why = doc.set(there, source) else edit, why = doc.add(inside.at, inside.key, inside.count, { { name = name, source = source } }) end
 		if not edit then return nil, why end
 		return applied(text, edit.parts), nil
 	end
@@ -80,13 +80,13 @@ end
 
 function M.drop(spoken, text, names)
 	--: is(spoken, Language); is(text, String); is(names, List(String))
-	local doc = spoken.read(text)
+	local doc = language.read_text(spoken, text)
 	local inside, gone = top_of(doc), nil --: is(gone, Optional(Entry))
 	for i, name in ipairs(names) do
 		local there = inside and named(inside, name)
 		if not there then return text, nil end
 		-- The outermost one that has nothing else in it.
-		if not gone or inside and #inside.items > 1 then gone = there end
+		if not gone or inside and inside.size > 1 then gone = there end
 		inside = there.kind == "record" and i < #names and doc.inside(there.value_from, there.key) or nil
 	end
 	if not gone then return text, nil end
@@ -98,7 +98,7 @@ end
 
 function M.differences(spoken, before, after)
 	--: is(spoken, Language); is(before, String); is(after, String)
-	local a, b = spoken.read(before:find("%S") and before or "{}"), spoken.read(after:find("%S") and after or "{}")
+	local a, b = language.read_text(spoken, before:find("%S") and before or "{}"), language.read_text(spoken, after:find("%S") and after or "{}")
 	local from, to = top_of(a), top_of(b)
 	if not from or not to or #a.mistakes() > 0 or #b.mistakes() > 0 then return nil end
 	local out = {} --: is(out, List(Difference))
@@ -112,18 +112,18 @@ function M.differences(spoken, before, after)
 			return own
 		end
 		--: is_function(at, { String }, { List(String) })
-		for _, one in ipairs(x and x.entries or {}) do
+		for _, one in ipairs(x and language.entries(x) or {}) do
 			local name = one.name or ""
 			if not named(y, name) then out[#out + 1] = { names = at(name), piece = nil } end
 		end
-		for _, one in ipairs(y.entries) do
+		for _, one in ipairs(language.entries(y)) do
 			local name = one.name or ""
 			local other = x and named(x, name)
 			if other and other.kind == "record" and one.kind == "record" then
 				compare(a.inside(other.value_from, other.key), b.inside(one.value_from, one.key), at(name))
 			elseif not other and one.kind == "record" and one.count > 0 then compare(nil, b.inside(one.value_from, one.key), at(name))
-			elseif not other or other.kind ~= one.kind or a.text:sub(other.value_from + 1, other.value_to) ~= b.text:sub(one.value_from + 1, one.value_to) then
-				out[#out + 1] = { names = at(name), piece = spoken.copied(b.text, { one }) }
+			elseif not other or other.kind ~= one.kind or a.between(other.value_from, other.value_to) ~= b.between(one.value_from, one.value_to) then
+				out[#out + 1] = { names = at(name), piece = spoken.copied(b, { one }) }
 			end
 		end
 	end

@@ -2,15 +2,20 @@
 -- A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 are what is written there.
 --
 -- Places are in bytes from 0, up to and without `to`.
---   Language: read(text) -> Doc. pieces(text, needs_names) -> what was pasted, as New, or nil and why not. copied(text, entries) -> what `pieces` reads again. source_of(typed, kind) -> what is written for something that a person has typed as that kind ("" for any), and what it is then; or nil and why not. typed_of(entry) -> what they see and
---     type instead of its source, and whether that is a source, as no line of text could say it; then also the text that it means, if it has several lines. glimpse(text, entry) -> how a list or record looks in one line, or how that begins
---   Doc: inside(at, key) -> what is in the list or record whose value begins there; WHOLE: of the file itself. around(byte) -> the entries that this byte is in, from the outside in
---     mistakes() -> all that can't be read as it should, in the order of the text
+--   Language: read(content, before) -> Doc; before: the Doc of what the text was, and where it was changed since, so that what is known of the rest stays known. pieces(text, needs_names) -> what was pasted, as New, or nil and why not. copied(doc, entries) -> what `pieces` reads again. source_of(typed, kind) -> what is written for something that a person has typed as that kind ("" for any), and what it is then; or nil and why not. typed_of(entry) -> what they see and
+--     type instead of its source, and whether that is a source, as no line of text could say it; then also the text that it means, if it has several lines. glimpse(doc, entry) -> how a list or record looks in one line, or how that begins
+--   Doc: content: the text it was read from. between(from, to), whole(): of it. inside(at, key) -> what is in the list or record whose value begins there; WHOLE: of the file itself. around(byte) -> the entries that this byte is in, from the outside in
+--     mistakes() -> all that can't be read as it should, in the order of the text. found() -> the same if they are known and can be carried on to the next Doc, or nil
+--   Inside: so many entries are in it (count), and so many items (size), which are entries and the comments that have lines of their own; entry(i), item(i): the i-th. They are read when somebody asks, as there can be a million.
+--     item_at(byte) -> the last item that begins there or before, or 0. item_of(key) -> the one with this key, or that one with it is in. listed: all of it, where it was read at once
 --   These give an Edit, or nil and why not. An Edit says what it does only if the text, read again, has just what was meant:
 --     set(entry, source), rename(entry, name), move(entry, by) with by 1 or -1
 --     remove(entries), also of several lists and records
 --     add(at, key, after, new): into what begins at `at` and is called `key`, behind that many entries
+--
+--   language.inside(listed) -> the Inside of what was read at once. language.entries(inside) -> all of them. language.read_text(spoken, text) -> the Doc of a String
 local edits = require("text.edit")
+local pieces = require("text.pieces")
 
 local M = {}
 
@@ -22,13 +27,54 @@ M.WHOLE = -1
 -- from, to: with its name. first, last: with the comments that belong to it, and what parts it from the next. count: how many are in it. index: which one it is of those beside it, 0 for a comment.
 -- above, behind: comments. why: what is wrong with it. note: what one should know of it, though nothing is wrong.
 --: Entry = { key = String, kind = String, name = Optional(String), name_from = Number, name_to = Number, value_from = Number, value_to = Number, from = Number, to = Number, first = Number, last = Number, index = Number, count = Number, comma = Optional(Number), has_above = Boolean, behind = Optional(String), why = Optional(String), note = Optional(String) }
--- items: entries and the comments that have lines of their own. ends: where it's closed, or the end of the text.
---: Inside = { at = Number, key = String, kind = String, items = List(Entry), entries = List(Entry), ends = Number, is_closed = Boolean }
+-- ends: where it's closed, or the end of the text.
+--: Inside = { at = Number, key = String, kind = String, count = Number, size = Number, entry = Function({ Number }, { Optional(Entry) }), item = Function({ Number }, { Optional(Entry) }), item_at = Function({ Number }, { Number }), item_of = Function({ String }, { Optional(Number) }), ends = Number, is_closed = Boolean, listed = Optional(Listed) }
+--: Listed = { at = Number, key = String, kind = String, items = List(Entry), entries = List(Entry), ends = Number, is_closed = Boolean }
 -- key: of the entry that it was about, as it is then, or nil if there is none. after: where that is. lost: how many comments go with it.
 --: Edit = { parts = List(edits.Part), key = Optional(String), after = Number, lost = Number }
 --: New = { name = Optional(String), source = String }
 --: Mistake = { at = Number, why = String }
---: Doc = { text = String, inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({}, { List(Mistake) }), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
---: Language = { read = Function({ String }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ String, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ String, Entry }, { String }), copied = Function({ String, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+-- doc: as it was. from, to: what of it is another text now, by: how much longer that is.
+--: Before = { doc = Doc, from = Number, to = Number, by = Number }
+--: Doc = { content = pieces.Pieces, between = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({}, { List(Mistake) }), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
+--: Language = { read = Function({ pieces.Pieces, Optional(Before) }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ Doc, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ Doc, Entry }, { String }), copied = Function({ Doc, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+
+function M.inside(listed)
+	--: is(listed, Listed)
+	local items, entries = listed.items, listed.entries
+	return { at = listed.at, key = listed.key, kind = listed.kind, count = #entries, size = #items, entry = function(i) return entries[i] end, item = function(i) return items[i] end, item_at = function(place)
+		--: is(place, Number)
+		local low, high = 0, #items
+		while low < high do
+			local middle = math.floor((low + high + 1) / 2)
+			local one = items[middle]
+			if one and one.from <= place then low = middle else high = middle - 1 end
+		end
+		return low
+	end, item_of = function(key)
+		--: is(key, String)
+		for i, one in ipairs(items) do
+			local own = one.key
+			if key:sub(1, #own) == own and (#key == #own or key:sub(#own + 1, #own + 1) == "/") then return i end
+		end
+		return nil
+	end, ends = listed.ends, is_closed = listed.is_closed, listed = listed }
+end
+--: is_function(M.inside, { Listed }, { Inside })
+
+function M.entries(inside)
+	--: is(inside, Inside)
+	local listed, out = inside.listed, {} --: is(out, List(Entry))
+	if listed then return listed.entries end
+	for i = 1, inside.count do out[i] = inside.entry(i) end
+	return out
+end
+--: is_function(M.entries, { Inside }, { List(Entry) })
+
+function M.read_text(spoken, text)
+	--: is(spoken, Language); is(text, String)
+	return spoken.read(pieces.of(text), nil)
+end
+--: is_function(M.read_text, { Language, String }, { Doc })
 
 return M
