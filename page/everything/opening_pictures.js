@@ -55,7 +55,7 @@ export default function opening_pictures({ tiles, file_of }) {
 						open(now, (opened, trouble) => hear({ opened, why: trouble }));
 					});
 				},
-				crop: (_, _is_png, give) => give(undefined),
+				crop: (_, _is_png, _shapes, give) => give(undefined),
 			});
 		});
 	}

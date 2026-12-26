@@ -118,6 +118,18 @@ function M.of_hex(digits)
 end
 --: is_function(M.of_hex, { String }, { Number })
 
+-- What M.hex gives, also with spaces around it or without "#"; nil: it isn't one.
+function M.any_hex(text)
+	--: is(text, String)
+	local digits, clear = text:match("^%s*#?(%x%x%x%x%x%x)(%x%x)%s*$")
+	if not digits then digits = text:match("^%s*#?(%x%x%x%x%x%x)%s*$") end
+	if not digits then return nil end
+	-- of_hex puts 255 before the digits, so the last byte is the one that was given.
+	local a = clear and M.of_hex(clear) % 256 or 255
+	return a * 2 ^ 24 + M.of_hex(digits) % 2 ^ 24
+end
+--: is_function(M.any_hex, { String }, { Optional(Number) })
+
 -- The background of selected text of the color `ink`, and the color of a line around it, or nil for none. halo: the color around the letters: what is behind isn't known then, and the two can be recognized over anything (ui.highlight).
 function M.selected(ink, halo)
 	--: is(ink, Number); is(halo, Optional(Number))

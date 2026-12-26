@@ -477,13 +477,18 @@ local function subtitles_beside(path)
 end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
+-- Without the size of the interface: a picture has its own.
+local function letters(size) return { fonts = person.style(16).fonts, size = size } end
+local function pixels_of(shapes, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, shapes, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
-	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping }) }),
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of }), draw = function(wanted)
+		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, saved = wanted.saved, style = letters, palette = shipped.palette })
+	end }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end }),

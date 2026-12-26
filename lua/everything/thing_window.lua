@@ -310,16 +310,19 @@ function M.open(program, first, saved, told, as)
 		return true
 	end
 	--: is(ask_text, invoking.Ask)
-	local function ask_line(label, text, got)
-		--: is(label, String); is(text, String); is(got, Function({ String }, {}))
+	-- at: where in the window; nil: with the other controls.
+	local function ask_text_at(label, text, at, got)
+		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {}))
 		beside_kept:forget("typed")
 		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms })
 		field:select(0, texts.size(text))
 		field:ask()
-		local new = { at = nil, is_wide = false, label = label, field = field, got = function(value) if type(value) == "string" then got(value) end end } --: is(new, Typed)
+		local new = { at = at, is_wide = false, label = label, field = field, got = function(value) if type(value) == "string" then got(value) end end } --: is(new, Typed)
 		typed = new
 		noted:wrote("typed")
 	end
+	--: is_function(ask_text_at, { String, String, Optional(presentations.Box), Function({ String }, {}) }, {})
+	local function ask_line(label, text, got) ask_text_at(label, text, nil, got) end
 	--: is_function(ask_line, { String, String, Function({ String }, {}) }, {})
 	-- A text to be read, chosen and copied.
 	local function show_text(label, text)
@@ -851,6 +854,8 @@ function M.open(program, first, saved, told, as)
 	--: is_function(commands, {}, { bindings.Commands })
 	local function press(name, is_in_text, event)
 		--: is(name, String); is(is_in_text, Boolean); is(event, bindings.Event)
+		local tool = editing
+		if tool and tool.press and not is_in_text and tool.press(name) then return true end
 		return bindings.run(program.bindings, commands(), "thing", name, is_in_text, event)
 	end
 	--: is_function(press, { String, Boolean, bindings.Event }, { Boolean })
@@ -1358,7 +1363,7 @@ function M.open(program, first, saved, told, as)
 			end
 		end
 		--: is_function(click, { pressing.Press }, {})
-		by.open({ begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, files = program.files_at(mine.at, say), change_look = change_look, look_for_folders = function(what)
+		by.open({ ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, files = program.files_at(mine.at, say), change_look = change_look, look_for_folders = function(what)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, confirm = program.confirm, clock = program.clock, written = program.written, is_cut = function(one) return program.cut.has(one.at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,

@@ -806,6 +806,8 @@ function M.new(o)
 		local children, places, area = { under_of(el) }, {}, el.plane:area()
 		--: is(children, List(elements.Element))
 		--: is(places, List(surfaces.Area))
+		local over = el.over
+		if over then children[2], places[1] = { kind = "drawing", key = "over", w = 0, h = 0, draw = over.draw, args = { over.version } }, { x = 0, y = 0, w = el.w, h = el.h } end
 		for _, mark in ipairs(el.marks or {}) do
 			local worn = wear(dress, "mark", mark.look)
 			local near = { kind = "mark", name = mark.look and mark.look.name, path = path .. "/" .. tree.step(mark.key), chosen = list ~= nil and list.o.choice:has(mark.key), open = false,
@@ -849,7 +851,7 @@ function M.new(o)
 		local worn, path = wear(dress, "plane", el.look), around.path .. "/" .. tree.step(el.key)
 		local near = near_of("plane", el.look, around, path, false, el.states)
 		local mask, may = met(worn, near)
-		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks)
+		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks) .. (el.over and "\0\0" .. el.over.version or "")
 		if not kept or kept.el.plane ~= el.plane or kept.el.w ~= el.w or kept.el.h ~= el.h or kept.el.picture ~= el.picture or kept.el.list ~= el.list or kept.dress ~= dress
 			or kept.ink ~= ink or kept.sign ~= sign then
 			local plane, w, h, across = el.plane, el.w, el.h, kept and kept.across or bars.new()
