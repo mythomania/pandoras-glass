@@ -464,7 +464,7 @@ function M.new(o)
 	end
 	--: is_function(place_in, { Json, String, Layout }, { Optional(Place) })
 
-	local function place(tag, now, told)
+	local function place_of(tag, now, told)
 		--: is(tag, String); is(now, Layout); is(told, Function({ Optional(Place) }, {}))
 		read("clients", function(all)
 			--: is(all, Optional(Json))
@@ -476,7 +476,7 @@ function M.new(o)
 			told(nil)
 		end)
 	end
-	--: is_function(place, { String, Layout, Function({ Optional(Place) }, {}) }, {})
+	--: is_function(place_of, { String, Layout, Function({ Optional(Place) }, {}) }, {})
 
 	local function put(tag, wanted, now, done, told)
 		--: is(tag, String); is(wanted, Place); is(now, Layout); is(done, Function({}, {})); is(told, Function({ Optional(String) }, {}))
@@ -524,7 +524,7 @@ function M.new(o)
 				done()
 				if not workspace or now.seen[workspace] then return told(nil) end
 				layout(function(after)
-					if after then place(tag, after, function(own)
+					if after then place_of(tag, after, function(own)
 						local is_on = own and own.workspace
 						told(is_on and not after.seen[is_on] and is_on:gsub("^name:", ""):gsub("^special:", "") or nil)
 					end) end
@@ -548,7 +548,7 @@ function M.new(o)
 		local wanted, now, is_reading, waiting = nil, nil, false, nil
 		--: is(wanted, Optional(Place)); is(now, Optional(Layout)); is(waiting, Optional(Function({}, {})))
 		return { place = function(told)
-			layout(function(there) if there then place(tag, there, told) else told(nil) end end)
+			layout(function(there) if there then place_of(tag, there, told) else told(nil) end end)
 		end, prepare = function(to)
 			wanted, is_reading = to, true
 			layout(function(there)

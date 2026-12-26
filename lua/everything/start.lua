@@ -175,7 +175,7 @@ sys.hear_shade(look.by_desktop)
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
 local ways = {
 	require("everything.ways.folder")({ blank = blank }),
-	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
 	require("everything.ways.data")(coloring),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
