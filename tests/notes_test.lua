@@ -208,6 +208,37 @@ function IMPLS.joplin(world)
 	return own
 end
 
+-- There is no account, so this isn't Notion, but tests/notion_server.lua.
+function IMPLS.notion(world)
+	local columns = { Name = "title", Tags = "multi_select", Kind = "rich_text", When = "date", Stage = "select", Count = "number", Done = "checkbox", Site = "url" }
+	local there = require("notion_server").new(world.tools, "made-up", columns, function() return NOW end)
+	local json, module, beside = require("web.json"), require("notes.notion"), world.directory()
+	local read = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/notion.json"), 100))))
+	local connection = require("net.routes").connect(world.tools, there.reach, read.about, read.routes, { base = "", headers = module.HEADERS, sign = module.sign("made-up") })
+	local function start()
+		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+	end
+	local own = { again = start, there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
+	own.notebook = start()
+	local function find(title) for _, page in pairs(there.pages) do if page.values.Name == title then return page end end error("no " .. title) end
+	own.find = find
+	own.raw = function()
+		local all = {}
+		for _, page in pairs(there.pages) do
+			if not page.is_in_trash then
+				local lines = { page.text }
+				for name, value in pairs(page.values) do if value ~= "" and value ~= false then lines[#lines + 1] = name .. "=" .. (type(value) == "table" and (value.start or table.concat(value, ",")) or tostring(value)) end end
+				table.sort(lines)
+				all[page.id] = table.concat(lines, "\n")
+			end
+		end
+		return all
+	end
+	own.type = function(title, text) local page = find(title) page.text = page.text .. (page.text == "" and "" or "\n\n") .. text end
+	own.box = function(text) return "- [ ] " .. text end
+	return own
+end
+
 function CHECKS.adds_and_finds(world, own, eq)
 	local book = own.notebook
 	eq(titles(world, book), "", "empty")
@@ -243,13 +274,18 @@ function CHECKS.links_lead_somewhere(world, own, eq)
 	start = page_of(world, book, "Start")
 	change(world, book, { link(start, "the goal", { is = "note", page = goal }) })
 	start, goal = page_of(world, book, "Start"), page_of(world, book, "Goal")
-	change(world, book, { link(start, "its part", { is = "note", page = goal, block = text_block(goal, "Second part") }) })
+	local its_part = link(start, "its part", { is = "note", page = goal, block = text_block(goal, "Second part") })
+	if own.only_notes then
+		eq(world.ask(function(told) return book.change({ its_part }, told) end).is, "failed", "a link to a heading")
+		its_part.to.block = nil
+	end
+	change(world, book, { its_part })
 	start, goal = page_of(world, book, "Start"), page_of(world, book, "Goal")
 	local this_one = link(start, "this one", { is = "note", page = goal, block = text_block(goal, "that is meant") })
 	if own.only_headings then
 		eq(world.ask(function(told) return book.change({ this_one }, told) end).is, "failed", "a link to a paragraph")
 		this_one.to.block = text_block(goal, "First")
-	end
+	elseif own.only_notes then this_one.to.block = nil end
 	change(world, book, { this_one })
 	start = page_of(world, own.again(), "Start")
 	eq(only(start), "See the goal, its part, this one, nothing and the net.", "the text is what it was")
@@ -263,10 +299,12 @@ function CHECKS.links_lead_somewhere(world, own, eq)
 	local spot = world.value(whole.open)
 	eq(spot.page.note.title, "Goal", "opened")
 	assert(spot.block == nil and not spot.is_part_lost, "all of it")
-	spot = world.value(part.open)
-	eq(spot.block.text, "Second part", "a heading")
-	spot = world.value(this.open)
-	eq(documents.plain({ spot.block }):gsub("%s+$", ""), own.only_headings and "First" or "The paragraph that is meant.", "a paragraph")
+	if not own.only_notes then
+		spot = world.value(part.open)
+		eq(spot.block.text, "Second part", "a heading")
+		spot = world.value(this.open)
+		eq(documents.plain({ spot.block }):gsub("%s+$", ""), own.only_headings and "First" or "The paragraph that is meant.", "a paragraph")
+	end
 	local here = world.value(called(world, book, "Goal").list_links_here)
 	eq(#here, 3, "links here")
 	eq(here[1].page.note.title, "Start", "from there")
@@ -282,7 +320,7 @@ function CHECKS.renaming_keeps_links(world, own, eq)
 		add(world, book, title, { paragraph("To there and the part.") })
 		change(world, book, { link(page_of(world, book, title), "there", { is = "note", page = page_of(world, book, "Old name") }) })
 		local goal = page_of(world, book, "Old name")
-		change(world, book, { link(page_of(world, book, title), "the part", { is = "note", page = goal, block = text_block(goal, "Part") }) })
+		change(world, book, { link(page_of(world, book, title), "the part", { is = "note", page = goal, block = not own.only_notes and text_block(goal, "Part") or nil }) })
 	end
 	local itself = page_of(world, book, "Old name")
 	change(world, book, { link(itself, "Itself", { is = "note", page = itself }) })
@@ -297,7 +335,7 @@ function CHECKS.renaming_keeps_links(world, own, eq)
 		local page = page_of(world, again, title)
 		eq(only(page), "To there and the part.", "the text")
 		eq(world.value(page.links[1].to.open).page.note.title, "New name", "it leads there")
-		eq(world.value(page.links[2].to.open).block.text, "Part", "and to the part")
+		if not own.only_notes then eq(world.value(page.links[2].to.open).block.text, "Part", "and to the part") end
 	end
 	eq(world.value(page_of(world, again, "New name").links[1].to.open).page.note.title, "New name", "to itself")
 	eq(#world.value(called(world, book, "New name").list_links_here), 5, "links here")
@@ -793,6 +831,62 @@ function CHECKS_OF.joplin(world, own, eq)
 	assert(result.why:find("history", 1, true), result.why)
 	own.server.stop()
 	eq(world.ask(function(told) return book.find(property.anything, told) end).is, "not now", "Joplin isn't running")
+end
+
+function CHECKS_OF.notion(world, own, eq)
+	local book, there = own.notebook, own.there
+	there.new_page({ Name = "Sub", Tags = { "one" } }, "Inside.")
+	local text = "<callout icon=\"x\" color=\"blue_bg\">\nMind <this>\n</callout>\n\nSee <mention url=\"https://www.notion.so/Sub-" .. "00000001111141118111000000000001?pvs=4\">Sub</mention> and [the net](https://example.org).\n\n<page url=\"https://www.notion.so/00000001111141118111000000000001\">Sub</page>\n\nLast."
+	there.new_page({ Name = "Main", Count = 3, Done = true, When = { start = "2026-12-26" }, Site = "https://example.org/" }, text)
+	there.new_page({ Name = "Spans", When = { start = "2026-12-26", ["end"] = "2026-12-28" } }, "")
+	local page = page_of(world, book, "Main")
+	eq(#page.links, 3, "links")
+	for i, title in ipairs({ "Sub", false, "Sub" }) do if title then eq(world.value(page.links[i].to.open).page.note.title, title, "a link of Notion's own") end end
+	eq(page.links[2].to.address, "https://example.org", "an address")
+	eq(values(page.note, "When") .. values(page.note, "Count") .. values(page.note, "Done"), "2026-12-263true", "what it says")
+	eq(values(called(world, book, "Spans"), "When"), "", "a span is no day")
+	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { is = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
+	change(world, book, { { is = "new content", page = page, document = edit(page, "Last", "The *end*, <b>") } })
+	eq(there.pages["00000002-1111-4111-8111-000000000002"].text, (text:gsub("Last%.$", "The \\*end\\*, \\<b>.")), "only this was changed")
+	eq(plain(page_of(world, book, "Main")):match("The .*$"):gsub("%s+$", ""), "The *end*, <b>.", "and it's read so")
+	-- What a column takes.
+	local function set(title, one) return world.ask(function(told) return notebooks.set(book, called(world, book, title), one, told) end) end
+	for _, one in ipairs({ { is = "text", name = "When", text = "2026-02-30" }, { is = "text", name = "Count", text = "3" }, { is = "text", name = "Stage", text = "a, b" }, { is = "text", name = "nowhere", text = "x" } }) do eq(set("Sub", one).is, "failed", one.name) end
+	set("Sub", { is = "time", name = "When", unix_seconds = NOW })
+	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.dates").write(NOW), "a time")
+	local long = ("ä"):rep(3000)
+	eq(set("Sub", { is = "text", name = "Kind", text = long }).is, "done", "a long text")
+	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.Kind, long, "all of it")
+	-- A page inside of another goes only if somebody says so to Notion.
+	page = page_of(world, book, "Main")
+	local short = world.value(function(told) return page.document.change({ { is = "removal", block = page.links[3].block } }, told) end)
+	local result = world.ask(function(told) return book.change({ { is = "new content", page = page, document = short.value } }, told) end)
+	eq(result.is, "failed", "it would be lost")
+	assert(result.why:find("child pages", 1, true), result.why)
+	-- Too many requests, and then too many for too long.
+	there.refuse_next = 2
+	eq(#all_notes(world, book), 3, "asked again")
+	there.refuse_next = 100
+	eq(world.ask(function(told) return book.find(property.anything, told) end).is, "not now", "not now")
+	there.refuse_next = 0
+	-- Somebody writes between looking and writing: in the middle nothing is changed, and behind it stays.
+	for _, theirs in ipairs({ "Mind <that>", "added" }) do
+		page = page_of(world, book, "Main")
+		local mine, first = edit(page, "The *end*", "My *end*"), own.connection.call
+		if theirs == "added" then mine = edit(page, "The *end*", "Our *end*") end
+		own.connection.call = function(name, arguments, hearing)
+			if name == "change_markdown" then
+				own.connection.call = first
+				local at = there.pages[arguments.page_id]
+				at.text = theirs == "added" and at.text .. "\n\nadded" or at.text:gsub("Mind <this>", theirs)
+			end
+			return first(name, arguments, hearing)
+		end
+		eq(world.ask(function(told) return book.change({ { is = "new content", page = page, document = mine } }, told) end).is, theirs == "added" and "done" or "failed", theirs)
+		own.connection.call = first
+	end
+	local now = there.pages["00000002-1111-4111-8111-000000000002"].text
+	assert(now:find("Mind <that>", 1, true) and now:find("Our \\*end\\*", 1, true) and now:find("\n\nadded$"), now)
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

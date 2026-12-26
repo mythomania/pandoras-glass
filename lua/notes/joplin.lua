@@ -394,7 +394,7 @@ function M.open(options, told)
 	local steps = results.steps()
 	list_folders(steps, told, function(folders)
 		local folder = options.folder or folders.first or "Inbox"
-		told(results.done(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, can_have = function(one)
+		told(results.done(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
 			if one.name == CONFLICT then return "only Joplin says what a conflict is" end
 			local kind = KINDS[one.name]
 			if not kind then return "a note in Joplin has no " .. one.name end
