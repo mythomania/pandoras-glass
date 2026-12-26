@@ -27,7 +27,7 @@ local WINDOWS = { 0x20AC, 0x81, 0x201A, 0x192, 0x201E, 0x2026, 0x2020, 0x2021, 0
 local WESTERN = { ["iso-8859-1"] = true, ["windows-1252"] = true, latin1 = true, ["us-ascii"] = true, ascii = true, [""] = true }
 --: is(WESTERN, Set(String))
 
-local function to_utf8(text, set)
+function M.to_utf8(text, set)
 	--: is(text, String)
 	--: is(set, String)
 	if not text:find("[\128-\255]") or json.is_utf8(text) and (set == "utf-8" or set == "utf8" or set == "us-ascii" or set == "") then return text end
@@ -46,7 +46,7 @@ local function to_utf8(text, set)
 	end
 	return (text:gsub("[\128-\255]", "\239\191\189"))
 end
---: is_function(to_utf8, { String, String }, { String })
+--: is_function(M.to_utf8, { String, String }, { String })
 
 local function from_equals(text)
 	--: is(text, String)
@@ -69,15 +69,15 @@ function M.words(text)
 		-- Blanks between two words aren't part of the text.
 		if raw_set and between:find("^%s*$") then between = "" end
 		if between ~= "" or set ~= raw_set then
-			out[#out + 1] = to_utf8(raw, raw_set or "")
+			out[#out + 1] = M.to_utf8(raw, raw_set or "")
 			raw = ""
 		end
-		out[#out + 1] = to_utf8(between, "")
+		out[#out + 1] = M.to_utf8(between, "")
 		raw, raw_set = raw .. (how:lower() == "b" and hash.from_base64(value) or from_equals((value:gsub("_", " ")))), set
 		at = to + 1
 	end
-	out[#out + 1] = to_utf8(raw, raw_set or "")
-	out[#out + 1] = to_utf8(text:sub(at), "")
+	out[#out + 1] = M.to_utf8(raw, raw_set or "")
+	out[#out + 1] = M.to_utf8(text:sub(at), "")
 	return table.concat(out)
 end
 --: is_function(M.words, { String }, { String })
@@ -145,7 +145,7 @@ local function parameters(value)
 			end
 			all = all .. one
 		end
-		found[name] = to_utf8(all, set)
+		found[name] = M.to_utf8(all, set)
 	end
 	return main:lower(), found
 end
@@ -200,7 +200,7 @@ function M.read(bytes)
 		body = decoded(body, (headers["content-transfer-encoding"] or ""):lower())
 		local name = about.filename or more.name
 		if place ~= "attachment" and not name and (kind == "text/plain" or kind == "text/html") then
-			local text = to_utf8(body, (more.charset or ""):lower()):gsub("\r\n", "\n")
+			local text = M.to_utf8(body, (more.charset or ""):lower()):gsub("\r\n", "\n")
 			-- Several are one after the other, as a list of recipients adds its footer.
 			if kind == "text/plain" then content.text = (content.text or "") .. text else content.html = (content.html or "") .. text end
 			return
