@@ -4,6 +4,7 @@
 --   program.new(options) -> Program_; options:
 --     reach; ways: the first one that supports a thing is used; windows: ui.window's; person; smalls: everything.smalls
 --     open_with: nil: the system doesn't support it, or it isn't ready yet
+--     share(path, bindings): opens the window for sharing what is there with other devices -> nil, or why it can't
 --     shipped: the defaults: people, bindings, slots, layout. look: everything.look's. look_file(): the path of its file, which is created if necessary, or nil and why. applied(path): if the program uses the file as a setting, its everything.way description
 --     present(bindings) -> the everything.presentation for the windows of things
 --     trash: files.trash' Trash. date_text(): the current local time, such as "2026-12-26T21:15:00". shown(path): the path as displayed to users. file_with(name, content): the path of a file with this content for another program, or nil. home: the path of the user's home folder. own(): the path of the folder for things that are pasted without a target, which is created if necessary, or nil and why
@@ -11,7 +12,7 @@
 --     find: creates an everything.looking for some roots. folder(path): the folder there
 --     journal: the state from the last run. unix_time, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
---     say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. finish(): saves what isn't saved yet
+--     say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
 --
 -- Windows that the user closes aren't restored. Those that were open when the program ended, by "Quit", a crash or a shutdown, are.
 local arounds = require("everything.around")
@@ -59,9 +60,9 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
---: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
+--: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
@@ -653,7 +654,11 @@ function M.new(o)
 		open_finder(from, "all", "", function() end)
 	end
 
-	program = { open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+	local share = o.share
+	program = { share = share and function(path, own)
+			local why = share(path, bound)
+			if why then own.say(why) end
+		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
 			local path, why = o.look_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
@@ -775,7 +780,7 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end) else look_for_one() end
-	end, quit = quit, say = function(text)
+	end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) end
 	end, asked = function(paths, token)
