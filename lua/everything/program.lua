@@ -67,6 +67,8 @@ local KEEP_MS = 1000
 local MOST_RECENT = 30
 -- How long the next window waits for the one before it when the program starts (ms).
 local PATIENCE_MS = 300
+-- After so long it's said that something is being opened, and again after so long, as what a window says goes away by itself (ms).
+local LOADING_MS, AGAIN_MS = 600, 4000
 local ENDINGS = { ["image/png"] = ".png", ["image/jpeg"] = ".jpg", ["image/gif"] = ".gif", ["image/webp"] = ".webp", ["image/avif"] = ".avif", ["image/bmp"] = ".bmp", ["image/svg+xml"] = ".svg", ["image/tiff"] = ".tiff" }
 --: is(ENDINGS, Map(String, String))
 
@@ -251,6 +253,53 @@ function M.new(o)
 	end })
 
 	local program, is_starting = nil, false --: is(program, Optional(thing_windows.Program)); is(is_starting, Boolean)
+	local function notice(text, clicked)
+		--: is(text, String); is(clicked, Optional(Function({}, {})))
+		local close, why = notices.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, wake = o.wake, log = o.log }, text, clicked)
+		if why then o.log(why) end
+		return close
+	end
+	--: is_function(notice, { String, Optional(Function({}, {})) }, { Optional(Function({}, {})) })
+
+	-- What takes long to open, such as something far away, or the first picture while a virus scanner reads the program. It's said in the window in front, or on its own if there is none.
+	local slow, said_in, close_notice = {}, nil, nil --: is(slow, List(String)); is(said_in, Optional(Own)); is(close_notice, Optional(Function({}, {})))
+	local function tell_slow()
+		local first, front, close = slow[1], all[#all], close_notice
+		if close and (not first or front) then
+			close()
+			close_notice = nil
+		end
+		if not first or is_ending then
+			if said_in then said_in.say("") end
+			said_in = nil
+			return
+		end
+		local text = #slow == 1 and "Opening “" .. first .. "”…" or "Opening " .. #slow .. " items…"
+		if front then
+			front.say(text)
+			said_in = front
+			o.wake(tell_slow, o.now_ms() + AGAIN_MS)
+		elseif not close_notice then close_notice = notice(text, nil) end
+	end
+	--: is_function(tell_slow, {}, {})
+	-- Returns what to call once it's open, or can't be.
+	local function loading(name)
+		--: is(name, String)
+		local is_over, is_slow = false, false
+		o.wake(function()
+			if is_over then return end
+			slow[#slow + 1], is_slow = name, true
+			tell_slow()
+		end, o.now_ms() + LOADING_MS)
+		return function()
+			is_over = true
+			if not is_slow then return end
+			for i, one in ipairs(slow) do if one == name then table.remove(slow, i) break end end
+			tell_slow()
+		end
+	end
+	--: is_function(loading, { String }, { Function({}, {}) })
+
 	local function open_at(at, name, before, told)
 		--: is(at, String); is(name, String)
 		--: is(before, Optional(Json))
@@ -278,9 +327,11 @@ function M.new(o)
 			if was == nil then was = done_in.before(key_of(at)) end
 		end
 		opening = opening + 1
+		local loaded = loading(name)
 		local function finish(own, why)
 			--: is(own, Optional(Own)); is(why, String)
 			opening = opening - 1
+			loaded()
 			if own then
 				all[#all + 1] = own
 				for i, one in ipairs(not_shown) do if one == was then table.remove(not_shown, i) break end end
@@ -540,12 +591,10 @@ function M.new(o)
 		table.sort(names, function(a, b) return (tonumber(a) or math.huge) < (tonumber(b) or math.huge) or tonumber(a) == tonumber(b) and a < b end)
 		local many, last = #all, table.remove(names) or ""
 		hidden_on = {}
-		local why = notices.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, wake = o.wake, log = o.log },
-			(many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
+		notice((many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
 				local front = all[#all]
 				if front then front.go_to() end
 			end)
-		if why then o.log(why) end
 	end
 	--: is_function(tell_hidden, {}, {})
 	local function quit()

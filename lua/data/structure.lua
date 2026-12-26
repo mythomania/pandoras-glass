@@ -605,7 +605,7 @@ function M.new(o)
 		elseif key == "insert" then add()
 		elseif not line then return false
 		elseif key == "right" then
-			if line.is_open == false and line.entry.count > 0 then toggle(line, true)
+			if line.is_open == false and (line.unset or line.entry.count > 0) then toggle(line, true)
 			elseif line.is_open then choose(order[(by_key[line.entry.key] or 0) + 1]) end
 		elseif key == "left" then
 			if line.is_open then toggle(line, false) else
@@ -653,7 +653,7 @@ function M.new(o)
 		local line = line_of(key)
 		if not line then return nil, nil end
 		local level, is_open = { level = line.level, index = math.max(1, line.entry.index), count = line.count }, line.is_open --: is(level, controls.Level)
-		if line.entry.count == 0 then is_open = nil end
+		if line.entry.count == 0 and not line.unset then is_open = nil end
 		return level, is_open
 	end, pressed = nil })
 	list = made

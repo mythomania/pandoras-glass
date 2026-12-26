@@ -57,6 +57,8 @@ local windows = require("window.window")
 
 -- Bytes of glyph images kept, as on Linux.
 local GLYPH_BYTES = 32 * 1024 * 1024
+-- ERROR_SHARING_VIOLATION
+local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
@@ -149,13 +151,23 @@ return function(opts)
 	local network = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
 	local socket = { wake = turns.wake, wait = turns.wait } --: is(socket, waiting.Waiting)
 	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), tools = { now_ms = now_ms, wake = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
-	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
+	local why_of = texts(c, memory).why
+	-- What shut programs in and wasn't taken away, as this program ended before that. Those of another one that runs are left alone.
+	local state, notes = opts.name and own_directory("state"), ""
+	if state then
+		local ok, why = disk.make_private(path.join(state, "containers"))
+		if ok then notes = path.join(state, "containers") else log("what shuts programs in can't be written down: " .. tostring(why)) end
+		for _, one in ipairs(ok and disk.list(notes) or {}) do
+			local is_clear, code = c.win_clear_shut(path.join(notes, one.name))
+			if not is_clear and math.abs(code or 0) ~= IN_USE then log("the container " .. one.name .. " is still there: " .. why_of(code)) end
+		end
+	end
+	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, notes = notes, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
 	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms })
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
 	local index = indexes({ start = start, wake = turns.wake, now_ms = now_ms, log = log })
-	local why_of = texts(c, memory).why
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}

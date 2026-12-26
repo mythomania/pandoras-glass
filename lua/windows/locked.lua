@@ -1,6 +1,6 @@
 -- Starts the processes of locked.process, on Windows: LuaJIT anew, in an AppContainer that is given nothing (tools/win/locked.c). If Windows can't do that, none is started. docs/windows.md
 --
---   locked({ c, memory, turns, root, random, now_ms, log }) -> a locked.process StartOther; as windows.system has them
+--   locked({ c, memory, turns, root, random, notes, now_ms, log }) -> a locked.process StartOther; as windows.system has them. notes: win_shut's
 local lines = require("windows.starting")
 local hash = require("web.hash")
 local memories = require("bind.memory")
@@ -14,7 +14,7 @@ local win = require("c.win")
 
 local LOOK_MS = 10
 
---: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, root = String, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, root = String, random = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 return function(opts)
 	--: is(opts, Options)
@@ -34,7 +34,7 @@ return function(opts)
 	local function start(work)
 		--: is(work, processes.Work)
 		let_read()
-		local container, code = c.win_shut_tight("everything.reads." .. hash.hex(opts.random(16)))
+		local container, code = c.win_shut_tight("everything.reads." .. hash.hex(opts.random(16)), opts.notes)
 		if not container then return nil, "it can't be shut in: " .. why_of(code) end
 		-- LuaJIT opens files by the names of Windows.
 		local root = opts.root:sub(2)
