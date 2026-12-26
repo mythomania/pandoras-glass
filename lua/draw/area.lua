@@ -2,7 +2,7 @@
 -- segment as in font-rs (Raph Levien), without oversampling.
 --
 --   area.coverage(memory, contours, w, h, by); area.shape, area.fill and
---   area.stride for those who change an outline's points on the way
+--   area.stride are for callers that modify the points of an outline in between
 --     (text.outline)
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
@@ -13,15 +13,15 @@ local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.m
 --: local Affine = harfbuzz.Affine
 --: local Floats = memories.Floats
 --: local Doubles = memories.Doubles
--- An outline: `at` has x, y and kind (as Font:outline's) of each point, and
--- each contour is `size` points of it, from point `from`.
+-- An outline: `at` has x, y and kind (as in Font:outline) of each point.
+-- Each contour is `size` points of it, starting at point `from`.
 --: Ring = { from = Number, size = Number }
 --: Shape = { at = Doubles, rings = List(Ring) }
 
 
 local M = {}
 
--- The points that keep(kind) wants; contours without any are left out.
+-- The points for which keep(kind) is true. Contours without any are left out.
 function M.shape(memory, contours, keep)
 	--: is(memory, memories.Memory)
 	--: is(contours, List(Contour))
@@ -49,10 +49,10 @@ end
 
 function M.every() return true end
 
--- Accumulation buffers hold each row in w + 2 cells: the w pixels, and the
--- cells a segment at the right edge (x = w) writes to, which come after
--- every pixel of the row in the running sum. A closed outline's cells in a
--- row add up to nothing, so the sum carries nothing into the next row.
+-- Accumulation buffers have w + 2 cells per row: the w pixels, and the cells
+-- that a segment at the right edge (x = w) writes to, which come after
+-- all pixels in the running sum. The cells of a closed outline add up to
+-- 0 in each row, so nothing carries over into the next row.
 local function stride(w) return w + 2 end
 M.stride = stride
 
@@ -108,7 +108,7 @@ local function line(acc, w, h, x0, y0, x1, y1)
 	end
 end
 
--- fine: the chords of a curve miss it by at most a seventh of a pixel over its root.
+-- fine: the maximum distance between the curve and its chords is 1/7 pixel divided by the square root of this.
 local function quad(acc, w, h, x0, y0, x1, y1, x2, y2, fine)
 	--: is(acc, Floats)
 	local ddx, ddy = x0 - 2 * x1 + x2, y0 - 2 * y1 + y2
@@ -165,8 +165,8 @@ local function fill(acc, w, h, shape, fine)
 		local o = 3 * ring.from
 		local sx, sy = at:get(o), at:get(o + 1)
 		local cx, cy = sx, sy
-		-- The control points since the last point on the curve: how many, and
-		-- where. After the last point the curve goes back to the first.
+		-- The control points since the last point on the curve: their number and
+		-- positions. After the last point, the curve returns to the first.
 		local controls, ax, ay, bx, by = 0, 0, 0, 0, 0
 		for i = 1, ring.size do
 			local x, y, kind = sx, sy, 1

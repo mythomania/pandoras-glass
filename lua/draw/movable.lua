@@ -1,14 +1,15 @@
--- Where a group of a list lies, which can change without the list being made
--- anew: moved, zoomed or turned.
+-- The position of a group in a list. It can be changed without rebuilding the
+-- list, to move, zoom or turn the group.
 --
---   movable.new() -> movable, as it is without one
---   movable:put(map, is_going_on). map: { a, b, c, d, e, f }, as a group's;
---     is_going_on: it's still moving. Then nothing in it is fitted to whole
---     pixels, since lines and letters would jump back and forth
---   movable:back(x, y): the point of the group that lies there; nil if it's
---     drawn as a line
---   movable.map, movable.is_going_on, movable.count (how often it was put)
---   movable.is_bending: it's going on, and its size or angle was another at rest
+--   movable.new() -> movable, initially with the identity map
+--   movable:put(map, is_going_on). map: { a, b, c, d, e, f }, as for a group;
+--     is_going_on: whether it's still moving. While it is, nothing in it is
+--     aligned to whole pixels, since lines and letters would jitter
+--   movable:back(x, y): maps a point back to the group's coordinates; nil if the
+--     group is flattened to a line
+--   movable.map, movable.is_going_on, movable.count (of calls of put)
+--   movable.is_bending: it's moving, and its size or angle differs from the last
+--     map at rest
 local harfbuzz = require("text.harfbuzz")
 
 local abs = math.abs
