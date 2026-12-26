@@ -1,10 +1,10 @@
--- For Folders whose server or archive knows files only by their path: which places and which files are the same.
+-- Identity of places and files, for folders whose server or archive only has paths.
 --
---   places.new() -> Places. path: without "/" at the end; a folder has all in it that begins with its path and "/"
---     file(path, file), placed(path, placed), folder(path, folder), subfolder(path, subfolder): the same again, with is_same_as and is_same_place set. Those that are
---       given in only need functions there that are never called
---     path_of(folder), path_of_file(file): nil if they aren't from here
---     renamed(from, to), removed(path), joined(path, other): after it was done here (files.identities)
+--   places.new() -> Places. path: without "/" at the end; a folder contains everything whose path begins with its own and "/"
+--     file(path, file), placed(path, placed), folder(path, folder), subfolder(path, subfolder): return the object with is_same_as and is_same_place set. The functions passed in these
+--       fields are never called
+--     path_of(folder), path_of_file(file): nil if they aren't from this Places
+--     renamed(from, to), removed(path), joined(path, other): must be called after each change (files.identities)
 local files = require("files.file")
 local folders = require("folders.folder")
 local identities = require("files.identities")

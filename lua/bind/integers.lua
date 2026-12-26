@@ -1,17 +1,17 @@
--- C's integers of 64 bits, for the constants in headers. A Number has only 53, and the values of a wrong constant look
--- like any other, so nothing here rounds.
+-- 64-bit integers for the constants in headers. A Number only has 53 bits, and a rounded constant wouldn't be noticed, so
+-- nothing here rounds.
 --
 -- An integer is two halves, `hi` and `lo`, each from 0 to 2^32 - 1, in two's complement. Results are such a pair.
 local bit = require("bit")
 local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
 
 local HALF, SIGN = 2 ^ 32, 2 ^ 31
--- The largest integer up to which a Number tells each from the next.
+-- The largest integer up to which every integer is exact in a Number.
 local EXACT = 2 ^ 53 - 1
 
 local integers = {}
 
--- What `bit` gives has a sign.
+-- `bit` returns signed numbers.
 local function half(number)
 	return number % HALF
 end
@@ -33,7 +33,7 @@ function integers.complement(hi, lo)
 end
 
 function integers.multiply(ahi, alo, bhi, blo)
-	-- Products of 16 bits by 32 fit a Number.
+	-- Products of 16 by 32 bits are exact in a Number.
 	local a0, a1 = alo % 65536, math.floor(alo / 65536)
 	local low = a0 * blo
 	local middle = a1 * blo + math.floor(low / 65536)
@@ -89,7 +89,7 @@ function integers.differ(ahi, alo, bhi, blo)
 	return half(bxor(ahi, bhi)), half(bxor(alo, blo))
 end
 
--- The quotient and the rest of two unsigned integers, of which the second isn't 0.
+-- The quotient and remainder of two unsigned integers. The divisor must not be 0.
 function integers.divide_unsigned(ahi, alo, bhi, blo)
 	local qhi, qlo, rhi, rlo = 0, 0, 0, 0
 	for index = 63, 0, -1 do
@@ -107,7 +107,7 @@ function integers.divide_unsigned(ahi, alo, bhi, blo)
 	return qhi, qlo, rhi, rlo
 end
 
--- The same for two with a sign: towards zero, as in C.
+-- The same for signed integers, rounded towards zero as in C.
 function integers.divide_signed(ahi, alo, bhi, blo)
 	local a_negative, b_negative = ahi >= SIGN, bhi >= SIGN
 	if a_negative then
@@ -126,8 +126,8 @@ function integers.divide_signed(ahi, alo, bhi, blo)
 	return qhi, qlo, rhi, rlo
 end
 
--- An integer as a Number, or nil if a Number can't tell it from its neighbors. The smallest one is itself all the same: raw.exact
--- gives it for no other.
+-- An integer as a Number, or nil if it isn't exact. The smallest one is allowed: raw.exact returns that Number for no
+-- other integer.
 function integers.to_number(hi, lo, unsigned)
 	local negative = not unsigned and hi >= SIGN
 	if negative then
@@ -140,7 +140,7 @@ function integers.to_number(hi, lo, unsigned)
 	return negative and -number or number
 end
 
--- number: a whole one, from -2^53 to 2^53
+-- number: an integer from -2^53 to 2^53
 function integers.from_number(number)
 	local positive = math.abs(number)
 	local hi, lo = math.floor(positive / HALF), positive % HALF

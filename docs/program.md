@@ -61,7 +61,7 @@ Where it differs from ~/git/interact:
 ## How it looks
 
 **The look is data** (`everything/look.lua`): `shipped.look`, and over it the person's file, `$XDG_CONFIG_HOME/everything/look.json`. Nothing that draws has a color of its own; it asks the look while drawing, so all windows follow at once,
-also when another program writes the file. The file is made only when the person changes something. What can't be used in it is named in a window, and the rest counts; it isn't written by the program as long as that is so, since that would be lost. If it isn't JSON at all, what held before stays. A file that is a link, as Home Manager makes them, isn't written to.
+also when another program writes the file. The file is made only when the person changes something. What can't be used in it is named in a window, and the rest counts; the program changes only what it means to, so that stays. If it isn't JSON at all, what held before stays. A link to a file that can't be written, as Home Manager makes them, is said to be one. What is changed here is written after a pause (documents.md, "Settings").
 
     {
       "as": "dark",

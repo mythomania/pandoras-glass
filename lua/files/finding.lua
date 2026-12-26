@@ -1,10 +1,10 @@
--- Finding files by what is known about them, and by what is written in them.
+-- Finding files by their properties and their text.
 --
---   ReadText: read(file, name, told): all that is written in it, or nil if it's nothing that can be read as a text. name: nil if it has none here. documents.searching makes one
---   finding.with_texts(findable, read_text) -> the same Files, also found by their property "text". Whatever doesn't depend on that is still looked up as before, and only what is left is read
+--   ReadText: read(file, name, told): the text of the file, or nil if it can't be read as text. name: nil if it has none here. documents.searching makes one
+--   finding.with_texts(findable, read_text) -> the same Files, also found by the property "text". Other conditions are applied first, so that only the remaining files are read
 --
--- For impls:
---   finding.by_properties(list, read_text) -> a finding.Findable of Files: looks at each. read_text: nil: their texts can't be known
+-- For implementations:
+--   finding.by_properties(list, read_text) -> a finding.Findable of Files that checks each file. read_text: nil: no search in texts
 --   finding.ask_for(steps, file, name, read_text, fail, next_): as finding.by_asking takes it
 local files = require("files.file")
 local finding = require("finding.finding")

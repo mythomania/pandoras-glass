@@ -1,19 +1,19 @@
--- Files for other programs: what they are handed by name, as file managers want it, has to be somewhere under that name.
+-- Temporary files for other programs that need content as a named file, such as file managers.
 --
---   passing({ files, unix_time, directory }) -> { put, tidy }; files: files.on_disk's Files; directory: one that nothing else uses
---   put(name, bytes) -> the path of a file with these bytes whose name is that, as far as a file can have it; or nil and why
---   tidy(): takes away what is older than a day. Nobody says when they are done with a file, and a clipboard can hold a path for long
+--   passing({ files, unix_time, directory }) -> { put, tidy }; files: files.on_disk's Files; directory: used by nothing else
+--   put(name, bytes) -> the path of a file with these bytes and this name, as far as the name is possible; or nil and why
+--   tidy(): removes files older than a day. Programs don't report when they are done, and a clipboard can keep a path for a long time
 local on_disk = require("files.on_disk")
 local path = require("path")
 
--- Each file has a directory of its own, as names can be the same. These are used again, so there are never more.
+-- Each file has its own directory, because names can be equal. The directories are reused, so their number is limited.
 local PLACES, OLD = 64, 86400
 
 --: Options = { files = on_disk.Files, unix_time = Function({}, { Number }), directory = String }
 
 local M = {}
 
--- Without what a name can't have or what would lead elsewhere. ext4 and others allow 255 bytes.
+-- Removes characters that names can't have, and anything that would lead to another directory. ext4 and others allow 255 bytes.
 function M.name_for(name)
 	--: is(name, String)
 	local out = name:gsub("[/%c]", " "):gsub("^[%s.]+", ""):gsub("%s+$", "")
@@ -32,7 +32,7 @@ function M.new(o)
 		--: is(place, Number)
 		return path.join(o.directory, ("%02d"):format(place))
 	end
-	-- How old the newest file there is (s); math.huge if there is none.
+	-- The age of the newest file there in seconds; math.huge if it's empty.
 	local function age_of(place)
 		--: is(place, Number)
 		local age = math.huge
@@ -50,7 +50,7 @@ function M.new(o)
 	return { put = function(name, bytes)
 			--: is(name, String)
 			--: is(bytes, String)
-			-- An empty one, or that of the oldest file.
+			-- An empty directory, or the one with the oldest file.
 			local place, oldest = last % PLACES + 1, -1
 			for i = 1, PLACES do
 				local one = (last + i - 1) % PLACES + 1

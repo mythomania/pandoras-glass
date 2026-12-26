@@ -272,7 +272,10 @@ return function(o)
 						--: is(steps, List(Json))
 						if kept_part.width ~= whole.width or kept_part.height ~= whole.height then steps[1] = part_json(kept_part) end
 						return { is = "object", fields = { steps = { is = "list", items = steps }, of_width = whole.width, of_height = whole.height } }
-					end, large = function() return showing and showing.large end, pictures = function(name)
+					end, large = function()
+						noted:read("")
+						return showing and showing.large
+					end, pictures = function(name)
 						local colors = around.seen("picture", around.thing).checkers
 						return name == seens.CHECKERS and o.checkers(colors.one, colors.other) or nil
 					end, behind = behind, is_shaped = function()
