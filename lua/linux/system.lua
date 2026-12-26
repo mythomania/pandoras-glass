@@ -34,6 +34,7 @@
 --     clipboards: linux.clipboards': open(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
+--     opts.index_keeping: finding.indexes' keeping, or nil
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
 --     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
@@ -162,7 +163,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(WindowOptions, windows.Options)
@@ -460,7 +461,7 @@ return function(opts)
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
-	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
+	local index = indexes({ keeping = opts.index_keeping, start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
 	local place_of = index_places(on_disk)
 

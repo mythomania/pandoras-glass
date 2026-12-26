@@ -67,7 +67,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
---: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
 
@@ -173,7 +173,7 @@ return function(opts)
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
-	local index = indexes({ start = start, wake = turns.wake, now_ms = now_ms, log = log })
+	local index = indexes({ keeping = opts.index_keeping, start = start, wake = turns.wake, now_ms = now_ms, log = log })
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}

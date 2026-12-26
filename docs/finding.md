@@ -118,9 +118,9 @@ A search gives the same results with an index as without one. It finds the files
 
 **Folders in folders:** indexing a folder deletes the separate indexes of the folders in it. Removing it removes those too.
 
-**Names:** a search by name doesn't list the folder each time. An index that is whole answers for names, too; a searched folder without one has its names listed once and kept in memory (`lua/everything/known_names.lua`), checked by the folders' change times while somebody searches.
+**Names:** a search by name doesn't list the folder each time. An index that is whole answers for names, too; a searched folder without one has its names listed once, from when the search window opens, and kept in memory (`lua/everything/known_names.lua`), checked by the folders' change times and by what their `.gitignore` say while somebody searches.
 
-**Building** runs in processes with low priority for processor and disk (not on Windows yet). It pauses on battery, with less than 5 GB of free disk space and when the user says so. For this repository (3,800 files), it takes about 35 s and 62 MB. Searches then take 25 to 300 ms instead of 1 to 4 s.
+**Building** runs in processes with low priority for processor and disk (not on Windows yet): the process that writes an index also lists its folder, reads the texts and hears of changes (`lua/finding/keeping.lua`), so none of that takes the app's own process, which starts it, is told its state, and searches. If that process ends, the app starts it again, and it looks at everything once. It pauses on battery, with less than 5 GB of free disk space and when the user says so. For this repository (3,800 files), it takes about 35 s and 62 MB. Searches then take 25 to 300 ms instead of 1 to 4 s.
 
 **Watches:** all indexes together use at most a quarter of what the system allows, and never more than 20,000. Folders without one are compared by size and time every 15 minutes and when somebody searches; the window says so.
 

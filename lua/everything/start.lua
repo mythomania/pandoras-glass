@@ -66,7 +66,7 @@ if jit.os == "Linux" and not state and not on_web then
 	end
 end
 local own_state = state
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua" })
 local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
@@ -767,7 +767,7 @@ local slow_disk
 do
 	local text_files, open_text = require("everything.text_files"), require("everything.open_text")
 	local limit = sys.most_followed()
-	indexes = require("everything.indexed_folders").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return read_settings(indexing_path) end, write = function(text) return write_settings(indexing_path, "indexing.json", text) end,
+	indexes = require("everything.indexed_folders").new({ keeps_apart = true, tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return read_settings(indexing_path) end, write = function(text) return write_settings(indexing_path, "indexing.json", text) end,
 		folder_at = function(path)
 			slow_disk = slow_disk or sys.disk_folders(true)
 			return slow_disk.at(path)
@@ -793,7 +793,12 @@ do
 end
 
 -- The names in searched folders that have no index, kept in memory.
-local names = require("everything.known_names").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time } })
+local names = require("everything.known_names").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time },
+	-- LuaJIT's own pace is 200: the heap doubles before it's collected. A new pace counts from the end of a collection, so one is done first.
+	listing = function(so)
+		collectgarbage("setpause", so and 125 or 200)
+		if so then collectgarbage() end
+	end })
 
 -- Another lens (lens.lens) is another line here.
 local lenses = { require("lens.kinds.magnifier").kind, require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind }
