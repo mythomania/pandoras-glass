@@ -12,6 +12,7 @@
 --   Of a list of conditions, all have to hold. {}: everything fits
 --
 --   property.fits(properties, conditions, unread) -> whether they hold; or nil and the one of `unread`, UnreadTexts or nil, that has to be read to know. finding.finding reads it
+--   property.folded(properties), property.folded_conditions(conditions) -> the same with their texts folded, for property.fits_folded, which takes both like that: for whoever compares the same ones often
 --   property.depends_on(condition, name) -> whether the property with this name, a text, can decide whether it holds
 --   property.typed(text) -> the conditions of somebody who typed this to look for something: each word is in some text
 --   property.tag(text), title(text), note(text), person(name): what many things have, by the names in property.names
@@ -57,13 +58,15 @@ function M.typed(text)
 end
 --: is_function(M.typed, { String }, { List(Condition) })
 
--- As fits, for one.
-local function holds(properties, wanted, unread)
+local function as_it_is(text) return text end
+
+-- As fits, for one. seen(text): how it's compared.
+local function holds(properties, wanted, unread, seen)
 	--: is(properties, List(Property))
 	--: is(wanted, Condition)
-	--: is(unread, List(UnreadText))
+	--: is(unread, List(UnreadText)); is(seen, Function({ String }, { String }))
 	if wanted.is == "not" then
-		local is_so, open = holds(properties, wanted.condition, unread)
+		local is_so, open = holds(properties, wanted.condition, unread, seen)
 		if open then return nil, open end
 		return not is_so, nil
 	end
@@ -71,7 +74,7 @@ local function holds(properties, wanted, unread)
 		local first = nil
 		--: is(first, Optional(UnreadText))
 		for _, one in ipairs(wanted.conditions) do
-			local is_so, open = holds(properties, one, unread)
+			local is_so, open = holds(properties, one, unread, seen)
 			if is_so then return true, nil end
 			first = first or open
 		end
@@ -83,8 +86,8 @@ local function holds(properties, wanted, unread)
 		if name and own.name ~= name then continue end
 		if wanted.is == "has" then return true, nil end
 		if own.is == "text" then
-			if wanted.is == "text is" and fold(own.text) == fold(wanted.text) then return true, nil end
-			if wanted.is == "text has" and fold(own.text):find(fold(wanted.text), 1, true) then return true, nil end
+			if wanted.is == "text is" and seen(own.text) == seen(wanted.text) then return true, nil end
+			if wanted.is == "text has" and seen(own.text):find(seen(wanted.text), 1, true) then return true, nil end
 		elseif own.is == "number" then
 			if wanted.is == "number from to" and own.number >= (wanted.from or -math.huge) and own.number <= (wanted.to or math.huge) then return true, nil end
 		elseif own.is == "time" then
@@ -102,23 +105,54 @@ local function holds(properties, wanted, unread)
 	end
 	return false, nil
 end
---: is_function(holds, { List(Property), Condition, List(UnreadText) }, { Optional(Boolean), Optional(UnreadText) })
+--: is_function(holds, { List(Property), Condition, List(UnreadText), Function({ String }, { String }) }, { Optional(Boolean), Optional(UnreadText) })
 
-function M.fits(properties, conditions, unread)
+local function all_hold(properties, conditions, unread, seen)
 	--: is(properties, List(Property))
 	--: is(conditions, List(Condition))
-	--: is(unread, Optional(List(UnreadText)))
+	--: is(unread, Optional(List(UnreadText))); is(seen, Function({ String }, { String }))
 	local first = nil
 	--: is(first, Optional(UnreadText))
 	for _, one in ipairs(conditions) do
-		local is_so, open = holds(properties, one, unread or {})
+		local is_so, open = holds(properties, one, unread or {}, seen)
 		if is_so == false then return false, nil end
 		first = first or open
 	end
 	if first then return nil, first end
 	return true, nil
 end
+--: is_function(all_hold, { List(Property), List(Condition), Optional(List(UnreadText)), Function({ String }, { String }) }, { Optional(Boolean), Optional(UnreadText) })
+function M.fits(properties, conditions, unread) return all_hold(properties, conditions, unread, fold) end
 --: is_function(M.fits, { List(Property), List(Condition), Optional(List(UnreadText)) }, { Optional(Boolean), Optional(UnreadText) })
+function M.fits_folded(properties, conditions, unread) return all_hold(properties, conditions, unread, as_it_is) end
+--: is_function(M.fits_folded, { List(Property), List(Condition), Optional(List(UnreadText)) }, { Optional(Boolean), Optional(UnreadText) })
+
+function M.folded(properties)
+	--: is(properties, List(Property))
+	local all = {}
+	--: is(all, List(Property))
+	for i, one in ipairs(properties) do
+		if one.is == "text" then all[i] = { is = "text", name = one.name, text = fold(one.text) } else all[i] = one end
+	end
+	return all
+end
+--: is_function(M.folded, { List(Property) }, { List(Property) })
+function M.folded_conditions(conditions)
+	--: is(conditions, List(Condition))
+	local all = {}
+	--: is(all, List(Condition))
+	for i, one in ipairs(conditions) do
+		if one.is == "text has" then all[i] = { is = "text has", name = one.name, text = fold(one.text) }
+		elseif one.is == "text is" then all[i] = { is = "text is", name = one.name, text = fold(one.text) }
+		elseif one.is == "not" then
+			local inner = M.folded_conditions({ one.condition })[1]
+			if inner then all[i] = { is = "not", condition = inner } end
+		elseif one.is == "any of" then all[i] = { is = "any of", conditions = M.folded_conditions(one.conditions) }
+		else all[i] = one end
+	end
+	return all
+end
+--: is_function(M.folded_conditions, { List(Condition) }, { List(Condition) })
 
 function M.depends_on(condition, name)
 	--: is(condition, Condition); is(name, String)

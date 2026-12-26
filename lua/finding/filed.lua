@@ -20,7 +20,6 @@ local memories = require("bind.memory")
 local property = require("finding.property")
 local rows = require("things.rows")
 local telling = require("finding.telling")
-local fold = require("unicode.folding")
 
 local M = {}
 
@@ -435,11 +434,7 @@ function File:put(list)
 			end
 			local number = n or 0
 			self:query("there"):run({ number })
-			local new = {}
-			--: is(new, List(property.Property))
-			for i, own in ipairs(one.properties or {}) do
-				if own.is == "text" then new[i] = { is = "text", name = own.name, text = fold(own.text) } else new[i] = own end
-			end
+			local new = property.folded(one.properties or NONE)
 			self:replace(number, self:record(number) or NONE, new)
 			if one.properties then
 				local out = {}
@@ -719,7 +714,7 @@ function File:all_names()
 end
 --: is_function(File.all_names, { File }, { List(Number) })
 
--- The leads of a condition: each is a list of things that has all that fit. None if it can't lead.
+-- The leads of a condition, whose texts are folded: each is a list of things that has all that fit. None if it can't lead.
 function File:leads(one)
 	--: is(one, property.Condition)
 	if one.is == "not" then return {} end
@@ -740,7 +735,7 @@ function File:leads(one)
 		if not name then return { all_of({}) } end
 	end
 	if one.is == "text has" then
-		local text, found = fold(one.text), {}
+		local text, found = one.text, {}
 		--: is(found, List({ lead = Lead, size = Number }))
 		pieces(text, function(kind, piece, from, to) found[#found + 1] = { lead = self:piece_lead(name, kind, piece, from == 1, to == #text), size = kind == "mark" and 0 or #piece } end)
 		-- The longest first: within "any of" only that one is taken, and it's the rarest most of the time.
@@ -751,7 +746,7 @@ function File:leads(one)
 		return all
 	end
 	if one.is == "text is" then
-		local value = rows.bytes(fold(one.text):sub(1, VALUE))
+		local value = rows.bytes(one.text:sub(1, VALUE))
 		local after_name, after, named, any = -1, 0, self:query("find_text"), self:query("find_any_text")
 		return { lead_of(function(count, put)
 			if name then
@@ -800,9 +795,9 @@ end
 
 function File:search(conditions)
 	--: is(conditions, List(property.Condition))
-	local leads = {}
+	local leads, wanted = {}, property.folded_conditions(conditions)
 	--: is(leads, List(Lead))
-	for _, one in ipairs(conditions) do for _, lead in ipairs(self:leads(one)) do leads[#leads + 1] = lead end end
+	for _, one in ipairs(wanted) do for _, lead in ipairs(self:leads(one)) do leads[#leads + 1] = lead end end
 	local function everything()
 		local after, own = 0, self:query("find_all")
 		return lead_of(function(count, put)
@@ -835,7 +830,7 @@ function File:search(conditions)
 					--: is(unread, List(property.UnreadText))
 					for _, name in ipairs(names) do unread[#unread + 1] = self:unread_text(name) end
 					local known = self:record(n)
-					if known and property.fits(known, conditions, unread) and about:one({ n }) then found[#found + 1] = { key = about:text(1) or "", stamp = about:text(2) or "" } end
+					if known and property.fits_folded(known, wanted, unread) and about:one({ n }) then found[#found + 1] = { key = about:text(1) or "", stamp = about:text(2) or "" } end
 				end
 			elseif is_end then return found, true
 			else

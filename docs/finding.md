@@ -45,7 +45,7 @@ What a folder adds to that is names and places: it isn't needed to find anything
 
 ## Not going through everything
 
-**Built: the index, `lua/finding/indexed.lua`. Only designed: which conditions fit a thing, and our own store on the same files.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
+**Built: the index, `lua/finding/indexed.lua`, and which conditions fit a thing, `lua/finding/conditions_by.lua`. Only designed: our own store on the same files.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
 
 ### Which things fit: one index for whatever can't search by itself
 
@@ -94,12 +94,13 @@ So our store has the same mistake. It should find through the same files as this
 
 ### Which conditions fit: the other direction
 
-`fitting = conditions_by.new()`, then `fitting:add(conditions, what)`, which gives a function that takes it out again, and `fitting:of(properties)` -> all `what` whose conditions hold, in no order. It's for how something is shown, what makes a sound, what is told to the user, and what runs
+`fitting = conditions_by.new()`, then `fitting.add(conditions, what)`, which gives a function that takes it out again, and `fitting.of(properties, unread)` -> all `what` whose conditions hold, in no order. It's for how something is shown, what makes a sound, what is told to the user, and what runs
 by itself. What several that fit mean together is up to whoever asks. Something that happened has properties like any thing.
 
 - **Each set is filed under one of its conditions,** the one that the fewest others are filed under. If too many gather in one place, those that can go elsewhere do. "any of" is filed under each of its parts.
 - **Exact values** are looked up, by name and value, or by value alone. **Numbers and times** are in a sorted tree of ranges, which gives those around a number.
-- **Texts** are all looked for in one pass over the text, however many there are ([Aho and Corasick, 1975](https://doi.org/10.1145/360825.360855)). New ones go into a small tree beside the large one, and are put together now and then, so that adding one doesn't build all of it again.
+- **Texts** that have to be contained are filed under a piece of 8 bytes, or of 4 or less if they are shorter: that piece of them that the fewest others are under. Of a thing's text each piece is looked up, so it's gone through once, or a few times if there are short ones. The first plan was one tree of all
+  texts ([Aho and Corasick, 1975](https://doi.org/10.1145/360825.360855)), which has to be built again now and then as more come.
 - What is found this way is checked with `property.fits`. An `UnreadText` isn't known, so a condition that depends on it doesn't fit, also within "not". Nothing is read, and the answer is there at once.
 
 It's in memory. Whoever keeps the conditions, such as our store, hands them over at each start.
