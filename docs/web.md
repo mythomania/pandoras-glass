@@ -93,10 +93,10 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 What works so far: folders, pictures and texts, in windows of their own, read-only, on this computer. Not yet in the page: search, editing, dragging things and pasting. Everything a page gets is read-only so far.
 
 ```sh
-page/build built one=everything/start.js   # the page's program
 bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
 ```
 
+- `page/app` builds the page's program when sharing is turned on, if the sources have changed since; that takes about half a minute. The result is in the cache directory.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `page/everything/page_presentation.js` shows the windows.
@@ -160,7 +160,7 @@ Off until the user turns it on. `everything/sharing.lua` keeps the configuration
 
 
 - **`listen`:** `localhost`, an address of the computer, `0.0.0.0` (all IPv4 addresses), `::` (all addresses), or the path of a Unix socket. If one of them doesn't work, the others still do, and the window shows the reason. Everyone who can enter the directory of a socket can connect to it, as with localhost; they still need a link. On Windows only `localhost` works so far.
-- While sharing is on, the program keeps running without windows. "Quit" ends it, and at the next start sharing is on again.
+- While sharing is on, the program keeps running without windows. "Quit" ends it, and at the next start sharing is on again. The window says so.
 - **`addresses`:** how it's reached through a proxy or a name. The first is used for links, and the window lets one choose another. These decide which `Host` and `Origin` are accepted. The proxy in front (tailscale serve, Caddy, nginx, SSH) may remove the path prefix or keep it. If it listens on more than localhost, IP addresses are accepted as well: no other website can have one as its name, so DNS rebinding doesn't work with them.
 - **Under a prefix,** the cookie, `/enter` and `/enter.js` are below it, too.
 - **Without HTTPS** browsers disable the clipboard, installing the page and service workers, and others in the network can read along. The window says so.

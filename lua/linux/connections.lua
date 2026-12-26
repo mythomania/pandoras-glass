@@ -14,6 +14,7 @@
 --       write; "both": either. It replaces the one before; nil stops it
 --     close(): what was written still arrives, unless something is there that
 --       wasn't read
+--     drop(): closes it, and drops what was written and hasn't been delivered yet
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local sockets = require("linux.sockets")
@@ -55,6 +56,13 @@ return function(c, memory, socket)
 	function Connection:close()
 		self.socket:close()
 		self.fd = nil
+	end
+
+	function Connection:drop()
+		local fd = self.fd
+		-- This resets a TCP connection at once (connect(2), AF_UNSPEC). Others refuse it.
+		if fd then c.connect(fd, memory.view(string.char(c.AF_UNSPEC, 0) .. ("\0"):rep(14))) end
+		self:close()
 	end
 
 	local function connection(fd)
