@@ -12,7 +12,7 @@ local support = ...
 --   has_tasks, has_task_dates, has_sayings, has_headings_to_link: what such notes can have. one_folder: a note is in one, and its name is told as property "folder" }
 local IMPLS, CHECKS = {}, {}
 -- Those of a single one.
-local CHECKS_OF = {}
+local CHECKS_OF, IMPLS_OF = {}, {}
 -- 2026-12-26 12:00:00 UTC, a Saturday
 local NOW = 1798286400
 
@@ -80,11 +80,12 @@ local function put(own, name, content)
 	support.run(5, "mkdir", "-p", (own.path .. "/" .. name):match("^(.*)/"))
 	own.write(name, content)
 end
+local function canvas_reader(world) return require("boards.canvas").reader({ now_ms = world.tools.now_ms, wake = world.tools.wake, random = world.tools.random, unix_time = function() return NOW end }) end
 local function in_files(world, open, files)
 	local own, beside = world.directory(), world.directory()
 	for name, content in pairs(files or {}) do put(own, name, content) end
 	local function start()
-		return world.value(function(told) return open({ tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		return world.value(function(told) return open({ tools = world.tools, clock = own.clock or clock(), name = "made up", folder = world.folder(own.path), boards = canvas_reader(world), unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
 	return { notebook = start(), again = start, path = own.path, beside = beside.path, raw = files_of(own.path), put = function(name, content) put(own, name, content) end, own = own }
 end
@@ -560,6 +561,44 @@ function CHECKS_OF.obsidian(world, own, eq)
 	eq(own.raw()["Notes/Start.md"], before["Notes/Start.md"], "back")
 end
 
+-- A canvas is a note among the others: what it shows is a link, and goes along.
+function CHECKS_OF.canvases(world, own, eq)
+	local book, properties = own.notebook, require("finding.property")
+	own.put("in/Pears.md", "# Sorts\n\nMany. ^m\n")
+	own.put("pic.png", "\137PNG")
+	local content = '{\n\t"nodes":[\n\t\t{"id":"a","type":"file","file":"in/Pears.md","subpath":"#Sorts","x":0,"y":0,"width":1,"height":1,"its":[1.0]},\n\t\t{"id":"b","type":"text","text":"\\u00e4 \\"see\\" [[Pears#Sorts|the]] and\\n[[Pears]]","x":5,"y":0,"width":1,"height":1},\n\t\t{"id":"c","type":"file","file":"pic.png","x":0,"y":9,"width":1,"height":1}\n\t],\n\t"edges":[{"id":"e","fromNode":"a","toNode":"b"}]\n}'
+	own.put("Plan.canvas", content)
+	eq(titles(world, book), "Pears, Plan", "both are notes")
+	eq(titles(world, book, { words = "see", conditions = {} }), "Plan", "found by what is written on it")
+	local page = page_of(world, book, "Plan")
+	eq(#page.board.things .. " " .. #page.board.lines, "3 1", "the board")
+	local kinds = {}
+	for i, one in ipairs(page.links) do kinds[i] = one.to.is .. (one.is_embedded and " shown" or "") .. (one.to.is == "note" and " " .. tostring(world.value(one.to.open).block and world.value(one.to.open).block.text) or "") end
+	eq(table.concat(kinds, ", "), "note shown Sorts, note Sorts, note nil, file shown", "links")
+	eq(#world.value(called(world, book, "Pears").list_links_here), 3, "what links here")
+	local changed = world.value(function(told) return notebooks.rename(book, called(world, book, "Pears"), "Big \195\164 pears", told) end)
+	eq(own.raw()["Plan.canvas"], (content:gsub("in/Pears", "in/Big \195\164 pears"):gsub("%[%[Pears", "[[Big \195\164 pears")), "only the names")
+	world.value(changed.undo)
+	eq(own.raw()["Plan.canvas"], content, "undone")
+	local goal = page_of(world, book, "Pears")
+	changed = change(world, book, { { is = "new heading", page = goal, block = text_block(goal, "Sorts"), text = "Kinds" } })
+	assert(own.raw()["Plan.canvas"]:find('"subpath":"#Kinds"', 1, true) and own.raw()["Plan.canvas"]:find("[[Pears#Kinds|the", 1, true), "a heading")
+	-- Changed as a board, and as nothing else.
+	page = page_of(world, book, "Plan")
+	assert(not page.document.change, "it's no text")
+	local board = world.value(function(told) return page.board.change({ { is = "removal", thing = page.board.things[3] } }, told) end)
+	change(world, book, { { is = "new board", page = page, board = board } })
+	eq(#page_of(world, own.again(), "Plan").board.things, 2, "one is gone")
+	eq(world.ask(function(told) return book.change({ { is = "new board", page = goal, board = board } }, told) end).is, "failed", "a text is no board")
+	eq(world.ask(function(told) return notebooks.set(book, called(world, book, "Plan"), properties.tag("x"), told) end).is, "failed", "it has no properties")
+	changed = change(world, book, { { is = "new title", note = called(world, book, "Plan"), title = "Way" }, { is = "new note", title = "Empty", blocks = {}, properties = { { is = "text", name = "folder", text = "in" } }, board = canvas_reader(world).new() } })
+	assert(own.raw()["Way.canvas"] and own.raw()["in/Empty.canvas"], "called as canvases are")
+	own.put("See.md", "![[Way.canvas]] [w](Way.canvas)\n")
+	world.value(function(told) return notebooks.rename(book, called(world, book, "Way"), "Path", told) end)
+	eq(own.raw()["See.md"], "![[Path.canvas]] [w](Path.canvas)\n", "links to it")
+end
+IMPLS_OF.canvases = IMPLS.obsidian
+
 local ID = "63f1c2f0-1111-4111-8111-1111111111"
 -- What Logseq's own parser makes of a file (https://github.com/logseq/mldoc, of npm): the links, tags, properties and tasks in it, one after the other. NODE and MLDOC say where these are.
 local function read_by_logseq(world, content)
@@ -890,7 +929,7 @@ function CHECKS_OF.notion(world, own, eq)
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)
-for of, check in pairs(CHECKS_OF) do tests["own_" .. of] = neighbors.each(support, { [of] = IMPLS[of] }, { own = check })["own_" .. of] end
+for of, check in pairs(CHECKS_OF) do tests["own_" .. of] = neighbors.each(support, { [of] = IMPLS[of] or IMPLS_OF[of] }, { own = check })["own_" .. of] end
 
 -- A vault that somebody else wrote, such as that with Obsidian's own help (https://github.com/obsidianmd/obsidian-help). OBSIDIAN_VAULT says where it is; the test works on a copy.
 function tests.a_vault_of_others()

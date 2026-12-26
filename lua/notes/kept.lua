@@ -503,7 +503,7 @@ return function(options)
 			links[i] = { block = link.block, from_byte = link.from_byte, to_byte = link.to_byte, property_name = link.property_name, is_embedded = link.is_embedded, to = to }
 		end
 		for i, raw in ipairs(read.tasks) do all[i] = { block = raw.block, task = make_task(head, raw) } end
-		local own = { note = note, document = read.document, links = links, sayings = read.sayings, tasks = all } --: is(own, Page)
+		local own = { note = note, document = read.document, links = links, sayings = read.sayings, tasks = all, board = read.board } --: is(own, Page)
 		pages_told[own] = { who = who_of(head.key), key = head.key, content = head.content }
 		return own
 	end
@@ -657,8 +657,10 @@ return function(options)
 			local function apply(edit, next_)
 				--: is(edit, notebooks.Edit); is(next_, Function({ Optional(String) }, {}))
 				if edit.is == "new note" then
+					local board = edit.board
+					if board and (board.format ~= notation.board_format or #edit.blocks > 0 or edit.day) then return next_("there is no such board here") end
 					local text = notation.write_blocks(edit.blocks, lose)
-					local placed, why = notation.add(index_now(), { title = edit.title, day = edit.day, text = text, properties = edit.properties })
+					local placed, why = notation.add(index_now(), { title = edit.title, day = edit.day, text = text, properties = edit.properties, board = board and board.content })
 					local read = placed and notation.read(placed.key or "", placed.content)
 					if not placed or not read then return next_(why or "it can't be written here") end
 					items[#items + 1] = { was = nil, key = placed.key, content = placed.content, read = read, is_gone = false, is_goal = true, renamed = {} }
@@ -667,6 +669,12 @@ return function(options)
 					local item, why = find(pages_told[edit.page], true)
 					if not item then return next_(why) end
 					return next_(put(item, { key = item.key, content = edit.document.content }, nil))
+				elseif edit.is == "new board" then
+					local item, why = find(pages_told[edit.page], true)
+					if not item then return next_(why) end
+					local there = item.read.board
+					if not there or there.format ~= edit.board.format then return next_("this note isn't such a board") end
+					return next_(put(item, { key = item.key, content = edit.board.content }, nil))
 				elseif edit.is == "new title" then
 					local item, why = find(notes_told[edit.note], false)
 					if not item then return next_(why) end

@@ -1,17 +1,20 @@
 -- Vaults of Obsidian (https://obsidian.md): files of Markdown that link to each other by their names. What it says about its format is at https://obsidian.md/help.
 --
---   obsidian.open({ tools, clock, name, folder, unfinished }, told): tells the notebook.Notebook. clock: day_names.clock. What is removed goes to ".trash", as one can choose in Obsidian
+--   obsidian.open({ tools, clock, name, folder, boards, unfinished }, told): tells the notebook.Notebook. clock: day_names.clock. What is removed goes to ".trash", as one can choose in Obsidian
+--     boards: of boards.canvas. A canvas is a note, too, as it links to others: its cards that show a file, and links in its texts, go along when that is renamed
 -- What it's made of:
---   obsidian.notation({ tools, clock, settings }) -> a Notation. settings: what is in files of the vault, by path: those of obsidian.settings_needed(what is known of them)
+--   obsidian.notation({ tools, clock, settings, boards }) -> a Notation. settings: what is in files of the vault, by path: those of obsidian.settings_needed(what is known of them)
 --   obsidian.settings_needed(settings) -> the paths of others that count, such as the template of daily notes, or {}
---   obsidian.is_note(path), obsidian.is_hidden(path)
+--   obsidian.is_note(path), obsidian.is_canvas(path), obsidian.is_hidden(path)
 --
 -- Which note "[[Pears]]" is, if there are several: the one with that path, else the one in the same folder, else the one with the shortest path. Obsidian doesn't document that, and it wasn't tried, so this
 -- can be wrong. A link that we write to a name that is there twice always has the whole path, and is clear.
 -- Tasks: those of the community plugin Tasks, which is what most people have for dates: "📅 2026-12-26", "✅ 2026-12-26", "⏫". Without a date it's a usual box.
 -- What Obsidian has and this doesn't know, and leaves: Dataview, Templater and what other plugins read, Bases, boxes with other signs than " " and "x".
+local boards = require("boards.board")
 local days = require("times.days")
 local boxes = require("notes.boxes")
+local canvases = require("notes.canvases")
 local day_names = require("notes.day_names")
 local documents = require("documents.document")
 local folders = require("folders.folder")
@@ -36,7 +39,7 @@ local M = {}
 --: local Placed = keepings.Placed
 --: HeadingThere = { level = Number, text = String, block = documents.Block }
 --: Settings = Map(String, String)
---: Options = { tools = results.Tools, clock = day_names.Clock, settings = Settings }
+--: Options = { tools = results.Tools, clock = day_names.Clock, settings = Settings, boards = boards.Reader }
 
 local APP, DAILY = ".obsidian/app.json", ".obsidian/daily-notes.json"
 local RULES = { lists = { tag = true, alias = true, cssclasses = true }, written = { tag = "tags", alias = "aliases" } } --: is(RULES, front.Rules)
@@ -47,6 +50,11 @@ function M.is_note(path)
 	return path:lower():find("%.md$") ~= nil
 end
 --: is_function(M.is_note, { String }, { Boolean })
+function M.is_canvas(path)
+	--: is(path, String)
+	return path:lower():find("%.canvas$") ~= nil
+end
+--: is_function(M.is_canvas, { String }, { Boolean })
 function M.is_hidden(path)
 	--: is(path, String)
 	return ("/" .. path):find("/%.") ~= nil
@@ -129,6 +137,15 @@ function M.notation(options)
 
 	local function read(key, content)
 		--: is(key, String); is(content, String)
+		if M.is_canvas(key) then
+			local board, text, places, links, problem = canvases.read(tools, options.boards, content, PARTS)
+			if not board or not text or not places or not links then return nil, problem end
+			local within = paths.folder(key)
+			local said = {}
+			--: is(said, List(property.Property))
+			if within ~= "" then said[1] = { is = "text", name = "folder", text = within } end
+			return { title = (paths.split(paths.name(key))), properties = said, day = nil, document = text, reading = places, links = links, sayings = {}, tasks = {}, board = board }, nil
+		end
 		local document, reading, why = noted.open(tools, content, PARTS)
 		if not document or not reading then return nil, why end
 		local properties = noted.with_tags(front.read(content), document)
@@ -140,7 +157,7 @@ function M.notation(options)
 		for _, one in ipairs(front.links(content)) do
 			links[#links + 1] = { block = nil, from_byte = 0, to_byte = 0, property_name = one.name, is_embedded = false, address = one.address, from_source = one.from_source, to_source = one.to_source }
 		end
-		return { title = (paths.split(paths.name(key))), properties = properties, day = day_at(key), document = document, reading = reading, links = links, sayings = {}, tasks = all }, nil
+		return { title = (paths.split(paths.name(key))), properties = properties, day = day_at(key), document = document, reading = reading, links = links, sayings = {}, tasks = all, board = nil }, nil
 	end
 	--: is_function(read, { String, String }, { Optional(keepings.Read), Optional(String) })
 
@@ -208,8 +225,8 @@ function M.notation(options)
 		if link_format ~= "absolute" then
 			local short, small = paths.name(without), folded(paths.name(without))
 			local count = 0
-			for _, head in ipairs(index.called[small] or {}) do if folded(paths.name(head.key)) == small .. ".md" then count = count + 1 end end
-			if not M.is_note(key) then count = #(index.files_called[small] or {}) end
+			for _, head in ipairs(index.called[small] or {}) do if folded(paths.name(head.key)) == small .. ".md" or folded(paths.name(head.key)) == small then count = count + 1 end end
+			if not M.is_note(key) then count = count + #(index.files_called[small] or {}) end
 			if count <= 1 then return short end
 		end
 		if link_format ~= "absolute" and not without:find("/", 1, true) then return "/" .. without end
@@ -231,12 +248,13 @@ function M.notation(options)
 	local function in_markdown(target, meant)
 		--: is(target, String); is(meant, keepings.Meaning)
 		if target == "" then return "" end
-		if meant.is == "file" then return noted.encoded(target) else return noted.encoded(target .. ".md") end
+		if meant.is == "file" or M.is_canvas(target) then return noted.encoded(target) else return noted.encoded(target .. ".md") end
 	end
 	--: is_function(in_markdown, { String, keepings.Meaning }, { String })
 
 	local function link(index, key, meant, text, is_embedded)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning); is(text, String); is(is_embedded, Boolean)
+		if M.is_canvas(key) then return nil, "a link on a canvas is a card of the board, or in the text of one" end
 		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text:gsub("[%[%]\\*_`]", "\\%0") .. "](" .. noted.outside(meant.address) .. ")", nil end
 		local target, part = goal_of(index, key, meant, link_format == "relative")
 		if not target then return nil, "nothing can lead there" end
@@ -251,7 +269,7 @@ function M.notation(options)
 	end
 	--: is_function(link, { Index, String, keepings.Meaning, String, Boolean }, { Optional(String), Optional(String) })
 
-	local function relink(index, key, written, meant)
+	local function relink_text(index, key, written, meant)
 		--: is(index, Index); is(key, String); is(written, String); is(meant, keepings.Meaning)
 		local form = noted.parse(written)
 		if not form then return nil, "a link is written in a way that can't be changed here: " .. written:sub(1, 80) end
@@ -262,6 +280,13 @@ function M.notation(options)
 			if form.target == "" and not part then form.target = called(index, key, key, false) end
 		else form.target, form.part = in_markdown(target, meant), part and noted.encoded(part) end
 		return noted.written(form), nil
+	end
+	--: is_function(relink_text, { Index, String, String, keepings.Meaning }, { Optional(String), Optional(String) })
+	local function relink(index, key, written, meant)
+		--: is(index, Index); is(key, String); is(written, String); is(meant, keepings.Meaning)
+		if not M.is_canvas(key) then return relink_text(index, key, written, meant) end
+		if not canvases.is_card(written) then return canvases.in_text(written, function(text) return relink_text(index, key, text, meant) end) end
+		if meant.is == "note" then return canvases.card(written, meant.key, meant.part) elseif meant.is == "file" then return canvases.card(written, meant.key, nil) else return nil, "a card shows a file that is there" end
 	end
 	--: is_function(relink, { Index, String, String, keepings.Meaning }, { Optional(String), Optional(String) })
 
@@ -302,6 +327,7 @@ function M.notation(options)
 
 	local function name_part(content, read_, block)
 		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+		if read_.board then return nil, nil, "no link leads to a part of a canvas" end
 		if block.is == "heading" then
 			local name = heading_name(block.text) or ""
 			if name ~= "" and find_part(read_, name) == block then return name, content, nil end
@@ -342,7 +368,8 @@ function M.notation(options)
 		--: is(before, List(property.Property)); is(after, List(property.Property))
 		local in_front = {}
 		--: is(in_front, Set(String))
-		for _, one in ipairs(property.texts((front.read(head.content)), property.names.tag)) do in_front[one] = true end
+		local is_canvas = M.is_canvas(head.key)
+		if not is_canvas then for _, one in ipairs(property.texts((front.read(head.content)), property.names.tag)) do in_front[one] = true end end
 		for _, one in ipairs(taken) do
 			if one.name == "folder" then
 				if one.is ~= "text" or one.text ~= folder then return nil, "it isn't in that folder" end
@@ -366,7 +393,10 @@ function M.notation(options)
 				after[#after + 1] = one
 			else after[#after + 1] = one end
 		end
-		local content, why = front.change(head.content, before, after, RULES)
+		if is_canvas and #before + #after > 0 then return nil, "a canvas has no properties" end
+		local content, why = head.content, nil
+		--: is(content, Optional(String)); is(why, Optional(String))
+		if not is_canvas then content, why = front.change(head.content, before, after, RULES) end
 		if not content then return nil, why end
 		local key = paths.join(folder, paths.name(head.key))
 		if key ~= head.key and is_taken(index, key, head.key) then return nil, "there is a note with this name in " .. folder end
@@ -395,14 +425,18 @@ function M.notation(options)
 				end) .. text
 			end
 		end
-		local base, number = title or "Untitled", 0
+		local base, number, ending = title or "Untitled", 0, new.board and ".canvas" or ".md"
 		local problem = paths.problem(base, "#^[]")
 		if problem then return nil, problem end
-		local key = paths.join(folder, base .. ".md")
+		local key = paths.join(folder, base .. ending)
 		while is_taken(index, key, "") do
 			if title then return nil, "there is a note with this title" end
 			number = number + 1
-			key = paths.join(folder, base .. " " .. number .. ".md")
+			key = paths.join(folder, base .. " " .. number .. ending)
+		end
+		if new.board then
+			if #others > 0 then return nil, "a canvas has no properties" end
+			return { key = key, content = new.board }, nil
 		end
 		if text ~= "" and not text:find("\n$") then text = text .. "\n" end
 		local content, why = front.change(text, {}, others, RULES)
@@ -411,7 +445,7 @@ function M.notation(options)
 	end
 	--: is_function(add, { Index, keepings.NewText }, { Optional(Placed), Optional(String) })
 
-	local own = { read = read, names_of = function(key)
+	local own = { board_format = options.boards.format, read = read, names_of = function(key)
 		-- "c", "b/c" and "a/b/c" for "a/b/c.md".
 		local all, small = {}, folded(key):gsub("%.md$", "")
 		--: is(all, List(String))
@@ -447,7 +481,7 @@ end
 --: is_function(M.notation, { Options }, { keepings.Notation })
 
 -- What a vault needs to be opened. unfinished: as in notes.kept
---: Vault = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
+--: Vault = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, boards = boards.Reader, unfinished = Optional(kept.Unfinished) }
 function M.open(vault, told)
 	--: is(vault, Vault); is(told, results.Told(notebooks.Notebook))
 	local steps, tools = results.steps(), vault.tools
@@ -459,8 +493,8 @@ function M.open(vault, told)
 			for path, content in pairs(more.value) do settings[path] = content end
 			-- "./": beside the note that shows it; but here it's for all of them.
 			local files_in = (schema.text(fields_of(settings, APP).attachmentFolderPath) or ""):gsub("^%./.*$", ""):gsub("^/+", ""):gsub("/+$", "")
-			local keeping = in_folder.keeping({ tools = tools, unix_time = vault.clock.now, folder = vault.folder, is_note = M.is_note, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
-			told(results.done(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ tools = tools, clock = vault.clock, settings = settings }), unfinished = vault.unfinished })))
+			local keeping = in_folder.keeping({ tools = tools, unix_time = vault.clock.now, folder = vault.folder, is_note = function(path) return M.is_note(path) or M.is_canvas(path) end, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
+			told(results.done(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ tools = tools, clock = vault.clock, settings = settings, boards = vault.boards }), unfinished = vault.unfinished })))
 		end))
 	end))
 	return steps.running

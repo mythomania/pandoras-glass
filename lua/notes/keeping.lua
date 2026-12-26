@@ -14,10 +14,12 @@
 --     link(index, key, meaning, text, is_embedded): as it's written, or nil and why. relink(index, key, written, meaning): the same link, leading there
 --     retitle(index, head, title), set(index, head, taken, put), add(index, new): a Placed, or nil and why. new.text: what write_blocks made
 --     write_blocks(blocks, lose). jot(index, text): a Placed: of a note that is there, with the text in it, or a new one
+--     board_format: of the boards that can be notes there; nil: none can. The content of a new one is in new.board, and then new.text is ""
 --     has_days: whether a new note can be one for a day. say(content, read, block, taken, put), do_task(content, task, doing): the content, or nil and why
 --   Read: what notes.kept needs: links and tasks with their places in the content
 --   Index: all that is there. called: by name; the first is the one that is meant if nothing else decides. files_called: keys of files, by the last part of the name, folded
 --   keeping.index(notation, heads, files), keeping.folded(name), keeping.wrote(key)
+local boards = require("boards.board")
 local days = require("times.days")
 local documents = require("documents.document")
 local html = require("documents.html")
@@ -38,7 +40,7 @@ local M = {}
 -- block: nil: the note itself is the task. from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
 --: RawTask = { block = Optional(documents.Block), title = String, due = Optional(tasks.Due), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
 --: Doing = OneOf({ is = "finish" }, { is = "reopen" }, { is = "remove" }, { is = "change", changes = tasks.TaskChanges })
---: Read = { title = String, properties = List(property.Property), day = Optional(days.Day), document = documents.Document, reading = source.Reading, links = List(RawLink), sayings = List(notebooks.Saying), tasks = List(RawTask) }
+--: Read = { title = String, properties = List(property.Property), day = Optional(days.Day), document = documents.Document, reading = source.Reading, links = List(RawLink), sayings = List(notebooks.Saying), tasks = List(RawTask), board = Optional(boards.Board) }
 --: Head = { key = String, content = String, read = Read }
 --: Index = { heads = List(Head), by_key = Map(String, Head), called = Map(String, List(Head)), files = Map(String, Boolean), files_called = Map(String, List(String)) }
 --: MeansNote = { is = "note", key = String, part = Optional(String) }
@@ -48,8 +50,8 @@ local M = {}
 --: MeansUnknown = { is = "unknown", why = String }
 --: Meaning = OneOf(MeansNote, MeansFile, MeansAddress, MeansNothing, MeansUnknown)
 --: Placed = { key = Optional(String), content = String }
---: NewText = { title = Optional(String), day = Optional(days.Day), text = String, properties = List(property.Property) }
---: Notation = { read = Function({ String, String }, { Optional(Read), Optional(String) }), names_of = Function({ String, Read }, { List(String) }), meaning = Function({ Index, String, String }, { Meaning }), find_part = Function({ Read, String }, { Optional(documents.Block) }), name_part = Function({ String, Read, documents.Block }, { Optional(String), Optional(String), Optional(String) }), link = Function({ Index, String, Meaning, String, Boolean }, { Optional(String), Optional(String) }), relink = Function({ Index, String, String, Meaning }, { Optional(String), Optional(String) }), retitle = Function({ Index, Head, String }, { Optional(Placed), Optional(String) }), set = Function({ Index, Head, List(property.Property), List(property.Property) }, { Optional(Placed), Optional(String) }), add = Function({ Index, NewText }, { Optional(Placed), Optional(String) }), write_blocks = Function({ List(documents.Block), html.Lose }, { String }), jot = Function({ Index, String }, { Optional(Placed), Optional(String) }), has_days = Boolean, say = Function({ String, Read, documents.Block, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) }), do_task = Function({ String, RawTask, Doing }, { Optional(String), Optional(String) }) }
+--: NewText = { title = Optional(String), day = Optional(days.Day), text = String, properties = List(property.Property), board = Optional(String) }
+--: Notation = { board_format = Optional(String), read = Function({ String, String }, { Optional(Read), Optional(String) }), names_of = Function({ String, Read }, { List(String) }), meaning = Function({ Index, String, String }, { Meaning }), find_part = Function({ Read, String }, { Optional(documents.Block) }), name_part = Function({ String, Read, documents.Block }, { Optional(String), Optional(String), Optional(String) }), link = Function({ Index, String, Meaning, String, Boolean }, { Optional(String), Optional(String) }), relink = Function({ Index, String, String, Meaning }, { Optional(String), Optional(String) }), retitle = Function({ Index, Head, String }, { Optional(Placed), Optional(String) }), set = Function({ Index, Head, List(property.Property), List(property.Property) }, { Optional(Placed), Optional(String) }), add = Function({ Index, NewText }, { Optional(Placed), Optional(String) }), write_blocks = Function({ List(documents.Block), html.Lose }, { String }), jot = Function({ Index, String }, { Optional(Placed), Optional(String) }), has_days = Boolean, say = Function({ String, Read, documents.Block, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) }), do_task = Function({ String, RawTask, Doing }, { Optional(String), Optional(String) }) }
 
 -- Kept as it was given.
 function M.wrote(key)

@@ -16,6 +16,7 @@
 --   Page: a note as it is when it's read, and what is in it
 --     document: its `change` makes another Document. "new content" puts that where this one was
 --     sayings: what is said about a block alone. tasks: those in it, each with the block that it's in; nil: the note as a whole is one
+--     board: nil for most. Then the note is that, and its document only says what is written on it, to be searched and linked; the document can't be changed
 --   Link: from_byte to before to_byte of a block with a text. is_embedded: what it leads to is to be seen here
 --       block: nil: it isn't in the text, but in the property with property_name
 --     Target.is: "note": open(told): the Spot. part: what the link calls it, or nil if it's about all of it
@@ -23,7 +24,8 @@
 --   Spot: block: the one that is meant, or nil if it's about all of it, or if there is none like that any more; then is_part_lost
 --   Edit, by `is`. Note and Page are as they were told; if anybody has changed that note since, all of the edits fail
 --     "new note": title: nil: whoever keeps the notes finds one. If there is one with this title, it fails. day: a daily one, without a title
---     "new content": of the page's note. "new title". "removal"
+--       board: nil: it's a text. Else it's that, without blocks; fails if there are no such boards here
+--     "new content": of the page's note. "new board": the same for one that is a board, with what the board's `change` made. "new title". "removal"
 --     "new properties": taken: exactly these go. put: these come. "folder" is moved with one that is taken and one that is put. Fails for what can't be said there, or only in the text
 --     "new heading": the text of a heading, and links to it go along
 --     "new sayings": the same as "new properties", about a block. "new link": on a part of a text, or at a place, then with the title as its text. to: a Goal
@@ -36,6 +38,7 @@
 --   notebook.add(notebook, note, told), rename(notebook, note, title, told), remove(notebook, note, told), set(notebook, note, property, told): as the only one with that name
 --   notebook.list_all_tasks(notebook, told)
 --   notebook.properties_of(note): with the title, as finding has it
+local boards = require("boards.board")
 local days = require("times.days")
 local documents = require("documents.document")
 local finding = require("finding.finding")
@@ -53,7 +56,7 @@ local M = {}
 --: Note = { title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), is_same_as = Function({ Note }, { Boolean }), read = Function({ results.Told(Page) }, { Running }), list_links_here = Function({ results.Told(List(Reference)) }, { Running }) }
 --: Saying = { block = documents.Block, properties = List(property.Property) }
 --: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
---: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere) }
+--: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(boards.Board) }
 --: ToNote = { is = "note", part = Optional(results.Content(String)), open = Function({ results.Told(Spot) }, { Running }) }
 --: ToFile = { is = "file", file = AttachedFile }
 --: ToAddress = { is = "address", address = results.Content(String) }
@@ -65,7 +68,8 @@ local M = {}
 --: Reference = { page = Page, link = Link }
 --: GoalNote = { is = "note", page = Page, block = Optional(documents.Block) }
 --: Goal = OneOf(GoalNote, ToFile, ToAddress, ToNothing)
---: NewNote = { is = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property) }
+--: NewNote = { is = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property), board = Optional(boards.Board) }
+--: NewBoard = { is = "new board", page = Page, board = boards.Board }
 --: NewContent = { is = "new content", page = Page, document = Document }
 --: NewTitle = { is = "new title", note = Note, title = results.Content(String) }
 --: NewProperties = { is = "new properties", note = Note, taken = List(property.Property), put = List(property.Property) }
@@ -73,7 +77,7 @@ local M = {}
 --: NewSayings = { is = "new sayings", page = Page, block = documents.Block, taken = List(property.Property), put = List(property.Property) }
 --: NewLink = { is = "new link", page = Page, block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
 --: Removal = { is = "removal", note = Note }
---: Edit = OneOf(NewNote, NewContent, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
+--: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
 --: Changed = { notes = List(Note), count_others = Number, losses = List(results.Loss), undo = Function({ results.Told(Nothing) }, { Running }) }
 --: NoteAdded = { is = "added", note = Note }
 --: NoteChanged = { is = "changed", note = Note }
