@@ -577,7 +577,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
 2. **Long texts:** the tree of pieces, layout of the viewport alone, hanging indents, and bold and italic. Built.
 3. **Several selections, and line commands:** commenting, moving, indenting, matching brackets, line numbers. All as actions. Built.
-4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
+4. **Comparing, and seeing edits before they're made.** Begun: see below. What the user was told of it:
    - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within
      changed lines, with what is the same folded, and what differs taken over one by one in either direction, as ordinary edits that can be undone. It must not take the square of the text's length. What belongs to texts stays apart from the
      action, as pictures, tables and folders get their own way of being compared by it.
@@ -591,7 +591,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Proposed, not built.**
+**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 
@@ -599,12 +599,12 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 --: EditedText = { address = String, content = String }           -- the text the entries were made for
 --: EditPart = { text = Number, from_byte = Number, to_byte = Number, replacement = String }   -- text: index in texts
 --: EditEntry = { label = Optional(String), parts = List(EditPart) }
---: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry) }
+--: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry), check = Optional(Function({ Number, String }, { Optional(String) })) }
 ```
 
-A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
+A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap; those that insert at the same byte are applied in the order of the list. `check` sees the final text before it is applied, so that a data file can refuse a result with another meaning. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
 
-**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It runs in slices between frames; until it is done, the text is shown without marks. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
+**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It can run in slices, but doesn't need to so far: comparing two texts of 60,000 lines takes 50 ms, and 30,000 lines with nothing but repetitions 70 ms [T]. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
 
 **View.** The current text stays the usual field: editable, colored, with undo.
 
@@ -622,10 +622,7 @@ All of this needs one addition to `text.long`: a row of a given height that stan
 
 **Commands:** `compare` (needs another thing or version), `compare_saved` (the file, while there are unsaved changes), `next_change`, `previous_change`, `apply_change`, `revert_change`, `apply_all_changes`. `compare` asks a table of comparers by kind of thing, so pictures, tables and folders can have their own; texts are the first.
 
-**Depends on the user:**
-
-1. Inline or side by side at first? Suggested: side by side if the window has room for two texts of 80 characters, otherwise inline.
-2. Do differences only in whitespace count? Suggested: yes, with a setting to hide them.
+**Chosen by the coordinator until the user says otherwise:** side by side if the window has room for two texts of 80 characters, otherwise inline. Differences only in whitespace count, with a setting to hide them.
 
 ### What is decided
 

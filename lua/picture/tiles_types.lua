@@ -1,5 +1,6 @@
 -- From lua/picture/tiles.lua. Made by tools/carried/write.lua: don't change it here.
 local described = require("web.described")
+local file_types = require("files.file_types")
 
 local own = {
 	["picture.tiles.Look"] = { is = "record",
@@ -38,4 +39,4 @@ local own = {
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { require("files.file_types") })
+return described.with(own, { file_types })

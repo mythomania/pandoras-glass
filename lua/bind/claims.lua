@@ -101,7 +101,7 @@ local function read_argument(reading)
 		local number = tonumber(text)
 		reading.at = reading.at + 1
 		if not number then
-			fail(reading, "'" .. text .. "' is no number")
+			fail(reading, "'" .. text .. "' isn't a number")
 			number = 0
 		end
 		number = negative and -number or number
@@ -230,7 +230,7 @@ function claims.read(path, text)
 	end
 	for _, claim in ipairs(list) do
 		if #claim.evidence == 0 and not reading.trouble then
-			reading.trouble = { file = path, at = claim.from, message = "nothing says where this claim is from" }
+			reading.trouble = { file = path, at = claim.from, message = "this claim has no source, such as from(...)" }
 		end
 	end
 	if reading.trouble then

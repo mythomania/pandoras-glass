@@ -13,8 +13,8 @@ local M = {}
 -- look: a rule applied over that of the kind. states: names defined by the program, for conditions in looks. picture: a name that the program resolves for ui.shown and ui.page.
 --: Heading = { kind = "heading", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String }
 -- live: announced to screen readers when it changes: "status" when convenient, "alert" immediately, for errors. A status must already exist, with the text "", before it has a message.
--- done: progress from 0 to 1. The text is then a progress bar with the name `label` and the value `text`.
---: Text = { kind = "text", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, live = Optional(String), label = Optional(String), done = Optional(Number) }
+-- done: progress from 0 to 1. The text is then a progress bar with the name `label` and the value `text`. letters: as those of a Field.
+--: Text = { kind = "text", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, letters = Optional(String), live = Optional(String), label = Optional(String), done = Optional(Number) }
 -- label: the alternative text; "" if it adds nothing to the surrounding text.
 --: Picture = { kind = "picture", key = String, look = Optional(looks.Rule), states = Optional(List(String)), picture = String, label = String }
 -- to: an address starting with http:, https:, mailto:, /, # or ?. picture: shown before the text; `lay` in the rule can arrange them as "picture" and "text".
@@ -35,8 +35,8 @@ local M = {}
 --: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
 -- A collapsible section. The content only exists while it's open.
 --: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
--- menu: a context menu. It makes the group focusable, so that it can be opened with the keyboard.
---: Group = { kind = "group", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(Thing), menu = Optional(Function({}, { List(Item) })) }
+-- is_navigation: links to elsewhere, a landmark for screen readers. menu: a context menu. It makes the group focusable, so that it can be opened with the keyboard.
+--: Group = { kind = "group", is_navigation = Optional(Boolean), key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(Thing), menu = Optional(Function({}, { List(Item) })) }
 
 -- A table cell: a text, or anything else but another table. look: its name is that of the cell's place in the arrangement of the row.
 --: Cell = { look = looks.Rule, states = Optional(List(String)), text = Optional(String), thing = Optional(Thing) }

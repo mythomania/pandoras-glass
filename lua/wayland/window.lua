@@ -226,6 +226,8 @@ local function setup(conn, system, opts, where)
 		-- shaped_at: when nobody has zoomed it for a while.
 		shaped_at = nil,
 		place = opts.session and opts.session.place, place_at = nil, to_place = false,
+		-- shifting: the gaps to have from the next frame on. committed: those of the last one. origin: those that positions of the pointer count from.
+		tag = nil, shifting = nil, committed = nil, origin = nil,
 		-- placer: who can say and set where it is; mark: what is at the end of its title until that has found it.
 		placer = nil, mark = nil,
 		own = nil, own_edges = false, carrying = nil, pressed_beside = false, 
@@ -338,6 +340,7 @@ function Window:hear_surface()
 	local surface = self.surface
 	surface:adopt(function(what)
 		self.w, self.h, self.scale = surface.w, surface.h, surface.scale
+		if what == "showing" then self:shift_now() end
 		if what == "scale" then
 			push(self.queue, { type = "scale", scale = surface.scale })
 			self.cursor:set_scale(surface.scale)
@@ -346,9 +349,10 @@ function Window:hear_surface()
 		elseif what == "moved" then
 			self:may_have_moved()
 		elseif what == "showing" then
-			-- Nothing goes along with it.
+			-- Said above.
 		elseif what == "shown" then
 			self.is_shown = true
+			self:know_origin()
 			self:let_grow()
 			self:put_back()
 		elseif self.opened then
@@ -513,20 +517,24 @@ function Window:be_toplevel(where)
 	conn:send(toplevel, 3, wire.string(self.system.app_id)) -- set_app_id
 	-- What tells it from the other windows of this program.
 	local tags, desktop, other = conn:global("xdg_toplevel_tag_manager_v1"), self.system.hyprland, self.system.desktop
-	if tags and desktop and not where then
+	if tags and not where then
 		count = count + 1
 		local tag = ("%s window %d"):format(self.system.app_id, count)
 		local manager = conn:bind(tags, 1)
 		conn:send(manager, 1, u32(toplevel) .. wire.string(tag)) -- set_toplevel_tag
 		conn:destroy(manager, 0)
-		local own, place = desktop.window(tag), self.place
-		self.own, self.placer = own, own
-		self.own_edges = true
-		if place and not self.remembered then
-			self.to_place = true
-			own.prepare(placed.on_desktop(place, hyprland.NAME))
+		self.tag = tag
+		if desktop then
+			local own, place = desktop.window(tag), self.place
+			self.own, self.placer = own, own
+			self.own_edges = true
+			if place and not self.remembered then
+				self.to_place = true
+				own.prepare(placed.on_desktop(place, hyprland.NAME))
+			end
 		end
-	elseif other and not where and self.opts.session then
+	end
+	if other and not (tags and desktop) and not where and self.opts.session then
 		local place, mark = self.place, self.mark
 		if not mark then
 			count = count + 1
@@ -698,6 +706,50 @@ function Window:put(where)
 end
 --: is_function(Window.put, { Window, Where }, { Boolean, Optional(String) })
 
+function Window:shift(left, top)
+	--: is(left, Number); is(top, Number)
+	self.shifting = { left = left, top = top }
+end
+
+-- Before the commit of a frame, which takes the gaps along.
+function Window:shift_now()
+	local to, where, layer, surface = self.shifting, self.where, self.layer, self.surface
+	self.shifting = nil
+	if not to or not layer or where.is == "ordinary" then return end
+	local old = where.gaps
+	if old and old.left == to.left and old.top == to.top then return end
+	local new = { is = "pinned", level = where.level, edges = where.edges, gaps = { top = to.top, right = old and old.right or 0, bottom = old and old.bottom or 0, left = to.left }, width = where.width,
+		height = where.height, room = where.room, screen = where.screen, keyboard = where.keyboard }
+	--: is(new, places.Pinned)
+	layer:change(new, where.width or surface.logical_w, where.height or surface.logical_h)
+	self.where = new
+end
+
+-- What the compositor sends before it has handled that commit counts from the gaps before.
+function Window:know_origin()
+	local where = self.where
+	local gaps = where.is == "pinned" and where.gaps or nil
+	local known = self.committed
+	if not gaps or known and known.left == gaps.left and known.top == gaps.top then return end
+	local now = { left = gaps.left, top = gaps.top } --: is(now, windows.Origin)
+	self.committed = now
+	self.conn:after_all(function() self.origin = now end)
+end
+
+function Window:popups_shown()
+	local all = {} --: is(all, List(windows.PopupShown))
+	for _, popup in ipairs(self.popups.list) do
+		local surface, around = popup.surface, popup.around
+		local w, h, list = surface.shown_w, surface.shown_h, surface.last
+		if w and h and list then
+			local x, y = popup:offset()
+			all[#all + 1] = { grab = popup.grab, list = list, x = x, y = y, box = { x = x + around.left, y = y + around.top, w = w - around.left - around.right, h = h - around.top - around.bottom } }
+		end
+	end
+	return all
+end
+--: is_function(Window.popups_shown, { Window }, { List(windows.PopupShown) })
+
 -- Size and scale --------------------------------------------------------------
 
 function Window:toplevel_event(opcode, m)
@@ -832,7 +884,8 @@ function Window:open_popup(place) return self.popups:open(nil, place) end
 
 local function grab(self, opcode, payload)
 	--: is(self, Window)
-	local seat, serial = self.seat, self.button_serial
+	-- Without the pointer, the press was somewhere else, and its serial here is an old one.
+	local seat, serial = self.seat, self:pointed() and self.button_serial
 	local toplevel = self.toplevel
 	if seat and serial and toplevel then self.conn:send(toplevel, opcode, u32(seat.id) .. u32(serial) .. payload) end
 end
@@ -932,6 +985,7 @@ function Window:look_through(x, y)
 end
 
 function Window:begin_move()
+	if not self:pointed() then return false end
 	local own = self.own
 	if own and self.pressed_beside then
 		self.carrying = own.carry()
@@ -973,7 +1027,7 @@ function Window:begin_resize(edge, shape)
 	--: is(edge, String); is(shape, Optional(Number))
 	local own, opts = self.own, self.opts
 	local function begin() grab(self, 6, u32(EDGES[edge] or error("a window has no edge " .. tostring(edge)))) end
-	if not own or not shape or #edge ~= 1 then return begin() end
+	if not own or not shape or #edge ~= 1 or not self:pointed() then return begin() end
 	local how = { shape = shape, least_w = opts.min_width or 1, least_h = opts.min_height or 1 } --: is(how, hyprland.Shape)
 	self.carrying = own.pull(edge, how, function()
 		self.carrying = nil
@@ -1060,7 +1114,7 @@ function Window:pointer_moved(m, o, time)
 	local on = self:pointed()
 	if not on then return end
 	local x, y = self:pointer_position(on)
-	push(self.queue, { type = "pointer_move", x = x, y = y, time = time, popup = on.popup })
+	push(self.queue, { type = "pointer_move", x = x, y = y, time = time, popup = on.popup, origin = self.origin })
 	if not on.popup and self.holds == 0 then self:look_through(self.pointer_x, self.pointer_y) end
 	local carrying = self.carrying
 	if carrying then carrying.step() end
@@ -1358,7 +1412,7 @@ function Window:drag(offered, icon, popup)
 	--: is(icon, Optional(Icon))
 	--: is(popup, Optional(window_popups.Popup))
 	local seat, serial = self.seat, self.button_serial
-	if not seat or not serial then return false end
+	if not seat or not serial or not self:pointed() then return false end
 	local on = popup and self.popups:own(popup)
 	local old = self.icon
 	if old then old:close() end

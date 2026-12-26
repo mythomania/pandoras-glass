@@ -161,7 +161,7 @@ local function walk(start, parts, about, is_address)
 		local own = record
 		local field = own and field_of(own, name)
 		if not own or not field or field.is_bits then
-			return nil, field and "`" .. name .. "` is only some bits" or "there's no field " .. name
+			return nil, field and "`" .. name .. "` is a bit field" or "there's no field " .. name
 		end
 		offset, found.at = offset + field.offset, field.at
 		if field.is_shared then
@@ -187,7 +187,7 @@ local function walk(start, parts, about, is_address)
 				local decides = base and fields.inner(base.record, only.path)
 				local number = decides and fields.value_type(decides.type) or ""
 				if not base or not decides or not number:find("int") or resolve(decides.type).size > 4 then
-					return claims.show(only.claim) .. " isn't about a number that Lua can compare, in the same struct"
+					return claims.show(only.claim) .. " isn't about a number in the same struct that Lua can compare"
 				end
 				found.conditions[#found.conditions + 1] = { access = number .. " " .. base.access .. "+" .. base.offset + decides.offset, claim = only.claim }
 				-- It doesn't apply to unions that contain the struct itself.
@@ -213,7 +213,7 @@ local function walk(start, parts, about, is_address)
 			local to, count = array.to, array.count or 0
 			local index = tonumber(parts[at] or "")
 			if not to or size_of(to) == 0 then
-				return nil, "nobody knows how large an element of `" .. name .. "` is"
+				return nil, "the size of an element of `" .. name .. "` isn't known"
 			elseif index then
 				if index >= count then
 					return nil, "`" .. name .. "` has " .. count .. " elements"
@@ -234,7 +234,7 @@ local function walk(start, parts, about, is_address)
 				said = own_said.leads ~= "" and own_said or said
 			else
 				if is_indexed then
-					return nil, "an array of arrays isn't built"
+					return nil, "an array of arrays isn't supported"
 				end
 				is_indexed = true
 				add_offset()
@@ -250,7 +250,7 @@ local function walk(start, parts, about, is_address)
 			local pointed = to and resolve(to)
 			local what, length = said.leads, ""
 			if #shared > 0 then
-				return nil, "nothing says when `" .. name .. "` is what its union holds: is_only_for(" .. name .. ", ..., ...)"
+				return nil, "no claim says when `" .. name .. "` is the active member of its union: is_only_for(" .. name .. ", ..., ...)"
 			end
 			local counted_from = bases[said.level]
 			if what == "list" and counted_from then
@@ -272,7 +272,7 @@ local function walk(start, parts, about, is_address)
 					local counter = fields.inner(counted_from.record, factor)
 					local number = counter and fields.value_type(counter.type) or ""
 					if not counter or not number:find("int") or resolve(counter.type).size > 4 or is_indexed then
-						return nil, "`" .. factor .. "` isn't a number that says how many elements `" .. name .. "` has"
+						return nil, "`" .. factor .. "` isn't a number that can be the length of `" .. name .. "`"
 					end
 					accesses[index] = number .. " " .. counted_from.access .. "+" .. counted_from.offset + counter.offset
 				end
@@ -282,20 +282,20 @@ local function walk(start, parts, about, is_address)
 				found.count = said.count
 			end
 			if (what == "product" or what == "fixed") and at <= #parts then
-				return nil, "`" .. name .. "` leads to numbers, and not to a struct"
+				return nil, "`" .. name .. "` is an address of numbers, not of a struct"
 			end
 			local is_list = what == "list" and length ~= "" and pointed ~= nil and (pointed.kind == "pointer" or pointed.kind == "record")
 			local is_last = at > #parts
 			if to and pointed and is_list then
 				if is_indexed or #found.indexes > 0 then
-					return nil, "a list in an array isn't built"
+					return nil, "a list in an array isn't supported"
 				end
 				add_offset()
 				path, found.is_optional = path .. ">#" .. size_of(to), true
 				found.indexes[1] = { count = 0, length = length }
 				type, target = to, pointed
 				if size_of(to) == 0 then
-					return nil, "nobody knows how large an element of `" .. name .. "` is"
+					return nil, "the size of an element of `" .. name .. "` isn't known"
 				end
 			end
 			if target.kind == "record" then
@@ -303,7 +303,7 @@ local function walk(start, parts, about, is_address)
 			elseif not is_last then
 				local inner = target.to and resolve(target.to)
 				if not is_list and what ~= "one" then
-					return nil, "nothing says that `" .. name .. "` leads to one struct: is_one(...)"
+					return nil, "no claim says that `" .. name .. "` is the address of one struct: is_one(...)"
 				end
 				add_offset()
 				path, found.is_optional = path .. ">", true
@@ -324,7 +324,7 @@ local function walk(start, parts, about, is_address)
 	if is_address and (resolve(found.type).kind == "array" or resolve(found.type).kind == "record") then
 		type = ""
 	elseif type == "" then
-		return nil, "it isn't a value that Lua can be given"
+		return nil, "it isn't a value that can be passed to Lua"
 	end
 	found.access, found.is_shared = type .. " " .. path, #shared > 0
 	return found, nil
@@ -341,9 +341,9 @@ function fields.find(record, path, about, is_address)
 		if found then
 			found.is_set = true
 			if #found.indexes > 0 or found.is_optional or found.access:find("^void") then
-				return nil, "writing is only built for numbers in the object itself"
+				return nil, "writing is only supported for numbers in the object itself"
 			elseif found.is_shared then
-				return nil, "nothing says when `" .. last .. "` is what its union holds: is_only_for(" .. last .. ", ..., ...)"
+				return nil, "no claim says when `" .. last .. "` is the active member of its union: is_only_for(" .. last .. ", ..., ...)"
 			end
 		end
 	end

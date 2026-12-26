@@ -2,7 +2,7 @@
 --
 --   sway.new({ ask, pid, log }) -> placing.Desktop. ask(type, text, told): sends a message of that type to $SWAYSOCK; told(answer) comes once, nil: there was none. pid: of this program
 --
--- Only windows, workspaces and outputs are asked for, and only windows of this program are told anything.
+-- Only its tree is asked for, which has the outputs, workspaces and windows of all programs, and only windows of this program are told anything.
 local json = require("web.json")
 local placed = require("window.placed")
 local placing = require("wayland.placing")
@@ -17,7 +17,7 @@ local M = {}
 --: Ask = Function({ Number, String, Function({ Optional(String) }, {}) }, {})
 --: Options = { ask = Ask, pid = Number, log = Function({ String }, {}) }
 
-local RUN, WORKSPACES, OUTPUTS, TREE = 0, 1, 3, 4
+local RUN, TREE = 0, 4
 -- The workspace of what is in the scratchpad (sway/tree/root.c).
 local SCRATCH = "__i3_scratch"
 
@@ -51,56 +51,63 @@ function M.new(o)
 	-- As of the last look. focus: the id of what has it, in_use: the workspace of that. shown: the workspace that is visible on each output.
 	local focus, in_use, shown = nil, nil, {} --: is(focus, Optional(Number)); is(in_use, Optional(String)); is(shown, Map(String, String))
 
-	-- Hands over each window of this program below a node.
-	local function gather(value, output, workspace, into)
-		--: is(value, Json); is(output, String); is(workspace, Optional(String)); is(into, List(Shown))
+	-- Adds each window in or below a node, from back to front; one that fills the screen to full instead. output: nil: it's in the scratchpad
+	local function gather(value, output, workspace, into, full)
+		--: is(value, Json); is(output, Optional(String)); is(workspace, String); is(into, List(Shown)); is(full, List(Shown))
 		local f = values.fields(value)
-		if f.focused == true then focus = values.number(f.id) end
+		if f.focused == true then focus, in_use = values.number(f.id), workspace end
 		local kind = values.text(f.type)
-		if kind == "output" then output = values.text(f.name) elseif kind == "workspace" then workspace = values.text(f.name) end
-		if f.pid == o.pid and (kind == "con" or kind == "floating_con") then
+		-- Only views have a process.
+		if type(f.pid) == "number" and (kind == "con" or kind == "floating_con") then
 			-- Its rect has the border around it.
-			local outer, inner = box_of(f.rect), box_of(f.window_rect)
-			local new = { id = ("%d"):format(values.number(f.id)), title = type(f.name) == "string" and f.name or "", x = outer.x + inner.x, y = outer.y + inner.y, w = inner.w, h = inner.h, at = workspace ~= SCRATCH and output or nil, workspace = workspace,
-				floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = f.fullscreen_mode ~= 0 } --: is(new, Shown)
-			into[#into + 1] = new
+			local outer, inner, is_full, given = box_of(f.rect), box_of(f.window_rect), f.fullscreen_mode ~= 0, f.tag
+			local new = { id = ("%d"):format(values.number(f.id)), title = type(f.name) == "string" and f.name or "", tag = type(given) == "string" and given or nil, is_own = f.pid == o.pid, is_visible = f.visible == true,
+				x = outer.x + inner.x, y = outer.y + inner.y, w = inner.w, h = inner.h, at = output, workspace = workspace, floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = is_full } --: is(new, Shown)
+			local to = is_full and full or into
+			to[#to + 1] = new
 		end
-		for _, below in ipairs({ f.nodes, f.floating_nodes }) do for _, one in ipairs(values.items(below)) do gather(one, output, workspace, into) end end
+		for _, below in ipairs({ f.nodes, f.floating_nodes }) do for _, one in ipairs(values.items(below)) do gather(one, output, workspace, into, full) end end
 	end
-	--: is_function(gather, { Json, String, Optional(String), List(Shown) }, {})
+	--: is_function(gather, { Json, Optional(String), String, List(Shown), List(Shown) }, {})
+
+	local function seen_in(tree)
+		--: is(tree, Json)
+		focus, in_use, shown = nil, nil, {}
+		local on = {} --: is(on, Map(String, String))
+		-- Whoever puts something into the scratchpad knows where it is.
+		local now = { screens = {}, on = on, visible = { [SCRATCH] = true }, windows = {} } --: is(now, Seen)
+		for _, each in ipairs(values.items(values.fields(tree).nodes)) do
+			local f = values.fields(each)
+			local name, box, current = values.text(f.name), box_of(f.rect), type(f.current_workspace) == "string" and f.current_workspace or ""
+			-- "__i3" has the scratchpad, and isn't a screen.
+			local is_screen, work, was = f.active == true, box, in_use
+			for _, one in ipairs(values.items(f.nodes)) do
+				local inside, full = values.fields(one), {} --: is(full, List(Shown))
+				local workspace = values.text(inside.name)
+				if is_screen then
+					on[workspace] = name
+					if workspace == current then now.visible[workspace], shown[name], work = true, workspace, box_of(inside.rect) end
+				end
+				gather(one, is_screen and name or nil, workspace, now.windows, full)
+				for _, own in ipairs(full) do now.windows[#now.windows + 1] = own end
+			end
+			if is_screen then
+				local about = values.text(f.make) .. " " .. values.text(f.model) .. " " .. values.text(f.serial)
+				now.screens[#now.screens + 1] = { name = name, about = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work = work, is_active = in_use ~= was }
+			end
+		end
+		return now
+	end
+	--: is_function(seen_in, { Json }, { Seen })
 
 	local function look(told)
 		--: is(told, Function({ Optional(Seen) }, {}))
-		read(OUTPUTS, "", function(outputs) read(WORKSPACES, "", function(workspaces) read(TREE, "", function(tree)
-			--: is(outputs, Optional(Json)); is(workspaces, Optional(Json)); is(tree, Optional(Json))
-			local seen = outputs ~= nil and workspaces ~= nil and tree ~= nil and attempt(function()
-				focus, in_use, shown = nil, nil, {}
-				local on, now = {}, { screens = {}, on = {}, visible = {}, windows = {} } --: is(on, Map(String, String)); is(now, Seen)
-				local work = {} --: is(work, Map(String, placed.Box))
-				for _, each in ipairs(values.items(workspaces)) do
-					local f = values.fields(each)
-					local name, output = values.text(f.name), values.text(f.output)
-					on[name] = output
-					if f.visible == true then shown[output] = name end
-					if f.focused == true then in_use = name end
-					if f.visible == true then now.visible[name], work[output] = true, box_of(f.rect) end
-				end
-				-- Whoever puts something into the scratchpad knows where it is.
-				now.on, now.visible[SCRATCH] = on, true
-				for _, each in ipairs(values.items(outputs)) do
-					local f = values.fields(each)
-					if f.active == true then
-						local name, box = values.text(f.name), box_of(f.rect)
-						local about = values.text(f.make) .. " " .. values.text(f.model) .. " " .. values.text(f.serial)
-						now.screens[#now.screens + 1] = { name = name, about = about:find("^Unknown") and "" or about, x = box.x, y = box.y, w = box.w, h = box.h, work = work[name] or box, is_active = f.focused == true }
-					end
-				end
-				gather(tree, "", nil, now.windows)
-				return now
-			end) or nil
+		read(TREE, "", function(tree)
+			--: is(tree, Optional(Json))
+			local seen = tree ~= nil and attempt(function() return seen_in(tree) end) or nil
 			if not seen then complain("its windows can't be read") end
 			told(seen)
-		end) end) end)
+		end)
 	end
 	--: is_function(look, { Function({ Optional(Seen) }, {}) }, {})
 
@@ -147,7 +154,7 @@ function M.new(o)
 	end
 	--: is_function(put, { Shown, placing.To, Function({}, {}) }, {})
 
-	return { name = "sway", look = look, put = put, focus = function(id)
+	return { name = "sway", keeps_press = true, popups_above = true, look = look, put = put, focus = function(id)
 		read(RUN, "[con_id=" .. id .. "] focus", function() end)
 	end }
 end

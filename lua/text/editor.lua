@@ -20,6 +20,9 @@
 --     selection, underline, highlight, pair }: what shows between top and bottom, pair being the bracket at the caret and its other one;
 --     all four are lists of { x, y, w, h, line }: of the selection, the
 --     preedit, and the part of it being converted.
+--   ed:compare(comparison): shows what differs from another version (text.comparison): what is only there in rows between the lines, and unchanged parts folded to a row each. nil: not any more
+--     ed:visible(...).changes -> { rows, added, words }, or nil: rows are { kind, y, h, sub, words, lines, from }: "removed": sub is a text.layout of what is visible of it, from y + sub_y on, words: the
+--     rectangles in it that differ; "fold": so many unchanged lines. added: the y and h of lines that the other version doesn't have; words: rectangles within them
 --   ed:caret_rect() -> x, y, height, or nil while the input method hides the
 --     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
 --   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
@@ -55,8 +58,10 @@
 --   ed:ime(event): a window's ime event.
 --   ed:drop_preedit(): shows no preedit; for when the focus is lost.
 local brackets = require("text.brackets")
+local comparisons = require("text.comparison")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
+local difference = require("text.difference")
 local edits = require("text.edit")
 local layout = require("text.layout")
 local long = require("text.long")
@@ -244,7 +249,9 @@ function M.new(on, style)
 	local emphasis, marks_seen = nil, nil
 	--: is(emphasis, Optional(Map(String, String)))
 	--: is(marks_seen, Optional(List(colorers.Mark)))
-	local self = setmetatable({ on = on, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local comparison, removed, compared = nil, {}, -1
+	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
+	local self = setmetatable({ on = on, comparison = comparison, removed = removed, compared = compared, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -283,29 +290,24 @@ function Editor:follow_marks()
 	end
 end
 
-function Editor:colors(first, last, colors)
-	--: is(first, Number)
-	--: is(last, Number)
-	--: is(colors, Map(String, Number))
-	local coloring, lines, out = self.coloring, self.layout.lines, {}
-	--: is(out, Map(Number, List(layout.Colored)))
-	local top, bottom = lines[first], lines[last]
-	if not coloring or not top or not bottom or self.on.password then return out end
-	local marks = self:marks(top.start, bottom.finish, true)
+-- What draw.list's text_line takes for the lines from first to last, by index. by: where the text of the lines begins in the one that the marks are of.
+local function color_lines(lines, first, last, marks, by, colors)
+	--: is(lines, List(layout.Line)); is(first, Number); is(last, Number); is(marks, List(colorers.Mark)); is(by, Number); is(colors, Map(String, Number))
+	local out = {} --: is(out, Map(Number, List(layout.Colored)))
 	local i = 1
 	for index = first, last do
 		local line, list = lines[index], {}
 		--: is(list, List(layout.Colored))
 		local one = marks[i]
-		while line and one and one.from_byte < line.finish do
+		while line and one and one.from_byte - by < line.finish do
 			local color = named(colors, one.name)
-			if color and one.to_byte > line.start then
+			if color and one.to_byte - by > line.start then
 				local par, base = line.par, line.start - line.rstart
-				local a, b = par:cp_index(max(one.from_byte, line.start) - base), par:cp_index(min(one.to_byte, line.finish) - 1 - base)
+				local a, b = par:cp_index(max(one.from_byte - by, line.start) - base), par:cp_index(min(one.to_byte - by, line.finish) - 1 - base)
 				list[#list + 1] = { from = a - line.first, to = b - line.first, color = color }
 			end
 			-- One that goes on in the next line is wanted there again.
-			if one.to_byte > line.finish then break end
+			if one.to_byte - by > line.finish then break end
 			i = i + 1
 			one = marks[i]
 		end
@@ -313,13 +315,36 @@ function Editor:colors(first, last, colors)
 	end
 	return out
 end
+--: is_function(color_lines, { List(layout.Line), Number, Number, List(colorers.Mark), Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
+
+function Editor:colors(first, last, colors)
+	--: is(first, Number)
+	--: is(last, Number)
+	--: is(colors, Map(String, Number))
+	local coloring, lines = self.coloring, self.layout.lines
+	local top, bottom = lines[first], lines[last]
+	if not coloring or not top or not bottom or self.on.password then return {} end
+	return color_lines(lines, first, last, self:marks(top.start, bottom.finish, true), 0, colors)
+end
 --: is_function(Editor.colors, { Editor, Number, Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
+
+
+-- As ed:colors, for the lines of a removed row.
+function Editor:row_colors(row, colors)
+	--: is(row, RemovedLines); is(colors, Map(String, Number))
+	local coloring, lines = self.comparison and self.comparison.coloring, row.sub.seen.lines
+	local top, bottom = lines[row.first], lines[row.last]
+	if not coloring or not top or not bottom then return {} end
+	return color_lines(lines, row.first, row.last, coloring:between(row.base + top.start, row.base + bottom.finish), row.base, colors)
+end
+--: is_function(Editor.row_colors, { Editor, RemovedLines, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
 
 function Editor:restyle(style, revealed)
 	--: is(style, layout.Wanted)
 	--: is(revealed, Optional(Boolean))
 	self:drop_preedit()
 	self.tl, self.layout, self.parts = lay_out(self.on, style, revealed == true, self.parts)
+	self.removed, self.compared = {}, -1
 	self:follow_marks()
 	self.tl:set_width(self.width)
 end
@@ -334,8 +359,139 @@ function Editor:show(top, bottom)
 		self.marks_seen = marks
 		parts:emphasize()
 	end
-	return parts:show(top, bottom)
+	if not self.comparison then return parts:show(top, bottom) end
+	self:set_rows(parts)
+	local by, is_other = 0, false
+	repeat
+		by, is_other = by + parts:show(top + by, bottom + by), false
+		for _, placed in ipairs(parts:rows_between(top + by - (bottom - top), bottom + by + (bottom - top))) do
+			local sub = self.removed[placed.row.name]
+			if sub then
+				local before = sub:height()
+				sub:show(max(0, top + by - placed.y), min(placed.row.height, bottom + by - placed.y))
+				is_other = is_other or sub:height() ~= before
+			end
+		end
+		if is_other then
+			self.compared = -1
+			self:set_rows(parts)
+		end
+	until not is_other
+	return by
 end
+
+function Editor:compare(comparison)
+	--: is(comparison, Optional(comparisons.Comparison))
+	if self.comparison == comparison then return end
+	self.comparison, self.removed, self.compared = comparison, {}, -1
+	local parts = self.parts
+	if parts and not comparison then parts:set_rows({}) end
+end
+
+-- How high the row of a fold is, in lines.
+local FOLD = 1.5
+
+-- The rows of the comparison, if anything of it has changed. The names of folds are "fold", how many lines they stand for, and where they begin.
+function Editor:set_rows(parts)
+	--: is(parts, long.Long)
+	local comparison, caret = self.comparison, self.on.caret
+	if not comparison or self.compared == comparison.stamp and not parts:is_hidden(caret) then return end
+	self.compared = comparison.stamp
+	local rows, folds, next_fold, known = {}, comparison:folds(), 1, {}
+	--: is(rows, List(long.Row)); is(known, Map(String, long.Long))
+	local function add_folds(upto)
+		--: is(upto, Number)
+		local one = folds[next_fold]
+		while one and one.from < upto do
+			rows[#rows + 1] = { from = one.from, to = one.to, height = parts.line_height * FOLD, name = ("fold %d %d"):format(one.lines, one.from) }
+			next_fold = next_fold + 1
+			one = folds[next_fold]
+		end
+	end
+	for _, one in ipairs(comparison.regions) do
+		if one.to_before > one.from_before then
+			add_folds(one.from_after)
+			local name = ("%d %d"):format(one.from_before, one.to_before)
+			local sub = self.removed[name] or long.new(pieces.of(comparison:base_text(one)), parts.style, nil)
+			sub:set_width(self.width)
+			known[name] = sub
+			rows[#rows + 1] = { from = one.from_after, to = one.from_after, height = sub:height(), name = name }
+		end
+	end
+	add_folds(math.huge)
+	self.removed = known
+	parts:set_rows(rows)
+end
+
+-- base: where its text begins in the base.
+--: RemovedLines = { is = "removed", base = Number, y = Number, h = Number, sub = long.Long, words = List(layout.Rect), first = Number, last = Number }
+--: FoldedLines = { is = "fold", y = Number, h = Number, lines = Number, from = Number }
+--: ShownRow = OneOf(RemovedLines, FoldedLines)
+--: Across = { y = Number, h = Number }
+--: Changes = { rows = List(ShownRow), added = List(Across), words = List(layout.Rect) }
+
+-- How much of the base is asked for its colors at once: what is visible of it can be far apart, as unchanged lines between are folded.
+local MOST_COLORED = 262144
+
+-- What the comparison has to show between top and bottom, where the lines from first to last are.
+function Editor:changes(top, bottom, first, last)
+	--: is(top, Number); is(bottom, Number); is(first, Number); is(last, Number)
+	local comparison, parts, lines = self.comparison, self.parts, self.layout.lines
+	if not comparison or not parts then return nil end
+	local out = { rows = {}, added = {}, words = {} } --: is(out, Changes)
+	local by_name = {} --: is(by_name, Map(String, difference.Region))
+	local start, finish = lines[first], lines[last]
+	if not start or not finish then return out end
+	local index = comparison:first(start.start)
+	local one = comparison.regions[index]
+	while one and one.from_after <= finish.finish do
+		by_name[("%d %d"):format(one.from_before, one.to_before)] = one
+		if one.to_after > one.from_after then
+			local _, words = comparison:words(one)
+			for _, word in ipairs(words or {}) do
+				for _, r in ipairs(parts:selection_rects(one.from_after + word.from_byte, one.from_after + word.to_byte, first, last)) do out.words[#out.words + 1] = r end
+			end
+		end
+		index = index + 1
+		one = comparison.regions[index]
+	end
+	index = comparison:first(start.start)
+	one = comparison.regions[index]
+	for i = first, last do
+		local line = lines[i]
+		while line and one and one.to_after <= line.start do
+			index = index + 1
+			one = comparison.regions[index]
+		end
+		if line and one and line.start >= one.from_after then out.added[#out.added + 1] = { y = line.top, h = line.height } end
+	end
+	local base_from, base_to = math.huge, 0
+	for _, placed in ipairs(parts:rows_between(top, bottom)) do
+		local row, y = placed.row, placed.y
+		local sub, region = self.removed[row.name], by_name[row.name]
+		if sub then
+			sub:show(max(0, top - y), min(row.height, bottom - y))
+			local layout_lines = sub.seen.lines
+			local from, to = sub:line_at_y(max(0, top - y)).index, sub:line_at_y(min(row.height, bottom - y)).index
+			local words = {} --: is(words, List(layout.Rect))
+			local removed = region and (comparison:words(region)) or nil
+			if #layout_lines > 0 then
+				for _, word in ipairs(removed or {}) do for _, r in ipairs(sub:selection_rects(word.from_byte, word.to_byte, from, to)) do words[#words + 1] = r end end
+			end
+			local base = tonumber(row.name:match("^%d+") or 0) or 0
+			local above, below = layout_lines[from], layout_lines[to]
+			if above and below then base_from, base_to = min(base_from, base + above.start), max(base_to, base + below.finish) end
+			out.rows[#out.rows + 1] = { is = "removed", base = base, y = y, h = row.height, sub = sub, words = words, first = from, last = to }
+		else
+			local count = row.name:match("^fold (%d+)")
+			out.rows[#out.rows + 1] = { is = "fold", y = y, h = row.height, lines = tonumber(count or 0) or 0, from = row.from }
+		end
+	end
+	local coloring = comparison.coloring
+	if coloring and base_from < base_to then coloring:seen(base_from, min(base_to, base_from + MOST_COLORED)) end
+	return out
+end
+--: is_function(Editor.changes, { Editor, Number, Number, Number, Number }, { Optional(Changes) })
 
 function Editor:height()
 	local parts = self.parts
@@ -393,7 +549,7 @@ function Editor:visible(top, bottom)
 			for _, r in ipairs(tl:selection_rects(from, to, first, last)) do selection[#selection + 1] = r end
 		end
 	end
-	return { first = first, last = last, selection = selection, underline = underline, highlight = highlight, pair = self:pair(first, last) }
+	return { first = first, last = last, selection = selection, underline = underline, highlight = highlight, pair = self:pair(first, last), changes = self:changes(top, bottom, first, last) }
 end
 
 -- How far away the other bracket is looked for each time the caret moves.
@@ -514,6 +670,15 @@ function Editor:press(x, y, unit, extend, adds)
 	--: is(unit, String)
 	--: is(extend, Optional(Boolean))
 	--: is(adds, Optional(Boolean))
+	local comparison, parts = self.comparison, self.parts
+	if comparison and parts then
+		for _, placed in ipairs(parts:rows_between(y, y + 1)) do
+			if placed.row.to > placed.row.from then
+				self.pressed = nil
+				return comparison:unfold(placed.row.from)
+			end
+		end
+	end
 	local pos, affinity = self:position_at(x, y)
 	self:drop_preedit()
 	local others, s, f = {}, pos, pos

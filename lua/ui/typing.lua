@@ -1,12 +1,13 @@
--- A field in a window: how its text (ui.field) is laid out, and what the keys do in it. Only what draws a text needs this, as it
--- needs fonts; a page has the browser's own fields.
+-- Editing a field in a window: the layout of its text (ui.field) and the keyboard behavior. Only needed for drawing text, since it
+-- requires fonts; a page uses the browser's fields.
 --
---   typing.wear(field, style) -> its text.editor, laid out in this style. A field is shown by one window at a time.
---   typing.of(field) -> its text.editor; it has to have one
---   typing.bind(own): the keys that a person has for ui.text_commands, by id, instead of those that ship. typing.key_of(id) -> for people, or nil
---   typing.actions(field) -> those with a label that this field has: id, label, run()
---   typing.edit(options): what the field is for the person; it has to wear a style by then
+--   typing.wear(field, style) -> its text.editor, laid out in this style. A field can only be shown in one window at a time.
+--   typing.of(field) -> its text.editor; wear must have been called
+--   typing.bind(own): the user's key bindings for ui.text_commands, by id, which replace the defaults. typing.key_of(id) -> a readable name, or nil
+--   typing.actions(field) -> the commands with a label that are available in this field: id, label, run()
+--   typing.edit(options): the `is` of the field's element; wear must have been called
 local bindings = require("ui.bindings")
+local changes_said = require("ui.changes_said")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local edits = require("text.edit")
@@ -35,6 +36,7 @@ function M.wear(one, style)
 	local known = worn[one]
 	if not known then
 		local ed = editor.new(one.on, style)
+		ed:compare(one.comparison)
 		ed.coloring, ed.emphasis, ed.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 		worn[one] = { style = style, editor = ed }
 		return ed
@@ -43,6 +45,7 @@ function M.wear(one, style)
 		known.editor:restyle(style)
 		one:touched()
 	end
+	known.editor:compare(one.comparison)
 	known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 	return known.editor
 end
@@ -70,7 +73,7 @@ end
 local function applies(command, of)
 	--: is(command, text_commands.Command); is(of, field.Field)
 	local on = of.on
-	return (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil)
+	return (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
 end
 --: is_function(applies, { text_commands.Command, field.Field }, { Boolean })
 
@@ -103,8 +106,8 @@ function M.actions(of)
 end
 --: is_function(M.actions, { field.Field }, { List(Action) })
 
--- A text field, of one line or several, as its text is. done(how): "enter" (only of one line), "escape", or "left" when the focus goes elsewhere; only the first of them.
--- Without it, those keys go to whoever is around the field.
+-- The behavior of a text field with one or several lines. done(how): called once, with "enter" (only with one line), "escape", or "left" when it loses the focus.
+-- Without it, the elements around the field handle those keys.
 --: FieldOptions = { name = String, field = field.Field, done = Optional(Function({ String }, {})) }
 
 local function type_key(on, e)
@@ -146,6 +149,7 @@ function M.edit(o)
 			of:touched()
 			return true
 		end,
+		inner = of.comparison and function() return changes_said.of(ed, ed.width or 0) end or nil,
 		keeps = of.code and function(e) return e.key == "tab" and not e.ctrl and on.can_change end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end

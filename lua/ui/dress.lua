@@ -103,16 +103,6 @@ function M.thin(value, part)
 end
 --: is_function(M.thin, { Number, Number }, { Number })
 
--- What is behind letters of that color that are selected. halo: what is around them, whose color is then in it, so that it's seen over anything, too.
-function M.selected(ink, halo)
-	--: is(ink, Number); is(halo, Optional(display.Halo))
-	if not halo then return M.thin(ink, 0.25) end
-	local out = 0
-	for _, place in ipairs({ 2 ^ 16, 2 ^ 8, 1 }) do out = out + floor(floor(ink / place) % 256 * 0.3 + floor(halo.color / place) % 256 * 0.7 + 0.5) * place end
-	return M.thin(out, 0.75)
-end
---: is_function(M.selected, { Number, Optional(display.Halo) }, { Number })
-
 -- Whether it is drawn as one picture.
 local function is_whole(w)
 	--: is(w, looks.When)
@@ -1095,14 +1085,14 @@ function M.new(o)
 	end
 	--: is_function(main, { Worn, Number, Number, Ink, String, List(elements.Element), elements.Arrange }, { elements.Element })
 
-	local function text_in(words, ink, key, is)
+	local function text_in(words, ink, key, is, letters)
 		--: is(words, String)
 		--: is(ink, Ink)
-		--: is(key, Optional(String))
+		--: is(key, Optional(String)); is(letters, Optional(String))
 		--: is(is, Optional(controls.Is))
-		return { kind = "text", key = key, is = is, text = words, style = style_of(ink), color = ink.color.value, halo = ink.halo, wide = true }
+		return { kind = "text", key = key, is = is, text = words, style = style_of(ink, letters), color = ink.color.value, halo = ink.halo, wide = true }
 	end
-	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is) }, { elements.Element })
+	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is), Optional(String) }, { elements.Element })
 
 	return { em = em, of = dress_of, wear = wear, met = met, rule = rule_of, box = box, scrolls = scrolls, ink = ink_of, inked = ink_in, style = style_of,
 		text = text_in, picture = pictures, pictured = pictured, square = square, around_main = around_main, main = main, drawings = drawings }

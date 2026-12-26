@@ -1,9 +1,9 @@
--- Draws anew, with the processor, what changed in a picture.
+-- Redraws the changed parts of a picture on the processor.
 --
---   frame(s, list, changed, scale, glyphs, is_translucent). s: a surface
---     (draw.raster) that has the picture before; list: all that it's to
---     show, in logical pixels; changed: where it's another than before, in
---     device pixels; is_translucent: false if the list covers all of it
+--   frame(s, list, changed, scale, glyphs, is_translucent). s: the surface
+--     (draw.raster) with the previous picture; list: the complete new content,
+--     in logical pixels; changed: the rectangles that changed, in device
+--     pixels; is_translucent: false if the list covers all of the surface
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local raster = require("draw.raster")

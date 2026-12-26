@@ -1,9 +1,10 @@
--- In which colors programs and other texts with a structure are written, as data, until a person or a look has others: by the names of marks (writing.colorer). What isn't here is in the color of the text, and a
--- name like "function.call" is as "function" if it isn't here itself. All have a contrast of at least 4.5 to white or to 0x1e2126 (WCAG 2.2, 1.4.3).
+-- The default colors for code and other structured text, as data, keyed by the names of marks (writing.colorer). Names that aren't listed use the text's color, except that
+-- a name like "function.call" falls back to "function". All have a contrast of at least 4.5 to white or to 0x1e2126 (WCAG 2.2, 1.4.3).
 --
---   code_colors.light, code_colors.dark: on light and on dark ground
---   code_colors.on(ink) -> the one that fits where a text is in this color
---   code_colors.emphasis: what is "bold" or "italic", by the same names; only in texts that mean it so, such as Markdown
+--   code_colors.light, code_colors.dark: for light and dark backgrounds
+--   code_colors.on(ink) -> the set that fits text of this color
+--   code_colors.changed(ink) -> the colors behind added and removed text
+--   code_colors.emphasis: which names are "bold" or "italic"; only for texts where these are markup, such as Markdown
 local M = {}
 
 --: Group = { color = Number, names = String }
@@ -41,10 +42,28 @@ M.dark = named({
 M.emphasis = { ["text.strong"] = "bold", ["markup.bold"] = "bold", ["markup.strong"] = "bold", ["text.title"] = "bold", ["markup.heading"] = "bold", ["text.emphasis"] = "italic", ["markup.italic"] = "italic" }
 --: is(M.emphasis, Map(String, String))
 
-function M.on(ink)
+-- Behind what differs from another version: whole lines, and more strongly the words in them.
+--: Changed = { added = Number, added_words = Number, removed = Number, removed_words = Number }
+local on_light = { added = 0x2600a040, added_words = 0x4000a040, removed = 0x22d03030, removed_words = 0x40d03030 }
+local on_dark = { added = 0x2640d070, added_words = 0x4840d070, removed = 0x2cff6060, removed_words = 0x50ff6060 }
+--: is(on_light, Changed); is(on_dark, Changed)
+
+local function is_light(ink)
 	--: is(ink, Number)
 	local red, green, blue = math.floor(ink / 65536) % 256, math.floor(ink / 256) % 256, ink % 256
-	return red * 3 + green * 6 + blue > 1280 and M.dark or M.light
+	return red * 3 + green * 6 + blue > 1280
+end
+--: is_function(is_light, { Number }, { Boolean })
+
+function M.changed(ink)
+	--: is(ink, Number)
+	return is_light(ink) and on_dark or on_light
+end
+--: is_function(M.changed, { Number }, { Changed })
+
+function M.on(ink)
+	--: is(ink, Number)
+	return is_light(ink) and M.dark or M.light
 end
 --: is_function(M.on, { Number }, { Map(String, Number) })
 

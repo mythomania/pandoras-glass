@@ -73,6 +73,7 @@ local MOST_CELLS = 100000
 -- After so long somebody who waits is told what for.
 local PATIENCE_MS = 400
 -- Rows of a question that weren't there yet: since when, and how many percent are done.
+--: Answered = { order = List(tables.Order), conditions = List(property.Condition) }
 --: Waits = { from_ms = Number, part = Optional(Number) }
 local NONE = {} --: is(NONE, List(property.Condition))
 local NO_SHAPE = { widths = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {} } --: is(NO_SHAPE, tables.Shape)
@@ -169,7 +170,7 @@ function M.new(o)
 	local self = setmetatable({ o = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
 		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, waits = nil, answered = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, typed = nil, copied_last = nil, hint = nil, asks = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
 	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.Extras); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
-	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Running)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.typed, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional({ order = List(tables.Order), conditions = List(property.Condition) }))
+	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Running)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.typed, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
 	--: is(self.from_saved, Optional(Saved)); is(self.hint_told, Optional(String))
 	local saved = o.saved
 	if saved then take_back(self, saved) end
@@ -621,7 +622,7 @@ local function begin(self, place, next_)
 	if self.waits then self.o.tools.wake(function() if self.waits == waits then tell(self) end end, now_ms() + PATIENCE_MS) end
 	later(self, function(done)
 		ask(self, place, how_many(self), function(rows, lines)
-			local answered = { order = order, conditions = conditions } --: is(answered, { order = List(tables.Order), conditions = List(property.Condition) })
+			local answered = { order = order, conditions = conditions } --: is(answered, Answered)
 			self.waits, self.answered = nil, answered
 			replace(self, rows, lines)
 			self.top = 0

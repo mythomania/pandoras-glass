@@ -2,7 +2,7 @@
 -- in its menus and its palette (typing.actions).
 --
 --   text_commands.list: Command: id. label: for people; without it, only a key makes sense for it. keys: as in ui.bindings. changes: whether it needs a text that can be changed. lines: whether it needs
---     one of several lines. code: whether only texts with a ui.field Code have it. run(ed, field, e): whether it did something; if not, the key goes to whoever is around the text. e: nil unless a key ran it
+--     one of several lines. code: whether only texts with a ui.field Code have it. compares: whether only while it is compared with another version. run(ed, field, e): whether it did something; if not, the key goes to whoever is around the text. e: nil unless a key ran it
 --   text_commands.bindings: the keys, for bindings.bind; their scope is "text"
 local bindings = require("ui.bindings")
 local brackets = require("text.brackets")
@@ -14,8 +14,8 @@ local line_edits = require("text.line_edits")
 local M = {}
 
 --: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
---: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, run = Run }
---: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean) }
+--: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, run = Run }
+--: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean) }
 
 local list, keys_of = {}, {}
 --: is(list, List(Command))
@@ -23,7 +23,7 @@ local list, keys_of = {}, {}
 
 local function add(id, label, keys, needs, run)
 	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
-	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, run = run }
+	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, run = run }
 	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
 end
 --: is_function(add, { String, Optional(String), List(String), Needs, Run }, {})
@@ -104,6 +104,32 @@ add("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { code = tru
 	local other = at and brackets.partner(content, at, one.coloring, FAR)
 	-- On the same side of it, so that doing it twice leads back.
 	if at and other then ed.on:select(other + caret - at, other + caret - at) end
+	return true
+end)
+
+-- Comparing ----------------------------------------------------------------------------------
+
+local function to_change(ed, one, dir)
+	--: is(ed, editor.Editor); is(one, field.Field); is(dir, Number)
+	local comparison, on = one.comparison, ed.on
+	-- After the last one comes the first, and the other way around.
+	local found = comparison and (comparison:next(on.caret, dir) or comparison:next(dir > 0 and -1 or on:length() + 1, dir))
+	if found then on:select(found.from_after, found.from_after) end
+end
+--: is_function(to_change, { editor.Editor, field.Field, Number }, {})
+
+add("next_change", "Next change", { "f7" }, { compares = true }, function(ed, one)
+	to_change(ed, one, 1)
+	return true
+end)
+add("previous_change", "Previous change", { "shift+f7" }, { compares = true }, function(ed, one)
+	to_change(ed, one, -1)
+	return true
+end)
+add("revert_change", "Revert change", { "ctrl+alt+z" }, { compares = true, changes = true }, function(ed, one)
+	local comparison, at = one.comparison, ed.on.caret
+	local region = comparison and comparison.regions[comparison:first(at)]
+	if comparison and region and region.from_after <= at then comparison:revert(region) end
 	return true
 end)
 

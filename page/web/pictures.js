@@ -16,7 +16,7 @@ const AT_ONCE = 4;
 const AGAIN_MS = 2000, AGAIN_AT_MOST_MS = 30000;
 
 /** Exactly one of the two: picture: the file itself, as ui/markup.js takes it. stepped: as show.js takes it. close: nobody shows it any more. */
-/** @typedef {{ picture: Picture | undefined, stepped: Stepped<string> | undefined, close: () => void }} Opened */
+/** @typedef {{ width: number, height: number, count: number, has_alpha: boolean, picture: Picture | undefined, stepped: Stepped<string> | undefined, close: () => void }} Opened */
 
 /** @param {string} content */
 const address_of = (content) => URL.createObjectURL(new Blob([bytes_of(content)]));
@@ -95,7 +95,7 @@ export function pictures(tiles) {
 				stop = patiently((hear) => file.read(hear), (content, trouble) => {
 					if (content === undefined) return told(undefined, trouble);
 					const address = address_of(content);
-					told({ picture: { address, w: width, h: height }, stepped: undefined, close: () => URL.revokeObjectURL(address) }, undefined);
+					told({ width, height, count, has_alpha, picture: { address, w: width, h: height }, stepped: undefined, close: () => URL.revokeObjectURL(address) }, undefined);
 				});
 				return;
 			}
@@ -113,7 +113,7 @@ export function pictures(tiles) {
 					return across * down * 4;
 				},
 			} });
-			told({ picture: undefined, stepped: of, close: of.stop }, undefined);
+			told({ width, height, count, has_alpha, picture: undefined, stepped: of, close: of.stop }, undefined);
 		});
 		return () => stop();
 	}

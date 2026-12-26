@@ -21,6 +21,7 @@
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
 --     glyphs: text.glyphs, for draw.list's replay
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
+--     stands() -> window.stands' Stands, or nil where the desktop doesn't tell where windows are
 --     problem_with_window(where) -> why no window can be there, by window.places, or nil
 --     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
@@ -36,6 +37,7 @@
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
@@ -87,7 +89,7 @@ local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
-local films = require("film.film")
+local media_of = require("linux.media")
 local players = require("film.player")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -111,7 +113,6 @@ local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
 local path = require("path")
-local pictures = require("picture.picture")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
@@ -269,6 +270,7 @@ return function(opts)
 			or env("DBUS_SESSION_BUS_ADDRESS") or runtime and "unix:path=" .. runtime .. "/bus" or ""
 		return dbus_service(connect_any(address), dbus_notes)
 	end
+	--: is_function(open_bus, { OneOf("session", "system") }, { dbus_service.Bus })
 
 	-- The session bus knows its address, unless the environment has another.
 	local function accessibility_bus()
@@ -352,7 +354,8 @@ return function(opts)
 	end
 	--: is_function(pins_by_tags, {}, { Boolean })
 
-	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list }, is_alive = process.alive, log = log })
+	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list, replace_file = file.replace_file, remove = file.remove }, is_alive = process.alive,
+		now_ms = process.now_ms, bus = function() return open_bus("session") end, scripts = opts.root .. "/data", log = log })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)
@@ -437,7 +440,9 @@ return function(opts)
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 		log = log, name = opts.app_id, id = opts.app_id })
 
-	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms })
+	local own_data = own_path("data")
+	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
+		opts.architecture, own_data and own_data .. "/libraries")
 
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
@@ -455,6 +460,7 @@ return function(opts)
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
+		stands = desktops.stands,
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
@@ -468,9 +474,10 @@ return function(opts)
 			end })
 		end,
 		sound = output,
-		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
-		open_picture = picture.open,
-		read_picture = picture.read,
+		open_film = media.open_film,
+		problem_with_films = media.problem_with_films,
+		open_picture = media.open_picture,
+		read_picture = media.read_picture,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))

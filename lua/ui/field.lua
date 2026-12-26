@@ -6,18 +6,29 @@
 --     through it, and keys that would change it are left to whoever is around it
 --   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
 --   field:colored() -> a number that is another after each change of its colors alone
+--   field:compare(base, how, colored): shows what differs from another Version of its text, and goes on doing so while it is edited. how: text.difference's, exact if nothing is said. colored: the colors of the base, from a writing.colorer. nil: ends that.
+--     field.comparison: the text.comparison, or nil
 --   field:write_as(code): it is code, with what that brings: Tab indents, a new line is indented like the one before, brackets that belong together are shown, and lines can be made comments. nil: it isn't.
 --     field.code: what was said last
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
 --   field:ask(): it wants the focus; field.asks: until it has it
+--   field:select(anchor, caret) -> whether there are such places in the text; nothing is selected otherwise. field:selection() -> anchor, caret. In bytes, also in a page
+--   field:replace_with(text): another text, by replacing only what differs, so that the caret stays where it is in the rest
+--   field:can_step(is_forth), field:step(is_forth): takes back what was done last, or does it again
+--   field:version() -> its text as it is now, to compare with (Version); fields.version(text) -> that of another text. field:is_at(version): whether its text is the same. field:go_to_change(): the caret goes to the first difference of its comparison
 --   field:text(); field:has_lines(): whether it can have several
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
+local comparisons = require("text.comparison")
+local difference = require("text.difference")
 local edits = require("text.edit")
 local pieces = require("text.pieces")
 
 local M = {}
+
+-- In pieces, which are shared with the text itself as far as possible, so that comparing the two is cheap.
+--: Version = { content = pieces.Pieces }
 
 -- What is kept of it for the next start. As text.edit has it.
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
@@ -43,9 +54,11 @@ function M.new(o, saved)
 	--: is(coloring, Optional(colorings.Coloring))
 	local code = nil
 	--: is(code, Optional(Code))
+	local comparison = nil
+	--: is(comparison, Optional(comparisons.Comparison))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	return setmetatable({ on = on, comparison = comparison, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
@@ -58,6 +71,58 @@ end
 
 function Field:text() return self.on:text() end
 function Field:has_lines() return self.on.multiline end
+
+local function is_middle(text, at)
+	--: is(text, String)
+	--: is(at, Number)
+	local byte = text:byte(at + 1)
+	return byte ~= nil and byte >= 128 and byte < 192
+end
+
+function Field:select(anchor, caret)
+	--: is(anchor, Number); is(caret, Number)
+	local text = self.on:text()
+	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > #text or at % 1 ~= 0 or is_middle(text, at) then return false end end
+	self.on:select(anchor, caret)
+	return true
+end
+--: is_function(Field.select, { Field, Number, Number }, { Boolean })
+
+function Field:selection() return self.on.anchor, self.on.caret end
+--: is_function(Field.selection, { Field }, { Number, Number })
+
+function Field:replace_with(text)
+	--: is(text, String)
+	local on = self.on
+	local old = on:text()
+	if old == text then return end
+	local from, most = 0, math.min(#old, #text)
+	while from < most and old:byte(from + 1) == text:byte(from + 1) do from = from + 1 end
+	while from > 0 and (is_middle(old, from) or is_middle(text, from)) do from = from - 1 end
+	local after = 0
+	while after < most - from and old:byte(#old - after) == text:byte(#text - after) do after = after + 1 end
+	while after > 0 and is_middle(old, #old - after) do after = after - 1 end
+	local to, by = #old - after, #text - #old
+	local function moved(at)
+		--: is(at, Number)
+		if at <= from then return at end
+		return at >= to and at + by or from
+	end
+	on:replace(from, to, text:sub(from + 1, #text - after), "set", moved(on.anchor), moved(on.caret))
+	self:touched()
+end
+
+function Field:can_step(is_forth)
+	--: is(is_forth, Boolean)
+	self.changes:read("")
+	return #(is_forth and self.on.undone or self.on.done) > 0
+end
+
+function Field:step(is_forth)
+	--: is(is_forth, Boolean)
+	if is_forth then self.on:redo() else self.on:undo() end
+	self:touched()
+end
 
 function Field:adopt(o)
 	--: is(o, Options)
@@ -74,6 +139,42 @@ function Field:let_change(so)
 	--: is(so, Boolean)
 	if self.on.can_change == so then return end
 	self.on:let_change(so)
+	self:touched()
+end
+
+function Field:compare(base, how, colored)
+	--: is(base, Optional(Version)); is(how, Optional(difference.How)); is(colored, Optional(colorers.Colored))
+	local before = self.comparison
+	if before then before:close() end
+	local new = base and comparisons.new(self.on, base.content, how or { ignores_space = false }, function() self:touched() end) or nil
+	self.comparison = new
+	if new and colored then
+		new.coloring = colorings.new(colored, function()
+			self.color_stamp = self.color_stamp + 1
+			self.changes:wrote("")
+		end)
+	end
+	self:touched()
+end
+
+function M.version(text)
+	--: is(text, String)
+	return { content = pieces.of(text) }
+end
+--: is_function(M.version, { String }, { Version })
+function Field:version() return { content = self.on.content } end
+--: is_function(Field.version, { Field }, { Version })
+function Field:is_at(version)
+	--: is(version, Version)
+	return pieces.is_equal(self.on.content, version.content)
+end
+--: is_function(Field.is_at, { Field, Version }, { Boolean })
+
+function Field:go_to_change()
+	local comparison = self.comparison
+	local first = comparison and comparison.regions[1]
+	if not first then return end
+	self.on:select(first.from_after, first.from_after)
 	self:touched()
 end
 

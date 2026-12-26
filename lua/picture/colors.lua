@@ -29,7 +29,7 @@ local TO_SRGB = { 3.13406, -1.61729, -0.49070, -0.97877, 1.91628, 0.03345, 0.071
 local function u16(s, at)
 	--: is(s, String)
 	local a, b = s:byte(at + 1, at + 2)
-	if not a or not b then error("it ends too early", 0) end
+	if not a or not b then error("its color profile is incomplete", 0) end
 	return a * 256 + b
 end
 local function u32(s, at) return u16(s, at) * 65536 + u16(s, at + 2) end
@@ -52,7 +52,7 @@ local function curve(s)
 			local gamma = u16(s, 12) / 256
 			return function(x) return x ^ gamma end
 		end
-		if #s < 12 + count * 2 then error("a curve ends too early", 0) end
+		if #s < 12 + count * 2 then error("its color profile is incomplete", 0) end
 		return function(x)
 			local at = x * (count - 1)
 			local below = min(floor(at), count - 2)
@@ -64,7 +64,7 @@ local function curve(s)
 		--: is(p, List(Number))
 		local counts = { [0] = 1, 3, 4, 5, 7 }
 		local count = counts[which]
-		if not count then error("a curve of a kind that nobody knows", 0) end
+		if not count then error("its color profile has an unknown type of curve", 0) end
 		for i = 1, count do p[i] = fixed(s, 8 + i * 4) end
 		local g, a, b, c, d, e, f = p[1] or 1, p[2] or 1, p[3] or 0, p[4] or 0, p[5] or 0, p[6] or 0, p[7] or 0
 		if which == 0 then
@@ -76,7 +76,7 @@ local function curve(s)
 			return function(x) return x >= d and max(0, a * x + b) ^ g + e or c * x + f end
 		end
 	end
-	error("a curve of a kind that nobody knows", 0)
+	error("its color profile has an unknown type of curve", 0)
 end
 --: is_function(curve, { String }, { Curve })
 
@@ -143,10 +143,10 @@ end
 local function read(profile, memory)
 	--: is(profile, String)
 	--: is(memory, memories.Memory)
-	if profile:sub(37, 40) ~= "acsp" then error("it isn't a profile", 0) end
+	if profile:sub(37, 40) ~= "acsp" then error("its color profile is invalid", 0) end
 	local space, between = profile:sub(17, 20), profile:sub(21, 24)
 	local is_gray = space == "GRAY"
-	if space ~= "RGB " and not is_gray then error("it's for " .. space:gsub("[^%w]", ""), 0) end
+	if space ~= "RGB " and not is_gray then error("its color profile is for " .. space:gsub("[^%w]", ""), 0) end
 	local tags = {}
 	--: is(tags, Map(String, String))
 	for i = 0, min(u32(profile, 128), 200) - 1 do
@@ -161,7 +161,7 @@ local function read(profile, memory)
 	--: is(curves, List(memories.Doubles))
 	for i, name in ipairs(names) do
 		local own = tags[name .. "TRC"]
-		if not own then error(tags.A2B0 and "it has tables" or "it doesn't say its curves", 0) end
+		if not own then error(tags.A2B0 and "its color profile uses lookup tables, which aren't supported" or "its color profile has no curves", 0) end
 		local light, values = curve(own), memory.Doubles(256)
 		for v = 0, 255 do
 			local x = light(v / 255)
@@ -171,7 +171,7 @@ local function read(profile, memory)
 		curves[i] = values
 		if not is_gray then
 			local xyz = tags[name .. "XYZ"]
-			if between ~= "XYZ " or not xyz or xyz:sub(1, 4) ~= "XYZ " then error("it doesn't say its colors", 0) end
+			if between ~= "XYZ " or not xyz or xyz:sub(1, 4) ~= "XYZ " then error("its color profile has no primary colors", 0) end
 			local x, y, z = fixed(xyz, 8), fixed(xyz, 12), fixed(xyz, 16)
 			for row = 0, 2 do
 				matrix[row * 3 + i] = (TO_SRGB[row * 3 + 1] or 0) * x + (TO_SRGB[row * 3 + 2] or 0) * y + (TO_SRGB[row * 3 + 3] or 0) * z

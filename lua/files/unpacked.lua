@@ -62,14 +62,14 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 				local some = packed:sub(packed_at + 1, packed_at + M.PACKED_IN_A_ROW)
 				packed_at = packed_at + #some
 				local ok, why = decoder:push(some, emit)
-				if not ok then return told(results.failed("it's broken: " .. (why or "nobody knows how"))) end
+				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
 				if #parts > 0 then return told(results.done(table.concat(parts))) end
 				return tools.wake(go_on, tools.now_ms())
 			end
 			if is_all then
 				is_over = true
 				local ok, why = decoder:finish()
-				if not ok then return told(results.failed("it's broken: " .. (why or "nobody knows how"))) end
+				if not ok then return told(results.failed("it's damaged: " .. (why or "unknown error"))) end
 				return told(results.done(""))
 			end
 			local count = math.min(PIECE, count_bytes and count_bytes - read or PIECE)
@@ -146,10 +146,10 @@ function M.reader(tools, start, size)
 			steps.now(own.read(function(result)
 				if result.is ~= "done" then return fail(result) end
 				came = came + #result.value
-				if size and came > size then return fail(results.failed(("it's broken: more than the %.0f bytes come out that it should have"):format(size))) end
+				if size and came > size then return fail(results.failed(("it's damaged: it unpacks to more than the expected %.0f bytes"):format(size))) end
 				if result.value == "" then
 					is_all = true
-					if size and came < size then return fail(results.failed(("it's broken: only %.0f of %.0f bytes come out"):format(came, size))) end
+					if size and came < size then return fail(results.failed(("it's damaged: it unpacks to only %.0f of %.0f bytes"):format(came, size))) end
 				else rest = rest .. result.value end
 				go_on()
 			end))

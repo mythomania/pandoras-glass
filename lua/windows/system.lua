@@ -203,6 +203,7 @@ return function(opts)
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
+		stands = function() return nil end,
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		open_index = index.open,
@@ -216,6 +217,8 @@ return function(opts)
 		end,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
+		-- There is only the full FFmpeg here, and it comes with the program.
+		problem_with_films = function() return nil end,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages"),
 		colorer = function(_) return { open = function(_, _, _) return nil end } end,
 		open_picture = picture.open,

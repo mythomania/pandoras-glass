@@ -179,6 +179,9 @@ return function(c)
 		return next(found, kind) == nil and (kind == "string" or kind == "number") and kind or nil
 	end
 	calls["table.concat"] = function(node, args)
+		if args[3] then
+			return refuse(node, "part_of_list")
+		end
 		local kinds = items_in(args[1])
 		for kind in pairs(kinds) do
 			if kind ~= "string" and kind ~= "number" then

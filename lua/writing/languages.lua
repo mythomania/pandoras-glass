@@ -7,6 +7,7 @@
 --
 -- A person's own come before the shipped ones in a list, so theirs count. One takes a line of data; to be colored, also the library of a grammar for tree-sitter, and queries that name what is in it.
 local shipped = require("writing.shipped_languages")
+local texts = require("unicode.texts")
 
 local M = {}
 
@@ -29,7 +30,7 @@ end
 function M.shipped(directory, libraries)
 	--: is(directory, String); is(libraries, String)
 	local out = {} --: is(out, List(Language))
-	for i, said in ipairs(shipped) do
+	for i, said in ipairs(shipped.all) do
 		local name = said.name
 		local queries = words(said.queries or "highlights ours")
 		for j, query in ipairs(queries) do queries[j] = directory .. "/" .. (query:find("/", 1, true) and query or name .. "/" .. query) .. ".scm" end
@@ -51,11 +52,12 @@ local function by_name(list, name)
 	--: is(list, List(Language)); is(name, String)
 	for _, one in ipairs(list) do if has(one.files, name) then return one, name:match("^(.+)%.[^.]*$") end end
 	-- The longest ending that somebody knows: "d.ts" before "ts".
-	local at = name:find(".", 1, true)
-	while at do
-		local ending = name:sub(at + 1):lower()
-		for _, one in ipairs(list) do if has(one.endings, ending) then return one, name:sub(1, at - 1) end end
-		at = name:find(".", at + 1, true)
+	local before, after = name:match("^([^.]*)%.(.*)$")
+	while before and after do
+		local ending = texts.fold(after)
+		for _, one in ipairs(list) do if has(one.endings, ending) then return one, before end end
+		local more, rest = after:match("^([^.]*)%.(.*)$")
+		before, after = more and before .. "." .. more, rest
 	end
 	return nil, nil
 end
@@ -81,7 +83,7 @@ end
 
 function M.called(list, name)
 	--: is(list, List(Language)); is(name, String)
-	name = name:lower()
+	name = texts.fold(name)
 	for _, one in ipairs(list) do if one.name == name then return one end end
 	for _, one in ipairs(list) do if has(one.also, name) then return one end end
 	return nil

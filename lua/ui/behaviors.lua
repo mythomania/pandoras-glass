@@ -1,7 +1,7 @@
--- What controls do, without what they look like. Each returns what goes in an element's `is`.
+-- The behavior of controls, without their appearance. Each function returns the `is` of an element.
 --
--- Where the keys come from: ARIA Authoring Practices for buttons, checkboxes and lists; for text fields what GTK, Qt and
--- browsers do alike on Linux.
+-- Sources of the keyboard behavior: ARIA Authoring Practices for buttons, checkboxes and lists; for text fields, what GTK, Qt and
+-- browsers have in common on Linux.
 local bars = require("ui.bar")
 local controls = require("ui.control")
 
@@ -9,7 +9,7 @@ local M = {}
 
 local max, min = math.max, math.min
 
--- stays: pressing it leaves the focus where it is.
+-- stays: pressing it doesn't move the focus.
 --: ButtonOptions = { name = String, press = Function({}, {}), disabled = Optional(Boolean), stays = Optional(Boolean) }
 
 function M.button(o)
@@ -19,7 +19,7 @@ function M.button(o)
 		press = function() o.press() end,
 		key = function(e)
 			if e.key ~= "enter" and e.text ~= " " then return false end
-			-- Whoever keeps the key down hasn't pressed it again.
+			-- Ignores key repeat.
 			if not e.again then o.press() end
 			return true
 		end,
@@ -27,7 +27,7 @@ function M.button(o)
 end
 --: is_function(M.button, { ButtonOptions }, { controls.Is })
 
--- go(): it was followed.
+-- go(): the link was activated.
 --: LinkOptions = { name = String, go = Function({}, {}) }
 
 function M.link(o)
@@ -44,7 +44,7 @@ function M.link(o)
 end
 --: is_function(M.link, { LinkOptions }, { controls.Is })
 
--- A button that shows or hides what stands below it. set(open): what it is to be.
+-- A button that shows or hides the content below it. set(open): called with the new state.
 --: UnfoldOptions = { name = String, open = Boolean, set = Function({ Boolean }, {}) }
 
 function M.unfold(o)
@@ -55,7 +55,7 @@ function M.unfold(o)
 end
 --: is_function(M.unfold, { UnfoldOptions }, { controls.Is })
 
--- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
+-- checked: "true", "false", or "mixed" if it represents several different values. set is called with the new state.
 --: CheckboxOptions = { name = String, checked = String, set = Function({ Boolean }, {}), disabled = Optional(Boolean) }
 
 function M.checkbox(o)
@@ -73,8 +73,8 @@ function M.checkbox(o)
 end
 --: is_function(M.checkbox, { CheckboxOptions }, { controls.Is })
 
--- A dialog that has to be answered before anything else can be used. Its first control gets the focus unless another one
--- asks for it. close(): Escape.
+-- A modal dialog. Its first control gets the focus unless another one
+-- requests it. close(): called for Escape.
 --: DialogOptions = { name = String, close = Function({}, {}) }
 
 function M.dialog(o)
@@ -87,10 +87,10 @@ function M.dialog(o)
 end
 --: is_function(M.dialog, { DialogOptions }, { controls.Is })
 
--- bar: the one that the view was given. least: how small the thumb gets, as it is drawn (bar.thumb). track(from, before):
--- the track was pressed beside the thumb. from: where the view would begin with the thumb's middle there; before: whether
--- that is before the thumb. Desktops differ in what this does, so it is up to the program.
--- It says whether the pointer holds the thumb by its middle from then on. across: it goes from side to side.
+-- bar: the one that was given to the view. least: the minimum size of the thumb, as when drawing it (bar.thumb). track(from, before):
+-- called when the track beside the thumb is pressed, since desktops differ in what this does. from: the scroll position that would center the
+-- thumb there; before: whether that is before the thumb. Returns whether the pointer holds the center of the thumb
+-- from now on. across: it's horizontal.
 --: BarOptions = { across = Optional(Boolean), name = String, bar = bars.Bar, least = Number, track = Function({ Number, Boolean }, { Boolean }) }
 
 function M.scroll_bar(o)

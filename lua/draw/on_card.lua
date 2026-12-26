@@ -1,25 +1,25 @@
--- A painter (draw.painter) that writes down for the graphics card what is
--- drawn: which quads, and what each pixel of them is calculated from
--- (gpu.interface). Outlines and what else isn't calculated there comes to it as
--- masks, from the same functions that the processor draws with.
+-- A painter (draw.painter) that records a drawing for the graphics card: a list
+-- of quads, and the parameters from which their pixels are calculated
+-- (gpu.interface). Outlines and other shapes that the card can't calculate are
+-- turned into masks, by the same functions that the processor uses.
 --
 --   on_card(memory) -> cards
---   cards:picture(id, w, h): a new one. id: a number of the caller's below
---     FIRST. All of it has to be drawn first
---   cards:let_go(id): it isn't needed any more
+--   cards:picture(id, w, h): creates a picture. id: a number below FIRST, chosen by
+--     the caller. All of the picture has to be drawn before other uses
+--   cards:let_go(id): releases a picture
 --   cards:start(id, w, x0, y0, x1, y1, later) -> a painter for this part of the
---     picture, which is w wide. The part is cleared and drawn anew. later: gets
---       what takes longer (draw.scaled's Later), which is seen softer until all
---       of it is made and drawn; nil: all is made at once
---   cards:read(id, x, y, w, h, at): asks for these pixels of it. at: as
---     gpu.orders has it
---   cards:copy(id, into, x, y, w, h): puts these pixels of it into another
---     picture, at the same place
+--     picture, whose width is w. The part is cleared and redrawn. later: receives
+--       slow work (draw.scaled's Later). A blurrier version is shown until all
+--       of it is finished and drawn; nil: everything is done immediately
+--   cards:read(id, x, y, w, h, at): requests these pixels. at: as in
+--     gpu.orders
+--   cards:copy(id, into, x, y, w, h): copies these pixels to the same position in
+--     another picture
 --   cards:finish() -> the order for gpu.orders, as Bytes
 --
--- Masks and pictures that were used lately stay on the card. So does what lies
--- in a movable group, as records in pixels of its own (a Scene): while it's
--- moved, turned or zoomed, a frame only says where they are now.
+-- Recently used masks and pictures stay on the card. So does the content of
+-- movable groups, as records in their own coordinates (a Scene): while a group is
+-- moved, turned or zoomed, a frame only contains its new position.
 local changes = require("things.changes")
 local covers = require("draw.cover")
 local harfbuzz = require("text.harfbuzz")
@@ -45,45 +45,45 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: local Painter = painters.Painter
 --: Page = { id = Number, w = Number, h = Number, shelves = List(Shelf), bottom = Number }
 --: Shelf = { y = Number, h = Number, x = Number }
--- Where something lies on the card. used: in which order last
+-- The position of a mask or picture on the card.
 --: Place = { page = Page, x = Number, y = Number, w = Number, h = Number }
--- A picture with a page of its own.
+-- A picture with its own page. used: the number of the last order that used it
 --: Large = { px = Pixels, used = Number }
--- What a group is drawn with: from where in the records of this number its items begin, and draws as orders.code.draw has them
+-- The parameters for drawing a group. id: of its records; items: where in them its items begin; draws: as in orders.code.draw
 --: Piece = { id = Number, items = Number, draws = List(Number) }
--- What was drawn of a movable group, at `place`, as far as it lies in x0 to y1 of the group's coordinates. what: the list, or the group with it.
--- layers: the pictures of groups in it. nested: movables in it, and how often they had been put.
--- looked: what pictures in steps are in it, and their version. stands_in: something is only seen until it's at rest. is_moving: that is how it was drawn last. epoch: when
+-- The recorded part of a movable group, drawn at `place`. x0 to y1: the part, in the group's coordinates. what: identifies the group's contents.
+-- layers: the pictures of groups in it. nested: movables in it, with their counts when it was recorded.
+-- looked: the Changes of pictures in steps in it, with their versions. stands_in: it has temporary approximations. is_moving: whether it was last drawn while moving. epoch: Cards.epoch when it was recorded
 --: Scene = { pieces = List(Piece), what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, layers = List(Number), nested = Map(movables.Movable, Number), looked = Map(changes.Changes, Number), stands_in = Boolean, is_moving = Boolean, epoch = Number, used = Number }
--- A group that has come to rest, which is drawn as it is there row by row, from top on. Until all of it is there, what was seen while it moved is.
--- made: by number, so many rows each
+-- A group that has stopped moving, and is being recorded for its final position in bands of rows, from top to bottom. The scene from the movement is shown until all bands are finished.
+-- made: the finished bands, ROWS rows each
 --: Pending = { what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, top = Number, count = Number, made = Map(Number, Scene), used = Number }
--- What an item takes besides its records.
+-- What an item needs in addition to its records.
 --: Taken = { masks = Number, picture = Number, behind = Number, replaces = Boolean }
 
 local M = {}
 
--- The numbers that callers may give their pictures are below this.
+-- Callers' numbers for pictures must be below this.
 M.FIRST = 4096
 local PAGE, SMALL = 1024, 128
--- How many pages of one kind there are at most before all are given up, and how
--- many orders a large picture stays that isn't used.
+-- PAGES: the maximum number of pages per kind; beyond that, all are released. STAYS: for how
+-- many orders an unused large picture is kept.
 local PAGES, STAYS = 8, 60
--- What a source covers is made into masks so many rows at a time.
+-- The number of rows per mask when coverage is converted to masks.
 local BAND = 16
 local COVERS, PAINTS, ITEM = interface.covers, interface.paints, interface.ITEM
--- Seven numbers for each draw in orders.code.draw.
+-- Numbers per draw in orders.code.draw.
 local FIELDS = 7
--- A scene that goes on moving serves until it's so much larger or smaller than it was drawn, and has more than is seen on each side, by so much of that.
+-- ZOOM: a moving scene is reused until its scale differs from the recorded one by more than this factor. MARGIN: how much more than the visible part is recorded on each side, as a fraction of its size.
 local ZOOM, MARGIN = 2, 0.5
--- So many rows of a group at rest are drawn at a time (device pixels). That takes a few ms where a page of letters is turned.
+-- The number of rows (device pixels) of a group at rest that are recorded at a time. For a page of turned text, that takes a few ms.
 local ROWS = 32
 
 local MODES = {}
 --: is(MODES, Map(String, Number))
 for index, name in ipairs(interface.modes) do MODES[name] = index end
 
--- Numbers of 32 bits that grow in number.
+-- A growing array of 32-bit numbers.
 local Words = {}
 Words.__index = Words
 
@@ -93,7 +93,7 @@ local function new_words(memory, size)
 	return setmetatable({ memory = memory, own = own, floats = own:floats(), bytes = own:bytes(), count = 0 }, Words)
 end
 
--- Room for so many more; returns where it begins.
+-- Reserves space for `count` more; returns its position.
 function Words:room(count)
 	--: is(count, Number)
 	local at = self.count
@@ -125,8 +125,8 @@ function M.new(memory)
 	local scenes, words = {}, new_words(memory, 65536)
 	--: is(scenes, Map(movables.Movable, List(Scene)))
 	local pending = weak_map() --: is(pending, Map(movables.Movable, Pending))
-	-- words: what is copied to pictures, and the records that are only for this order. records, items: those written now, a scene's or this order's.
-	-- epoch: counts how often something was given up that scenes may need
+	-- words: data to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
+	-- epoch: incremented when something is released that scenes may refer to
 	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
 		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, next_id = M.FIRST, order = 1, cover = nil,
 		draws = {}, gone = {}, across = 0, high = {} }, Cards)
@@ -149,7 +149,7 @@ function Cards:new_page(kind, w, h)
 	return page
 end
 
--- A place for w x h pixels in a page, or nil if there's none in it.
+-- The position for w x h pixels in a page, or nil if there's no space.
 local function place_in(page, w, h)
 	--: is(page, Page)
 	--: is(w, Number); is(h, Number)
@@ -179,7 +179,7 @@ function Cards:find_place(kind, w, h)
 	local alone = w > PAGE or h > PAGE
 	local page = self:new_page(kind, alone and w or PAGE, alone and h or PAGE)
 	if not alone then
-		-- Nothing may be read from it before all of it was written.
+		-- A page must be written completely before anything is read from it.
 		if kind == "mask" then
 			orders.code.upload(self.before, page.id, self.words:room(PAGE * PAGE / 4), 0, 0, PAGE, PAGE)
 		else
@@ -192,7 +192,7 @@ function Cards:find_place(kind, w, h)
 end
 --: is_function(Cards.find_place, { Cards, String, Number, Number }, { Place })
 
--- Where w x h bytes of coverage lie on the card. is_kept: they're the same as long as this memory is there
+-- The position of w x h bytes of coverage on the card. is_kept: whether the content of this memory never changes, so that the mask can be cached
 function Cards:put_mask(alpha, w, h, is_kept)
 	--: is(alpha, Bytes)
 	--: is(w, Number); is(h, Number); is(is_kept, Boolean)
@@ -238,7 +238,7 @@ end
 
 -- Orders --------------------------------------------------------------------------------------------------------------
 
--- into_x, into_y: which device pixel is the first of the picture. all_x0 to all_y1: all that can be seen, also what isn't drawn now
+-- into_x, into_y: the device pixel at the origin of the picture. all_x0 to all_y1: the whole visible part, including what isn't redrawn now
 local function new_target(cards, id, left, top, w, h, into_x, into_y, across, cover)
 	--: is(cards, Cards)
 	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(into_x, Number); is(into_y, Number); is(across, Number)
@@ -305,7 +305,7 @@ function Cards:finish()
 	--: is(steps, List(Number))
 	local at = words:room(items.count)
 	words.own:copy(at, items.own, 0, items.count)
-	-- Where items begin is only known now.
+	-- The position of the items is only known now.
 	for _, value in ipairs(self.before) do steps[#steps + 1] = value end
 	for _, value in ipairs(self.steps) do steps[#steps + 1] = value == huge and at or value end
 	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
@@ -361,7 +361,7 @@ function Target:clip(x0, y0, x1, y1)
 	self.x1, self.y1 = min(self.left + self.wide, x1), min(self.top + self.high, y1)
 end
 
--- Writes down what was drawn so far as one step.
+-- Turns everything recorded so far into a step.
 function Target:close()
 	if self.count > 0 then self:end_draw() end
 	self.own_map = nil
@@ -371,7 +371,7 @@ function Target:close()
 	self.draws, self.maps, self.is_new, self.taken = {}, {}, false, nil
 end
 
--- A map for draws, and returns its number. records: a scene's, or 0. forth, back: from the records' pixels to the target's and back. It holds within the clip
+-- Adds a map for draws, and returns its number. records: of a scene, or 0. forth, back: from the pixels of the records to those of the target, and back. It applies within the clip
 function Target:map(records, items, forth, back, unit)
 	--: is(records, Number); is(items, Number); is(unit, Number)
 	--: is(forth, Affine); is(back, Affine)
@@ -380,7 +380,7 @@ function Target:map(records, items, forth, back, unit)
 	maps[n + 1], maps[n + 2] = records, items
 	maps[n + 3], maps[n + 4], maps[n + 5], maps[n + 6] = self.x0 - self.into_x, self.y0 - self.into_y, self.x1 - self.into_x, self.y1 - self.into_y
 	for index, value in ipairs({ forth.a, forth.b, forth.c, forth.d, forth.e, forth.f, back.a, back.b, back.c, back.d, back.e, back.f, unit }) do reals:set(index - 1, value) end
-	-- LuaJIT may read an integer before a float is written to the same place, so not as two views of one memory.
+	-- Copies the bytes instead of sharing one memory, because LuaJIT may reorder reading an integer and writing a float at the same address.
 	bits:bytes():copy(0, reals:bytes(), 0, 4 * reals:size())
 	for index = 1, reals:size() do maps[n + 6 + index] = bits:get(index - 1) end
 	return (n + orders.MAP) / orders.MAP
@@ -389,13 +389,13 @@ end
 local AS_IT_IS = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 --: is(AS_IT_IS, Affine)
 
--- Items that take the same things and lie next to each other are drawn at once.
+-- Consecutive items that need the same resources are drawn together.
 function Target:end_draw()
 	local taken, draws = self.taken, self.draws
 	if taken then
 		local n, map, scene = #draws, self.own_map, self.scene
 		if not map then
-			-- Each item is cut to the clip itself.
+			-- The clip was already applied to each item.
 			local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
 			self:clip(self.left, self.top, self.left + self.wide, self.top + self.high)
 			local piece = scene and scene.pieces[1]
@@ -409,7 +409,7 @@ function Target:end_draw()
 	self.count, self.taken = 0, nil
 end
 
--- Adds an item, as far as it lies within the clip. masks, picture, behind: which pictures it needs, or 0
+-- Adds an item, limited to the clip. masks, picture, behind: the pictures it needs, or 0
 --: Kind = { kind = Number, at = Number }
 local NOTHING = { kind = COVERS.none, at = 0 }
 --: is(NOTHING, Kind)
@@ -421,7 +421,7 @@ function Target:item(x0, y0, x1, y1, cover, hole, nested, paint, color, solid, m
 	local items, replaces = self.cards.items, behind ~= 0
 	local at = items:room(ITEM)
 	local index, taken = at / ITEM, self.taken
-	-- What needs no picture goes with any.
+	-- Items that need no picture can be combined with any others.
 	if taken and self.at + self.count == index and taken.replaces == replaces and (masks == 0 or taken.masks == 0 or masks == taken.masks)
 		and (picture == 0 or taken.picture == 0 or picture == taken.picture) and behind == taken.behind then
 		if masks ~= 0 then taken.masks = masks end
@@ -446,7 +446,7 @@ function Cards:write_floats(list)
 	return at
 end
 
--- Records of whole numbers and others: `whole` says which are whole.
+-- Writes numbers as records. whole: which of them are integers; the others are floats.
 function Cards:write(list, whole)
 	--: is(list, List(Number))
 	--: is(whole, Map(Number, Boolean))
@@ -458,7 +458,7 @@ function Cards:write(list, whole)
 	return at
 end
 
--- A mask that lies at x, y.
+-- A mask whose top left corner is at x, y.
 function Cards:mask_at(place, x, y)
 	--: is(place, Place)
 	--: is(x, Number); is(y, Number)
@@ -469,7 +469,7 @@ function Cards:mask_at(place, x, y)
 end
 --: is_function(Cards.mask_at, { Cards, Place, Number, Number }, { Kind })
 
--- A source without a hole that the card calculates by itself; nil for others.
+-- The record of a source without a hole, if the card can calculate it; nil for others.
 function Cards:covered(source)
 	--: is(source, covers.Source)
 	local is = source.is
@@ -489,7 +489,7 @@ function Cards:covered(source)
 end
 --: is_function(Cards.covered, { Cards, covers.Source }, { Optional(Kind) })
 
--- The whole pixels that something of a source is in.
+-- The bounds of a source in whole pixels.
 local function extent(source)
 	--: is(source, covers.Source)
 	local is = source.is
@@ -498,7 +498,7 @@ local function extent(source)
 end
 --: is_function(extent, { covers.Source }, { Number, Number, Number, Number })
 
--- Paints what a source covers of whole pixels x0 to y1, within the clip, with masks. Only its edges get one: most of what is large is covered evenly.
+-- Paints what a source covers within pixels x0 to y1 and the clip, using masks. Only the edges get masks, because most of a large shape is covered evenly.
 function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
 	--: is(source, covers.Source)
 	--: is(paint, Kind)
@@ -508,7 +508,7 @@ function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, beh
 	local alpha = cards.memory.Bytes(BAND * across)
 	local froms, tos = {}, {}
 	--: is(froms, List(Number)); is(tos, List(Number))
-	-- What lies in columns a to b of the band, whose rows have something in froms to tos.
+	-- Paints columns a to b of the band. The rows cover the columns from froms to tos.
 	local function put(top, rows, a, b)
 		--: is(top, Number); is(rows, Number); is(a, Number); is(b, Number)
 		if a >= b then return end
@@ -522,7 +522,7 @@ function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, beh
 	end
 	for top = y0, y1 - 1, BAND do
 		local rows = min(BAND, y1 - top)
-		-- From left to right something is in columns first to last, and middle to after are the same in all rows.
+		-- All rows of the band lie within columns first to last, and are identical from middle to after.
 		local first, last, middle, after, value = x1, x0, x0, x1, nil
 		--: is(value, Optional(Number))
 		for row = 0, rows - 1 do
@@ -553,7 +553,6 @@ function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, beh
 	end
 end
 
--- Paints what a source covers.
 function Target:through(source, paint, color, solid, picture, behind)
 	--: is(source, covers.Source)
 	--: is(paint, Kind)
@@ -615,7 +614,7 @@ function Target:stroke(points, t, color)
 		self:item(x0, y0, x1, y1, cover, NOTHING, false, PLAIN, color, 1, 0, 0, 0)
 		return
 	end
-	-- Drawn in white over nothing, its alpha is what it covers.
+	-- Drawn in white on a transparent surface, so the alpha is the coverage.
 	local w, h, moved = x1 - x0, y1 - y0, {}
 	--: is(moved, List(Number))
 	for index, value in ipairs(points) do moved[index] = value - (index % 2 == 1 and x0 or y0) end
@@ -638,7 +637,7 @@ end
 local PICTURE = { [7] = true, [8] = true, [9] = true, [10] = true, [11] = true, [27] = true }
 --: is(PICTURE, Map(Number, Boolean))
 
--- Paints.laid as records.
+-- Writes the result of Paints.laid as records.
 function Cards:laid(laid)
 	--: is(laid, paints.Laid)
 	local by, image = laid.by, laid.image
@@ -671,7 +670,7 @@ function Target:image(px, w, h, x, y)
 	self:item(x, y, x + w, y + h, NOTHING, NOTHING, false, paint, 0, 1, 0, page, 0)
 end
 
--- Where a gradient's colors lie.
+-- The position of a gradient's colors.
 function Cards:colors(t)
 	--: is(t, paints.Table)
 	local known = self.tables[t]
@@ -700,17 +699,17 @@ end
 
 local SCALED = { [14] = true, [15] = true, [16] = true, [17] = true, [18] = true, [19] = true, [20] = true, [21] = true, [22] = true, [23] = true }
 --: is(SCALED, Map(Number, Boolean))
--- Further than any picture goes. What Vulkan does with infinity is up to the card.
+-- Larger than any picture. Vulkan leaves the handling of infinity to the card.
 local FAR = 1e30
 
--- Each pixel belongs to only one of the pieces, by its middle, so all are cut by the same cover.
+-- All pieces get the same cover. Each pixel belongs to exactly one of them, determined by its center.
 function Target:scaled(source, plan)
 	--: is(source, covers.Source)
 	--: is(plan, scaled.Plan)
 	local cards, by, scene = self.cards, plan.by, self.scene
 	if scene and plan.stands_in then scene.stands_in = true end
 	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
-	-- From somewhere near, as floats have 24 bits.
+	-- Relative to a nearby origin, because floats only have 24 bits of precision.
 	local left, top = floor(by.a * x0 + by.c * y0 + by.e), floor(by.b * x0 + by.d * y0 + by.f)
 	for _, piece in ipairs(plan.pieces) do
 		self:clip(max(x0, piece.a), max(y0, piece.b), min(x1, piece.c), min(y1, piece.d))
@@ -736,7 +735,7 @@ function Target:paint(source, paint, by)
 		local noted = paint.of.changes
 		scene.looked[noted] = noted.version
 	else
-		-- Nothing else changes by itself.
+		-- Other paints never change.
 	end
 	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.all_x0, top = self.all_y0, right = self.all_x1, bottom = self.all_y1,
 		is_going_on = self.is_going_on, is_bending = self.is_bending, later = nil }
@@ -789,7 +788,7 @@ function Target:whole(as, contents)
 	local layer, scene = new_target(cards, id, x0, y0, w, high, x0, y0, self.w, self.cover), self.scene
 	layer.scene, layer.is_going_on, layer.is_bending = scene, self.is_going_on, self.is_bending
 	layer.all_x0, layer.all_y0, layer.all_x1, layer.all_y1 = self.all_x0, self.all_y0, self.all_x1, self.all_y1
-	-- What is there now, and is put into another picture.
+	-- Copies the current pixels to another picture.
 	local function copy(into)
 		--: is(into, Number)
 		orders.code.copy(cards.steps, self.id, into, x0 - self.into_x, y0 - self.into_y, w, high, 0, 0)
@@ -833,7 +832,7 @@ local function zoom_of(map)
 	return math.sqrt(math.abs(map.a * map.d - map.b * map.c))
 end
 
--- What is at `from` lies by how many whole pixels elsewhere at `to`; nil if there's more to it.
+-- The translation from `from` to `to`, if it's in whole pixels and the only difference; nil otherwise.
 local function whole_step(from, to)
 	--: is(from, painters.Place); is(to, painters.Place)
 	local a, b, near = from.by, to.by, 1e-6
@@ -858,7 +857,7 @@ function Cards:drop_pending(movable)
 	for _, scene in pairs(one.made) do self:drop_scene(scene) end
 end
 
--- What of a scene is still as it was drawn.
+-- Whether everything that a scene refers to is still unchanged.
 function Cards:holds(scene)
 	--: is(scene, Scene)
 	if scene.epoch ~= self.epoch then return false end
@@ -871,7 +870,7 @@ function Cards:holds(scene)
 	return true
 end
 
--- All rows as one scene, or nil if one isn't there yet or something has changed since.
+-- All bands as one scene, or nil if one is missing or outdated.
 function Cards:whole_scene(one)
 	--: is(one, Pending)
 	local pieces, layers, nested, looked, stands_in = {}, {}, {}, {}, false
@@ -892,7 +891,7 @@ function Cards:whole_scene(one)
 end
 --: is_function(Cards.whole_scene, { Cards, Pending }, { Optional(Scene) })
 
--- Writes down what lies in x0 to y1 of the group, at place. top, bottom: only these rows of pixels, or nil
+-- Records x0 to y1 of the group, drawn at place. top, bottom: records only these rows of pixels, or nil
 function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	--: is(what, painters.What); is(place, painters.Place)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
@@ -921,7 +920,7 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	words.own:copy(at, own.own, 0, own.count)
 	words.own:copy(at + own.count, own_items.own, 0, own_items.count)
 	orders.code.records(self.before, piece.id, at, count)
-	-- Its groups were drawn with items whose beginning wasn't known then.
+	-- Groups in it were drawn before the position of its items was known.
 	for index, value in ipairs(self.steps) do
 		if value == -piece.id - 0.5 then self.steps[index] = piece.items end
 	end
@@ -929,7 +928,7 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 end
 --: is_function(Cards.new_scene, { Cards, painters.What, painters.Place, Number, Number, Number, Number, Optional(Number), Optional(Number), painters.Contents }, { Scene })
 
--- Whether what a movable group showed while it moved is seen for now, as what it is at rest isn't drawn yet. Then that is asked for.
+-- Whether the scene from the movement should still be shown, because the one at rest isn't finished. Requests the missing bands.
 function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
 	--: is(movable, movables.Movable); is(what, painters.What); is(old, Scene); is(rest, painters.Place)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
@@ -939,7 +938,7 @@ function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
 	local one = cards.pending[movable]
 	if not one or one.what ~= what then
 		cards:drop_pending(movable)
-		-- All that is seen of it, and not only what is drawn now.
+		-- The whole visible part, not only what is redrawn now.
 		local a, b, c, d = shapes.around(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
 		a, b, c, d = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
 		if a >= c or b >= d or a < old.x0 or b < old.y0 or c > old.x1 or d > old.y1 then return false end
@@ -979,7 +978,7 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	--: is(contents, painters.Contents)
 	local cards, outer = self.cards, self.scene
 	if outer then
-		-- Only one of them stays as it is while it moves.
+		-- Only the outer group has a scene that is reused while it moves.
 		outer.nested[movable] = movable.count
 		local place = rest or { by = now, snap = nil }
 		--: is(place, painters.Place)
@@ -996,7 +995,7 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	for index, one in ipairs(list) do
 		if one.what == what then scene, where = one, index end
 	end
-	-- What it is at rest is there row by row: it takes the place of the other once it's whole.
+	-- Once all bands of the pending scene are finished, it replaces the current one.
 	local pending = cards.pending[movable]
 	if pending and pending.what == what then
 		local new = rest and whole_step(pending.place, rest) and cards:whole_scene(pending)
@@ -1027,14 +1026,14 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 		local place = rest
 		--: is(place, Optional(painters.Place))
 		if rest then
-			-- One frame can draw it for several rectangles.
+			-- A frame can draw the group several times, for different rectangles.
 			if old and is_there then
 				s0, t0, s1, t1, place = min(s0, old.x0), min(t0, old.y0), max(s1, old.x1), max(t1, old.y1), old.place
 			end
 		else
 			local more_x, more_y = MARGIN * (c - a), MARGIN * (d - b)
 			s0, t0, s1, t1 = max(s0 - more_x, x0), max(t0 - more_y, y0), min(s1 + more_x, x1), min(t1 + more_y, y1)
-			-- Upright, with letters as they are there anyway, and near the origin. If it's as large as before, all lies on the same part of a pixel.
+			-- Upright, so that cached letters can be used, and near the origin. If the size is the same as before, the subpixel position stays the same.
 			local snap = old and is_there and old.place.snap
 			local e, f = 0, 0
 			if snap then zoom, e, f = snap.scale, snap.ox * snap.scale % 1, snap.oy * snap.scale % 1 end

@@ -234,6 +234,10 @@ end
 --: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
 
 function Window:go_to() end
+function Window:shift() end
+--: is_function(Window.shift, { Window, Number, Number }, {})
+function Window:popups_shown() return {} end
+--: is_function(Window.popups_shown, { Window }, { List(windows.PopupShown) })
 
 function Window:own_size() return self.logical_w, self.logical_h end
 --: is_function(Window.own_size, { Window }, { Number, Number })

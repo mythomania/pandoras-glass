@@ -1,7 +1,7 @@
--- Steam's store, as anybody can look at it, without an account.
+-- Steam's public store, without an account.
 --
---   steam({ tools, connection, read_html, language, country, store_address }) -> a store.Store. connection: services.steam_store's. language: Steam's word for it, "english"
---     country: whose prices, "DE". store_address: "https://store.steampowered.com"
+--   steam({ tools, connection, read_html, language, country, store_address }) -> a store.Store. connection: from services.steam_store. language: Steam's name for it, "english"
+--     country: determines the prices, "DE". store_address: "https://store.steampowered.com"
 local amounts = require("money.amount")
 local html = require("pages.html")
 local outcomes = require("services.outcomes")
@@ -13,7 +13,7 @@ local xml = require("net.xml")
 
 --: Options = { tools = results.Tools, connection = services.Connection, read_html = Function({ String }, { xml.Element }), language = String, country = String, store_address = String }
 
--- Hundredths in all currencies, also in those that have none.
+-- Steam uses hundredths for all currencies, even those without a smaller unit.
 local function price_of(currency, now, usual)
 	--: is(currency, String)
 	--: is(now, Number)

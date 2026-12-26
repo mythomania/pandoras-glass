@@ -1,14 +1,15 @@
--- What a UI says apart from its looks: a tree made of its description when somebody asks, for screen readers. Nothing is
--- computed as long as nobody does. It knows of no protocol; ui.atspi speaks one.
+-- The accessible content of a UI: a tree for screen readers that is created from the description of the UI on request. Nothing is
+-- computed if nobody asks. It's independent of protocols; ui.atspi implements one.
 --
---   meaning.new(ui) -> meaning. An id is a text: "" for the whole UI, else the path of an element. What can be chosen in a
---   view with an `is` has the path of its item, whether it is made or not. The name of a column has that of its table, # and
---   its number; the table is its parent, but doesn't count it.
+--   meaning.new(ui) -> meaning. An id is a string: "" for the whole UI, otherwise the path of an element. Selectable items in a
+--   view with an `is` have the path of the item, whether it's currently created or not. The id of a column is that of its table, # and
+--   its number. The table is its parent, but doesn't count it as a child.
 --   A cell of a table that draws its cells itself has the path of the table, ##, its column, # and the key of its row.
---   meaning:about(id) -> About, or nil if there is no such element any more
---   meaning:child(id, i) -> id, or nil if it isn't here yet; meaning:parent(id) -> id, index
---   meaning:focus() -> the id of what has the focus; in a view that of the active item
---   meaning:at(x, y) -> the id of the innermost there
+--   What a control draws itself without elements (controls.Is.inner) has the path of the control, #~ and its key.
+--   meaning:about(id) -> About, or nil if the element doesn't exist any more
+--   meaning:child(id, i) -> id, or nil if it isn't loaded yet; meaning:parent(id) -> id, index
+--   meaning:focus() -> the id of the focused element; in a view, that of the active item
+--   meaning:at(x, y) -> the id of the innermost element there
 --   meaning:press(id), meaning:show(id), meaning:take_focus(id) -> whether that was possible
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -21,10 +22,10 @@ local huge = math.huge
 
 -- In logical pixels of the UI.
 --: Box = { x = Number, y = Number, w = Number, h = Number }
--- box: nil if it isn't on the screen. count: of children; many: they are items of a view, of which most aren't made.
+-- box: nil if it isn't visible. count: the number of children; many: the children are items of a view, most of which aren't created.
 --: About = { is = controls.Is, focused = Boolean, box = Optional(Box), count = Number, many = Boolean }
 
--- What these are called says all there is in them (ARIA's "children presentational", and menu items).
+-- Roles whose name covers all of their content (ARIA's "children presentational", and menu items).
 local WHOLE = { button = true, checkbox = true, radio = true, option = true, menuitem = true, menuitemcheckbox = true,
 	menuitemradio = true, scrollbar = true, slider = true, separator = true, switch = true, tab = true, img = true }
 --: is(WHOLE, Map(String, Boolean))
@@ -42,14 +43,14 @@ local function is_text(node)
 	return node.el.kind == "text"
 end
 
--- Whether node is an item of a view that says what it is.
+-- Whether node is an item of a view that has an `is`.
 local function is_item(node)
 	--: is(node, tree.Node)
 	local above = node.parent
 	return above ~= nil and above.seen ~= nil and above.el.is ~= nil
 end
 
--- The nearest below node that say something, in the order of the description.
+-- The closest descendants of node that have an `is`, in the order of the description.
 local function collect(node, whole, found)
 	--: is(node, tree.Node)
 	--: is(whole, Boolean)
@@ -76,7 +77,7 @@ local function view_of(node)
 end
 --: is_function(view_of, { tree.Node }, { Optional(elements.View) })
 
--- The `is` in a description, without making an element.
+-- The `is` in a description, without creating the element.
 local function is_in(el)
 	--: is(el, elements.Element)
 	for _ = 1, 10 do
@@ -91,7 +92,7 @@ local function is_in(el)
 end
 --: is_function(is_in, { elements.Element }, { Optional(controls.Is) })
 
--- An item that isn't made: the view and its key.
+-- For an item that isn't created: the view and the item's key.
 local function unmade(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
@@ -106,7 +107,7 @@ local function unmade(self, id)
 end
 --: is_function(unmade, { Meaning, String }, { Optional(tree.Node), Optional(elements.View), Optional(String) })
 
--- The node that an id stands for: the part of an item, or the element itself.
+-- The node for an id: the part of an item, or the element itself.
 local function node_of(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
@@ -125,7 +126,7 @@ local function box_of(node)
 end
 --: is_function(box_of, { tree.Node }, { Optional(Box) })
 
--- The name of a column: its table and its number.
+-- Splits the id of a column into its table and its number.
 local function column_in(self, id)
 	--: is(self, Meaning)
 	--: is(id, String)
@@ -136,7 +137,7 @@ local function column_in(self, id)
 end
 --: is_function(column_in, { Meaning, String }, { Optional(String), Optional(String) })
 
--- A cell that a table draws itself: the table, its cells, how many columns it has, the column and the key of the row.
+-- For a cell that a table draws itself: the table, its cells, the number of columns, the column and the key of the row.
 --: Drawn = { path = String, node = tree.Node, cells = controls.Cells, columns = Number, column = Number, key = String }
 local function drawn(self, id)
 	--: is(self, Meaning)
@@ -152,8 +153,38 @@ end
 local function cell_id(path, column, key) return ("%s##%d#%s"):format(path, column, key) end
 --: is_function(cell_id, { String, Number, String }, { String })
 
+-- What is drawn in a control without elements: the control, what it is, and which one it is.
+--: Within = { path = String, node = tree.Node, one = controls.Inner, index = Number }
+local function within(self, id)
+	--: is(self, Meaning)
+	--: is(id, String)
+	local above, key = id:match("^(.-)#~(.*)$")
+	local node = above and self.ui.hub.by_path[above]
+	local inner = node and node.el.is and node.el.is.inner
+	if not above or not node or not inner then return nil end
+	for i, one in ipairs(inner()) do
+		if one.key == key then return { path = above, node = node, one = one, index = i } end
+	end
+	return nil
+end
+--: is_function(within, { Meaning, String }, { Optional(Within) })
+
+local function inner_of(node)
+	--: is(node, tree.Node)
+	local inner = node.el.is and node.el.is.inner
+	return inner and inner() or nil
+end
+--: is_function(inner_of, { tree.Node }, { Optional(List(controls.Inner)) })
+
 function Meaning:about(id)
 	--: is(id, String)
+	local inside = within(self, id)
+	if inside then
+		local box, at = box_of(inside.node), inside.one.box
+		local about = { is = inside.one.is, focused = false, box = box and at and { x = box.x + at.x, y = box.y + at.y, w = at.w, h = at.h } or nil, count = 0, many = false }
+		--: is(about, About)
+		return about
+	end
 	local own = drawn(self, id)
 	if own then
 		local said, box = own.cells.cell(own.key, own.column), box_of(own.node)
@@ -197,7 +228,7 @@ function Meaning:about(id)
 	local cells = is.cells
 	if cells then return { is = is, focused = focused, box = box_of(node), many = true, count = (cells.count_rows() or 0) * #(is.columns or {}) } end
 	return { is = is, focused = focused, box = box_of(node), many = view ~= nil,
-		count = view and changes.aside(function() return view.source.count() end) or #below(said) }
+		count = view and changes.aside(function() return view.source.count() end) or #(inner_of(said) or below(said)) }
 end
 --: is_function(Meaning.about, { Meaning, String }, { Optional(About) })
 
@@ -217,6 +248,11 @@ function Meaning:child(id, i)
 		local key = changes.aside(function() return view.source.key_at(i) or "" end)
 		return key ~= "" and node.path .. "/" .. tree.step(key) or nil
 	end
+	local inner = inner_of(node)
+	if inner then
+		local one = inner[i]
+		return one and node.path .. "#~" .. one.key or nil
+	end
 	local child = below(node)[i]
 	return child and child.path
 end
@@ -224,6 +260,8 @@ end
 function Meaning:parent(id)
 	--: is(id, String)
 	if id == "" then return nil, 0 end
+	local inside = within(self, id)
+	if inside then return inside.path, inside.index end
 	local own = drawn(self, id)
 	if own then return own.path, ((own.cells.row(own.key) or 0) - 1) * own.columns + own.column end
 	local column, table_path = column_in(self, id)
@@ -246,7 +284,7 @@ function Meaning:parent(id)
 		if child == node then index = i end
 	end
 	if not above.parent then return "", index end
-	-- What speaks for an item goes by the name of the item.
+	-- The element that has the `is` of an item uses the item's id.
 	local item = above
 	while item and not is_item(item) do item = item.parent end
 	if item and tree.speaker(item) == above then return item.path, index end
@@ -302,6 +340,14 @@ function Meaning:at(x, y)
 		end
 	end
 	if id == "" then into(self.ui.root) end
+	local control = self.ui.hub.by_path[id]
+	if control then
+		local left, top = tree.box_of(control)
+		for _, one in ipairs(inner_of(control) or {}) do
+			local box = one.box
+			if box and x - left >= box.x and y - top >= box.y and x - left < box.x + box.w and y - top < box.y + box.h then return id .. "#~" .. one.key end
+		end
+	end
 	local table_node = self.ui.hub.by_path[id]
 	local cells = table_node and table_node.el.is and table_node.el.is.cells
 	if table_node and cells then
@@ -309,7 +355,7 @@ function Meaning:at(x, y)
 		local key, column = cells.at(x - left, y - top)
 		if key and column then return cell_id(id, column, key) end
 	end
-	-- What speaks for an item goes by its name, and so do the texts in it, unless it is a row, whose cells speak for themselves.
+	-- The element that has the `is` of an item uses the item's id, and so do texts in the item, except in rows, whose cells have their own ids.
 	local innermost = self.ui.hub.by_path[id]
 	local node, speaks = innermost, innermost ~= nil and innermost.el.is ~= nil
 	while node do

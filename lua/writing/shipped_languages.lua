@@ -6,7 +6,9 @@
 -- that nearly every text in it has parts in, so that they are there at once; others are found on the way. is_hidden: only for parts of others. is_template: around what another language has.
 --: Said = { name = String, label = String, endings = Optional(String), files = Optional(String), programs = Optional(String), also = Optional(String), line = Optional(String), around = Optional(List(String)), queries = Optional(String), first_wins = Optional(Boolean), within = Optional(String), is_hidden = Optional(Boolean), is_template = Optional(Boolean) }
 local C, HASH, XML, LISP, ML = { "/*", "*/" }, "#", { "<!--", "-->" }, ";", { "(*", "*)" }
-local M = {
+local M = {}
+
+M.all = {
 	{ name = "ada", label = "Ada", endings = "adb ads ada", line = "--" },
 	{ name = "agda", label = "Agda", endings = "agda", line = "--", around = { "{-", "-}" } },
 	{ name = "asciidoc", label = "AsciiDoc", endings = "adoc asciidoc", also = "adoc", line = "//" },
@@ -111,6 +113,6 @@ local M = {
 	{ name = "yuri", label = "Yuri", endings = "yuri", line = HASH },
 	{ name = "zig", label = "Zig", endings = "zig zon", line = "//" },
 }
---: is(M, List(Said))
+--: is(M.all, List(Said))
 
 return M
