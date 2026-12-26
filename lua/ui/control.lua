@@ -21,6 +21,12 @@ local M = {}
 -- A pointer that was put down on an element and is held. start: it was put down just now. ends: it is let go now. x, y: also outside of it.
 --: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, ends = Boolean, device = String }
 
+-- What a pointer does over an element that takes it as it is, such as a program with a way of its own to use it. x, y: in the element's own coordinates, also outside
+-- of it while a button is held. button: "left", "middle" or "right"; nil for a move with none held, and for a wheel. dx, dy: how far a wheel would scroll, else 0. count: of a
+-- press: how many there were in a row, with this one.
+--: PointingKind = OneOf("press", "release", "move", "wheel")
+--: Pointing = { is = PointingKind, button = Optional(String), x = Number, y = Number, w = Number, h = Number, dx = Number, dy = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
+
 -- What is chosen in a view, for those who can't see it. many: any number can be. keys(): in the order of the view.
 --: Chosen = { many = Boolean, keys = Function({}, { List(String) }), choose = Function({ List(String) }, {}) }
 
@@ -36,9 +42,12 @@ local M = {}
 --   press; with press, once the pointer has moved a little. can_drag(): whether there is anything to drag at the moment; only with press. bar: a wheel over it scrolls the view of that bar. scrolls: keys that scroll do so in the view of that bar, which is
 --   in it. focused(got, by_key): the focus came or went, and whether by
 --   Tab.
+--   point(p): asked before anything else is made of what the pointer does; whether it took that. Who takes a press gets all until that button is let go.
+--   keeps(e): whether this key goes to `key` before anybody makes copying, pasting or a menu of it. Tab is one of them for a program that has a use for it; with Ctrl, Tab then goes to
+--   the next element, so that nobody is caught there.
 --   zoom(dy, x, y): it is made smaller by a wheel with Ctrl, or by two fingers, that would have scrolled so far down; the place x, y in it
 --   stays where it is. across: a scroll bar that goes from side to side.
---: Is = { cursor = Optional(String), zoom = Optional(Function({ Number, Number, Number }, {})), across = Optional(Boolean), role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), reveals = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({ Pointer }, {})), left = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
+--: Is = { point = Optional(Function({ Pointing }, { Boolean })), keeps = Optional(Function({ Key }, { Boolean })), cursor = Optional(String), zoom = Optional(Function({ Number, Number, Number }, {})), across = Optional(Boolean), role = String, name = Optional(String), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), reveals = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({ Pointer }, {})), left = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
 
 -- What a view shows: things in an order, by key.
 --   key_at(index): nil if there is one but it isn't here yet. Being asked is the time to get it; when it is here, the source

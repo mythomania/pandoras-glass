@@ -456,6 +456,8 @@ window can open those now (`win:open_popup`), but menus don't use them yet. And 
 | **a finger that moves** | whatever comes first from the inside out: something that can be dragged, or a view, if it's more down than across |
 | **the right button, the menu key, Shift+F10** | the innermost one that has a menu (`context`), at the pointer or under the active item |
 | **the wheel** | the innermost view that can still go there; over a scroll bar, the view of that bar. It keeps it until there's a pause of 150 ms, so what's around doesn't take off at its end. With Shift it goes to the side. With Ctrl it makes what has `zoom` larger and smaller, which is a plane |
+| **the pointer as it is** | an element with `point` is asked first, before pressing, dragging, scrolling and menus, for all buttons and also while none is held. Who takes a press gets everything until that button is let go. For what has its own way with the pointer, such as a program in a terminal |
+| **keys as they are** | `keeps(e)` of what has the focus: this key goes to its `key` before copying, pasting and the menu are made of it. It can take Tab, too; Ctrl+Tab then goes to the next element |
 | **copy, cut, paste** | from who has the focus outward, the first that has something to copy or takes text |
 | **a key** | the input method first, then who has the focus, then whoever is around it, step by step, up to the edge of a menu or dialog. If nobody has a use for the arrows or Page Down, a view around scrolls, as in browsers, to the side as well if it can. Tab last. |
 
