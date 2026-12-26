@@ -35,7 +35,8 @@ local WIDE, HIGH, CELLS = 760, 540, 8.5
 -- What the matches in files need, so that a line of code usually fits beside its number and several files are visible.
 local SEARCH_WIDE, SEARCH_HIGH = 1000, 800
 local NONE = {} --: is(NONE, looks.Rule)
-local OVER, CUT, NO_STATES = { "over" }, { "cut" }, {} --: is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
+-- HELD: not dropped yet. AWAY: it would go into a folder that is here, but keeps its space, as otherwise that folder would move away from the pointer.
+local OVER, CUT, HELD, AWAY, NO_STATES = { "over" }, { "cut" }, { "held" }, { "away" }, {} --: is(HELD, List(String)); is(AWAY, List(String)); is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
 
 local BEGINS_DOWN = {} --: is(BEGINS_DOWN, Set(String))
 for _, one in ipairs(arranging.orders) do if one.begins_down then BEGINS_DOWN[one.id] = true end end
@@ -74,6 +75,8 @@ return function(o)
 		if type(saved_filter) == "table" and saved_filter.is == "object" then
 			for key, one in pairs(saved_filter.fields) do if type(one) == "string" then filter[key] = one end end
 		else filter = copy_of(around.seen("folder", around.thing).filter) end
+		-- held: what is dragged over it, as an item that isn't there yet. held_key: its name, and a number if there is one of that name.
+		local held, held_key = nil, nil --: is(held, Optional(way.Held)); is(held_key, Optional(String))
 		local over = nil --: is(over, Optional(String))
 		local look_again, is_told = nil, false
 		--: is(look_again, Optional(Function({}, {})))
@@ -81,10 +84,18 @@ return function(o)
 
 		-- What the view keeps in place after the next change (ui.control, Source).
 		local stays = nil --: is(stays, Optional(Function({ String }, { Optional(String), Boolean })))
+		local function small_of(key)
+			--: is(key, String)
+			local one, now = by_name[key], held
+			if not one and now and key == held_key then return now.small end
+			return one and around.small(one)
+		end
+		--: is_function(small_of, { String }, { Optional(way.Small) })
 		local function is_cut(key)
 			--: is(key, String)
 			local one, ask = by_name[key], around.is_cut
-			return one ~= nil and ask ~= nil and ask(one)
+			if not one then return false end
+			return ask ~= nil and ask(one)
 		end
 		--: is_function(is_cut, { String }, { Boolean })
 		local source = { count = function()
@@ -153,12 +164,18 @@ return function(o)
 			return new
 		end
 		--: is_function(cells_of, { String, way.Small }, { Optional(shown.Shown) })
+		local function states_of(key)
+			--: is(key, String)
+			if over == key then return OVER elseif is_cut(key) then return CUT elseif key ~= held_key or by_name[key] then return NO_STATES end
+			return (over or "") ~= "" and AWAY or HELD
+		end
+		--: is_function(states_of, { String }, { List(String) })
 		local function row(key)
 			--: is(key, String)
 			noted:read("entry " .. key)
 			local one, seen = by_name[key], nil
 			--: is(seen, Optional(things.Cell))
-			local small = one and around.small(one)
+			local small = small_of(key)
 			if small and small.picture then
 				local whose = small.way
 				local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
@@ -183,7 +200,7 @@ return function(o)
 			--: is(key, String)
 			noted:read("entry " .. key)
 			local one, icon = by_name[key], { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
-			local small = one and around.small(one)
+			local small = small_of(key)
 			if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
@@ -248,6 +265,16 @@ return function(o)
 					if not property.fits_folded(known.all, conditions) then continue end
 				end
 				list[#list + 1] = one
+			end
+			local now_held = held
+			if now_held then
+				local key, n = now_held.name, 1
+				while by_name[key] do
+					n = n + 1
+					key = now_held.name .. " " .. n
+				end
+				held_key = key
+				list[#list + 1] = { at = "", seen = "", type = "files.file.File", name = key, value = {}, can = {} }
 			end
 			sort_now(list)
 			order, places, spots = {}, {}, {}
@@ -590,7 +617,7 @@ return function(o)
 			local columns = { { name = "Preview" }, { name = "Name" } } --: is(columns, List(things.Column))
 			if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
 			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = columns, shows = wides and "list" or "tiles",
-				source = source, row = wides and list_row or row, row_states = function(key) return over == key and OVER or is_cut(key) and CUT or NO_STATES end, list = made } --: is(main, things.Thing)
+				source = source, row = wides and list_row or row, row_states = states_of, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = sheet(), top = wides and #order > 0 and { head() } or {}, main = main }
 		end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)
@@ -613,12 +640,10 @@ return function(o)
 				if change_look then return { sorting, filtering, laying } end
 				return { filtering }
 			end, pictures = function(name)
-				local one = by_name[name]
-				local small = one and around.small(one)
+				local small = small_of(name)
 				return small and small.picture or o.blank
 			end, documents = function(name)
-				local one = by_name[name]
-				local small = one and around.small(one)
+				local small = small_of(name)
 				local cells = small and cells_of(name, small)
 				if cells then return cells end
 				local known = drawn[name]
@@ -652,6 +677,11 @@ return function(o)
 				-- It can take two listings until all of them are included.
 				brought, chosen_then, waits = names, choice_now(), 2
 				choose_brought()
+			end, held = function(now)
+				if now == held then return end
+				held, held_key = now, nil
+				arrange(by_name)
+				if held_key then noted:wrote("entry " .. held_key) end
 			end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
 				local now = nil --: is(now, Optional(String))
 				if searching then paths = nil end

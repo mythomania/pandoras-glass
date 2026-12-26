@@ -183,7 +183,8 @@ return function(options)
 		end, ended = function(trouble)
 			local wrong = problem or trouble
 			if wrong then return told(wrong) end
-			told(results.done({ address = from, content_type = kind, content = table.concat(pieces) }))
+			local fetched = { address = from, content_type = kind, content = table.concat(pieces) } --: is(fetched, Fetched)
+			told(results.done(fetched))
 		end })
 		running = own
 		return own

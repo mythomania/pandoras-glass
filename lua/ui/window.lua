@@ -59,11 +59,11 @@ local M = {}
 --: Menu = { look = looks.Sheet, items = Function({}, { List(things.Item) }) }
 -- lifted(paths): what is to go along with the pointer, which was pressed on those (tree's paths, from the inside out), and the path of what it
 --   is a picture of, "" for all; or nil.
--- under(paths): told where what is dragged is, before takes and take are asked, from the inside out.
+-- under(paths, x, y): told where what is dragged is, before takes and take are asked, from the inside out.
 -- copied(): what Ctrl+C copies where no text is selected, or nil. takes(given, is_dragged): as which type it would take that, or nil. Of what is dragged it's asked
---   again whenever that moves. over(is_over): something that it takes is held over it. take(given): it was dropped or pasted there, and given.done() is
+--   again whenever that moves. over(is_over): something that it takes is held over it. take(given, x, y): it was dropped there, or pasted, then without a point, and given.done() is
 --   to be called once it's read.
---: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
+--: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Number), Optional(Number) }, {}) }
 -- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
 -- Inside: what it has of the window. copy_text(which, text): to the "clipboard" or the "primary" selection, so that the clipboard history hears of it. at(x, y): the paths of what lies there, from the inside out, in logical pixels. box(is_it), boxes(is_it): where that lies; the outermost one, or all of them. field(): whether a text is being typed.
 --   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
@@ -321,7 +321,7 @@ local function open_one(system, o, where, heard, uses)
 			return passing.over(false)
 		end
 		local x, y, under = e.x / win.scale, e.y / win.scale, passing.under
-		if under then under(paths_at(x, y)) end
+		if under then under(paths_at(x, y), x, y) end
 		local as = passing.takes(e.given, true)
 		-- A text takes texts, but not files, even if those have a name as text.
 		local text = (not as or as == selections.text_type(e.given.types)) and input:hold(x, y, e.given) or nil
@@ -333,7 +333,7 @@ local function open_one(system, o, where, heard, uses)
 		input:let_go()
 		if e.what == "drop" then
 			passing.over(false)
-			if as then return passing.take(e.given) end
+			if as then return passing.take(e.given, x, y) end
 			return e.given.done()
 		end
 		e.given.take(as)

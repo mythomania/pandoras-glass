@@ -55,7 +55,11 @@ local reaching = require("everything.reach")
 local global_keys = require("keys.keys")
 local notices = require("everything.notice")
 local pasting = require("everything.pasting")
+local origins = require("everything.origins")
 local results = require("results")
+local helds = require("everything.held")
+local stands = require("window.stands")
+local drop_surfaces = require("everything.drop_surface")
 local seens = require("everything.seen")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
@@ -82,7 +86,7 @@ local M = {}
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
---: Shipped = { signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
+--: Shipped = { signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), offers = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
@@ -91,9 +95,11 @@ local M = {}
 --: General = { id = String, run = Function({}, {}) }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
 -- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
---: Options = { target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+-- origin_of: everything.origins'. open_link(address, told): in the browser. told(why) if it can't. download: everything.downloads'
+-- stands(): window.stands' Stands, or nil
+--: Options = { stands = Function({}, { Optional(stands.Stands) }), origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })), target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
---: Program = { stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
+--: Program = { dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}), stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
@@ -102,6 +108,8 @@ local KEEP_MS = 1000
 
 local function nothing() end
 local MOST_RECENT = 30
+-- How large a dragged picture may be to be previewed before it's dropped, unless look.json says otherwise.
+local PREVIEW_DROPS_MB = 16
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
 -- How often, and after how long, a new window is asked again for its place.
@@ -109,7 +117,6 @@ local PLACE_TRIES, PLACE_AGAIN_MS = 10, 50
 -- How long another program may take to say where something is from. What it gives itself may take longer.
 local ANSWER_MS = 1000
 -- Where a file is from, as browsers, wget and curl write it down (freedesktop.org, CommonExtendedAttributes).
-local ORIGIN = "xdg.origin.url"
 -- The delay until a message says that something is being opened, and the interval for repeating it, because messages in windows disappear by themselves (ms).
 local LOADING_MS, AGAIN_MS = 600, 4000
 
@@ -142,7 +149,8 @@ function M.new(o)
 	local finder = nil --: is(finder, Optional(finders.Finder))
 	local use_state, slot_state, own_keys, own_pointer = {}, {}, {}, {}
 	-- Whether a key of the desktop calls up the search window, and whether the program stays when its last window closes. Both are off until the person turns them on.
-	local has_key, stays = false, false --: is(has_key, Boolean); is(stays, Boolean)
+	-- drops: whether what is dropped where no window is opens here (everything.drop_surface). Off as well, as it takes clicks.
+	local has_key, stays, drops = false, false, false --: is(has_key, Boolean); is(stays, Boolean); is(drops, Boolean)
 	-- What was picked in the search window, by the text that was typed for it.
 	local chosen_state = sources.no_choices()
 	--: is(use_state, usages.State); is(slot_state, slots.State); is(own_keys, Map(String, List(String))); is(own_pointer, Map(String, List(String)))
@@ -157,6 +165,7 @@ function M.new(o)
 		if f.finding ~= nil then finding = values.text(f.finding) end
 		if f.key_anywhere ~= nil then has_key = values.boolean(f.key_anywhere) end
 		if f.stays ~= nil then stays = values.boolean(f.stays) end
+		if f.drops ~= nil then drops = values.boolean(f.drops) end
 		if f.recent ~= nil then
 			for _, one in ipairs(values.items(f.recent)) do
 				local r = values.fields(one)
@@ -273,7 +282,7 @@ function M.new(o)
 			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ look = o.look.out(), finding = finding, key_anywhere = has_key, stays = stays, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }), done)
+		o.journal:keep(object({ look = o.look.out(), finding = finding, key_anywhere = has_key, stays = stays, drops = drops, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -438,7 +447,9 @@ function M.new(o)
 		go()
 	end
 	--: is_function(put_next_to, { Own, Own }, {})
-	local function open_at(at, name, before, told, as)
+	-- spot: where a new window should be.
+	local function open_at(at, name, before, told, as, spot)
+		--: is(spot, Optional(presentations.Spot))
 		--: is(as, Optional(String))
 		--: is(at, String); is(name, String)
 		--: is(before, Optional(Json))
@@ -496,10 +507,10 @@ function M.new(o)
 			if one.type == thing.LINK then return finish(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
 			-- The result includes the available functions, but its address or name can be missing.
 			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
-			thing_windows.open(now, own, was, finish, as)
+			thing_windows.open(now, own, was, finish, as, spot)
 		end)
 	end
-	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String) }, {})
+	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot) }, {})
 
 	-- Pasting and dropping ------------------------------------------------------------------------------------------
 
@@ -511,10 +522,29 @@ function M.new(o)
 		told(disk.folder_at(reach, path), "")
 	end
 	--: is_function(own_folder, { Function({ Optional(String), String }, {}) }, {})
-	local pasted = pasting.new({ reach = reach, types = o.types, work = work, key = function(at) return disk.path_of(at) or at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told) open_at(at, name, nil, told) end })
+	local pasted = pasting.new({ download = o.download, reach = reach, types = o.types, work = work, key = function(at) return disk.path_of(at) or at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot) open_at(at, name, nil, told, nil, spot) end })
 	local add, copy = pasted.add, pasted.copy
+	local function small_of(path, told)
+		--: is(path, String); is(told, Function({ way.Small }, {}))
+		local at, ask = disk.at_of(reach, path), nothing --: is(ask, Function({}, {}))
+		local reader = changes.reader(function() o.wake(ask, o.now_ms()) end)
+		ask = function()
+			local small = changes.reading(reader, function() return o.smalls.small_at(at) end)
+			if small then told(small) end
+		end
+		ask()
+		return function()
+			o.wake(ask, nil)
+			changes.forget(reader)
+		end
+	end
+	--: is_function(small_of, { String, Function({ way.Small }, {}) }, { Function({}, {}) })
+	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return (o.look.own().preview_drops_mb or PREVIEW_DROPS_MB) * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	-- is_read: called once `given` isn't needed any more.
-	local function take(given, folder, from, is_read)
+	-- spot: where what is opened should be.
+	local function take(given, folder, from, is_read, spot)
+		--: is(spot, Optional(presentations.Spot))
+		given = held.of(given)
 		--: is(given, selections.Given)
 		--: is(folder, Optional(Thing))
 		--: is(from, Optional(Own))
@@ -524,7 +554,7 @@ function M.new(o)
 			opening = opening + 1
 			return given.read(handed.OWN, function(text)
 				given.done()
-				if text then pasted.put(text, folder_at, from) end
+				if text then pasted.put(text, folder_at, from, spot) end
 				opening = opening - 1
 				if is_read then is_read() end
 			end)
@@ -546,7 +576,9 @@ function M.new(o)
 					local at = disk.at_of(reach, path)
 					-- Without a target folder, a file is only opened where it is.
 					if not folder_at then
-						open_at(at, name_of(path), nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end)
+						open_at(at, name_of(path), nil, function(_, trouble)
+							if trouble ~= "" then if from then from.say(trouble) else o.log(trouble) end end
+						end, nil, spot)
 						continue
 					end
 					opening = opening + 1
@@ -559,13 +591,16 @@ function M.new(o)
 					end)
 				elseif bytes then
 					local source = one.from
-					add(naming.of_bytes(one.name, source, one.type) or "Picture " .. stamp .. naming.ending(one.type), bytes, folder_at, from, nil, nil, source and { { is = "text", name = ORIGIN, text = source } } or nil)
-				elseif link then add(naming.of_link(link, one.title), naming.link_file(link), folder_at, from, nil)
-				elseif text then add("Text " .. stamp .. ".txt", text, folder_at, from, nil) end
+					local name = naming.of_bytes(one.name, source, one.type) or "Picture " .. stamp .. naming.ending(one.type)
+					-- Without network access there's nothing to offer.
+					local said = source and o.download and one.is_converted and "The browser gave a converted copy of the picture. “Download original” gets the file itself." or nil
+					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
+				elseif link then add(naming.of_link(link, one.title), naming.link_file(link), folder_at, from, nil, nil, nil, spot)
+				elseif text then add("Text " .. stamp .. ".txt", text, folder_at, from, nil, nil, nil, spot) end
 			end
 		end)
 	end
-	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {})
+	--: is_function(take, { selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot) }, {})
 	local function takes(given)
 		--: is(given, selections.Given)
 		return given.types[handed.OWN] and handed.OWN or taking.type_of(given.types)
@@ -646,6 +681,20 @@ function M.new(o)
 			end)
 	end
 	--: is_function(tell_hidden, {}, {})
+	local drop_surface = nil --: is(drop_surface, Optional(drop_surfaces.DropSurface))
+	local function follow_drops()
+		local surface = drop_surface
+		if not drops then
+			if surface then surface.close() end
+			return
+		end
+		if not surface then
+			surface = drop_surfaces.new({ windows = o.windows, person = o.person, stands = o.stands, seen = function() return o.look.seen(nil, nil) end, takes = takes, take = function(given, spot) take(given, nil, nil, nil, spot) end,
+				problem = function(why) notice("Can't accept drops on the desktop: " .. why, nil) end, log = o.log, now_ms = o.now_ms, wake = o.wake })
+			drop_surface = surface
+		end
+		surface.open()
+	end
 	local function quit()
 		if is_ending then return end
 		o.windows:tell_places()
@@ -655,6 +704,7 @@ function M.new(o)
 		is_ending = true
 		local now = finder
 		if now then now.close() end
+		if drop_surface then drop_surface.close() end
 		for _, one in ipairs(all) do one.close() end
 	end
 	-- A key that the desktop gives: followed while the person wants one. is_new: they asked for it just now, so they're told how it's pressed, or what to do if the desktop gives none.
@@ -742,7 +792,8 @@ function M.new(o)
 		--: is_function(open_found, { String, String }, {})
 		local function item_of(one, is_first)
 			--: is(one, finders.Known); is(is_first, Boolean)
-			return { is_first = is_first, key = one.at, label = one.name, note = one.note, hint = nil, small = function() return small_in_finder(one.at) end, run = function()
+			-- Two sources can know the same file by different addresses.
+			return { is_first = is_first, key = disk.path_of(one.at) or one.at, label = one.name, note = one.note, hint = nil, small = function() return small_in_finder(one.at) end, run = function()
 				if wants_folder then return picked(one.at) end
 				open_found(one.at, one.name)
 			end }
@@ -811,6 +862,12 @@ function M.new(o)
 					stays = not stays
 					save()
 					notice(stays and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil)
+				end)
+				offer(drops and "no_drops" or "drops", function()
+					drops = not drops
+					save()
+					follow_drops()
+					if drops then notice("What you drop on empty space now opens here. Meanwhile, clicks there don't reach your wallpaper or desktop shell.\nTo turn it off, search for “Stop accepting drops on the desktop”.", nil) end
 				end)
 				-- A folder of notes is named where it is shown.
 				local notebooks, front = o.notebooks, all[#all]
@@ -1011,10 +1068,13 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, stop_copying = pasted.stop_copying, clock = o.clock, written = o.written, share = share and function(path, own)
+		end, cut = pasted.cut, held = held, origin_of = function(at)
+			local path = disk.path_of(at)
+			return path and o.origin_of and o.origin_of(path) or nil
+		end, open_link = o.open_link, download_from = pasted.download, stop_copying = pasted.stop_copying, clock = o.clock, written = o.written, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end
-		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { signs = o.shipped.signs, most = o.shipped.most_buttons, changes = o.shipped.changes, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, buttons = { signs = o.shipped.signs, most = o.shipped.most_buttons, changes = o.shipped.changes, offers = o.shipped.offers, groups = o.shipped.groups }, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
 			local path, why = o.look_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
@@ -1079,6 +1139,8 @@ function M.new(o)
 	-- Paths to open that arrive while the windows of the last run are being restored. They're opened afterwards, so that they're in front.
 	local to_open, by_token = {}, nil --: is(to_open, List(String)); is(by_token, Optional(String))
 	local function look_for_one() if not is_starting and opening == 0 and #all == 0 and #to_open == 0 and not finder and not finding then find(nil) end end
+	-- What was handed over before everything was open again.
+	local dropped = {} --: is(dropped, List({ given = selections.Given, spot = Optional(presentations.Spot) }))
 	local function open_asked()
 		local paths, token = to_open, by_token
 		to_open, by_token = {}, nil
@@ -1108,7 +1170,9 @@ function M.new(o)
 			if not one then
 				is_starting = false
 				follow_key(false)
+				follow_drops()
 				open_asked()
+				for _, each in ipairs(dropped) do take(each.given, nil, nil, nil, each.spot) end
 				look_for_one()
 				tell_hidden()
 				return
@@ -1157,6 +1221,8 @@ function M.new(o)
 		by_token = token or by_token
 		for _, path in ipairs(paths) do to_open[#to_open + 1] = path end
 		if not is_starting then open_asked() end
+	end, dropped = function(given, spot)
+		if is_starting then dropped[#dropped + 1] = { given = given, spot = spot } else take(given, nil, nil, nil, spot) end
 	end, is_opening = function() return opening > 0 end, open_list = function(list) return open_finder(nil, "all", "", function() end, list) end, open = function(at, name)
 		open_at(at, name, nil, function(_, trouble)
 			local own = all[#all]

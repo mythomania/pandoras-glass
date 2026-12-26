@@ -31,12 +31,16 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 --: One = { no_room = Boolean, near = nears.Near, side = String, dx = Number, dy = Number }
 --: Pressed = { key = String, x = Number, y = Number, is_dragged = Boolean }
 
+-- The controls are asked for once in this time at most: the main loop can turn thousands of times a second, and asking takes up to a millisecond.
+local FRESH_MS = 16
+
 local Beside = {}
 Beside.__index = Beside
 
 function M.new(o)
 	--: is(o, Options)
-	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false }, Beside)
+	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, fresh_until = 0, is_due = false }, Beside)
+	--: is(self.controls, List(Control)); is(self.fresh_until, Number)
 	--: is(self.all, Map(String, One)); is(self.on, Optional(String)); is(self.since, Number); is(self.pressed, Optional(Pressed))
 	return self
 end
@@ -146,7 +150,11 @@ function Beside:run()
 	local wanted, waited = wants(self), self.o.now_ms() - self.since
 	if wanted ~= self.are_shown and waited >= (wanted and COME_MS or GO_MS) then self.are_shown = wanted end
 	local still, last = {}, {} --: is(still, Set(String)); is(last, Map(String, nears.Near))
-	for _, control in ipairs(self.o.controls()) do
+	local now = self.o.now_ms()
+	if now >= self.fresh_until then
+		self.controls, self.fresh_until, self.is_due = self.o.controls(), now + FRESH_MS, false
+	else self.is_due = true end
+	for _, control in ipairs(self.controls) do
 		if self.are_shown or control.is_kept then
 			still[control.key] = true
 			local there = self.all[control.key]
@@ -206,6 +214,7 @@ function Beside:next_ms()
 	local least = nil --: is(least, Optional(Number))
 	local wanted = wants(self)
 	if wanted ~= self.are_shown then least = max(0, self.since + (wanted and COME_MS or GO_MS) - self.o.now_ms()) end
+	if self.is_due then least = min(least or FRESH_MS, max(0, self.fresh_until - self.o.now_ms())) end
 	for _, one in pairs(self.all) do
 		local other = one.near:next_ms()
 		if other then least = min(least or other, other) end

@@ -40,7 +40,7 @@ local windows = require("window.window")
 --: extends(planes.Within, windows.Within)
 --: extends(presentations.Box, besides.Box)
 --: extends(presentations.Size, ui_windows.Size)
---: extends(presentations.Passing, ui_windows.Passing)
+--: extends(presentations.Spot, placed.Spot)
 --: extends(ui_windows.Box, presentations.Box)
 --: Tool = { id = String, run = Function({ ui_windows.Inside, Optional(presentations.Point) }, {}) }
 --: Options = { windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List({ id = String, side = String }), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
@@ -732,9 +732,15 @@ local function open_window(o, options)
 
 	local remembered = options.remembered
 	local id, place = remembered.session, placed.read(remembered.place)
+	-- What is dropped on it and opens in a window of its own is opened where it was dropped, if the desktop says where this one is.
+	local own = options.passing
+	local passing = { under = own.under, lifted = own.lifted, copied = own.copied, takes = own.takes, over = own.over, take = function(given, x, y)
+		local now = placed.read(remembered.place)
+		own.take(given, now and x and y and { screen = now.screen, x = now.x + x, y = now.y + y } or nil)
+	end } --: is(passing, ui_windows.Passing)
 	local window, why = o.windows:open({ title = options.title, person = person, kept = options.kept, bare = true, floats = true, size = view.size, first = options.first, session = { id = type(id) == "string" and id or nil, began = function(new)
 			options.remember("session", new)
-		end, place = place, moved = function(now) options.remember("place", placed.out(now)) end, restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
+		end, place = place, spot = options.spot, moved = function(now) options.remember("place", placed.out(now)) end, restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
 			local win = inside and inside.win
 			if win then
 				local shift, ctrl, alt, super = win:modifiers()
@@ -755,7 +761,7 @@ local function open_window(o, options)
 			return is_free and seen.round.window or 0
 		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
 		root = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents }),
-		passing = options.passing, closed = function(lost) options.closed(lost ~= nil) end })
+		passing = passing, closed = function(lost) options.closed(lost ~= nil) end })
 	if not window then return nil, why end
 	opened = window
 	local tools = {} --: is(tools, List(presentations.Tool))

@@ -173,6 +173,8 @@ local function setup(conn, system, opts, where)
 		dmabuf = system.card and dmabufs(conn, system.descriptors.take, system.descriptors.close) }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
+	local session = opts.session
+	local place = session and (session.place or session.spot and placed.at(session.spot)) or nil
 	surface.pool:begin_later()
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, nil, function(what, popup)
 		if what == "resize" then
@@ -225,7 +227,7 @@ local function setup(conn, system, opts, where)
 		-- place: the last known position. place_at: when to check it again. to_place: it hasn't been moved to its saved position yet, so the current one is ignored.
 		-- shaped_at: when to end a zoom if there are no further steps.
 		shaped_at = nil,
-		place = opts.session and opts.session.place, place_at = nil, to_place = false,
+		place = place, place_at = nil, to_place = false,
 		-- shifting: the gaps for the next frame. committed: those of the last one. origin: those that pointer positions are relative to.
 		tag = nil, shifting = nil, committed = nil, origin = nil,
 		-- placer: reads and sets its position; mark: appended to its title until the placer has found it.

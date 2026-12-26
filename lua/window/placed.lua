@@ -2,6 +2,8 @@
 --
 --   placed.out(place) -> JSON; placed.read(json) -> Place, or nil if it isn't valid
 --   placed.of(box, screens, on, kind) -> Place: for a window with this box that belongs to screen `on`
+--   placed.at(spot) -> Place: for a new window with its middle at this point of a screen, or as near to it as all of it is visible. Its size is the window's own
+--   placed.sized(place, w, h) -> the same place for a window of this size, if `place` is one of at()
 --   placed.on_desktop(place, name) -> the same without values that are specific to a different desktop
 --   placed.screen_of(place, screens) -> the screen it was on, or nil if that no longer exists
 --   placed.target(place, screens, on) -> Box: the position on that screen. If the screen hasn't changed, the exact previous one. Otherwise inside its usable area, and smaller if necessary
@@ -18,8 +20,10 @@ local max, min, floor = math.max, math.min, math.floor
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 -- name: of its connector. about: manufacturer, model and serial number, "" if unknown. work: its area without panels. is_active: the one in use.
 --: Screen = { name = String, about = String, x = Number, y = Number, w = Number, h = Number, work = Box, is_active = Boolean }
--- x, y: relative to its screen, whose size is screen_w, screen_h. shows: the visible fraction of its area, 0 to 1. workspace: in the format of `desktop`. is_sticky: on all workspaces of its screen.
+-- x, y: relative to its screen, whose size is screen_w, screen_h. shows: the visible fraction of its area, 0 to 1. w, h: 0 for a place of at(); x, y are then the window's middle. workspace: in the format of `desktop`. is_sticky: on all workspaces of its screen.
 --: Place = { screen = String, about = String, screen_w = Number, screen_h = Number, x = Number, y = Number, w = Number, h = Number, shows = Number, workspace = Optional(String), floats = Boolean, is_sticky = Boolean, desktop = Optional(String) }
+-- screen: the name of its connector. x, y: relative to it.
+--: Spot = { screen = String, x = Number, y = Number }
 --: Kind = { desktop = String, workspace = Optional(String), floats = Boolean, is_sticky = Boolean }
 
 local function shows(box, screens)
@@ -38,6 +42,21 @@ function M.of(box, screens, on, kind)
 		floats = kind.floats, is_sticky = kind.is_sticky, desktop = kind.desktop }
 end
 --: is_function(M.of, { Box, List(Screen), Screen, Kind }, { Place })
+
+function M.at(spot)
+	--: is(spot, Spot)
+	-- No screen has this size, so M.target keeps the window within the usable area.
+	return { screen = spot.screen, about = "", screen_w = 0, screen_h = 0, x = spot.x, y = spot.y, w = 0, h = 0, shows = 1, workspace = nil, floats = true, is_sticky = false, desktop = nil }
+end
+--: is_function(M.at, { Spot }, { Place })
+
+function M.sized(place, w, h)
+	--: is(place, Place); is(w, Number); is(h, Number)
+	if place.w > 0 then return place end
+	return { screen = place.screen, about = place.about, screen_w = place.screen_w, screen_h = place.screen_h, x = floor(place.x - w / 2), y = floor(place.y - h / 2), w = w, h = h, shows = place.shows, workspace = place.workspace,
+		floats = place.floats, is_sticky = place.is_sticky, desktop = place.desktop }
+end
+--: is_function(M.sized, { Place, Number, Number }, { Place })
 
 function M.on_desktop(place, name)
 	--: is(place, Place); is(name, String)
