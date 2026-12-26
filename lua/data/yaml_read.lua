@@ -16,7 +16,7 @@ local M = {}
 --: local Node = tree.Node
 --: local Span = tree.Span
 -- stop: the last byte of the document. nl: where the line of the last gap begins.
---: Reading = { text = String, stop = Number, comments = List(Span), named = Map(String, Node), depth = Number }
+--: Reading = { text = String, stop = Number, comments = List(Span), named = Map(String, Node), depth = Number, pause = Optional(Function({}, {})) }
 
 local byte, find, max, sub = string.byte, string.find, math.max, string.sub
 local TAB, NEWLINE, RETURN, SPACE, QUOTE, HASH, SINGLE, COMMA, DASH, COLON, QUESTION, OPEN_LIST, CLOSE_LIST, OPEN_RECORD, CLOSE_RECORD = 9, 10, 13, 32, 34, 35, 39, 44, 45, 58, 63, 91, 93, 123, 125
@@ -598,7 +598,9 @@ block = function(r, p, col, parent)
 	local node = tree.new(is_list and "list" or "record", p - 1, p)
 	node.style = "block"
 	local at, last = p, p
+	local pause = r.pause
 	while true do
+		if pause then pause() end
 		local item, after
 		local key = not is_list and key_at(r, at) or nil
 		if is_list and is_dash(text, at) then item, after = after_mark(r, at + 1, col, false, at)
@@ -667,8 +669,8 @@ local function uses_in(node, uses)
 end
 --: is_function(uses_in, { Node, Map(String, Number) }, {})
 
-function M.read(text)
-	--: is(text, String)
+function M.read(text, pause)
+	--: is(text, String); is(pause, Optional(Function({}, {})))
 	local root, comments = tree.new("file", 0, #text), {}
 	--: is(comments, List(Span))
 	-- Where documents begin and end, by lines.
@@ -676,7 +678,7 @@ function M.read(text)
 	if sub(text, 1, 3) == "\239\187\191" then from, at = 4, 4 end
 	local function document(first, stop, is_said)
 		--: is(first, Number); is(stop, Number); is(is_said, Boolean)
-		local r = { text = text, stop = stop, comments = {}, named = {}, depth = 0 } --: is(r, Reading)
+		local r = { text = text, stop = stop, comments = {}, named = {}, depth = 0, pause = pause } --: is(r, Reading)
 		local found = {} --: is(found, List(Span))
 		local q, far = gap(r, first, found)
 		if q > stop then
@@ -734,13 +736,13 @@ function M.read(text)
 		root.items[1] = empty
 	end
 	table.sort(comments, function(a, b) return a.from < b.from end)
-	return tree.finish(text, root, comments, M.TWICE)
+	return tree.finish(text, root, comments, M.TWICE, pause)
 end
---: is_function(M.read, { String }, { tree.Read })
+--: is_function(M.read, { String, Optional(Function({}, {})) }, { tree.Read })
 
 function M.alone(source)
 	--: is(source, String)
-	local read = M.read(source)
+	local read = M.read(source, nil)
 	local one, first = read.root.items[1], read.mistakes[1]
 	if first then return nil, first.why end
 	if not one or #read.root.items ~= 1 then return nil, "Only one value can be here." end

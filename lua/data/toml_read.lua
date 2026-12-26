@@ -287,8 +287,8 @@ assign = function(r, over, p, until_)
 end
 --: is_function(assign, { Reading, Node, Number, String }, { Node, Number })
 
-function M.read(text)
-	--: is(text, String)
+function M.read(text, pause)
+	--: is(text, String); is(pause, Optional(Function({}, {})))
 	local root, top, r = tree.new("file", 0, #text), tree.new("record", 0, #text), { text = text, comments = {}, names = {} }
 	--: is(r, Reading)
 	top.style = "root"
@@ -347,6 +347,7 @@ function M.read(text)
 
 	local at = sub(text, 1, 3) == "\239\187\191" and 4 or 1
 	while true do
+		if pause then pause() end
 		at = find(text, "[^ \t\r\n]", at) or #text + 1
 		if at > #text then break end
 		local c = byte(text, at)
@@ -458,8 +459,8 @@ function M.read(text)
 	end_section()
 	top.entry.value_to = #text
 	table.sort(r.comments, function(a, b) return a.from < b.from end)
-	return tree.finish(text, root, r.comments, M.TWICE)
+	return tree.finish(text, root, r.comments, M.TWICE, pause)
 end
---: is_function(M.read, { String }, { tree.Read })
+--: is_function(M.read, { String, Optional(Function({}, {})) }, { tree.Read })
 
 return M

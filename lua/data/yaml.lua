@@ -142,7 +142,7 @@ end
 local ALIAS = "^%*.* needs &"
 local function value(source)
 	--: is(source, String)
-	local read = reader.read(source)
+	local read = reader.read(source, nil)
 	local one = read.root.items[1]
 	for _, each in ipairs(read.mistakes) do if not each.why:find(ALIAS) then return nil, each.why, 0 end end
 	if not one or #read.root.items ~= 1 then return nil, "Only one value can be here.", 0 end
@@ -254,7 +254,7 @@ local function nodes_of(pasted)
 	-- What was taken from further in.
 	local space = pasted:match("^\n*( +)[^%s]")
 	if space then pasted = ("\n" .. pasted):gsub("\n" .. space, "\n"):sub(2) end
-	local read = reader.read(pasted)
+	local read = reader.read(pasted, nil)
 	for _, one in ipairs(read.mistakes) do if not one.why:find(ALIAS) then return nil, pasted end end
 	return read, pasted
 end

@@ -20,6 +20,7 @@ local changes = require("things.changes")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local descriptions = require("data.description")
+local rules_of = require("data.rules")
 local json = require("web.json")
 local edits = require("text.edit")
 local fields = require("ui.field")
@@ -56,8 +57,6 @@ local ALL_OPEN, SMALL_BYTES = 30, 16384
 local SLICE_MS, PAUSE_MS = 4, 300
 -- The largest text in which the comments that go with an entry are counted while it is only offered.
 local COUNTED = 65536
--- With more entries in it, a record isn't compared with what it could be.
-local MANY = 1000
 -- The key of what isn't in the text yet; no key of an entry begins so.
 local NEW = "new"
 -- What the key of a line begins with whose value isn't set.
@@ -83,16 +82,13 @@ local function begin_of(text, most)
 end
 --: is_function(begin_of, { String, Number }, { String })
 
-local function holds_others(one)
-	--: is(one, Entry)
-	return one.kind == "record" or one.kind == "list"
-end
+local holds_others = language.holds_others
 
 function M.new(o)
 	--: is(o, Options)
 	local field, choice, noted = o.field, o.choice, changes.new()
 	-- Read once somebody looks: the file may be shown as text, and be large.
-	local doc, is_begun = o.language.read(pieces.of(""), nil), false
+	local doc, is_begun = o.language.read(pieces.of(""), nil, nil), false
 	-- Where the text was changed since `doc` was read: what was there from `from` to `to`, which is longer by `by` now.
 	--: Edited = { from = Number, to = Number, by = Number }
 	local edited = nil --: is(edited, Optional(Edited))
@@ -105,62 +101,7 @@ function M.new(o)
 	for _, key in ipairs(o.opened or {}) do to_open[key] = true end
 	local described, shows_unset = o.description, false
 	local type_names = described and described.names or {} --: is(type_names, types.Names)
-	-- What the description says of what is in one, which can depend on what is in it. In one with very many entries it isn't looked for.
-	local function seen_within(now, inside, type_)
-		--: is(now, Doc); is(inside, language.Inside); is(type_, Optional(types.Type))
-		if not type_ or inside.at == language.WHOLE then return type_ end
-		local by_name = nil --: is(by_name, Optional(Map(String, Entry)))
-		return descriptions.within(type_, type_names, inside.kind, function(name)
-			if inside.count > MANY then return nil end
-			local all = by_name or {} --: is(all, Map(String, Entry))
-			if not by_name then
-				for _, one in ipairs(language.entries(inside)) do all[one.name or ""] = one end
-				by_name = all
-			end
-			local one = all[name]
-			if not one or holds_others(one) then return nil end
-			return { kind = one.kind, said = (o.language.typed_of(now, one)) }
-		end)
-	end
-	--: is_function(seen_within, { Doc, language.Inside, Optional(types.Type) }, { Optional(types.Type) })
-	-- What is said of an entry in one that is `within`: its type, and what it's for. nil: there can't be such a name.
-	local function seen_child(inside, within, name)
-		--: is(inside, language.Inside); is(within, Optional(types.Type)); is(name, Optional(String))
-		if not within then return nil, nil end
-		if inside.at == language.WHOLE then return descriptions.plain(within, type_names), nil end
-		local own, about = descriptions.child(within, name)
-		return own and descriptions.plain(own, type_names), about
-	end
-	--: is_function(seen_child, { language.Inside, Optional(types.Type), Optional(String) }, { Optional(types.Type), Optional(String) })
-	-- What has to be in it and isn't, as people are told.
-	local function missing_in(now, one, type_)
-		--: is(now, Doc); is(one, Entry); is(type_, Optional(types.Type))
-		if one.kind ~= "record" or one.count > MANY or not type_ then return nil end
-		local inside = now.inside(one.value_from, one.key)
-		local within = seen_within(now, inside, type_)
-		if not within or within.is ~= "record" then return nil end
-		local there = {} --: is(there, Set(String))
-		for _, each in ipairs(language.entries(inside)) do there[each.name or ""] = true end
-		-- YAML's way to take over what another one has.
-		if there["<<"] then return nil end
-		local all = descriptions.missing(within, function(name) return there[name] == true end)
-		return #all > 0 and "Missing: " .. table.concat(all, ", ") .. "." or nil
-	end
-	--: is_function(missing_in, { Doc, Entry, Optional(types.Type) }, { Optional(String) })
-	-- What the description says of an entry in one that is `within`: its type, what it's for, and what is wrong with it.
-	local function said_of(now, inside, within, one)
-		--: is(now, Doc); is(inside, language.Inside); is(within, Optional(types.Type)); is(one, Entry)
-		local why, name = one.why, one.name
-		if not within or one.kind == "comment" then return nil, nil, why end
-		local own_type, about = seen_child(inside, within, name)
-		-- "$schema" and YAML's "<<" are about the file itself.
-		if not why and name ~= "$schema" and name ~= "<<" then
-			if not own_type then why = "Unknown name."
-			elseif one.kind ~= "mistake" and one.kind ~= "same" then why = descriptions.wrong(own_type, one.kind, holds_others(one) and "" or (o.language.typed_of(now, one))) or missing_in(now, one, own_type) end
-		end
-		return own_type, about, why
-	end
-	--: is_function(said_of, { Doc, language.Inside, Optional(types.Type), Entry }, { Optional(types.Type), Optional(String), Optional(String) })
+	local rules = rules_of.new(o.language, described)
 	-- By key, as what isn't set begins nowhere.
 	local unset_open = {} --: is(unset_open, Set(String))
 	for _, key in ipairs(o.opened or {}) do if key:sub(1, #UNSET) == UNSET then unset_open[key] = true end end
@@ -244,7 +185,7 @@ function M.new(o)
 		end
 		local function block_of(inside, level, given_type, path, start)
 			--: is(inside, language.Inside); is(level, Number); is(given_type, Optional(types.Type)); is(path, List(String)); is(start, Number)
-			local type_ = seen_within(doc, inside, given_type)
+			local type_ = rules.within(doc, inside, given_type)
 			local is_here = draft ~= nil and draft.in_at == inside.at
 			local function put_new(index)
 				--: is(index, Number)
@@ -263,7 +204,7 @@ function M.new(o)
 					open[#open + 1], opened_now[#opened_now + 1] = one.key, one.value_from
 					local own_path, name = { unpack(path) }, one.name --: is(own_path, List(String))
 					if name and type_ then own_path[#own_path + 1] = name end
-					inner = block_of(doc.inside(one.value_from, one.key), level + 1, (seen_child(inside, type_, name)), own_path, start + index)
+					inner = block_of(doc.inside(one.value_from, one.key), level + 1, (rules.child(inside, type_, name)), own_path, start + index)
 				end
 				local then_ = inner and inner.size or 0
 				if own == 1 and is_here and draft and draft.after == one.index and one.index > 0 then
@@ -342,7 +283,7 @@ function M.new(o)
 			local inside, type_ = block.inside, block.type
 			local one = inside.item(item)
 			if not one then return nil end
-			local own_type, about, why = said_of(doc, inside, type_, one)
+			local own_type, about, why = rules.said(doc, inside, type_, one)
 			local line = { entry = one, level = block.level, count = inside.count, over = block.start, is_open = nil, in_at = inside.at, in_key = inside.key, type = own_type, about = about, why = why } --: is(line, Line)
 			if holds_others(one) then line.is_open = is_open == true end
 			all.made[index], all.by_key[one.key] = line, index
@@ -389,7 +330,7 @@ function M.new(o)
 			if is_begun and change then
 				if pieces.length(content) == pieces.length(doc.content) + change.by then before = { doc = doc, from = change.from, to = change.to, by = change.by } end
 			end
-			doc, is_begun, is_read, edited = o.language.read(content, before), true, false, nil
+			doc, is_begun, is_read, edited = o.language.read(content, before, nil), true, false, nil
 		end
 		if is_read and was then return was end
 		for key in pairs(to_open) do
@@ -875,25 +816,8 @@ function M.new(o)
 
 	-- What is wrong ---------------------------------------------------------------------------------
 
-	-- What only the description finds wrong, in all that is in one.
-	local function check_within(now, inside, given, out, pause)
-		--: is(now, Doc); is(inside, language.Inside); is(given, Optional(types.Type)); is(out, List(language.Mistake)); is(pause, Function({}, {}))
-		local within = seen_within(now, inside, given)
-		if not within then return end
-		for i = 1, inside.size do
-			pause()
-			local one = inside.item(i)
-			if not one or one.kind == "comment" then continue end
-			local own_type, _, why = said_of(now, inside, within, one)
-			-- What is wrong with the whole is said by wrong().
-			local is_top = inside.at == language.WHOLE and inside.count == 1 and holds_others(one)
-			if why and not one.why and not is_top then out[#out + 1] = { at = one.value_from, why = why } end
-			if holds_others(one) and one.count > 0 then check_within(now, now.inside(one.value_from, one.key), is_top and within or own_type, out, pause) end
-		end
-	end
-	--: is_function(check_within, { Doc, language.Inside, Optional(types.Type), List(language.Mistake), Function({}, {}) }, {})
 	-- checked: what was found, and in which text. checking: where somebody is on the way.
-	--: Checked = { doc = Doc, all = List(language.Mistake) }
+	--: Checked = { doc = Doc, all = List(rules_of.Found) }
 	local checked, checking, wants_next = nil, nil, false --: is(checked, Optional(Checked)); is(checking, Optional(Checked))
 	local function next_mistake() end
 	-- What is known of the text as it is, or nil: then it's on the way, and whoever looks is told once it's there.
@@ -906,29 +830,14 @@ function M.new(o)
 		checking, wants_next = own, false
 		local go_on = in_pieces(function(pause)
 			local function rest() if o.now_ms() >= ends_ms then pause() end end
-			local all = own.all
-			for _, one in ipairs(own.doc.mistakes(rest)) do all[#all + 1] = one end
-			local by = described
-			if not by then return end
-			local anew, further, i = own.doc.apart, {}, 1 --: is(further, List(language.Mistake))
-			local apart = anew and anew() or own.doc
-			check_within(apart, apart.inside(language.WHOLE, ""), by.type, further, rest)
-			-- Both are in the order of the text.
-			local both = {} --: is(both, List(language.Mistake))
-			for _, one in ipairs(all) do
-				local other = further[i]
-				while other and other.at < one.at do
-					both[#both + 1], i = other, i + 1
-					other = further[i]
-				end
-				both[#both + 1] = one
+			local all = {} --: is(all, List(rules_of.Found))
+			for _, one in ipairs(rules.mistakes(own.doc, rest)) do
+				local entry = one.entry
+				-- What is wrong with the whole is said by wrong().
+				if not entry or entry.key ~= "/0" or not holds_others(entry) then all[#all + 1] = one end
 				rest()
 			end
-			for k = i, #further do
-				both[#both + 1] = further[k]
-				rest()
-			end
-			own.all = both
+			own.all = all
 		end)
 		local function go()
 			-- What is there now is begun with once somebody looks at it.
@@ -962,7 +871,7 @@ function M.new(o)
 		end
 		wants_next = false
 		local line, all, _, top = active(), {}, top_of(doc)
-		--: is(all, List(language.Mistake))
+		--: is(all, List(rules_of.Found))
 		-- What is wrong with the whole is said by wrong(), and has no line to go to.
 		for _, one in ipairs(now.all) do if not top or one.at ~= top.value_from then all[#all + 1] = one end end
 		local from, first = line and line.entry.value_from or -1, all[1]
@@ -1013,6 +922,7 @@ function M.new(o)
 	end, describe = function(new)
 		--: is(new, Optional(descriptions.Description))
 		described, type_names, checked, checking = new, new and new.names or {}, nil, nil
+		rules = rules_of.new(o.language, new)
 		again()
 	end, show_unset = function(so)
 		--: is(so, Boolean)
@@ -1108,7 +1018,7 @@ function M.new(o)
 	end, wrong = function()
 		up_to_date()
 		local _, top = top_of(doc)
-		return top and (top.why or described and missing_in(doc, top, descriptions.plain(described.type, type_names)))
+		return top and (top.why or described and rules.missing(doc, top, descriptions.plain(described.type, type_names)))
 	end, typed_of = function(one)
 		--: is(one, Entry)
 		return o.language.typed_of(doc, one)

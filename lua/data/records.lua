@@ -96,7 +96,7 @@ local function in_one(spoken, doc, steps)
 		local a, b = edit.parts[1], edit.parts[#edit.parts]
 		if a and b then
 			local by = pieces.length(content) - pieces.length(now.content)
-			now = spoken.read(content, { doc = now, from = a.pos, to = b.pos + #b.removed, by = by })
+			now = spoken.read(content, { doc = now, from = a.pos, to = b.pos + #b.removed, by = by }, nil)
 		end
 	end
 	local out, length = {}, pieces.length(now.content) --: is(out, List(Part))

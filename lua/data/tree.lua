@@ -31,7 +31,7 @@ local M = {}
 --: Read = { root = Node, comments = List(Span), starts = List(Entry), mistakes = List(language.Mistake) }
 -- A value as a language writes it in one line, whichever it's from; or nil and why it can't.
 --: Inline = Function({ Node }, { Optional(String), Optional(String) })
---: Spec = { read = Function({ String }, { Read }), value = Function({ String }, { Optional(Node), Optional(String), Number }), set = Function({ String, Node, String }, { Optional(List(Part)), Optional(String) }), rename = Function({ String, Node, String }, { Optional(List(Part)), Optional(String) }), move = Function({ String, Node, Node }, { Optional(List(Part)), Optional(String) }), remove = Function({ String, Node, Set(String) }, { Optional(List(Part)), Optional(String) }), add = Function({ String, Node, Number, List(New) }, { Optional(List(Part)), Number, Optional(String) }), goes_with = Function({ Node }, { Node }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ String, Entry }, { String, Boolean, Optional(String) }), copied = Function({ String, List(Node) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+--: Spec = { read = Function({ String, Optional(Function({}, {})) }, { Read }), value = Function({ String }, { Optional(Node), Optional(String), Number }), set = Function({ String, Node, String }, { Optional(List(Part)), Optional(String) }), rename = Function({ String, Node, String }, { Optional(List(Part)), Optional(String) }), move = Function({ String, Node, Node }, { Optional(List(Part)), Optional(String) }), remove = Function({ String, Node, Set(String) }, { Optional(List(Part)), Optional(String) }), add = Function({ String, Node, Number, List(New) }, { Optional(List(Part)), Number, Optional(String) }), goes_with = Function({ Node }, { Node }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ String, Entry }, { String, Boolean, Optional(String) }), copied = Function({ String, List(Node) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
 
 local FAILED, WHOLE = parts.FAILED, language.WHOLE
 local lines_between = parts.lines_between
@@ -63,8 +63,8 @@ function M.is_holder(node)
 end
 local is_holder = M.is_holder
 
-function M.finish(text, root, comments, twice)
-	--: is(text, String); is(root, Node); is(comments, List(Span)); is(twice, Optional(String))
+function M.finish(text, root, comments, twice, pause)
+	--: is(text, String); is(root, Node); is(comments, List(Span)); is(twice, Optional(String)); is(pause, Optional(Function({}, {})))
 	local starts, mistakes, is_sorted, last_at = {}, {}, true, -1
 	--: is(starts, List(Entry)); is(mistakes, List(language.Mistake))
 	local function start(entry)
@@ -114,6 +114,7 @@ function M.finish(text, root, comments, twice)
 		--: is_function(comments_until, { Number, Optional(Entry) }, {})
 		for i, item in ipairs(node.items) do
 			local entry = item.entry
+			if pause then pause() end
 			comments_until(entry.from, entry)
 			local step = node.kind == "record" and (entry.name or "~n" .. i) or tostring(i - 1)
 			local times = (names[step] or 0) + 1
@@ -150,7 +151,7 @@ function M.finish(text, root, comments, twice)
 	end
 	return { root = root, comments = comments, starts = starts, mistakes = mistakes }
 end
---: is_function(M.finish, { String, Node, List(Span), Optional(String) }, { Read })
+--: is_function(M.finish, { String, Node, List(Span), Optional(String), Optional(Function({}, {})) }, { Read })
 
 -- What it means ----------------------------------------------------------------------------------
 
@@ -238,46 +239,49 @@ function M.language(spec)
 	--: is(spec, Spec)
 	-- The last ones that were read: what was read to see whether an edit is right is asked for right after it's done.
 	local known = {} --: is(known, List({ text = String, read = Read }))
-	local function read_of(text)
-		--: is(text, String)
+	local function read_of(text, pause)
+		--: is(text, String); is(pause, Optional(Function({}, {})))
 		local first, second = known[1], known[2]
 		if first and first.text == text then return first.read end
 		if second and second.text == text then
 			known = { second, first }
 			return second.read
 		end
-		local read = spec.read(text)
+		local read = spec.read(text, pause)
 		table.insert(known, 1, { text = text, read = read })
 		known[3] = nil
 		return read
 	end
-	--: is_function(read_of, { String }, { Read })
+	--: is_function(read_of, { String, Optional(Function({}, {})) }, { Read })
 
 	-- The last ones, by which Read they are of.
 	local keyed, keys = nil, {} --: is(keyed, Optional(Read)); is(keys, Map(String, Node))
-	local function nodes_by_key(now)
-		--: is(now, Read)
+	local function nodes_by_key(now, pause)
+		--: is(now, Read); is(pause, Optional(Function({}, {})))
 		if keyed == now then return keys end
-		keyed, keys = now, {}
+		local new = {} --: is(new, Map(String, Node))
 		local function note(node)
 			--: is(node, Node)
-			keys[node.entry.key] = node
+			new[node.entry.key] = node
+			if pause then pause() end
 			for _, one in ipairs(node.items) do note(one) end
 		end
 		--: is_function(note, { Node }, {})
 		note(now.root)
-		return keys
+		keyed, keys = now, new
+		return new
 	end
-	--: is_function(nodes_by_key, { Read }, { Map(String, Node) })
+	--: is_function(nodes_by_key, { Read, Optional(Function({}, {})) }, { Map(String, Node) })
 
-	local function read(content, _)
-		--: is(content, pieces.Pieces)
+	local function read(content, _, pause)
+		--: is(content, pieces.Pieces); is(pause, Optional(Function({}, {})))
 		local text = pieces.whole(content)
-		local now = read_of(text)
-		local root, node_of, by_place = now.root, nodes_by_key(now), {}
+		local now = read_of(text, pause)
+		local root, node_of, by_place = now.root, nodes_by_key(now, pause), {}
 		--: is(by_place, Map(Number, Node))
 		local function note(node)
 			--: is(node, Node)
+			if pause then pause() end
 			if is_holder(node) then by_place[node.kind == "file" and WHOLE or node.entry.value_from] = node end
 			for _, one in ipairs(node.items) do note(one) end
 		end
@@ -293,7 +297,7 @@ function M.language(spec)
 			if #made == 0 then return nil, parts.NO_CHANGE end
 			local new = parts.with(text, made)
 			if not new then return nil, FAILED end
-			local then_ = read_of(new)
+			local then_ = read_of(new, nil)
 			if #then_.mistakes > #now.mistakes then
 				local old = {} --: is(old, Set(String))
 				for _, one in ipairs(now.mistakes) do old[one.why] = true end
@@ -499,7 +503,7 @@ function M.language(spec)
 		--: is(doc, language.Doc)
 		return doc
 	end
-	--: is_function(read, { pieces.Pieces, Optional(language.Before) }, { language.Doc })
+	--: is_function(read, { pieces.Pieces, Optional(language.Before), language.Pause }, { language.Doc })
 
 	local own = { read = read, source_of = spec.source_of, typed_of = function(doc, entry) return spec.typed_of(doc.whole(), entry) end, glimpse = function(doc, entry)
 		--: is(doc, language.Doc); is(entry, Entry)

@@ -86,7 +86,7 @@ M.inline = inline
 
 local function value(source)
 	--: is(source, String)
-	local read = reader.read("x = " .. source)
+	local read = reader.read("x = " .. source, nil)
 	local top = read.root.items[1]
 	local one = top and top.items[1]
 	local wrong = read.mistakes[1]
@@ -401,7 +401,7 @@ end, pieces = function(given, needs_names)
 		-- Several that were copied from a list.
 		return { { name = nil, source = (inline(alone)) or pasted } }, nil
 	end
-	local read = reader.read(pasted)
+	local read = reader.read(pasted, nil)
 	local top = alone or read.root.items[1]
 	if not top or not alone and #read.mistakes > 0 then return nil, "Can't paste: this isn't TOML." end
 	if needs_names and top.kind ~= "record" then return nil, "Can't paste here: entries need a name." end
@@ -416,7 +416,7 @@ end } --: is(spec, tree.Spec)
 
 local function nodes_of(pasted)
 	--: is(pasted, String)
-	local read = reader.read(pasted)
+	local read = reader.read(pasted, nil)
 	return #read.mistakes == 0 and read or nil, pasted
 end
 --: is_function(nodes_of, { String }, { Optional(tree.Read), String })
@@ -425,11 +425,11 @@ M.nodes = nodes_of
 -- What is at the top of a text.
 local function names_of(text)
 	--: is(text, String)
-	local out, top = {}, spec.read(text).root.items[1] --: is(out, List(String))
+	local out, top = {}, spec.read(text, nil).root.items[1] --: is(out, List(String))
 	for i, one in ipairs(top and top.items or {}) do out[i] = one.entry.name or "" end
 	return out
 end
 --: is_function(names_of, { String }, { List(String) })
-M.language = split.language(tree.language(spec), { cut = function(text) return cuts.toml(text, names_of) end, form = cuts.toml_form, has_sections = true, is_alone = function(_) return true end })
+M.language = split.language(tree.language(spec), { cut = function(text, pause) return cuts.toml(text, names_of, pause) end, form = cuts.toml_form, has_sections = true, is_alone = function(_) return true end })
 
 return M

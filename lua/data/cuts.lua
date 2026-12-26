@@ -1,6 +1,6 @@
 -- Where a large text can be cut so that each part says by itself what it says in the whole: in front of entries whose line can't belong to anything above. Then a change is read again only in the part that it's in.
 --
---   cuts.yaml(text), cuts.toml(text, names_of), cuts.ini(comments)(text, names_of) -> Held, or nil if the text can't be cut, which always means that it has to be read as a whole. names_of(text): the names at the top of a text
+--   cuts.yaml(text, pause), cuts.toml(text, names_of, pause), cuts.ini(comments)(text, names_of, pause) -> Held, or nil if the text can't be cut, which always means that it has to be read as a whole. names_of(text): the names at the top of a text. pause: as in data.language
 --     Held: what a list or record is cut into. kind: "record", "list", or "file" where the parts are documents
 --     Cut: from, to: its bytes, from 0. path: the key that what it's cut from has in it when it's read alone. count: how many entries are in it, and nothing else; nil: that's only known once it's read
 --       inner: it's one entry, which is cut itself. Its parts are the bytes of this one
@@ -87,15 +87,18 @@ local function no_inner(_) return nil end
 
 -- YAML ---------------------------------------------------------------------------------------------
 
-local function yaml_free(text)
-	--: is(text, String)
-	return function(p) return not find(line_before(text, p), "^[ \t]*#") end
+local function yaml_free(text, pause)
+	--: is(text, String); is(pause, Optional(Function({}, {})))
+	return function(p)
+		if pause then pause() end
+		return not find(line_before(text, p), "^[ \t]*#")
+	end
 end
---: is_function(yaml_free, { String }, { Function({ Number }, { Boolean }) })
+--: is_function(yaml_free, { String, Optional(Function({}, {})) }, { Function({ Number }, { Boolean }) })
 
 -- The entries that begin in the line at `from` and `col` further in, up to `stop`, and whether they are those of a list.
-local function yaml_lines(text, from, stop, col)
-	--: is(text, String); is(from, Number); is(stop, Number); is(col, Number)
+local function yaml_lines(text, from, stop, col, pause)
+	--: is(text, String); is(from, Number); is(stop, Number); is(col, Number); is(pause, Optional(Function({}, {})))
 	local spaces = (" "):rep(col)
 	for less = 0, col - 1 do
 		local at = find(text, "\n" .. (" "):rep(less) .. "[^ \r\n#]", from)
@@ -104,6 +107,7 @@ local function yaml_lines(text, from, stop, col)
 	local is_list = find(text, "^%-[ \r\n]", from + col) ~= nil
 	local lines, at = {}, from --: is(lines, List(Line)); is(at, Number)
 	while at <= stop do
+		if pause then pause() end
 		local p = at + col
 		local is_dash = find(text, "^%-[ \r\n]", p) ~= nil
 		if is_list then
@@ -120,11 +124,11 @@ local function yaml_lines(text, from, stop, col)
 	end
 	return lines, is_list
 end
---: is_function(yaml_lines, { String, Number, Number, Number }, { Optional(List(Line)), Boolean })
+--: is_function(yaml_lines, { String, Number, Number, Number, Optional(Function({}, {})) }, { Optional(List(Line)), Boolean })
 -- What begins in the line at `from` and is `col` further in, up to `stop`. begin: where the first cut begins, at or before that line.
-local function yaml_held(text, begin, from, stop, col, first_path, is_free)
-	--: is(text, String); is(begin, Number); is(from, Number); is(stop, Number); is(col, Number); is(first_path, String); is(is_free, Function({ Number }, { Boolean }))
-	local lines, is_list = yaml_lines(text, from, stop, col)
+local function yaml_held(text, begin, from, stop, col, first_path, is_free, pause)
+	--: is(pause, Optional(Function({}, {}))); is(text, String); is(begin, Number); is(from, Number); is(stop, Number); is(col, Number); is(first_path, String); is(is_free, Function({ Number }, { Boolean }))
+	local lines, is_list = yaml_lines(text, from, stop, col, pause)
 	if not lines or not is_list and not are_different(lines, {}) then return nil end
 	local first = lines[1]
 	if not first then return nil end
@@ -141,19 +145,38 @@ local function yaml_held(text, begin, from, stop, col, first_path, is_free)
 		while byte(text, start - 1) == 32 do start = start - 1 end
 		local further = inner - start
 		if byte(text, inner) == 35 or further <= col and not (further == col and find(text, "^%-[ \r\n]", inner)) or find(line_before(text, to + 1), "^[ \t]*#") then return nil end
-		return yaml_held(text, one.from, start, to, further, "/0" .. step_of(one.name), is_free)
+		return yaml_held(text, one.from, start, to, further, "/0" .. step_of(one.name), is_free, pause)
 	end)
 	local top = cuts[1]
 	if not top or #cuts < 2 then return nil end
 	if not top.inner then top.path = first_path end
 	return { kind = is_list and "list" or "record", cuts = cuts }
 end
---: is_function(yaml_held, { String, Number, Number, Number, Number, String, Function({ Number }, { Boolean }) }, { Optional(Held) })
+--: is_function(yaml_held, { String, Number, Number, Number, Number, String, Function({ Number }, { Boolean }), Optional(Function({}, {})) }, { Optional(Held) })
+
+-- What is in the line of a byte before it.
+local function line_begin(text, p)
+	--: is(text, String); is(p, Number)
+	local first = p - 1
+	while first > 0 and byte(text, first) ~= NEWLINE do first = first - 1 end
+	return sub(text, first + 1, p - 1)
+end
+--: is_function(line_begin, { String, Number }, { String })
 
 -- Whether something in it can depend on what is far away.
 local function yaml_is_odd(text)
 	--: is(text, String)
-	return byte(text) == 239 or find(text, "[%s%[,{]%*[^%s*]") ~= nil or find(text, "^%%") ~= nil or find(text, "\n%%") ~= nil or find(text, "\n%.%.%.") ~= nil or find(text, "\n *\t") ~= nil or find(text, "^ *\t") ~= nil
+	if byte(text) == 239 or byte(text) == 37 or find(text, "\n%", 1, true) or find(text, "\n...", 1, true) or find(text, "^ *\t") then return true end
+	-- Looking for one letter is many times quicker than for a pattern.
+	for _, one in ipairs({ { letter = "*", around = "^[%s%[,{]%*[^%s*]" }, { letter = "\t", around = nil } }) do
+		local at = find(text, one.letter, 2, true)
+		while at do
+			local around = one.around
+			if around and find(text, around, at - 1) or not around and find(line_begin(text, at), "^ *$") then return true end
+			at = find(text, one.letter, at + 1, true)
+		end
+	end
+	return false
 end
 M.yaml_is_odd = yaml_is_odd
 -- Where the first line that says something begins, after comments and `---`, and how far in; nil if none does, or something is odd.
@@ -184,7 +207,7 @@ function M.yaml_form(text, path)
 		for _ in ("\n" .. text):gmatch("\n%-%-%-%f[%s]") do count = count + 1 end
 		return "file", not has_comment and count or nil, nil
 	end
-	if find(text, "\n%-%-%-%f[%s]") then return nil, nil, nil end
+	if find(text, "\n---", 1, true) and find(text, "\n%-%-%-%f[%s]") then return nil, nil, nil end
 	local line, col = yaml_first(text)
 	if not line then return nil, nil, nil end
 	local head = sub(text, 1, line - 1)
@@ -197,7 +220,7 @@ function M.yaml_form(text, path)
 		while byte(text, own - 1) == 32 do own = own - 1 end
 		head, line, col, has_comment = head .. sub(text, line, body - 1), own, inner - own, true
 	end
-	local lines, is_list = yaml_lines(text, line, #text, col)
+	local lines, is_list = yaml_lines(text, line, #text, col, nil)
 	if not lines or not is_list and not are_different(lines, {}) then return nil, nil, nil end
 	local names = {} --: is(names, List(String))
 	if not is_list then for i, one in ipairs(lines) do names[i] = one.name end end
@@ -205,13 +228,13 @@ function M.yaml_form(text, path)
 end
 --: is_function(M.yaml_form, { String, String }, { Optional(String), Optional(Number), Optional(List(String)) })
 
-function M.yaml(text)
-	--: is(text, String)
+function M.yaml(text, pause)
+	--: is(text, String); is(pause, Optional(Function({}, {})))
 	if yaml_is_odd(text) then return nil end
-	local is_free = yaml_free(text)
+	local is_free = yaml_free(text, pause)
 	local begins = find(text, "%-%-%-%f[%s]", 1)
 	if begins and begins > 1 and byte(text, begins - 1) ~= NEWLINE then begins = nil end
-	local second = find(text, "\n%-%-%-%f[%s]", begins or 1)
+	local second = find(text, "\n---", begins or 1, true) and find(text, "\n%-%-%-%f[%s]", begins or 1) or nil
 	if second then
 		local lines, at = {}, second + 1 --: is(lines, List(Line)); is(at, Number)
 		if begins and begins < second then
@@ -228,24 +251,26 @@ function M.yaml(text)
 		return #cuts > 1 and { kind = "file", cuts = cuts } or nil
 	end
 	local line, col = yaml_first(text)
-	return line and yaml_held(text, 1, line, #text, col, "/0", is_free)
+	return line and yaml_held(text, 1, line, #text, col, "/0", is_free, pause)
 end
---: is_function(M.yaml, { String }, { Optional(Held) })
+--: is_function(M.yaml, { String, Optional(Function({}, {})) }, { Optional(Held) })
 
 -- TOML ---------------------------------------------------------------------------------------------
 
 --: Section = { from = Number, name = String, is_many = Boolean }
-function M.toml(text, names_of)
-	--: is(text, String); is(names_of, Function({ String }, { List(String) }))
+function M.toml(text, names_of, pause)
+	--: is(pause, Optional(Function({}, {}))); is(text, String); is(names_of, Function({ String }, { List(String) }))
 	if byte(text) == 239 or find(text, "\n[ \t]+%[%[?[%w_\"'. -]+%]%]?[ \t]*\r?\n") then return nil end
 	local function is_free(p)
 		--: is(p, Number)
+		if pause then pause() end
 		local line = line_before(text, p)
 		return not find(line, "^[ \t]*#")
 	end
 	local sections, at = {}, find(text, "^%[") and 0 or find(text, "\n[", 1, true) --: is(sections, List(Section)); is(at, Optional(Number))
 	local from = 1
 	while at do
+		if pause then pause() end
 		local p = at + 1
 		local open, name = match(text, "^(%[%[?)[ \t]*([%w_-]+)[ \t]*[%].]", p)
 		if not open then open, name = match(text, '^(%[%[?)[ \t]*"([^"\\\n]*)"[ \t]*[%].]', p) end
@@ -291,7 +316,7 @@ function M.toml(text, names_of)
 	if not is_free(first.from) or #cuts < 2 and not (cuts[1] and cuts[1].inner) then return nil end
 	return { kind = "record", cuts = cuts }
 end
---: is_function(M.toml, { String, Function({ String }, { List(String) }) }, { Optional(Held) })
+--: is_function(M.toml, { String, Function({ String }, { List(String) }), Optional(Function({}, {})) }, { Optional(Held) })
 
 function M.toml_form(text, path)
 	--: is(text, String); is(path, String)
@@ -313,8 +338,8 @@ end
 
 function M.ini(comments)
 	--: is(comments, String)
-	return function(text, names_of)
-		--: is(text, String); is(names_of, Function({ String }, { List(String) }))
+	return function(text, names_of, pause)
+		--: is(pause, Optional(Function({}, {}))); is(text, String); is(names_of, Function({ String }, { List(String) }))
 		if byte(text) == 239 or find(text, "\n[ \t]+%[") or find(text, "\\\r?\n") then return nil end
 		local function is_free(p)
 			--: is(p, Number)
@@ -323,6 +348,7 @@ function M.ini(comments)
 		end
 		local lines, at = {}, find(text, "^%[") and 0 or find(text, "\n[", 1, true) --: is(lines, List(Line)); is(at, Optional(Number))
 		while at do
+			if pause then pause() end
 			local name = match(text, "^%[([^%]\n]*)%][ \t]*\r?\n", at + 1)
 			if not name then return nil end
 			lines[#lines + 1] = { from = at + 1, name = name }
@@ -335,7 +361,7 @@ function M.ini(comments)
 		return #cuts > 1 and { kind = "record", cuts = cuts } or nil
 	end
 end
---: is_function(M.ini, { String }, { Function({ String, Function({ String }, { List(String) }) }, { Optional(Held) }) })
+--: is_function(M.ini, { String }, { Function({ String, Function({ String }, { List(String) }), Optional(Function({}, {})) }, { Optional(Held) }) })
 
 function M.ini_form(comments)
 	--: is(comments, String)

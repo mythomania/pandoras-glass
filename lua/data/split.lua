@@ -19,7 +19,7 @@ local M = {}
 --: local Mistake = language.Mistake
 -- has_sections: what stands above the first line in brackets is in the record itself, and what stands below one is in that.
 -- is_alone(text): whether what a part says never depends on others, even if something is wrong in it.
---: Options = { cut = Function({ String }, { Optional(cuts.Held) }), form = Function({ String, String }, { Optional(String), Optional(Number), Optional(List(String)) }), has_sections = Boolean, is_alone = Function({ String }, { Boolean }) }
+--: Options = { cut = Function({ String, language.Pause }, { Optional(cuts.Held) }), form = Function({ String, String }, { Optional(String), Optional(Number), Optional(List(String)) }), has_sections = Boolean, is_alone = Function({ String }, { Boolean }) }
 -- One text, which can be a part of several documents, as those before a change have most of it, too. doc: while it's read. insides: of the parts that it is, in the places of the whole.
 --: Core = { text = String, doc = Optional(Doc), mistakes = Optional(List(Mistake)), insides = Map(Part, Map(Number, Inside)) }
 -- entries, items: how many are in it, once that is known. entries_before, items_before: in the parts above of the same list or record. inner: of one that is cut itself.
@@ -38,8 +38,7 @@ local LEAST, MOST_READ = 32768, 8
 -- A part that has grown to so many bytes is cut again.
 local MOST = 65536
 
-local function holds_others(one) return one.kind == "record" or one.kind == "list" end
---: is_function(holds_others, { Entry }, { Boolean })
+local holds_others = language.holds_others
 local function moved(one, by)
 	--: is(one, Entry); is(by, Number)
 	local comma = one.comma
@@ -64,7 +63,7 @@ end
 -- What was made of each document of any such language, for what is asked with it.
 local made_of = weak_map() --: is(made_of, Map(Doc, Made))
 -- By the function that reads, which others that take more pasted languages have, too.
-local asked = weak_map() --: is(asked, Map(Function({ pieces.Pieces, Optional(language.Before) }, { Doc }), Options))
+local asked = weak_map() --: is(asked, Map(Function({ pieces.Pieces, Optional(language.Before), language.Pause }, { Doc }), Options))
 
 function M.language(whole, o)
 	--: is(whole, language.Language); is(o, Options)
@@ -86,7 +85,7 @@ function M.language(whole, o)
 			table.remove(open, 1)
 			first.doc, first.insides = nil, {}
 		end
-		local doc = there or whole.read(pieces.of(core.text), nil)
+		local doc = there or whole.read(pieces.of(core.text), nil, nil)
 		core.doc = doc
 		return doc
 	end
@@ -110,6 +109,19 @@ function M.language(whole, o)
 			return one and doc.inside(one.value_from, one.key) or doc.inside(WHOLE, "")
 		end
 		--: is_function(own_inside, { Part }, { Inside })
+		-- Whether the text of a part has this in a place where one of its own names can be.
+		local function can_have(part, name)
+			--: is(part, Part); is(name, String)
+			local own, at = part.core.text, 1
+			if name == "" then return true end
+			while true do
+				local found, last = own:find(name, at, true)
+				if not found or not last then return false end
+				if not o.has_sections or part.from == 0 or own:sub(math.max(1, found - 20), found - 1):find("%[[ \t\"']*$") then return true end
+				at = last + 1
+			end
+		end
+		--: is_function(can_have, { Part, String }, { Boolean })
 		local function counted(all)
 			--: is(all, Whole)
 			if all.is_counted then return end
@@ -297,7 +309,7 @@ function M.language(whole, o)
 				for _, part in ipairs(all.parts) do
 					local inner = part.inner
 					if inner then if inner.key == own_key then return part.items_before + 1 end
-					elseif part.core.text:find(name, 1, true) then
+					elseif can_have(part, name) then
 						local found = own_items(part, all).item_of(key)
 						if found then return part.items_before + found end
 					end
@@ -426,7 +438,7 @@ function M.language(whole, o)
 
 		-- Changes -------------------------------------------------------------------------------------
 
-		local function as_whole() return whole.read(content, nil) end
+		local function as_whole() return whole.read(content, nil, nil) end
 		--: is_function(as_whole, {}, { Doc })
 		-- Parts that follow one another, as one.
 		local function together(all, i, k)
@@ -451,7 +463,7 @@ function M.language(whole, o)
 			local form = new and o.form(new, part.path)
 			if not form and new ~= text then
 				-- It may stand differently among the others than alone.
-				local held = new and entry_in(whole.read(pieces.of(new), nil), part.path)
+				local held = new and entry_in(whole.read(pieces.of(new), nil, nil), part.path)
 				if part.path ~= "" and (not held or held.count == 0) then return nil, NOT_HERE end
 			end
 			local made = {} --: is(made, List(edits.Part))
@@ -626,7 +638,7 @@ function M.language(whole, o)
 					local own = core.mistakes
 					if not own then
 						-- Not to keep all of them.
-						own = (core.doc or whole.read(pieces.of(core.text), nil)).mistakes(nil)
+						own = (core.doc or whole.read(pieces.of(core.text), nil, nil)).mistakes(nil)
 						core.mistakes = own
 						if pause then pause() end
 					end
@@ -793,24 +805,24 @@ function M.language(whole, o)
 		return copied(was.top)
 	end
 	--: is_function(changed, { Made, String, language.Before, Boolean }, { Optional(Whole) })
-	local function read(content, before)
-		--: is(content, pieces.Pieces); is(before, Optional(language.Before))
-		if pieces.length(content) < LEAST then return whole.read(content, before) end
+	local function read(content, before, pause)
+		--: is(content, pieces.Pieces); is(before, Optional(language.Before)); is(pause, language.Pause)
+		if pieces.length(content) < LEAST then return whole.read(content, before, pause) end
 		local text = pieces.whole(content)
 		local was = before and made_of[before.doc]
 		local top = was and before and changed(was, text, before, false) or nil
 		if not top then
-			local held = o.cut(text)
+			local held = o.cut(text, pause)
 			if held then
 				local new = {} --: is(new, Map(String, Core))
 				top = built(text, held, held.kind == "file" and "" or "/0", last, new)
 				last = new
 			elseif was and before then top = changed(was, text, before, true) end
-			if not top then return whole.read(content, before) end
+			if not top then return whole.read(content, before, pause) end
 		end
 		return document(content, text, top)
 	end
-	--: is_function(read, { pieces.Pieces, Optional(language.Before) }, { Doc })
+	--: is_function(read, { pieces.Pieces, Optional(language.Before), language.Pause }, { Doc })
 
 	-- What is asked of the whole with an entry, of the part that has it.
 	local function near(doc, entry)
@@ -847,7 +859,7 @@ function M.language(whole, o)
 		local home, all = nil, {} --: is(home, Optional(Doc)); is(all, List(Entry))
 		for i, one in ipairs(entries) do
 			local own, inner = near(doc, one)
-			if not own or home and home ~= own then return whole.copied(whole.read(doc.content, nil), entries) end
+			if not own or home and home ~= own then return whole.copied(whole.read(doc.content, nil, nil), entries) end
 			home, all[i] = own, inner
 		end
 		return home and whole.copied(home, all) or ""
@@ -860,7 +872,7 @@ end
 function M.is_cut(spoken, text)
 	--: is(spoken, language.Language); is(text, String)
 	local o = asked[spoken.read]
-	return o ~= nil and o.cut(text) ~= nil
+	return o ~= nil and o.cut(text, nil) ~= nil
 end
 
 return M

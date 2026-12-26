@@ -65,8 +65,8 @@ return function(o)
 	end
 	--: is_function(shell_value, { String, Number, Number }, { Number, String, String, Optional(String) })
 
-	local function read(text)
-		--: is(text, String)
+	local function read(text, pause)
+		--: is(text, String); is(pause, Optional(Function({}, {})))
 		local root, top, comments = tree.new("file", 0, #text), tree.new("record", 0, #text), {}
 		--: is(comments, List(Span))
 		top.style = "root"
@@ -106,6 +106,7 @@ return function(o)
 		end
 		local at = sub(text, 1, 3) == "\239\187\191" and 4 or 1
 		while at <= #text do
+			if pause then pause() end
 			local last = line_end(text, at)
 			local p = find(text, "[^ \t\r\n]", at) or #text + 1
 			if p > last then
@@ -184,9 +185,9 @@ return function(o)
 		end
 		for _, one in ipairs(waiting) do now.comments[#now.comments + 1], said_to = one, max(said_to, one.to) end
 		end_section()
-		return tree.finish(text, root, comments, nil)
+		return tree.finish(text, root, comments, nil, pause)
 	end
-	--: is_function(read, { String }, { tree.Read })
+	--: is_function(read, { String, Optional(Function({}, {})) }, { tree.Read })
 
 	local function shell_source(text, style)
 		--: is(text, String); is(style, String)
@@ -365,5 +366,5 @@ return function(o)
 	end
 	--: is_function(names_of, { String }, { List(String) })
 	local cut = cuts.ini(o.comments)
-	return split.language(tree.language(spec), { cut = function(text) return cut(text, names_of) end, form = cuts.ini_form(o.comments), has_sections = true, is_alone = function(_) return true end })
+	return split.language(tree.language(spec), { cut = function(text, pause) return cut(text, names_of, pause) end, form = cuts.ini_form(o.comments), has_sections = true, is_alone = function(_) return true end })
 end
