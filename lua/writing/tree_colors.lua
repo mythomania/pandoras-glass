@@ -86,7 +86,7 @@ return function(o)
 	--: is_function(file_of, { List(languages.Language), Map(String, String), Optional(String) }, { Optional(on_disk.File), List(String) })
 
 	local function open(name, read, around)
-		--: is(name, String); is(read, Function({}, { String })); is(around, Optional(String))
+		--: is(name, String); is(read, Function({ Number }, { Optional(String) })); is(around, Optional(String))
 		local wanted = languages.called(o.languages(), name)
 		if not wanted or not can_be_used(wanted) then return nil end
 		local language = wanted --: is(language, languages.Language)
@@ -232,9 +232,9 @@ return function(o)
 		local is_unpacking = false
 		local function start(wanted, taken, where)
 			--: is(wanted, List(languages.Language)); is(taken, Map(String, Boolean)); is(where, Map(String, String))
-			local text = read()
+			local text = read(LONGEST)
 			-- It may become shorter.
-			if #text > LONGEST then return give_up(nil) end
+			if not text or #text > LONGEST then return give_up(nil) end
 			local film, titles = file_of(wanted, where, around)
 			if not film then return give_up("no room for the languages") end
 			local process, why = o.start({ directory = o.root .. "/lua/", module = "writing/tree_colors_work", libraries = { "colors" }, film = film, limits = LIMITS, start_ms = START_MS })
@@ -299,6 +299,6 @@ return function(o)
 			end,
 		}
 	end
-	--: is_function(open, { String, Function({}, { String }), Optional(String) }, { Optional(colorers.Colored) })
+	--: is_function(open, { String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(colorers.Colored) })
 	return { open = open }
 end

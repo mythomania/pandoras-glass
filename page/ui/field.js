@@ -5,6 +5,14 @@ import { Changes } from "../things/changes.js";
 /** @typedef {{ anchor: number, caret: number }} Selection */
 /** @param {string} text */
 export const version = (text) => text;
+/** @param {string} one */
+export const text_of = (one) => one;
+/** @param {string} one @param {number} most */
+export const text_within = (one, most) => one.length <= most ? one : undefined;
+/** @param {string} a @param {string} b */
+export const is_same = (a, b) => a === b;
+/** Strings are shared by themselves. @param {string} one @param {string} _other */
+export const sharing = (one, _other) => one;
 
 /** Of lua/text/edit.lua. @typedef {{ kind: string, parts: { pos: number, removed: string, inserted: string }[], before: Selection[], after: Selection[], at: number }} Edit */
 /**
@@ -169,6 +177,8 @@ export class Field {
 	is_at(version) {
 		return this.on.text === version;
 	}
+	/** @param {string} _version */
+	share(_version) {}
 
 	/** Whoever does something to `on` calls it afterwards. */
 	touched() {

@@ -14,14 +14,17 @@
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
 --   field:can_step(is_forth), field:step(is_forth): undo and redo
---   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. field:go_to_change(): moves the caret to the first difference
+--   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.pieces. field:go_to_change(): moves the caret to the first difference
+--   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
 local comparisons = require("text.comparison")
 local difference = require("text.difference")
+local editors = require("text.editor")
 local edits = require("text.edit")
+local layouts = require("text.layout")
 local pieces = require("text.pieces")
 
 local M = {}
@@ -41,6 +44,9 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 -- line: the marker for line comments. around: the markers for block comments (as in writing.languages). indent: one level of indentation if the text has none yet; a tab by default.
 --: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String) }
 
+-- How ui.typing shows a field.
+--: Worn = { style = layouts.Wanted, editor = editors.Editor }
+
 local Field = {}
 Field.__index = Field
 
@@ -59,10 +65,11 @@ function M.new(o, saved)
 	--: is(code, Optional(Code))
 	local comparison = nil
 	--: is(comparison, Optional(comparisons.Comparison))
+	local worn = nil --: is(worn, Optional(Worn))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	return setmetatable({ on = on, comparison = comparison, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false }, Field)
+		asks = false, worn = worn }, Field)
 end
 
 -- nil for a password, which must never be exposed.
@@ -84,8 +91,8 @@ end
 
 function Field:select(anchor, caret)
 	--: is(anchor, Number); is(caret, Number)
-	local text = self.on:text()
-	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > #text or at % 1 ~= 0 or is_middle(text, at) then return false end end
+	local on = self.on
+	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > on:length() or at % 1 ~= 0 or is_middle(on:between(at, at + 1), 0) then return false end end
 	self.on:select(anchor, caret)
 	return true
 end
@@ -184,6 +191,12 @@ function M.version(text)
 	return pieces.of(text)
 end
 --: is_function(M.version, { String }, { Version })
+function M.text_within(version, most)
+	--: is(version, Version); is(most, Number)
+	return version.bytes <= most and pieces.whole(version) or nil
+end
+--: is_function(M.text_within, { Version, Number }, { Optional(String) })
+M.text_of, M.is_same, M.sharing = pieces.whole, pieces.is_equal, pieces.sharing
 function Field:version() return self.on.content end
 --: is_function(Field.version, { Field }, { Version })
 function Field:is_at(version)
@@ -191,6 +204,12 @@ function Field:is_at(version)
 	return pieces.is_equal(self.on.content, version)
 end
 --: is_function(Field.is_at, { Field, Version }, { Boolean })
+
+function Field:share(version)
+	--: is(version, Version)
+	local shared = pieces.sharing(self.on.content, version)
+	self.on.content, self.before = shared, shared
+end
 
 function Field:go_to_change()
 	local comparison = self.comparison

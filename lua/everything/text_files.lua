@@ -10,16 +10,17 @@
 --     an incomplete character at the end
 --   text_files.read(bytes) -> its text with "\n" as line endings, and its Form. text_files.read_as(bytes, form) -> its text for a known Form. text_files.write(text, form) -> bytes
 --     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end with it, otherwise "\n"
---   text_files.digest(text) -> a hash, to recognize the same text. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
+--   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.pieces, known from then on. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
 local bit = require("bit")
 local encodings = require("unicode.encodings")
 local hash = require("web.hash")
 local json = require("web.json")
+local pieces = require("text.pieces")
 
 local M = {}
 
 local band, bor, bxor, rol, tobit, tohex = bit.band, bit.bor, bit.bxor, bit.rol, bit.tobit, bit.tohex
-local byte = string.byte
+local byte, min = string.byte, math.min
 
 --: Form = { mark = String, ends = String }
 
@@ -136,15 +137,20 @@ end
 
 function M.write(text, form)
 	--: is(text, String); is(form, Form)
+	-- Joining would copy a long text twice.
+	if form.mark == "" and form.ends == "\n" then return text end
 	return form.mark .. (form.ends == "\n" and text or text:gsub("\n", "\r\n"))
 end
 --: is_function(M.write, { String, Form }, { String })
 
+-- How much is hashed at once: a multiple of 16, and long enough that LuaJIT gives its memory back (as in text.pieces).
+local WINDOW = 262144
 -- 128 bits, of which any change of a single word changes at least one. It's no cryptographic hash: 100 MB take 0.06 s, which would be 2.3 s with SHA-256 in Lua.
-local function hashed(text)
-	--: is(text, String)
-	local x, y, z, w = tobit(#text), 0x1E3779B1, 0x7F4A7C15, 0x2545F491
-	local rest = #text % 16
+local function hashed(content)
+	--: is(content, pieces.Pieces)
+	local count = content.bytes
+	local x, y, z, w = tobit(count), 0x1E3779B1, 0x7F4A7C15, 0x2545F491
+	local rest = count % 16
 	local function add(s, last)
 		--: is(s, String); is(last, Number)
 		for i = 1, last, 16 do
@@ -156,22 +162,27 @@ local function hashed(text)
 			w = tobit(rol(bxor(w, (m or 0) + (n or 0) * 0x100 + (o or 0) * 0x10000 + (p or 0) * 0x1000000), 19) * 5 + z)
 		end
 	end
-	add(text, #text - rest)
-	if rest > 0 then add(text:sub(-rest) .. ("\0"):rep(16 - rest), 16) end
+	for at = 0, count - rest - 1, WINDOW do add(pieces.between(content, at, at + WINDOW), min(WINDOW, count - rest - at)) end
+	if rest > 0 then add(pieces.between(content, count - rest, count) .. ("\0"):rep(16 - rest), 16) end
 	return tohex(x) .. tohex(y) .. tohex(z) .. tohex(w)
 end
---: is_function(hashed, { String }, { String })
+--: is_function(hashed, { pieces.Pieces }, { String })
 
-local digested, digest_of_it = "", nil
---: is(digest_of_it, Optional(String))
--- Cached, because it's often called for the same text.
+local digests = weak_map() --: is(digests, Map(pieces.Pieces, String))
+-- Cached, because it's often called for the same content.
+function M.digest_of(content)
+	--: is(content, pieces.Pieces)
+	local known = digests[content]
+	if known then return known end
+	local new = hashed(content)
+	digests[content] = new
+	return new
+end
+--: is_function(M.digest_of, { pieces.Pieces }, { String })
+
 function M.digest(text)
 	--: is(text, String)
-	local known = digest_of_it
-	if known and digested == text then return known end
-	local new = hashed(text)
-	digested, digest_of_it = text, new
-	return new
+	return hashed(pieces.of(text))
 end
 --: is_function(M.digest, { String }, { String })
 

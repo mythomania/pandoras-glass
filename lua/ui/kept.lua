@@ -3,7 +3,7 @@
 --
 --   kept.new(saved) -> kept; saved: a previous result of out(), or nil
 --   kept:out() -> everything as plain data: tables, strings, numbers and booleans, so that the caller can
---     save it. Doesn't include passwords.
+--     save it. Doesn't include passwords. kept:out(true): without the fields, whose texts can be long
 --   kept:choice(name), kept:place(name), kept:plane(name), kept:field(name, options): always the same object for a name; created on first use
 --   kept:hear(heard): heard(name, how, edit, field): called for each edit in a field, as in text.edit, for recording it. Not called for passwords
 --   kept:state() -> the current state (ui.state), which isn't saved
@@ -198,7 +198,8 @@ function Kept:forget(name)
 	forget_in(store.saved.fields, name)
 end
 
-function Kept:out()
+function Kept:out(is_without_fields)
+	--: is(is_without_fields, Optional(Boolean))
 	local store, out, seen, any = self.store, empty(), {}, false
 	--: is(seen, Map(String, planes.Saved))
 	for name, value in pairs(store.waiting) do seen[name], any = value, true end
@@ -208,14 +209,16 @@ function Kept:out()
 	if any then out.planes = seen end
 	for name, value in pairs(store.saved.choices) do out.choices[name] = value end
 	for name, value in pairs(store.saved.places) do out.places[name] = value end
-	for name, value in pairs(store.saved.fields) do out.fields[name] = value end
+	if not is_without_fields then
+		for name, value in pairs(store.saved.fields) do out.fields[name] = value end
+		for name, field in pairs(store.fields) do out.fields[name] = field:out() end
+	end
 	for name, choice in pairs(store.choices) do
 		if choice.active or choice.count > 0 then out.choices[name] = choice:out() end
 	end
 	for name, place in pairs(store.places) do
 		if not place:at_start() then out.places[name] = place:out() end
 	end
-	for name, field in pairs(store.fields) do out.fields[name] = field:out() end
 	for name, focus in pairs(store.focus) do out.focus[name] = { path = focus.path, by_key = focus.by_key } end
 	return out
 end

@@ -114,5 +114,8 @@ export function digest(text) {
 	return last.digest;
 }
 
+/** Of a version of ui/field.js. */
+export const digest_of = digest;
+
 /** @param {string} said @param {string} text */
 export function is_digest_of(said, text) { return said === digest(text); }
