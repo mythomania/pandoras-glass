@@ -46,8 +46,8 @@
 --       as gpu.solid says; picture: what it reads as the draw's texture; blends: it's put over what is there
 --       and covers nothing that is drawn later; constants: as gpu.solid has them
 --   card.no_solid: why it draws no "solid" steps, or nil
---   card.costs: what draws of "solid" steps cost here (gpu.solid's Costs), or nil if whoever opened it hasn't measured it (gpu.solid_costs). With it,
---     an order that could take longer than gpu.solid.LONGEST_MS is an error
+--   card.costs: what draws of "solid" steps cost here (gpu.solid's Costs). An order that could take longer than their `longest` is an error. nil until
+--     gpu.solid_costs measures them; without them, "solid" steps are an error
 --   ticket:wait(ms) -> "done", "waiting" or "lost"
 --   ticket.exported: the exported pictures that the order fills. ticket.signal: a descriptor that the kernel signals
 --     when the order is finished (a sync file, https://docs.kernel.org/driver-api/sync_file.html), or -1 if it already
@@ -861,18 +861,25 @@ return function(vk, memory, shaders)
 		return nil
 	end
 
+	-- What draws of "solid" steps cost here from now on, or nil: nobody knows.
+	function Card:measured(costs)
+		--: is(costs, Optional(solid.Costs))
+		self.costs = costs
+	end
+
 	function Card:run(steps)
 		--: is(steps, List(Step))
 		local costs, most = self.costs, 0
 		for _, step in ipairs(steps) do
-			if costs and step.kind == "solid" then
+			if step.kind == "solid" then
+				if not costs then error("nobody has measured what triangles cost here", 3) end
 				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, one.w, one.h) end
 			else
 				-- What other steps cost depends on the size of a picture alone, which is limited.
 			end
 		end
 		-- The program calculates the same, but its numbers may have been rounded on the way.
-		if most > solid.LONGEST_MS * 1.01 then error("these triangles could take too long", 3) end
+		if costs and most > costs.longest * 1.01 then error("these triangles could take too long", 3) end
 		local fence, code = vk.vkCreateFence(self.device, {})
 		local pool = fence and vk.vkCreateCommandPool(self.device, { queueFamilyIndex = self.family })
 		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })

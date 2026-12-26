@@ -30,8 +30,8 @@ local writers = require("model.card_writer")
 local SLICE_MS, ELEMENTS = 4, 20000
 -- How long a picture waits for the card's process to start (ms), and how often it looks.
 local STARTS_MS, LOOKS_MS = 15000, 30
--- A picture is drawn in several orders, each of which has as many triangles as can cost gpu.solid.LONGEST_MS on this card
--- at worst. One that isn't done after LONGEST_MS is given up.
+-- A picture is drawn in several orders, each of which has as many triangles as can cost as much as
+-- the costs' `longest` on this card at worst. One that isn't done after LONGEST_MS is given up.
 local LONGEST_MS = 10000
 -- The most pixels of a picture that is drawn, and of a texture. Emptying, reading back and filling one aren't counted
 -- into what an order may cost (gpu.solid), so their size has a limit here: 8192 x 8192.
@@ -170,7 +170,7 @@ return function(o)
 				if is_closed then return done(nil, nil) end
 				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
 				if o.now_ms() - began > LONGEST_MS then return done(nil, "it takes too long to draw") end
-				local how = walk.fill(cost, solid.LONGEST_MS, BOXES, add)
+				local how = walk.fill(cost, own.costs.longest, BOXES, add)
 				if how == "more" then return o.wake(piece, 0) end
 				if how == "stuck" then return done(nil, "the graphics card is too slow for it") end
 				local is_last = how == "done"

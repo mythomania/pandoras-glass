@@ -55,9 +55,11 @@ M.CONSTANTS = #M.constants + #M.reals
 -- seconds, for all programs. So nothing is submitted that could take long, whatever is in a file. Of a draw it's only
 -- known that each triangle covers no more than the scissor rectangle, once. Costs: of one fragment, one vertex and one
 -- draw (ms), as this card was measured to have them (gpu.solid_costs).
---: Costs = { fragment = Number, vertex = Number, draw = Number }
--- The most that an order may cost (ms), with much room to what a kernel allows, as a measurement can be off.
-M.LONGEST_MS = 50
+-- longest: the most that the draws of an order may cost together (ms).
+--: Costs = { fragment = Number, vertex = Number, draw = Number, longest = Number }
+-- `longest` on a card, with much room to what a kernel allows, as a measurement can be off; and on a driver that calculates
+-- on the processor, which nothing resets, so that only the time until its process is ended counts.
+M.ON_CARD, M.ON_PROCESSOR = 50, 2000
 -- count: of vertices. w, h: of the scissor rectangle. At its edges, whole blocks of 2x2 are calculated.
 function M.cost(costs, count, w, h)
 	--: is(costs, Costs); is(count, Number); is(w, Number); is(h, Number)

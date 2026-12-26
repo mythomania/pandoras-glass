@@ -1,9 +1,11 @@
 -- What triangles cost on a card at worst, measured with the card itself (gpu.solid's Costs).
 --
---   measure(card, memory, now_ms) -> Costs, or nil and why; card: a gpu.card that draws "solid" steps
+--   measure(card, memory, now_ms, is_software) -> card.costs from then on, or nil and why; card: a gpu.card that draws "solid" steps.
+--     is_software: its driver calculates on the processor
 --
 -- Everything that a file can choose is as expensive as it can be: each fragment is lit, blended and reads four texels
--- that aren't in a cache, and each vertex reads all its attributes from elsewhere in memory. Each measurement starts
+-- that aren't in a cache, each vertex reads all its attributes from elsewhere in
+-- memory, and each triangle covers a pixel or two. Each measurement starts
 -- small and grows until it takes long enough to be exact, so that it can't take long on any card.
 local gpu = require("gpu.card")
 local memories = require("bind.memory")
@@ -18,15 +20,17 @@ local SIZE, TEXTURE = 256, 2048
 -- Triangles over the whole picture in one order: at first, and at most.
 local FEW, MANY = 4, 4096
 -- For vertices: how many a draw has, how many different ones, and how many bytes are between two of them. At most so many draws.
-local COUNT, VERTICES, STRIDE, DRAWS = 49152, 32768, 64, 512
+local COUNT, VERTICES, STRIDE, DRAWS = 49152, 131072, 64, 512
 -- Draws of one triangle, at most.
 local SINGLE = 4096
 
 local PLACE = {} --: is(PLACE, Map(String, Number))
 for index, name in ipairs(solid.draw) do PLACE[name] = index - 1 end
+local function place(name) return PLACE[name] or error("a draw has no " .. name) end
+--: is_function(place, { String }, { Number })
 
-return function(card, memory, now_ms)
-	--: is(card, gpu.Card); is(memory, memories.Memory); is(now_ms, Function({}, { Number }))
+return function(card, memory, now_ms, is_software)
+	--: is(card, gpu.Card); is(memory, memories.Memory); is(now_ms, Function({}, { Number })); is(is_software, Boolean)
 	-- Where in the records what is, in words: two tables, a matrix, three corners of nine numbers, their indices, the
 	-- scattered indices, and four attributes for each vertex.
 	local stride = STRIDE / 4
@@ -37,26 +41,26 @@ return function(card, memory, now_ms)
 	local vertices = far + COUNT
 	local words = memory.UInt32s(vertices + 4 * VERTICES * stride)
 	local floats = words:floats()
-	local function view(at, name, place, kind, parts, step)
-		--: is(at, Number); is(name, String); is(place, Number); is(kind, Number); is(parts, Number); is(step, Number)
-		local first = at + (PLACE[name] or 0)
-		words:set(first, 4 * place)
+	local function view(at, name, from, kind, parts, step)
+		--: is(at, Number); is(name, String); is(from, Number); is(kind, Number); is(parts, Number); is(step, Number)
+		local first = at + place(name)
+		words:set(first, 4 * from)
 		words:set(first + 1, 4 * step)
 		words:set(first + 2, kind)
 		words:set(first + 3, parts)
 		words:set(first + 4, 0)
 	end
-	local function set(at, name, value) words:set(at + (PLACE[name] or 0), value) end
+	local function set(at, name, value) words:set(at + place(name), value) end
 	--: is_function(set, { Number, String, Number }, {})
 	for at = 0, solid.DRAW, solid.DRAW do
 		set(at, "matrix", 4 * matrix)
 		set(at, "alpha", solid.alphas.blend)
 		set(at, "sides", 2)
 		set(at, "texture", 1)
-		for i = 0, 3 do floats:set(at + (PLACE.base or 0) + i, 0.5) end
+		for i = 0, 3 do floats:set(at + place("base") + i, 0.5) end
 		-- More than a third of the texture between two pixels.
-		floats:set(at + (PLACE.uv_a or 0), 0.37 * SIZE)
-		floats:set(at + (PLACE.uv_d or 0), 0.37 * SIZE)
+		floats:set(at + place("uv_a"), 0.37 * SIZE)
+		floats:set(at + place("uv_d"), 0.37 * SIZE)
 	end
 	for i = 0, 3 do floats:set(matrix + 5 * i, 1) end
 	-- Position, normal and uv of a triangle that covers the whole picture.
@@ -68,8 +72,13 @@ return function(card, memory, now_ms)
 	view(0, "position", corners, solid.kinds.float, 3, 9)
 	view(0, "normal", corners + 3, solid.kinds.float, 3, 9)
 	view(0, "uv", corners + 6, solid.kinds.float, 2, 9)
-	-- All vertices are at the same point, so their triangles cover nothing.
 	for i = vertices, words:size() - 1 do floats:set(i, 1) end
+	-- They all lie around one point, so that a triangle covers a pixel or two.
+	for i = 0, VERTICES - 1 do
+		floats:set(vertices + i * stride, (i % 3 == 1 and 4 or 0) / SIZE)
+		floats:set(vertices + i * stride + 1, (i % 3 == 2 and 4 or 0) / SIZE)
+		floats:set(vertices + i * stride + 2, 0.5)
+	end
 	-- 12347 has no factor in common with VERTICES.
 	for i = 0, COUNT - 1 do words:set(far + i, i * 12347 % VERTICES) end
 	view(solid.DRAW, "indices", far, solid.kinds.u32, 1, 1)
@@ -122,6 +131,8 @@ return function(card, memory, now_ms)
 		end
 	end
 	--: is_function(cost, { Number, Number, Function({ Number }, { List(gpu.Step) }) }, { Optional(Number), Optional(String) })
+	-- Nothing is refused while it's measured.
+	card:measured({ fragment = 0, vertex = 0, draw = 0, longest = 0 })
 	local triangle, no_triangle = cost(FEW, MANY, function(n) return draws(0, 3 * n, 1) end)
 	local scattered, no_vertices = cost(1, DRAWS, function(n) return draws(solid.DRAW, COUNT, n) end)
 	local single, no_draw = cost(16, SINGLE, function(n) return draws(solid.DRAW, 3, n) end)
@@ -129,8 +140,12 @@ return function(card, memory, now_ms)
 	card:give_back(texels)
 	card:let_go(texture)
 	card:let_go(into)
-	if not triangle or not scattered or not single then return nil, no_triangle or no_vertices or no_draw end
-	local costs = { fragment = triangle / (SIZE * SIZE), vertex = scattered / COUNT, draw = single }
+	if not triangle or not scattered or not single then
+		card:measured(nil)
+		return nil, no_triangle or no_vertices or no_draw
+	end
+	local costs = { fragment = triangle / (SIZE * SIZE), vertex = scattered / COUNT, draw = single, longest = is_software and solid.ON_PROCESSOR or solid.ON_CARD }
 	--: is(costs, solid.Costs)
+	card:measured(costs)
 	return costs, nil
 end
