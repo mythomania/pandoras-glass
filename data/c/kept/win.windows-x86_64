@@ -1,10 +1,10 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file c23dc5a4d515701b
-input d179fe7daf02a4a0 data/c/claims/win/looked-up.claims
+file 0f7df6be8123b0b6
+input 5601021b09d12473 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 068bbe84c2cdc25b data/c/win/win.h
+input 82c58045df5780dd data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 2b657d6f515dce36 lua/bind/cells.lua
 input b4d1db01a8e158aa lua/bind/checks.lua
@@ -30,7 +30,7 @@ input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
 input f40547e798b0fdee lua/bind/wrappers.lua
-input a07382fa84daafac tools/claims/keep.lua
+input 20b1120f4ddc3729 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -108,6 +108,7 @@ needs win_sound_has_room	declare win_sound_has_room;kind win_sound;
 needs win_sound_open	declare release_win_sound_close;declare win_sound_open;kind win_sound;release win_sound_close;
 needs win_sound_rest	declare win_sound_rest;kind win_sound;
 needs win_sound_write	declare win_sound_write;kind win_sound;
+needs win_stands	declare win_stands;
 needs win_start	declare release_win_program_close;declare win_start;kind win_container;kind win_program;release win_program_close;
 needs win_start_locked	declare release_win_program_close;declare win_start_locked;kind win_container;kind win_file;kind win_program;release win_program_close;
 needs win_stream_close	declare win_stream_close;kind win_stream;
@@ -148,6 +149,7 @@ needs win_window_pointer	declare win_window_pointer;kind win_window;
 needs win_window_present	declare win_window_present;kind win_window;
 needs win_window_put	declare win_window_put;kind win_window;
 needs win_window_shape	declare win_window_shape;kind win_window;
+needs win_window_shift	declare win_window_shift;kind win_window;
 needs win_window_take_keyboard	declare win_window_take_keyboard;kind win_window;
 needs win_window_takes	declare win_window_takes;kind win_window;
 needs win_window_to_desktop	declare win_window_to_desktop;kind win_window;
@@ -222,52 +224,54 @@ call win_sound_has_room	35795 421
 call win_sound_open	36217 713
 call win_sound_rest	36931 480
 call win_sound_write	37412 902
-call win_start	38315 1529
-call win_start_locked	39845 1381
-call win_stream_close	41227 477
-call win_stream_finish	41705 496
-call win_stream_is_ready	42202 431
-call win_stream_read	42634 822
-call win_stream_waiting	43457 428
-call win_stream_write	43886 825
-call win_sync	44712 455
-call win_take	45168 649
-call win_trash	45818 570
-call win_trash_close	46389 482
-call win_trash_result	46872 846
-call win_unix_time	47719 284
-call win_unshut	48004 462
-call win_version	48467 286
-call win_wait	48754 426
-call win_was_called	49181 286
-call win_watch_close	49468 467
-call win_watch_folder	49936 681
-call win_watch_next	50618 736
-call win_window_about	51355 728
-call win_window_close	52084 477
-call win_window_desktop	52562 840
-call win_window_draw	53403 1250
-call win_window_fill	54654 582
-call win_window_grab	55237 570
-call win_window_hide	55808 590
-call win_window_is_on_desktop	56399 446
-call win_window_keep_free	56846 937
-call win_window_least	57784 631
-call win_window_margin	58416 832
-call win_window_menu	59249 626
-call win_window_name	59876 555
-call win_window_number	60432 425
-call win_window_open	60858 857
-call win_window_pointer	61716 586
-call win_window_present	62303 499
-call win_window_put	62803 755
-call win_window_shape	63559 576
-call win_window_take_keyboard	64136 517
-call win_window_takes	64654 1025
-call win_window_to_desktop	65680 589
-call win_window_typing	66270 862
-call win_write	67133 765
-call win_written	67899 640
+call win_stands	38315 610
+call win_start	38926 1529
+call win_start_locked	40456 1381
+call win_stream_close	41838 477
+call win_stream_finish	42316 496
+call win_stream_is_ready	42813 431
+call win_stream_read	43245 822
+call win_stream_waiting	44068 428
+call win_stream_write	44497 825
+call win_sync	45323 455
+call win_take	45779 649
+call win_trash	46429 570
+call win_trash_close	47000 482
+call win_trash_result	47483 846
+call win_unix_time	48330 284
+call win_unshut	48615 462
+call win_version	49078 286
+call win_wait	49365 426
+call win_was_called	49792 286
+call win_watch_close	50079 467
+call win_watch_folder	50547 681
+call win_watch_next	51229 736
+call win_window_about	51966 728
+call win_window_close	52695 477
+call win_window_desktop	53173 840
+call win_window_draw	54014 1250
+call win_window_fill	55265 582
+call win_window_grab	55848 570
+call win_window_hide	56419 590
+call win_window_is_on_desktop	57010 446
+call win_window_keep_free	57457 937
+call win_window_least	58395 631
+call win_window_margin	59027 832
+call win_window_menu	59860 626
+call win_window_name	60487 555
+call win_window_number	61043 425
+call win_window_open	61469 857
+call win_window_pointer	62327 586
+call win_window_present	62914 499
+call win_window_put	63414 755
+call win_window_shape	64170 576
+call win_window_shift	64747 631
+call win_window_take_keyboard	65379 517
+call win_window_takes	65897 1025
+call win_window_to_desktop	66923 589
+call win_window_typing	67513 862
+call win_write	68376 765
+call win_written	69142 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -346,6 +350,7 @@ declare win_sound_has_room	int32_t @win_sound_has_room(void *) __asm__("win_soun
 declare win_sound_open	void * @win_sound_open(int32_t, double) __asm__("win_sound_open");
 declare win_sound_rest	int32_t @win_sound_rest(void *) __asm__("win_sound_rest");
 declare win_sound_write	int32_t @win_sound_write(void *, void *, uint64_t) __asm__("win_sound_write");
+declare win_stands	int32_t @win_stands(void *, uint64_t) __asm__("win_stands");
 declare win_start	void * @win_start(const char *, const char *, const char *, void *, uint64_t, void *, double, int32_t) __asm__("win_start");
 declare win_start_locked	void * @win_start_locked(const char *, const char *, const char *, void *, void *, double, double) __asm__("win_start_locked");
 declare win_stream_close	void @win_stream_close(void *) __asm__("win_stream_close");
@@ -386,6 +391,7 @@ declare win_window_pointer	int32_t @win_window_pointer(void *, int32_t) __asm__(
 declare win_window_present	int32_t @win_window_present(void *) __asm__("win_window_present");
 declare win_window_put	int32_t @win_window_put(void *, int32_t, int32_t, int32_t, int32_t) __asm__("win_window_put");
 declare win_window_shape	int32_t @win_window_shape(void *, double) __asm__("win_window_shape");
+declare win_window_shift	int32_t @win_window_shift(void *, int32_t, int32_t) __asm__("win_window_shift");
 declare win_window_take_keyboard	int32_t @win_window_take_keyboard(void *) __asm__("win_window_take_keyboard");
 declare win_window_takes	int32_t @win_window_takes(void *, void *, uint64_t, int32_t) __asm__("win_window_takes");
 declare win_window_to_desktop	int32_t @win_window_to_desktop(void *, const char *) __asm__("win_window_to_desktop");
@@ -412,7 +418,7 @@ release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 68540
+values 69783
 
 -- win_about
 local core, library = ...
@@ -1693,6 +1699,27 @@ return function(sound, samples)
 	return o1
 end
 
+-- win_stands
+local core, library = ...
+local C = library.find("win_stands")
+
+return function(numbers)
+	core.memory("win_stands, numbers", library.layouts.Doubles, numbers, 0)
+	core.writable(numbers)
+	local count_size = numbers.length
+	core.whole("win_stands, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or numbers.store.leads_back then call = core.calling(library, C, core.list(numbers)) end
+	local result = call(numbers.p, count_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_start
 local core, library = ...
 local C = library.find("win_start")
@@ -2468,6 +2495,26 @@ return function(window, shape)
 	return o1
 end
 
+-- win_window_shift
+local core, library = ...
+local C = library.find("win_window_shift")
+
+return function(window, x, y)
+	core.handle("win_window_shift, window", library.kinds.win_window, window)
+	core.whole("win_window_shift, x", x, -2147483648, 2147483647)
+	core.whole("win_window_shift, y", y, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
+	local result = call(window.cell.pointer, x, y)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_window_take_keyboard
 local core, library = ...
 local C = library.find("win_window_take_keyboard")
@@ -2672,6 +2719,7 @@ constant WIN_SHARED_DATA	9
 constant WIN_SIZED	1
 constant WIN_SOUND_ABOUT	5
 constant WIN_SPENT	2
+constant WIN_STAND	5
 constant WIN_TEMPORARY	6
 constant WIN_THAW	9
 constant WIN_THROUGH	64

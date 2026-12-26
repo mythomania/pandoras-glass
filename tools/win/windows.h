@@ -24,6 +24,9 @@ struct win_window {
 	double *taken;
 	size_t taken_count;
 	bool is_taken_partly;
+	// Where it goes with the next picture. is_ahead: what is drawn isn't to be seen before that. Under the lock.
+	POINT goes_to;
+	bool goes, is_ahead;
 	bool is_shown, is_hidden, is_tracked, is_typing, is_bar, wants_frame;
 	int buttons;
 	HIMC typing;

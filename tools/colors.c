@@ -226,7 +226,7 @@ int colors_shut(const char *files) {
 	return -1;
 }
 
-// Windows loads none from memory, so none is packed. path: as lua/windows/files.lua has it, "/C:/..."; the process's manifest says that such names are UTF-8.
+// Windows loads none from memory, so lua/writing/unpacking.lua has unpacked it. path: as lua/windows/files.lua has it, "/C:/..."; the process's manifest says that such names are UTF-8.
 static void *load(const char *path) {
 	return LoadLibraryExA(path[0] == '/' && path[1] && path[2] == ':' ? path + 1 : path, NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
 }

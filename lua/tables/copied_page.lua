@@ -68,6 +68,22 @@ local function number_of(said, shown)
 end
 --: is_function(number_of, { String, String }, { Optional(Number) })
 
+-- A date's sdval is the number of days since 1899-12-30. What is shown can be ambiguous, such as 1/2/2026, so it only confirms that this is a date: it has to contain the year, the day, and the month as a number or a name.
+local function date_of(said, shown)
+	--: is(said, String); is(shown, String)
+	local number = tonumber(said)
+	-- Before March 1900, spreadsheets disagree.
+	if not number or not (number >= 61 and number < 2958466) then return nil end
+	local seconds = math.floor(number * 86400 + 0.5)
+	local year, month, day = tables.date_of(tables.days_of(1899, 12, 30) + math.floor(seconds / 86400))
+	local has = {} --: is(has, Map(Number, Boolean))
+	for digits in shown:gmatch("%d+") do has[tonumber(digits) or 0] = true end
+	if not (has[year] or has[year % 100]) or not has[day] or not (has[month] or shown:find("[^%d%s%p]")) then return nil end
+	local rest = seconds % 86400
+	return ("%04d-%02d-%02d"):format(year, month, day) .. (rest > 0 and (" %02d:%02d:%02d"):format(math.floor(rest / 3600), math.floor(rest / 60) % 60, rest % 60) or "")
+end
+--: is_function(date_of, { String, String }, { Optional(String) })
+
 local function span_of(cell, name)
 	--: is(cell, tags.Element); is(name, String)
 	local count = tonumber(((cell.attributes[name] or ""):match("^%s*(%d+)"))) or 1
@@ -121,6 +137,7 @@ function M.read(text)
 				local is_text = (attributes.sdnum or ""):find(";@$") or (attributes.style or ""):find("mso%-number%-format:%s*[\"']?\\@")
 				for name in (attributes.class or ""):gmatch("%S+") do is_text = is_text or are_texts[name] end
 				local number = attributes.sdval and not is_text and number_of(attributes.sdval, shown)
+				if attributes.sdval and not is_text and not number then shown = date_of(attributes.sdval, shown) or shown end
 				-- A page mustn't bring formulas, which can load something from the network. An apostrophe is meant here, too.
 				local is_typed = not is_text and not number and shown ~= "" and not shown:find("^%s*[='+@]")
 				local value = number or shown --: is(value, tables.Value)

@@ -54,7 +54,7 @@ local function make(root, modules, core, entry, platform, path, read)
 		end
 		opened.close()
 	else
-		for build, version in pairs(entry.builds[platform] or {}) do
+		for build, version in pairs(entry.builds[platform]) do
 			assert(version == entry.version)
 			file = build
 		end
@@ -269,20 +269,13 @@ local function put(target, text)
 	end
 	print(target, #text)
 end
-local function is_there(path)
-	local file = io.open(path, "rb")
-	if file then file:close() end
-	return file ~= nil
-end
 for name, entry in pairs(libraries) do
 	local shapes = {}
 	for _, platform in ipairs(entry.platforms or { "linux-x86_64", "linux-aarch64" }) do
 		local path = name ~= "libc" and name ~= "windows" and ROOT .. "/native/" .. platform .. "/" .. (platform:find("^windows") and name .. ".dll" or "lib" .. name .. ".so") or nil
-		-- TODO: it isn't in the repository until it's decided what of docs/windows.md, "Colors of code", is to be. What is kept of it stays then.
-		local is_missing = name == "colors" and platform:find("^windows") and not is_there(path)
-		local text, shape = make(ROOT .. "/", modules, core, entry, platform, not is_missing and path or nil, read)
+		local text, shape = make(ROOT .. "/", modules, core, entry, platform, path, read)
 		shapes[#shapes + 1] = shape
-		if not is_missing then put((entry.kept:gsub("PLATFORM", platform)), text) end
+		put((entry.kept:gsub("PLATFORM", platform)), text)
 	end
 	put(ROOT .. "/lua/c/" .. name .. ".lua", make_types(entry, shapes))
 end

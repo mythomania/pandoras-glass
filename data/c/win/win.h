@@ -225,6 +225,12 @@ int win_window_about(win_window *window, double *about);
 int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 // Shows what was drawn, and the window itself if it wasn't seen yet. WIN_FRAME says when the screen can take the next picture.
 int win_window_present(win_window *window);
+// Of one with WIN_CLEAR: with the next picture that is presented it lies there, both at the same moment.
+int win_window_shift(win_window *window, int x, int y);
+// Where the windows of all programs are that can be seen, from front to back, but no popups of this one and not the desktop: WIN_STAND numbers for each: its number if it's of this program, or 0; x, y, w and h.
+// Returns how many there are. Writes as many as fit.
+int win_stands(double *numbers, size_t count);
+#define WIN_STAND 5
 // In front of the others, if Windows lets this program do that now, or else the taskbar points at it. One that is minimized comes back.
 int win_window_take_keyboard(win_window *window);
 // The virtual desktop that it's on, as a text that stays the same for that desktop, also after the computer was started again. Returns its length, or fails, such as while Windows hasn't noticed the window yet.
@@ -280,10 +286,10 @@ int win_has_event(void);
 #define WIN_FRAME 3
 #define WIN_CLOSED 4 // somebody asks for it
 #define WIN_FOCUSED 5 // 1: it has the keyboard now, 0: not any more
-#define WIN_MOVED 6 // the pointer: x, y in the window
+#define WIN_MOVED 6 // the pointer: x, y in the window; two that count nothing; where the window was then
 #define WIN_LEFT 7
-#define WIN_BUTTON 8 // x, y, button (1 left, 2 middle, 3 right), whether it's down
-#define WIN_WHEEL 9 // x, y, steps to the right, steps down
+#define WIN_BUTTON 8 // x, y, button (1 left, 2 middle, 3 right), whether it's down; where the window was then
+#define WIN_WHEEL 9 // x, y, steps to the right, steps down; where the window was then
 #define WIN_FINGER 10 // x, y, which, 0 down, 1 move, 2 up, 3 gone
 #define WIN_KEY 11 // its virtual key code, or 0; what it types without others, as a number of Unicode, or 0; whether it repeats. The text is what it types
 #define WIN_IME 12 // how many bytes of the text are done, or -1; how many after these aren't, or -1; in the latter, where the caret is, or -1, and from where to where it's being chosen

@@ -3,7 +3,7 @@
 --   bin/everything           opens finding, if it runs already: something for a key of the desktop
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
---   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link. First: page/build built one=everything/start.js
+--   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -301,9 +301,23 @@ local function begin_shared(gives)
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
+-- By where the sources are, as several versions can be installed.
+local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(root) or root)):sub(1, 16) .. ".js"
+local function prepare(told)
+	sys.network.program("/bin/sh", { root .. "/page/app", script_path }, { "PATH=" .. (os.getenv("PATH") or "/usr/bin:/bin"), "LC_ALL=C" }).open(function(stream, trouble)
+		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+		stream:watch(function()
+			local text, why = stream:read(65536)
+			if text then return end
+			stream:close()
+			-- After an error, an older page is still there, which might not fit.
+			told(why ~= "closed" and "The web page can't be built: " .. tostring(why) or nil)
+		end)
+	end)
+end
 local function serve(now, bases, devices, keep)
-	local script = sys.files.read_file(root .. "/built/everything/start.js")
-	if not script then return nil, "The web page isn't built. Run: page/build built one=everything/start.js" end
+	local script = sys.files.read_file(script_path)
+	if not script then return nil, "The web page couldn't be built." end
 	local tools = { now_ms = sys.now_ms, wake = sys.wake }
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
 	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = begin_shared, tiles = tiles, script = script,
@@ -320,7 +334,7 @@ end
 sharing = sharings.new({ read = function() return shipped.shares and (sys.files.read_file(sharing_path)) or nil end, write = write_sharing, read_devices = function() return (sys.files.read_file(devices_path)) end, write_devices = function(text)
 	local ok, trouble = sys.replace_file(devices_path, text)
 	if not ok then log("Can't save which devices are connected: " .. tostring(trouble)) end
-end, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
+end, prepare = prepare, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
 -- The file is there, so that it can be opened.
 local function keep_sharing()
 	if sys.files.kind(sharing_path) then return true, "" end
@@ -367,9 +381,12 @@ local page
 if on_web then
 	local path = assert(sys.files.written(on_web), "no folder can be called that")
 	assert(sys.files.kind(path), path .. " doesn't exist")
-	page = assert(serve({ is_on = true, listen = { sharings.HERE }, port = 0, addresses = {} }, {}, {}, function() end))
-	io.stdout:write(page:invite(sharings.gives(path)), "\n")
-	io.stdout:flush()
+	prepare(function(why)
+		if not why then page, why = serve({ is_on = true, listen = { sharings.HERE }, port = 0, addresses = {} }, {}, {}, function() end) end
+		if not page then return log(tostring(why)) end
+		io.stdout:write(page:invite(sharings.gives(path)), "\n")
+		io.stdout:flush()
+	end)
 end
 
 -- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
@@ -389,8 +406,8 @@ repeat
 			windows:run()
 			if program.is_opening() then sys.wait(100)
 			-- Others can go on looking at what is shared.
-			elseif sharing.handing() and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
-		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not sharing.handing())
+			elseif (sharing.handing() or sharing.is_preparing()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing()))
 		return true
 	end, function(e)
 		e = tostring(e)
