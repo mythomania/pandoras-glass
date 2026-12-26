@@ -40,10 +40,11 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --   "texcoord_0", "texcoord_1", ... (2), "color_0", ... (3 or 4), "joints_0", ... and "weights_0", ... (4) if the file has them.
 -- targets: the morph targets, each with what it adds to "position", "normal", "tangent" (3 parts here), "texcoord_n" or "color_n".
 -- material: nil for the default material.
--- least, most: the corners of the box around all positions. nil until somebody who has the bytes has stored what
+-- least, most: the corners of the box around all positions. boxes: the same for every BOX triangles in the order in which
+--   they're drawn, six numbers each: least and then most. All nil until somebody who has the bytes has stored what
 --   check_primitive calculated.
 --: Primitive = { mode = String, count = Number, indices = Optional(View), attributes = Map(String, View), targets = List(Map(String, View)),
---:     material = Optional(Number), least = Optional(List(Number)), most = Optional(List(Number)) }
+--:     material = Optional(Number), least = Optional(List(Number)), most = Optional(List(Number)), boxes = Optional(List(Number)) }
 
 -- weights: how much of each morph target is added, unless a node says otherwise.
 --: Mesh = { name = String, primitives = List(Primitive), weights = List(Number) }
@@ -111,7 +112,7 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --:     lacks = List(Lack) }
 
 --: More = { is = "more" }
---: Sound = { is = "sound", least = List(Number), most = List(Number) }
+--: Sound = { is = "sound", least = List(Number), most = List(Number), boxes = List(Number) }
 --: Damaged = { is = "damaged", why = String }
 --: Checked = OneOf(More, Sound, Damaged)
 --: Checking = { check_more = Function({ Number }, { Checked }) }
@@ -170,11 +171,13 @@ function M.compose(translation, rotation, scale)
 		x, y, z, w = 0, 0, 0, 1
 	end
 	local sx, sy, sz = scale[1] or 1, scale[2] or 1, scale[3] or 1
+	-- Given as locals: with constants in it, LuaJIT makes the table from a template that takes 96 bytes more for each.
+	local zero, one = 0, 1
 	return {
-		(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0,
-		2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
-		2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
-		translation[1] or 0, translation[2] or 0, translation[3] or 0, 1,
+		(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, zero,
+		2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, zero,
+		2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, zero,
+		translation[1] or 0, translation[2] or 0, translation[3] or 0, one,
 	}
 end
 --: is_function(M.compose, { List(Number), List(Number), List(Number) }, { List(Number) })
@@ -279,6 +282,18 @@ local LARGEST = { int8 = 127, uint8 = 255, int16 = 32767, uint16 = 65535 }
 --: is(LARGEST, Map(String, Number))
 
 local MORE = { is = "more" }
+-- How many triangles a box of a primitive is around.
+M.BOX = 128
+
+-- How many vertices are drawn for a primitive: three for each triangle.
+function M.count_drawn(primitive)
+	--: is(primitive, Primitive)
+	local indices = primitive.indices
+	local count = indices and indices.count or primitive.count
+	if primitive.mode == "triangles" then return count - count % 3 end
+	return count >= 3 and 3 * (count - 2) or 0
+end
+--: is_function(M.count_drawn, { Primitive }, { Number })
 --: is(MORE, More)
 
 -- For the process that passes a primitive's bytes on to a drawer, which is the only one that sees them all. The Scene may
@@ -289,7 +304,7 @@ local MORE = { is = "more" }
 --   { is = "more" }: call again
 --   { is = "sound", least, most }: every View lies within its buffer, every index is below the number of vertices, and every
 --     position is a finite number. least, most: the corners of the box around all positions, as the numbers the attribute
---     stands for (so after `is_normalized`). The same answer from then on.
+--     stands for (so after `is_normalized`). boxes: as a Primitive has them. The same answer from then on.
 --   { is = "damaged", why }: not so, and the primitive mustn't be drawn. The same answer from then on.
 -- What the first call costs besides depends on the number of attributes, not of vertices.
 function M.check_primitive(primitive, bytes)
@@ -337,7 +352,9 @@ function M.check_primitive(primitive, bytes)
 	local index_memory, read_index = indices and bytes[indices.buffer], indices and READ[indices.kind]
 	local position_memory, read_position = position and bytes[position.buffer], position and READ[position.kind]
 	local largest = position and position.is_normalized and LARGEST[position.kind] or nil
-	local next_index, next_vertex = 0, 0
+	local next_index, next_vertex, next_triangle = 0, 0, 0
+	local boxes = {}
+	--: is(boxes, List(Number))
 	local least, most = { huge, huge, huge }, { -huge, -huge, -huge }
 	--: is(least, List(Number))
 	--: is(most, List(Number))
@@ -385,8 +402,42 @@ function M.check_primitive(primitive, bytes)
 		end
 		least[1], least[2], least[3] = least_x, least_y, least_z
 		most[1], most[2], most[3] = most_x, most_y, most_z
-		if next_vertex >= count then
-			result = { is = "sound", least = least, most = most }
+		if next_vertex < count then return result end
+		-- Every index and position was found sound above.
+		local triangles, mode = M.count_drawn(primitive) / 3, primitive.mode
+		local index_at, index_stride = indices and indices.at or 0, indices and indices.stride or 0
+		while left > 0 and next_triangle < triangles do
+			local box = math.floor(next_triangle / M.BOX) * 6
+			local ends = math.min(triangles, (box / 6 + 1) * M.BOX)
+			local lx, ly, lz = boxes[box + 1] or huge, boxes[box + 2] or huge, boxes[box + 3] or huge
+			local mx, my, mz = boxes[box + 4] or -huge, boxes[box + 5] or -huge, boxes[box + 6] or -huge
+			while left > 0 and next_triangle < ends do
+				for corner = 0, 2 do
+					local element = next_triangle + corner
+					if mode == "triangles" then
+						element = 3 * next_triangle + corner
+					elseif mode == "triangle_fan" and corner == 0 then
+						element = 0
+					end
+					local vertex = index_memory and read_index and read_index(index_memory, index_at + element * index_stride) or element
+					local start = at + vertex * stride
+					local x, y, z = read_position(position_memory, start) or 0, read_position(position_memory, start + component) or 0, read_position(position_memory, start + 2 * component) or 0
+					if largest then
+						x, y, z = math.max(x / largest, -1), math.max(y / largest, -1), math.max(z / largest, -1)
+					end
+					if x < lx then lx = x end
+					if y < ly then ly = y end
+					if z < lz then lz = z end
+					if x > mx then mx = x end
+					if y > my then my = y end
+					if z > mz then mz = z end
+				end
+				next_triangle, left = next_triangle + 1, left - 3
+			end
+			boxes[box + 1], boxes[box + 2], boxes[box + 3], boxes[box + 4], boxes[box + 5], boxes[box + 6] = lx, ly, lz, mx, my, mz
+		end
+		if next_triangle >= triangles then
+			result = { is = "sound", least = least, most = most, boxes = boxes }
 		end
 		return result
 	end

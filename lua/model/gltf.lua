@@ -964,10 +964,9 @@ local function build(root, source, bin, most_made)
 	local IDENTITY_POSE = { translation = { 0, 0, 0 }, rotation = { 0, 0, 0, 1 }, scale = { 1, 1, 1 } }
 	--: is(IDENTITY_POSE, scenes.Pose)
 	local file_mesh_count, file_camera_count, file_skin_count = #(items_of(root.meshes) or NONE), #(items_of(root.cameras) or NONE), #(items_of(root.skins) or NONE)
-	local nodes, parents, links = {}, {}, {}
+	local nodes, parents = {}, {}
 	--: is(nodes, List(scenes.Node))
 	--: is(parents, Map(Number, Number))
-	--: is(links, List(List(Number)))
 	local function lack_node(position, what)
 		--: is(position, Number)
 		--: is(what, String)
@@ -1017,10 +1016,9 @@ local function build(root, source, bin, most_made)
 			weights = numbers_or(fields.weights, #raw_weights, {})
 			if not weights then lack_node(position, "its weights") end
 		end
-		nodes[position] = { name = name_of(fields), parent = nil, children = {}, matrix = matrix, pose = pose,
-			mesh = find(fields.mesh, file_mesh_count, mesh_at, position, "a mesh"),
-			camera = find(fields.camera, file_camera_count, camera_at, position, "a camera"),
-			skin = find(fields.skin, file_skin_count, skin_at, position, "a skin"), weights = weights }
+		local mesh = find(fields.mesh, file_mesh_count, mesh_at, position, "a mesh")
+		local camera = find(fields.camera, file_camera_count, camera_at, position, "a camera")
+		local skin = find(fields.skin, file_skin_count, skin_at, position, "a skin")
 		-- A node that a second node claims stays with the first.
 		local below = {}
 		--: is(below, List(Number))
@@ -1033,7 +1031,17 @@ local function build(root, source, bin, most_made)
 				below[#below + 1] = child
 			end
 		end
-		links[position] = below
+		-- LuaJIT gives a table room for every field that it's made with, in powers of two: 448 bytes with all nine fields,
+		-- 256 with these. So what most nodes don't have is set only where it's there.
+		local node = { name = name_of(fields), parent = nil, children = below, matrix = matrix, pose = pose }
+		--: is(node, scenes.Node)
+		if mesh then node.mesh = mesh end
+		if camera then node.camera = camera end
+		if skin then node.skin = skin end
+		if weights then node.weights = weights end
+		nodes[position] = node
+		-- Nothing reads a node of the file again, so each can go as soon as the Scene has its own.
+		file_nodes[position] = false
 	end
 
 	-- Whatever no node without a parent leads to lies on a circle of parents, or below one. Such nodes are cut loose from
@@ -1048,13 +1056,15 @@ local function build(root, source, bin, most_made)
 		local position = table.remove(waiting) or 0
 		is_reached[position] = true
 		reached = reached + 1
-		for _, child in ipairs(links[position] or {}) do waiting[#waiting + 1] = child end
+		local node = nodes[position]
+		for _, child in ipairs(node and node.children or {}) do waiting[#waiting + 1] = child end
 	end
 	if reached < node_count then lack("damaged", ("%d nodes that are their own ancestors, or below such"):format(node_count - reached)) end
 	for position, node in ipairs(nodes) do
 		if is_reached[position] then
 			node.parent = parents[position]
-			node.children = links[position] or {}
+		else
+			node.children = {}
 		end
 	end
 
@@ -1208,15 +1218,25 @@ local function refuse(name, root, has_bin)
 end
 --: is_function(refuse, { String, Map(String, Json), Boolean }, { Optional(String) })
 
+-- The fields of a file's description and where its binary chunk lies, or nil, nil and why not. The text of the description
+-- is held only in here, so that it can go while the Scene is built.
+local function describe(source)
+	--: is(source, Source)
+	local container, why = open(source)
+	if not container then return nil, nil, why or NOT_GLTF end
+	if not json.is_utf8(container.text) then return nil, nil, NOT_GLTF end
+	local root = fields_of(json.read(container.text))
+	if not root then return nil, nil, NOT_GLTF end
+	return root, container.bin, nil
+end
+--: is_function(describe, { Source }, { Optional(Map(String, Json)), Optional(Range), Optional(String) })
+
 function M.read(source, most_made)
 	--: is(source, Source)
 	--: is(most_made, Optional(Number))
-	local container, why = open(source)
-	if not container then return nil, why or NOT_GLTF end
-	if not json.is_utf8(container.text) then return nil, NOT_GLTF end
-	local root = fields_of(json.read(container.text))
+	local root, bin, why = describe(source)
 	local asset = fields_of(root and root.asset or nil)
-	if not root or not asset then return nil, NOT_GLTF end
+	if not root or not asset then return nil, why or NOT_GLTF end
 	-- A file says the version it's written in, and may say the least that a reader has to know (specification, 3.2).
 	local version, least = text_of(asset.version), text_of(asset.minVersion)
 	if not version or not version:find("^%d+%.%d+$") then return nil, NOT_GLTF end
@@ -1227,10 +1247,10 @@ function M.read(source, most_made)
 		return nil, "Can't show this model: it needs a newer version of glTF than 2.0, which isn't supported."
 	end
 	for _, raw in ipairs(items_of(root.extensionsRequired) or NONE) do
-		local refusal = refuse(text_of(raw) or "", root, container.bin ~= nil)
+		local refusal = refuse(text_of(raw) or "", root, bin ~= nil)
 		if refusal then return nil, refusal end
 	end
-	return build(root, source, container.bin, most_made or MOST_MADE), nil
+	return build(root, source, bin, most_made or MOST_MADE), nil
 end
 --: is_function(M.read, { Source, Optional(Number) }, { Optional(scenes.Scene), Optional(String) })
 

@@ -15,11 +15,13 @@ local drawing = require("model.drawing")
 local memories = require("bind.memory")
 local on_card = require("model.on_card")
 local orders = require("gpu.orders")
+local pieces = require("model.pieces")
 local raster = require("draw.raster")
 local scenes = require("model.scene")
 local solid = require("gpu.solid")
 local writers = require("model.card_writer")
 
+--: extends(on_card.Draw, pieces.Drawn)
 --: Card = { writer = Function({}, { Optional(writers.Writer) }), send = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
 --: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Number }
 
@@ -31,6 +33,8 @@ local STARTS_MS, LOOKS_MS = 15000, 30
 -- A picture is drawn in several orders, each of which has as many triangles as can cost gpu.solid.LONGEST_MS on this card
 -- at worst. One that isn't done after LONGEST_MS is given up.
 local LONGEST_MS = 10000
+-- How many boxes of triangles are looked at before others get their turn.
+local BOXES = 8192
 -- Toward the light, and how strong it and the light from everywhere are (gpu.solid's reals).
 local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.15
 
@@ -132,38 +136,39 @@ return function(o)
 			reals:set(start + 23, LIGHT_MUCH)
 			reals:set(start + 24, ABOVE)
 			reals:set(start + 25, BELOW)
-			-- next: which draw goes on, from which of its vertices.
-			local next, from, is_first, began = 1, 0, true, o.now_ms()
+			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, w, h), true, o.now_ms()
+			local function cost(count, wide, high) return solid.cost(own.costs, count, wide, high) end
+			--: is(cost, pieces.Cost)
+			-- The draws of the next order, and how many numbers they are.
+			local list, at = {}, 0
+			--: is(list, List(Number))
+			local function add(draw, first, count, x, y, wide, high)
+				local one = draws[draw]
+				if not one then return end
+				local known = one.image and pictures[one.image]
+				list[at + 1], list[at + 2], list[at + 3], list[at + 4] = records, known and known.id or 0, one.blends and 1 or 0, count
+				list[at + 5], list[at + 6], list[at + 7], list[at + 8] = x, y, wide, high
+				list[at + 9], list[at + 10], list[at + 11] = one.at, 0, first
+				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 9 + i] = constants:get(i) end
+				at = at + 8 + solid.CONSTANTS
+			end
+			--: is(add, pieces.Add)
 			local function piece()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
 				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
-				local list, at, left = {}, 0, solid.LONGEST_MS
-				--: is(list, List(Number))
-				while true do
-					local one = draws[next]
-					if not one then break end
-					local known = one.image and pictures[one.image]
-					-- What each triangle costs, and what is left of the order for them.
-					local each = solid.cost(own.costs, 3, w, h) - own.costs.draw
-					local count = min(one.count - from, 3 * floor((left - own.costs.draw) / each))
-					if count < 3 then break end
-					list[at + 1], list[at + 2], list[at + 3], list[at + 4] = records, known and known.id or 0, one.blends and 1 or 0, count
-					list[at + 5], list[at + 6], list[at + 7], list[at + 8] = 0, 0, w, h
-					list[at + 9], list[at + 10], list[at + 11] = one.at, 0, from
-					for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 9 + i] = constants:get(i) end
-					at, left, from = at + 8 + solid.CONSTANTS, left - solid.cost(own.costs, count, w, h), from + count
-					if from >= one.count then next, from = next + 1, 0 end
-				end
-				if at == 0 and draws[next] then return done(nil, "this graphics card is too slow for a picture of this size") end
-				local is_last = draws[next] == nil
+				if o.now_ms() - began > LONGEST_MS then return done(nil, "it takes too long to draw") end
+				local how = walk.fill(cost, solid.LONGEST_MS, BOXES, add)
+				if how == "more" then return o.wake(piece, 0) end
+				if how == "stuck" then return done(nil, "the graphics card is too slow for it") end
+				local is_last = how == "done"
 				orders.code.solid(now.steps, picture, is_first, list)
+				list, at = {}, 0
 				if is_last then orders.code.read(now.steps, picture, 0, 0, w, h, 0) end
 				is_first = false
 				o.card.send(is_last and w * h or nil, function(is_done, px)
 					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
 					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
-					if o.now_ms() - began > LONGEST_MS then return done(nil, "it takes too long to draw") end
 					piece()
 				end)
 			end
@@ -254,7 +259,7 @@ return function(o)
 						local result = now.check_more(ELEMENTS)
 						local is_over = true
 						if result.is == "sound" then
-							primitive.least, primitive.most = result.least, result.most
+							primitive.least, primitive.most, primitive.boxes = result.least, result.most, result.boxes
 							local set = sound[mesh] or {}
 							--: is(set, Set(Number))
 							set[number], sound[mesh] = true, set
