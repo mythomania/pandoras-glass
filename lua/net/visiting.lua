@@ -107,7 +107,7 @@ return function(options)
 			--: is(body, String)
 			--: is(step, Number)
 			local port = address.port
-			if address.scheme ~= "http" and address.scheme ~= "https" or not port then return later("nothing can be asked at " .. address.scheme .. ":") end
+			if address.scheme ~= "http" and address.scheme ~= "https" or not port then return later(address.scheme .. ": addresses aren't supported") end
 			local reach = options.reach_of(address.scheme, address.host, port)
 			if not reach then return later("nobody may go to " .. address.host .. " from here") end
 			local headers, is_same_place = {}, address.host == first.host and port == first.port and address.scheme == first.scheme

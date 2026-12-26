@@ -198,7 +198,7 @@ function Reader:align(a) self.pos = self.pos + (a - self.pos % a) % a end
 
 function Reader:bytes(n)
 	local s = self.message:sub(self.pos + 1, self.pos + n)
-	if #s < n then error("a D-Bus message ends too early") end
+	if #s < n then error("a D-Bus message is incomplete") end
 	self.pos = self.pos + n
 	return s
 end

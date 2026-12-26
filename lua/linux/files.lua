@@ -444,7 +444,7 @@ return function(c, memory)
 	-- leads_to: as it's to be written. Fails if there is something called p.
 	function M.make_link(leads_to, p)
 		--: is(leads_to, String); is(p, String)
-		if leads_to == "" or leads_to:find("%z") then return nil, "a link can't lead to that" end
+		if leads_to == "" or leads_to:find("%z") then return nil, "the target of the link is invalid" end
 		local ok, reason = c.symlink(leads_to, named(p))
 		if ok then return true end
 		return nil, message("cannot create", p, reason)
@@ -486,7 +486,7 @@ return function(c, memory)
 
 	function M.set_attribute(p, name, text)
 		--: is(p, String); is(name, String); is(text, String)
-		if name == "" or name:find("%z") then return nil, ("nothing can be called %q"):format(name) end
+		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
 		local ok, reason = c.setxattr(named(p), "user." .. name, memory.view(text), 0)
 		if ok then return true end
 		return nil, message("cannot write " .. name .. " about", p, reason)

@@ -116,7 +116,7 @@ function M.new(o)
 			may.write = { directory ~= "" and directory or "/" }
 		else
 			for _, ending in ipairs({ "", "-wal", "-shm", "-journal" }) do if files.kind(path .. ending) then may.read[#may.read + 1] = path .. ending end end
-			if #may.read == 0 then return nil, "the file isn't there" end
+			if #may.read == 0 then return nil, "the file doesn't exist" end
 		end
 		local library, why = o.start({ how = "database", name = "SQLite", version = "", path = o.library, directories = {}, library = o.library, may = may, more = { path = { path } } })
 		if not library then return nil, why end
@@ -164,7 +164,7 @@ function M.new(o)
 						else continue end
 					end
 				end
-				if #answers ~= #statements then return fail(results.failed("SQLite's process said something that makes no sense")) end
+				if #answers ~= #statements then return fail(results.failed("the SQLite process returned an invalid answer")) end
 				if not is_change then tools.wake(function() if process.used == used then finish(own, process) end end, tools.now_ms() + IDLE_MS) end
 				next_(answers)
 			end)

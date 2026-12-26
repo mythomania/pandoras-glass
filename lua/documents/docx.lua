@@ -642,11 +642,11 @@ local function put_at(parts, place, at_byte, text)
 	local at, piece = source.where(place, at_byte)
 	if not at or not piece then
 		local empty_at = place.empty_at
-		if not empty_at or #place.pieces > 0 then return nil, "nothing can be put there" end
+		if not empty_at or #place.pieces > 0 then return nil, "nothing can be inserted there" end
 		return { { part = place.part, from_source = empty_at, to_source = empty_at, text = text, kind = "run" } }, nil
 	end
 	local how, from, to = piece.run:match("^(%a+):(%d+):(%d+)$")
-	if not how or not from or not to then return nil, "nothing can be put there, as the text is calculated" end
+	if not how or not from or not to then return nil, "nothing can be inserted there, because the text is calculated" end
 	local range = { part = piece.part, from = at, to = at, how = how, properties = (parts[piece.part] or ""):sub((tonumber(from) or 0) + 1, tonumber(to) or 0) }
 	--: is(range, Range)
 	return { { part = piece.part, from_source = at, to_source = at, text = ends(range) .. text .. begins(range, range.properties), kind = "run" } }, nil

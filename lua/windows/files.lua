@@ -393,7 +393,7 @@ return function(c, memory)
 	-- A link's text is Windows' own path there; here it's one of ours, or from the link's folder on.
 	function M.make_link(leads_to, p)
 		--: is(leads_to, String); is(p, String)
-		if leads_to == "" or leads_to:find("%z") then return nil, "a link can't lead to that" end
+		if leads_to == "" or leads_to:find("%z") then return nil, "the target of the link is invalid" end
 		return done("cannot create", p, c.win_do(c.WIN_LINK_TO, path.is_abs(leads_to) and M.shown(leads_to) or (leads_to:gsub("/", "\\")), named(p)))
 	end
 	--: is_function(M.make_link, { String, String }, { Optional(Boolean), Optional(String) })
@@ -425,7 +425,7 @@ return function(c, memory)
 	--: is_function(M.attributes, { String }, { Optional(List(Attribute)), Optional(String) })
 	function M.set_attribute(p, name, content)
 		--: is(p, String); is(name, String); is(content, String)
-		if name == "" or name:find("%z") then return nil, ("nothing can be called %q"):format(name) end
+		if name == "" or name:find("%z") then return nil, ("%q isn't a valid name"):format(name) end
 		local own, code = c.win_open_note(named(p), name, c.WIN_CREATE)
 		if not own then return nil, message("cannot write " .. name .. " about", p, code) end
 		local file = opened(own, p, nil)

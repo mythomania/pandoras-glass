@@ -38,7 +38,7 @@ function M.read(words, clock_of)
 	--: is(clock_of, Function({ String }, { Optional(Number) }))
 	return attempt(function()
 		local unit = UNITS[(words.FREQ or ""):upper()]
-		if not unit then error("nothing says how often it repeats", 0) end
+		if not unit then error("it doesn't specify how often it repeats", 0) end
 		local every, count, until_ = tonumber(words.INTERVAL or "1"), tonumber(words.COUNT or ""), words.UNTIL
 		if not every or every < 1 or every % 1 ~= 0 then error("not an interval: " .. (words.INTERVAL or ""), 0) end
 		local last = until_ and clock_of(until_)

@@ -156,7 +156,7 @@ function CHECKS.somebody_else_was_faster(world, own, eq)
 	local other = own.other()
 	local mine, theirs = row_with(rows_of(world, table_of(world, own)), "Pear"), row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Pear")
 	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Pear", 4, "ripe" }) } }) })
-	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, mine, { "Pear", 5, "ripe" }) } }) }, told) end).is, "failed", "it was changed since")
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, mine, { "Pear", 5, "ripe" }) } }) }, told) end).is, "failed", "it has changed since it was loaded")
 	if own.removes then
 		local all = { key = mine.key, cells = {} }
 		for i, value in ipairs(mine.values) do all.cells[i] = { column = i, was = value, value = NOTHING } end

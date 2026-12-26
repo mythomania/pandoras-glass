@@ -27,7 +27,7 @@ function M.lights(tools, look, listen, change)
 				--: is(found, results.Result(List(Panel)))
 				if found.is ~= "done" then return told(found) end
 				for _, one in ipairs(found.value) do if one.name == panel.name then return told(results.done(one.level / one.most)) end end
-				told(results.failed("it isn't there any more"))
+				told(results.failed("it no longer exists"))
 			end)
 		end
 		--: is_function(find, { results.Told(Number) }, { results.Running })

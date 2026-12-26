@@ -133,7 +133,7 @@ function M.around(_, block, place, mark, reading, opening, closing)
 	if from_byte == to_byte then
 		local at, piece = M.where(place, from_byte)
 		at = at or place.empty_at
-		if not at then return nil, "nothing can be put there" end
+		if not at then return nil, "nothing can be inserted there" end
 		return { { part = piece and piece.part or place.part, from_source = at, to_source = at, text = opening .. closing } }, nil
 	end
 	local pieces = M.covered(place, from_byte, to_byte)
@@ -393,7 +393,7 @@ function M.document(tools, format, language, held)
 				local after = change.after
 				local at = reading.begin_at
 				if after then at = reading.blocks_at[after] end
-				if not at then return after and "nothing can be put after this block, or it isn't in this document" or "nothing can be put at the beginning" end
+				if not at then return after and "nothing can be inserted after this block, or it isn't in this document" or "nothing can be inserted at the beginning" end
 				local written, why = language.blocks(change.blocks, after and at or nil)
 				if not written then return why or "" end
 				if after then added[after] = documents.texts(change.blocks) else at_first = documents.texts(change.blocks) end

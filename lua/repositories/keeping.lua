@@ -83,7 +83,7 @@ return function(options, program)
 		--: is(name, String)
 		--: is(tell, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
-		if name == "" or name:find("[%c%s\"'\\~^:?*%[%]{}@]") or name:find("^[-./]") or name:find("[./]$") or name:find("..", 1, true) or name:find("//", 1, true) then return tell(results.failed(("nothing can be called %q here"):format(name))) end
+		if name == "" or name:find("[%c%s\"'\\~^:?*%[%]{}@]") or name:find("^[-./]") or name:find("[./]$") or name:find("..", 1, true) or name:find("//", 1, true) then return tell(results.failed(("%q isn't a valid name here"):format(name))) end
 		next_()
 	end
 	local function unless_open(steps, fail, next_)
@@ -438,7 +438,7 @@ return function(options, program)
 				--: is(steps, Steps)
 				--: is(tell, results.Told(repositories.Branch))
 				needs_name(name, tell, function() branches.list(steps, tell, function(before)
-					for _, one in ipairs(before) do if one.name == name then return tell(results.failed("there is a branch called " .. name .. " already")) end end
+					for _, one in ipairs(before) do if one.name == name then return tell(results.failed("the branch " .. name .. " already exists")) end end
 					local own = results.steps()
 					branches.add(own, name, tell, function() branches.list(own, tell, function(found)
 						for _, one in ipairs(found) do if one.name == name then return tell(results.done(branch_of(branches, one))) end end

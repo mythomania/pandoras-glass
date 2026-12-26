@@ -154,7 +154,7 @@ function M.reader(memory, data, is_little, fds)
 	return self
 end
 
-local function short() error("a message ends too early", 0) end
+local function short() error("a message is incomplete", 0) end
 
 function Reader:align(size)
 	--: is(size, Number)
