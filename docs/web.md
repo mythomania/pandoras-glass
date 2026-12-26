@@ -108,7 +108,7 @@ Not at `lua/window`: that interface passes drawings and raw input. A page made o
 
 The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua`, which takes a description (`ui.things`), a size, a shape, drag and drop, and callbacks. `ui.window` implements it on `lua/window`; the page implements it with elements.
 
-`thing_window.lua` is shared. It has only 8 places that don't compile. The rest of the errors come from what it requires in order to draw: the handle, the name, the marking menu, the palette and the window's edge. These have to be described as data (what each control is, on which side, what it does), with one module that draws them on the desktop and one that creates elements in a page.
+`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `everything.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. The page needs one that creates elements.
 
 ### Windows in a page
 
@@ -163,7 +163,7 @@ Nothing can be shown outside the page, and files can't be dragged from it to oth
 ### Order
 
 1. **Views:** `folder`, `picture` and `text` in the page, without window controls, one filling the page. Input types as above. Done.
-2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before.
+2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done; some places in it don't compile to JavaScript yet.
 3. **Windows in a page:** `stack.lua`, several windows in `show.js`, and the controls around a window.
 4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes.
 
