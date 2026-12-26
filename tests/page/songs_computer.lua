@@ -64,7 +64,7 @@ kept_things.Kept.go_on = function(self, ms)
 	if is_done and not is_dead then
 		lately()
 		versions[#versions + 1] = { time = time, n = number, files = store.files() }
-		-- An undo of nothing isn't cut off from the note that it was done: see docs/store.md, section 8.
+		-- An undo of nothing isn't cut off from the note that it was done: see docs/store.md, "A program's own store".
 		if kill and is_new then
 			kill = kill - 1
 			if kill <= 0 then is_dead = true end
