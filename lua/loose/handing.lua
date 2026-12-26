@@ -11,10 +11,9 @@ local M = {}
 
 M.text = selections.text
 
---: Bytes = Function({ Function({ Optional(String), Optional(String) }, {}) }, {})
---: Other = { type = String, bytes = Bytes }
+--: Other = { type = String, bytes = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}) }
 -- type: of the file. read: the bytes of a file. log: told why something can't be handed out.
---: File = { type = Optional(String), path = Bytes, read = Function({ String }, { Optional(String), Optional(String) }), more = List(Other), log = Function({ String }, {}) }
+--: File = { type = Optional(String), path = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}), read = Function({ String }, { Optional(String), Optional(String) }), more = List(Other), log = Function({ String }, {}) }
 
 -- RFC 3986: what isn't unreserved or a separator is escaped.
 local function address_of(path)
@@ -31,7 +30,7 @@ function M.file(o)
 	--: is(o, File)
 	local types, by_type, known, waiting = { "text/uri-list", "x-special/gnome-copied-files" }, {}, nil, nil
 	--: is(types, List(String))
-	--: is(by_type, Map(String, Bytes))
+	--: is(by_type, Map(String, Function({ Function({ Optional(String), Optional(String) }, {}) }, {})))
 	--: is(known, Optional(String))
 	--: is(waiting, Optional(List(Function({ Optional(String) }, {}))))
 	-- What asks while it's being made waits for the same.

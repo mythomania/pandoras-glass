@@ -79,11 +79,10 @@ local function written_formula(formula)
 end
 --: is_function(written_formula, { Formula }, { Json })
 
---: Fail = Function({ String }, {})
 local function written_picture(picture, names, fail)
 	--: is(picture, Picture)
 	--: is(names, Names)
-	--: is(fail, Fail)
+	--: is(fail, Function({ String }, {}))
 	local function inside(one) return written_picture(one, names, fail) end
 	--: is_function(inside, { Picture }, { Json })
 	local value, fields = written_value, {}
@@ -142,12 +141,12 @@ local function written_picture(picture, names, fail)
 	end
 	return object(picture.is, fields)
 end
---: is_function(written_picture, { Picture, Names, Fail }, { Json })
+--: is_function(written_picture, { Picture, Names, Function({ String }, {}) }, { Json })
 
 local function written_sound(sound, names, fail)
 	--: is(sound, Sound)
 	--: is(names, Names)
-	--: is(fail, Fail)
+	--: is(fail, Function({ String }, {}))
 	local function inside(one) return written_sound(one, names, fail) end
 	--: is_function(inside, { Sound }, { Json })
 	local fields = {} --: is(fields, Fields)
@@ -179,12 +178,12 @@ local function written_sound(sound, names, fail)
 	end
 	return object(sound.is, fields)
 end
---: is_function(written_sound, { Sound, Names, Fail }, { Json })
+--: is_function(written_sound, { Sound, Names, Function({ String }, {}) }, { Json })
 
 local function written_texts(texts, names, fail)
 	--: is(texts, films.Texts)
 	--: is(names, Names)
-	--: is(fail, Fail)
+	--: is(fail, Function({ String }, {}))
 	local fields = {} --: is(fields, Fields)
 	if texts.is == "given" then
 		local name = names.texts(texts)
@@ -202,7 +201,7 @@ local function written_texts(texts, names, fail)
 	end) end
 	return object(texts.is, fields)
 end
---: is_function(written_texts, { films.Texts, Names, Fail }, { Json })
+--: is_function(written_texts, { films.Texts, Names, Function({ String }, {}) }, { Json })
 
 function M.write(film, names)
 	--: is(film, films.Film)
@@ -241,7 +240,7 @@ end
 -- Reading ---------------------------------------------------------------------
 
 -- What's wrong is noted, and something harmless is given instead, so that all goes on; nobody gets that then.
---: Reader = { things = Things, fail = Fail }
+--: Reader = { things = Things, fail = Function({ String }, {}) }
 
 local function fields_of(reader, value)
 	--: is(reader, Reader)

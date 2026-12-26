@@ -406,6 +406,7 @@ local function change(self, entry)
 		page.answers[n] = refused and '["refused",' .. json.number(n) .. "," .. json.text(refused) .. "]" or done(n)
 		if is_late then note() end
 	end
+	--: is(ended, End)
 	if records then records.begins(device, id, n, function(why) trouble = why end) end
 	if trouble then
 		ended(trouble)

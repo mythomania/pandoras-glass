@@ -12,7 +12,6 @@ local values = require("media.values")
 local floor, max, min, sin = math.floor, math.max, math.min, math.sin
 
 --: local Samples = sounds.Samples
---: Pause = Function({}, {})
 
 -- After so many samples it looks at the clock.
 local ROW = 4096
@@ -51,7 +50,7 @@ return function(tools, memory)
 
 	local function resampled(step, pause)
 		--: is(step, mixing.ResampledStep)
-		--: is(pause, Pause)
+		--: is(pause, Function({}, {}))
 		local old, channels, all = step.samples, step.samples.channels, kernel_of()
 		local out, from = mixing.new(memory, step.samples_per_second, channels, step.count), old.values
 		-- Where the kernel is 0 for the first time, in old samples.
@@ -73,11 +72,11 @@ return function(tools, memory)
 		end
 		return out
 	end
-	--: is_function(resampled, { mixing.ResampledStep, Pause }, { Samples })
+	--: is_function(resampled, { mixing.ResampledStep, Function({}, {}) }, { Samples })
 
 	local function filtered(step, pause)
 		--: is(step, mixing.FilteredStep)
-		--: is(pause, Pause)
+		--: is(pause, Function({}, {}))
 		local old = step.samples
 		local channels, out = old.channels, mixing.new(memory, old.samples_per_second, old.channels, old.count)
 		-- Bristow-Johnson, "Cookbook formulae for audio equalizer biquad filter coefficients", with Q = 1/sqrt(2): Butterworth's.
@@ -100,11 +99,11 @@ return function(tools, memory)
 		end
 		return out
 	end
-	--: is_function(filtered, { mixing.FilteredStep, Pause }, { Samples })
+	--: is_function(filtered, { mixing.FilteredStep, Function({}, {}) }, { Samples })
 
 	local function calculate(step, pause)
 		--: is(step, mixing.Step)
-		--: is(pause, Pause)
+		--: is(pause, Function({}, {}))
 		if step.is == "resampled" then return resampled(step, pause)
 		elseif step.is == "filtered" then return filtered(step, pause)
 		elseif step.is == "tone" then
@@ -180,7 +179,7 @@ return function(tools, memory)
 			return out
 		end
 	end
-	--: is_function(calculate, { mixing.Step, Pause }, { Samples })
+	--: is_function(calculate, { mixing.Step, Function({}, {}) }, { Samples })
 
 	return { name = "our own", most_off = 1e-6, why_not = function() return nil end, mix = function(step, told) return slices.run(tools, function(pause) return calculate(step, pause) end, told) end }
 end

@@ -45,7 +45,7 @@ local function saver(tools, memory, finder, program)
 			if result.is ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end
-		--: is_function(finish, { results.Result(String) }, {})
+		--: is(finish, results.Told(String))
 		if quality.is == "exact" then return program.encode(shown, how, nil, finish) end
 		if not format.can_be_smaller then
 			local most = quality.is == "at most" and quality.bytes or math.huge

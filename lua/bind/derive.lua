@@ -400,6 +400,13 @@ function Deriver:facts_of(name, params, is_open, tier, is_old)
 	return facts
 end
 
+-- Whether another of the facts about the same question says that this one is wrong, wherever it comes.
+local function is_overruled(facts, fact)
+	--: is(facts, List(Fact)); is(fact, Fact)
+	for _, one in ipairs(facts) do if one.question == fact.question and one.subject == fact.subject and overrules(one, fact) then return true end end
+	return false
+end
+
 -- What some facts say about a question, or nil. If they contradict each other, or what is said of another version, that is
 -- told to `report`. mark: gets each claim that was used
 local function choose(facts, old, subject, question, mark, report)
@@ -412,7 +419,7 @@ local function choose(facts, old, subject, question, mark, report)
 			mark(fact.claim)
 			if not found or overrules(fact, found) then
 				found = fact
-			elseif key_of(fact) ~= key_of(found) and not overrules(found, fact) then
+			elseif key_of(fact) ~= key_of(found) and not is_overruled(facts, fact) then
 				if (question == "flags" or question == "values") and found.tier < fact.tier and fact.tier == 2 then
 					-- Each case has its own. The one that makes the case has to be among them, see Deriver:parameter.
 					continue
@@ -818,6 +825,7 @@ function Deriver:about_fields()
 		end
 		return said
 	end
+	--: is(about, fields.About)
 	return about
 end
 
@@ -3394,7 +3402,7 @@ function Deriver:check_fit(call)
 				end
 			end
 		end
-		if wrong ~= "" then
+		if wrong ~= "" and not is_overruled(self.facts, fact) then
 			self:lack("the claim " .. claims.show(fact.claim) .. " can't be about `" .. wrong .. "`", "", fact.subject, { fact.claim })
 		end
 	end

@@ -16,7 +16,9 @@ local times = require("services.times")
 local M = {}
 
 --: MailboxOptions = { tools = results.Tools, connection = services.Connection, poll_ms = Number }
---: SenderOptions = { tools = results.Tools, connection = services.Connection, from = mails.Person }
+--: SenderTools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(SenderTools, results.Tools)
+--: SenderOptions = { tools = SenderTools, connection = services.Connection, from = mails.Person }
 --: local Mail = mails.Mail
 --: local Nothing = results.Nothing
 --: Summaries = List(mailpit.MessageSummary)
@@ -112,14 +114,16 @@ function M.mailbox(options)
 	end
 	--: is_function(changed, { String, mailpit.MessageSummary, Boolean, List(String) }, { Function({ results.Told(Mail) }, { results.Running }) })
 
+	-- Which each is that was given out.
+	local known = weak_map() --: is(known, Map(Mail, String))
 	mail = function(id, about, is_read, labels)
 		--: is(id, String)
 		--: is(about, mailpit.MessageSummary)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
 		local message_id = about.MessageID or ""
-		return { sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
-			message_id = message_id ~= "" and "<" .. message_id .. ">" or "", arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
+		local made = { is_same_as = function(other) return known[other] == id end, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
+			reference = message_id ~= "" and { message_id = "<" .. message_id .. ">", earlier_message_ids = {} } or nil, arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
 			labels = labels, set_labels = function(wanted, told) return set_labels(id, about, is_read, wanted, told) end,
 			read = function(told)
 				-- Its other ways to read one mark it as read.
@@ -133,7 +137,9 @@ function M.mailbox(options)
 				return mailpit.DeleteMessagesParams(connection, { body = { IDs = only(id) } }, function(_, outcome)
 					if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
 				end)
-			end }
+			end } --: is(made, Mail)
+		known[made] = id
+		return made
 	end
 	--: is_function(mail, { String, mailpit.MessageSummary, Boolean, List(String) }, { Mail })
 	local function told_mail(about)
@@ -317,11 +323,11 @@ function M.sender(options)
 		for i, one in ipairs(mail.hidden_recipients) do hidden[i] = one.address end
 		for i, one in ipairs(mail.attachments) do attachments[i] = { Filename = one.name, ContentType = one.content_type, Content = hash.base64(one.content), ContentID = nil } end
 		local answered = mail.replies_to
-		if answered and answered.message_id ~= "" then headers["In-Reply-To"], headers.References = answered.message_id, answered.message_id end
+		if answered then headers["In-Reply-To"], headers.References = answered.message_id, table.concat(message.reference(mail, "").earlier_message_ids, " ") end
 		return mailpit.SendMessageParams(options.connection, { body = { From = { Email = from.address, Name = from.name }, To = to, Cc = cc, Bcc = hidden,
-			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = nil, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
-			-- It takes all or none.
-			local sent = { not_sent_to = {} } --: is(sent, mails.SentMail)
+			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = mail.html, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
+			-- It takes all or none, and doesn't tell which Message-ID it has given the mail.
+			local sent = { not_sent_to = {}, reference = nil, sent_at_unix_seconds = options.tools.unix_time() } --: is(sent, mails.SentMail)
 			told(results.done(sent))
 		end))
 	end }

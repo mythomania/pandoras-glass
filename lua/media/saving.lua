@@ -61,8 +61,6 @@ function M.losses_of(image, how, kept)
 end
 --: is_function(M.losses_of, { images.Image, HowPicture, Set(String) }, { List(results.Loss) })
 
---: Encode = Function({ Number, results.Told(String) }, { results.Running })
---: Judge = Function({ String, results.Told(Number) }, { results.Running })
 
 -- For impls: what the format can't keep of a film. Whether something could be seen through its pictures is only known once they're painted.
 function M.losses_of_film(film, how)
@@ -102,8 +100,8 @@ end
 -- halving. judge(content): how alike it is.
 function M.search(quality, encode, judge, told)
 	--: is(quality, OneOf(AtMost, Alike))
-	--: is(encode, Encode)
-	--: is(judge, Judge)
+	--: is(encode, Function({ Number, results.Told(String) }, { results.Running }))
+	--: is(judge, Function({ String, results.Told(Number) }, { results.Running }))
 	--: is(told, results.Told(String))
 	local steps, low, high, best = results.steps(), 1, 100, nil
 	--: is(best, Optional(String))
@@ -133,6 +131,6 @@ function M.search(quality, encode, judge, told)
 	go_on()
 	return steps.running
 end
---: is_function(M.search, { OneOf(AtMost, Alike), Encode, Judge, results.Told(String) }, { results.Running })
+--: is_function(M.search, { OneOf(AtMost, Alike), Function({ Number, results.Told(String) }, { results.Running }), Function({ String, results.Told(Number) }, { results.Running }), results.Told(String) }, { results.Running })
 
 return M

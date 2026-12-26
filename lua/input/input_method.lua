@@ -318,6 +318,7 @@ function IM:attach_ibus(conn, owner, path)
 		local cursor, visible = as_number(b[2]), as_flag(b[3])
 		if cursor and visible ~= nil then self:ibus_preedit(b[1], cursor, visible) end
 	end
+	--: is(preedit, Listener)
 	self:attach(ic, owner, {
 		CommitText = function(b) self:commit((ibus_unwrap(b[1]))) end,
 		UpdatePreeditText = preedit,
@@ -607,6 +608,7 @@ function IM:key(k, deliver)
 		e.answered, e.handled = true, reply.ok and as_flag(reply.body[1]) == true
 		self:flush()
 	end
+	--: is(answer, OnReply)
 	if ic.kind == "fcitx" then
 		local state = k["repeat"] and k.state + FCITX_REPEAT_STATE or k.state
 		self:ic_call("ProcessKeyEvent", "uuubu", { number(k.keysym), number(k.keycode), number(state), value.flag(k.release),

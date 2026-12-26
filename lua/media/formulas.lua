@@ -33,7 +33,6 @@ local M = {}
 --: IfLess = { is = "if less", a = Formula, b = Formula, then_ = Formula, otherwise = Formula }
 --: Formula = OneOf(Number, values.Moving, ColorOf, Across, Down, Seconds, Sum, Product, Least, Greatest, Difference, Quotient, Power, Sine, IfLess)
 --: Colors = List(Number)
---: Compiled = Function({ Number, Number, Colors }, { Number })
 --: Language = { number = Function({ Number }, { String }), color_of = Function({ Number, Channel }, { String }), x_px = String, y_px = String, least = Function({ String, String }, { String }), greatest = Function({ String, String }, { String }), power = Function({ String, String }, { String }), sine = Function({ String }, { String }), if_less = Function({ String, String, String, String }, { String }) }
 
 local CHANNELS = { red = 1, green = 2, blue = 3, opacity = 4 } --: is(CHANNELS, Map(String, Number))
@@ -104,7 +103,7 @@ function M.compiled(formula)
 		local number = formula
 		return function() return number end
 	end
-	local parts = {} --: is(parts, List(Compiled))
+	local parts = {} --: is(parts, List(Function({ Number, Number, Colors }, { Number })))
 	for i, one in ipairs(inside(formula)) do parts[i] = M.compiled(one) end
 	local function zero() return 0 end
 	local a, b, c, d = parts[1] or zero, parts[2] or zero, parts[3] or zero, parts[4] or zero
@@ -140,7 +139,7 @@ function M.compiled(formula)
 	end elseif formula.is == "sine" then return function(x, y, colors) return math.sin(a(x, y, colors)) end
 	else return function(x, y, colors) return a(x, y, colors) < b(x, y, colors) and c(x, y, colors) or d(x, y, colors) end end
 end
---: is_function(M.compiled, { Formula }, { Compiled })
+--: is_function(M.compiled, { Formula }, { Function({ Number, Number, Colors }, { Number }) })
 
 function M.written(formula, language)
 	--: is(formula, Formula)

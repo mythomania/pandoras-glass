@@ -42,9 +42,8 @@ local M = {}
 --: Content = { hash = String, size = Number, read = Function({ Number, Number }, { Optional(String), Optional(String) }) }
 --: Named = { hash = String, size = Number }
 -- done(content, why): called later, never at once
---: Taken = Function({ Optional(Content), Optional(String) }, {})
 -- Bytes that come in pieces. write(bytes) -> true, or nil and why. After finish or drop it's over
---: Coming = { write = Function({ String }, { Optional(Boolean), Optional(String) }), finish = Function({ Taken }, {}), drop = Function({}, {}) }
+--: Coming = { write = Function({ String }, { Optional(Boolean), Optional(String) }), finish = Function({ Function({ Optional(Content), Optional(String) }, {}) }, {}), drop = Function({}, {}) }
 
 -- content: nil if there's none in this field. parts(with_deleted)
 --: Look = { id = String, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
@@ -117,7 +116,7 @@ local M = {}
 -- whether all of it would survive a power cut now; if not, done() is called as soon as it would. close() stores the changes that still
 -- wait -> how many are lost, as another process was writing for some seconds without a pause
 --: Keeper = { person = Store, for_program = Function({ Author, Optional(Thing) }, { Store }), notice = Function({}, { Boolean }), work = Function({ Number }, { Optional(Number) }),
---:     take_in = Function({ String, Taken }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
+--:     take_in = Function({ String, Function({ Optional(Content), Optional(String) }, {}) }, {}), taking = Function({}, { Number }), path_of = Function({ Content }, { String }),
 --:     waiting = Function({}, { Number, Optional(Number), Optional(Number) }), settle = Function({ Function({}, {}) }, { Boolean }), close = Function({}, { Number }) }
 --: Options = { library = c_rows.Library, memory = memories.Memory, path = String, random = Function({ Number }, { String }), clock = Function({}, { Number }),
 --:     contents = Optional(contents_of_stores.Contents), now_ms = Function({}, { Number }), log = Function({ String }, {}), later = Optional(Function({}, {})), helper = Optional(Helper) }
@@ -131,7 +130,7 @@ local M = {}
 -- What all that is handed out by one keeper shares. queue: the changes that wait, the first one first
 -- done: tells that something was written
 --: Shared = { kept = kept_things.Kept, now_ms = Function({}, { Number }), lists = found.Lists, queue = List(Waiting), later = Function({}, {}), tidy = Function({}, {}), log = Function({ String }, {}),
---:     contents = Optional(contents_of_stores.Contents), take = Function({ String, Optional(String), Taken, Optional(String) }, {}) }
+--:     contents = Optional(contents_of_stores.Contents), take = Function({ String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {}) }
 
 local PERSON = { program = "", version = "" }
 --: is(PERSON, Author)
@@ -1210,9 +1209,9 @@ local function asked(scope, query)
 	--: is_function(meets, { Number, Number, Optional(Number) }, { Boolean })
 	local count = #links + (words ~= "" and 1 or 0)
 	local function never() return false end
-	--: is_function(never, { Number }, { Optional(Boolean) })
+	--: is(never, found.Try)
 	local function always() return true end
-	--: is_function(always, { Number }, { Optional(Boolean) })
+	--: is(always, found.Try)
 	local function trying(thing, at, parts_then)
 		--: is(thing, Number)
 		--: is(at, Optional(Number))
@@ -1254,7 +1253,7 @@ local function asked(scope, query)
 			return nil
 		end
 	end
-	--: is_function(trying, { Number, Optional(Number), Optional(Map(Number, List(Number))) }, { Function({ Number }, { Optional(Boolean) }) })
+	--: is_function(trying, { Number, Optional(Number), Optional(Map(Number, List(Number))) }, { found.Try })
 	return { kind = kind, order = query.order, links = links, with_parts = with_parts, words = words, root = root, trying = trying, meets = meets,
 		can_reach = function(thing) return inside(scope, kept:id(thing)) end }
 end
@@ -1373,7 +1372,7 @@ function M.open(options)
 	local function take(name, path, done, refused)
 		--: is(name, String)
 		--: is(path, Optional(String))
-		--: is(done, Taken)
+		--: is(done, Function({ Optional(Content), Optional(String) }, {}))
 		--: is(refused, Optional(String))
 		local why_not = refused or not contents and "this store was opened without its contents" or nil
 		if not contents or why_not then
@@ -1395,7 +1394,7 @@ function M.open(options)
 		if not helper or not helper.is_there() then return here() end
 		helper.take(name, path, function(is_done, hashed, size, why) if is_done then finish(hashed, size, why) else here() end end)
 	end
-	--: is_function(take, { String, Optional(String), Taken, Optional(String) }, {})
+	--: is_function(take, { String, Optional(String), Function({ Optional(Content), Optional(String) }, {}), Optional(String) }, {})
 	local shared = { kept = kept, now_ms = options.now_ms, lists = found.new(kept, options.memory, options.now_ms, later, tidy), queue = queue, later = later, tidy = tidy, log = options.log,
 		contents = contents, take = take }
 	--: is(shared, Shared)

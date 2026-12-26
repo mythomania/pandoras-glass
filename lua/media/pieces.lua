@@ -7,11 +7,10 @@ local results = require("results")
 
 local M = {}
 
---: Give = Function({ Optional(String), Optional(results.Trouble) }, {})
 
 function M.write(place, more, told)
 	--: is(place, folders.NewPlace)
-	--: is(more, Function({ Give }, {}))
+	--: is(more, Function({ Function({ Optional(String), Optional(results.Trouble) }, {}) }, {}))
 	--: is(told, results.Told(folders.File))
 	local steps, begin = results.steps(), place.folder.add_file_in_pieces
 	if not begin then
@@ -58,6 +57,6 @@ function M.write(place, more, told)
 	end))
 	return steps.running
 end
---: is_function(M.write, { folders.NewPlace, Function({ Give }, {}), results.Told(folders.File) }, { results.Running })
+--: is_function(M.write, { folders.NewPlace, Function({ Function({ Optional(String), Optional(results.Trouble) }, {}) }, {}), results.Told(folders.File) }, { results.Running })
 
 return M

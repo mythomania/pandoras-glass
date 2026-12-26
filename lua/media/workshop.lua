@@ -69,13 +69,13 @@ function M.work(workshop, inputs, start, told)
 			local function go_on()
 				local file = table.remove(left)
 				if not file then return told(result) end
-				file.remove(go_on)
+				file.remove(function() go_on() end)
 			end
 			--: is_function(go_on, {}, {})
 			go_on()
 		end)
 	end
-	--: is_function(tell, { results.Result(T) }, {})
+	--: is(tell, results.Told(T))
 	local bench = { folder = workshop.folder, steps = steps, names = names, name = name, tell = tell, run = function(call, input, next_)
 		--: is(call, words.Call)
 		--: is(input, Optional(String))
@@ -137,7 +137,7 @@ function M.work(workshop, inputs, start, told)
 		end))
 	end
 	--: is_function(write, {}, {})
-	if #inputs == 0 then steps.now(results.later(workshop.tools, write, { is = "stopped" })) else write() end
+	if #inputs == 0 then steps.now(results.later(workshop.tools, function() write() end, { is = "stopped" })) else write() end
 	return steps.running
 end
 --: is_function(M.work, { Workshop, List(Input), Function({ Bench(T) }, {}), results.Told(T) }, { results.Running })

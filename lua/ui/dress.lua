@@ -28,8 +28,7 @@ local M = {}
 
 local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, math.rad
 
---: Pictures = Function({ String }, { Optional(paints.Image) })
---: Options = { person = elements.Person, state = states.State, pictures = Optional(Pictures) }
+--: Options = { person = elements.Person, state = states.State, pictures = Optional(Function({ String }, { Optional(paints.Image) })) }
 
 -- What is passed on to what is inside.
 --: Ink = { size = Number, color = looks.Color, weight = Number, align = String }
@@ -528,7 +527,7 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 	--: is(h, Number)
 	--: is(em, Number)
 	--: is(ink, Number)
-	--: is(pictures, Pictures)
+	--: is(pictures, Function({ String }, { Optional(paints.Image) }))
 	if layer.kind == "linear" then
 		local x0, y0, x1, y1 = display.line(0, 0, w, h, rad(layer.angle))
 		return list:shape(base, { kind = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, stops = stops_of(layer.stops, ink), repeats = layer.repeats })
@@ -606,7 +605,7 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 	--: is(h, Number)
 	--: is(em, Number)
 	--: is(ink, Number)
-	--: is(pictures, Pictures)
+	--: is(pictures, Function({ String }, { Optional(paints.Image) }))
 	--: is(ring, Boolean)
 	local round, border = (r.round or 0) * em, r.line and 1 or 0
 	local fill, line, behind, shadows = r.fill and value_of(r.fill, ink), r.line and value_of(r.line, ink), r.behind or {}, r.shadows or {}
@@ -680,7 +679,7 @@ local function has(all, word)
 end
 
 local function no_pictures() return nil end
---: is(no_pictures, Pictures)
+--: is(no_pictures, Function({ String }, { Optional(paints.Image) }))
 
 function M.new(o)
 	--: is(o, Options)

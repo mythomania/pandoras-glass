@@ -17,7 +17,7 @@ return function(object, options, each, done)
 	--: is(done, Function({}, {}))
 	local waiting, seen, stops, open, is_stopped = { object.path }, {}, {}, 0, false
 	--: is(seen, Set(String))
-	--: is(stops, Map(String, services.Stop))
+	--: is(stops, Map(String, Function({}, {})))
 	seen[object.path] = true
 	local function go_on()
 		while not is_stopped and open < AT_ONCE and #waiting > 0 do

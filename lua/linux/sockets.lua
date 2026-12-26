@@ -13,7 +13,6 @@ local processes = require("linux.processes")
 local MOST_DESCRIPTORS = 256
 
 --: local Descriptor = libc.Descriptor
---: Handler = Function({}, {})
 -- served: whether watched descriptors or wake's handlers were served meanwhile.
 --: Received = { data = String, fds = List(Descriptor), served = Boolean }
 
@@ -31,10 +30,10 @@ return function(c, memory, log)
 	end
 
 	local watched, events_of = {}, {}
-	--: is(watched, Map(Descriptor, Handler))
+	--: is(watched, Map(Descriptor, Function({}, {})))
 	--: is(events_of, Map(Descriptor, Number))
 	local wakes = {}
-	--: is(wakes, Map(Handler, Number))
+	--: is(wakes, Map(Function({}, {}), Number))
 	local now_ms = processes(c).now_ms
 	local in_handler = false
 
@@ -43,7 +42,7 @@ return function(c, memory, log)
 	-- handler nil stops it. A recv inside a handler serves no others.
 	function M.watch(fd, handler, mode)
 		--: is(fd, Descriptor)
-		--: is(handler, Optional(Handler))
+		--: is(handler, Optional(Function({}, {})))
 		--: is(mode, Optional(String))
 		watched[fd] = handler
 		events_of[fd] = handler and (mode == "both" and c.POLLIN + c.POLLOUT or mode == "write" and c.POLLOUT or c.POLLIN) or nil
@@ -52,14 +51,14 @@ return function(c, memory, log)
 	-- Calls handler() once, while a recv or M.wait waits, when processes.now_ms has reached
 	-- time; time nil stops it. A handler has one time: a new one replaces it.
 	function M.wake(handler, time)
-		--: is(handler, Handler)
+		--: is(handler, Function({}, {}))
 		--: is(time, Optional(Number))
 		wakes[handler] = time
 	end
 
 	-- Returns what went wrong, or nil.
 	local function serve(handler)
-		--: is(handler, Handler)
+		--: is(handler, Function({}, {}))
 		in_handler = true
 		local ok, err = attempt(function()
 			handler()
@@ -114,7 +113,7 @@ return function(c, memory, log)
 		end
 		if not in_handler then
 			local due, now = {}, now_ms()
-			--: is(due, List(Handler))
+			--: is(due, List(Function({}, {})))
 			for handler, time in pairs(wakes) do
 				if time <= now then due[#due + 1] = handler end
 			end

@@ -130,7 +130,7 @@ return function(options)
 					at = at + many
 					next_piece()
 				end, function(answer)
-					local request = own:sound(number, from + at, many, answer)
+					local request = own:sound(number, from + at, many, function(samples, why) answer(samples, why) end)
 					return function() request:cancel() end
 				end))
 			end
@@ -153,7 +153,7 @@ return function(options)
 				for i, line in ipairs(result.value) do out[i] = { at_seconds = line.at, seconds = line.length, text = line.text } end
 				told(results.done(out))
 			end, function(answer)
-				local request = own:lines(number, from, to, answer)
+				local request = own:lines(number, from, to, function(lines, why) answer(lines, why) end)
 				return function() request:cancel() end
 			end)
 		end }
@@ -276,7 +276,7 @@ return function(options)
 					if count.is ~= "done" then return ended(count) end
 					look_for_cover(count.value / rate)
 				end, function(answer)
-					local request = own:count_pictures(answer)
+					local request = own:count_pictures(function(count, why) answer(count, why) end)
 					return function() request:cancel() end
 				end))
 			end, function(answer)

@@ -52,7 +52,6 @@ local M = {}
 --: Cached = { at = Number, scale = Number, frame = Frame, image = Image }
 -- what: is called for each step instead of painting it, if somebody only wants to know which there are.
 --: Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}), painted = Map(Picture, List(Cached)) }
---: Next = Function({ Image }, {})
 
 -- As far as a Gaussian is more than 1/255 of anything (5 standard deviations: less than 1e-6).
 local FAR = 5
@@ -66,7 +65,7 @@ local function count_of(frame) return frame.width_px * frame.height_px end
 local function carry_out(job, step, next_)
 	--: is(job, Job)
 	--: is(step, Step)
-	--: is(next_, Next)
+	--: is(next_, Function({ Image }, {}))
 	local painter, frame = job.options.painter, step.frame
 	local why = painter.why_not(step)
 	if why then return job.fail(results.failed(why)) end
@@ -76,7 +75,7 @@ local function carry_out(job, step, next_)
 		next_(result.value)
 	end))
 end
---: is_function(carry_out, { Job, Step, Next }, {})
+--: is_function(carry_out, { Job, Step, Function({ Image }, {}) }, {})
 
 local function placed(image, left, top)
 	--: is(image, Image)
@@ -104,7 +103,7 @@ end
 --: is_function(pause, { Job, Function({}, {}) }, {})
 
 local paint_picture = nil
---: is(paint_picture, Optional(Function({ Job, Picture, Number, Number, Frame, Next }, {})))
+--: is(paint_picture, Optional(Function({ Job, Picture, Number, Number, Frame, Function({ Image }, {}) }, {})))
 -- The pixels of the picture in `window`, as it is at `at`, `scale` times as large.
 local function paint(job, picture, scale, at, window, next_)
 	--: is(job, Job)
@@ -112,7 +111,7 @@ local function paint(job, picture, scale, at, window, next_)
 	local own = paint_picture
 	if own then own(job, picture, scale, at, window, next_) end
 end
---: is_function(paint, { Job, Picture, Number, Number, Frame, Next }, {})
+--: is_function(paint, { Job, Picture, Number, Number, Frame, Function({ Image }, {}) }, {})
 
 local function paint_all(job, list, scale, at, window, next_)
 	--: is(job, Job)
@@ -136,7 +135,7 @@ local function noise(job, picture, window, next_)
 	--: is(job, Job)
 	--: is(picture, pictures.Noise)
 	--: is(window, Frame)
-	--: is(next_, Next)
+	--: is(next_, Function({ Image }, {}))
 	local out, squares = images.new(job.options.memory, window), {}
 	--: is(squares, List(Frame))
 	for y = floor(window.top_px / SQUARE), ceil((window.top_px + window.height_px) / SQUARE) - 1 do
@@ -158,7 +157,7 @@ local function noise(job, picture, window, next_)
 	--: is_function(go_on, {}, {})
 	go_on()
 end
---: is_function(noise, { Job, pictures.Noise, Frame, Next }, {})
+--: is_function(noise, { Job, pictures.Noise, Frame, Function({ Image }, {}) }, {})
 
 local function turned(job, picture, scale, at, window, next_)
 	--: is(job, Job)
@@ -166,7 +165,7 @@ local function turned(job, picture, scale, at, window, next_)
 	--: is(scale, Number)
 	--: is(at, Number)
 	--: is(window, Frame)
-	--: is(next_, Next)
+	--: is(next_, Function({ Image }, {}))
 	local memory, degrees, inner = job.options.memory, values.at(picture.degrees_clockwise, at) % 360, pictures.frame_at(picture.picture, at)
 	if not inner then return job.fail(results.failed("what goes on for ever has no middle to be turned around: frame it first")) end
 	local own = images.whole(inner, scale)
@@ -183,7 +182,7 @@ local function turned(job, picture, scale, at, window, next_)
 			function(done) next_(images.cut(memory, done, window)) end)
 	end)
 end
---: is_function(turned, { Job, pictures.Turned, Number, Number, Frame, Next }, {})
+--: is_function(turned, { Job, pictures.Turned, Number, Number, Frame, Function({ Image }, {}) }, {})
 
 local function painted(job, picture, scale, at, window, next_)
 	--: is(job, Job)
@@ -191,7 +190,7 @@ local function painted(job, picture, scale, at, window, next_)
 	--: is(scale, Number)
 	--: is(at, Number)
 	--: is(window, Frame)
-	--: is(next_, Next)
+	--: is(next_, Function({ Image }, {}))
 	local memory = job.options.memory
 	local own = pictures.frame_at(picture, at)
 	-- Its edges, and what of them is wanted.
@@ -290,7 +289,7 @@ local function painted(job, picture, scale, at, window, next_)
 		end)
 	else return paint(job, pictures.simplified(picture), scale, at, window, next_) end
 end
---: is_function(painted, { Job, Picture, Number, Number, Frame, Next }, {})
+--: is_function(painted, { Job, Picture, Number, Number, Frame, Function({ Image }, {}) }, {})
 
 paint_picture = function(job, picture, scale, at, window, next_)
 	--: is(picture, Picture)

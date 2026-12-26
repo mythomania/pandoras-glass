@@ -41,7 +41,6 @@ local M = {}
 --: Wanted = { sound = Sound, samples_per_second = Number, channels = Number, first = Number, count = Number }
 --: Options = { tools = results.Tools, memory = memories.Memory, mixer = Mixer }
 --: Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}) }
---: Next = Function({ Samples }, {})
 
 -- 6 minutes of 48000 Hz with 4 channels.
 local MOST = 2 ^ 26
@@ -97,7 +96,7 @@ end
 local function carry_out(job, step, next_)
 	--: is(job, Job)
 	--: is(step, Step)
-	--: is(next_, Next)
+	--: is(next_, Function({ Samples }, {}))
 	local why = job.options.mixer.why_not(step)
 	if why then return job.fail(results.failed(why)) end
 	job.steps.now(job.options.mixer.mix(step, function(result)
@@ -105,7 +104,7 @@ local function carry_out(job, step, next_)
 		next_(result.value)
 	end))
 end
---: is_function(carry_out, { Job, Step, Next }, {})
+--: is_function(carry_out, { Job, Step, Function({ Samples }, {}) }, {})
 
 local mix
 
@@ -116,7 +115,7 @@ local function mixed(job, all, samples_per_second, channels, first, count, next_
 	--: is(channels, Number)
 	--: is(first, Number)
 	--: is(count, Number)
-	--: is(next_, Next)
+	--: is(next_, Function({ Samples }, {}))
 	local list = {} --: is(list, List(Samples))
 	local function next_one()
 		local sound = all[#list + 1]
@@ -129,7 +128,7 @@ local function mixed(job, all, samples_per_second, channels, first, count, next_
 	--: is_function(next_one, {}, {})
 	next_one()
 end
---: is_function(mixed, { Job, List(Sound), Number, Number, Number, Number, Next }, {})
+--: is_function(mixed, { Job, List(Sound), Number, Number, Number, Number, Function({ Samples }, {}) }, {})
 
 local function largest_common(a, b)
 	while b > 0 do a, b = b, a % b end
@@ -143,12 +142,12 @@ local function read(job, source, samples_per_second, first, count, next_)
 	--: is(samples_per_second, Number)
 	--: is(first, Number)
 	--: is(count, Number)
-	--: is(next_, Next)
+	--: is(next_, Function({ Samples }, {}))
 	local memory, own = job.options.memory, source.samples_per_second
 	local function get(from, many, go_on)
 		--: is(from, Number)
 		--: is(many, Number)
-		--: is(go_on, Next)
+		--: is(go_on, Function({ Samples }, {}))
 		-- Sources only know what is after their beginning.
 		local lead = min(many, max(0, -from))
 		if lead == many then return go_on(M.new(memory, own, source.channels, many)) end
@@ -157,7 +156,7 @@ local function read(job, source, samples_per_second, first, count, next_)
 			go_on(lead == 0 and result.value.count == many and result.value or M.cut(memory, result.value, -lead, many))
 		end))
 	end
-	--: is_function(get, { Number, Number, Next }, {})
+	--: is_function(get, { Number, Number, Function({ Samples }, {}) }, {})
 	local whole = floor(first + 0.5)
 	if own == samples_per_second and math.abs(first - whole) < NEARLY then return get(whole, count, next_) end
 	local step, begin = own / samples_per_second, first
@@ -177,7 +176,7 @@ local function read(job, source, samples_per_second, first, count, next_)
 		end)
 	end)
 end
---: is_function(read, { Job, sounds.SoundSource, Number, Number, Number, Next }, {})
+--: is_function(read, { Job, sounds.SoundSource, Number, Number, Number, Function({ Samples }, {}) }, {})
 
 local function noise(job, sound, samples_per_second, first, count, next_)
 	--: is(job, Job)
@@ -185,7 +184,7 @@ local function noise(job, sound, samples_per_second, first, count, next_)
 	--: is(samples_per_second, Number)
 	--: is(first, Number)
 	--: is(count, Number)
-	--: is(next_, Next)
+	--: is(next_, Function({ Samples }, {}))
 	local out, at = M.new(job.options.memory, samples_per_second, 1, count), 0
 	local begin = floor(first + 0.5)
 	local function next_piece()
@@ -202,7 +201,7 @@ local function noise(job, sound, samples_per_second, first, count, next_)
 	--: is_function(next_piece, {}, {})
 	next_piece()
 end
---: is_function(noise, { Job, sounds.Noise, Number, Number, Number, Next }, {})
+--: is_function(noise, { Job, sounds.Noise, Number, Number, Number, Function({ Samples }, {}) }, {})
 
 local function stretched(job, sound, samples_per_second, channels, first, count, next_)
 	--: is(job, Job)
@@ -211,7 +210,7 @@ local function stretched(job, sound, samples_per_second, channels, first, count,
 	--: is(channels, Number)
 	--: is(first, Number)
 	--: is(count, Number)
-	--: is(next_, Next)
+	--: is(next_, Function({ Samples }, {}))
 	local out, speed = M.new(job.options.memory, samples_per_second, channels, count), sound.speed
 	local long, overlap, rest = floor(STRETCHED * samples_per_second), floor(OVERLAP * samples_per_second), first - floor(first)
 	local begin = floor(first)
@@ -238,7 +237,7 @@ local function stretched(job, sound, samples_per_second, channels, first, count,
 	--: is_function(next_piece, {}, {})
 	next_piece()
 end
---: is_function(stretched, { Job, sounds.Stretched, Number, Number, Number, Number, Next }, {})
+--: is_function(stretched, { Job, sounds.Stretched, Number, Number, Number, Number, Function({ Samples }, {}) }, {})
 
 local function sequence(job, sound, samples_per_second, channels, first, count, next_)
 	--: is(job, Job)
@@ -247,7 +246,7 @@ local function sequence(job, sound, samples_per_second, channels, first, count, 
 	--: is(channels, Number)
 	--: is(first, Number)
 	--: is(count, Number)
-	--: is(next_, Next)
+	--: is(next_, Function({ Samples }, {}))
 	local out, start, i = M.new(job.options.memory, samples_per_second, channels, count), 0, 0
 	local function next_part()
 		i = i + 1
@@ -266,7 +265,7 @@ local function sequence(job, sound, samples_per_second, channels, first, count, 
 	--: is_function(next_part, {}, {})
 	next_part()
 end
---: is_function(sequence, { Job, sounds.Sequence, Number, Number, Number, Number, Next }, {})
+--: is_function(sequence, { Job, sounds.Sequence, Number, Number, Number, Number, Function({ Samples }, {}) }, {})
 
 function mix(job, sound, samples_per_second, channels, first, count, next_)
 	--: is(job, Job)
@@ -275,7 +274,7 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 	--: is(channels, Number)
 	--: is(first, Number)
 	--: is(count, Number)
-	--: is(next_, Next)
+	--: is(next_, Function({ Samples }, {}))
 	local memory, own = job.options.memory, sounds.channels_of(sound)
 	-- There is nothing before the beginning.
 	if first < -NEARLY then
@@ -325,7 +324,7 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 		return stretched(job, sound, samples_per_second, own, first, count, finish)
 	else return sequence(job, sound, samples_per_second, channels, first, count, next_) end
 end
---: is_function(mix, { Job, Sound, Number, Number, Number, Number, Next }, {})
+--: is_function(mix, { Job, Sound, Number, Number, Number, Number, Function({ Samples }, {}) }, {})
 
 function M.mix(options, wanted, told)
 	--: is(options, Options)

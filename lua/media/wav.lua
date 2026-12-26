@@ -86,7 +86,7 @@ function M.saver(options)
 			if result.is ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end
-		--: is_function(finish, { results.Result(folders.File) }, {})
+		--: is(finish, results.Told(folders.File))
 		local writing = pieces.write(place, function(give)
 			if at < 0 then
 				at = 0

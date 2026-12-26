@@ -10,6 +10,8 @@
 --   Running: stop() asks for its end. What became of it is still told: often "stopped", but it can be anything else. follow_progress(hear): how far it is, from
 --     then on; nil if nothing can be said on the way. total: nil if nobody knows
 --   WithLosses: a value that isn't all that was asked for: what is lost, and why. No losses: nothing is
+--   Content(String), Password(String): a String, and what it is, for who watches what is done (lua/watching.lua): content, which is what somebody wrote or made, only
+--     if that was asked for, and a password never. Names aren't content
 --   Login: what something needs that tells "needs login"
 --   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last
 --   Follower: started(gap): from now on it hears: told once at first, and again after each interruption. heard(value): one more. interrupted(why):
@@ -34,11 +36,12 @@ local M = {}
 --: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
 --: function Told(T) return Function({ Result(T) }, {}) end
 --: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "seconds") }
---: HearProgress = Function({ Progress }, {})
---: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ HearProgress }, {})) }
+--: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
 --: Loss = { what = String, why = String }
 --: function WithLosses(T) return { value = T, losses = List(Loss) } end
---: Login = { user_name = String, password = String }
+--: function Content(T) return T end
+--: function Password(T) return T end
+--: Login = { user_name = String, password = Password(String) }
 --: function Part(T) return { items = List(T), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
 --: Gap = { can_have_missed_some = Boolean }
 --: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end
@@ -46,7 +49,7 @@ local M = {}
 --: Nothing = {}
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: Steps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }) }
---: ProgressingSteps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }), tell_progress = HearProgress }
+--: ProgressingSteps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }), tell_progress = Function({ Progress }, {}) }
 --: extends(ProgressingSteps, Steps)
 
 M.nothing = { is = "done", value = {} } --: is(M.nothing, Done(Nothing))
@@ -106,7 +109,7 @@ end
 
 function M.steps_with_progress()
 	local steps, hearing = M.steps(), {}
-	--: is(hearing, List(HearProgress))
+	--: is(hearing, List(Function({ Progress }, {})))
 	return { now = steps.now, is_stopped = steps.is_stopped, running = { stop = steps.running.stop, follow_progress = function(hear) hearing[#hearing + 1] = hear end },
 		tell_progress = function(progress) for _, hear in ipairs(hearing) do hear(progress) end end }
 end
@@ -122,7 +125,7 @@ function M.list_all(list, told)
 		local more = result.value.list_more
 		if more then steps.now(more(hear)) else told({ is = "done", value = all }) end
 	end
-	--: is_function(hear, { Result(Part(T)) }, {})
+	--: is(hear, Told(Part(T)))
 	steps.now(list(hear))
 	return steps.running
 end

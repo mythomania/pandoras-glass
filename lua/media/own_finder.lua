@@ -11,7 +11,6 @@ local sounds = require("media.sounds")
 
 local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 
---: Pause = Function({}, {})
 --: Biquad = { b0 = Number, b1 = Number, b2 = Number, a1 = Number, a2 = Number }
 
 -- How much is read at once (seconds).

@@ -22,7 +22,6 @@ local sftp = require("services.sftp")
 --: Names = { oldpath = String, newpath = String }
 --: extends(Names, sftp.Rename_takes)
 --: extends(Names, sftp.Rename_over_takes)
---: Fail = Function({ results.Trouble }, {})
 
 -- Bytes that wait in memory at once.
 local PIECE = 8 * 2 ^ 20
@@ -55,12 +54,13 @@ return function(options)
 	local M = {}
 	-- Where each folder is that was given out, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
+	local files = weak_map() --: is(files, Map(folders.File, String))
 
 	-- Whatever is at a path, as next_ gets it.
 	local function look(steps, path, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
 		steps.now(sftp.lstat(connection, { path = path }, outcomes.expect(false, fail, next_)))
 	end
@@ -71,7 +71,7 @@ return function(options)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Optional(Attributes))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		if attributes then
 			return look(steps, path, fail, function(now)
@@ -83,13 +83,13 @@ return function(options)
 			if trouble.is == "failed" then next_() else fail(trouble) end
 		end, function() fail(results.failed("there is something called " .. name .. " already")) end)
 	end
-	--: is_function(check, { results.Steps, String, String, Optional(Attributes), Fail, Function({}, {}) }, {})
+	--: is_function(check, { results.Steps, String, String, Optional(Attributes), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	-- Of something that has got a new name just now.
 	local function found(steps, path, told, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
 		look(steps, path, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, next_)
 	end
@@ -150,7 +150,7 @@ return function(options)
 		--: is(attributes, Optional(Attributes))
 		--: is(to, String)
 		--: is(to_name, String)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
 		local problem = folders.problem_of_name(to_name)
 		if problem then
@@ -167,17 +167,17 @@ return function(options)
 		if attributes then check(steps, path, name, attributes, told, go_on) else go_on() end
 		return steps.running
 	end
-	--: is_function(rename, { String, String, Optional(Attributes), String, String, Fail, Function({ Attributes }, {}) }, { Running })
+	--: is_function(rename, { String, String, Optional(Attributes), String, String, Function({ results.Trouble }, {}), Function({ Attributes }, {}) }, { Running })
 	-- place: nil and nothing done if it's of another server
 	local function into(place, told)
 		--: is(place, folders.NewPlace)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		local own = places[place.folder]
 		if own then return own .. "/" .. place.name end
 		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
 		return nil
 	end
-	--: is_function(into, { folders.NewPlace, Fail }, { Optional(String) })
+	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}) }, { Optional(String) })
 
 	local function remove(path, told)
 		--: is(path, String)
@@ -199,8 +199,8 @@ return function(options)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.File) }, { Running })
 		local permissions = attributes.permissions
-		return {
-			is = "file", name = name, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime,
+		local own = {
+			is = "file", name = name, is_same_as = function(other) return files[other] == path end, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime,
 			is_program = permissions and permissions % 128 >= 64,
 			read = function(told)
 				local steps = results.steps_with_progress()
@@ -238,7 +238,9 @@ return function(options)
 				end)
 				return steps.running
 			end,
-		}
+		} --: is(own, folders.File)
+		files[own] = path
+		return own
 	end
 	--: is_function(M.file, { String, String, Attributes }, { folders.File })
 
@@ -261,7 +263,7 @@ return function(options)
 			return rename(path, name, nil, to, to_name, told, function() told(results.done(M.subfolder(to, to_name))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
-		local own = folders.subfolder(name, M.folder(path), function(told)
+		local own = folders.subfolder(name, M.folder(path), function(other) return places[other] == path end, function(told)
 			return sftp.rmdir(connection, { path = path }, outcomes.expect(true, told, function() told(results.nothing) end))
 		end, function(to, told) return renamed(beside .. to, to, told) end, function(place, told)
 			local to = into(place, told)

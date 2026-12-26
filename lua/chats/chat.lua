@@ -31,11 +31,11 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Running
---: Quoted = { sender_name = Optional(String), text = Optional(String) }
---: SentFile = { name = String, content_type = String, size_bytes = Optional(Number), read = Function({ results.Told(String) }, { Running }) }
---: NewFile = { name = String, content_type = String, content = String, text = Optional(String) }
+--: Quoted = { sender_name = Optional(String), text = Optional(results.Content(String)) }
+--: SentFile = { name = String, content_type = String, size_bytes = Optional(Number), read = Function({ results.Told(results.Content(String)) }, { Running }) }
+--: NewFile = { name = String, content_type = String, content = results.Content(String), text = Optional(results.Content(String)) }
 --: Reaction = { text = String, by_name = String, is_mine = Boolean, take_back = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
---: Message = { sender_name = String, text = String, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ String, results.Told(Message) }, { Running })), edit = Optional(Function({ String, results.Told(Message) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })), react = Optional(Function({ String, results.Told(Reaction) }, { Running })) }
+--: Message = { sender_name = String, text = results.Content(String), said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.Told(Message) }, { Running })), edit = Optional(Function({ results.Content(String), results.Told(Message) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })), react = Optional(Function({ String, results.Told(Reaction) }, { Running })) }
 --: Said = { is = "said", message = Message }
 --: Edited = { is = "edited", message = Message }
 --: Removed = { is = "removed", message = Message }
@@ -43,7 +43,7 @@ local M = {}
 --: TakenBack = { is = "reaction taken back", message = Message, reaction = Reaction }
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Person = { name = String, shown_name = Optional(String), is_me = Boolean }
---: Chat = { can_have_lines = Boolean, send_text = Function({ String, results.Told(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.Told(Message) }, { Running })), list_people = Function({ results.Told(List(Person)) }, { Running }), follow_messages = Function({ results.Follower(Happening) }, { Running }), list_messages = Optional(Function({ results.Told(results.Part(Message)) }, { Running })) }
+--: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.Told(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.Told(Message) }, { Running })), list_people = Function({ results.Told(List(Person)) }, { Running }), follow_messages = Function({ results.Follower(Happening) }, { Running }), list_messages = Optional(Function({ results.Told(results.Part(Message)) }, { Running })) }
 
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
 

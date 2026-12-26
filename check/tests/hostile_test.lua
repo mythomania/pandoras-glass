@@ -98,18 +98,18 @@ local CASES = {
 		return "--: A0 = Function({ Number }, {})\n--: B0 = Function({ Number }, {})\n"
 			.. lines(1, n, "--: A$ = Function({ A$-1, A$-1 }, { A$-1 })\n--: B$ = Function({ B$-1, B$-1 }, { B$-1 })")
 			.. used_as("A" .. n, "B" .. n)
-	end, "passes" },
+	end, "not a B39" },
 	{ "functions with a parameter that double", 40, function(n)
 		return "--: function A(T) return Function({ T, T }, { T }) end\n--: function B(T) return Function({ T, T }, { T }) end\n"
 			.. used_as(nested("A", n, "Number"), nested("B", n, "Number"))
-	end, "passes" },
+	end, "not a B(" },
 	{ "tables with a parameter that double", 60, function(n)
 		return "--: function A(T) return { a = T, b = T } end\n" .. used_as(nested("A", n, "Number"), nested("A", n, "String"))
-	end, "expected, got" },
+	end, "needs an A" },
 	{ "cases with a parameter that double", 60, function(n)
 		return "--: function A(T) return OneOf({ is = \"a\", x = T, y = T }, { is = \"b\", x = T }) end\n"
 			.. used_as(nested("A", n, "Number"), nested("A", n, "String"))
-	end, "expected, got" },
+	end, "needs an A" },
 	{ "a function type that is spelled out for more types each time", 40, function(n)
 		return "--: function A0(T) return Function({ T }, {}) end\n"
 			.. lines(1, n, "--: function A$(T) return Function({ A$-1(List(T)), A$-1(Function({ T }, {})) }, {}) end")

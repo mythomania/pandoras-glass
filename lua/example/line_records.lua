@@ -10,6 +10,8 @@ local lines = require("web.line")
 local owns = require("example.own")
 local things = require("things.store")
 
+--: extends(lines.End, things.Ended)
+
 local M = {}
 
 function M.devices(own)

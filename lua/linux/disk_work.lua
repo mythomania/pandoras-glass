@@ -18,7 +18,6 @@ local paths = require("path")
 
 --: local Value = apart_values.Value
 --: local Status = files.Status
---: Work = Function({ List(Value) }, { Optional(List(Value)), Optional(String) })
 
 local NONE = apart_values.NONE
 
@@ -66,7 +65,7 @@ local function work(disk, memory, random)
 	--: is(memory, memories.Memory)
 	--: is(random, Function({ Number }, { String }))
 	local does, writing = {}, {}
-	--: is(does, Map(String, Work)); is(writing, Map(String, files.File))
+	--: is(does, Map(String, Function({ List(Value) }, { Optional(List(Value)), Optional(String) }))); is(writing, Map(String, files.File))
 	local function name_of(path)
 		--: is(path, String)
 		return path:match("[^/]*$") or path

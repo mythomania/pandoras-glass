@@ -31,7 +31,6 @@ local M = {}
 --: Most = { seconds = Number, bytes = Number }
 --: Options = { tools = results.Tools, memory = memories.Memory }
 --: Keeping = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})), finish = Function({}, {}) }
---: ImageTold = results.Told(images.Image)
 --: Seen = { at = Number, image = images.Image }
 --: Heard = { first = Number, samples = sounds.Samples }
 
@@ -44,7 +43,7 @@ function M.newest(tools, live, told)
 	local newest, ended, waiting = nil, nil, {}
 	--: is(newest, Optional(images.Image))
 	--: is(ended, Optional(results.Trouble))
-	--: is(waiting, Map(Number, ImageTold))
+	--: is(waiting, Map(Number, results.Told(images.Image)))
 	local count = 0
 	local function tell_all(result)
 		--: is(result, results.Result(images.Image))

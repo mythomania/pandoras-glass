@@ -5,13 +5,12 @@ local results = require("results")
 
 local M = {}
 
---: Pause = Function({}, {})
 
 local SLICE_MS = 4
 
 function M.run(tools, calculate, told)
 	--: is(tools, results.Tools)
-	--: is(calculate, Function({ Pause }, { T }))
+	--: is(calculate, Function({ Function({}, {}) }, { T }))
 	--: is(told, results.Told(T))
 	local made, is_stopped = nil, false
 	--: is(made, Optional(results.Done(T)))
@@ -31,6 +30,6 @@ function M.run(tools, calculate, told)
 	tools.wake(slice, tools.now_ms())
 	return { stop = function() is_stopped = true end }
 end
---: is_function(M.run, { results.Tools, Function({ Pause }, { T }), results.Told(T) }, { results.Running })
+--: is_function(M.run, { results.Tools, Function({ Function({}, {}) }, { T }), results.Told(T) }, { results.Running })
 
 return M
