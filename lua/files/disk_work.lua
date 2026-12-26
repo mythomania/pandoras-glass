@@ -810,6 +810,7 @@ local function work(disk, memory, random)
 		copying[id] = nil
 		local now, why = own.now, own.why or error_of
 		if not now then return nil, why end
+		if error_of then own.lost[#own.lost + 1] = { kind = "fields", fields = { what = "it", why = "it was copied, but not all originals were removed: " .. error_of } } end
 		return { true, own.files, own.bytes, to_value(now), { kind = "items", items = own.lost } }, nil
 	end
 	function does.stop_copying(given)
