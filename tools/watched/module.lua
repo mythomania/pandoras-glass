@@ -8,6 +8,7 @@
 -- for one that only compares, or anything else with at most one value and one result; texts, numbers, booleans; and such tables again, with List, Map(String, …), Optional, WithLosses and
 -- OneOf. A type with a parameter of another module is watched where it has a name with what is in it, as Shelf = marks.Shelf(Thing). Those of a OneOf are told apart by a field that is a text for each; a number, a text or a boolean can be among them. results.Content(String) and results.Password(String) are texts
 -- that a watcher doesn't get, unless it wants the first. Content can also be one of bind.memory's types.
+-- results.Unwatched(T) is passed on as it is, and nobody is told of it. A case of a OneOf can be that, too, where it is what a Follower hears.
 -- Types that are `local` to the file belong to its own functions and not to the interface: they can have anything in them.
 local M = {}
 
@@ -97,7 +98,7 @@ local function declared(parse, name, read, seen)
 			local own = node.object.name
 			if required[own] and not others[own] then others[own] = declared(parse, required[own], read, seen) end
 		elseif node.type == "Table" then for _, item in ipairs(node.items) do look(item.value) end
-		elseif node.type == "Call" then
+		elseif node.type == "Call" and call_of(node, aliases) ~= "results.Unwatched" then
 			look(node.callee)
 			for _, one in ipairs(node.args) do look(one) end
 		end
@@ -136,7 +137,7 @@ function analyzed(own_declared)
 			for _, item in ipairs(node.items) do if has_functions(item.value, seen) then return true end end
 		elseif node.type == "Call" then
 			local called, args = call_of(node, aliases)
-			if called == "Function" then return true end
+			if called == "Function" then return true elseif called == "results.Unwatched" then return false end
 			for _, one in ipairs(args) do if has_functions(one, seen) then return true end end
 		end
 		return false
@@ -155,6 +156,12 @@ function analyzed(own_declared)
 			return special
 		end
 		return node.type == "Index" and node.object.name == "results" and node.key.value or nil
+	end
+	-- What is in results.Unwatched(T), or in an Optional one, or nil
+	local function unwatched(node)
+		if node.type ~= "Call" then return nil end
+		local called, args = call_of(node, aliases)
+		return called == "results.Unwatched" and args[1] or called == "Optional" and unwatched(args[1]) or nil
 	end
 	-- The function of a type, or of an Optional one, and whether it is that.
 	local function function_of(node)
@@ -181,6 +188,7 @@ function analyzed(own_declared)
 	-- Where content or a password is that comes with a value, and isn't behind a function: { ["Message.text"] = true }
 	function places_in(node, where, found, seen)
 		node = named(node)
+		if unwatched(node) then return found end
 		local special = of_results(node)
 		local other, other_name = other_of(node)
 		if other then other.places_in(other.types[other_name], other_name, found, { [other_name] = true })
@@ -194,7 +202,7 @@ function analyzed(own_declared)
 	end
 	local function has_content(own) return next(places_in(types[own], own, {}, { [own] = true })) ~= nil end
 
-	self.fail, self.other_of, self.has_functions, self.named, self.of_results, self.function_of, self.is_thing, self.places_in, self.has_content = fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content
+	self.fail, self.other_of, self.has_functions, self.named, self.of_results, self.function_of, self.is_thing, self.places_in, self.has_content, self.unwatched = fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content, unwatched
 	self.is_listener = is_listener
 	local order = own_declared.order
 	-- What a function is: { does, type, given = node, gives = node, way = "called", "listed", "followed", "answered", "begun" or "compared", takes = node }
@@ -276,8 +284,8 @@ function M.write(parse, name, read)
 	local out = {}
 	local function put(text, ...) out[#out + 1] = select("#", ...) > 0 and text:format(...) or text end
 	local own_analysis = analyzed(all_of_it)
-	local fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content = own_analysis.fail, own_analysis.other_of, own_analysis.has_functions, own_analysis.named, own_analysis.of_results, own_analysis.function_of, own_analysis.is_thing,
-		own_analysis.places_in, own_analysis.has_content
+	local fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content, unwatched = own_analysis.fail, own_analysis.other_of, own_analysis.has_functions, own_analysis.named, own_analysis.of_results, own_analysis.function_of, own_analysis.is_thing,
+		own_analysis.places_in, own_analysis.has_content, own_analysis.unwatched
 	local is_listener, memory_used = own_analysis.is_listener, {}
 
 	-- A type as this module writes it, unchanged.
@@ -374,12 +382,12 @@ function M.write(parse, name, read)
 	end
 	put("")
 	local place_of_memory = #out
-	local place_type = "Place"
+	local place_type = types.Place and "ContentPlace" or "Place"
 	if #all_places > 0 then
 		local quoted = {}
 		for i, place in ipairs(all_places) do quoted[i] = ("%q"):format(place) end
 		-- Only a table or a choice can have a name.
-		if #quoted > 1 then put("--: Place = OneOf(%s)", table.concat(quoted, ", ")) else place_type = quoted[1] end
+		if #quoted > 1 then put("--: %s = OneOf(%s)", place_type, table.concat(quoted, ", ")) else place_type = quoted[1] end
 	end
 	-- What has content, as a watcher gets it.
 	for _, own in ipairs(order) do
@@ -495,6 +503,28 @@ function M.write(parse, name, read)
 		end
 	end
 
+	-- The type that a case of a OneOf has, the field that tells it apart, and what is in that.
+	local function case_of(node)
+		local inner = unwatched(node) or node
+		for _, item in ipairs(inner.type == "Name" and types[inner.name] and types[inner.name].items or fail(node, "this type")) do
+			if item.value.type == "String" then return inner, item.key.value, item.value.value end
+		end
+		fail(node, "this type")
+	end
+	-- What says of a value that a watcher is told of it, or nil if it's told of all.
+	local function watched_ones(node)
+		local own = node.type == "Name" and types[node.name]
+		if not own or own.type ~= "Call" or call_of(own, aliases) ~= "OneOf" then return nil end
+		local all = {}
+		for _, one in ipairs(own.args) do
+			if unwatched(one) then
+				local _, field, text = case_of(one)
+				all[#all + 1] = ("value.%s ~= %q"):format(field, text)
+			end
+		end
+		return all[1] and ("function(value) return %s end"):format(table.concat(all, " and ")) or nil
+	end
+
 	-- The function of the wrapper. `value`: the wrapped one; on(): the wrapper itself, as the watcher gets it
 	local function wrapped(call, field)
 		if call.way == "compared" then return ("watching.compared(value.%s, %s)"):format(field, what_for("kind", call.takes, "")) end
@@ -524,10 +554,11 @@ function M.write(parse, name, read)
 			call.way == "followed" and ", heard = heard" or call.way == "listed" and ", part = part, result = result" or ", result = result")
 		local parameters = call.way == "followed" and "heard" or call.way == "listed" and "part, result" or "result"
 		local function finish(prefix, asked, suffix)
-			add("%swatching.%s(%s, %s, watcher.began, function(%s)", prefix, call.way, asked, gives, parameters)
+			local only = call.way == "followed" and watched_ones(call.gives) or nil
+			add("%swatching.%s(%s, %s, watcher.began, function(%s)", prefix, only and "followed_in_part" or call.way, asked, gives, parameters)
 			add("\t\t\t\tlocal call = %s --: is(call, %s)", made, call.type)
 			add("\t\t\t\treturn call")
-			add("\t\t\tend%s)%s", call.way == "listed" and ", 1" or "", suffix)
+			add("\t\t\tend%s)%s", call.way == "listed" and ", 1" or only and ", " .. only or "", suffix)
 		end
 		if call.given then
 			local takes = what_for("kind", call.given, call.where)
@@ -566,6 +597,7 @@ function M.write(parse, name, read)
 				elseif value.type == "String" then
 					local same = ("%s = %q"):format(field, value.value)
 					wraps[#wraps + 1], unwraps[#unwraps + 1], notes[#notes + 1] = same, same, same
+				elseif unwatched(value) then wraps[#wraps + 1], unwraps[#unwraps + 1], notes[#notes + 1] = plain, plain, plain
 				elseif of_results(value) == "Password" then wraps[#wraps + 1], unwraps[#unwraps + 1] = plain, plain
 				else
 					local how, inner = what_for("kind", value, own .. "." .. field), has_functions(value, {})
@@ -633,6 +665,7 @@ function M.write(parse, name, read)
 			local function branches(way)
 				for i, one in ipairs(args) do
 					local field, text
+					one = unwatched(one) or one
 					local other, other_name = other_of(one)
 					local plain = one.type == "Name" and PLAIN[one.name]
 					local inside = other and other.types[other_name] or one.type == "Name" and types[one.name] or nil
@@ -679,7 +712,7 @@ function M.write(parse, name, read)
 			local shown, walked = {}, {}
 			for _, item in ipairs(node.items) do
 				local field, value = item.key.value, item.value
-				if not function_of(value) and value.type ~= "String" and of_results(value) ~= "Password" then
+				if not function_of(value) and not unwatched(value) and value.type ~= "String" and of_results(value) ~= "Password" then
 					shown[#shown + 1] = ('"%s", %s(value.%s)'):format(field, what_for("text", value), field)
 					local walk = what_for("walk", value)
 					if walk then walked[#walked + 1] = ("\t%s(value.%s, visitor)"):format(walk, field) end

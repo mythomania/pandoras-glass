@@ -7,7 +7,7 @@
 --     what was heard. A watcher that takes the calls of several interfaces can be handed to each: OneOf(folder_watched.Call, chat_watched.Call)
 --     keeps_content(where): whether the watcher gets this content. nil: none. where: such as "Message.text" for a field, or "File.read" for what a function is
 --       given or tells
---   Call.does: "folder.File.replace", which tells its type apart from all others
+--   Call.does: "file.File.replace", which tells its type apart from all others
 --     on: the File, as whoever called it has it: with it, everything can be done that a File can. given: what the function was given, or no such field
 --     result: nil while it runs. Otherwise the Result, as it is. For a list: `part`: the first is 1, and has_more
 --     heard: for those that follow: nil at the beginning, and then a Heard each time
@@ -185,7 +185,8 @@ function M.listed(call, kind, began, make, part)
 end
 --: is_function(M.listed, { Function({ results.Told(results.Part(T)) }, { results.Running }), Kind(T, N), Began(C), Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }), Number }, { Function({ results.Told(results.Part(T)) }, { results.Running }) })
 
-function M.followed(follow, kind, began, make)
+-- is_watched: whether the watcher is told of a value.
+function M.followed_in_part(follow, kind, began, make, is_watched)
 	--: is(follow, Function({ results.Follower(T) }, { results.Running }))
 	--: is(kind, Kind(T, N))
 	--: is(began, Began(C))
@@ -197,7 +198,7 @@ function M.followed(follow, kind, began, make)
 			follower.started(gap)
 		end, heard = function(value)
 			local wrapped = kind.wrap(value)
-			went_on(make({ is = "heard", value = kind.note(wrapped) }))
+			if is_watched(value) then went_on(make({ is = "heard", value = kind.note(wrapped) })) end
 			follower.heard(wrapped)
 		end, interrupted = function(why)
 			went_on(make({ is = "interrupted", why = why }))
@@ -212,6 +213,8 @@ function M.followed(follow, kind, began, make)
 		end }
 	end
 end
+--: is_function(M.followed_in_part, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(Heard(N)) }, { C }), Function({ T }, { Boolean }) }, { Function({ results.Follower(T) }, { results.Running }) })
+function M.followed(follow, kind, began, make) return M.followed_in_part(follow, kind, began, make, function() return true end) end
 --: is_function(M.followed, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(Heard(N)) }, { C }) }, { Function({ results.Follower(T) }, { results.Running }) })
 
 -- Of a function that returns what it has at once.

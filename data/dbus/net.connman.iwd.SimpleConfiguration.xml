@@ -1,0 +1,13 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.SimpleConfiguration">
+  <method name="PushButton"/>
+  <method name="GeneratePin">
+   <arg name="pin" type="s" direction="out"/>
+  </method>
+  <method name="StartPin">
+   <arg name="pin" type="s" direction="in"/>
+  </method>
+  <method name="Cancel"/>
+ </interface>
+</node>

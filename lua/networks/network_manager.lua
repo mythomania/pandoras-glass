@@ -1,0 +1,405 @@
+-- network_manager_networks(tools, bus) -> the networks.network.Networks of NetworkManager: Wi-Fi, cables, VPNs and what else it has a profile for. bus: the system's
+--
+-- NetworkManager keeps profiles, and shows access points. A Network is all access points that have the same name and protection, with the profiles for it; or a profile
+-- of something else. A profile that was made for joining goes again if that fails, so nothing is kept that never worked. What is asked never contains a password: only
+-- GetSecrets would tell those, and it isn't called.
+-- A VPN whose plugin has to ask something isn't built: it fails with what NetworkManager says then. A Wi-Fi that wants an account is only joined with
+-- a profile that somebody made: it has the certificate by which NetworkManager knows whose network it is. Without that, anybody could call theirs the same and be sent the password.
+local active_made = require("dbus.made.org_freedesktop_NetworkManager_Connection_Active")
+local bus_objects = require("services.bus_objects")
+local bus_outcomes = require("services.bus_outcomes")
+local connection_made = require("dbus.made.org_freedesktop_NetworkManager_Settings_Connection")
+local device_made = require("dbus.made.org_freedesktop_NetworkManager_Device")
+local looked_again = require("services.looked_again")
+local manager_made = require("dbus.made.org_freedesktop_NetworkManager")
+local networks = require("networks.network")
+local point_made = require("dbus.made.org_freedesktop_NetworkManager_AccessPoint")
+local problems = require("dbus.problems")
+local results = require("results")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wireless_made = require("dbus.made.org_freedesktop_NetworkManager_Device_Wireless")
+
+--: local Nothing = results.Nothing
+--: Settings = Map(String, Map(String, values.Variant))
+--: Profile = { path = String, name = String, type_name = String, ssid = Optional(String), settings = Settings }
+--: Active = { path = String, state = Number }
+--: Said = { state = Number, reason = Number }
+-- key: how a password goes into a profile: "psk", "sae", "account", or nil for none.
+--: Found = { name = String, protection = networks.Protection, key = Optional(String), strength = Number, point = String, device = String, profiles = List(Profile) }
+--: Way = { profile = Optional(Profile), device = String, point = String, name = String, key = Optional(String) }
+
+local OPTIONS = bus_objects.OPTIONS
+local MANAGER = "/org/freedesktop/NetworkManager"
+-- NMDeviceType, NMDeviceState, NMActiveConnectionState, NMActiveConnectionStateReason, NMDeviceStateReason, NM80211ApFlags, NM80211ApSecurityFlags: libnm-core-public/nm-dbus-interface.h
+local ETHERNET, WIFI = 1, 2
+local UNAVAILABLE = 20
+local ACTIVATED, DEACTIVATED = 2, 4
+local DEVICE_GONE, NO_SECRETS, LOGIN_FAILED = 3, 9, 10
+local PRIVACY, KEY_PSK, KEY_ACCOUNT, KEY_SAE, KEY_OPEN_ENCRYPTED = 1, 0x100, 0x200, 0x400, 0x800
+local WIFI_TYPE, SECURITY, ACCOUNT = "802-11-wireless", "802-11-wireless-security", "802-1x"
+local KINDS = { [WIFI_TYPE] = "Wi-Fi", ["802-3-ethernet"] = "cable", vpn = "VPN", wireguard = "VPN", gsm = "mobile", cdma = "mobile" }
+--: is(KINDS, Map(String, networks.NetworkKind))
+-- Such as the bridges of containers: NetworkManager shows them, but others look after them.
+local OTHERS = { loopback = true, bridge = true, tun = true, veth = true, dummy = true }
+--: is(OTHERS, Set(String))
+-- It gives up by itself well before.
+local JOIN_MS = 120000
+-- How long the device can take to say why, after the connection is over.
+local WHY_MS = 1000
+local VETH = 20
+local DEVICE_FAILED = 120
+local WHY = { [4] = "it can't be set up", [5] = "no address was given", [7] = "a password is missing or wrong", [8] = "the connection broke off", [10] = "the login didn't work", [11] = "it took too long", [53] = "it isn't in reach any more" }
+--: is(WHY, Map(Number, String))
+local DEVICE_NO_SECRETS = 7
+
+local function has(flags, bit)
+	--: is(flags, Number)
+	--: is(bit, Number)
+	return math.floor(flags / bit) % 2 == 1
+end
+local function text(value) return values.variant("s", values.text(value)) end
+--: is_function(text, { String }, { values.Variant })
+
+local function protection_of(point)
+	--: is(point, bus_objects.Properties)
+	local keys, either = bus_objects.number(point, "RsnFlags") or 0, bus_objects.number(point, "WpaFlags") or 0
+	if has(keys, KEY_ACCOUNT) or has(either, KEY_ACCOUNT) then return "account", "account" end
+	if has(keys, KEY_PSK) or has(either, KEY_PSK) then return "password", "psk" end
+	if has(keys, KEY_SAE) then return "password", "sae" end
+	if has(keys, KEY_OPEN_ENCRYPTED) then return "nothing", "owe" end
+	if has(bus_objects.number(point, "Flags") or 0, PRIVACY) then return "unsafe", "wep" end
+	return "nothing", nil
+end
+--: is_function(protection_of, { bus_objects.Properties }, { networks.Protection, Optional(String) })
+
+-- The part of a profile that has the password.
+local function secured(settings, key, login)
+	--: is(settings, Settings)
+	--: is(key, String)
+	--: is(login, results.Login)
+	local own = {} --: is(own, Map(String, values.Variant))
+	for name, value in pairs(settings[SECURITY] or {}) do own[name] = value end
+	settings[SECURITY] = own
+	if key == "account" then
+		own["key-mgmt"] = text("wpa-eap")
+		-- What the profile checks of the other side stays.
+		local account = {} --: is(account, Map(String, values.Variant))
+		for name, value in pairs(settings[ACCOUNT] or {}) do account[name] = value end
+		account.identity, account.password = text(login.user_name), text(login.password)
+		settings[ACCOUNT] = account
+	else
+		own["key-mgmt"] = own["key-mgmt"] or text(key == "sae" and "sae" or "wpa-psk")
+		own.psk = text(login.password)
+	end
+end
+
+return function(tools, bus)
+	--: is(tools, results.Tools)
+	--: is(bus, services.Bus)
+	local service = bus.service("org.freedesktop.NetworkManager")
+	-- Where its ObjectManager is.
+	local root, manager = service.object("/org/freedesktop"), service.object(MANAGER)
+
+	-- login: nil for what is kept, or for none.
+	local function join(way, login, told)
+		--: is(way, Way)
+		--: is(login, Optional(results.Login))
+		--: is(told, results.Told(networks.Joined))
+		local steps, is_over, path, made = results.steps(), false, nil, nil
+		--: is(path, Optional(String)); is(made, Optional(String))
+		-- What was said of each before anybody knew which one is ours.
+		local said = {} --: is(said, Map(String, Said))
+		-- Why the device failed. The connection itself only says that the device is gone.
+		local device_reason = nil --: is(device_reason, Optional(Number))
+		local is_waiting, is_late = false, false
+		local late = function() end
+		local stop_hearing, stop_hearing_device = function() end, function() end
+		local expire = function() end
+		local function finish(result)
+			--: is(result, results.Result(networks.Joined))
+			if is_over then return end
+			is_over = true
+			stop_hearing()
+			stop_hearing_device()
+			tools.wake(expire, nil)
+			tools.wake(late, nil)
+			local new, own = made, path
+			local is_joined = false
+			if result.is == "done" then is_joined = result.value.is == "joined" else is_joined = false end
+			if not is_joined then
+				-- Whatever becomes of these: what was to happen didn't.
+				if new then connection_made.call.Delete(service.object(new), OPTIONS, function() end)
+				elseif own then manager_made.call.DeactivateConnection(manager, own, OPTIONS, function() end) end
+			end
+			told(result)
+		end
+		--: is_function(finish, { results.Result(networks.Joined) }, {})
+		local function need(is_first)
+			--: is(is_first, Boolean)
+			local needs = { is = "needs password", is_first = is_first, go_on = function(own, tell) return join(way, own, tell) end }
+			--: is(needs, networks.NeedsPassword)
+			finish(results.done(needs))
+		end
+		local function check()
+			local own = path
+			local now = own and said[own]
+			if not now then return end
+			if now.state == ACTIVATED then
+				local joined = { is = "joined" } --: is(joined, networks.InIt)
+				return finish(results.done(joined))
+			end
+			if now.state ~= DEACTIVATED then return end
+			local why = device_reason
+			if now.reason == DEVICE_GONE and way.device ~= "/" and not why and not is_late then
+				if not is_waiting then
+					is_waiting = true
+					tools.wake(late, tools.now_ms() + WHY_MS)
+				end
+				return
+			end
+			if way.key and (now.reason == NO_SECRETS or now.reason == LOGIN_FAILED or why == DEVICE_NO_SECRETS) then return need(login == nil) end
+			finish(results.failed(("NetworkManager couldn't join %s: %s"):format(way.name, why and WHY[why] or ("reason %d"):format(why or now.reason))))
+		end
+		late = function()
+			is_late = true
+			check()
+		end
+		expire = function() finish({ is = "unclear", why = "it takes too long" }) end
+		tools.wake(expire, tools.now_ms() + JOIN_MS)
+		stop_hearing = manager.hear_below(active_made.NAME, "StateChanged", function(got)
+			local from = got and got.message.path
+			if not got or not from or got.message.signature ~= "uu" then return end
+			said[from] = { state = got.body:u(), reason = got.body:u() }
+			check()
+		end)
+		stop_hearing_device = manager.hear_below(device_made.NAME, "StateChanged", function(got)
+			-- Only since ours began: the device can still be ending something else.
+			if not got or not path or got.message.path ~= way.device or got.message.signature ~= "uuu" then return end
+			local state, _, reason = got.body:u(), got.body:u(), got.body:u()
+			if state ~= DEVICE_FAILED then return end
+			device_reason = reason
+			check()
+		end)
+		local function begun(own)
+			--: is(own, String)
+			path = own
+			check()
+			if is_over then return end
+			-- It can be joined already; then nothing more is said.
+			bus_outcomes.ask(steps, false, function(done) return active_made.read.State(service.object(own), OPTIONS, done) end, function() end, function(state)
+				if state == ACTIVATED then
+					said[own] = { state = state, reason = 0 }
+					check()
+				end
+			end)
+		end
+		local profile = way.profile
+		if not profile then
+			local settings = { connection = { type = text(WIFI_TYPE), id = text(way.name) }, [WIFI_TYPE] = { ssid = values.variant("ay", values.bytes(way.name)) } }
+			--: is(settings, Settings)
+			if way.key == "owe" then settings[SECURITY] = { ["key-mgmt"] = text("owe") } elseif login and way.key then secured(settings, way.key, login) end
+			local none = {} --: is(none, Map(String, values.Variant))
+			bus_outcomes.ask(steps, true, function(done) return manager_made.call.AddAndActivateConnection2(manager, settings, way.device, way.point, none, OPTIONS, done) end, finish, function(answer)
+				made = answer.path
+				begun(answer.active_connection)
+			end)
+		else
+			local function activate()
+				bus_outcomes.ask(steps, true, function(done) return manager_made.call.ActivateConnection(manager, profile.path, way.device, way.point, OPTIONS, done) end, finish, function(answer) begun(answer.active_connection) end)
+			end
+			if login and way.key then
+				secured(profile.settings, way.key, login)
+				bus_outcomes.ask(steps, true, function(done) return connection_made.call.Update(service.object(profile.path), profile.settings, OPTIONS, done) end, finish, activate)
+			else activate() end
+		end
+		return { stop = function()
+			if is_over then return end
+			steps.running.stop()
+			finish({ is = "unclear", why = "it was stopped on the way" })
+		end }
+	end
+	--: is_function(join, { Way, Optional(results.Login), results.Told(networks.Joined) }, { results.Running })
+
+	local function leave(active)
+		--: is(active, Optional(Active))
+		if not active then return nil end
+		return function(told) return bus_outcomes.tell_done(function(done) return manager_made.call.DeactivateConnection(manager, active.path, OPTIONS, done) end, told) end
+	end
+	--: is_function(leave, { Optional(Active) }, { Optional(Function({ results.Told(Nothing) }, { results.Running })) })
+	-- Several profiles can be for the same network.
+	local function forget(profiles)
+		--: is(profiles, List(Profile))
+		if #profiles == 0 then return nil end
+		return function(told)
+			local steps, at = results.steps(), 0
+			local function next_one()
+				at = at + 1
+				local one = profiles[at]
+				if not one then return told(results.nothing) end
+				bus_outcomes.ask(steps, true, function(done) return connection_made.call.Delete(service.object(one.path), OPTIONS, done) end, told, function() next_one() end)
+			end
+			--: is_function(next_one, {}, {})
+			next_one()
+			return steps.running
+		end
+	end
+	--: is_function(forget, { List(Profile) }, { Optional(Function({ results.Told(Nothing) }, { results.Running })) })
+
+	local function read_profiles(steps, objects, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(objects, bus_objects.Objects)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ List(Profile) }, {}))
+		local left, all = bus_objects.each(objects, connection_made.NAME), {}
+		--: is(all, List(Profile))
+		local function next_one()
+			local one = table.remove(left, 1)
+			if not one then return next_(all) end
+			bus_outcomes.ask(steps, false, function(done) return connection_made.call.GetSettings(service.object(one.path), OPTIONS, done) end, function(trouble)
+				-- It can have gone meanwhile.
+				if trouble.is == "stopped" or trouble.is == "not now" then return fail(trouble) end
+				next_one()
+			end, function(answer)
+				local own = answer.settings
+				all[#all + 1] = { path = one.path, name = bus_objects.text(own.connection, "id") or "", type_name = bus_objects.text(own.connection, "type") or "", ssid = bus_objects.text(own[WIFI_TYPE], "ssid"), settings = own }
+				next_one()
+			end)
+		end
+		--: is_function(next_one, {}, {})
+		next_one()
+	end
+
+	local function list(told)
+		--: is(told, results.Told(List(networks.Network)))
+		local steps = results.steps()
+		bus_objects.find(steps, root, told, function(objects)
+			read_profiles(steps, objects, told, function(profiles)
+				local all, active, ready, used = {}, {}, false, {}
+				--: is(all, List(networks.Network)); is(active, Map(String, Active)); is(used, Set(String))
+				for _, one in ipairs(bus_objects.each(objects, active_made.NAME)) do
+					local profile, state = bus_objects.text(one.own, "Connection"), bus_objects.number(one.own, "State") or 0
+					if profile and state <= ACTIVATED then active[profile] = { path = one.path, state = state } end
+				end
+				local plugs = {} --: is(plugs, Set(String))
+				for _, one in ipairs(bus_objects.each(objects, device_made.NAME)) do
+					local type_ = bus_objects.number(one.own, "DeviceType")
+					if (type_ == ETHERNET or type_ == VETH) and (bus_objects.number(one.own, "State") or 0) > UNAVAILABLE then
+						ready = true
+						plugs[bus_objects.text(one.own, "Interface") or ""] = true
+					end
+				end
+				local found, by_key = {}, {}
+				--: is(found, List(Found)); is(by_key, Map(String, Found))
+				for _, device in ipairs(bus_objects.each(objects, wireless_made.NAME)) do
+					for _, path in ipairs(bus_objects.texts(device.own, "AccessPoints")) do
+						local point = (objects[path] or {})[point_made.NAME]
+						local name = bus_objects.text(point, "Ssid")
+						if point and name then
+							local protection, key = protection_of(point)
+							local strength, id = (bus_objects.number(point, "Strength") or 0) / 100, name .. "\0" .. (key or "")
+							local own = by_key[id]
+							if not own then
+								local new = { name = name, protection = protection, key = key, strength = -1, point = path, device = device.path, profiles = {} } --: is(new, Found)
+								own, by_key[id] = new, new
+								found[#found + 1] = new
+							end
+							if strength > own.strength then own.strength, own.point, own.device = strength, path, device.path end
+						end
+					end
+				end
+				for _, one in ipairs(found) do
+					local joined, ours = nil, {}
+					--: is(joined, Optional(Active)); is(ours, List(Profile))
+					for _, profile in ipairs(profiles) do
+						-- One with a password isn't for one without, though the names are the same.
+						if profile.ssid == one.name and (profile.settings[SECURITY] ~= nil) == (one.key ~= nil) then
+							ours[#ours + 1], used[profile.path] = profile, true
+							joined = joined or active[profile.path]
+						end
+					end
+					local way = { profile = ours[1], device = one.device, point = one.point, name = one.name, key = one.key ~= "owe" and one.key or nil } --: is(way, Way)
+					if one.key == "owe" then way.key = "owe" end
+					all[#all + 1] = { name = one.name, of_kind = "Wi-Fi", is_joined = joined ~= nil and joined.state == ACTIVATED, is_known = #ours > 0, is_in_reach = true, strength = one.strength, protection = one.protection,
+						join = function(tell)
+							if way.key == "wep" then return results.later(tools, tell, results.failed("NetworkManager can't join this kind any more")) end
+							if not way.profile and one.protection == "account" then
+								return results.later(tools, tell, results.failed("this network wants an account, and there is no profile with the certificate that says whose network it is"))
+							end
+							if not way.profile and one.protection == "password" then
+								local needs = { is = "needs password", is_first = true, go_on = function(own, told_again) return join(way, own, told_again) end }
+								--: is(needs, networks.NeedsPassword)
+								return results.later(tools, tell, results.done(needs))
+							end
+							return join(way, nil, tell)
+						end, leave = leave(joined), forget = forget(ours) }
+				end
+				for _, profile in ipairs(profiles) do
+					if not used[profile.path] and not OTHERS[profile.type_name] then
+						local kind, joined, plug = KINDS[profile.type_name] or "other", active[profile.path], bus_objects.text(profile.settings.connection, "interface-name")
+						local is_in_reach = joined ~= nil or kind == "VPN" or kind == "cable" and (plug and plugs[plug] or not plug and ready)
+						local way = { profile = profile, device = "/", point = "/", name = profile.name, key = nil } --: is(way, Way)
+						all[#all + 1] = { name = profile.ssid or profile.name, of_kind = kind, is_joined = joined ~= nil and joined.state == ACTIVATED, is_known = true, is_in_reach = is_in_reach == true, strength = nil,
+							protection = profile.ssid and (profile.settings[SECURITY] and "password" or "nothing") or "unknown", join = function(tell)
+								if kind == "Wi-Fi" then return results.later(tools, tell, { is = "not now", why = "it isn't in reach", again_in_ms = nil }) end
+								return join(way, nil, tell)
+							end, leave = leave(joined), forget = forget({ profile }) }
+					end
+				end
+				networks.order(all)
+				told(results.done(all))
+			end)
+		end)
+		return steps.running
+	end
+	--: is_function(list, { results.Told(List(networks.Network)) }, { results.Running })
+
+	local function look_around(told)
+		--: is(told, results.Told(Nothing))
+		local steps = results.steps()
+		bus_objects.find(steps, root, told, function(objects)
+			local left = bus_objects.each(objects, wireless_made.NAME)
+			if #left == 0 then return told(results.failed("there is no Wi-Fi here")) end
+			local function next_one()
+				local one = table.remove(left, 1)
+				if not one then return told(results.nothing) end
+				local device, before, none = service.object(one.path), bus_objects.number(one.own, "LastScan") or -1, {}
+				--: is(none, Map(String, values.Variant))
+				bus_outcomes.ask(steps, false, function(done) return wireless_made.call.RequestScan(device, none, OPTIONS, done) end, told, function()
+					bus_outcomes.ask(steps, false, function(done)
+						local own, is_told = { stop = function() end }, false
+						local function tell(now, problem)
+							--: is(now, Optional(wireless_made.Properties))
+							--: is(problem, Optional(problems.Problem))
+							if is_told then return end
+							is_told = true
+							own.stop()
+							done(now, problem)
+						end
+						local following = wireless_made.follow(device, OPTIONS, function(now, problem)
+							if now and (tonumber(now.LastScan) or -1) <= before then return end
+							tell(now, problem)
+						end)
+						-- A radio that is off never says so.
+						local late = function() tell(nil, problems.new("late", "the search doesn't end")) end
+						tools.wake(late, tools.now_ms() + bus_outcomes.WITHIN_MS)
+						own.stop = function()
+							following.stop()
+							tools.wake(late, nil)
+						end
+						return own.stop
+					end, told, function() next_one() end)
+				end)
+			end
+			--: is_function(next_one, {}, {})
+			next_one()
+		end)
+		return steps.running
+	end
+
+	return { list = list, look_around = look_around, radio = { find_whether_on = function(told)
+		return bus_outcomes.tell(false, function(done) return manager_made.read.WirelessEnabled(manager, OPTIONS, done) end, told)
+	end, change = function(whether, told)
+		return bus_outcomes.tell_done(function(done) return manager_made.write.WirelessEnabled(manager, whether, OPTIONS, done) end, told)
+	end }, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), networks.written, follower) end }
+end

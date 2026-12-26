@@ -1,0 +1,348 @@
+-- org.kde.kdeconnect.daemon, made by tools/dbus/write.lua from data/dbus/org.kde.kdeconnect.daemon.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.kde.kdeconnect.daemon"
+
+--: announcedNameAnswer = { item1 = String }
+--: devicesAnswer = { item1 = List(String) }
+--: deviceNamesAnswer = { item1 = Map(String, String) }
+--: deviceIdByNameAnswer = { item1 = String }
+--: linkProvidersAnswer = { item1 = List(String) }
+--: selfIdAnswer = { item1 = String }
+--: deviceAddedSignal = { id = String }
+--: deviceRemovedSignal = { id = String }
+--: deviceVisibilityChangedSignal = { id = String, isVisible = Boolean }
+--: announcedNameChangedSignal = { announcedName = String }
+--: linkProvidersChangedSignal = { linkProviders = List(String) }
+--: customDevicesChangedSignal = { customDevices = List(String) }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { pairingRequests = Optional(List(String)),
+--:     customDevices = Optional(List(String)) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local write = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.as(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.s)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.as, { wire.Reader }, { List(String) })
+
+function reading.aDssE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, calls.reading.s)
+	--: is(map, Map(String, String))
+	return map
+end
+--: is_function(reading.aDssE, { wire.Reader }, { Map(String, String) })
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function call.forceOnNetworkChange(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "forceOnNetworkChange", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.announcedName(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(announcedNameAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "announcedName", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = from:s() }
+		--: is(all, announcedNameAnswer)
+		return all
+	end, done)
+end
+
+function call.setAnnouncedName(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "setAnnouncedName", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.devices(object, onlyReachable, onlyPaired, options, done)
+	--: is(object, services.Object)
+	--: is(onlyReachable, Boolean)
+	--: is(onlyPaired, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(devicesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "devices", signature = "bb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:b(onlyReachable)
+		to:b(onlyPaired)
+	end }, "as", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = reading.as(from) }
+		--: is(all, devicesAnswer)
+		return all
+	end, done)
+end
+
+function call.deviceNames(object, onlyReachable, onlyPaired, options, done)
+	--: is(object, services.Object)
+	--: is(onlyReachable, Boolean)
+	--: is(onlyPaired, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(deviceNamesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "deviceNames", signature = "bb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:b(onlyReachable)
+		to:b(onlyPaired)
+	end }, "a{ss}", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = reading.aDssE(from) }
+		--: is(all, deviceNamesAnswer)
+		return all
+	end, done)
+end
+
+function call.deviceIdByName(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(deviceIdByNameAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "deviceIdByName", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = from:s() }
+		--: is(all, deviceIdByNameAnswer)
+		return all
+	end, done)
+end
+
+function call.linkProviders(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(linkProvidersAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "linkProviders", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = reading.as(from) }
+		--: is(all, linkProvidersAnswer)
+		return all
+	end, done)
+end
+
+function call.setLinkProviderState(object, linkProvider, enabled, options, done)
+	--: is(object, services.Object)
+	--: is(linkProvider, String)
+	--: is(enabled, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "setLinkProviderState", signature = "sb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(linkProvider)
+		to:b(enabled)
+	end }, "", calls.nothing, done)
+end
+
+function call.sendSimpleNotification(object, eventId, title, text, iconName, options, done)
+	--: is(object, services.Object)
+	--: is(eventId, String)
+	--: is(title, String)
+	--: is(text, String)
+	--: is(iconName, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "sendSimpleNotification", signature = "ssss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(eventId)
+		to:s(title)
+		to:s(text)
+		to:s(iconName)
+	end }, "", calls.nothing, done)
+end
+
+function call.selfId(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(selfIdAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "selfId", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = from:s() }
+		--: is(all, selfIdAnswer)
+		return all
+	end, done)
+end
+
+function hear.deviceAdded(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(deviceAddedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "deviceAdded", "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:s() }
+		--: is(all, deviceAddedSignal)
+		return all
+	end, heard)
+end
+
+function hear.deviceRemoved(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(deviceRemovedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "deviceRemoved", "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:s() }
+		--: is(all, deviceRemovedSignal)
+		return all
+	end, heard)
+end
+
+function hear.deviceVisibilityChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(deviceVisibilityChangedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "deviceVisibilityChanged", "sb", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:s(), isVisible = from:b() }
+		--: is(all, deviceVisibilityChangedSignal)
+		return all
+	end, heard)
+end
+
+function hear.deviceListChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "deviceListChanged", "", calls.nothing, heard)
+end
+
+function hear.announcedNameChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(announcedNameChangedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "announcedNameChanged", "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { announcedName = from:s() }
+		--: is(all, announcedNameChangedSignal)
+		return all
+	end, heard)
+end
+
+function hear.pairingRequestsChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "pairingRequestsChanged", "", calls.nothing, heard)
+end
+
+function hear.linkProvidersChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(linkProvidersChangedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "linkProvidersChanged", "as", function(from)
+		--: is(from, wire.Reader)
+		local all = { linkProviders = reading.as(from) }
+		--: is(all, linkProvidersChangedSignal)
+		return all
+	end, heard)
+end
+
+function hear.customDevicesChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(customDevicesChangedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "customDevicesChanged", "as", function(from)
+		--: is(from, wire.Reader)
+		local all = { customDevices = reading.as(from) }
+		--: is(all, customDevicesChangedSignal)
+		return all
+	end, heard)
+end
+
+function read.pairingRequests(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "pairingRequests", "as", reading.as, options, done)
+end
+
+function read.customDevices(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "customDevices", "as", reading.as, options, done)
+end
+
+function write.customDevices(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "customDevices", "as", function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, value)
+	end, options, done)
+end
+
+local ROWS = {
+	["pairingRequests"] = { signature = "as", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.pairingRequests = reading.as(from)
+	end },
+	["customDevices"] = { signature = "as", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.customDevices = reading.as(from)
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		pairingRequests = calls.newer(all.pairingRequests, old.pairingRequests),
+		customDevices = calls.newer(all.customDevices, old.customDevices)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, write = write, hear = hear, NAME = NAME, follow = follow }

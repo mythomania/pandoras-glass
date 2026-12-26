@@ -1,0 +1,6 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.BasicServiceSet">
+  <property name="Address" type="s" access="read"/>
+ </interface>
+</node>

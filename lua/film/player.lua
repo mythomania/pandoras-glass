@@ -28,7 +28,7 @@
 -- Two players of one film would each make the other wait, as the film reads one thing after the other.
 local films = require("film.film")
 local memories = require("bind.memory")
-local outputs = require("sound.output")
+local sound_outputs = require("sounds.sound_output")
 local stretch = require("film.stretch")
 
 local floor, min, max = math.floor, math.min, math.max
@@ -52,7 +52,7 @@ local SAME = 1e-6
 -- The most samples a second that sound.output takes.
 local MOST_RATE = 384000
 
---: Options = { memory = memories.Memory, sound = outputs.Output, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: Options = { memory = memories.Memory, sound = sound_outputs.SoundOutput, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 --: Wanted = { sound = Optional(Number), text = Optional(Number), volume = Optional(Number), speed = Optional(Number), size = Optional(films.Size), at = Optional(Number) }
 --: Chunk = { from = Number, count = Number, samples = Optional(memories.Floats) }
 
@@ -66,7 +66,7 @@ local function position(self)
 	--: is(self, Player)
 	local at, stream, since = self.at, self.stream, self.since
 	if stream then
-		at = at + stream:heard() / stream.sound.rate * self.speed
+		at = at + stream:heard() / self.stream_rate * self.speed
 	elseif since then
 		at = at + (self.opts.now_ms() - since) / 1000 * self.speed
 	end
@@ -447,10 +447,10 @@ function start(self)
 		end
 		--: is(read, stretch.Take)
 		local heard = { rate = sound.rate, channels = sound.channels, count = nil, read = speed == 1 and read or stretch(opts.memory, sound.rate, sound.channels, speed, read) }
-		--: is(heard, outputs.Sound)
+		--: is(heard, sound_outputs.Sound)
 		local how = { volume = self.volume, from = nil }
-		--: is(how, outputs.Wanted)
-		self.stream = opts.sound:play(heard, how)
+		--: is(how, sound_outputs.Wanted)
+		self.stream, self.stream_rate = opts.sound:play(heard, how), sound.rate
 	end
 	run_in(self, 0)
 end
@@ -682,7 +682,7 @@ return function(opts)
 		local self = setmetatable({ film = film, opts = opts, size = options and options.size, volume = 1, speed = 1,
 			is_playing = false, is_over = false, is_closed = false, problem = nil,
 			-- The clock: the film was at `at` when `stream` began to be heard, or at `since` (ms) without a sound; without both it stands there.
-			at = 0, stream = nil, since = nil,
+			at = 0, stream = nil, stream_rate = 1, since = nil,
 			-- shown: what is seen; ahead: what comes after it; last: the last of these, or nil if the first one after a jump isn't there yet.
 			-- steps: how many of step are left; later: those in the other direction after them, one after the other, since they don't cancel each other
 			-- out where the film ends. leaves_out: how much of the film is left out, as something in it can't be read (seconds).
@@ -695,7 +695,7 @@ return function(opts)
 			text = nil, text_film = film, known_lines = {}, lines_from = 0, lines_to = 0, seen_lines = {}, asking_lines = nil, line_failures = 0,
 			lines_again_at = nil,
 			due_at = nil, turn = function() end }, Player)
-		--: is(self.size, Optional(films.Size)); is(self.problem, Optional(String)); is(self.stream, Optional(outputs.Playing)); is(self.since, Optional(Number))
+		--: is(self.size, Optional(films.Size)); is(self.problem, Optional(String)); is(self.stream, Optional(sound_outputs.Playing)); is(self.since, Optional(Number))
 		--: is(self.shown, Optional(films.Picture)); is(self.ahead, List(films.Picture)); is(self.later, List(Number)); is(self.last, Optional(films.Picture)); is(self.asking_picture, Optional(films.Request))
 		--: is(self.again_at, Optional(Number)); is(self.dragged_to, Optional(Number)); is(self.rests_at, Optional(Number)); is(self.track, Optional(Number))
 		--: is(self.text, Optional(Number)); is(self.known_lines, List(films.Line)); is(self.seen_lines, List(films.Line))

@@ -3,7 +3,7 @@ local board = require("boards.board")
 local results = require("results")
 local watching = require("watching")
 
---: Place = OneOf("AddressThing.address", "Board.content", "FileThing.address", "FileThing.part", "GroupThing.text", "Line.text", "NewLine.text", "NewText.text", "PictureThing.address", "ShapeThing.text", "TextThing.text")
+--: ContentPlace = OneOf("AddressThing.address", "Board.content", "FileThing.address", "FileThing.part", "GroupThing.text", "Line.text", "NewLine.text", "NewText.text", "PictureThing.address", "ShapeThing.text", "TextThing.text")
 --: TextThing = { is = "text", place = board.Place, color = Optional(String), text = watching.Content, is_markdown = Boolean }
 --: ShapeThing = { is = "shape", place = board.Place, color = Optional(String), shape = board.ShapeKind, text = Optional(watching.Content) }
 --: FileThing = { is = "file", place = board.Place, color = Optional(String), address = watching.Content, part = Optional(watching.Content) }
@@ -21,7 +21,7 @@ local watching = require("watching")
 --: Edit = OneOf(NewThing, NewLine, NewText, NewPlace, Removal)
 --: Board = { format = String, content = watching.Content, things = List(Thing), lines = List(Line), change = Function({ List(board.Edit), results.Told(board.Board) }, { results.Running }) }
 --: Call = { does = "board.Board.change", on = Board, given = List(Edit), result = Optional(results.Result(Board)) }
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ ContentPlace }, { Boolean })) }
 --: Visitor = { Board = Optional(Function({ Board }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -31,7 +31,7 @@ local Board_whole = weak_map() --: is(Board_whole, Map(Board, board.Board))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
-	--: is(place, Place)
+	--: is(place, ContentPlace)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
 end
