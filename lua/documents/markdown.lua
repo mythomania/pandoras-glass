@@ -2,7 +2,7 @@
 --
 --   markdown.reader(tools, parts) -> a Reader whose Documents can be changed in place. parts: a Parts, or nil for markdown.usual
 --   markdown.writer(tools) -> a Writer. markdown.FORMAT
---   markdown.written(blocks, lose, first_note) -> the blocks as Markdown
+--   markdown.written(blocks, lose, first_note, own) -> the blocks as Markdown. own: that of the Parts, or nil
 --
 -- Parts: what this Markdown consists of. Whoever wants another one makes another list, from these functions and own ones:
 --   blocks: a list of BlockRules, tried in this order at each line where a block can begin. The last has to take any line
@@ -10,12 +10,16 @@
 --     ends_paragraph(line) -> whether a paragraph ends where this begins, without an empty line
 --   spans: a list of SpanRules, tried in this order at each byte that is in `first`
 --     read(text, at, run, inside) -> where it goes on in text, or nil
+--   own: what this Markdown has and others don't, or nil. around(mark, under, text, lose): how a mark is written, or nil: as in others. guard(text): a text that is escaped as in others, so that nothing
+--     in it is a sign of these
+--   is_front_certain: whether what is between two lines of "---" at the beginning is never text, whatever it looks like
 --   Lines are without what is around them, such as "> ", and know where they come from.
 --   Inside is what a BlockRule may use: put(block, from_line, to_line), fill(block, lines): with a text, once all links are known; blocks(lines, before) -> what is in them;
 --     reading, source, links, notes, before
 --   Run is what a SpanRule may use: say(text, from, to, is_exact, kind): text, and which bytes of the run's text it stands for. kind: nil for a usual text; "code"; others can't be changed by a
 --     letter, such as "formula". mark(make, from, inner_from, inner_to, to): what is between
---     inner_from and inner_to is read, and gets the mark. delimiter(from, to, can_open, can_close): of "*" and the like, paired at the end by markdown.pair. text: whole
+--     inner_from and inner_to is read, and gets the mark. delimiter(from, to, can_open, can_close): of "*" and the like, paired at the end by markdown.pair. text: whole. first, last: what is read of it now:
+--     all of it, or what is in a mark
 --
 -- In the text a line break in the source is a space, and one that is to be seen is a line break. What isn't in it: HTML other than for looks, which is an "unknown" mark.
 -- Tabs in the middle of what they indent, and letters beyond ASCII that are punctuation, aren't read as CommonMark has them in all cases.
@@ -41,9 +45,11 @@ local M = {}
 --: Inside = { put = Function({ Block, Number, Number }, {}), fill = Function({ TextBlock, List(Line), String }, {}), blocks = Function({ List(Line), String }, { List(Block) }), reading = Reading, source = String, links = Map(String, LinkTo), notes = Map(String, NoteText), before = String, ends_paragraph = Function({ Line }, { Boolean }) }
 --: BlockRule = { read = Function({ List(Line), Number, Inside }, { Optional(Number) }), ends_paragraph = Function({ Line }, { Boolean }) }
 --: Make = Function({ Number, Number, String }, { Optional(Mark) })
---: Run = { text = String, say = Function({ String, Number, Number, Boolean, Optional(String) }, {}), mark = Function({ Make, Number, Number, Number, Number }, {}), delimiter = Function({ Number, Number, Boolean, Boolean }, {}), at = Function({ Number }, { Number }), inside = Inside, can_link = Boolean }
+--: Run = { text = String, say = Function({ String, Number, Number, Boolean, Optional(String) }, {}), mark = Function({ Make, Number, Number, Number, Number }, {}), delimiter = Function({ Number, Number, Boolean, Boolean }, {}), at = Function({ Number }, { Number }), first = Number, last = Number, inside = Inside, can_link = Boolean }
 --: SpanRule = { first = String, read = Function({ String, Number, Run }, { Optional(Number) }) }
---: Parts = { blocks = List(BlockRule), spans = List(SpanRule) }
+--: Around = Function({ Mark, String, String, html.Lose }, { Optional(nesting.Written) })
+--: Own = { around = Around, guard = Function({ String }, { String }) }
+--: Parts = { blocks = List(BlockRule), spans = List(SpanRule), own = Optional(Own), is_front_certain = Optional(Boolean) }
 
 M.FORMAT = { name = "Markdown", file_extension = "md" } --: is(M.FORMAT, documents.Format)
 
@@ -1078,7 +1084,7 @@ local function read_text(block, lines, kind, inside, parts)
 		local function run_of()
 			local known = run
 			if known then return known end
-			local own = { text = text, say = say, at = at_source, inside = inside, can_link = can_link, delimiter = function(begins, ends, can_open, can_close)
+			local own = { text = text, say = say, at = at_source, first = from, last = to - 1, inside = inside, can_link = can_link, delimiter = function(begins, ends, can_open, can_close)
 				--: is(begins, Number); is(ends, Number)
 				bits[#bits + 1] = { text = "", kind = "text", from = at_source(begins), to = at_source(ends - 1) + 1, is_exact = true, sign = text:sub(begins, begins), size = ends - begins, can_open = can_open, can_close = can_close }
 			end, mark = function(make, begins, inner_from, inner_to, ends)
@@ -1182,8 +1188,8 @@ local function lines_of(text)
 end
 
 -- What stands before the text between two lines of "---", as many programs write it: only the title and who wrote it are read.
-local function front(lines, reading)
-	--: is(lines, List(Line)); is(reading, Reading)
+local function front(lines, reading, is_certain)
+	--: is(lines, List(Line)); is(reading, Reading); is(is_certain, Boolean)
 	local first = lines[1]
 	if not first or not first.text:find("^%-%-%-%s*$") then return 1 end
 	local last, key = 2, ""
@@ -1191,10 +1197,10 @@ local function front(lines, reading)
 		local line = lines[last]
 		if not line then return 1 end
 		if line.text:find("^%-%-%-%s*$") or line.text:find("^%.%.%.%s*$") then break end
-		if last == 2 and not line.text:find("^[%w_%-]+%s*:") and not line.text:find("^#") then return 1 end
+		if last == 2 and not is_certain and not line.text:find("^[%w_%-]+%s*:") and not line.text:find("^#") then return 1 end
 		last = last + 1
 	end
-	if last == 2 then return 1 end
+	if last == 2 and not is_certain then return 1 end
 	local function said(value)
 		--: is(value, String)
 		return value:match('^"(.*)"%s*$') or value:match("^'(.*)'%s*$") or value:match("^(.-)%s*$") or value
@@ -1223,7 +1229,7 @@ local function read_with(parts)
 		local text, reading = texts[1] or "", source.reading()
 		if text:find("\0", 1, true) then return nil, "this isn't a text" end
 		local lines = lines_of(text)
-		local begin, top = front(lines, reading), {}
+		local begin, top = front(lines, reading, parts.is_front_certain == true), {}
 		--: is(top, List(Line))
 		for i = begin, #lines do top[#top + 1] = lines[i] end
 		local links, notes, queue = {}, {}, {}
@@ -1304,11 +1310,16 @@ local function guarded(line)
 	if line:find("^#+%s") or line:find("^#+$") or line:find("^[%-+]%s") or line:find("^[%-+]$") or line:find("^[=%-]+%s*$") or line:find("^>") or line:find("^:%s") then return "\\" .. line end
 	return (line:gsub("^(%d+)([.)])(%s)", "%1\\%2%3"):gsub("^(%d+)([.)])$", "%1\\%2"))
 end
-local function text_written(text, before)
-	--: is(text, String); is(before, String)
-	return (escaped(text):gsub("\n", "\\\n" .. before))
+local function text_written(text, before, more)
+	--: is(text, String); is(before, String); is(more, Optional(Own))
+	local said = escaped(text)
+	if more then said = more.guard(said) end
+	return (said:gsub("\n([^\n]*)", function(line)
+		--: is(line, String)
+		return "\\\n" .. before .. guarded(line)
+	end))
 end
---: is_function(text_written, { String, String }, { String })
+--: is_function(text_written, { String, String, Optional(Own) }, { String })
 
 local function address_written(address)
 	--: is(address, String)
@@ -1321,7 +1332,7 @@ local function titled(title)
 end
 local LOOKS = { emphasized = "*", strong = "**", struck = "~~" }
 --: is(LOOKS, Map(String, String))
-local TAGS = { underlined = "u", raised = "sup", lowered = "sub" }
+local TAGS = { underlined = "u", raised = "sup", lowered = "sub", highlighted = "mark" }
 --: is(TAGS, Map(String, String))
 local function fence(text, least)
 	--: is(text, String); is(least, Number)
@@ -1357,6 +1368,8 @@ local function simply(mark, under, lose)
 		lose("a comment", "it has -- in it", mark.text)
 	elseif mark.is == "insertion" then return html.around(mark, under, lose)
 	elseif mark.is == "deletion" then return html.around(mark, under, lose)
+	elseif mark.is == "tag" then return html.around(mark, under, lose)
+	elseif mark.is == "embedded" then return html.around(mark, under, lose)
 	elseif mark.is == "unknown" then
 		local tag = mark.what:match("^HTML: (.*)$")
 		if tag then return { opening = tag, closing = "", instead = nil } end
@@ -1378,8 +1391,8 @@ function M.around(mark, under, text, lose)
 end
 --: is_function(M.around, { Mark, String, String, html.Lose }, { Optional(nesting.Written) })
 
-function M.written(blocks, lose, first_note)
-	--: is(blocks, List(Block)); is(lose, html.Lose); is(first_note, Number)
+function M.written(blocks, lose, first_note, more)
+	--: is(blocks, List(Block)); is(lose, html.Lose); is(first_note, Number); is(more, Optional(Own))
 	local count = first_note - 1
 	local function lines_with(text, first, others)
 		--: is(text, String); is(first, String); is(others, String)
@@ -1395,16 +1408,16 @@ function M.written(blocks, lose, first_note)
 	local function inline(own, notes, is_cell)
 		--: is(own, TextBlock); is(notes, List(String)); is(is_cell, Boolean)
 		return nesting.nested(own.text, own.marks, function(text)
-			local said = text_written(text, "")
+			local said = text_written(text, "", more)
 			return is_cell and said:gsub("\\\n", "<br>") or said
 		end, function(mark, under)
 			if mark.is == "note" then
 				count = count + 1
 				local name = "[^" .. count .. "]"
-				local inner = M.written(mark.blocks, lose, 1000 * count)
+				local inner = M.written(mark.blocks, lose, 1000 * count, more)
 				notes[#notes + 1] = lines_with(inner, name .. ": ", "    ")
 				return { opening = name, closing = "", instead = nil }
-			else return M.around(mark, under, own.text, lose) end
+			else return more and more.around(mark, under, own.text, lose) or M.around(mark, under, own.text, lose) end
 		end)
 	end
 	--: is_function(inline, { TextBlock, List(String), Boolean }, { String })
@@ -1481,7 +1494,7 @@ function M.written(blocks, lose, first_note)
 	--: is_function(one, { Block }, { Optional(String) })
 	return M.joined(blocks, one, true)
 end
---: is_function(M.written, { List(Block), html.Lose, Number }, { String })
+--: is_function(M.written, { List(Block), html.Lose, Number, Optional(Own) }, { String })
 
 function M.joined(blocks, one, is_loose)
 	--: is(blocks, List(Block)); is(one, Function({ Block }, { Optional(String) })); is(is_loose, Boolean)
@@ -1520,7 +1533,7 @@ function M.language(parts)
 		--: is(blocks, List(Block)); is(first, Number)
 		local lost = nil
 		--: is(lost, Optional(String))
-		local text = M.written(blocks, function(what, why) lost = lost or what .. ": " .. why end, first)
+		local text = M.written(blocks, function(what, why) lost = lost or what .. ": " .. why end, first, parts.own)
 		if lost then return nil, lost end
 		return text, nil
 	end
@@ -1536,9 +1549,9 @@ function M.language(parts)
 		if kind ~= "text" then return nil, "this can only be changed as a whole: take the " .. kind .. " away and add another" end
 		if text:find("\n", 1, true) then
 			if place.kind == "heading" then return nil, "a heading is one line" end
-			if place.kind == "cell" then return text_written(text, ""):gsub("\\\n", "<br>"), nil end
+			if place.kind == "cell" then return text_written(text, "", parts.own):gsub("\\\n", "<br>"), nil end
 		end
-		return text_written(text, place.before), nil
+		return text_written(text, place.before, parts.own), nil
 	end
 	--: is_function(write, { String, source.TextPlace, String }, { Optional(String), Optional(String) })
 	local read = read_with(parts)
@@ -1573,7 +1586,12 @@ function M.language(parts)
 			end
 			local under, lost = block.text:sub(mark.from_byte + 1, mark.to_byte), nil
 			--: is(lost, Optional(String))
-			local own = M.around(mark, under, block.text, function(what, why) lost = lost or what .. ": " .. why end)
+			local more, own = parts.own, nil
+			--: is(own, Optional(nesting.Written))
+			local function lose(what, why) lost = lost or what .. ": " .. why end
+			--: is(lose, html.Lose)
+			if more then own = more.around(mark, under, block.text, lose) end
+			own = own or M.around(mark, under, block.text, lose)
 			if not own or lost then return nil, lost or "Markdown has nothing for this" end
 			local instead = own.instead
 			if instead then return source.instead(texts, block, place, mark, reading, own.opening .. instead .. own.closing) end
@@ -1582,7 +1600,7 @@ function M.language(parts)
 		unmark = function(texts, block, place, mark, reading, has_text_kept)
 			local at = reading.marks[mark]
 			if not is_html(place) and at and has_text_kept and at.inner_from == at.inner_to and mark.from_byte < mark.to_byte then
-				return { { part = 1, from_source = at.from_source, to_source = at.to_source, text = text_written(block.text:sub(mark.from_byte + 1, mark.to_byte), place.before) } }, nil
+				return { { part = 1, from_source = at.from_source, to_source = at.to_source, text = text_written(block.text:sub(mark.from_byte + 1, mark.to_byte), place.before, parts.own) } }, nil
 			end
 			return in_html.unmark(texts, block, place, mark, reading, has_text_kept)
 		end,

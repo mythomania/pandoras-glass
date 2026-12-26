@@ -12,6 +12,7 @@
 --   WithLosses: a value that isn't all that was asked for: what is lost, and why. No losses: nothing is. content: which one of these, in the words of whoever wrote it: they are never in what or why
 --   Content(String), Password(String): a String, and what it is, for who watches what is done (lua/watching.lua): content, which is what somebody wrote or made, only
 --     if that was asked for, and a password never. Names aren't content
+--   Unwatched(T): a T, and that who watches isn't told of it, as it happens many times a second or is somebody's voice
 --   Login: what something needs that tells "needs login"
 --   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last. losses: what else would be in this part, or could be, and why it isn't:
 --     such as an event that can't be read. So whoever looks for something can tell "it isn't there" from "it isn't among what could be read"
@@ -36,12 +37,13 @@ local M = {}
 --: Trouble = OneOf(Failed, NotNow, Unclear, Stopped)
 --: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
 --: function Told(T) return Function({ Result(T) }, {}) end
---: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions") }
+--: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "seconds") }
 --: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
 --: Loss = { what = String, content = Optional(Content(String)), why = String }
 --: function WithLosses(T) return { value = T, losses = List(Loss) } end
 --: function Content(T) return T end
 --: function Password(T) return T end
+--: function Unwatched(T) return T end
 --: Login = { user_name = String, password = Password(String) }
 --: function Part(T) return { items = List(T), losses = List(Loss), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
 --: function Writing(T) return { write = Function({ Content(String), Told(Nothing) }, { Running }), finish = Function({ Told(T) }, { Running }), give_up = Function({ Told(Nothing) }, { Running }) } end

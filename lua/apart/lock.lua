@@ -62,7 +62,8 @@ return function(ffi, limits)
 		for _, path in ipairs(limits.libraries) do allow(path, READ, false) end
 		for _, path in ipairs(limits.read) do allow(path, READ, true) end
 		for _, path in ipairs(limits.write) do allow(path, READ + WRITE + IOCTL_DEV, true) end
-		for _, path in ipairs(limits.sockets) do allow(path, RESOLVE_UNIX, true) end
+		-- A kernel without this right refuses a rule with nothing else in it. What that means is decided below.
+		if by_socket then for _, path in ipairs(limits.sockets) do allow(path, RESOLVE_UNIX, true) end end
 		assert(C.apart_syscall(limits.landlock.restrict, ffi.cast("int", rules), ffi.cast("uint32_t", 0)) == 0, "cannot limit files")
 		C.apart_close(rules)
 		is_limited = true

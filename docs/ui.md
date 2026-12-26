@@ -936,6 +936,21 @@ What there is that supposes that the person sits at the machine where the progra
 - **Only `ui/window.lua` knows of a window.** It holds the shape of the pointer and the title bar, nothing that a person
   did. No element asks for pixels: places and sizes are logical, and `draw.list` is too.
 
+## 17. Searching what is shown
+
+Ctrl+F searches in what is shown. That is neither a filter, which leaves something out of a list, nor a question to the store. So far only documents can be searched; what else is shown can answer
+the same three questions (`ui.search`, Searched): find a text, go to the next, say how many there are and which one this is.
+
+- **What is searched** is the document that has the focus, or else the first of the page. The field says which: "Find in Notes". A button or a menu of the program that has Ctrl+F
+  wins, and so does whatever has the focus and a use for it.
+- **The keys** are those that browsers and editors have in common: Enter and F3 go on, Shift+F3 goes back, also Ctrl+G and Ctrl+Shift+G; round the end; Escape closes. Then the focus is where it was, and what was found
+  last is selected. While somebody types, each letter counts from where they were before the first one.
+- **In parts:** in a whole book, one search takes up to 0.9 seconds (Moby Dick, 1.5 MB), so it goes on between other events, and says "12 of 300 so far".
+- **When the document changes,** it's counted again, and nobody is moved.
+- **Who can't see it** is told "3 of 12" and what is written there, as a status, which the [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html) wants for the number of results. The focus stays in the field.
+- **In a web page there's none of this.** All of a document's text is in its frame, so the browser's own search finds all of it, and Ctrl+F stays the browser's. The
+  [ARIA guide](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/) counts it among the keys not to take, unless the browser's function is of little use there.
+
 ## Where it is
 
 | | |
@@ -955,6 +970,7 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/text/edit.lua`; `lua/ui/typing.lua`, `lua/text/editor.lua` | a text that is edited, its selection and undo; only for windows, how it's laid out and what the keys do in it |
 | `lua/ui/meaning.lua`, `atspi.lua` | what a UI says apart from its looks, and the same for screen readers |
 | `lua/ui/window.lua`, `person.lua` | UIs in windows; what the person asked for |
+| `lua/ui/search.lua` | searching what is shown (section 17) |
 | `lua/ui/trial.lua` | a UI without a window, for tests |
 | `lua/example/song_handed.lua`, `song_handing.lua`, `song_pages.lua` | the songs for windows and for pages on other devices; `bin/luajit examples/run.lua songs browser` |
 | `lua/things/` | for things, without any UI: what changed, keys in order, a history, plain data as text |
@@ -962,7 +978,7 @@ What there is that supposes that the person sits at the machine where the progra
 | `lua/ui/things.lua`, `looks.lua`, `lays.lua`, `lays/`, `shown.lua`, `state.lua`, `dress.lua`, `marks.lua`, `shifted.lua`, `markup.lua`, `styles.lua`, `page.lua` | described once for a window and a page (`web.md`, section 14) |
 | `examples/songs.lua`, `lua/example/song_page.lua`, `song_looks.lua` | the song program, what it shows, and its two looks; `bin/luajit examples/run.lua songs` |
 | `examples/controls.lua`, `lua/example/controls_page.lua`, `controls_look.lua` | one of each control; `bin/luajit examples/run.lua controls` |
-| `tests/ui_test.lua`, `ui_window_test.lua`, `asking_test.lua`, `songs_test.lua`, `songs_shared_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua`, `plane_test.lua`, `pictures_test.lua` | `tests/all` runs all tests, in parts at the same time |
+| `tests/ui_test.lua`, `ui_window_test.lua`, `asking_test.lua`, `songs_test.lua`, `songs_shared_test.lua`, `controls_test.lua`, `screen_reader_test.lua`, `history_test.lua`, `things_test.lua`, `page_test.lua`, `pages_viewing_test.lua` (documents and searching them), `pages_page_test.lua`, `plane_test.lua`, `pictures_test.lua` | `tests/all` runs all tests, in parts at the same time |
 
 Sources: the [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) for list box, menu, menu button, select-only
 combobox and modal dialog; the [Core Accessibility API Mappings](https://www.w3.org/TR/core-aam-1.2/) and at-spi2-core's

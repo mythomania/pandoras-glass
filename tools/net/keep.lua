@@ -1,13 +1,14 @@
 -- Keeps of the description of a service only some operations, with all that they need, and without what is written for people:
 --
 --   bin/luajit tools/net/keep.lua KIND FILE OPERATION ... > data/net/NAME.json
---     KIND: openapi (as JSON), smithy or butlerd. An OPERATION is called as the description does: its operationId, or its name
+--     KIND: openapi (as JSON), smithy, butlerd or codex. An OPERATION is called as the description does: its operationId, or its name
 --
 -- S3's was 3 MB, and Matrix's is 2 MB. What came of it is read as the whole would be (net.openapi, net.smithy). Their licenses are in licenses/:
 --   data/net/s3.json       https://github.com/aws/api-models-aws, models/s3/service/2006-03-01
 --   data/net/matrix.json   https://spec.matrix.org, client-server API v1.11
 --   data/net/butlerd.json  https://github.com/itchio/butler, butlerd/generous/spec/butlerd.json
 --   data/net/mailpit.json  what Mailpit 1.33.1 answers at /api/v1/swagger.json
+--   data/net/codex.json    https://github.com/openai/codex, codex_app_server_protocol.v2.schemas.json of what `codex app-server generate-json-schema` of 0.172.0 writes
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
 local json = dofile(root .. "lua/sandbox.lua").modules(root .. "lua/").require("web.json")
 local kind, path = arg[1], arg[2]
@@ -175,6 +176,27 @@ function KEEP.butlerd()
 	strip(document)
 end
 
-assert(KEEP[kind], "openapi, smithy or butlerd?")()
+-- Its answers are called like what they answer: ThreadStartParams, ThreadStartResponse. What a session consists of grows with each version, so that
+-- is left as anything, and whoever reads it has to know what to do with a kind that is new.
+function KEEP.codex()
+	local all, requests, queue = document.fields.definitions.fields, {}, {}
+	for _, one in ipairs(all.ClientRequest.fields.oneOf.items) do
+		local properties = one.fields.properties.fields
+		local name, takes = properties.method.fields.enum.items[1], properties.params.fields["$ref"]
+		if wanted[name] ~= nil then
+			wanted[name] = true
+			local of = takes:match("([^/]+)Params$")
+			requests[#requests + 1] = object({ method = name, takes = of .. "Params", gives = of .. "Response" })
+			queue[#queue + 1], queue[#queue + 2] = of .. "Params", of .. "Response"
+		end
+	end
+	all.ThreadItem = object({})
+	local kept = reach(queue, function(name) return all[name] and without_words(all[name], false) end, function(value, more)
+		each_text(value, function(key, text) if key == "$ref" then more(text:match("[^/]+$")) end end)
+	end)
+	document = object({ requests = { is = "list", items = requests }, definitions = object(kept) })
+end
+
+assert(KEEP[kind], "openapi, smithy, butlerd or codex?")()
 for name, is_there in pairs(wanted) do assert(is_there, "there is no operation " .. name) end
 io.write(json.write(document), "\n")

@@ -220,4 +220,7 @@ since one that is too long or refused reads like a whole one. It can do nothing:
 **Terminals** (`lua/terminals/terminal.lua`: kept by a process of their own; in this one; sessions of tmux). For programs that have nothing else. A Terminal is shown by whoever wants to, or by nobody, and says
 what is seen as rows of text with a look, not as bytes for an emulator. Whether it runs, waits or has ended is a part of what is seen, so nobody can miss it. `docs/terminals.md`.
 
+**Session**, **Permissions**, **SavedSessions** and **Agent** (`lua/agent_sessions/session.lua`: Claude Code and Codex, running and saved; what OpenCode saved): conversations with programs that run commands
+and change files. Allowing is a right apart from reading and talking, and nothing is ever allowed by itself. Why, and how these relate to Chat and Repository: docs/agent-sessions.md.
+
 **Finding and bookmarks** are the same for all of these: docs/finding.md.

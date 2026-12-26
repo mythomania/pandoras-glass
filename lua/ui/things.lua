@@ -64,8 +64,9 @@ local M = {}
 -- What a person is drawing there (plane:give()) lies over them.
 --: Plane = { kind = "plane", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), plane = planes.Plane, marks = Optional(List(planes.Mark)), list = Optional(lists.ListBox) }
 --: extends(Plane, planes.On)
--- What somebody wrote elsewhere, such as a page of HTML or a text with headings, which looks as it says itself, so there is no look for it. It scrolls by itself, and as the main of the page fills it.
--- document: the name of one, which the program hands over to ui.shown (pages.window) and ui.page (the address of a frame, pages.framed). label: what it is called.
+-- What somebody wrote elsewhere, such as a page of HTML or a text with headings, which looks as it says itself, so there is no look for it. It scrolls by itself. As the main of the page it
+-- fills it; elsewhere it is as high as what is in it, up to 20.
+-- document: the name of one, which the program hands over to ui.shown (pages.part) and ui.page (the address of a frame, pages.framed). label: what it is called.
 --: Document = { kind = "document", key = String, look = Optional(looks.Rule), states = Optional(List(String)), document = String, label = String }
 --: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table, Plane, Document)
 

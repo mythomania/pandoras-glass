@@ -111,6 +111,7 @@ export function show({ kept, page, styles, pictures, documents, noted = () => {}
 			give_focus(node);
 		}
 		focus_again();
+		for (const node of document.querySelectorAll("iframe")) fit(node);
 		for (const node of document.querySelectorAll("dialog")) {
 			const from = origin(node)?.from;
 			if (from?.is !== "dialog" || from.dialog.open === node.open) continue;
@@ -792,6 +793,28 @@ export function show({ kept, page, styles, pictures, documents, noted = () => {}
 	document.addEventListener("selectionchange", noted);
 	for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => wanted = undefined, { capture: true });
 	return keep;
+}
+
+/** Which frames are looked after already. @type {WeakSet<HTMLIFrameElement>} */
+const fitted = new WeakSet();
+/**
+ * Has a frame that doesn't fill the page be as high as the document in it, as far as the style sheet lets it.
+ * @param {HTMLIFrameElement} frame
+ */
+function fit(frame) {
+	if (fitted.has(frame) || frame.matches("main > iframe")) return;
+	fitted.add(frame);
+	const watcher = new ResizeObserver(([entry]) => {
+		const height = entry?.target.getBoundingClientRect().height;
+		if (height) frame.style.height = `${Math.ceil(height)}px`;
+	});
+	const watch = () => {
+		watcher.disconnect();
+		const root = frame.contentDocument?.documentElement;
+		if (root) watcher.observe(root);
+	};
+	frame.addEventListener("load", watch);
+	watch();
 }
 
 /**

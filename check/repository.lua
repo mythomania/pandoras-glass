@@ -26,6 +26,7 @@ return {
 		["lua/sandbox.lua"] = true,
 		["tests/bind/run.lua"] = true,
 		["tests/conformance.lua"] = true,
+		["tests/late_language_server.lua"] = true,
 		["tests/looks/compare.lua"] = true,
 		["tests/page/run_computer.lua"] = true,
 		["tests/run.lua"] = true,
@@ -49,6 +50,7 @@ return {
 		["tools/kernel/facts.lua"] = true,
 		["tests/locked/calls.lua"] = true,
 		["tests/late_language_server.lua"] = true,
+		["tests/made_up_models.lua"] = true,
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
@@ -73,5 +75,6 @@ return {
 		["lua/apart/archives.lua"] = "calls C, whose values have no types, in the process of a library",
 		["lua/apart/gir.lua"] = "calls C, whose values have no types, in the process of a library",
 		["lua/apart/headers.lua"] = "calls C, whose values have no types, in the process of a library",
+		["lua/apart/alsa.lua"] = "calls C, whose values have no types, in the process of a library",
 	},
 }

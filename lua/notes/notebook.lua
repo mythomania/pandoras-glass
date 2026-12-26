@@ -1,0 +1,201 @@
+-- Notes that point at each other, whatever keeps them. docs/notes.md has why.
+--
+--   Notebook: knows what a link in one of its notes means. It can be used as a finding.Findable of Notes
+--     find(wanted, told): words are looked for in the title, in what is said about a note, and in what it says
+--     change(edits, told): all of them or none. What is changed in other notes so that links still lead where they did belongs to it
+--     foresee(edits, told): what would become of them, and nothing is written. It fails if `change` would
+--     write_down(text, told): the Note in which it is now. Where that is, is a habit of whoever keeps the notes. The text is one that is typed: nothing in it is a sign of a format
+--     note_of_day(day, told): the one for that day, which is made if there is none, as the app would make it. nil: there are no such notes here
+--     add_file(file, told): a file that notes can show. It gets another name if there is one with this name. nil: there are none here
+--     follow_changes(follower): from now on, whoever did it. nil: nobody says so
+--   Note: as it was when it was told
+--     properties: with a name each, and also: "tag": of the note and in its text. "alias": what else it's called. "folder": what it's in, if there is such a thing; "a/b" is in "a"
+--       "day": what a note says in a property of its own is one if it's written as "2026-12-26": it's a text. day: which day a daily note is for
+--     is_same_as(other): the same note, one of them perhaps as it was before. After somebody else has renamed it, nobody knows that
+--     read(told): the Page. Fails if it isn't there any more
+--     list_links_here(told): all links to it or to a part of it, also those that show it
+--   Page: a note as it is when it's read, and what is in it
+--     document: its `change` makes another Document. "new content" puts that where this one was
+--     sayings: what is said about a block alone. tasks: those in it, each with the block that it's in; nil: the note as a whole is one
+--     board: nil for most. Then the note is that, and its document only says what is written on it, to be searched and linked; the document can't be changed
+--   Link: from_byte to before to_byte of a block with a text. is_embedded: what it leads to is to be seen here
+--       block: nil: it isn't in the text, but in the property with property_name
+--     Target.is: "note": open(told): the Spot. part: what the link calls it, or nil if it's about all of it
+--       "file". "address": outside. "nothing yet": there is no such note; one with this title would be it. "unknown": nobody can say what is meant, and why
+--   Spot: block: the one that is meant, or nil if it's about all of it, or if there is none like that any more; then is_part_lost
+--   Edit, by `is`. Note and Page are as they were told; if anybody has changed that note since, all of the edits fail
+--     "new note": title: nil: whoever keeps the notes finds one. If there is one with this title, it fails. day: a daily one, without a title
+--       board: nil: it's a text. Else it's that, without blocks; fails if there are no such boards here
+--       links: of blocks of its own, as they're told in `blocks`, which have no marks for them. "new note": to one that is in the same edits, known by its `blocks`, so no two share these; block: one of them. One that can't be made is told as lost
+--     "new content": of the page's note. "new board": the same for one that is a board, with what the board's `change` made.
+--       joins: if somebody else changed the note since, then the content gets the changes of both; fails if they are in the same place. Without it, it fails in any case "new title". "removal"
+--     "new properties": taken: exactly these go. put: these come. "folder" is moved with one that is taken and one that is put. Fails for what can't be said there, or only in the text
+--     "new heading": the text of a heading, and links to it go along
+--     "new sayings": the same as "new properties", about a block. "new link": on a part of a text, or at a place, then with the title as its text. to: a Goal
+--   Goal.is: "note": block: of page, or nil for all of it. "file", "address", and "nothing yet": title
+--   Foreseen: pages: of the new notes among the edits, in that order, as they would be read. Nothing can be asked of these notes, as they aren't there
+--   Changed: notes: those that the edits were about, as they are now, in that order, without removed ones. count_others: in how many others links were changed
+--     undo(told): all of it is as it was, or nothing if anybody has changed one of these since
+--   Happening.is: "added", "changed", "removed": the note as it is or was. One that somebody else renamed is one that is removed and one that is added
+--
+-- For any notebook:
+--   notebook.add(notebook, note, told), rename(notebook, note, title, told), remove(notebook, note, told), set(notebook, note, property, told): as the only one with that name
+--   notebook.list_all_tasks(notebook, told): TaskThere of each. Lost are those in notes that couldn't be read
+--   notebook.task_list(notebook): the same as a tasks.task TaskList, to be seen with all others. A task is added by writing it in a note
+--   notebook.write_down(notebooks, text, told): in the first of these that can now, such as one on this computer after one that is only there with a network. Only "not now" lets it go on to the next: what
+--     is unclear could be written twice. If none can, it's told as the last one did
+--   notebook.properties_of(note): with the title, as finding has it
+local boards = require("boards.board")
+local days = require("times.days")
+local documents = require("documents.document")
+local finding = require("finding.finding")
+local property = require("finding.property")
+local results = require("results")
+local tasks = require("tasks.task")
+
+local M = {}
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: local Document = documents.Document
+--: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = Function({ results.Told(results.Content(String)) }, { Running }) }
+--: NewFile = { name = String, content = results.Content(String) }
+--: Note = { title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), is_same_as = Function({ Note }, { Boolean }), read = Function({ results.Told(Page) }, { Running }), list_links_here = Function({ results.Told(List(Reference)) }, { Running }) }
+--: Saying = { block = documents.Block, properties = List(property.Property) }
+--: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
+--: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(boards.Board) }
+--: ToNote = { is = "note", part = Optional(results.Content(String)), open = Function({ results.Told(Spot) }, { Running }) }
+--: ToFile = { is = "file", file = AttachedFile }
+--: ToAddress = { is = "address", address = results.Content(String) }
+--: ToNothing = { is = "nothing yet", title = results.Content(String) }
+--: ToUnknown = { is = "unknown", why = String }
+--: Target = OneOf(ToNote, ToFile, ToAddress, ToNothing, ToUnknown)
+--: Link = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, to = Target }
+--: Spot = { page = Page, block = Optional(documents.Block), is_part_lost = Boolean }
+--: Reference = { page = Page, link = Link }
+--: GoalNote = { is = "note", page = Page, block = Optional(documents.Block) }
+--: Goal = OneOf(GoalNote, ToFile, ToAddress, ToNothing)
+--: NewNote = { is = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property), board = Optional(boards.Board), links = Optional(List(NewNoteLink)) }
+--: GoalNew = { is = "new note", note = NewNote, block = Optional(documents.Block) }
+--: GoalOfNew = OneOf(GoalNote, ToFile, ToAddress, ToNothing, GoalNew)
+--: NewNoteLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
+--: NewBoard = { is = "new board", page = Page, board = boards.Board }
+--: NewContent = { is = "new content", page = Page, document = Document, joins = Optional(Boolean) }
+--: NewTitle = { is = "new title", note = Note, title = results.Content(String) }
+--: NewProperties = { is = "new properties", note = Note, taken = List(property.Property), put = List(property.Property) }
+--: NewHeading = { is = "new heading", page = Page, block = documents.TextBlock, text = results.Content(String) }
+--: NewSayings = { is = "new sayings", page = Page, block = documents.Block, taken = List(property.Property), put = List(property.Property) }
+--: NewLink = { is = "new link", page = Page, block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
+--: Removal = { is = "removal", note = Note }
+--: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
+--: Changed = { notes = List(Note), count_others = Number, losses = List(results.Loss), undo = Function({ results.Told(Nothing) }, { Running }) }
+--: Foreseen = { pages = List(Page), count_others = Number, losses = List(results.Loss) }
+--: NoteAdded = { is = "added", note = Note }
+--: NoteChanged = { is = "changed", note = Note }
+--: NoteRemoved = { is = "removed", note = Note }
+--: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
+--: Notebook = { name = String, find = Function({ property.Wanted, results.Told(results.Part(Note)) }, { Running }), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = Function({ List(Edit), results.Told(Foreseen) }, { Running }), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(Function({ days.Day, results.Told(Note) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(Function({ results.Follower(Happening) }, { Running })) }
+--: extends(Notebook, finding.Findable(Note))
+
+M.names = { alias = "alias", folder = "folder" }
+
+function M.properties_of(note)
+	--: is(note, Note)
+	local all = { property.title(note.title) }
+	--: is(all, List(property.Property))
+	for _, one in ipairs(note.properties) do all[#all + 1] = one end
+	return all
+end
+--: is_function(M.properties_of, { Note }, { List(property.Property) })
+
+function M.add(notebook, note, told)
+	--: is(notebook, Notebook); is(note, NewNote); is(told, results.Told(Changed))
+	return notebook.change({ note }, told)
+end
+--: is_function(M.add, { Notebook, NewNote, results.Told(Changed) }, { Running })
+
+function M.rename(notebook, note, title, told)
+	--: is(notebook, Notebook); is(note, Note); is(title, String); is(told, results.Told(Changed))
+	return notebook.change({ { is = "new title", note = note, title = title } }, told)
+end
+--: is_function(M.rename, { Notebook, Note, String, results.Told(Changed) }, { Running })
+
+function M.remove(notebook, note, told)
+	--: is(notebook, Notebook); is(note, Note); is(told, results.Told(Changed))
+	return notebook.change({ { is = "removal", note = note } }, told)
+end
+--: is_function(M.remove, { Notebook, Note, results.Told(Changed) }, { Running })
+
+function M.set(notebook, note, new, told)
+	--: is(notebook, Notebook); is(note, Note); is(new, property.Property); is(told, results.Told(Changed))
+	local taken = {}
+	--: is(taken, List(property.Property))
+	for _, one in ipairs(note.properties) do if one.name == new.name then taken[#taken + 1] = one end end
+	return notebook.change({ { is = "new properties", note = note, taken = taken, put = { new } } }, told)
+end
+--: is_function(M.set, { Notebook, Note, property.Property, results.Told(Changed) }, { Running })
+
+function M.list_all_tasks(notebook, told)
+	--: is(notebook, Notebook); is(told, results.Told(results.WithLosses(List(TaskThere))))
+	local steps = results.steps()
+	steps.now(results.list_all(function(hear) return notebook.find(property.anything, hear) end, function(listed)
+		--: is(listed, results.Result(List(Note)))
+		if listed.is ~= "done" then return told(listed) end
+		local all, losses, at = {}, {}, 0
+		--: is(all, List(TaskThere)); is(losses, List(results.Loss))
+		local function go_on()
+			at = at + 1
+			local note = listed.value[at]
+			if not note then return told(results.with_losses(all, losses)) end
+			if steps.is_stopped() then return told({ is = "stopped" }) end
+			steps.now(note.read(function(page)
+				if page.is == "failed" then
+					losses[#losses + 1] = { what = "the tasks of a note", content = note.title, why = page.why }
+					return go_on()
+				end
+				if page.is ~= "done" then return told(page) end
+				for _, one in ipairs(page.value.tasks) do all[#all + 1] = one end
+				go_on()
+			end))
+		end
+		--: is_function(go_on, {}, {})
+		go_on()
+	end))
+	return steps.running
+end
+--: is_function(M.list_all_tasks, { Notebook, results.Told(results.WithLosses(List(TaskThere))) }, { Running })
+
+function M.task_list(notebook)
+	--: is(notebook, Notebook)
+	return { name = notebook.name, list_tasks = function(told)
+		return M.list_all_tasks(notebook, function(listed)
+			--: is(listed, results.Result(results.WithLosses(List(TaskThere))))
+			if listed.is ~= "done" then return told(listed) end
+			local all = {}
+			--: is(all, List(tasks.Task))
+			for i, one in ipairs(listed.value.value) do all[i] = one.task end
+			told(results.with_losses(all, listed.value.losses))
+		end)
+	end, add_task = nil, follow_changes = nil, remove_with_all_tasks = nil }
+end
+--: is_function(M.task_list, { Notebook }, { tasks.TaskList })
+
+function M.write_down(all, text, told)
+	--: is(all, List(Notebook)); is(text, String); is(told, results.Told(Note))
+	local steps, at = results.steps(), 0
+	local function go_on(trouble)
+		--: is(trouble, results.Trouble)
+		at = at + 1
+		local own = all[at]
+		if not own then return told(trouble) end
+		steps.now(own.write_down(text, function(result)
+			if result.is == "not now" and not steps.is_stopped() then go_on(result) else told(result) end
+		end))
+	end
+	--: is_function(go_on, { results.Trouble }, {})
+	go_on({ is = "failed", why = "there is nothing to write it down in" })
+	return steps.running
+end
+--: is_function(M.write_down, { List(Notebook), String, results.Told(Note) }, { Running })
+
+return M

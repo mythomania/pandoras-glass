@@ -1,0 +1,28 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.Station">
+  <method name="ConnectHiddenNetwork">
+   <arg name="name" type="s" direction="in"/>
+  </method>
+  <method name="Disconnect"/>
+  <method name="GetOrderedNetworks">
+   <arg name="networks" type="a(on)" direction="out"/>
+  </method>
+  <method name="GetHiddenAccessPoints">
+   <arg name="accesspoints" type="a(sns)" direction="out"/>
+  </method>
+  <method name="Scan"/>
+  <method name="RegisterSignalLevelAgent">
+   <arg name="path" type="o" direction="in"/>
+   <arg name="levels" type="an" direction="in"/>
+  </method>
+  <method name="UnregisterSignalLevelAgent">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+  <property name="ConnectedNetwork" type="o" access="read"/>
+  <property name="ConnectedAccessPoint" type="o" access="read"/>
+  <property name="Scanning" type="b" access="read"/>
+  <property name="State" type="s" access="read"/>
+  <property name="Affinities" type="ao" access="readwrite"/>
+ </interface>
+</node>

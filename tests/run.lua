@@ -57,7 +57,7 @@ local support = modules.load(here .. "/support.lua")({
 		for _, path in ipairs({ ... }) do assert(os.remove(path)) end
 	end,
 	example = function(name) return library.load(root .. "/examples/" .. name .. ".lua")() end,
-	library_files = lines('cd "$1" && find . -name "*.lua" ! -name linux.lua ! -name sandbox.lua ! -path ./locked/start.lua ! -path ./things/helping_start.lua ! -path ./linux/disk_start.lua ! -path ./linux/terminal_keeper_start.lua ! -path ./loose/start.lua ! -path ./apart/start.lua ! -path ./apart/gir.lua ! -path ./apart/archives.lua', root .. "/lua"),
+	library_files = lines('cd "$1" && find . -name "*.lua" ! -name linux.lua ! -name sandbox.lua ! -path ./locked/start.lua ! -path ./things/helping_start.lua ! -path ./linux/disk_start.lua ! -path ./linux/terminal_keeper_start.lua ! -path ./loose/start.lua ! -path ./apart/start.lua ! -path ./apart/gir.lua ! -path ./apart/alsa.lua ! -path ./apart/archives.lua', root .. "/lua"),
 	-- Modules whose files are { [path] = source }, and the bytecode of a source.
 	sandbox = function(files) return sandbox.modules("", nil, function(path) return files[path] end) end,
 	bytecode = function(source) return dump(loadstring(source)) end,
@@ -128,9 +128,11 @@ part, parts = tonumber(part), tonumber(parts)
 assert(part and part >= 1 and part <= parts, "TESTS_PART is written like 2/5")
 local count = 0
 local passed, failed, skipped = 0, 0, 0
-for _, file in ipairs(lines('ls "$1"', here)) do
+-- Those in tests/vm change the computer that they run on, so only tests/in_vm runs them, in one that is made up.
+local own = os.getenv("TESTS_IN_VM") and here .. "/vm" or here
+for _, file in ipairs(lines('ls "$1"', own)) do
 	if file:match("_test%.lua$") then
-		local tests = modules.load(here .. "/" .. file)(support)
+		local tests = modules.load(own .. "/" .. file)(support)
 		local names = {}
 		for name in pairs(tests) do names[#names + 1] = name end
 		table.sort(names)

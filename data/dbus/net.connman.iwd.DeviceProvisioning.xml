@@ -1,0 +1,18 @@
+<node>
+ <!-- iwd 3.12, as the program says it -->
+ <interface name="net.connman.iwd.DeviceProvisioning">
+  <method name="StartEnrollee">
+   <arg name="uri" type="s" direction="out"/>
+  </method>
+  <method name="StartConfigurator">
+   <arg name="uri" type="s" direction="out"/>
+  </method>
+  <method name="ConfigureEnrollee">
+   <arg name="uri" type="s" direction="in"/>
+  </method>
+  <method name="Stop"/>
+  <property name="Started" type="b" access="read"/>
+  <property name="Role" type="s" access="read"/>
+  <property name="URI" type="s" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,31 @@
+<node>
+ <!-- upower 1.91.5 -->
+ <interface name="org.freedesktop.UPower">
+  <method name="EnumerateDevices">
+   <arg name="devices" type="ao" direction="out"/>
+   <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+  </method>
+  <method name="EnumerateKbdBacklights">
+   <arg name="KbdBacklight" type="ao" direction="out"/>
+   <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+  </method>
+  <method name="GetDisplayDevice">
+   <arg name="device" type="o" direction="out"/>
+   <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+  </method>
+  <method name="GetCriticalAction">
+   <arg name="action" type="s" direction="out"/>
+   <annotation name="org.freedesktop.DBus.GLib.Async" value=""/>
+  </method>
+  <signal name="DeviceAdded">
+   <arg name="device" type="o"/>
+  </signal>
+  <signal name="DeviceRemoved">
+   <arg name="device" type="o"/>
+  </signal>
+  <property name="DaemonVersion" type="s" access="read"/>
+  <property name="OnBattery" type="b" access="read"/>
+  <property name="LidIsClosed" type="b" access="read"/>
+  <property name="LidIsPresent" type="b" access="read"/>
+ </interface>
+</node>
