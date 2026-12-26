@@ -29,7 +29,8 @@ return function(options)
 			end
 		end
 		if #addresses == 0 then return results.later(tools, told, results.failed("it isn't for anybody")) end
-		local bytes = message.write(mail, from, { unix_time = tools.unix_time(), unique = hash.hex(tools.random(16)) })
+		local now, id = tools.unix_time(), message.new_id(from, hash.hex(tools.random(16)))
+		local bytes = message.write(mail, from, { unix_time = now, message_id = id })
 		return connection.call("send", { from = from.address, to = { is = "list", items = addresses }, message = bytes }, { part = nil, progress = nil, ended = function(outcome)
 			--: is(outcome, services.Outcome)
 			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
@@ -38,7 +39,7 @@ return function(options)
 			for address, why in pairs(fields and schema.fields(fields.not_for) or {}) do
 				not_sent_to[#not_sent_to + 1] = { person = by_address[address] or { name = "", address = address }, why = schema.text(why) or "" }
 			end
-			local sent = { not_sent_to = not_sent_to } --: is(sent, mails.SentMail)
+			local sent = { not_sent_to = not_sent_to, reference = message.reference(mail, id), sent_at_unix_seconds = now } --: is(sent, mails.SentMail)
 			told(results.done(sent))
 		end })
 	end }

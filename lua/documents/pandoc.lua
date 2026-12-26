@@ -223,12 +223,14 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 				local entry = found.value
 				if entry.is == "folder" and k < #names then return find(entry, k + 1) end
 				if entry.is ~= "file" or k < #names then return lose("it isn't a file") end
-				steps.now(entry.read(function(content)
+				steps.now(entry.file.read(function(content)
 					if content.is == "stopped" then return fail(content) end
 					if content.is ~= "done" then return lose(results.why(content)) end
 					if files then
 						local called = "picture-" .. i .. "." .. (path:match("%.(%w+)$") or "")
-						return steps.now(files.folder.add_file({ name = called, content = content.value }, function(added)
+						local add, new = files.folder.add_file, { name = called, content = content.value } --: is(new, folders.NewFile)
+						if not add then return fail(results.failed("no file can be added where this is worked on")) end
+						return steps.now(add(new, function(added)
 							if added.is ~= "done" then return fail(added) end
 							target[1] = files.before .. called
 							go(i + 1)

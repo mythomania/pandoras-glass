@@ -84,7 +84,7 @@ end
 --: is_function(kinds.Line, { Watcher }, { watching.Kind(repository.Line, Line) })
 function texts.Line(value)
 	--: is(value, Line)
-	return "Line { text = " .. watching.content_text(value.text) .. ", author_name = " .. watching.quoted(value.author_name) .. ", saved_at_unix_seconds = " .. watching.number_text(value.saved_at_unix_seconds) .. ", description = " .. watching.content_text(value.description) .. " }"
+	return watching.fields("Line", watching.field("text", watching.content_text(value.text)) .. watching.field("author_name", watching.quoted(value.author_name)) .. watching.field("saved_at_unix_seconds", watching.number_text(value.saved_at_unix_seconds)) .. watching.field("description", watching.content_text(value.description)))
 end
 
 function kinds.FileThen(watcher)
@@ -121,7 +121,7 @@ end
 --: is_function(kinds.FileThen, { Watcher }, { watching.Kind(repository.FileThen, repository.FileThen) })
 function texts.FileThen(value)
 	--: is(value, repository.FileThen)
-	return "FileThen { path = " .. watching.quoted(value.path) .. " }"
+	return watching.fields("FileThen", watching.field("path", watching.quoted(value.path)))
 end
 function walks.FileThen(value, visitor)
 	--: is(value, repository.FileThen)
@@ -151,7 +151,7 @@ end
 --: is_function(kinds.Change, { Watcher }, { watching.Kind(repository.Change, repository.Change) })
 function texts.Change(value)
 	--: is(value, repository.Change)
-	return "Change { path = " .. watching.quoted(value.path) .. ", before = " .. watching.optional_text(texts.FileThen)(value.before) .. ", after = " .. watching.optional_text(texts.FileThen)(value.after) .. " }"
+	return watching.fields("Change", watching.field("path", watching.quoted(value.path)) .. watching.field("before", watching.optional_text(texts.FileThen)(value.before)) .. watching.field("after", watching.optional_text(texts.FileThen)(value.after)))
 end
 function walks.Change(value, visitor)
 	--: is(value, repository.Change)
@@ -222,7 +222,7 @@ end
 --: is_function(kinds.Version, { Watcher }, { watching.Kind(repository.Version, Version) })
 function texts.Version(value)
 	--: is(value, Version)
-	return "Version { description = " .. watching.content_text(value.description) .. ", author_name = " .. watching.quoted(value.author_name) .. ", saved_at_unix_seconds = " .. watching.number_text(value.saved_at_unix_seconds) .. " }"
+	return watching.fields("Version", watching.field("description", watching.content_text(value.description)) .. watching.field("author_name", watching.quoted(value.author_name)) .. watching.field("saved_at_unix_seconds", watching.number_text(value.saved_at_unix_seconds)))
 end
 function walks.Version(value, visitor)
 	--: is(value, Version)
@@ -268,7 +268,7 @@ end
 --: is_function(kinds.NamedVersion, { Watcher }, { watching.Kind(repository.NamedVersion, NamedVersion) })
 function texts.NamedVersion(value)
 	--: is(value, NamedVersion)
-	return "NamedVersion { name = " .. watching.quoted(value.name) .. ", version = " .. texts.Version(value.version) .. " }"
+	return watching.fields("NamedVersion", watching.field("name", watching.quoted(value.name)) .. watching.field("version", texts.Version(value.version)))
 end
 function walks.NamedVersion(value, visitor)
 	--: is(value, NamedVersion)
@@ -304,7 +304,7 @@ end
 --: is_function(kinds.SomeToSave, { Watcher }, { watching.Kind(repository.SomeToSave, SomeToSave) })
 function texts.SomeToSave(value)
 	--: is(value, SomeToSave)
-	return "SomeToSave { description = " .. watching.content_text(value.description) .. ", changes = " .. watching.list_text(texts.Change)(value.changes) .. " }"
+	return watching.fields("SomeToSave", watching.field("description", watching.content_text(value.description)) .. watching.field("changes", watching.list_text(texts.Change)(value.changes)))
 end
 function walks.SomeToSave(value, visitor)
 	--: is(value, SomeToSave)
@@ -338,7 +338,7 @@ end
 --: is_function(kinds.PartToSave, { Watcher }, { watching.Kind(repository.PartToSave, PartToSave) })
 function texts.PartToSave(value)
 	--: is(value, PartToSave)
-	return "PartToSave { change = " .. texts.Change(value.change) .. ", content = " .. watching.optional_text(watching.content_text)(value.content) .. " }"
+	return watching.fields("PartToSave", watching.field("change", texts.Change(value.change)) .. watching.field("content", watching.optional_text(watching.content_text)(value.content)))
 end
 function walks.PartToSave(value, visitor)
 	--: is(value, PartToSave)
@@ -372,7 +372,7 @@ end
 --: is_function(kinds.PartsToSave, { Watcher }, { watching.Kind(repository.PartsToSave, PartsToSave) })
 function texts.PartsToSave(value)
 	--: is(value, PartsToSave)
-	return "PartsToSave { description = " .. watching.content_text(value.description) .. ", parts = " .. watching.list_text(texts.PartToSave)(value.parts) .. " }"
+	return watching.fields("PartsToSave", watching.field("description", watching.content_text(value.description)) .. watching.field("parts", watching.list_text(texts.PartToSave)(value.parts)))
 end
 function walks.PartsToSave(value, visitor)
 	--: is(value, PartsToSave)
@@ -420,7 +420,7 @@ end
 --: is_function(kinds.Conflict, { Watcher }, { watching.Kind(repository.Conflict, repository.Conflict) })
 function texts.Conflict(value)
 	--: is(value, repository.Conflict)
-	return "Conflict { path = " .. watching.quoted(value.path) .. ", before = " .. watching.optional_text(texts.FileThen)(value.before) .. ", ours = " .. watching.optional_text(texts.FileThen)(value.ours) .. ", theirs = " .. watching.optional_text(texts.FileThen)(value.theirs) .. " }"
+	return watching.fields("Conflict", watching.field("path", watching.quoted(value.path)) .. watching.field("before", watching.optional_text(texts.FileThen)(value.before)) .. watching.field("ours", watching.optional_text(texts.FileThen)(value.ours)) .. watching.field("theirs", watching.optional_text(texts.FileThen)(value.theirs)))
 end
 function walks.Conflict(value, visitor)
 	--: is(value, repository.Conflict)
@@ -470,7 +470,7 @@ end
 --: is_function(kinds.Conflicted, { Watcher }, { watching.Kind(repository.Conflicted, repository.Conflicted) })
 function texts.Conflicted(value)
 	--: is(value, repository.Conflicted)
-	return "Conflicted { conflicts = " .. watching.list_text(texts.Conflict)(value.conflicts) .. " }"
+	return watching.fields("Conflicted", watching.field("conflicts", watching.list_text(texts.Conflict)(value.conflicts)))
 end
 function walks.Conflicted(value, visitor)
 	--: is(value, repository.Conflicted)
@@ -506,7 +506,7 @@ end
 --: is_function(kinds.MergedVersion, { Watcher }, { watching.Kind(repository.MergedVersion, MergedVersion) })
 function texts.MergedVersion(value)
 	--: is(value, MergedVersion)
-	return "MergedVersion { version = " .. texts.Version(value.version) .. " }"
+	return watching.fields("MergedVersion", watching.field("version", texts.Version(value.version)))
 end
 function walks.MergedVersion(value, visitor)
 	--: is(value, MergedVersion)
@@ -608,7 +608,7 @@ end
 --: is_function(kinds.Branch, { Watcher }, { watching.Kind(repository.Branch, repository.Branch) })
 function texts.Branch(value)
 	--: is(value, repository.Branch)
-	return "Branch { name = " .. watching.quoted(value.name) .. ", is_current = " .. watching.boolean_text(value.is_current) .. " }"
+	return watching.fields("Branch", watching.field("name", watching.quoted(value.name)) .. watching.field("is_current", watching.boolean_text(value.is_current)))
 end
 function walks.Branch(value, visitor)
 	--: is(value, repository.Branch)
@@ -704,7 +704,7 @@ end
 --: is_function(kinds.NeedsLogin, { Watcher }, { watching.Kind(repository.NeedsLogin, repository.NeedsLogin) })
 function texts.NeedsLogin(value)
 	--: is(value, repository.NeedsLogin)
-	return "NeedsLogin { for_what = " .. watching.quoted(value.for_what) .. " }"
+	return watching.fields("NeedsLogin", watching.field("for_what", watching.quoted(value.for_what)))
 end
 function walks.NeedsLogin(value, visitor)
 	--: is(value, repository.NeedsLogin)
@@ -780,7 +780,7 @@ end
 --: is_function(kinds.Source, { Watcher }, { watching.Kind(repository.Source, repository.Source) })
 function texts.Source(value)
 	--: is(value, repository.Source)
-	return "Source { name = " .. watching.quoted(value.name) .. ", address = " .. watching.quoted(value.address) .. " }"
+	return watching.fields("Source", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
 end
 function walks.Source(value, visitor)
 	--: is(value, repository.Source)
@@ -795,7 +795,7 @@ end
 --: is_function(kinds.NewSource, { Watcher }, { watching.Kind(repository.NewSource, repository.NewSource) })
 function texts.NewSource(value)
 	--: is(value, repository.NewSource)
-	return "NewSource { name = " .. watching.quoted(value.name) .. ", address = " .. watching.quoted(value.address) .. " }"
+	return watching.fields("NewSource", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
 end
 
 function kinds.Sources(watcher)
@@ -923,7 +923,7 @@ end
 --: is_function(kinds.Repository, { Watcher }, { watching.Kind(repository.Repository, repository.Repository) })
 function texts.Repository(value)
 	--: is(value, repository.Repository)
-	return "Repository { is_seen_by_others = " .. watching.boolean_text(value.is_seen_by_others) .. ", branches = " .. watching.optional_text(texts.Branches)(value.branches) .. ", sources = " .. watching.optional_text(texts.Sources)(value.sources) .. " }"
+	return watching.fields("Repository", watching.field("is_seen_by_others", watching.boolean_text(value.is_seen_by_others)) .. watching.field("branches", watching.optional_text(texts.Branches)(value.branches)) .. watching.field("sources", watching.optional_text(texts.Sources)(value.sources)))
 end
 function walks.Repository(value, visitor)
 	--: is(value, repository.Repository)
@@ -933,6 +933,76 @@ function walks.Repository(value, visitor)
 	watching.walk_optional(walks.Branches)(value.branches, visitor)
 	watching.walk_optional(walks.Sources)(value.sources, visitor)
 end
+
+function M.FileThen(value, watcher)
+	--: is(value, repository.FileThen)
+	--: is(watcher, Watcher)
+	return kinds.FileThen(watcher).wrap(value)
+end
+--: is_function(M.FileThen, { repository.FileThen, Watcher }, { repository.FileThen })
+
+function M.Version(value, watcher)
+	--: is(value, repository.Version)
+	--: is(watcher, Watcher)
+	return kinds.Version(watcher).wrap(value)
+end
+--: is_function(M.Version, { repository.Version, Watcher }, { repository.Version })
+
+function M.NamedVersion(value, watcher)
+	--: is(value, repository.NamedVersion)
+	--: is(watcher, Watcher)
+	return kinds.NamedVersion(watcher).wrap(value)
+end
+--: is_function(M.NamedVersion, { repository.NamedVersion, Watcher }, { repository.NamedVersion })
+
+function M.Conflict(value, watcher)
+	--: is(value, repository.Conflict)
+	--: is(watcher, Watcher)
+	return kinds.Conflict(watcher).wrap(value)
+end
+--: is_function(M.Conflict, { repository.Conflict, Watcher }, { repository.Conflict })
+
+function M.Conflicted(value, watcher)
+	--: is(value, repository.Conflicted)
+	--: is(watcher, Watcher)
+	return kinds.Conflicted(watcher).wrap(value)
+end
+--: is_function(M.Conflicted, { repository.Conflicted, Watcher }, { repository.Conflicted })
+
+function M.Branch(value, watcher)
+	--: is(value, repository.Branch)
+	--: is(watcher, Watcher)
+	return kinds.Branch(watcher).wrap(value)
+end
+--: is_function(M.Branch, { repository.Branch, Watcher }, { repository.Branch })
+
+function M.Branches(value, watcher)
+	--: is(value, repository.Branches)
+	--: is(watcher, Watcher)
+	return kinds.Branches(watcher).wrap(value)
+end
+--: is_function(M.Branches, { repository.Branches, Watcher }, { repository.Branches })
+
+function M.NeedsLogin(value, watcher)
+	--: is(value, repository.NeedsLogin)
+	--: is(watcher, Watcher)
+	return kinds.NeedsLogin(watcher).wrap(value)
+end
+--: is_function(M.NeedsLogin, { repository.NeedsLogin, Watcher }, { repository.NeedsLogin })
+
+function M.Source(value, watcher)
+	--: is(value, repository.Source)
+	--: is(watcher, Watcher)
+	return kinds.Source(watcher).wrap(value)
+end
+--: is_function(M.Source, { repository.Source, Watcher }, { repository.Source })
+
+function M.Sources(value, watcher)
+	--: is(value, repository.Sources)
+	--: is(watcher, Watcher)
+	return kinds.Sources(watcher).wrap(value)
+end
+--: is_function(M.Sources, { repository.Sources, Watcher }, { repository.Sources })
 
 function M.Repository(value, watcher)
 	--: is(value, repository.Repository)
@@ -1117,4 +1187,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

@@ -1,6 +1,6 @@
 -- Ebooks (EPUB 3 and 2), which are changed in place: each chapter is a file of XHTML, read and changed as documents.html does it.
 --
---   epub.reader(tools) -> a Reader. tools: those of folders.zip. epub.FORMAT
+--   epub.reader(tools) -> a Reader. tools: those of files.formats.zip. epub.FORMAT
 --
 -- Its blocks are those of all chapters, in the order in which they are read. The table of contents is a file of its own that nothing here changes: it goes on naming a heading as it was. New
 -- ebooks: another Writer, such as documents.pandoc. Chapters that are locked fail, as they aren't XHTML then.
@@ -10,7 +10,7 @@ local html = require("documents.html")
 local results = require("results")
 local source = require("documents.source")
 local tags = require("documents.tags")
-local zips = require("folders.zip")
+local zip = require("files.formats.zip")
 
 local M = {}
 
@@ -39,7 +39,7 @@ end
 --: is_function(top_of, { String }, { Optional(tags.Element) })
 
 function M.reader(tools)
-	--: is(tools, zips.Tools)
+	--: is(tools, zip.Tools)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -124,6 +124,6 @@ function M.reader(tools)
 		return steps.running
 	end }
 end
---: is_function(M.reader, { zips.Tools }, { documents.Reader })
+--: is_function(M.reader, { zip.Tools }, { documents.Reader })
 
 return M

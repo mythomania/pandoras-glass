@@ -335,7 +335,7 @@ tests.searching_in_many = with_world(function(world, eq)
 	eq(#part.items, 1, "the first comes by itself")
 	local found = part.items[1]
 	local changed = change(world, found.document, new_text(found.passages[1], "sea")).value
-	world.value(function(told) return found.file.replace(changed.content, told) end)
+	world.value(function(told) return found.file.file.replace(changed.content, told) end)
 	eq(support.files.read_file(own.path .. "/a.txt"), "The WORLD is there, and the sea again.\n", "in the file")
 	eq(shown(part.list_more), shown(part.list_more), "a part can be asked for twice")
 	local running

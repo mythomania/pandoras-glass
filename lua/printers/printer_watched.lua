@@ -49,7 +49,7 @@ end
 --: is_function(kinds.Paper, { Watcher }, { watching.Kind(printer.Paper, printer.Paper) })
 function texts.Paper(value)
 	--: is(value, printer.Paper)
-	return "Paper { name = " .. watching.quoted(value.name) .. ", width_mm = " .. watching.number_text(value.width_mm) .. ", height_mm = " .. watching.number_text(value.height_mm) .. ", is_there = " .. watching.optional_text(watching.boolean_text)(value.is_there) .. " }"
+	return watching.fields("Paper", watching.field("name", watching.quoted(value.name)) .. watching.field("width_mm", watching.number_text(value.width_mm)) .. watching.field("height_mm", watching.number_text(value.height_mm)) .. watching.field("is_there", watching.optional_text(watching.boolean_text)(value.is_there)))
 end
 
 function kinds.Tray(_)
@@ -58,7 +58,7 @@ end
 --: is_function(kinds.Tray, { Watcher }, { watching.Kind(printer.Tray, printer.Tray) })
 function texts.Tray(value)
 	--: is(value, printer.Tray)
-	return "Tray { name = " .. watching.quoted(value.name) .. " }"
+	return watching.fields("Tray", watching.field("name", watching.quoted(value.name)))
 end
 
 function kinds.PageRange(_)
@@ -67,7 +67,7 @@ end
 --: is_function(kinds.PageRange, { Watcher }, { watching.Kind(printer.PageRange, printer.PageRange) })
 function texts.PageRange(value)
 	--: is(value, printer.PageRange)
-	return "PageRange { first = " .. watching.number_text(value.first) .. ", last = " .. watching.number_text(value.last) .. " }"
+	return watching.fields("PageRange", watching.field("first", watching.number_text(value.first)) .. watching.field("last", watching.number_text(value.last)))
 end
 
 function kinds.Choices(_)
@@ -76,7 +76,7 @@ end
 --: is_function(kinds.Choices, { Watcher }, { watching.Kind(printer.Choices, printer.Choices) })
 function texts.Choices(value)
 	--: is(value, printer.Choices)
-	return "Choices { most_copies = " .. watching.number_text(value.most_copies) .. ", sides = " .. watching.list_text(texts.Side)(value.sides) .. ", papers = " .. watching.list_text(texts.Paper)(value.papers) .. ", trays = " .. watching.list_text(texts.Tray)(value.trays) .. ", can_choose_pages = " .. watching.boolean_text(value.can_choose_pages) .. " }"
+	return watching.fields("Choices", watching.field("most_copies", watching.number_text(value.most_copies)) .. watching.field("sides", watching.list_text(texts.Side)(value.sides)) .. watching.field("papers", watching.list_text(texts.Paper)(value.papers)) .. watching.field("trays", watching.list_text(texts.Tray)(value.trays)) .. watching.field("can_choose_pages", watching.boolean_text(value.can_choose_pages)))
 end
 
 function kinds.Pdf(watcher)
@@ -92,7 +92,7 @@ end
 --: is_function(kinds.Pdf, { Watcher }, { watching.Kind(printer.Pdf, Pdf) })
 function texts.Pdf(value)
 	--: is(value, Pdf)
-	return "Pdf { title = " .. watching.quoted(value.title) .. ", content = " .. watching.content_text(value.content) .. ", copies = " .. watching.optional_text(watching.number_text)(value.copies) .. ", sides = " .. watching.optional_text(texts.Side)(value.sides) .. ", paper = " .. watching.optional_text(texts.Paper)(value.paper) .. ", tray = " .. watching.optional_text(texts.Tray)(value.tray) .. ", pages = " .. watching.optional_text(watching.list_text(texts.PageRange))(value.pages) .. " }"
+	return watching.fields("Pdf", watching.field("title", watching.quoted(value.title)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("copies", watching.optional_text(watching.number_text)(value.copies)) .. watching.field("sides", watching.optional_text(texts.Side)(value.sides)) .. watching.field("paper", watching.optional_text(texts.Paper)(value.paper)) .. watching.field("tray", watching.optional_text(texts.Tray)(value.tray)) .. watching.field("pages", watching.optional_text(watching.list_text(texts.PageRange))(value.pages)))
 end
 
 function kinds.Job(watcher)
@@ -126,7 +126,7 @@ end
 --: is_function(kinds.Job, { Watcher }, { watching.Kind(printer.Job, printer.Job) })
 function texts.Job(value)
 	--: is(value, printer.Job)
-	return "Job { title = " .. watching.quoted(value.title) .. ", owner_name = " .. watching.optional_text(watching.quoted)(value.owner_name) .. ", state = " .. texts.State(value.state) .. " }"
+	return watching.fields("Job", watching.field("title", watching.quoted(value.title)) .. watching.field("owner_name", watching.optional_text(watching.quoted)(value.owner_name)) .. watching.field("state", texts.State(value.state)))
 end
 function walks.Job(value, visitor)
 	--: is(value, printer.Job)
@@ -190,6 +190,13 @@ function walks.Printer(value, visitor)
 	if take then take(value) end
 end
 
+function M.Job(value, watcher)
+	--: is(value, printer.Job)
+	--: is(watcher, Watcher)
+	return kinds.Job(watcher).wrap(value)
+end
+--: is_function(M.Job, { printer.Job, Watcher }, { printer.Job })
+
 function M.Printer(value, watcher)
 	--: is(value, printer.Printer)
 	--: is(watcher, Watcher)
@@ -230,4 +237,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

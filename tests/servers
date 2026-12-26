@@ -15,14 +15,15 @@ while read -r package variables; do
 		eval "[ -n \"\${${one%%=*}:-}\" ]" || missing="$missing $one"
 	done
 	[ -n "$missing" ] || continue
-	case $package in *^*) output=$package ;; *) output=$package^out ;; esac
-	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$output" 2>/dev/null) || {
+	case $package in *^*) output=${package#*^} ;; *) output=out ;; esac
+	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#${package%^*}^$output" 2>/dev/null) || {
 		echo "tests/servers: there is no $package here" >&2
 		continue
 	}
 	for one in $missing; do echo "export ${one%%=*}='$path/${one#*=}'"; done
 done <<'END'
-openssh SFTP_SERVER=libexec/sftp-server SSH_KEYGEN=bin/ssh-keygen SSH_ADD=bin/ssh-add SSH_AGENT=bin/ssh-agent
+openssh SFTP_SERVER=libexec/sftp-server SSH_KEYGEN=bin/ssh-keygen SSH_ADD=bin/ssh-add SSH_AGENT=bin/ssh-agent SSH_PROGRAM=bin/ssh
+soft-serve SOFT_SERVE=bin/soft
 rclone RCLONE=bin/rclone
 versitygw VERSITYGW=bin/versitygw
 stalwart STALWART=bin/stalwart
@@ -50,4 +51,12 @@ tree-sitter-grammars.tree-sitter-lua TREE_SITTER_LUA=parser
 tree-sitter-grammars.tree-sitter-python TREE_SITTER_PYTHON=parser
 lua-language-server LUA_LANGUAGE_SERVER=bin/lua-language-server
 harper HARPER_LS=bin/harper-ls
+tmsu TMSU=bin/tmsu
+zip ZIP_PROGRAM=bin/zip
+unzip UNZIP_PROGRAM=bin/unzip
+gnutar TAR=bin/tar
+asar ASAR=bin/asar
+_7zz SEVENZIP=bin/7zz
+zstd^bin ZSTD=bin/zstd
+libarchive^lib LIBARCHIVE=lib/libarchive.so.13
 END

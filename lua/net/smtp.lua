@@ -192,7 +192,11 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 				if not line then return end
 				buffer = buffer:sub(stop or 1)
 				local code, mark, text = line:gsub("\r$", ""):match("^(%d%d%d)([ -]?)(.*)$")
-				if not code then return finish({ is = "broken", why = "no reply: " .. line:sub(1, 80) }) end
+				if not code then
+					local why = "no reply: " .. line:sub(1, 80)
+					-- As long as the mail wasn't sent, nobody has it, whoever this is.
+					return finish(was_sent and { is = "broken", why = why } or { is = "not now", why = why, after_ms = nil })
+				end
 				lines[#lines + 1] = text or ""
 				if mark ~= "-" then
 					local reply, own = { code = tonumber(code) or 0, lines = lines }, hear

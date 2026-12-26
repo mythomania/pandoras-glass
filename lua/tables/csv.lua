@@ -1,12 +1,13 @@
 -- Tables in files with commas or the like between the values (RFC 4180).
 --
---   csv.open(tools, look, options, told): tells a table.Table. look(told): tells the file, a folder.File, as it is now (folder.find). options: { name, separator, has_names }
+--   csv.open(tools, look, options, told): tells a table.Table. look(told): tells the file, a file.File, as it is now (folder.find). options: { name, separator, has_names }
 --     separator: "," or whatever one sign is there instead. has_names: whether the first row has the names of the columns; nobody can tell that from the file
 --   csv.tables(tools, folder, options) -> a table.Tables: each file of a folder whose name ends in ".csv" is one
 --   csv.guess(content) -> options, of which has_names is only a guess
 --
 -- All values are texts, and nothing else can be written: what "007" or "1/2" means the file doesn't say. A change writes only the fields that are others then: all else stays byte by byte, and so does how it's quoted. The file
 -- is in memory as a whole, and is replaced as a whole. Rows that were told are followed when others before them change through the same Table.
+local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 local tables = require("tables.table")
@@ -18,7 +19,7 @@ local M = {}
 --: Field = { from = Number, to = Number, is_quoted = Boolean }
 --: Line = { is_gone = Optional(Boolean), from = Number, to = Number, next_at = Number, fields = List(Field) }
 -- What was read together, and is kept up to date by its own changes.
---: Sheet = { file = folders.File, content = String, lines = List(Line) }
+--: Sheet = { file = files.File, content = String, lines = List(Line) }
 
 local ROWS_AT_ONCE, BYTES_AT_ONCE = 1000, 2 ^ 20
 local KINDS = { "text" } --: is(KINDS, List(tables.Kind))
@@ -97,7 +98,7 @@ end
 --: is_function(line_of, { List(tables.Value), String }, { String })
 
 local function make(tools, look, options, columns)
-	--: is(tools, results.Tools); is(look, Function({ results.Told(folders.File) }, { results.Running })); is(options, Options); is(columns, List(tables.Column))
+	--: is(tools, results.Tools); is(look, Function({ results.Told(files.File) }, { results.Running })); is(options, Options); is(columns, List(tables.Column))
 	local separator, waiting, is_busy = options.separator, {}, false
 	--: is(waiting, List(Function({}, {})))
 	local function go_on()
@@ -156,7 +157,9 @@ local function make(tools, look, options, columns)
 	local function put(sheet, from, to, text, steps, fail, next_)
 		--: is(sheet, Sheet); is(from, Number); is(to, Number); is(text, String); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
 		local content = sheet.content:sub(1, from - 1) .. text .. sheet.content:sub(to)
-		steps.now(sheet.file.replace(content, function(replaced)
+		local replace = sheet.file.replace
+		if not replace then return fail(results.failed("this file can't be replaced")) end
+		steps.now(replace(content, function(replaced)
 			if replaced.is ~= "done" then return fail(replaced) end
 			local by = #text - (to - from)
 			sheet.file, sheet.content = replaced.value, content
@@ -296,10 +299,10 @@ local function make(tools, look, options, columns)
 	--: is(result, tables.Table)
 	return result
 end
---: is_function(make, { results.Tools, Function({ results.Told(folders.File) }, { results.Running }), Options, List(tables.Column) }, { tables.Table })
+--: is_function(make, { results.Tools, Function({ results.Told(files.File) }, { results.Running }), Options, List(tables.Column) }, { tables.Table })
 
 function M.open(tools, look, options, told)
-	--: is(tools, results.Tools); is(look, Function({ results.Told(folders.File) }, { results.Running })); is(options, Options); is(told, results.Told(tables.Table))
+	--: is(tools, results.Tools); is(look, Function({ results.Told(files.File) }, { results.Running })); is(options, Options); is(told, results.Told(tables.Table))
 	if #options.separator ~= 1 or options.separator:find('[\r\n"]') then return results.later(tools, told, results.failed("this can't be between values")) end
 	local steps = results.steps()
 	steps.now(look(function(found)
@@ -321,7 +324,7 @@ function M.open(tools, look, options, told)
 	end))
 	return steps.running
 end
---: is_function(M.open, { results.Tools, Function({ results.Told(folders.File) }, { results.Running }), Options, results.Told(tables.Table) }, { results.Running })
+--: is_function(M.open, { results.Tools, Function({ results.Told(files.File) }, { results.Running }), Options, results.Told(tables.Table) }, { results.Running })
 
 function M.guess(content)
 	--: is(content, String)
@@ -355,11 +358,11 @@ function M.tables(tools, folder, options)
 	local function open(name, told)
 		--: is(name, String); is(told, results.Told(tables.Table))
 		return M.open(tools, function(heard)
-			--: is(heard, results.Told(folders.File))
+			--: is(heard, results.Told(files.File))
 			return folders.find(folder, name, function(found)
 				if found.is ~= "done" then return heard(found) end
 				local entry = found.value
-				if entry.is == "file" then return heard(results.done(entry)) else return heard(results.failed(name .. " isn't a file")) end
+				if entry.is == "file" then return heard(results.done(entry.file)) else return heard(results.failed(name .. " isn't a file")) end
 			end)
 		end, { name = name:gsub("%.[cC][sS][vV]$", ""), separator = options.separator, has_names = options.has_names }, told)
 	end
@@ -394,8 +397,10 @@ function M.tables(tools, folder, options)
 		local values = {}
 		--: is(values, List(tables.Value))
 		for i, name in ipairs(new.column_names) do values[i] = name end
+		local add, file = folder.add_file, { name = new.name .. ".csv", content = line_of(values, options.separator) .. "\r\n" } --: is(file, folders.NewFile)
+		if not add then return results.later(tools, told, results.failed("no file can be added to this folder")) end
 		local steps = results.steps()
-		steps.now(folder.add_file({ name = new.name .. ".csv", content = line_of(values, options.separator) .. "\r\n" }, function(added)
+		steps.now(add(file, function(added)
 			if added.is ~= "done" then return told(added) end
 			steps.now(open(new.name .. ".csv", told))
 		end))

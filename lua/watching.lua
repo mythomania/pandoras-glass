@@ -93,6 +93,8 @@ end
 --: SeenLoss = { what = String, content = Optional(Content), why = String }
 --: function SeenWithLosses(T) return { value = T, losses = List(SeenLoss) } end
 -- What was lost in somebody's words is content, which nobody can ask for, as losses have no place of their own in an interface.
+
+M.loss = { wrap = same, unwrap = same, note = function(loss) return { what = loss.what, content = nil, why = loss.why } end } --: is(M.loss, Kind(results.Loss, results.Loss))
 function M.with_losses(kind)
 	--: is(kind, Kind(T, N))
 	return { wrap = function(value) return { value = kind.wrap(value.value), losses = value.losses } end, unwrap = function(value) return { value = kind.unwrap(value.value), losses = value.losses } end,
@@ -109,7 +111,6 @@ function M.with_losses(kind)
 end
 --: is_function(M.with_losses, { Kind(T, N) }, { Kind(results.WithLosses(T), SeenWithLosses(N)) })
 
--- make(result): the Call, with that
 function M.called(call, kind, began, make)
 	--: is(call, Function({ results.Told(T) }, { results.Running }))
 	--: is(kind, Kind(T, N))
@@ -228,6 +229,10 @@ function M.boolean_text(value)
 end
 function M.nothing_text() return "" end
 --: is_function(M.nothing_text, { results.Nothing }, { String })
+function M.loss_text(value)
+	--: is(value, results.Loss)
+	return M.quoted(value.what .. ": " .. value.why)
+end
 function M.login_text(value)
 	--: is(value, SeenLogin)
 	return "Login { user_name = " .. M.quoted(value.user_name) .. " }"
@@ -244,6 +249,19 @@ function M.list_text(to_text) return function(value)
 	return "{ " .. table.concat(all, ", ") .. " }"
 end end
 --: is_function(M.list_text, { Function({ N }, { String }) }, { Function({ List(N) }, { String }) })
+-- What isn't there, and an empty list, aren't told. text: of the value, where only nil gives "nil" and only an empty list "{  }"
+function M.field(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "nil" or text == "{  }" then return "" end
+	return ", " .. name .. " = " .. text
+end
+function M.fields(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "" then return name end
+	return name .. " { " .. text:sub(3) .. " }"
+end
 function M.optional_text(to_text) return function(value)
 	if value == nil then return "nil" end
 	return to_text(value)

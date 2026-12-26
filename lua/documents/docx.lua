@@ -1,6 +1,6 @@
 -- The documents of Word (docx; ECMA-376, part 1), which are changed in place: only what is around the change in its XML is written anew.
 --
---   docx.reader(tools) -> a Reader. tools: those of folders.zip. docx.FORMAT
+--   docx.reader(tools) -> a Reader. tools: those of files.formats.zip. docx.FORMAT
 --
 -- What a program calculates, such as a table of contents or a page number, is in the text, and can't be changed. Suggestions are Word's tracked changes. Those about the look of something, or about whole
 -- paragraphs and rows, aren't told.
@@ -13,7 +13,7 @@ local results = require("results")
 local source = require("documents.source")
 local tags = require("documents.tags")
 local schema = require("net.schema")
-local zips = require("folders.zip")
+local zip = require("files.formats.zip")
 
 local M = {}
 
@@ -906,7 +906,7 @@ end
 --: is_function(language_of, {}, { source.Language })
 
 function M.reader(tools)
-	--: is(tools, zips.Tools)
+	--: is(tools, zip.Tools)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -1002,6 +1002,6 @@ function M.reader(tools)
 		return steps.running
 	end }
 end
---: is_function(M.reader, { zips.Tools }, { documents.Reader })
+--: is_function(M.reader, { zip.Tools }, { documents.Reader })
 
 return M

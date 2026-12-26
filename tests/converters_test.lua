@@ -165,7 +165,8 @@ tests.pandoc_fulfills_wishes = with_world(function(world, eq)
 	eq(#support.files.list(own.path), 0, "nothing is left")
 	-- One that could get at everything isn't started.
 	local loose = options(world, "soffice", "SOFFICE")
-	local refused = world.ask(function(told) return require("documents.libreoffice").texts(loose).convert(order({ content = document.content, format = formats.docx }, assert(converters.target(office, formats.docx))), told) end)
+	local office = require("documents.libreoffice").texts(loose)
+	local refused = world.ask(function(told) return office.convert(order(original(world, "docx"), assert(converters.target(office, formats.docx))), told) end)
 	eq(refused.is .. refused.why, "failedLibreOffice has to be shut in", "not shut in")
 	-- What the document names isn't read.
 	world.value(function(told) return own.work.folder.add_file({ name = "secret.txt", content = "secret" }, told) end)

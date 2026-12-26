@@ -14,7 +14,8 @@ local CHUNK = 65536
 --: local Descriptor = libc.Descriptor
 --: local Stat = path.Stat
 --: local Entry = path.Entry
---: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, size = Number, mtime = Number, mtime_ns = Number }
+--: Attribute = { name = String, text = String }
+--: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number }
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -144,7 +145,7 @@ return function(c, memory)
 	--: is_function(M.stat, { String }, { Optional(Stat), Optional(String) })
 
 	-- Of p itself, even if it's a link. kind: "dir", "file", "link" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
-	-- file system have the same at one time.
+	-- file system, which is `device`, have the same at one time. places: how many names it has.
 	function M.status(p)
 		--: is(p, String)
 		local st = c.new.stat(1)
@@ -152,7 +153,7 @@ return function(c, memory)
 		if not ok then return nil, message("cannot read file information of", p, reason) end
 		local mode = st:get_st_mode(0)
 		local kind = mode - mode % 4096
-		return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, number = st:get_st_ino(0),
+		return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, number = st:get_st_ino(0), device = st:get_st_dev(0), places = st:get_st_nlink(0),
 			size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
@@ -388,6 +389,49 @@ return function(c, memory)
 		return nil, message("cannot create", to, reason)
 	end
 	--: is_function(M.add_name, { String, String }, { Optional(Boolean), Optional(String) })
+
+	-- XATTR_SIZE_MAX and XATTR_LIST_MAX of linux/limits.h
+	local MOST_KNOWN = 65536
+	-- What programs have written about p itself, with their names without the "user." that all of them have: extended attributes, xattr(7). None where the file
+	-- system doesn't have them. Those that go in between are left out.
+	function M.attributes(p)
+		--: is(p, String)
+		local room, found = memory.Bytes(MOST_KNOWN), {}
+		--: is(found, List(Attribute))
+		local size, reason = c.llistxattr(named(p), room)
+		if not size then
+			if reason == c.EOPNOTSUPP then return found end
+			return nil, message("cannot read what is known about", p, reason)
+		end
+		for full in room:text(0, size):gmatch("[^%z]+") do
+			local name = full:match("^user%.(.+)$")
+			if name then
+				local count, why = c.lgetxattr(named(p), full, room)
+				if count then found[#found + 1] = { name = name, text = room:text(0, count) } elseif why ~= c.ENODATA then return nil, message("cannot read what is known about", p, why) end
+			end
+		end
+		return found
+	end
+	--: is_function(M.attributes, { String }, { Optional(List(Attribute)), Optional(String) })
+
+	function M.set_attribute(p, name, text)
+		--: is(p, String); is(name, String); is(text, String)
+		if name == "" or name:find("%z") then return nil, ("nothing can be called %q"):format(name) end
+		local ok, reason = c.lsetxattr(named(p), "user." .. name, memory.view(text), 0)
+		if ok then return true end
+		return nil, message("cannot write " .. name .. " about", p, reason)
+	end
+	--: is_function(M.set_attribute, { String, String, String }, { Optional(Boolean), Optional(String) })
+
+	-- true, too, if there is none.
+	function M.remove_attribute(p, name)
+		--: is(p, String); is(name, String)
+		if name == "" or name:find("%z") then return true end
+		local ok, reason = c.lremovexattr(named(p), "user." .. name)
+		if ok or reason == c.ENODATA then return true end
+		return nil, message("cannot remove " .. name .. " from", p, reason)
+	end
+	--: is_function(M.remove_attribute, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- rights: as status has them
 	function M.set_rights(p, rights)

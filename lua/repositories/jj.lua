@@ -1,6 +1,6 @@
 -- A folder that Jujutsu keeps the versions of.
 --
---   jj_repository({ tools, program, place, folder, author, git_path }) -> a repository.Repository. The options are those of repositories.git, but for
+--   jj_repository({ tools, program, place, folder, author, git_path, ssh }) -> a repository.Repository. The options are those of repositories.git, but for
 --     program: jj. git_path: where git is, which jj needs to reach others; nil: there are no sources then
 --
 -- jj sees each change of a file as soon as it is run. So a version is what it calls a commit with a new one begun after it, and what isn't saved is
@@ -23,7 +23,7 @@ local times = require("services.times")
 local words = require("commands.words")
 
 --: Author = { name = String, address = String }
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, git_path = Optional(String) }
+--: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, git_path = Optional(String), ssh = Optional(git_login.Ssh) }
 --: local Steps = results.Steps
 --: Bookmark = { name = String, source = Optional(String), id = Optional(String) }
 -- What was last done, which can be more than one operation of jj: the operation before it and the last of it, and what the current branch was.
@@ -71,8 +71,10 @@ end
 return function(options)
 	--: is(options, Options)
 	local folder = options.folder
+	local environment = git_login.over_ssh(options.ssh)
+	for _, one in ipairs({ "JJ_USER=" .. options.author.name, "JJ_EMAIL=" .. options.author.address, "JJ_EDITOR=true", "GIT_TERMINAL_PROMPT=0" }) do environment[#environment + 1] = one end
 	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, is_busy = function() return false end,
-		environment = { "JJ_USER=" .. options.author.name, "JJ_EMAIL=" .. options.author.address, "JJ_EDITOR=true", "GIT_TERMINAL_PROMPT=0" } })
+		environment = environment })
 	-- With the words that all commands of jj have in common.
 	local function common(call)
 		--: is(call, words.Call)

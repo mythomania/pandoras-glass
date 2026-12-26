@@ -15,8 +15,8 @@ local results = require("results")
 local M = {}
 
 --: Search = { wanted = String, ignores_case = Boolean, reader = documents.Reader, format_of = Function({ String }, { Optional(documents.Format) }), most_bytes = Number }
---: Found = { is = "found", file = folders.File, folder_names = List(String), document = documents.Document, passages = List(documents.Passage) }
---: NotSearched = { is = "not searched", file = folders.File, folder_names = List(String), why = String }
+--: Found = { is = "found", file = folders.PlacedFile, folder_names = List(String), document = documents.Document, passages = List(documents.Passage) }
+--: NotSearched = { is = "not searched", file = folders.PlacedFile, folder_names = List(String), why = String }
 --: SearchResult = OneOf(Found, NotSearched)
 --: Waiting = { entry = folders.Entry, folder_names = List(String) }
 
@@ -90,8 +90,9 @@ function M.find(tools, folder, search, told)
 					tell(result)
 				end
 				--: is_function(skip, { String }, {})
-				if entry.size_bytes > search.most_bytes then return skip("it's too large") end
-				steps.now(entry.read(function(content)
+				local size = entry.file.size_bytes
+				if size and size > search.most_bytes then return skip("it's too large") end
+				steps.now(entry.file.read(function(content)
 					if content.is == "stopped" then return hear(content) end
 					if content.is ~= "done" then return skip(results.why(content)) end
 					steps.now(search.reader.read({ content = content.value, format = format }, function(read)

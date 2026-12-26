@@ -72,7 +72,7 @@ end
 --: is_function(kinds.Format, { Watcher }, { watching.Kind(document.Format, document.Format) })
 function texts.Format(value)
 	--: is(value, document.Format)
-	return "Format { name = " .. watching.quoted(value.name) .. ", file_extension = " .. watching.quoted(value.file_extension) .. " }"
+	return watching.fields("Format", watching.field("name", watching.quoted(value.name)) .. watching.field("file_extension", watching.quoted(value.file_extension)))
 end
 
 function kinds.LookOf(_)
@@ -99,7 +99,7 @@ end
 --: is_function(kinds.Look, { Watcher }, { watching.Kind(document.Look, document.Look) })
 function texts.Look(value)
 	--: is(value, document.Look)
-	return "Look { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", look = " .. texts.LookOf(value.look) .. " }"
+	return watching.fields("Look", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("look", texts.LookOf(value.look)))
 end
 
 function kinds.InlineCode(_)
@@ -108,7 +108,7 @@ end
 --: is_function(kinds.InlineCode, { Watcher }, { watching.Kind(document.InlineCode, document.InlineCode) })
 function texts.InlineCode(value)
 	--: is(value, document.InlineCode)
-	return "InlineCode { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. " }"
+	return watching.fields("InlineCode", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
 end
 
 function kinds.Link(watcher)
@@ -124,7 +124,7 @@ end
 --: is_function(kinds.Link, { Watcher }, { watching.Kind(document.Link, Link) })
 function texts.Link(value)
 	--: is(value, Link)
-	return "Link { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", address = " .. watching.content_text(value.address) .. ", title = " .. watching.optional_text(watching.content_text)(value.title) .. " }"
+	return watching.fields("Link", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("address", watching.content_text(value.address)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)))
 end
 
 function kinds.Picture(watcher)
@@ -140,7 +140,7 @@ end
 --: is_function(kinds.Picture, { Watcher }, { watching.Kind(document.Picture, Picture) })
 function texts.Picture(value)
 	--: is(value, Picture)
-	return "Picture { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", address = " .. watching.content_text(value.address) .. ", title = " .. watching.optional_text(watching.content_text)(value.title) .. " }"
+	return watching.fields("Picture", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("address", watching.content_text(value.address)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)))
 end
 
 function kinds.Formula(watcher)
@@ -156,7 +156,7 @@ end
 --: is_function(kinds.Formula, { Watcher }, { watching.Kind(document.Formula, Formula) })
 function texts.Formula(value)
 	--: is(value, Formula)
-	return "Formula { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", notation = " .. texts.Notation(value.notation) .. ", source = " .. watching.content_text(value.source) .. ", is_alone = " .. watching.boolean_text(value.is_alone) .. " }"
+	return watching.fields("Formula", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("notation", texts.Notation(value.notation)) .. watching.field("source", watching.content_text(value.source)) .. watching.field("is_alone", watching.boolean_text(value.is_alone)))
 end
 
 function kinds.Note(watcher)
@@ -172,7 +172,7 @@ end
 --: is_function(kinds.Note, { Watcher }, { watching.Kind(document.Note, Note) })
 function texts.Note(value)
 	--: is(value, Note)
-	return "Note { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", blocks = " .. watching.list_text(texts.Block)(value.blocks) .. " }"
+	return watching.fields("Note", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
 function kinds.Cited(watcher)
@@ -188,7 +188,7 @@ end
 --: is_function(kinds.Cited, { Watcher }, { watching.Kind(document.Cited, Cited) })
 function texts.Cited(value)
 	--: is(value, Cited)
-	return "Cited { key = " .. watching.content_text(value.key) .. ", before = " .. watching.content_text(value.before) .. ", after = " .. watching.content_text(value.after) .. " }"
+	return watching.fields("Cited", watching.field("key", watching.content_text(value.key)) .. watching.field("before", watching.content_text(value.before)) .. watching.field("after", watching.content_text(value.after)))
 end
 
 function kinds.Citation(watcher)
@@ -204,7 +204,7 @@ end
 --: is_function(kinds.Citation, { Watcher }, { watching.Kind(document.Citation, Citation) })
 function texts.Citation(value)
 	--: is(value, Citation)
-	return "Citation { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", cited = " .. watching.list_text(texts.Cited)(value.cited) .. " }"
+	return watching.fields("Citation", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("cited", watching.list_text(texts.Cited)(value.cited)))
 end
 
 function kinds.Insertion(watcher)
@@ -220,7 +220,7 @@ end
 --: is_function(kinds.Insertion, { Watcher }, { watching.Kind(document.Insertion, Insertion) })
 function texts.Insertion(value)
 	--: is(value, Insertion)
-	return "Insertion { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", by = " .. watching.optional_text(watching.content_text)(value.by) .. ", at_unix_seconds = " .. watching.optional_text(watching.number_text)(value.at_unix_seconds) .. " }"
+	return watching.fields("Insertion", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("by", watching.optional_text(watching.content_text)(value.by)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)))
 end
 
 function kinds.Deletion(watcher)
@@ -236,7 +236,7 @@ end
 --: is_function(kinds.Deletion, { Watcher }, { watching.Kind(document.Deletion, Deletion) })
 function texts.Deletion(value)
 	--: is(value, Deletion)
-	return "Deletion { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", by = " .. watching.optional_text(watching.content_text)(value.by) .. ", at_unix_seconds = " .. watching.optional_text(watching.number_text)(value.at_unix_seconds) .. " }"
+	return watching.fields("Deletion", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("by", watching.optional_text(watching.content_text)(value.by)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)))
 end
 
 function kinds.Comment(watcher)
@@ -252,7 +252,7 @@ end
 --: is_function(kinds.Comment, { Watcher }, { watching.Kind(document.Comment, Comment) })
 function texts.Comment(value)
 	--: is(value, Comment)
-	return "Comment { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", by = " .. watching.optional_text(watching.content_text)(value.by) .. ", text = " .. watching.content_text(value.text) .. " }"
+	return watching.fields("Comment", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("by", watching.optional_text(watching.content_text)(value.by)) .. watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.Tag(watcher)
@@ -268,7 +268,7 @@ end
 --: is_function(kinds.Tag, { Watcher }, { watching.Kind(document.Tag, Tag) })
 function texts.Tag(value)
 	--: is(value, Tag)
-	return "Tag { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", name = " .. watching.content_text(value.name) .. " }"
+	return watching.fields("Tag", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.content_text(value.name)))
 end
 
 function kinds.Embedded(watcher)
@@ -284,7 +284,7 @@ end
 --: is_function(kinds.Embedded, { Watcher }, { watching.Kind(document.Embedded, Embedded) })
 function texts.Embedded(value)
 	--: is(value, Embedded)
-	return "Embedded { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", address = " .. watching.content_text(value.address) .. " }"
+	return watching.fields("Embedded", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("address", watching.content_text(value.address)))
 end
 
 function kinds.UnknownMark(watcher)
@@ -300,7 +300,7 @@ end
 --: is_function(kinds.UnknownMark, { Watcher }, { watching.Kind(document.UnknownMark, UnknownMark) })
 function texts.UnknownMark(value)
 	--: is(value, UnknownMark)
-	return "UnknownMark { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", what = " .. watching.content_text(value.what) .. " }"
+	return watching.fields("UnknownMark", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("what", watching.content_text(value.what)))
 end
 
 function kinds.Mark(watcher)
@@ -354,7 +354,7 @@ end
 --: is_function(kinds.Paragraph, { Watcher }, { watching.Kind(document.Paragraph, Paragraph) })
 function texts.Paragraph(value)
 	--: is(value, Paragraph)
-	return "Paragraph { text = " .. watching.content_text(value.text) .. ", marks = " .. watching.list_text(texts.Mark)(value.marks) .. " }"
+	return watching.fields("Paragraph", watching.field("text", watching.content_text(value.text)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)))
 end
 
 function kinds.Heading(watcher)
@@ -370,7 +370,7 @@ end
 --: is_function(kinds.Heading, { Watcher }, { watching.Kind(document.Heading, Heading) })
 function texts.Heading(value)
 	--: is(value, Heading)
-	return "Heading { text = " .. watching.content_text(value.text) .. ", marks = " .. watching.list_text(texts.Mark)(value.marks) .. ", level = " .. watching.number_text(value.level) .. ", name = " .. watching.optional_text(watching.quoted)(value.name) .. " }"
+	return watching.fields("Heading", watching.field("text", watching.content_text(value.text)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)) .. watching.field("level", watching.number_text(value.level)) .. watching.field("name", watching.optional_text(watching.quoted)(value.name)))
 end
 
 function kinds.Code(watcher)
@@ -386,7 +386,7 @@ end
 --: is_function(kinds.Code, { Watcher }, { watching.Kind(document.Code, Code) })
 function texts.Code(value)
 	--: is(value, Code)
-	return "Code { text = " .. watching.content_text(value.text) .. ", marks = " .. watching.list_text(texts.Mark)(value.marks) .. ", language = " .. watching.optional_text(watching.quoted)(value.language) .. " }"
+	return watching.fields("Code", watching.field("text", watching.content_text(value.text)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)) .. watching.field("language", watching.optional_text(watching.quoted)(value.language)))
 end
 
 function kinds.TextBlock(watcher)
@@ -420,7 +420,7 @@ end
 --: is_function(kinds.Item, { Watcher }, { watching.Kind(document.Item, Item) })
 function texts.Item(value)
 	--: is(value, Item)
-	return "Item { blocks = " .. watching.list_text(texts.Block)(value.blocks) .. ", is_checked = " .. watching.optional_text(watching.boolean_text)(value.is_checked) .. " }"
+	return watching.fields("Item", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_checked", watching.optional_text(watching.boolean_text)(value.is_checked)))
 end
 
 function kinds.ListBlock(watcher)
@@ -436,7 +436,7 @@ end
 --: is_function(kinds.ListBlock, { Watcher }, { watching.Kind(document.ListBlock, ListBlock) })
 function texts.ListBlock(value)
 	--: is(value, ListBlock)
-	return "ListBlock { items = " .. watching.list_text(texts.Item)(value.items) .. ", is_numbered = " .. watching.boolean_text(value.is_numbered) .. ", first_number = " .. watching.number_text(value.first_number) .. " }"
+	return watching.fields("ListBlock", watching.field("items", watching.list_text(texts.Item)(value.items)) .. watching.field("is_numbered", watching.boolean_text(value.is_numbered)) .. watching.field("first_number", watching.number_text(value.first_number)))
 end
 
 function kinds.Quote(watcher)
@@ -452,7 +452,7 @@ end
 --: is_function(kinds.Quote, { Watcher }, { watching.Kind(document.Quote, Quote) })
 function texts.Quote(value)
 	--: is(value, Quote)
-	return "Quote { blocks = " .. watching.list_text(texts.Block)(value.blocks) .. " }"
+	return watching.fields("Quote", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
 function kinds.Group(watcher)
@@ -468,7 +468,7 @@ end
 --: is_function(kinds.Group, { Watcher }, { watching.Kind(document.Group, Group) })
 function texts.Group(value)
 	--: is(value, Group)
-	return "Group { what = " .. watching.content_text(value.what) .. ", blocks = " .. watching.list_text(texts.Block)(value.blocks) .. " }"
+	return watching.fields("Group", watching.field("what", watching.content_text(value.what)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
 function kinds.Cell(watcher)
@@ -484,7 +484,7 @@ end
 --: is_function(kinds.Cell, { Watcher }, { watching.Kind(document.Cell, Cell) })
 function texts.Cell(value)
 	--: is(value, Cell)
-	return "Cell { blocks = " .. watching.list_text(texts.Block)(value.blocks) .. ", is_heading = " .. watching.boolean_text(value.is_heading) .. ", columns = " .. watching.number_text(value.columns) .. ", rows = " .. watching.number_text(value.rows) .. " }"
+	return watching.fields("Cell", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_heading", watching.boolean_text(value.is_heading)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)))
 end
 
 function kinds.TableBlock(watcher)
@@ -500,7 +500,7 @@ end
 --: is_function(kinds.TableBlock, { Watcher }, { watching.Kind(document.TableBlock, TableBlock) })
 function texts.TableBlock(value)
 	--: is(value, TableBlock)
-	return "TableBlock { rows = " .. watching.list_text(watching.list_text(texts.Cell))(value.rows) .. " }"
+	return watching.fields("TableBlock", watching.field("rows", watching.list_text(watching.list_text(texts.Cell))(value.rows)))
 end
 
 function kinds.Line(_)
@@ -525,7 +525,7 @@ end
 --: is_function(kinds.Unknown, { Watcher }, { watching.Kind(document.Unknown, Unknown) })
 function texts.Unknown(value)
 	--: is(value, Unknown)
-	return "Unknown { what = " .. watching.content_text(value.what) .. " }"
+	return watching.fields("Unknown", watching.field("what", watching.content_text(value.what)))
 end
 
 function kinds.Block(watcher)
@@ -571,7 +571,7 @@ end
 --: is_function(kinds.Passage, { Watcher }, { watching.Kind(document.Passage, Passage) })
 function texts.Passage(value)
 	--: is(value, Passage)
-	return "Passage { block = " .. texts.TextBlock(value.block) .. ", from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. " }"
+	return watching.fields("Passage", watching.field("block", texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
 end
 
 function kinds.Span(_)
@@ -580,7 +580,7 @@ end
 --: is_function(kinds.Span, { Watcher }, { watching.Kind(document.Span, document.Span) })
 function texts.Span(value)
 	--: is(value, document.Span)
-	return "Span { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. " }"
+	return watching.fields("Span", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
 end
 
 function kinds.NewText(watcher)
@@ -596,7 +596,7 @@ end
 --: is_function(kinds.NewText, { Watcher }, { watching.Kind(document.NewText, NewText) })
 function texts.NewText(value)
 	--: is(value, NewText)
-	return "NewText { block = " .. texts.TextBlock(value.block) .. ", from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", text = " .. watching.content_text(value.text) .. " }"
+	return watching.fields("NewText", watching.field("block", texts.TextBlock(value.block)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.Marking(watcher)
@@ -612,7 +612,7 @@ end
 --: is_function(kinds.Marking, { Watcher }, { watching.Kind(document.Marking, Marking) })
 function texts.Marking(value)
 	--: is(value, Marking)
-	return "Marking { block = " .. texts.TextBlock(value.block) .. ", mark = " .. texts.Mark(value.mark) .. " }"
+	return watching.fields("Marking", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
 function kinds.Unmarking(watcher)
@@ -628,7 +628,7 @@ end
 --: is_function(kinds.Unmarking, { Watcher }, { watching.Kind(document.Unmarking, Unmarking) })
 function texts.Unmarking(value)
 	--: is(value, Unmarking)
-	return "Unmarking { block = " .. texts.TextBlock(value.block) .. ", mark = " .. texts.Mark(value.mark) .. " }"
+	return watching.fields("Unmarking", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
 function kinds.Removal(watcher)
@@ -644,7 +644,7 @@ end
 --: is_function(kinds.Removal, { Watcher }, { watching.Kind(document.Removal, Removal) })
 function texts.Removal(value)
 	--: is(value, Removal)
-	return "Removal { block = " .. texts.Block(value.block) .. " }"
+	return watching.fields("Removal", watching.field("block", texts.Block(value.block)))
 end
 
 function kinds.Addition(watcher)
@@ -660,7 +660,7 @@ end
 --: is_function(kinds.Addition, { Watcher }, { watching.Kind(document.Addition, Addition) })
 function texts.Addition(value)
 	--: is(value, Addition)
-	return "Addition { after = " .. watching.optional_text(texts.Block)(value.after) .. ", blocks = " .. watching.list_text(texts.Block)(value.blocks) .. " }"
+	return watching.fields("Addition", watching.field("after", watching.optional_text(texts.Block)(value.after)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
 function kinds.Acceptance(watcher)
@@ -676,7 +676,7 @@ end
 --: is_function(kinds.Acceptance, { Watcher }, { watching.Kind(document.Acceptance, Acceptance) })
 function texts.Acceptance(value)
 	--: is(value, Acceptance)
-	return "Acceptance { block = " .. texts.TextBlock(value.block) .. ", mark = " .. texts.Mark(value.mark) .. " }"
+	return watching.fields("Acceptance", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
 function kinds.Rejection(watcher)
@@ -692,7 +692,7 @@ end
 --: is_function(kinds.Rejection, { Watcher }, { watching.Kind(document.Rejection, Rejection) })
 function texts.Rejection(value)
 	--: is(value, Rejection)
-	return "Rejection { block = " .. texts.TextBlock(value.block) .. ", mark = " .. texts.Mark(value.mark) .. " }"
+	return watching.fields("Rejection", watching.field("block", texts.TextBlock(value.block)) .. watching.field("mark", texts.Mark(value.mark)))
 end
 
 function kinds.Change(watcher)
@@ -734,7 +734,7 @@ end
 --: is_function(kinds.Suggestion, { Watcher }, { watching.Kind(document.Suggestion, Suggestion) })
 function texts.Suggestion(value)
 	--: is(value, Suggestion)
-	return "Suggestion { by = " .. watching.quoted(value.by) .. ", at_unix_seconds = " .. watching.optional_text(watching.number_text)(value.at_unix_seconds) .. ", texts = " .. watching.list_text(texts.NewText)(value.texts) .. " }"
+	return watching.fields("Suggestion", watching.field("by", watching.quoted(value.by)) .. watching.field("at_unix_seconds", watching.optional_text(watching.number_text)(value.at_unix_seconds)) .. watching.field("texts", watching.list_text(texts.NewText)(value.texts)))
 end
 
 function kinds.Document(watcher)
@@ -804,7 +804,7 @@ end
 --: is_function(kinds.Document, { Watcher }, { watching.Kind(document.Document, Document) })
 function texts.Document(value)
 	--: is(value, Document)
-	return "Document { format = " .. texts.Format(value.format) .. ", content = " .. watching.content_text(value.content) .. ", title = " .. watching.optional_text(watching.content_text)(value.title) .. ", author_names = " .. watching.list_text(watching.content_text)(value.author_names) .. ", blocks = " .. watching.list_text(texts.Block)(value.blocks) .. " }"
+	return watching.fields("Document", watching.field("format", texts.Format(value.format)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("author_names", watching.list_text(watching.content_text)(value.author_names)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 function walks.Document(value, visitor)
 	--: is(value, Document)
@@ -826,7 +826,7 @@ end
 --: is_function(kinds.Original, { Watcher }, { watching.Kind(document.Original, Original) })
 function texts.Original(value)
 	--: is(value, Original)
-	return "Original { content = " .. watching.content_text(value.content) .. ", format = " .. texts.Format(value.format) .. " }"
+	return watching.fields("Original", watching.field("content", watching.content_text(value.content)) .. watching.field("format", texts.Format(value.format)))
 end
 
 function kinds.Reader(watcher)
@@ -861,7 +861,7 @@ end
 --: is_function(kinds.Reader, { Watcher }, { watching.Kind(document.Reader, document.Reader) })
 function texts.Reader(value)
 	--: is(value, document.Reader)
-	return "Reader { formats = " .. watching.list_text(texts.Format)(value.formats) .. " }"
+	return watching.fields("Reader", watching.field("formats", watching.list_text(texts.Format)(value.formats)))
 end
 function walks.Reader(value, visitor)
 	--: is(value, document.Reader)
@@ -883,7 +883,7 @@ end
 --: is_function(kinds.New, { Watcher }, { watching.Kind(document.New, New) })
 function texts.New(value)
 	--: is(value, New)
-	return "New { format = " .. texts.Format(value.format) .. ", title = " .. watching.optional_text(watching.content_text)(value.title) .. ", blocks = " .. watching.list_text(texts.Block)(value.blocks) .. " }"
+	return watching.fields("New", watching.field("format", texts.Format(value.format)) .. watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("blocks", watching.list_text(texts.Block)(value.blocks)))
 end
 
 function kinds.Writer(watcher)
@@ -918,7 +918,7 @@ end
 --: is_function(kinds.Writer, { Watcher }, { watching.Kind(document.Writer, document.Writer) })
 function texts.Writer(value)
 	--: is(value, document.Writer)
-	return "Writer { formats = " .. watching.list_text(texts.Format)(value.formats) .. " }"
+	return watching.fields("Writer", watching.field("formats", watching.list_text(texts.Format)(value.formats)))
 end
 function walks.Writer(value, visitor)
 	--: is(value, document.Writer)
@@ -926,6 +926,13 @@ function walks.Writer(value, visitor)
 	local take = visitor.Writer
 	if take then take(value) end
 end
+
+function M.Document(value, watcher)
+	--: is(value, document.Document)
+	--: is(watcher, Watcher)
+	return kinds.Document(watcher).wrap(value)
+end
+--: is_function(M.Document, { document.Document, Watcher }, { document.Document })
 
 function M.Reader(value, watcher)
 	--: is(value, document.Reader)
@@ -986,4 +993,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M
