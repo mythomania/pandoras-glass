@@ -20,7 +20,7 @@ function M.start(world, path, arguments, environment, is_ready)
 	local function hear(bytes) said = (said .. bytes):sub(-100000) end
 	local run = assert(program:run(words.call(program.name, {}, list), { directory = world.commands.place(world.home, "write"), environment = environment, input = true },
 		{ output = hear, said = hear, ended = function(ending) ended = ending end }))
-	local own = { said = function() return said end, is_running = function() return not ended end, write = function(bytes) run:write(bytes) end, finish_input = function() run:finish_input() end, stop = function()
+	local own = { process = run.pid, said = function() return said end, is_running = function() return not ended end, write = function(bytes) run:write(bytes) end, finish_input = function() run:finish_input() end, stop = function()
 		if ended then return end
 		run:stop()
 		world.run(function() return ended end)

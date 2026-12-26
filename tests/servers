@@ -45,14 +45,17 @@ keepassxc KEEPASSXC_CLI=bin/keepassxc-cli
 dunst DUNST=bin/dunst DUNSTIFY=bin/dunstify
 ntfy-sh NTFY=bin/ntfy
 pipewire PIPEWIRE=bin/pipewire PIPEWIRE_PULSE=bin/pipewire-pulse PW_DUMP=bin/pw-dump PW_CLI=bin/pw-cli PW_METADATA=bin/pw-metadata PW_CAT=bin/pw-cat PW_LINK=bin/pw-link
+pipewire^jack PIPEWIRE_JACK=lib
 wireplumber WIREPLUMBER=bin/wireplumber WPCTL=bin/wpctl
 pulseaudio PACTL=bin/pactl PACAT=bin/pacat PULSEAUDIO=bin/pulseaudio
+alsa-lib ALSA_LIBRARY=lib/libasound.so.2
+alsa-plugins ALSA_PLUGINS=lib/alsa-lib
 e2fsprogs^bin MKE2FS=bin/mke2fs
 dosfstools MKFS_FAT=bin/mkfs.fat
 util-linux^bin SFDISK=bin/sfdisk BLKID=bin/blkid
 sway SWAY=bin/sway
-jack2 JACKDBUS=bin/jackdbus
-jack-example-tools JACK_METRO=bin/jack_metro JACK_MIDISEQ=bin/jack_midiseq
+jack2 JACKDBUS=bin/jackdbus JACKD=bin/jackd
+jack-example-tools JACK_METRO=bin/jack_metro JACK_THRU=bin/jack_thru_client JACK_REC=bin/jack_rec JACK_MIDISEQ=bin/jack_midiseq
 wlr-randr WLR_RANDR=bin/wlr-randr
 mutter MUTTER=bin/mutter
 chromedriver CHROMEDRIVER=bin/chromedriver

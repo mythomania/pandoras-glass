@@ -17,6 +17,65 @@ local function index_in(floats, at)
 	return math.floor(low + 0.5) - 1 + math.floor(high + 0.5) * 4096
 end
 
+-- An Alsa in a process of its own. server: as in sounds.alsa_library, or nil for the cards
+function M.alsa(world, support, server)
+	local library = support.program("ALSA_LIBRARY")
+	if not library then support.skip("there is no libasound (ALSA_LIBRARY)") end
+	local start = require("apart.libraries").libraries({ c = support.libc, memory = support.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms,
+		log = function(text) error(text, 0) end })
+	local own = require("sounds.alsa_library").open({ start = start, path = assert(support.files.realpath(library)), files = support.files, tools = world.tools, home = nil, server = server })
+	world.also_close(own.close)
+	return own
+end
+
+-- The lines of a JACK server, for programs that may write to /dev/shm. arguments: how jackd reaches its devices. playing, recording: the ports, without their number.
+-- has_thru: JACK's own example that passes on what it gets has these ports. jackd's loopback can't be the cable: it copies while the player may be writing already (jack2 1.9.22, common/JackLoopbackDriver.cpp)
+function M.jack(world, support, arguments, playing, recording, may_be_open, has_thru)
+	local jackd, plugins, lines = world.need("jackd", "JACKD"), support.program("ALSA_PLUGINS"), require("sounds.jack_lines")
+	if not plugins then support.skip("there are no plugins for ALSA (ALSA_PLUGINS)") end
+	local reached, server = lines.server("made_up", require("linux.processes")(support.libc).uid(), plugins, may_be_open), nil
+	local words = { "-n", "made_up", "-r" }
+	for _, one in ipairs(arguments) do words[#words + 1] = one end
+	local function made(port, is_recording)
+		return lines.lines({ alsa = M.alsa(world, support, reached), name = "Tests", ports = { port .. "_1", port .. "_2" }, is_recording = is_recording, tools = world.tools, memory = support.memory })
+	end
+	local line, thru = made(playing, false), nil
+	-- One that has ended can leave its socket, so only a line that opens says that the new one is there.
+	local function ready()
+		local last
+		server = surroundings.start(world, jackd, words, { "JACK_NO_AUDIO_RESERVATION=1" }, nil)
+		world.run(function()
+			-- It ends if there is no server yet.
+			if has_thru and not (thru and thru.is_running()) then thru = surroundings.start(world, world.need("jack_thru_client", "JACK_THRU"), { "thru", "made_up" }, { "JACK_NO_START_SERVER=1", "JACK_DEFAULT_SERVER=made_up" }, nil) end
+			local got = world.ask(function(told) return line.open({ channels = 2, delay_ms = 100 }, told) end)
+			if got.is == "done" then got.value.close() end
+			last = got.why
+			return got.is == "done"
+		end, function() return tostring(last) .. "\n" .. server.said() end)
+	end
+	ready()
+	return { playing = line, recording = made(recording, true), delay_ms = 80, is_told_when_slow = false, bring_it_back = ready, is_when_away = "not now", end_it = function()
+		server.stop()
+		if thru then thru.stop() end
+	end, freeze = M.freezer(world, support, function() return server end) }
+end
+
+-- program: one of surroundings.start -> freeze(), which stops it without ending it and gives back what lets it go on
+function M.freezer(world, support, find_program)
+	return function()
+		local process = assert(find_program().process)
+		local function send(signal) assert(support.run(10, "kill", "-" .. signal, tostring(process))) end
+		local is_frozen = true
+		local function thaw()
+			if is_frozen then send("CONT") end
+			is_frozen = false
+		end
+		send("STOP")
+		world.also_close(thaw)
+		return thaw
+	end
+end
+
 function M.open(world, lines, delay_ms) return world.value(function(told) return lines.open({ channels = 2, delay_ms = delay_ms }, told) end) end
 
 -- Plays numbered samples from the first on, as many as there is room for.
@@ -55,6 +114,134 @@ function M.record(line)
 	return own
 end
 
+function M.mixer(world, own, support, logged)
+	local output = require("sounds.mixed_output")({ lines = own.playing, tools = world.tools, memory = support.memory, log = function(text) logged[#logged + 1] = text end, channels = 2, delay_ms = 100 })
+	world.also_close(function() output:close() end)
+	return output
+end
+
+-- Plays short sounds one after another and records them. -> for each of them, how many ms it took from play until it began to come out, with what the cable adds, and which sample was the first that came
+function M.find_waits(world, own, output, support, count, pause_ms, ready)
+	local recording = M.open(world, own.recording, 60)
+	local rate, waits, first = recording.samples_per_second, {}, nil
+	local running = recording.follow({ started = function() ready = ready or function() end end, interrupted = function(why) error(why) end, heard = function(happening)
+		if happening.is ~= "samples" or first then return end
+		for i = 0, happening.count - 1 do
+			local index = index_in(happening.samples, i)
+			if index then
+				first = { index = index, at_ms = world.tools.now_ms() - (recording.find_delay_samples() + happening.count - i) * 1000 / rate }
+				return
+			end
+		end
+	end })
+	local function pause(ms)
+		local until_ms = world.tools.now_ms() + ms
+		world.run(function() return world.tools.now_ms() >= until_ms end)
+	end
+	pause(300)
+	for i = 1, count do
+		first = nil
+		local began_ms = world.tools.now_ms()
+		local playing = output:play({ rate = rate, channels = 2, count = math.floor(rate / 10), read = function(from, wanted)
+			local floats = support.memory.Floats(wanted * 2)
+			for k = 0, wanted - 1 do put(floats, k, from + k) end
+			return floats
+		end })
+		world.run(function() return first and playing.is_over end)
+		waits[i] = { ms = first.at_ms - first.index * 1000 / rate - began_ms, first = first.index, said_ms = output.find_wait_ms and output:find_wait_ms() }
+		pause(pause_ms)
+	end
+	running.stop()
+	recording.close()
+	return waits
+end
+
+-- Whether a sound that answers a key is heard at once, whether all of it is, and whether the output says how long it takes.
+function M.at_once(world, own, output, eq, support)
+	output:keep_ready(true)
+	local why
+	world.run(function()
+		why = output.problem
+		return output:find_wait_ms()
+	end, function() return tostring(why) end)
+	-- One soon after the other, and after a while in which nothing is played.
+	for _, pause_ms in ipairs({ 200, 2500 }) do
+		local waits, times, less = M.find_waits(world, own, output, support, 5, pause_ms), {}, {}
+		for i, one in ipairs(waits) do
+			assert(one.first <= (own.monitor_loses or 0), one.first .. " samples were lost")
+			times[i], less[i] = one.ms, one.ms - one.said_ms
+		end
+		table.sort(times)
+		table.sort(less)
+		-- The usual one, as the computer can be busy with other tests.
+		local ms = times[3]
+		assert(ms <= require("sounds.sound_output").AT_ONCE_MS + own.delay_ms, ms .. " ms")
+		-- Whoever chooses goes by what is told, so it may be too much rather than too little.
+		assert(less[3] <= 20, ("a sound takes %d ms more than is told"):format(less[3]))
+		assert(less[3] >= -60, ("a sound takes %d ms less than is told"):format(-less[3]))
+	end
+end
+function CHECKS.a_sound_at_once(world, own, eq, support)
+	local output = M.mixer(world, own, support, {})
+	M.at_once(world, own, output, eq, support)
+	-- While something else plays, a sound has to wait for what is on its way, and it says so.
+	local music = output:play({ rate = 48000, channels = 1, read = function(_, count) return support.memory.Floats(count) end })
+	world.run(function() return output:find_wait_ms() > 60 end)
+	music:stop()
+	world.run(function() return output:find_wait_ms() < 50 end)
+end
+-- The server or the card goes away under a program that plays sounds, which goes on, and is heard again when it is back.
+function CHECKS.what_goes_away_under_the_mixer(world, own, eq, support)
+	local problems = {}
+	local output = M.mixer(world, own, support, problems)
+	local rate = 48000
+	local playing = output:play({ rate = rate, channels = 2, count = rate * 600, read = function(from, count)
+		local floats = support.memory.Floats(count * 2)
+		for i = 0, count - 1 do put(floats, i, from + i) end
+		return floats
+	end })
+	local function is_heard()
+		local recording = M.open(world, own.recording, 100)
+		local heard = M.record(recording)
+		world.run(function() return heard.best > rate / 4 or heard.why end)
+		eq(heard.why, nil)
+		eq(recording.samples_per_second, rate)
+		local back, at = heard.last + recording.find_delay_samples(), playing:heard()
+		assert(math.abs(at - back) <= rate * (own.delay_ms + 60) / 1000, ("it is at %d, but %d was recorded"):format(at, back))
+		recording.close()
+		return at
+	end
+	local before = is_heard()
+	eq(output.problem, nil)
+	own.end_it()
+	world.run(function() return output.problem end)
+	eq(#problems > 0, true)
+	-- Time goes on without it.
+	local at, began_ms = playing:heard(), world.tools.now_ms()
+	assert(at > before)
+	world.run(function() return world.tools.now_ms() > began_ms + 1500 end)
+	local went = (playing:heard() - at) / rate * 1000
+	assert(went > 1300 and went < 2000, went .. " ms")
+	own.bring_it_back()
+	world.run(function() return not output.problem end, function() return output.problem end)
+	assert(is_heard() > at + rate)
+	eq(playing.is_over, false)
+end
+
+-- A server that no longer answers, but hasn't ended: nothing may wait for it.
+function CHECKS.what_no_longer_answers(world, own, eq, support)
+	if not own.freeze then support.skip("a card can't be there and not answer in a way that a test can bring about") end
+	local recording, playing = M.open(world, own.recording, 100), M.open(world, own.playing, 100)
+	local heard, played = M.record(recording), M.play(world, playing, support.memory)
+	world.run(function() return heard.count > 0 and played.written > 10000 end)
+	local thaw = own.freeze()
+	local began_ms = world.tools.now_ms()
+	world.run(function() return heard.why and played.why or world.tools.now_ms() > began_ms + 15000 end)
+	eq(world.ask(function(told) return own.playing.open({ channels = 2, delay_ms = 100 }, told) end).is, "not now")
+	thaw()
+	assert(heard.why and played.why, ("recording: %s, playing: %s"):format(heard.why, played.why))
+end
+
 function CHECKS.what_is_played_comes_back(world, own, eq, support)
 	local recording, playing = M.open(world, own.recording, 100), M.open(world, own.playing, 100)
 	eq(recording.samples_per_second, playing.samples_per_second)
@@ -85,8 +272,7 @@ function CHECKS.through_the_mixer(world, own, eq, support)
 	local heard = M.record(recording)
 	world.run(function() return heard.is_started end)
 	local rate, problems = recording.samples_per_second, {}
-	local output = require("sounds.mixed_output")({ lines = own.playing, tools = world.tools, memory = support.memory, log = function(text) problems[#problems + 1] = text end, channels = 2, delay_ms = 100 })
-	world.also_close(function() output:close() end)
+	local output = M.mixer(world, own, support, problems)
 	local playing = output:play({ rate = rate, channels = 2, count = rate, read = function(from, count)
 		local floats = support.memory.Floats(count * 2)
 		for i = 0, count - 1 do put(floats, i, from + i) end

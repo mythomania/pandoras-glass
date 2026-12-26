@@ -3,6 +3,7 @@
 --   SoundDevices:
 --     list_outputs(told), list_inputs(told): loudspeakers, headphones; microphones
 --     list_playing(told): what programs play now, each on its own
+--     list_recording(told): what records now, our own lines too. What can't be seen there is among the losses, so nobody records only if both are empty
 --     follow(follower): something about any of these changed. What, the lists say. nil if they can only be looked at again
 --   SoundDevice:
 --     name: for people. is_usual: whether programs that don't choose get this one, when it was told
@@ -10,6 +11,8 @@
 --     make_usual(told): for all programs that don't choose, also for those that play already. nil if every program chooses for itself
 --     plugs: empty if there is nothing to choose, such as one for headphones and for loudspeakers of the same device
 --   Playing: program_name, nil if nobody knows. about: what it plays, nil if nobody says so. move_to(device, told): it goes on there; fails for a device that isn't an output of the same SoundDevices
+--   Recording: program_name, about: as for Playing. from_name: the device, nil if nobody knows. is_of_output: whether it is only what the computer plays, and no microphone; nil if nobody knows
+--     stop(told): ends it, but its program can begin again. nil if nobody here can
 --   Levels: find_level(told), change_volume(volume, told); change_is_muted(whether, told): nil if it can only be made quiet by its volume
 --   Level: volume: 0 is silent, and 1 as loud as it gets without being made louder than it is; more than that can sound distorted. It is as people hear it: 0.5 is half as loud, not
 --     half the samples' values. is_muted: silent without forgetting the volume
@@ -23,7 +26,13 @@ local results = require("results")
 --: Levels = { find_level = Function({ results.Told(Level) }, { Running }), change_volume = Function({ Number, results.Told(Nothing) }, { Running }), change_is_muted = Optional(Function({ Boolean, results.Told(Nothing) }, { Running })) }
 --: SoundDevice = { name = String, is_usual = Boolean, plugs = List(Plug), levels = Optional(Levels), make_usual = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: Playing = { program_name = Optional(String), about = Optional(String), levels = Optional(Levels), move_to = Optional(Function({ SoundDevice, results.Told(Nothing) }, { Running })) }
+--: Recording = { program_name = Optional(String), about = Optional(String), from_name = Optional(String), is_of_output = Optional(Boolean), stop = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: SomethingChanged = {}
---: SoundDevices = { list_outputs = Function({ results.Told(List(SoundDevice)) }, { Running }), list_inputs = Function({ results.Told(List(SoundDevice)) }, { Running }), list_playing = Function({ results.Told(List(Playing)) }, { Running }), follow = Optional(Function({ results.Follower(SomethingChanged) }, { Running })) }
+--: SoundDevices = { list_outputs = Function({ results.Told(List(SoundDevice)) }, { Running }), list_inputs = Function({ results.Told(List(SoundDevice)) }, { Running }), list_playing = Function({ results.Told(List(Playing)) }, { Running }), list_recording = Function({ results.Told(results.WithLosses(List(Recording))) }, { Running }), follow = Optional(Function({ results.Follower(SomethingChanged) }, { Running })) }
 
-return {}
+local M = {}
+
+-- A loss in the lists of sound servers.
+M.PAST_THE_SERVER = { what = "programs that record from a sound card without the sound server", why = "the server isn't told of them" } --: is(M.PAST_THE_SERVER, results.Loss)
+
+return M

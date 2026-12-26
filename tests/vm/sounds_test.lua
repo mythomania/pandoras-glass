@@ -5,7 +5,6 @@ local surroundings = require("surroundings")
 local support = ...
 local checks = support.made(support.root .. "/tests/sound_line_checks.lua")
 
-local ROOT = assert(support.files.realpath(support.root))
 
 local function run(...)
 	local ok, said = support.run(30, "env", "PATH=/run/current-system/sw/bin", ...)
@@ -13,12 +12,7 @@ local function run(...)
 	return said
 end
 -- An Alsa in a process of its own.
-local function alsa(world, server)
-	local start = require("apart.libraries").libraries({ c = support.libc, memory = support.memory, architecture = support.architecture, root = ROOT, socket = world.sockets, now_ms = support.now_ms, log = function(text) error(text, 0) end })
-	local own = require("sounds.alsa_library").open({ start = start, path = assert(support.files.realpath(support.program("ALSA_LIBRARY", "libasound.so.2"))), files = support.files, tools = world.tools, home = world.home, server = server })
-	world.also_close(own.close)
-	return own
-end
+local function alsa(world) return checks.alsa(world, support, nil) end
 -- As a card that is pulled out, and plugged in again.
 local function away(world, name)
 	local driver = "/sys/bus/platform/drivers/" .. name
@@ -38,7 +32,7 @@ end
 local LINES = {}
 function LINES.alsa(world)
 	local own, lines = alsa(world), require("sounds.alsa_lines")
-	local function at(device, is_recording) return lines({ alsa = own, card = "Loopback", device = device, is_recording = is_recording, tools = world.tools, memory = support.memory }) end
+	local function at(device, is_recording) return lines({ alsa = own, card = "Loopback", device = device, is_recording = is_recording, tools = world.tools, memory = support.memory, recordings = nil }) end
 	local end_it, bring_it_back = away(world, "snd_aloop")
 	return { playing = at(0, false), recording = at(1, true), delay_ms = 40, end_it = end_it, bring_it_back = bring_it_back, is_when_away = "failed", is_told_when_slow = true, chooses_delay = true, break_it = own.close }
 end
@@ -52,31 +46,8 @@ end
 LINES.alsa_watched = watched(LINES.alsa)
 local JACKS = {}
 function JACKS.jack(world)
-	local jackd, plugins, lines = world.need("jackd", "JACKD"), assert(support.program("ALSA_PLUGINS")), require("sounds.jack_lines")
-	local user_id = require("linux.processes")(support.libc).uid()
 	-- The kernel of this computer can't limit sockets yet.
-	local reached, server = lines.server("made_up", user_id, plugins, true), nil
-	local function start()
-		server = surroundings.start(world, jackd, { "-n", "made_up", "-r", "-d", "alsa", "-P", "hw:Loopback,0", "-C", "hw:Loopback,1", "-r", "48000", "-p", "512", "-n", "3" }, { "JACK_NO_AUDIO_RESERVATION=1" },
-			nil)
-	end
-	local function made(way, is_recording)
-		return lines.lines({ alsa = alsa(world, reached), name = "Tests", ports = { "system:" .. way .. "_1", "system:" .. way .. "_2" }, is_recording = is_recording, tools = world.tools, memory = support.memory })
-	end
-	local playing = made("playback", false)
-	-- One that has ended can leave its socket, so only a line that opens says that the new one is there.
-	local function ready()
-		local last
-		start()
-		world.run(function()
-			local got = world.ask(function(told) return playing.open({ channels = 2, delay_ms = 100 }, told) end)
-			if got.is == "done" then got.value.close() end
-			last = got.why
-			return got.is == "done"
-		end, function() return tostring(last) .. "\n" .. server.said() end)
-	end
-	ready()
-	return { playing = playing, recording = made("capture", true), delay_ms = 80, is_told_when_slow = false, bring_it_back = ready, is_when_away = "not now", end_it = function() server.stop() end }
+	return checks.jack(world, support, { "-d", "alsa", "-P", "hw:Loopback,0", "-C", "hw:Loopback,1", "-r", "48000", "-p", "512", "-n", "3" }, "system:playback", "system:capture", true)
 end
 JACKS.jack_watched = watched(JACKS.jack)
 local LINE_CHECKS, SERVER_CHECKS = {}, {}
@@ -152,8 +123,9 @@ end
 local DEVICES = {}
 function DEVICES.alsa_devices(world)
 	local end_it, bring_it_back = away(world, "snd_dummy")
-	local own = alsa(world)
-	return { break_it = own.close, devices = require("sounds.alsa_devices")({ alsa = own, files = support.files, tools = world.tools }), end_it = end_it, bring_it_back = bring_it_back }
+	local own, recordings = alsa(world), require("sounds.own_recordings")()
+	local lines = require("sounds.alsa_lines")({ alsa = own, card = "Dummy", device = 0, is_recording = true, tools = world.tools, memory = support.memory, recordings = recordings })
+	return { lines = lines, break_it = own.close, devices = require("sounds.alsa_devices")({ alsa = own, files = support.files, tools = world.tools, recordings = recordings }), end_it = end_it, bring_it_back = bring_it_back }
 end
 function DEVICES.alsa_devices_watched(world)
 	local own = DEVICES.alsa_devices(world)
@@ -251,6 +223,38 @@ function DEVICE_CHECKS.what_plays(world, own, eq)
 	eq(playing.move_to, nil)
 	program.stop()
 	surroundings.wait(world, function() return #world.value(own.devices.list_playing) == 0 end)
+end
+function DEVICE_CHECKS.who_records(world, own, eq)
+	local function now() return world.value(own.devices.list_recording) end
+	eq(#now().value, 0)
+	eq(#now().losses, 0)
+	-- Another program: that can only be seen. It could be a sound server.
+	local program = surroundings.start(world, world.need("arecord", "ARECORD"), { "-q", "-D", "hw:Loopback,1", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "2", "/dev/null" }, {}, nil)
+	local one = surroundings.wait(world, function() return now().value[1] end)
+	-- arecord is another name of aplay.
+	assert(one.program_name:find("aplay", 1, true) or one.program_name:find("arecord", 1, true), one.program_name)
+	eq(one.from_name, "Loopback")
+	eq(one.stop, nil)
+	eq(#now().losses, 1)
+	program.stop()
+	surroundings.wait(world, function() return #now().value == 0 end)
+	-- Our own line, which only records while somebody follows.
+	local line = checks.open(world, own.lines, 100)
+	eq(#now().value, 0)
+	local heard = checks.record(line)
+	world.run(function() return heard.count > 0 end)
+	eq(#now().value, 1)
+	eq(now().value[1].from_name, "Dummy")
+	eq(#now().losses, 0)
+	heard.running.stop()
+	surroundings.wait(world, function() return #now().value == 0 end)
+	heard = checks.record(line)
+	world.run(function() return heard.count > 0 end)
+	world.value(now().value[1].stop)
+	world.run(function() return heard.why end)
+	eq(heard.why, "somebody ended the recording")
+	surroundings.wait(world, function() return #now().value == 0 end)
+	checks.open(world, own.lines, 100).close()
 end
 function DEVICE_CHECKS.following(world, own, eq)
 	amixer("-q", "sset", "Master", "80%")

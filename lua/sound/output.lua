@@ -17,6 +17,9 @@
 --       they aren't ready, and then it is asked again. Asked at any place,
 --       since playing can begin anew somewhere. What it gives is copied.
 --     volume: from 0 to 1, which multiplies the samples. from: where to begin
+--   output:keep_ready(is_wanted): whether it is connected all the time, and not only from the first sound on
+--   output:find_wait_ms(): what the last short sound took until it was heard, by the server's answers; nil before. PipeWire's
+--     counts what it took as heard, so it can be some 20 ms more there
 --   ready(samples, rate, channels) -> a sound of all these Floats
 --   output.problem: why nothing is heard at the moment, or nil
 --   output:close(): ends all
@@ -62,6 +65,10 @@ local PATIENCE, AGAIN, GONE = 1000, 1000, 5000
 -- How often there's something to do while a sound plays, and while one isn't
 -- ready (ms).
 local STEP, STARVED = 100, 10
+-- How long the silence is by which a server shows how long a sound would take (seconds).
+local TRY = 0.2
+-- For how long a short sound is watched, to find out when it began (ms). The server is asked each STARVED ms, as some of its answers are wrong.
+local TIMED = 150
 -- What the server says it has taken was partly not heard yet: PipeWire takes up
 -- to 43 ms at once and counts them at once (pulse-server.c, do_process_done). So
 -- the smallest of its answers are right, and this side's clock follows those
@@ -76,6 +83,16 @@ local PLACES = { { 0 }, { 1, 2 }, [6] = { 1, 2, 3, 7, 5, 6 }, [8] = { 1, 2, 3, 7
 local COMMANDS = pulse.COMMANDS
 
 local M = {}
+
+local function ready(samples, rate, channels)
+	--: is(samples, Floats)
+	return { rate = rate, channels = channels, count = floor(samples:size() / channels), read = function(from, count)
+		return samples:part(from * channels, count * channels)
+	end }
+end
+--: is_function(ready, { Floats, Number, Number }, { Sound })
+
+M.ready = ready
 
 local Playing = {}
 Playing.__index = Playing
@@ -122,6 +139,12 @@ local function ask_place(self)
 		local taken = answer:long("r")
 		local at = self.base + taken / self.frame - delay * rate / 1e6
 		at = min(at + (plays and (now - asked) / 2 * rate / 1000 or 0), self.sent)
+		local timed_at = self.timed_at
+		if timed_at and plays and at > self.base and at < self.sent then
+			-- The smallest of the answers are right.
+			self.wait_ms = max(self.wait_ms, now - (at - self.base) * 1000 / rate - timed_at)
+			output.wait_ms = self.wait_ms
+		end
 		local own = position(self)
 		if not plays then
 			self.at, self.since = at, nil
@@ -229,6 +252,13 @@ local function on_speaker(self, name)
 	self.problem = "there's no speaker"
 end
 
+-- Has the server show how long a sound would take, by one that nobody hears.
+local function try(output)
+	--: is(output, Output)
+	local silence = output.opts.memory.Floats(floor(48000 * TRY))
+	output:play(ready(silence, 48000, 1))
+end
+
 local function start(self)
 	--: is(self, Playing)
 	local output, sound, frame = self.output, self.sound, self.frame
@@ -324,6 +354,8 @@ local function lost(output, why)
 	output.conn, output.streams, output.asked_at, output.is_stuck = nil, {}, nil, false
 	trouble(output, why)
 	local now = output.opts.now_ms()
+	output.wait_ms = nil
+	if output.is_kept_ready then run_at(output, now + AGAIN) end
 	for playing in pairs(output.playing) do
 		playing.stream, playing.is_starved, playing.waits_until = nil, false, now + PATIENCE
 	end
@@ -340,6 +372,7 @@ local function connect(output)
 		told = function(command, reader) told(output, command, reader) end,
 		let_in = function()
 			output.problem = nil
+			if output.is_kept_ready and not next(output.playing) then return try(output) end
 			for playing in pairs(output.playing) do start(playing) end
 		end,
 		lost = function(reason) lost(output, reason) end,
@@ -352,7 +385,7 @@ local function step(output)
 	--: is(output, Output)
 	local now, conn = output.opts.now_ms(), output.conn
 	output.due_at = nil
-	if not next(output.playing) and (not conn or conn.is_in) then return end
+	if not next(output.playing) and (conn and conn.is_in or not conn and not output.is_kept_ready) then return end
 	if not conn then
 		if now - output.tried_at >= AGAIN then connect(output) end
 	elseif now - (output.asked_at or conn.is_in and now or output.tried_at) > GONE then
@@ -363,13 +396,15 @@ local function step(output)
 		output.asked_at = now
 		conn:ask(COMMANDS.info, "", function() output.asked_at, output.answered_at = nil, output.opts.now_ms() end)
 	end
-	local all, starved = {}, false
+	local all, starved, timing = {}, false, false
 	--: is(all, List(Playing))
 	for playing in pairs(output.playing) do all[#all + 1] = playing end
 	for _, playing in ipairs(all) do
 		if playing.stream and not playing.is_on_dummy then
-			local placed = playing.placed_at
-			if not (playing.since and placed and now - placed < AGAIN) then ask_place(playing) end
+			local placed, timed_at = playing.placed_at, playing.timed_at
+			local is_timed = timed_at ~= nil and now - timed_at < TIMED
+			timing = timing or is_timed
+			if is_timed or not (playing.since and placed and now - placed < AGAIN) then ask_place(playing) end
 			if playing.is_starved then feed(playing) end
 			starved = starved or playing.is_starved
 		else
@@ -382,7 +417,7 @@ local function step(output)
 			if count and position(playing) >= count then finish(playing) end
 		end
 	end
-	run_at(output, now + (starved and STARVED or STEP))
+	run_at(output, now + ((starved or timing) and STARVED or STEP))
 end
 
 -- For the program -----------------------------------------------------------
@@ -416,25 +451,28 @@ function Output:play(sound, options)
 		-- there's no answer; placed_at: when it said it last.
 		stream = nil, started_on = nil, base = from, sent = from, wanted = 0, asked_at = nil, placed_at = nil,
 		-- is_on_dummy: the server has no speaker, and nothing is sent.
+		-- timed_at: when it was asked for, if it is to show how long a short one takes; wait_ms: how long it took by the answers until now
+		timed_at = nil, wait_ms = 0,
 		is_on_dummy = false, is_starved = false, is_ending = false, refused = false, is_over = false, problem = nil,
 	}, Playing)
 	self.playing[playing] = true
 	if not self.conn and now - self.tried_at >= AGAIN then connect(self) end
 	local conn = self.conn
+	if playing.is_short and conn and conn.is_in then playing.timed_at = now end
 	-- Nobody to wait for: there's no server, or one that hasn't answered, or begun with the last sound, for as long as any would wait.
 	if not conn or self.is_stuck or not conn.is_in and now - self.tried_at >= PATIENCE then playing.since = now end
 	start(playing)
-	run_at(self, now + STEP)
+	run_at(self, now + (playing.timed_at and STARVED or STEP))
 	return playing
 end
 
-function M.ready(samples, rate, channels)
-	--: is(samples, Floats)
-	return { rate = rate, channels = channels, count = floor(samples:size() / channels), read = function(from, count)
-		return samples:part(from * channels, count * channels)
-	end }
+function Output:keep_ready(is_wanted)
+	--: is(is_wanted, Boolean)
+	self.is_kept_ready = is_wanted
+	run_at(self, self.opts.now_ms())
 end
---: is_function(M.ready, { Floats, Number, Number }, { Sound })
+
+function Output:find_wait_ms() return self.wait_ms end
 
 function Output:close()
 	for playing in pairs(self.playing) do playing.is_over = true end
@@ -456,7 +494,7 @@ function M.output(opts)
 	-- tried_at: when it was connected last. asked_at: when the server was asked for a sign of life, as long as there's none;
 	-- answered_at: when it gave one last. is_stuck: it answers, but hasn't begun with a sound for longer than any waits. due_at: when step runs next, if it does. step: this very function names it for wake.
 	local self = setmetatable({ opts = opts, playing = playing, streams = streams, conn = nil, problem = nil, tried_at = -AGAIN, answered_at = 0,
-		asked_at = nil, is_stuck = false, due_at = nil, last_group = 0,
+		asked_at = nil, is_stuck = false, is_kept_ready = false, wait_ms = nil, due_at = nil, last_group = 0,
 		step = function() end }, Output)
 	function self.step() step(self) end
 	return self

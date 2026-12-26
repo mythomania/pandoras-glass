@@ -1,5 +1,7 @@
--- pulse_audio_devices(runner) -> the sounds.sound_devices.SoundDevices of a server that speaks PulseAudio's protocol, as PipeWire's does too. runner: runs pactl (repositories.running);
+-- pulse_audio_devices(runner, end_recording) -> the sounds.sound_devices.SoundDevices of a server that speaks PulseAudio's protocol, as PipeWire's does too. runner: runs pactl (repositories.running);
 -- its environment says which server: "PULSE_SERVER=unix:/...", or "XDG_RUNTIME_DIR=..."
+--
+-- end_recording: sounds.pulse_audio_ending's, for the same server, or nil if nobody's recording is to be ended
 --
 -- Its volumes are as people hear them already. A volume that is changed keeps how loud the channels are compared with each other.
 local following = require("sounds.following")
@@ -17,13 +19,15 @@ local words = require("commands.words")
 --: Words = { list = String, one = String }
 
 local OUTPUT, INPUT, STREAM = { list = "sinks", one = "sink" }, { list = "sources", one = "source" }, { list = "sink-inputs", one = "sink-input" }
---: is(OUTPUT, Words); is(INPUT, Words); is(STREAM, Words)
+local RECORDING = { list = "source-outputs", one = "source-output" }
+--: is(OUTPUT, Words); is(INPUT, Words); is(STREAM, Words); is(RECORDING, Words)
 local FULL = 65536
 local NONE = {} --: is(NONE, Fields)
 local NOT_PLUGGED = "not available"
 
-return function(runner)
+return function(runner, end_recording)
 	--: is(runner, running.Runner)
+	--: is(end_recording, Optional(Function({ Number, results.Told(results.Nothing) }, { results.Running })))
 	local tools = runner.tools
 	local function call(said)
 		--: is(said, List(String))
@@ -129,6 +133,12 @@ return function(runner)
 	end
 	--: is_function(levels_of, { Words, Number }, { sound_devices.Levels })
 
+	local function is_monitor(source)
+		--: is(source, Fields)
+		return (schema.fields(source.properties) or NONE)["device.class"] == "monitor" or (schema.text(source.name) or ""):find("%.monitor$") ~= nil
+	end
+	--: is_function(is_monitor, { Fields }, { Boolean })
+
 	-- Which number the Devices that were given out have, for move_to.
 	local numbers = weak_map() --: is(numbers, Map(sound_devices.SoundDevice, Number))
 	local function list_devices(of)
@@ -142,10 +152,9 @@ return function(runner)
 				list(steps, of, told, function(all)
 					local devices = {} --: is(devices, List(sound_devices.SoundDevice))
 					for _, one in ipairs(all) do
-						local name, number, properties = schema.text(one.name), schema.number(one.index), schema.fields(one.properties) or NONE
+						local name, number = schema.text(one.name), schema.number(one.index)
 						-- What an output plays can be recorded, too, but that is no microphone.
-						local is_monitor = properties["device.class"] == "monitor" or (name or ""):find("%.monitor$")
-						if name and number and not (of == INPUT and is_monitor) then
+						if name and number and not (of == INPUT and is_monitor(one)) then
 							local levels, plugs, active = levels_of(of, number), {}, schema.text(one.active_port)
 							--: is(plugs, List(sound_devices.Plug))
 							for _, port in ipairs(schema.items(one.ports) or {}) do
@@ -172,7 +181,35 @@ return function(runner)
 	end
 	--: is_function(list_devices, { Words }, { Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }) })
 
-	return { list_outputs = list_devices(OUTPUT), list_inputs = list_devices(INPUT), list_playing = function(told)
+	local function list_recording(told)
+		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
+		local steps = results.steps()
+		list(steps, INPUT, told, function(sources)
+			list(steps, RECORDING, told, function(all)
+				local recording = {} --: is(recording, List(sound_devices.Recording))
+				for _, one in ipairs(all) do
+					local number, properties, from = schema.number(one.index), schema.fields(one.properties) or NONE, nil
+					--: is(from, Optional(Fields))
+					for _, source in ipairs(sources) do if schema.number(source.index) == schema.number(one.source) then from = source end end
+					-- One that is corked gets nothing until its program goes on.
+					if number and one.corked ~= true then
+						local is_of_output = nil --: is(is_of_output, Optional(Boolean))
+						if from then is_of_output = is_monitor(from) end
+						recording[#recording + 1] = { program_name = schema.text(properties["application.name"]), about = schema.text(properties["media.name"]), from_name = from and (schema.text(from.description) or schema.text(from.name)) or nil,
+							is_of_output = is_of_output, stop = end_recording and function(done)
+								--: is(done, results.Told(results.Nothing))
+								return end_recording(number, done)
+							end or nil }
+					end
+				end
+				told(results.with_losses(recording, { sound_devices.PAST_THE_SERVER }))
+			end)
+		end)
+		return steps.running
+	end
+	--: is_function(list_recording, { results.Told(results.WithLosses(List(sound_devices.Recording))) }, { results.Running })
+
+	return { list_recording = list_recording, list_outputs = list_devices(OUTPUT), list_inputs = list_devices(INPUT), list_playing = function(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))
 		local steps = results.steps()
 		list(steps, STREAM, told, function(all)

@@ -86,7 +86,9 @@ function kinds.Line(watcher)
 				return call
 			end, function(value) return value.is ~= "room" and value.is ~= "samples" end),
 			write = value.write,
+			rest = value.rest,
 			find_delay_samples = value.find_delay_samples,
+			knows_delay = value.knows_delay,
 			choose_delay = own_choose_delay and function(given, told)
 			local given_noted = watching.number.note(given)
 			return watching.called(function(own_told) return own_choose_delay(watching.number.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
