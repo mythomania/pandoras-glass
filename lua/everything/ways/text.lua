@@ -3,6 +3,8 @@
 --   text(coloring) -> a Way; coloring: as open_text.open has it
 local changes = require("things.changes")
 local open_text = require("everything.open_text")
+local text_files = require("everything.text_files")
+local texts = require("unicode.texts")
 local way = require("everything.way")
 
 -- Logical pixels, and about how many letters are in a line of that width.
@@ -16,9 +18,10 @@ return function(coloring)
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
-		local text = open_text.whole_letters(begins)
-		if text == "" or not open_text.is_text(text) then return told(nil) end
-		told({ text = #text > SMALL_LETTERS and text:sub(1, SMALL_LETTERS):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" or text })
+		local text = text_files.whole_letters(begins, way.BEGINS)
+		if text == "" or not text_files.is_text(text) then return told(nil) end
+		local short = texts.first(text, SMALL_LETTERS)
+		told({ text = short == text and text or short .. "…" })
 	end
 	local function open(around, told)
 		--: is(around, way.Around)
@@ -30,18 +33,18 @@ return function(coloring)
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local lines = 0
 			for line in (text.begun .. "\n"):gmatch("(.-)\n") do
-				lines = lines + math.max(1, math.ceil(#line / LETTERS))
+				lines = lines + math.max(1, math.ceil(texts.size(line) / LETTERS))
 				if lines > 40 then break end
 			end
 			field:ask()
 			told({ page = function()
 				noted:read("scale")
-				return text.page(around.seen("text", around.thing).text(scale))
+				return text.page(around.seen("text", around.thing).text(scale), {})
 			end, size = function()
 				local high = lines * around.person.style(16).size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = text.close, closing = text.closing, unsaved = text.unsaved, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
-				scale = math.max(0.5, math.min(4, scale * by))
+				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("scale")
 				around.keep()
 			end, is_paper = true, looked = text.looked, reload = text.reload })

@@ -3,6 +3,7 @@
 --   bin/everything           opens finding, if it runs already: something for a key of the desktop
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
+--   bin/everything web=DIR   also shows that folder in browsers, only to be read, and prints a link that lets one in. Only this computer can connect. First: page/build built one=everything/start.js
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -15,14 +16,16 @@ local function log(message)
 end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
 local home = sys.home
-local state
+local state, on_web
 local named, is_path = {}, false
 for _, one in ipairs(arg) do
 	local where = not is_path and one:match("^state=(.+)$")
+	local shares = not is_path and one:match("^web=(.+)$")
 	if where then state = where
+	elseif shares then on_web = shares
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [state=DIR] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [state=DIR] [web=DIR] [--] [PATH...]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
@@ -217,10 +220,13 @@ follow_look()
 sys.hear_shade(look.by_desktop)
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
 local ways = {
-	require("everything.ways.folder")({ blank = blank, tools = { now_ms = sys.now_ms, wake = sys.wake } }),
-	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
-	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of }),
-	require("everything.ways.data")(coloring, function() return "tree" end),
+	require("everything.ways.folder")({ blank = blank, draw_table = function(first, small)
+		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
+		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
+	end }),
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
+	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
+	require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
@@ -231,22 +237,42 @@ local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do
 	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
-	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, log = log }, kind)
+	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, wake = sys.wake, log = log }, kind)
 end
+-- What a text can do by keys. The text runs these itself (ui.typing); here they get their labels, and show their keys.
+local keys, commands = {}, require("ui.text_commands")
+for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
+for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
+for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
-program = require("everything.program").new({ open_with = sys.open_with and sys.open_with(endings), tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
-	picture_of = function(list, w, h, scale)
-		local surface = require("draw.raster").new(sys.memory, w, h)
-		list:replay(surface, 0, 0, scale, sys.glyphs)
-		return surface
+program = require("everything.program").new({ open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	present = function(bound)
+		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
+			local surface = require("draw.raster").new(sys.memory, w, h)
+			list:replay(surface, 0, 0, scale, sys.glyphs)
+			return surface
+		end })
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
+
+local page
+if on_web then
+	local path = assert(sys.files.written(on_web), "no folder can be called that")
+	local script = assert(sys.files.read_file(root .. "/built/everything/start.js"), "the page isn't built. Run: page/build built one=everything/start.js")
+	assert(sys.files.kind(path) == "dir", path .. " isn't a folder")
+	local tools = { now_ms = sys.now_ms, wake = sys.wake }
+	page = assert(require("everything.web_page").serve({ web = sys.web, at = "shared", name = path:match("([^/]+)/*$") or path, begin = function(side) return require("folders.folder_carried").Folder(side).write(disk.at(path), "shared") end,
+		tiles = require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) }),
+		script = script, look = function() return (sys.files.read_file(look_path)) end }))
+	io.stdout:write(page:invite(), "\n")
+	io.stdout:flush()
+end
 
 -- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
 local MOST_FAULTS, WITHIN_MS = 5, 2000
@@ -277,6 +303,7 @@ repeat
 	end
 until is_over
 program.finish()
+if page then page:stop() end
 disk.close()
 free()
 if not ok and was_shown ~= INTERRUPTED then error(was_shown, 0) end

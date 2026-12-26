@@ -2,7 +2,7 @@
 -- in its menus and its palette (typing.actions).
 --
 --   text_commands.list: Command: id. label: for people; without it, only a key makes sense for it. keys: as in ui.bindings. changes: whether it needs a text that can be changed. lines: whether it needs
---     one of several lines. code: whether only texts with a ui.field Code have it. compares: whether only while it is compared with another version. run(ed, field, e): whether it did something; if not, the key goes to whoever is around the text. e: nil unless a key ran it
+--     one of several lines. code: whether only texts with a ui.field Code have it. compares: whether only while it is compared with another version. swaps: whether that other version can be edited too (ui.compared). run(ed, field, e): whether it did something; if not, the key goes to whoever is around the text. e: nil unless a key ran it
 --   text_commands.bindings: the keys, for bindings.bind; their scope is "text"
 local bindings = require("ui.bindings")
 local brackets = require("text.brackets")
@@ -14,8 +14,8 @@ local line_edits = require("text.line_edits")
 local M = {}
 
 --: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
---: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, run = Run }
---: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean) }
+--: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, swaps = Boolean, run = Run }
+--: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean), swaps = Optional(Boolean) }
 
 local list, keys_of = {}, {}
 --: is(list, List(Command))
@@ -23,7 +23,7 @@ local list, keys_of = {}, {}
 
 local function add(id, label, keys, needs, run)
 	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
-	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, run = run }
+	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, swaps = needs.swaps == true, run = run }
 	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
 end
 --: is_function(add, { String, Optional(String), List(String), Needs, Run }, {})
@@ -126,6 +126,19 @@ add("previous_change", "Previous change", { "shift+f7" }, { compares = true }, f
 	to_change(ed, one, -1)
 	return true
 end)
+add("whitespace_changes", "Show or hide whitespace changes", {}, { compares = true }, function(_, one)
+	local comparison = one.comparison
+	if comparison then comparison:set_how({ ignores_space = not comparison.how.ignores_space }) end
+	return comparison ~= nil
+end)
+
+add("swap_sides", "Swap sides", {}, { compares = true, swaps = true }, function(_, one)
+	local comparison = one.comparison
+	local swap = comparison and comparison.swap
+	if swap then swap() end
+	return swap ~= nil
+end)
+
 add("revert_change", "Revert change", { "ctrl+alt+z" }, { compares = true, changes = true }, function(ed, one)
 	local comparison, at = one.comparison, ed.on.caret
 	local region = comparison and comparison.regions[comparison:first(at)]

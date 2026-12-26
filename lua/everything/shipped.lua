@@ -1,13 +1,13 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
-local looks = require("everything.look")
+local looks = require("everything.look_layers")
 
 local M = {}
 
 -- What people do by hand, by the action's id: that of a function of an interface is its name, and the others are the program's and the Ways'. What isn't here is for programs, and nobody sees it.
 --   label: what it's called. begins_with: the field of the thing that a text to be typed begins as. asks: what it is that is to be typed. only_chosen: by a key it's only for what is
---   chosen in something, and never for all of that. is_here: by a key it's about the window, whatever is chosen in it. of_interface: it's a function of the interfaces, as they have it
+--   chosen in something, and never for all of that. is_here: by a key or the wheel it's about the window, whatever is chosen in it. of_interface: it's a function of the interfaces, as they have it
 --   words: more words that the command palette finds it by, such as earlier labels. They aren't shown
 --: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), words = Optional(String) }
 M.people = {
@@ -33,10 +33,15 @@ M.people = {
 	crop = { label = "Crop", is_here = true },
 	discard = { label = "Discard changes", is_here = true },
 	save = { label = "Save", is_here = true },
+	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
+	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_copy = { label = "Save a copy", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
+	as_table = { label = "Show as table", is_here = true },
+	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
+	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
 	change_name = { label = "Rename", is_here = true },
 	add_entry = { label = "Add entry", is_here = true },
@@ -62,6 +67,7 @@ M.people = {
 	remove_rows = { label = "Delete rows", is_here = true },
 	edit_cell = { label = "Edit cell", is_here = true },
 	copy_cells = { label = "Copy cells", is_here = true },
+	paste_cells = { label = "Paste cells", is_here = true },
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
@@ -85,6 +91,7 @@ M.people = {
 	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
+	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
 }
 --: is(M.people, Map(String, Person))
 
@@ -104,6 +111,8 @@ local WORDS = {
 	discard = "go back to what is in the file revert",
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
+	as_table = "grid rows columns",
+	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
 	add_entry = "new insert",
@@ -147,7 +156,7 @@ M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the m
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
--- or ":drag"; "thing:drag": what is under the pointer is pulled away. A Way's page and its lists have the keys of their own kind (ARIA) besides.
+-- or ":drag"; "thing:drag": what is under the pointer is pulled away. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
@@ -157,9 +166,12 @@ M.bindings = {
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
+	{ id = "show_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
+	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
@@ -170,7 +182,8 @@ M.bindings = {
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
-	{ id = "open", scope = "thing", keys = { "enter" } },
+	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
+	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "add_folder", scope = "thing", keys = { "ctrl+shift+n" } },
@@ -182,8 +195,10 @@ M.bindings = {
 	{ id = "redo", scope = "thing", keys = { "ctrl+shift+z", "ctrl+y" } },
 	{ id = "close", scope = "thing", keys = { "ctrl+w" }, in_text = true },
 	{ id = "reload", scope = "thing", keys = { "f5", "ctrl+r" }, in_text = true },
-	{ id = "larger", scope = "thing", keys = { "ctrl+=", "ctrl++", "ctrl+shift+=" }, in_text = true },
-	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, in_text = true },
+	{ id = "larger", scope = "thing", keys = { "ctrl++", "ctrl+=" }, pointer = { "ctrl+wheel:up" }, in_text = true },
+	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
+	-- On French keyboards, à is on the key that types 0 with Shift.
+	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
 	{ id = "menu 3", scope = "menu", keys = { "right" } },
 	{ id = "menu 5", scope = "menu", keys = { "down" } },
@@ -206,7 +221,7 @@ M.slots = {
 	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
 	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	data = { "add_entry", "change_name", "save", "as_text", "edit", "remove_entry", "undo", "find" },
-	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "undo", "find" },
+	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -221,7 +236,7 @@ all.behind = "color"
 light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
 dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
 picture.behind = "nothing"
-M.look = { as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
+M.look = { views = {}, as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
 -- What is around a thing, by the name of one of everything.around: nothing.

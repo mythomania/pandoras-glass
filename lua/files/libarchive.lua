@@ -61,14 +61,14 @@ return function(tools, start)
 			--: is(told, results.Told(Got))
 			uses = uses + 1
 			local own, is_stopped = uses, false
-			if not library or is_closed then return results.later(tools, told, results.failed(trouble or "it was closed")) end
+			if not library or is_closed then return results.later(tools, told, results.failed(trouble or "the archive was closed")) end
 			library:call(name, given, function(got, why)
 				if why then
 					close()
 					if is_stopped then return told({ is = "stopped" }) end
 					-- The process can have been killed for other reasons, so the file isn't necessarily broken.
-					if why.kind == "gone" then return told({ is = "not now", why = "what unpacks it ended by itself: " .. why.text }) end
-					return told(results.failed(why.kind == "missing" and "there is no libarchive here: " .. why.text or "it's broken, or of a kind that can't be read here: " .. why.text))
+					if why.kind == "gone" then return told({ is = "not now", why = "the process that unpacks it ended unexpectedly: " .. why.text }) end
+					return told(results.failed(why.kind == "missing" and "libarchive wasn't found: " .. why.text or "it's damaged or in an unsupported format: " .. why.text))
 				end
 				tools.wake(function() if uses == own then close() end end, tools.now_ms() + IDLE_MS)
 				told(results.done(got or {}))

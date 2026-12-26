@@ -6,6 +6,8 @@
 --   plane:by(factor, x, y): so many times as large. x, y: the place in what is seen that stays where it is; else its middle
 --   plane:move(x, y): shows what is so many logical pixels further right and down
 --   plane:ask(): it wants the focus
+--   plane:grows_with(frame): by() changes the size of the window along with what is seen, until nothing more fits on the screen; nil: it doesn't. frame: reshape(within, cannot): as window.window's.
+--     after(ms, fn): calls it that much later
 -- An area of it that a person gives, all in the units of the plane and whole:
 --   plane:give(done, area): asks for one. area: nil, or one that is changed; done(area): once, with what became of it, or nil if they left it.
 --     A new one is done when it's drawn: by dragging, or by a press on each of two opposite corners. By keyboard, an arrow or Enter begins with one in the
@@ -27,6 +29,7 @@ local choices = require("ui.choice")
 local controls = require("ui.control")
 local lists = require("ui.list")
 local looks = require("ui.looks")
+local popups = require("window.popup")
 
 local M = {}
 
@@ -38,6 +41,10 @@ local STEP = 1.25
 -- Logical pixels: how far an arrow moves an area; how near to an edge of it one has it, with a mouse and with a finger; what is so small wasn't
 -- drawn on purpose; how large the first of two corners is shown.
 local WAY, NEAR, NEAR_FINGER, TINY, CORNER = 8, 6, 16, 4, 9
+-- How narrow a window becomes at most, logical pixels, and how near to an edge of the room for windows it counts as being at it.
+local NARROW, AT_EDGE = 24, 1.5
+-- How long to wait for the size that a window was asked to have (ms).
+local PATIENCE_MS = 200
 
 --: Room = { w = Number, h = Number }
 -- fits: nil if somebody has chosen a scale.
@@ -53,6 +60,14 @@ local WAY, NEAR, NEAR_FINGER, TINY, CORNER = 8, 6, 16, 4, 9
 -- marks: a later one lies over those before it. list: which of them are chosen, by key, and what a press does.
 --: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox) }
 
+--: Within = Function({ popups.Rect }, { Optional(popups.Rect) })
+--: Frame = { reshape = Function({ Within, Function({}, {}) }, {}), after = Function({ Number, Function({}, {}) }, {}) }
+-- What is seen once the window has the size w, h: all of it, or at that scale and place.
+--: Next = { scale = Number, left = Number, top = Number, w = Number, h = Number, is_whole = Boolean }
+-- Zooming that waits for the window.
+-- fits: as large as it is if there's room for that, whatever factor says.
+--: Zooming = { factor = Number, x = Optional(Number), y = Optional(Number), fits = Boolean }
+
 local NO_ROOM = { w = 0, h = 0 }
 --: is(NO_ROOM, Room)
 
@@ -63,11 +78,12 @@ Plane.__index = Plane
 -- moved; held: where the pointer holds it. left, top: where it is. sight: what is still to be brought into sight.
 -- choice, followed: which of its marks was the active one was looked at last. pressed: the mark that was pressed here, which stays where it is.
 -- w, h, room: as put() was told them last.
--- changes: "" when it is shown at another scale, "wanted" for who shows it, "asks" when it wants the focus, "area" when that is another.
+-- frame: see grows_with. next: what the window was asked for. zooming: what is asked for after that; is_asked: it's about to be. pans: whether there is more of it than is seen.
+-- changes: "pans" when that changes, "" when it is shown at another scale, "wanted" for who shows it, "asks" when it wants the focus, "area" when that is another.
 function M.new(saved)
 	--: is(saved, Optional(Saved))
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
-		giving = nil, w = 0, h = 0, room = NO_ROOM,
+		giving = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false,
 		changes = changes.new() }, Plane)
 	--: is(plane.shown, Optional(Number))
 	--: is(plane.at, Optional(Point))
@@ -78,6 +94,7 @@ function M.new(saved)
 	--: is(plane.pressed, Optional(String))
 	--: is(plane.giving, Optional(Giving))
 	--: is(plane.room, Room)
+	--: is(plane.frame, Optional(Frame)); is(plane.next, Optional(Next)); is(plane.zooming, Optional(Zooming))
 	if not saved then plane.fits = "whole" end
 	return plane
 end
@@ -99,7 +116,105 @@ function Plane:fit(how)
 	self.changes:wrote("wanted")
 end
 
+function Plane:grows_with(frame)
+	--: is(frame, Optional(Frame))
+	self.frame = frame
+end
+
+-- One axis of within_room. at: the pointer; from: where the image begins; image: how large it will be; own: the window. room_from and room_to: as within_room's room.
+-- Gives where the window begins, how large it is, and where the image begins in it.
+local function along(at, from, by, image, own, was, room_from, room_to, keeps)
+	--: is(at, Number); is(from, Number); is(by, Number); is(image, Number); is(own, Number); is(was, Number); is(room_from, Number); is(room_to, Number); is(keeps, Boolean)
+	local start = at + (from - at) * by
+	-- Somebody made the window smaller than the image although there was room: it stays like that until all of the image fits.
+	if keeps and was > own + 1 and own < room_to - room_from - AT_EDGE then room_from, room_to = 0, own end
+	local size = min(image, room_to - room_from)
+	local first = floor(max(room_from, min(start, room_to - size)) + 0.5)
+	size = max(NARROW, floor(size + 0.5))
+	return first, size, min(0, max(start - first, size - image))
+end
+--: is_function(along, { Number, Number, Number, Number, Number, Number, Number, Number, Boolean }, { Number, Number, Number })
+
+-- What a zoom makes of the window: as large as the image as long as that fits the room, so that the size depends on nothing but the scale, and zooming out takes back what zooming in did. What is under the pointer
+-- stays there unless the room ends. room: with the window's top left as 0, 0.
+local function within_room(self, zooming, room)
+	--: is(self, Plane); is(zooming, Zooming); is(room, popups.Rect)
+	local scale, own = self.shown or 1, self.room
+	local new = zooming.fits and min(1, room.w / self.w, room.h / self.h) or max(LEAST, min(MOST, scale * zooming.factor))
+	local by, wide, high = new / scale, self.w * new, self.h * new
+	local x, w, left = along(zooming.x or own.w / 2, self.left, by, wide, own.w, self.w * scale, room.x, room.x + room.w, not zooming.fits)
+	local y, h, top = along(zooming.y or own.h / 2, self.top, by, high, own.h, self.h * scale, room.y, room.y + room.h, not zooming.fits)
+	local wanted = { scale = new, left = left, top = top, w = w, h = h, is_whole = wide <= w + 1 and high <= h + 1 } --: is(wanted, Next)
+	local box = { x = x, y = y, w = w, h = h } --: is(box, popups.Rect)
+	return wanted, box
+end
+--: is_function(within_room, { Plane, Zooming, popups.Rect }, { Next, popups.Rect })
+
+function Plane:zoom_window(frame)
+	--: is(frame, Frame)
+	self.is_asked = true
+	local function taken()
+		local zooming = self.zooming
+		self.is_asked, self.zooming = false, nil
+		return zooming
+	end
+	--: is_function(taken, {}, { Optional(Zooming) })
+	frame.reshape(function(room)
+		--: is(room, popups.Rect)
+		local zooming = taken()
+		if not zooming then return nil end
+		local wanted, box = within_room(self, zooming, room)
+		if box.x == 0 and box.y == 0 and box.w == self.room.w and box.h == self.room.h then
+			self:in_place(zooming)
+			return nil
+		end
+		self.next = wanted
+		frame.after(PATIENCE_MS, function()
+			if self.next ~= wanted then return end
+			-- It has another size than it was asked to have, or still the same.
+			self.next = nil
+			self:in_place(zooming)
+		end)
+		return box
+	end, function()
+		local zooming = taken()
+		if zooming then self:in_place(zooming) end
+	end)
+end
+
 function Plane:by(factor, x, y)
+	--: is(factor, Number)
+	--: is(x, Optional(Number))
+	--: is(y, Optional(Number))
+	local frame, zooming = self.frame, self.zooming
+	if not frame or self.giving or not self.shown then return self:scale_by(factor, x, y) end
+	local new = { factor = (zooming and zooming.factor or 1) * factor, x = x, y = y, fits = false } --: is(new, Zooming)
+	self:zoom(new)
+end
+
+function Plane:zoom(zooming)
+	--: is(zooming, Zooming)
+	local frame = self.frame
+	if not frame then return end
+	self.zooming = zooming
+	if not self.next and not self.is_asked then self:zoom_window(frame) end
+end
+
+-- As large as it is, or if there's no room for that, as large as all of it can be seen.
+function Plane:be_original()
+	if not self.frame or self.giving or not self.shown then return self:fit("whole") end
+	local new = { factor = 1, x = nil, y = nil, fits = true } --: is(new, Zooming)
+	self:zoom(new)
+end
+
+-- What zooming comes to where the window stays as it is.
+function Plane:in_place(zooming)
+	--: is(zooming, Zooming)
+	if zooming.fits then self:fit("whole") else self:scale_by(zooming.factor, zooming.x, zooming.y) end
+end
+
+-- Without the window.
+function Plane:scale_by(factor, x, y)
 	--: is(factor, Number)
 	--: is(x, Optional(Number))
 	--: is(y, Optional(Number))
@@ -405,9 +520,15 @@ function Plane:put(w, h, room, rtl, x, y)
 	--: is(rtl, Boolean)
 	--: is(x, Number)
 	--: is(y, Number)
+	local wanted, frame = self.next, self.frame
+	local has_come = wanted ~= nil and (room.w ~= self.room.w or room.h ~= self.room.h)
+	if wanted and has_come then
+		self.next, self.fits, self.scale, self.at = nil, wanted.is_whole and "all" or nil, wanted.scale, nil
+		x, y = rtl and room.w - wanted.left - w * wanted.scale or wanted.left, wanted.top
+	end
 	local scale, was, at, moved = scale_in(self, w, h, room), self.shown, self.at, self.moved
 	local wide, high = w * scale, h * scale
-	if was and was ~= scale then
+	if was and was ~= scale and not has_come then
 		local stays_x, stays_y = at and at.x or room.w / 2, at and at.y or room.h / 2
 		if rtl then stays_x = room.w - stays_x end
 		x, y = stays_x - (stays_x - x) * scale / was, stays_y - (stays_y - y) * scale / was
@@ -426,8 +547,23 @@ function Plane:put(w, h, room, rtl, x, y)
 	end
 	x, y = within(x, wide, room.w), within(y, high, room.h)
 	self.left, self.top = rtl and room.w - x - wide or x, y
+	local pans = wide > room.w + 0.5 or high > room.h + 0.5
+	if pans ~= self.pans then
+		self.pans = pans
+		self.changes:wrote("pans")
+	end
+	if has_come and frame and self.zooming and not self.next and not self.is_asked then frame.after(0, function() if self.zooming and not self.next and not self.is_asked then self:zoom_window(frame) end end) end
 	return self.left, self.top, x
 end
+
+-- Whether what is seen isn't all of it, or won't be once the window has the size that it was asked to have.
+function Plane:is_part()
+	self.changes:read("pans")
+	local wanted = self.next
+	if wanted then return not wanted.is_whole end
+	return self.pans
+end
+--: is_function(Plane.is_part, { Plane }, { Boolean })
 
 function Plane:stands(left, top)
 	--: is(left, Number)
@@ -438,6 +574,7 @@ end
 function Plane:is(on)
 	--: is(on, On)
 	self.changes:read("asks")
+	self.changes:read("pans")
 	return {
 		role = "group", name = on.label, focusable = true, asks = self.asks,
 		focused = function(got) if got then self.asks = false end end,
@@ -445,7 +582,7 @@ function Plane:is(on)
 			local giving = self.giving
 			if e.ctrl or e.alt or e.super then return false end
 			if giving and key_area(self, giving, e) then return true end
-			if e.text == "+" then self:by(STEP) elseif e.text == "-" then self:by(1 / STEP) elseif e.text == "0" then self:fit("whole") else return false end
+			if e.text == "+" then self:by(STEP) elseif e.text == "-" then self:by(1 / STEP) elseif e.text == "0" then self:be_original() else return false end
 			return true
 		end,
 		-- A wheel's step is about as much as a press of a key; two fingers on a touchpad come in many small ones.
@@ -465,7 +602,7 @@ function Plane:is(on)
 				end
 			end
 		end,
-		cursor = self.giving and "crosshair" or nil,
+		cursor = self.giving and "crosshair" or self.pans and "grab" or nil,
 		can_drag = function()
 			local scale, room = self.shown or 1, self.room
 			-- All of it is seen: there is nowhere to move it.

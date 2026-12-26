@@ -6,6 +6,7 @@
 --   opened.put(where) -> whether it can, and why not: from now on it's there, with all it shows and what was done in it
 --   opened.set_title(title): what it's called from now on, also in the frame
 --   opened.close(): as if the person did; opened.copy(offered): to the clipboard, from there
+--   opened.copied(hear): hear(what is on the clipboard, or nil), once this window has the keyboard, as Wayland doesn't tell it otherwise. Not at all if it doesn't get it soon
 --   windows:copy(text): to the clipboard, from the window that is being used
 --   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
 --   windows:insides() -> what somebody adds to a window has of each of them
@@ -45,7 +46,7 @@ local M = {}
 -- nothing; has_none: the desktop draws no edge around it. behind(can_blur, is_free): how round the corners are of what is to be blurred behind it; nil: nothing is
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
 -- size(w, h) -> how large it would like to be (logical pixels), nil for the usual. w, h: how much room there is on its screen, nil: nobody knows; asked again after each time that something changed, and it gets that size when
---   it's another one than before. Whoever resizes it in between isn't overruled. min_w, min_h: how small it can be.
+--   it's another one than before. Once somebody has resized it, or if it began with another size, it stays as it is, unless it has a shape. min_w, min_h: how small it can be.
 -- first: how large it is to begin with, whatever size() says; w and h in logical pixels. session: as window.window's.
 -- shape() -> how many times as wide as high it stays while somebody resizes it, or nil: any. What it gets where the desktop says how large it is, as when it fills the screen, can be another.
 -- bare: only what root draws, and what is behind the window elsewhere. floats: as window.window has it.
@@ -67,9 +68,9 @@ local M = {}
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
 --   wanted_cursor(): the pointer's, as this window would have it. send(e): as if the event had come from the desktop; what needs a press of the desktop's, such as moving the window, doesn't work with it
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
--- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
+-- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { uses_pointer = Boolean, cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
@@ -84,6 +85,8 @@ local ALONG = 160
 local EDGE = 6
 -- Two presses on the title bar are a double click if they are so close, in ms and logical pixels.
 local DOUBLE_MS, DOUBLE_NEAR = 400, 8
+-- For how long a window waits for the keyboard, such as after a menu, to see the clipboard.
+local KEYBOARD_MS = 1000
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
@@ -135,11 +138,12 @@ local function field_of(on)
 end
 --: is_function(field_of, { editor.Input }, { windows.Field })
 
+--: Waiting = { hear = selections.Hear, until_ms = Number }
 -- inside: what somebody adds to it from outside has of it. show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
---: Shown = { inside = Optional(Inside), ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
+--: Shown = { inside = Optional(Inside), ui = tree.UI, win = windows.Window, copied = Function({ selections.Hear }, {}), show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
--- size(), forget(), go_to(): as window.window's own_size, forget and go_to. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
---: Opened = { close = Function({}, {}), go_to = Function({}, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
+-- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
+--: Opened = { close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
 
 local function open_one(system, o, where)
 	--: is(system, System)
@@ -148,6 +152,8 @@ local function open_one(system, o, where)
 	local first_w, first_h = 720, 640
 	--: is(first_w, Number)
 	--: is(first_h, Number)
+	-- What size() was last told that there's room for.
+	local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
 	local size = o.size
 	-- The side that is pulled here, "" for a corner and for what the desktop does by itself.
 	local pulled = ""
@@ -163,6 +169,7 @@ local function open_one(system, o, where)
 	local opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
 		size = size and function(w, h)
 			first_w, first_h = size(w, h)
+			room_w, room_h = w, h
 			local first = o.first
 			if first then return first.w, first.h end
 			return first_w, first_h
@@ -241,12 +248,24 @@ local function open_one(system, o, where)
 		if problem then o.log(problem) end
 	end
 	local wanted_w, wanted_h = first_w, first_h
+	local has_keyboard, waiting = false, {} --: is(waiting, List(Waiting))
+	local function copied(hear)
+		--: is(hear, selections.Hear)
+		if has_keyboard then return hear(win:given("clipboard")) end
+		local one = { hear = hear, until_ms = system.now_ms() + KEYBOARD_MS } --: is(one, Waiting)
+		waiting[#waiting + 1] = one
+	end
 	local function resize()
 		if not size then return end
-		local w, h = size(win:room())
+		-- Only what is in it changes the size, not that it's on another screen.
+		local w, h = size(room_w, room_h)
 		if w == wanted_w and h == wanted_h then return end
+		room_w, room_h = win:room()
+		w, h = size(room_w, room_h)
+		local now_w, now_h = win:own_size()
+		local is_followed = o.shape ~= nil or math.abs(now_w - wanted_w) < 1 and math.abs(now_h - wanted_h) < 1
 		-- Tiled, it stays as it is.
-		if win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
+		if is_followed and win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
 		wanted_w, wanted_h = w, h
 	end
 	-- Whether it was one of those that are about what the window is, and not about who has the focus in it.
@@ -337,6 +356,9 @@ local function open_one(system, o, where)
 			if not left then return show_cursor() end
 			e = left
 		end
+		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
+		local is_typed = e.type == "key" or e.type == "ime"
+		if is_typed then ui:update() end
 		if e.type == "pointer_button" then
 			if e.down and not e.popup then input:by_pointer() end
 		else
@@ -355,6 +377,12 @@ local function open_one(system, o, where)
 			frame:wrote("")
 		elseif e.type == "focus" then
 			ui:set_active(e.focused)
+			has_keyboard = e.focused
+			if has_keyboard then
+				local all = waiting
+				waiting = {}
+				for _, one in ipairs(all) do if system.now_ms() < one.until_ms then one.hear(win:given("clipboard")) end end
+			end
 			if not e.focused then o.paused() end
 		elseif e.type == "pointer_move" then
 			-- While the desktop has the pointer for resizing, nothing of it comes here.
@@ -377,7 +405,8 @@ local function open_one(system, o, where)
 			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)
 			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.again then open_menu(win.w / 2, win.h / 2) end
-			if not is_taken and with then with.after(e) end
+			local above = overlay
+			if not is_taken and not (above and above.after(e)) and with then with.after(e) end
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then
@@ -439,7 +468,7 @@ local function open_one(system, o, where)
 		-- A field that was just made has no place until it's drawn, and is told then.
 		if not told or math.abs(told.rect.x) < math.huge and math.abs(told.rect.y) < math.huge then win:set_text_input(told) end
 	end
-	local shown = { ui = ui, win = win, show = show, close = close, set_title = function(new)
+	local shown = { ui = ui, win = win, copied = copied, show = show, close = close, set_title = function(new)
 			if new == title then return end
 			title = new
 			win:set_title(new)
@@ -521,7 +550,7 @@ function Windows:open(o, where)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return { close = shown.close, go_to = function() shown.win:go_to() end, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, come_forward = function()
+	return { close = shown.close, go_to = function() shown.win:go_to() end, reshape = function(within, cannot) shown.win:reshape(within, cannot) end, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, come_forward = function()
 		local from = self.used or shown.win
 		local token = self.passed
 		if not token and from ~= shown.win then token = from:ask_to_show() end
@@ -529,7 +558,7 @@ function Windows:open(o, where)
 	end, pass_on = function() self.passed = shown.win:ask_to_show() end, put = function(there) return shown.win:put(there) end, set_title = function(new)
 		shown.set_title(new)
 		if self.reader then self.reader:set_title(shown.ui, new) end
-	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
+	end, copy = function(offered) shown.win:offer("clipboard", offered) end, copied = shown.copied }, nil
 end
 --: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
 

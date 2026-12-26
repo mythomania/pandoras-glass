@@ -47,6 +47,8 @@ local MOST = 0.9
 local TOKEN = "windows"
 -- How long after a move or a change of the focus it's asked where it is (ms).
 local PLACE_MS = 400
+-- For places: what the name of a workspace means something to.
+local DESKTOP = "Windows"
 -- Windows needs a moment to notice a new window, and only then puts it on another desktop: how often it's tried, and for how long (ms).
 local EACH_MS, NOTICED_MS = 30, 1000
 
@@ -200,7 +202,7 @@ function Window:be_where_it_was()
 	-- The second time counts: with the first it can come to a screen with another density, and Windows gives it another size for that.
 	for _ = 1, 2 do pane:put(box.x * scale, box.y * scale, box.w * scale, box.h * scale) end
 	pane:look()
-	local desktop = place.workspace
+	local desktop = placed.on_desktop(place, DESKTOP).workspace
 	if desktop and self.sys.c.win_window_hide(pane.window, 1) then self.to_desktop = desktop end
 	return true
 end
@@ -249,7 +251,7 @@ function Window:tell_place()
 	if not own then return end
 	local desktop = texts_of(c, self.sys.memory).take(function(room) return c.win_window_desktop(pane.window, room) end)
 	local box = { x = pane.x / on.scale, y = pane.y / on.scale, w = pane.w / on.scale, h = pane.h / on.scale } --: is(box, placed.Box)
-	local place = placed.of(box, screens, own, { workspace = desktop, floats = true, is_sticky = false })
+	local place = placed.of(box, screens, own, { desktop = DESKTOP, workspace = desktop, floats = true, is_sticky = false })
 	if placed.is_same(place, self.place) then return end
 	self.place = place
 	session.moved(place)
@@ -465,6 +467,19 @@ function Window:resize(w, h)
 	self:be_so_large(w, h)
 	self:measure(false)
 	return true
+end
+
+function Window:reshape(within, cannot)
+	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	local pane = self.pane
+	if not pane or pane.state ~= 0 or self.where.is ~= "ordinary" then return cannot() end
+	local screen, scale = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2), pane.scale
+	if not screen then return cannot() end
+	local free = screen.free
+	local box = within({ x = (free.x - pane.x) / scale, y = (free.y - pane.y) / scale, w = (free.w - (pane.outer_w - pane.w)) / scale, h = (free.h - (pane.outer_h - pane.h)) / scale })
+	if not box then return end
+	pane:put(pane.x + box.x * scale, pane.y + box.y * scale, box.w * scale, box.h * scale)
+	self:measure(false)
 end
 
 function Window:open_popup(place)

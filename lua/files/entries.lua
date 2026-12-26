@@ -50,7 +50,7 @@ return function(tools, open)
 							return go_on()
 						end
 						begin()
-						if result.is == "done" then finish(results.failed("it isn't in the archive any more")) else finish(result) end
+						if result.is == "done" then finish(results.failed("it's no longer in the archive")) else finish(result) end
 					end))
 				end
 				steps.now(own.read(function(result)

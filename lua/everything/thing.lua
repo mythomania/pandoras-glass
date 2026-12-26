@@ -10,8 +10,9 @@
 --   thing.place_of(at) -> the address of the folder that it's in, and its name there, or nil: an address says how something was reached
 --   thing.list(reach, types, folder_at, told): told(all that is in it, as it is now), or told(nil, why)
 --   thing.in_folder(reach, folder_at, name) -> the address of what is called that there
+local texts = require("unicode.texts")
 local described = require("web.described")
-local http = require("web.http")
+local percent = require("web.percent")
 local json = require("web.json")
 local reaching = require("everything.reach")
 local results = require("results")
@@ -71,7 +72,9 @@ function M.read(types, name, value)
 	--: is(can, Set(String))
 	if not record or not type_ or type(at) ~= "string" then return nil end
 	for _, one in ipairs(values.is_list(fields.can) and values.items(fields.can) or {}) do if type(one) == "string" then can[one] = true end end
-	return { at = M.place(at), seen = at, type = type_, name = type(called) == "string" and called or "", value = fields, can = can }
+	local name_now = "" --: is(name_now, String)
+	if type(called) == "string" then name_now = called end
+	return { at = M.place(at), seen = at, type = type_, name = name_now, value = fields, can = can }
 end
 --: is_function(M.read, { described.Types, String, Json }, { Optional(Thing) })
 
@@ -107,7 +110,7 @@ function M.place_of(at)
 	--: is(at, String)
 	local folder, name = at:match("^(.*)/list/([^/]*)$")
 	if not folder or not name then return nil end
-	return folder, http.decoded(name)
+	return folder, percent.decoded(name)
 end
 --: is_function(M.place_of, { String }, { Optional(String), Optional(String) })
 
@@ -149,7 +152,7 @@ end
 -- What is for programs: it begins with a dot, or the system marks it so.
 function M.is_hidden(one)
 	--: is(one, Thing)
-	return one.name:sub(1, 1) == "." or one.value.is_hidden == true
+	return texts.starts(one.name, ".") or one.value.is_hidden == true
 end
 --: is_function(M.is_hidden, { Thing }, { Boolean })
 

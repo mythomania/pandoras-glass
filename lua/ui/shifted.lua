@@ -1,5 +1,5 @@
--- What a display list draws, drawn into another one at another place. Unlike a group with a map, boxes still come to lie on
--- whole pixels.
+-- Draws the contents of a display list into another one at an offset. Unlike in a group with a map, boxes are still aligned
+-- to whole pixels.
 --
 --   shifted(into, list, x, y)
 local display = require("draw.list")
@@ -77,7 +77,7 @@ local function shift(into, ops, x, y)
 		elseif op.kind == "shape" then into:shape(shape(op.shape, x, y), paint(op.paint, x, y))
 		else
 			local map, cut, list = op.map, op.cut, display.new()
-			-- With a map, the place is a matter of that alone.
+			-- If the group has a map, only the map is changed.
 			shift(list, op.own.ops, map and 0 or x, map and 0 or y)
 			into:group(list, { map = map and { map.a, map.b, map.c, map.d, map.e + x, map.f + y }, cut = cut and shape(cut, map and 0 or x, map and 0 or y),
 				solid = op.solid, blend = op.blend })

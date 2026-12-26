@@ -6,9 +6,9 @@ local M = {}
 
 local min, max = math.min, math.max
 
--- Most rectangles a region keeps; more are merged into their bounding
--- boxes, which repaints a little more but keeps each repaint and each
--- present to a few operations.
+-- The maximum number of rectangles in a region. Beyond that, some are merged into
+-- their bounding boxes, which repaints slightly more but limits the number of operations
+-- for each repaint and present.
 M.LIMIT = 16
 
 local function touches(a, b)
@@ -34,7 +34,7 @@ local function first_touching(region, r)
 	return nil, nil
 end
 
--- The two rectangles that cost the least extra area as one, and that one.
+-- The two rectangles whose bounding box adds the least area, and that box.
 local function closest(region)
 	local best, first, second, merged
 	for i, a in ipairs(region) do
@@ -49,7 +49,7 @@ local function closest(region)
 	return first, second, merged
 end
 
--- Adds rectangle r (nil or empty: nothing) to the region, merging it with
+-- Adds rectangle r (nothing if nil or empty) to the region, merging it with
 -- rectangles it overlaps or touches.
 function M.add(region, r)
 	--: is(region, List(Rect))
@@ -78,7 +78,7 @@ function M.add_all(region, other)
 	for _, r in ipairs(other) do M.add(region, r) end
 end
 
--- What of these rectangles lies in w x h pixels, all pixels that they touch.
+-- Clips the rectangles to w x h pixels and rounds them outward to whole pixels.
 function M.within(rects, w, h)
 	--: is(rects, List(Rect))
 	--: is(w, Number)

@@ -1,9 +1,9 @@
--- The menu of a whole window, in a popup of its own: a window can be smaller than its menu, which would be cut off inside of it.
+-- The menu of a whole window, in a separate popup, because a window can be smaller than its menu and would cut it off.
 --
---   popped.open(options) -> popped, or nil and why there is none
---   popped:event(e) -> whether it was for the menu: each event of the window, before anybody else gets it
---   popped:show(): draws if there is something to draw; popped:is_drawn(); popped:next_ms() -> in how many ms it has something to do, or nil
---   popped.gone: something was chosen, or it was closed; popped:close()
+--   popped.open(options) -> popped, or nil and an error
+--   popped:event(e) -> whether the menu handled it. Must get each event of the window before anything else
+--   popped:show(): draws if something changed; popped:is_drawn(); popped:next_ms() -> the time until it has something to do in ms, or nil
+--   popped.gone: whether an item was chosen or the menu was closed; popped:close()
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local inputs = require("ui.input")
@@ -17,17 +17,17 @@ local windows = require("window.window")
 
 local ceil = math.ceil
 
--- More than any menu needs, to find out how large it is (logical pixels).
+-- Larger than any menu, for measuring its size (logical pixels).
 local ROOM = 4000
 
 --: local Popup = popups.Popup
--- place: where it opens in the window, in device pixels.
+-- place: where in the window it opens, in device pixels.
 --: Options = { win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), look = looks.Sheet, name = String, items = Function({}, { List(things.Item) }), place = popups.Rect }
 
 local Popped = {}
 Popped.__index = Popped
 
--- The menu's own node.
+-- Finds the node of the menu.
 local function menu_in(node)
 	--: is(node, tree.Node)
 	local is = node.el.is
@@ -40,7 +40,7 @@ local function menu_in(node)
 end
 --: is_function(menu_in, { tree.Node }, { Optional(tree.Node) })
 
--- The same look, but nothing is behind the menu.
+-- The same look, but without a background behind the menu.
 local function bare(sheet)
 	--: is(sheet, looks.Sheet)
 	local out = {}
@@ -66,7 +66,7 @@ local function open(o)
 		root = shown.new({ person = o.person, kept = kept, page = function() return page end }), w = ROOM, h = ROOM, scale = win.scale })
 	ui:update()
 	local input = inputs.new(ui, o.now_ms, { set = function() end, get = function(_, fn) fn(nil) end })
-	-- Its place follows from the popup's, so it's asked for where nothing has to give way to it.
+	-- Opened with the key, because the menu's position is determined by the popup, not by a pointer.
 	input:key({ key = "menu", text = nil, shift = false, ctrl = false, alt = false, super = false, again = false, time = o.now_ms() })
 	ui:update()
 	local menu = menu_in(ui.root)
@@ -97,7 +97,7 @@ function Popped:event(e)
 		input:leave()
 	elseif e.type == "pointer_button" then
 		if e.popup ~= popup then
-			-- Beside it, which only closes it.
+			-- A press outside only closes the menu.
 			self.gone = self.gone or e.down
 		elseif e.button == 1 and e.down then
 			local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time }

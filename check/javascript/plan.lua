@@ -59,6 +59,11 @@ return function(facts, refuse)
 		local value = strip(last.values[1])
 		if value.type == "Name" and type(declarations[value]) == "table" and not facts.modules[declarations[value]] then
 			plan.module = declarations[value]
+			for _, node in ipairs(body) do
+				if node.type == "LocalFunction" and node.name == plan.module then
+					refuse(value, "module_function")
+				end
+			end
 		elseif value.type == "Table" or value.type == "Function" or value.type == "Call" then
 			plan.value = value
 		else

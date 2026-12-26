@@ -15,7 +15,10 @@
 --   all:set_rows(rows): what isn't text but takes room between paragraphs, and what is hidden. Row: height, in place of the paragraphs from the byte `from` to before `to`; with from == to it only
 --     stands above the paragraph there. name: for whoever set them. In order, and not overlapping; both ends have to be starts of paragraphs, or the row is left out. Edits move them, and take
 --     away those that they reach into. The first visible line stays where it is
+--     Up and down go over hidden paragraphs, but a step by a character or a word goes into them: otherwise deleting backwards from the paragraph below would take all of them
 --   all:rows_between(top, bottom) -> { row, y } of those that are visible there
+--   all:y_at(at): where the paragraph that begins at the byte `at` begins, below the rows above it; at the end of a text without a line break there, where the last one ends. Estimated where nothing is laid out
+--   all:above(at): how high the rows right above that paragraph are
 --   all:is_hidden(at): whether the byte is in a paragraph that a row stands for
 --
 -- Estimates come from sums over the pieces of the text (text.pieces), so none of this depends on how long the text is.
@@ -665,6 +668,26 @@ function Long:is_hidden(at)
 	return row ~= nil and at < row.to
 end
 
+function Long:above(at)
+	--: is(at, Number)
+	return (rows_above(self, at))
+end
+
+function Long:y_at(at)
+	--: is(at, Number)
+	local seen, above = self.seen, self:above(at)
+	if #seen.pars == 0 then return y_of(self, at) + above end
+	if at < seen.from_byte then return seen.from_y - (y_of(self, seen.from_byte) - y_of(self, at)) + above end
+	if holds(seen, at) then
+		local par = seen:par_at(at)
+		if at == par.start then return par.top end
+		if at == seen.finish and has_after(self, seen) then return par.top + par.height + above end
+		return par.top + par.height
+	end
+	return seen.from_y + seen.height + y_of(self, at) - y_of(self, seen.finish) + above
+end
+--: is_function(Long.y_at, { Long, Number }, { Number })
+
 function Long:rows_between(top, bottom)
 	--: is(top, Number); is(bottom, Number)
 	local out, rows = {}, self.rows --: is(out, List(PlacedRow))
@@ -757,8 +780,33 @@ function Long:line_direction(line) return self.seen:line_direction(line) end
 function Long:caret_rect(at, affinity, width) return near(self, at):caret_rect(at, affinity, width) end
 function Long:hit_line(line, x) return self.seen:hit_line(line, x) end
 function Long:hit_test(x, y) return self.seen:hit_line(self:line_at_y(y), x) end
-function Long:move_logical(at, dir) return near(self, at):move_logical(at, dir) end
-function Long:move_visual(at, affinity, dir) return near(self, at):move_visual(at, affinity, dir) end
+-- Runs this as if no paragraph were hidden.
+local function unhidden(self, run)
+	--: is(self, Long); is(run, Function({}, {}))
+	local seen, other, asked, rows, known, hides = self.seen, self.other, self.asked, self.rows, self.known_rows, false
+	for _, row in ipairs(rows) do hides = hides or row.to > row.from end
+	if not hides then return run() end
+	self.seen, self.other, self.rows, self.known_rows = layout.part(self.style), nil, {}, nil
+	run()
+	self.seen, self.other, self.asked, self.rows, self.known_rows = seen, other, asked, rows, known
+end
+
+function Long:move_logical(at, dir)
+	--: is(at, Number); is(dir, Number)
+	local found = at
+	unhidden(self, function() found = near(self, at):move_logical(at, dir) end)
+	return found
+end
+--: is_function(Long.move_logical, { Long, Number, Number }, { Number })
+
+function Long:move_visual(at, affinity, dir)
+	--: is(at, Number); is(affinity, String); is(dir, Number)
+	local found, side = at, affinity
+	unhidden(self, function() found, side = near(self, at):move_visual(at, affinity, dir) end)
+	return found, side
+end
+--: is_function(Long.move_visual, { Long, Number, String, Number }, { Number, String })
+
 function Long:line_bounds(at, affinity) return near(self, at):line_bounds(at, affinity) end
 function Long:word_at(at) return near(self, at):word_at(at) end
 
@@ -773,10 +821,12 @@ end
 function Long:move_word(at, dir, stop)
 	--: is(dir, Number)
 	local found = dir > 0 and self.content.bytes or 0
-	further(self, at, dir, function(part)
-		local word = part:word_from(at, dir, stop)
-		found = word or found
-		return word ~= nil
+	unhidden(self, function()
+		further(self, at, dir, function(part)
+			local word = part:word_from(at, dir, stop)
+			found = word or found
+			return word ~= nil
+		end)
 	end)
 	return found
 end
