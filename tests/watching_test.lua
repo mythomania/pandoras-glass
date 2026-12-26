@@ -19,7 +19,7 @@ function M.wrappers_are_what_the_interfaces_say()
 	-- What is given back is what it was, also as what it extends. What isn't there isn't there in the wrapper, and what something contains is wrapped, too.
 	local text = module.write(syntax.parse, "a.b", function() return "--: Thing = { do_it = Optional(Function({ results.Told(String) }, { results.Running })), word = results.Password(String) }\n--: Other = { list = List(Thing) }\n" end)
 	assert(text:find("do_it = own_do_it and watching.called(", 1, true) and text:find("--: Thing = { do_it = ", 1, true) and not text:find("--: Thing = [^\n]*word") and text:find("list = watching.list(kinds.Thing(watcher)).unwrap(value.list)", 1, true), text)
-	local ok_, why = pcall(module.write, syntax.parse, "a.b", function() return "--: Thing = { do_it = Function({ String }, {}) }\n" end)
+	local ok_, why = pcall(module.write, syntax.parse, "a.b", function() return "--: Thing = { do_it = Function({ String, String }, {}) }\n" end)
 	eq(ok_, false)
 	assert(why:find("can't be watched yet", 1, true), why)
 end
