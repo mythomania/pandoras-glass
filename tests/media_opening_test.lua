@@ -261,6 +261,31 @@ local function each(impls, checks)
 	for name, check in pairs(checks) do wrapped[name] = function(world, opener) return check(world, opener, seconds[opener]) end end
 	return neighbors.each(support, made, wrapped)
 end
+-- A film of 64x32 that is blue, with a red corner at the top left, and says that it's to be turned by 90 degrees counterclockwise: then the corner is at the bottom left.
+local function with_a_corner(world)
+	local ffmpeg = require("commands.made.ffmpeg")
+	local command, own, path = ffmpeg.itself, world.directory(), world.need("ffmpeg", "FFMPEG")
+	local function run(...)
+		local list, ending, said = { command.hide_banner(), command.loglevel("error") }, nil, {}
+		for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end
+		assert(assert(world.commands.open(path)):run(command.call(list), { directory = world.commands.place(own.path, "write") }, { said = function(bytes) said[#said + 1] = bytes end, ended = function(how) ending = how end }))
+		world.run(function() return ending end)
+		assert(ending.code == 0, table.concat(said))
+	end
+	run("-f", "lavfi", "-i", "color=0x0000ff:s=64x32:r=10:d=1,format=gbrp,drawbox=0:0:16:16:0xff0000:fill", "-c:v", "libx264", "-pix_fmt", "yuv420p", "plain.mp4")
+	run("-display_rotation", "90", "-i", "plain.mp4", "-c", "copy", "corner.mp4")
+	return own.path .. "/corner.mp4"
+end
+function OF_FILMS.turned_the_right_way(world, opener)
+	local opened = open(world, opener, with_a_corner(world)).value
+	local image = paint(world, opened.film.picture)
+	eq(image.frame.width_px, 32)
+	near(image, 4, 4, { 0, 0, 255, 255 }, 6)
+	near(image, 28, 4, { 0, 0, 255, 255 }, 6)
+	near(image, 28, 60, { 0, 0, 255, 255 }, 6)
+	near(image, 4, 60, { 255, 0, 0, 255 }, 6)
+	opened.close()
+end
 local tests = each(PICTURES, OF_PICTURES)
 for name, test in pairs(each(FILMS, OF_FILMS)) do tests["film_" .. name] = test end
 return tests

@@ -42,23 +42,38 @@ end
 local function own_play(world, film, speaker, painter)
 	return assert(own_player({ tools = world.tools, memory = memory, painter = painter or require("media.own_painter")(world.tools, memory, nil), mixer = require("media.own_mixer")(world.tools, memory), sound = speaker, scale = 1 }, film))
 end
-local function open(world, speaker, name)
+local function open(world, speaker, name, folder)
 	local own = world.directory()
 	local start = processes({ c = support.libc, memory = memory, architecture = support.architecture, root = support.root, socket = world.sockets, read_file = function(path) return (support.files.read_file(path)) end, now_ms = support.now_ms, log = function(why) error(why, 0) end })
 	local options = { files = support.files, memory = memory, root = support.root, socket = world.sockets, now_ms = support.now_ms, start = start }
 	local opener = library_opener({ tools = world.tools, memory = memory, copies = copies.new({ tools = world.tools, place = world.commands.place(own.path, "write"), folder = world.folder(own.path) }),
 		open_picture = require("picture.picture")(options).open, open_film = require("film.film")(options), play_film = require("film.player")({ memory = memory, sound = speaker, wake = world.tools.wake, now_ms = support.now_ms }) })
-	local file = world.value(function(told) return folders.find(world.folder(support.root .. "/tests/film"), name, told) end)
+	local file = world.value(function(told) return folders.find(world.folder(folder or support.root .. "/tests/film"), name, told) end)
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end
 
 local IMPLS, CHECKS = {}, {}
+-- A film of 64x32 that is blue, with a red corner at the top left, and says that it's to be turned by 90 degrees counterclockwise: then the corner is at the bottom left.
+local function with_a_corner(world)
+	local ffmpeg = require("commands.made.ffmpeg")
+	local command, own, path = ffmpeg.itself, world.directory(), world.need("ffmpeg", "FFMPEG")
+	local function run(...)
+		local list, ending, said = { command.hide_banner(), command.loglevel("error") }, nil, {}
+		for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end
+		assert(assert(world.commands.open(path)):run(command.call(list), { directory = world.commands.place(own.path, "write") }, { said = function(bytes) said[#said + 1] = bytes end, ended = function(how) ending = how end }))
+		world.run(function() return ending end)
+		assert(ending.code == 0, table.concat(said))
+	end
+	run("-f", "lavfi", "-i", "color=0x0000ff:s=64x32:r=10:d=1,format=gbrp,drawbox=0:0:16:16:0xff0000:fill", "-c:v", "libx264", "-pix_fmt", "yuv420p", "plain.mp4")
+	run("-display_rotation", "90", "-i", "plain.mp4", "-c", "copy", "corner.mp4")
+	return own.path .. "/corner.mp4"
+end
 -- What gives a player of the film of that name, and what closes both.
 local function impl(play)
 	return function(world)
 		local speaker = speakers(world)
-		return { speaker = speaker, open = function(name)
-			local opened = open(world, speaker, name)
+		return { speaker = speaker, open = function(name, folder)
+			local opened = open(world, speaker, name, folder)
 			local player = play(world, opened, speaker)
 			return player, function()
 				player.close()
@@ -128,6 +143,17 @@ function CHECKS.pictures_follow_the_sound(world, of)
 	sees(0)
 	eq(player.look().is_over, false)
 	eq(player.look().problem, nil)
+	close()
+end
+function CHECKS.turned_the_right_way(world, of)
+	local folder, name = with_a_corner(world):match("^(.*)/([^/]+)$")
+	local player, close = of.open(name, folder)
+	local image
+	world.run(function() image = player.look().image return image end)
+	eq(image.frame.width_px, 32)
+	local function red(x, y) return image.values:get((y * 32 + x) * 4) / 65535 end
+	near(red(4, 60), 1, 0.03)
+	for _, place in ipairs({ { 4, 4 }, { 28, 4 }, { 28, 60 } }) do near(red(place[1], place[2]), 0, 0.03) end
 	close()
 end
 function CHECKS.goes_elsewhere(world, of)
