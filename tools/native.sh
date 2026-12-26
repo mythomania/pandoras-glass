@@ -207,13 +207,6 @@ build_rows() {
 		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" "$here/rows.c" -lm
 }
 
-# What Lua needs of Windows, tools/win.
-build_win() {
-	set -- "$here"/win/*.c
-	shared libwin.so -std=gnu17 -I"$here/../data/c/win" "$@" -lmswsock -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -luserenv -lgdi32 -limm32 \
-		-ldwmapi -lntdll
-}
-
 # Tree-sitter behind colors.c, whose functions are all that is exported.
 build_colors() {
 	src=$(fetch tree-sitter "$work")
@@ -241,6 +234,13 @@ build_languages() {
 		done
 	done
 	for f in "$out"/languages/*.so; do $strip -S "$f"; done
+}
+
+# What Lua needs of Windows, tools/win.
+build_win() {
+	set -- "$here"/win/*.c
+	shared libwin.so -std=gnu17 -I"$here/../data/c/win" "$@" -lmswsock -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -luserenv -lgdi32 -limm32 \
+		-ldwmapi -lntdll
 }
 
 for lib in $libs; do
