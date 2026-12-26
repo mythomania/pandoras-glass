@@ -11,8 +11,12 @@ HANDLE own_port;
 
 HANDLE own_get_port(void)
 {
-	if (!own_port)
+	if (!own_port) {
+		// LuaJIT lets go of its libraries before the process ends, and the threads that wake this port are still in this one then.
+		HMODULE self;
+		GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&own_port, &self);
 		own_port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);
+	}
 	return own_port;
 }
 
@@ -169,6 +173,14 @@ static int as_failure(DWORD code)
 win_stream *own_pipe(HANDLE handle, bool can_read)
 {
 	win_stream *stream = new_stream(handle, false, can_read, !can_read);
+	if (stream)
+		look(stream);
+	return stream;
+}
+
+win_stream *own_pipe_both_ways(HANDLE handle)
+{
+	win_stream *stream = new_stream(handle, false, true, true);
 	if (stream)
 		look(stream);
 	return stream;

@@ -412,7 +412,7 @@ The module has the whole C library until the process locks itself. So `sys` does
 
 ### What it may still do
 
-`lua/locked/lock.lua` does it with `seccomp` and Landlock, both without any rights from the system. `tests/locked/calls.lua` tries every number
+`lua/linux/lock.lua` does it with `seccomp` and Landlock, both without any rights from the system. `tests/locked/calls.lua` tries every number
 of a system call up to 1023 that isn't listed, the other kinds of `clone`, and executable memory: all fail, and a thread still starts.
 [T, Linux 7.3 on x86_64] In the trial before, FFmpeg decoded behind such a wall with four threads.
 

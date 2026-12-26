@@ -107,7 +107,14 @@ local function file_with(name, content)
 end
 local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, now_ms = sys.now_ms, wake = sys.wake })
 local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
-local person = require("ui.person").new(fonts, 1, false)
+local lettered = {}
+local person = require("ui.person").new(fonts, 1, false, nil, function(letters)
+	if lettered[letters] == nil then
+		local face = sys.fonts.lettered_face(letters)
+		lettered[letters] = face and sys.fonts.list({ face }, { system = true }) or false
+	end
+	return lettered[letters] or nil
+end)
 local bus = sys.accessibility_bus()
 local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"))
 local pixels = sys.memory.UInt32s(1)
@@ -165,11 +172,12 @@ local function follow_look()
 end
 follow_look()
 sys.hear_shade(look.by_desktop)
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
 local ways = {
 	require("everything.ways.folder")({ blank = blank }),
 	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
-	require("everything.ways.data")(),
-	require("everything.ways.text")(),
+	require("everything.ways.data")(coloring),
+	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
 

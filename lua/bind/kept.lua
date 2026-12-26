@@ -1,22 +1,22 @@
--- Kept results: one text per library and platform with the Lua source of each wrapper, readable for people,
--- and an index. tools/claims/keep.lua writes them. They are trusted like core.lua; docs/c.md, "What is
--- kept between starts", says why that doesn't add an attack surface.
+-- What was derived before, as one text for each library and platform: the Lua of each wrapper, to be read by people
+-- too, with an index before it. tools/claims/keep.lua writes them. They are trusted like core.lua; docs/c.md, "What is
+-- kept between starts", says why they aren't a new way in.
 --
 --   version <version>
---   entry <all fields of library.lua's Entry, with paths relative to the root>
+--   entry <all that library.lua's Entry says, but below the root>
 --   file <digest>                 of the library's file, or for the C library its build id
---   input <digest or -> <path>    the files that the rest is generated from, relative to the root. "-": the file didn't exist
--- Then the content of core.load's description, with a tab after each name:
+--   input <digest or -> <path>    what the rest is made from, below the root. "-": there was no such file
+-- Then what core.load's description consists of, with a tab after each name:
 --   declare <name> <C>, kind <name> <number or address>, release <symbol> <C name>, empty <name> <C name>
 --   id <name> <type> <struct> <size> <C name>    as in plan.lua
---   needs <name> <kind of line> <name>;...    the dependencies of a function or struct
---   call <name> <offset> <length>, layout <name> <offset> <length>    the position of its Lua source, after the first empty line
+--   needs <name> <kind of line> <name>;...    what a function or struct needs besides itself
+--   call <name> <offset> <length>, layout <name> <offset> <length>    where its Lua is, after the first empty line
 --   values <offset>    where the constants start: constant <name> <number>, string <name> <text>
 --
--- kept.describe(entry, platform) -> the text after `entry`
--- kept.is_current(text, entry, platform, digest) -> whether the entry and all inputs are unchanged. digest(path):
+-- kept.describe(entry, platform) -> what stands after `entry`
+-- kept.is_current(text, entry, platform, digest) -> whether the entry and the inputs are what they were. digest(path):
 --   core.lua's
--- kept.header(text, word) -> the text after the word, or ""
+-- kept.header(text, word) -> what stands after the word, or ""
 -- kept.select(text, names) -> Selected, or nil if a name isn't there
 -- kept.names(text) -> the names of all functions and structs. kept.constants(text) -> { numbers, strings }, each by name
 local wrappers = require("bind.wrappers")
@@ -24,20 +24,20 @@ local wrappers = require("bind.wrappers")
 --: Entry = { name = String, version = String, headers = List(String), directories = List(String),
 --:     defines = Map(String, String), claims = List(String), root = String, kept = String,
 --:     platforms = Optional(List(String)), builds = Map(String, Map(String, String)) }
---   A library, also for library.lua. version: in the form of claims, such as "harfbuzz 15.2.0". directories: each ends in "/",
---     "ARCH" stands for the processor, and one that ends in "LIBC/" for the platform's own. defines: from the library's build. claims: paths of files.
---     root: ends in "/"; the paths here are relative to it. kept: the path of the kept result, with
---     "PLATFORM", or "". platforms: that it's kept for, or nil: those of Linux. builds: for a library that can't report its version: the version by platform and build id, or for a file by
+--   A library, for library.lua too. version: as claims name it, such as "harfbuzz 15.2.0". directories: each ends in "/",
+--     "ARCH" in it stands for the processor, and one that ends in "LIBC/" for those that the platform has. defines: what the build of the library defines. claims: paths of files.
+--     root: ends in "/"; the files that are named here are below it. kept: the path of what was derived before, with
+--     "PLATFORM", or "". platforms: those that it's kept for, or nil: those of Linux. builds: for a library that can't say its version: by platform and build id, or for a file by
 --     its digest
 --: local Description = wrappers.Description
--- For problems: the file that requests the names, and the position of each.
+-- For problems: the file that asks for the names, and where each is in it.
 --: Span = { from = Number, to = Number }
 --: Asking = { file = String, places = Map(String, Span) }
 --: Selected = { description = Description, constants = Map(String, Number), strings = Map(String, String) }
 
 local kept = {}
 
--- The name that a declaration defines, without "@".
+-- The name of ours that a declaration makes, without "@".
 function kept.label(text)
 	--: is(text, String)
 	return text:match("@([%w_]+)%b() __asm__") or text:match("^typedef [^@]*%(%*@([%w_]+)%)") or text:match("@([%w_]+);$") or ""

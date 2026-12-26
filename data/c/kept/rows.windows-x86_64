@@ -1,7 +1,7 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version rows 4
 entry rows rows 4 windows-x86_64 rows.h ; data/c/rows/ data/c/LIBC/ ; data/c/claims/rows/looked-up.claims ; ;
-file cec02e67b4ddb5a4
+file 79e3fc170bdb2918
 input 02f9fe10c82120e0 data/c/claims/rows/looked-up.claims
 input 6c589ac53b14ac21 data/c/rows/rows.h
 input - data/c/rows/stddef.h
@@ -18,7 +18,7 @@ input d85e8c4aa348e009 lua/bind/expressions.lua
 input 5943492878cd2735 lua/bind/fields.lua
 input cf3a659c92096446 lua/bind/ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
-input 72e9b70908275c29 lua/bind/kept.lua
+input fc76fe13e02abf6d lua/bind/kept.lua
 input 6b01aa1b44343666 lua/bind/library.lua
 input 3934be07e50dc199 lua/bind/passing.lua
 input f237474832e480e4 lua/bind/plan.lua
