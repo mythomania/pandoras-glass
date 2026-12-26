@@ -139,6 +139,8 @@ for _, case in ipairs({
 	{ "local t --: local geom = require('geom')\nt = geom.x", { "geom", "only an annotation of level 1 declares it" } },
 	{ "--: --: local a\n--: a = 1\n--: --: a = 2", { "a", "for annotation level 1: only an annotation of level 2" } },
 	{ "--: --: --: local a\n--: --: is(a)", { "a", "for annotation level 2: only an annotation of level 3" } },
+	-- Not a letter that stands for any type
+	{ "--: --: local T\nlocal x = 1 --: is(x, T)", { "T", "for annotation level 1: only an annotation of level 2" } },
 	{ "return List", { "List", "only annotations have it" } }, { "is(1)", { "is", "only annotations have it" } },
 	{ "is = 1", { "is", "only annotations have it" } },
 	{ "repeat --: local a\nuntil a", { "a", "only an annotation of level 1 declares it" } },
