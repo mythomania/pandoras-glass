@@ -541,6 +541,10 @@ return function(opts)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
 			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
+		open_address = function(address, told)
+			--: is(address, String); is(told, Function({ Optional(String) }, {}))
+			require("screens.opened_address")(open_bus("session").service("org.freedesktop.portal.Desktop"), address, told)
+		end,
 		hear_stillness = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)

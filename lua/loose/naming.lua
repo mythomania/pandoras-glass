@@ -2,6 +2,7 @@
 --
 --   naming.of_bytes(name, address, type) -> a name that ends as the type wants it, or nil if nothing says one. name: what the other program calls it; address: where it is from
 --   naming.of_link(address, title) -> the name of a file that holds only an address. naming.link_file(address) -> its content
+--   naming.is_converted(name, address) -> whether this picture isn't of the type that its address names. True as well if the address names none
 --   naming.ending(type) -> ".png" and so on, or ""
 local M = {}
 
@@ -56,6 +57,23 @@ function M.of_bytes(name, address, type_)
 	return (is_other and own or out) .. M.ending(type_)
 end
 --: is_function(M.of_bytes, { Optional(String), Optional(String), Optional(String) }, { Optional(String) })
+
+local function type_of(name)
+	--: is(name, String)
+	local ending = (name:match("%.(%w+)$") or ""):lower()
+	for type_, all in pairs(ENDINGS) do
+		for _, one in ipairs(all) do if one == ending and type_ ~= "image/apng" then return type_ end end
+	end
+	return nil
+end
+--: is_function(type_of, { String }, { Optional(String) })
+
+function M.is_converted(name, address)
+	--: is(name, String); is(address, String)
+	local own = type_of(name)
+	return own ~= nil and own:find("^image/") ~= nil and type_of((address:gsub("[?#].*$", ""))) ~= own
+end
+--: is_function(M.is_converted, { String, String }, { Boolean })
 
 function M.of_link(address, title)
 	--: is(address, String); is(title, Optional(String))
