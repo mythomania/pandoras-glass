@@ -277,7 +277,7 @@ local function open(around, coloring, join, told, given_encoding)
 		local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
 		if outliner and outlined and name_here and languages.called(outlined(), name_here) then
 			local reader = outliner --: is(reader, colorers.Colorer)
-			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:version().bytes, told) end)
+			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:size(), told) end)
 		end
 		local folding, folds = on.folding, own.folds
 		-- Only where the text is what it was then.

@@ -62,7 +62,8 @@ Node.__index = Node
 --     changes. first, last: the indexes of the visible items; was_first: the first one that began in the visible area when `reveal` was set.
 --   pass: the number of times it was filled. due: it has to be filled again; filling: that is in progress. reveal: the key of an item to scroll into view.
 --   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
---: Seen = { sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
+--: Seen = { past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -94,13 +95,14 @@ end
 -- aside: the column of the base, if it's shown beside this text (text.comparison): where its text begins, where it ends, and where the column of this text begins.
 --: Aside = { left = Number, finish = Number, other = Number }
 -- across: how far a text whose lines aren't wrapped is scrolled sideways; nil: they are.
---: Typing = { slide = Number, across = Optional(Number), aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
+-- drop: where in the text something that is held over it would be inserted.
+--: Typing = { drop = Optional(Number), slide = Number, across = Optional(Number), aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
 
 local function typing_of(node)
 	--: is(node, Node)
 	local typing = node.typing
 	if not typing then
-		typing = { slide = 0, across = nil, aside = nil, top = 0, bottom = 0, stamp = nil }
+		typing = { drop = nil, slide = 0, across = nil, aside = nil, top = 0, bottom = 0, stamp = nil }
 		--: is(typing, Typing)
 		node.typing = typing
 	end
@@ -412,7 +414,7 @@ local function new_seen(node, at, before)
 	--: is(before, Optional(Seen))
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
-	local seen = { sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
+	local seen = { past_end = false, sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
 		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
@@ -953,7 +955,7 @@ local function go_to(node, seen, key, index, offset, x)
 	--: is(at, place.At)
 	local spot = seen.place
 	-- It's filled right here, so its own notification can be skipped.
-	seen.at, seen.due, seen.has_gone = at, true, true
+	seen.at, seen.due, seen.has_gone, seen.past_end = at, true, true, false
 	spot:set(at)
 	spot.changes:wrote("")
 	seen.version = spot.changes.version
@@ -1065,8 +1067,10 @@ function Node:measure(w, h)
 	elseif el.kind == "view" then
 		local new_h = h or grows(el) and huge or 0
 		if seen and holds then
-			local by = old_h - new_h
-			if by ~= 0 and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized then
+			local by, top = old_h - new_h, self.nodes[1]
+			-- A text whose beginning is visible keeps showing it: nothing would tell that its first lines are hidden.
+			local is_start = el.only ~= nil and top ~= nil and top.y >= 0
+			if by ~= 0 and not is_start and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized then
 				-- First apply the changes in its content with the previous height.
 				fill(self)
 				if has_caret(self) then self.hub.show = self.hub.focus end
@@ -1301,21 +1305,48 @@ local function show(node, y, h)
 	end
 end
 
+-- How wide the lines of a text are that are laid out, and the room for them.
+local function wide_of(node, on)
+	--: is(node, Node); is(on, editor.Editor)
+	local typing, widest = typing_of(node), 0 --: is(widest, Number)
+	for _, line in ipairs(on.layout.lines) do widest = max(widest, line.x + line.width) end
+	return widest + CARET, max(1, node.w - ((typing.across or 0) - typing.slide))
+end
+--: is_function(wide_of, { Node, editor.Editor }, { Number, Number })
+
 -- Scrolls a text whose lines aren't wrapped sideways. How far is known from the lines that are laid out. Returns whether it moved.
 local function slide_to(node, on, across)
 	--: is(node, Node); is(on, editor.Editor); is(across, Number)
-	local typing, widest = typing_of(node), 0 --: is(widest, Number)
+	local typing = typing_of(node)
 	local before = typing.across
 	if not before then return false end
-	local gutter = before - typing.slide
-	for _, line in ipairs(on.layout.lines) do widest = max(widest, line.x + line.width) end
-	across = max(0, min(across, widest + CARET - (node.w - gutter)))
+	local gutter, wide, room = before - typing.slide, wide_of(node, on)
+	across = max(0, min(across, wide - room))
 	if across == before then return false end
 	typing.across, typing.slide, node.list = across, across - gutter, nil
 	node.hub.stale = true
 	return true
 end
 --: is_function(slide_to, { Node, editor.Editor, Number }, { Boolean })
+-- Does what the bar for scrolling sideways asks for, and tells it which part is visible.
+local function follow_across(node, on)
+	--: is(node, Node); is(on, editor.Editor)
+	local bar = node.el.kind == "text" and node.el.across
+	if not bar then return end
+	local wide, room = wide_of(node, on)
+	local wanted, across = bar.wanted, typing_of(node).across
+	bar.wanted = nil
+	if not across then return bar:set(node.path, 0, 1) end
+	-- Lines that were wider can be gone.
+	wide = max(wide, across + room)
+	if wanted then
+		slide_to(node, on, wanted * wide)
+		across = typing_of(node).across or 0
+	end
+	bar:set(node.path, across / wide, (across + room) / wide)
+end
+--: is_function(follow_across, { Node, editor.Editor }, {})
+
 -- So that the caret is visible, with some letters beside it.
 local function show_across(node, on)
 	--: is(node, Node); is(on, editor.Editor)
@@ -1401,14 +1432,20 @@ local function show_longs(hub)
 		elseif top and bottom then
 			local before = on:height()
 			local by = on:show(top, bottom)
-			if by ~= 0 or on:height() ~= before then
+			follow_across(node, on)
+			local item, view = node, node.parent
+			while view and not view.seen and not above_of(view.el) do item, view = view, view.parent end
+			local seen = view and view.seen
+			if by == 0 and on:height() == before then
+				if seen then seen.past_end = false end
+			else
 				is_other, node.list = true, nil
 				unfit(node)
-				local item, view = node, node.parent
-				while view and not view.seen and not above_of(view.el) do item, view = view, view.parent end
-				local seen = view and view.seen
 				-- If the view keeps a different item in place, this one's position doesn't need correction.
-				if view and seen and by ~= 0 and (seen.at.key == item.key or seen.count == 1) then
+				if view and seen and seen.past_end then
+					go_to(view, seen, seen.at.key, seen.at.index, -huge)
+					seen.past_end = true
+				elseif view and seen and by ~= 0 and (seen.at.key == item.key or seen.count == 1) then
 					go_to(view, seen, seen.at.key, seen.at.index, seen.at.offset - by)
 				end
 			end
@@ -1610,6 +1647,14 @@ local function draw_caret(list, el, x, y, h, color)
 	list:fill(x, y, CARET, h, color)
 end
 --: is_function(draw_caret, { display.DisplayList, elements.Text, Number, Number, Number, Number }, {})
+local function draw_drop(list, node, el, on, left)
+	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(left, Number)
+	local at = typing_of(node).drop
+	if not at or at > on.on:length() then return end
+	local x, y, h = on:place_of(at)
+	if x and y and h then draw_caret(list, el, x + left, y, h, el.caret or el.color) end
+end
+--: is_function(draw_drop, { display.DisplayList, Node, elements.Text, editor.Editor, Number }, {})
 
 -- The layouts of signs for whole lines: for added and removed ones, and the number of folded ones.
 local signs = weak_map()
@@ -1808,6 +1853,7 @@ local function draw_lines(list, node, el, on)
 	if color and node.hub.active and node.hub.focus == node.path then
 		for _, one in ipairs(on:carets()) do draw_caret(list, el, one.x + left, one.y, one.h, color) end
 	end
+	draw_drop(list, node, el, on, left)
 	if changes then
 		local plus = sign_layout(el.style, "+")
 		for _, r in ipairs(changes.added) do list:text(plus, sign_x(el, plus, left), r.y, el.color, nil, el.halo) end
@@ -1869,6 +1915,7 @@ local function draw_text(list, node, el)
 	if x and y and h and el.caret and node.hub.active and node.hub.focus == node.path then
 		draw_caret(list, el, x - slide, y, h, el.caret)
 	end
+	draw_drop(list, node, el, on, -slide)
 end
 
 -- list: its content, which can extend beyond its box, for example with shadows.
@@ -2194,6 +2241,7 @@ function UI:scroll(path, dy, dx)
 	if not node or not seen then return false end
 	local key, offset, x = seen.at.key, seen.at.offset, seen.at.x
 	go_to(node, seen, key, seen.at.index, offset - dy, x and x - (dx or 0) * (self.hub.person.rtl and -1 or 1))
+	seen.past_end = dy > 0 and node.el.kind == "view" and node.el.only ~= nil and seen.at.offset > offset - dy + 0.5
 	if dx and dx ~= 0 then
 		for long in pairs(self.hub.longs) do
 			local on = self.hub.by_path[long.path] == long and lies_inside(long, node) and long_editor(long.el)
@@ -2465,6 +2513,15 @@ M.above_of = above_of
 M.speaker = speaker
 M.is_one = is_one
 M.is_felt = is_felt
+-- Shows in a text where something that is held over it would be inserted; at: nil: nowhere any more.
+function M.show_drop(node, at)
+	--: is(node, Node); is(at, Optional(Number))
+	local typing = typing_of(node)
+	if typing.drop == at then return end
+	typing.drop, node.list, node.hub.stale = at, nil, true
+end
+--: is_function(M.show_drop, { Node, Optional(Number) }, {})
+
 -- How far the text of a field is scrolled to the left to show its caret; less than 0 if there are line numbers beside it.
 function M.slide_of(node)
 	--: is(node, Node)
