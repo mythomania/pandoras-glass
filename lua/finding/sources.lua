@@ -4,7 +4,9 @@
 --     list_changes(known, told): see finding.changes. It's called repeatedly, at any time
 --     find_several(keys, told): the ones that currently exist. Keys that are missing in `there` no longer exist, except for those in `losses`, whose state is unknown. stamp: "" if fetching a single thing doesn't return one
 --     ask_for(steps, thing, fail, next_): gets its properties, as for finding.by_asking
+--     said(thing): after its unread texts were read: further properties that were found out while reading them. nil: there are none
 --     follow(tell, fail): tell(keys, false): these may have changed or been removed; tell(nil, was_gap): anything may have changed. was_gap: whether notifications were lost, as opposed to a regular check. fail(trouble): there won't be any more notifications. nil: changes can't be followed, so the source is checked every again_ms
+--     list_waiting(): keys of things that have changed, which weren't told to followers yet because they change all the time. nil: there are none
 --     is_heard(): whether followers are notified of each change immediately. If not, there may be changes since the last check
 --     is_tree: whether keys are hierarchical, with "/" between the key of a thing and its children's
 --     version: has to change when the same thing would be read or interpreted differently, so that everything is indexed again
@@ -27,7 +29,7 @@ local M = {}
 --: Follow = Function({ Tell, Function({ results.Trouble }, {}) }, { Running })
 --: function FindSeveral(T) return Function({ List(String), results.Told(Found(T)) }, { Running }) end
 --: function AskFor(T) return Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) end
---: function Source(T) return { list_changes = Function({ changes.Known, results.Told(changes.Changes(T)) }, { Running }), find_several = FindSeveral(T), ask_for = AskFor(T), follow = Optional(Follow), is_heard = Function({}, { Boolean }), again_ms = Number, is_tree = Boolean, version = String } end
+--: function Source(T) return { list_changes = Function({ changes.Known, results.Told(changes.Changes(T)) }, { Running }), find_several = FindSeveral(T), ask_for = AskFor(T), said = Optional(Function({ T }, { List(property.Property) })), list_waiting = Optional(Function({}, { List(String) })), follow = Optional(Follow), is_heard = Function({}, { Boolean }), again_ms = Number, is_tree = Boolean, version = String } end
 --: function Listed(T) return { tools = results.Tools, list = Function({ results.Told(results.Part(T)) }, { Running }), key_of = Function({ T }, { String }), find_one = Optional(Function({ String, results.Told(Optional(T)) }, { Running })),
 --:     properties_of = Function({ T }, { List(property.Property) }), follow = Optional(Follow), is_heard = Optional(Function({}, { Boolean })), again_ms = Number } end
 

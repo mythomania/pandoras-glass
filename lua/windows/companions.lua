@@ -107,7 +107,8 @@ function M.inside(c, memory)
 		self.writes:close()
 	end
 	--: extends(Parent, net_streams.Stream)
-	return { memory = memory, files = files.on_disk, random = files.random, now_ms = c.win_now_ms, unix_time = c.win_unix_time, wait = turns.wait, wake = turns.wake,
+	-- TODO: SetPriorityClass with PROCESS_MODE_BACKGROUND_BEGIN
+	return { take_low_priority = function() end, memory = memory, files = files.on_disk, random = files.random, now_ms = c.win_now_ms, unix_time = c.win_unix_time, wait = turns.wait, wake = turns.wake,
 		parent = setmetatable({ reads = reads, writes = writes }, Parent) }
 end
 

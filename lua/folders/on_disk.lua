@@ -1,7 +1,7 @@
 -- Folders on the disks of this computer.
 --
---   folders({ start, wake, now_ms, watch }) -> { at(path) -> a folder.Folder, close() }. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
---     heard: files.on_disk's Heard; or nil: then changes can't be followed
+--   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, close() }. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
+--     heard: files.on_disk's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
 --
 -- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
 -- Each `at` has its own process that waits for the disk (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
@@ -22,7 +22,7 @@ local named_texts = require("files.named_texts")
 local property = require("finding.property")
 local results = require("results")
 
---: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })) }
+--: Options = { is_low = Optional(Boolean), start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
@@ -40,7 +40,7 @@ local NONE = apart_values.NONE
 
 return function(options)
 	--: is(options, Options)
-	local start = disks({ start = options.start, wake = options.wake, now_ms = options.now_ms })
+	local start = disks({ start = options.start, wake = options.wake, now_ms = options.now_ms, is_low = options.is_low })
 	local open = {}
 	--: is(open, List(disks.Disk))
 	local tools = { now_ms = options.now_ms, wake = options.wake } --: is(tools, results.Tools)

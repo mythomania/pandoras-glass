@@ -1,6 +1,6 @@
 -- Searches the texts of the files in a folder for what is to be replaced, with the search that everything has (docs/finding.md). What isn't searched is counted, so that it can be shown.
 --
---   file_search.new({ tools, folder, most_bytes }) -> search(path, wanted, changed, add, ended) -> a Running. folder(path): the folder there. most_bytes: larger files aren't searched
+--   file_search.new({ tools, folder, most_bytes }) -> search(path, wanted, changed, add, ended) -> a Running. folder(path): the folder there. most_bytes: larger files aren't searched. index(path) (optional): a Place, if there is an index of the folder there or of one that it's in
 --     wanted: matching: text.matching's. include, exclude: which files, as ignoring.typed takes it; include: "" for all. has_hidden: also hidden files and folders. has_ignored: also what a .gitignore leaves out
 --     changed: texts with unsaved changes, by path, which are searched instead of their files
 --     add(found): more files with matches. ended(skipped, has_more): all have been searched, or there are more than MOST matches
@@ -8,9 +8,11 @@
 local files = require("files.file")
 local file_finding = require("files.finding")
 local folder_finding = require("folders.finding")
+local folder_indexed = require("folders.indexed")
 local folders = require("folders.folder")
 local ignoring = require("files.ignoring")
 local json = require("web.json")
+local left_out = require("folders.left_out")
 local matching = require("text.matching")
 local pattern = require("text.pattern")
 local read_ahead = require("files.read_ahead")
@@ -19,17 +21,18 @@ local text_files = require("everything.text_files")
 
 local M = {}
 
---: Skipped = { hidden = Number, ignored = Number, excluded = Number, binary = Number, encoded = Number, large = Number, unreadable = Number }
+-- by_index: whether an index was used, so that not all files were read. bytes: how much text was read
+--: Skipped = { by_index = Boolean, bytes = Number, hidden = Number, ignored = Number, excluded = Number, binary = Number, encoded = Number, large = Number, unreadable = Number }
 --: Wanted = { matching = matching.Matching, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
 --: Found = { path = String, name = String, content = String, matches = List(pattern.Match) }
---: Options = { tools = results.Tools, folder = Function({ String }, { folders.Folder }), most_bytes = Number }
+--: Options = { tools = results.Tools, folder = left_out.FolderAt, most_bytes = Number, index = Optional(Function({ String }, { Optional(Place) })) }
+-- below: where the folder is in the one that the index is of: "" or "a/b/"
+--: Place = { index = folder_indexed.Index, below = String }
 --: Search = Function({ String, Wanted, Map(String, String), Function({ List(Found) }, {}), Function({ Skipped, Boolean }, {}) }, { results.Running })
--- Those of one .gitignore. from: the folder that it's in, relative to the one that is searched: "" or "a/b/". above: what comes before the path of an entry there, if it's in a folder further out
---: Level = { rules = ignoring.Rules, from = String, above = String }
 
--- MOST: matches in all. MOST_HELD: how much text of files with matches is kept, in bytes. MOST_RULES: a longer .gitignore isn't one.
+-- MOST: matches in all. MOST_HELD: how much text of files with matches is kept, in bytes.
 -- BEGINS: how much of a file is read to see whether it's a text; one of up to SMALL is read at once. Of one over LARGE, PART after PART is looked at first, so that only one with a match is in memory as a whole.
-local MOST, MOST_HELD, MOST_RULES, BEGINS, SMALL, LARGE, PART = 5000, 256 * 2 ^ 20, 2 ^ 20, 4096, 2 ^ 17, 4 * 2 ^ 20, 2 ^ 20
+local MOST, MOST_HELD, BEGINS, SMALL, LARGE, PART = 5000, 256 * 2 ^ 20, 4096, 2 ^ 17, 4 * 2 ^ 20, 2 ^ 20
 M.MOST = MOST
 
 --: Told = results.Told(results.Part(folders.Entry))
@@ -39,126 +42,81 @@ function M.new(o)
 	return function(path, wanted, changed, add, ended)
 		--: is(path, String); is(wanted, Wanted); is(changed, Map(String, String)); is(add, Function({ List(Found) }, {})); is(ended, Function({ Skipped, Boolean }, {}))
 		local steps, count = results.steps(), 0
-		local skipped = { hidden = 0, ignored = 0, excluded = 0, binary = 0, encoded = 0, large = 0, unreadable = 0 } --: is(skipped, Skipped)
+		local skipped = { by_index = false, bytes = 0, hidden = 0, ignored = 0, excluded = 0, binary = 0, encoded = 0, large = 0, unreadable = 0 } --: is(skipped, Skipped)
 		local include, exclude, root = ignoring.typed(wanted.include), ignoring.typed(wanted.exclude), path == "/" and "" or path
 
 		-- Which files ----------------------------------------------------------------------------------------------
 
 		local function is_wanted(entry, name, levels)
-			--: is(entry, folders.Entry); is(name, String); is(levels, List(Level))
+			--: is(entry, folders.Entry); is(name, String); is(levels, List(left_out.Level))
 			local is_folder = entry.is == "folder"
 			if not is_folder and entry.is ~= "file" then return false end
 			if ignoring.says(exclude, name, is_folder) then
 				skipped.excluded = skipped.excluded + 1
 				return false
 			end
-			if not wanted.has_hidden and (entry.name:sub(1, 1) == "." or entry.is_hidden) then
+			if not wanted.has_hidden and left_out.is_hidden(entry) then
 				skipped.hidden = skipped.hidden + 1
 				return false
 			end
-			for i = #levels, 1, -1 do
-				local level = levels[i]
-				local says = level and ignoring.says(level.rules, level.above .. name:sub(#level.from + 1), is_folder)
-				if says then
-					skipped.ignored = skipped.ignored + 1
-					return false
-				elseif says == false then break end
+			if left_out.is_ignored(levels, name, is_folder) then
+				skipped.ignored = skipped.ignored + 1
+				return false
 			end
 			return is_folder or #include == 0 or ignoring.is_in(include, name, false)
 		end
-		--: is_function(is_wanted, { folders.Entry, String, List(Level) }, { Boolean })
+		--: is_function(is_wanted, { folders.Entry, String, List(left_out.Level) }, { Boolean })
 
-		-- The rules of a folder, or nil.
-		local function rules_in(folder, name, told)
-			--: is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(ignoring.Rules) }, {}))
-			return folder.find_one(name, function(found)
-				local entry = found.is == "done" and found.value or nil
-				if not entry or entry.is ~= "file" or (entry.file.size_bytes or 0) > MOST_RULES then return told(nil) end
-				steps.now(entry.file.read(function(read) told(read.is == "done" and ignoring.parse(read.value) or nil) end))
-			end)
+		-- The same files, each read before it's asked for (files.read_ahead).
+		local function ahead(items)
+			--: is(items, List(folders.Entry))
+			local out, all, read = {}, {}, nil --: is(out, List(folders.Entry)); is(all, List(files.File)); is(read, Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })))
+			for _, one in ipairs(items) do
+				if one.is == "file" then
+					-- Without list_properties, as no condition here is about any, and asking for them takes as long as reading a small file.
+					local file, i = one.file, #all + 1
+					all[i] = file
+					local only_read = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, loses_if_changed = file.loses_if_changed, read = function(told_read) return read and read(i, told_read) or file.read(told_read) end, read_part = file.read_part } --: is(only_read, files.File)
+					out[#out + 1] = { is = "file", told_by = one.told_by, name = one.name, file = only_read, is_same_place = one.is_same_place }
+				else out[#out + 1] = one end
+			end
+			read = read_ahead.of(all)
+			return out
 		end
-		--: is_function(rules_in, { folders.Folder, String, Function({ Optional(ignoring.Rules) }, {}) }, { results.Running })
+		--: is_function(ahead, { List(folders.Entry) }, { List(folders.Entry) })
 
 		-- The same folder with only what is wanted.
-		local without = nil --: is(without, Optional(Function({ folders.Folder, String, List(Level) }, { folders.Folder })))
+		local without = nil --: is(without, Optional(Function({ folders.Folder, String, List(left_out.Level) }, { folders.Folder })))
 		without = function(folder, from, levels)
 			local function hear(told, now)
-				--: is(told, Told); is(now, List(Level))
+				--: is(told, Told); is(now, List(left_out.Level))
 				return function(listed)
 					--: is(listed, results.Result(results.Part(folders.Entry)))
 					if listed.is ~= "done" then return told(listed) end
-					local out, more, again = {}, listed.value.list_more, without --: is(out, List(folders.Entry))
-					local items, all, read = {}, {}, nil --: is(items, List(folders.Entry)); is(all, List(files.File)); is(read, Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })))
-					for _, one in ipairs(listed.value.items) do if is_wanted(one, from .. one.name, now) then items[#items + 1] = one end end
+					local more, again, items = listed.value.list_more, without, {} --: is(items, List(folders.Entry))
+					for _, one in ipairs(listed.value.items) do
+						if is_wanted(one, from .. one.name, now) then
+							if one.is == "folder" and again then
+								items[#items + 1] = folders.subfolder(one.name, again(one, from .. one.name .. "/", now), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+							else items[#items + 1] = one end
+						end
+					end
 					-- As folders.finding goes through them.
 					table.sort(items, function(a, b) return a.name < b.name end)
-					for _, one in ipairs(items) do
-						local name = from .. one.name
-						if one.is == "folder" and again then
-							out[#out + 1] = folders.subfolder(one.name, again(one, name .. "/", now), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
-						elseif one.is == "file" then
-							-- Without list_properties, as no condition here is about any, and asking for them takes as long as reading a small file.
-							local file, i = one.file, #all + 1
-							all[i] = file
-							local only_read = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, loses_if_changed = file.loses_if_changed, read = function(told_read) return read and read(i, told_read) or file.read(told_read) end, read_part = file.read_part } --: is(only_read, files.File)
-							out[#out + 1] = { is = "file", told_by = one.told_by, name = one.name, file = only_read, is_same_place = one.is_same_place }
-						else continue end
-					end
-					read = read_ahead.of(all)
+					local out = ahead(items)
 					local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Running })))
 					if more then list_more = function(told_more) return more(hear(told_more, now)) end end
 					told(results.part(out, list_more, listed.value.losses))
 				end
 			end
-			--: is_function(hear, { Told, List(Level) }, { Told })
+			--: is_function(hear, { Told, List(left_out.Level) }, { Told })
 			return { find_one = folder.find_one, list = function(told)
 				if wanted.has_ignored then return folder.list(hear(told, levels)) end
 				local own = results.steps()
-				own.now(rules_in(folder, ".gitignore", function(rules)
-					local now = levels
-					if rules then
-						now = {}
-						for i, one in ipairs(levels) do now[i] = one end
-						now[#now + 1] = { rules = rules, from = from, above = "" }
-					end
-					own.now(folder.list(hear(told, now)))
-				end))
+				own.now(left_out.inside(folder, from, levels, function(now) own.now(folder.list(hear(told, now))) end))
 				return own.running
 			end }
 		end
-
-		-- The rules of the folders further out, up to the one that Git has its own files in.
-		local function rules_above(told)
-			--: is(told, Function({ List(Level) }, {}))
-			local levels = {} --: is(levels, List(Level))
-			local function look(at, above)
-				--: is(at, String); is(above, String)
-				local folder = o.folder(at == "" and "/" or at)
-				steps.now(folder.find_one(".git", function(found)
-					local is_top = found.is == "done" and found.value ~= nil
-					local function up()
-						if is_top then
-							steps.now(rules_in(o.folder(at .. "/.git/info"), "exclude", function(rules)
-								if rules then table.insert(levels, 1, { rules = rules, from = "", above = above }) end
-								told(levels)
-							end))
-							return
-						end
-						-- Without one, no .gitignore further out is about this folder.
-						if at == "" then return told({}) end
-						look(at:match("^(.*)/[^/]*$") or "", (at:match("[^/]*$") or "") .. "/" .. above)
-					end
-					if above == "" then return up() end
-					steps.now(rules_in(folder, ".gitignore", function(rules)
-						if rules then table.insert(levels, 1, { rules = rules, from = "", above = above }) end
-						up()
-					end))
-				end))
-			end
-			--: is_function(look, { String, String }, {})
-			look(root, "")
-		end
-		--: is_function(rules_above, { Function({ List(Level) }, {}) }, {})
 
 		-- What is in them ------------------------------------------------------------------------------------------
 
@@ -206,6 +164,7 @@ function M.new(o)
 						return told(results.done(nil))
 					end
 					local content = text_files.read(read.value)
+					skipped.bytes = skipped.bytes + #content
 					own.now(found_in(content, function(one, is_cut)
 						has_more = has_more or is_cut
 						if #one.matches == 0 then return told(results.done(nil)) end
@@ -244,7 +203,7 @@ function M.new(o)
 		-- Texts with unsaved changes come first, also those of files that aren't there any more.
 		local is_changed = {} --: is(is_changed, Set(String))
 		local function add_changed(levels, told)
-			--: is(levels, List(Level)); is(told, Function({}, {}))
+			--: is(levels, List(left_out.Level)); is(told, Function({}, {}))
 			local paths, names, out = {}, {}, {} --: is(paths, List(String)); is(names, List(String)); is(out, List(Found))
 			for one in pairs(changed) do if one:sub(1, #root + 1) == root .. "/" then paths[#paths + 1] = one end end
 			table.sort(paths)
@@ -278,21 +237,22 @@ function M.new(o)
 			--: is_function(next_, { Number }, {})
 			next_(1)
 		end
-		--: is_function(add_changed, { List(Level), Function({}, {}) }, {})
+		--: is_function(add_changed, { List(left_out.Level), Function({}, {}) }, {})
 
 		local function begin(levels)
-			--: is(levels, List(Level))
+			--: is(levels, List(left_out.Level))
 			local again = without
 			if not again then return end
-			local findable = folder_finding.findable(o.tools, again(o.folder(path), "", levels), read_text)
 			local conditions = wanted.matching.conditions
-			local waiting, out = {}, {} --: is(waiting, List(folder_finding.Found)); is(out, List(Found))
-			local next_part = nil --: is(next_part, Optional(Function({}, {})))
+			local waiting, out, is_taken = {}, {}, {} --: is(waiting, List(folder_finding.Found)); is(out, List(Found)); is(is_taken, Set(String))
+			-- What is still to be looked at: with an index, there are several places to ask, one after the other.
+			local next_part, left = nil, {} --: is(next_part, Optional(Function({}, {}))); is(left, List(Function({}, {})))
 			local function finish()
 				if #out > 0 then add(out) end
 				out = {}
-				if has_more or count >= MOST or not next_part then return ended(skipped, has_more or next_part ~= nil) end
-				next_part()
+				local go_on = next_part or table.remove(left, 1)
+				if has_more or count >= MOST or not go_on then return ended(skipped, has_more or go_on ~= nil) end
+				go_on()
 			end
 			local function take(i)
 				--: is(i, Number)
@@ -300,7 +260,8 @@ function M.new(o)
 				if not one then return finish() end
 				local entry = one.entry
 				local name = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. entry.name
-				if entry.is ~= "file" or is_changed[root .. "/" .. name] then return take(i + 1) end
+				if entry.is ~= "file" or is_changed[root .. "/" .. name] or is_taken[name] then return take(i + 1) end
+				is_taken[name] = true
 				local file = entry.file
 				local function told(_)
 					--: is(_, results.Result(Optional(results.Content(String))))
@@ -331,10 +292,110 @@ function M.new(o)
 				take(1)
 			end
 			--: is(heard, results.Told(results.Part(folder_finding.Found)))
-			add_changed(levels, function() steps.now(findable.find(conditions, heard)) end)
+			-- Everything below a folder, by reading it. from: its path relative to `path`: "" or "a/b/".
+			local function go_through(from, own_levels)
+				--: is(from, String); is(own_levels, List(left_out.Level))
+				local own = {} --: is(own, List(String))
+				for one in from:gmatch("[^/]+") do own[#own + 1] = tostring(one) end
+				local findable = folder_finding.findable(o.tools, again(o.folder(from == "" and path or root .. "/" .. from:sub(1, -2)), from, own_levels), read_text)
+				local function placed(told)
+					--: is(told, results.Told(results.Part(folder_finding.Found)))
+					return function(part)
+						--: is(part, results.Result(results.Part(folder_finding.Found)))
+						if part.is ~= "done" or from == "" then return told(part) end
+						local items, more = {}, part.value.list_more --: is(items, List(folder_finding.Found))
+						for i, one in ipairs(part.value.items) do
+							local names = {} --: is(names, List(String))
+							for k, name in ipairs(own) do names[k] = name end
+							for _, name in ipairs(one.folder_names) do names[#names + 1] = name end
+							items[i] = { entry = one.entry, folder_names = names }
+						end
+						told(results.part(items, more and function(told_more) return more(placed(told_more)) end or nil, part.value.losses))
+					end
+				end
+				--: is_function(placed, { results.Told(results.Part(folder_finding.Found)) }, { results.Told(results.Part(folder_finding.Found)) })
+				steps.now(findable.find(conditions, placed(heard)))
+			end
+			--: is_function(go_through, { String, List(left_out.Level) }, {})
+			-- Of what the index knows, only that which is wanted.
+			local function narrowed(list)
+				--: is(list, List(folder_finding.Found))
+				local kept, entries, names = {}, {}, {} --: is(kept, List(folder_finding.Found)); is(entries, List(folders.Entry)); is(names, List(List(String)))
+				for _, one in ipairs(list) do
+					local entry = one.entry
+					local name = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. entry.name
+					local is_file = entry.is == "file"
+					if is_file and not ignoring.is_in(exclude, name, false) and (#include == 0 or ignoring.is_in(include, name, false)) then names[#names + 1], entries[#entries + 1] = one.folder_names, entry end
+				end
+				for i, entry in ipairs(ahead(entries)) do kept[i] = { entry = entry, folder_names = names[i] or {} } end
+				return kept
+			end
+			--: is_function(narrowed, { List(folder_finding.Found) }, { List(folder_finding.Found) })
+			local function by_index(place, unread)
+				--: is(place, Place); is(unread, List(folder_finding.Found))
+				local index = place.index
+				skipped.by_index = true
+				local function hear(told)
+					--: is(told, results.Told(results.Part(folder_finding.Found)))
+					return function(part)
+						--: is(part, results.Result(results.Part(folder_finding.Found)))
+						if part.is ~= "done" then return told(part) end
+						local more = part.value.list_more
+						told(results.part(narrowed(part.value.items), more and function(told_more) return more(hear(told_more)) end or nil, {}))
+					end
+				end
+				--: is_function(hear, { results.Told(results.Part(folder_finding.Found)) }, { results.Told(results.Part(folder_finding.Found)) })
+				left[1] = function() steps.now(index.find(place.below, conditions, hear(heard))) end
+				-- What is left out isn't in the index, but where it is.
+				for _, what in ipairs({ "hidden", "ignored" }) do
+					if what == "hidden" and not wanted.has_hidden or what == "ignored" and not wanted.has_ignored then continue end
+					left[#left + 1] = function()
+						steps.now(index.list_skipped(place.below, what, function(all)
+							if all.is == "stopped" then return end
+							local found = {} --: is(found, List(folder_finding.Found))
+							for _, one in ipairs(all.is == "done" and all.value or found) do
+								local about, entry = index.about(one.entry), one.entry
+								if about:find("hidden", 1, true) and (what ~= "hidden" or not wanted.has_hidden) or about:find("ignored", 1, true) and not wanted.has_ignored then continue end
+								local name = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. entry.name
+								if entry.is ~= "folder" then found[#found + 1] = one
+								elseif not ignoring.is_in(exclude, name, true) then
+									left[#left + 1] = function()
+										if wanted.has_ignored then return go_through(name .. "/", {}) end
+										steps.now(left_out.above(o.folder, root .. "/" .. name, function(own_levels)
+											for _, level in ipairs(own_levels) do level.from = name .. "/" end
+											go_through(name .. "/", own_levels)
+										end))
+									end
+								else continue end
+							end
+							heard(results.part(narrowed(found), nil, {}))
+						end))
+					end
+				end
+				steps.now(index.count(function(counted)
+					if counted.is == "stopped" then return end
+					local now = counted.is == "done" and place.below == "" and counted.value or nil
+					if now then
+						skipped.hidden, skipped.ignored = wanted.has_hidden and 0 or now.hidden, wanted.has_ignored and 0 or now.ignored
+						skipped.binary, skipped.encoded, skipped.large, skipped.unreadable = now.binary, now.encoded, now.large, now.count_failed
+					end
+					heard(results.part(narrowed(unread), nil, {}))
+				end))
+			end
+			--: is_function(by_index, { Place, List(folder_finding.Found) }, {})
+			add_changed(levels, function()
+				local place = o.index and o.index(path)
+				-- Without a text that is in every match, the index would only say that all files have to be read.
+				if not place or #conditions == 0 then return go_through("", levels) end
+				steps.now(place.index.list_unread(place.below, function(unread)
+					if unread.is == "stopped" then return end
+					local list = unread.is == "done" and unread.value
+					if list then by_index(place, list) else go_through("", levels) end
+				end))
+			end)
 		end
-		--: is_function(begin, { List(Level) }, {})
-		if wanted.has_ignored then begin({}) else rules_above(begin) end
+		--: is(begin, left_out.Levels)
+		if wanted.has_ignored then begin({}) else steps.now(left_out.above(o.folder, path, begin)) end
 		return steps.running
 	end
 end

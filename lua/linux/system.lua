@@ -66,7 +66,8 @@
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
---     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
+--     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
+--     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     random(n) -> n random bytes
 --     launch_token() -> what the program that started this one gave it, so that its window may come to the front (xdg_activation_v1); nil if nothing
@@ -74,6 +75,7 @@
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local addresses = require("linux.addresses")
+local capacities = require("linux.capacities")
 local cards = require("linux.card")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -424,6 +426,7 @@ return function(opts)
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
 	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
 	local place_of = index_places(on_disk)
@@ -496,9 +499,13 @@ return function(opts)
 			return thumbnails.new({ files = on_disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = path.join(base("cache"), "thumbnails"), own = own .. "/small looks",
 				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
-		disk_folders = function()
+		power = capacity.power,
+		room = capacity.room,
+		most_followed = capacity.most_followed,
+		disk_folders = function(is_low)
+			--: is(is_low, Optional(Boolean))
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file })
+			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
 			return { at = disk.at, close = function()
 				disk.close()
 				watch.close()

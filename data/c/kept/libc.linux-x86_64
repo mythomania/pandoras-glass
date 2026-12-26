@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 7a7af7383ce20321 data/c/claims/libc/looked-up.claims
+input 74ddee78b9b652ad data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -282,6 +282,7 @@ needs renameat2	declare renameat2;kind Descriptor;
 needs rlimit	declare type_rlimit;layout rlimit;
 needs rmdir	declare rmdir;
 needs sendmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
+needs setpriority	declare setpriority;
 needs setrlimit	declare type_rlimit;declare setrlimit;layout rlimit;
 needs setsid	declare setsid;
 needs setsockopt.NETLINK_ADD_MEMBERSHIP	declare setsockopt_NETLINK_ADD_MEMBERSHIP;kind Descriptor;
@@ -400,39 +401,40 @@ call rename	47673 485
 call renameat2	48159 895
 call rmdir	49055 441
 call sendmsg	49497 1083
-call setrlimit	50581 690
-call setsid	51272 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	51682 1005
-call setsockopt.SO_REUSEADDR	52688 943
-call setsockopt.TCP_NODELAY	53632 937
-call setusershell	54570 227
-call setxattr	54798 855
-call sigaddset	55654 658
-call sigemptyset	56313 531
-call sigismember	56845 658
-call sigpending	57504 528
-call sigprocmask	58033 1024
-call sigtimedwait	59058 1104
-call socket	60163 945
-call socketpair	61109 1083
-call stat	62193 548
-call statvfs	62742 570
-call statx	63313 998
-call strerror	64312 357
-call symlink	64670 489
-call sync	65160 211
-call syscall.SYS_ioctl	65372 921
-call syscall.SYS_landlock_create_ruleset	66294 1091
-call syscall.SYS_landlock_restrict_self	67386 785
-call syscall.SYS_pidfd_open	68172 759
-call tcgetattr	68932 701
-call tcsetwinsize	69634 689
-call tzset	70324 213
-call unlink	70538 444
-call unlockpt	70983 503
-call vhangup	71487 401
-call waitpid	71889 771
-call write	72661 740
+call setpriority	50581 663
+call setrlimit	51245 690
+call setsid	51936 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	52346 1005
+call setsockopt.SO_REUSEADDR	53352 943
+call setsockopt.TCP_NODELAY	54296 937
+call setusershell	55234 227
+call setxattr	55462 855
+call sigaddset	56318 658
+call sigemptyset	56977 531
+call sigismember	57509 658
+call sigpending	58168 528
+call sigprocmask	58697 1024
+call sigtimedwait	59722 1104
+call socket	60827 945
+call socketpair	61773 1083
+call stat	62857 548
+call statvfs	63406 570
+call statx	63977 998
+call strerror	64976 357
+call symlink	65334 489
+call sync	65824 211
+call syscall.SYS_ioctl	66036 921
+call syscall.SYS_landlock_create_ruleset	66958 1091
+call syscall.SYS_landlock_restrict_self	68050 785
+call syscall.SYS_pidfd_open	68836 759
+call tcgetattr	69596 701
+call tcsetwinsize	70298 689
+call tzset	70988 213
+call unlink	71202 444
+call unlockpt	71647 503
+call vhangup	72151 401
+call waitpid	72553 771
+call write	73325 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -515,6 +517,7 @@ declare rename	int32_t @rename(const char *, const char *) __asm__("rename");
 declare renameat2	int32_t @renameat2(int32_t, const char *, int32_t, const char *, uint32_t) __asm__("renameat2");
 declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
 declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
+declare setpriority	int32_t @setpriority(int32_t, uint32_t, int32_t) __asm__("setpriority");
 declare setrlimit	int32_t @setrlimit(int32_t, void *) __asm__("setrlimit");
 declare setsid	int32_t @setsid(void) __asm__("setsid");
 declare setsockopt_NETLINK_ADD_MEMBERSHIP	int32_t @setsockopt_NETLINK_ADD_MEMBERSHIP(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
@@ -571,28 +574,28 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	73402 466
-layout dirent	73869 864
-layout iovec	74734 1037
-layout landlock_ruleset_attr	75772 3979
-layout msghdr	79752 2792
-layout pollfd	82545 1642
-layout rlimit	84188 739
-layout siginfo_t	84928 2295
-layout sigset_t	87224 195
-layout sock_filter	87420 1692
-layout sock_fprog	89113 995
-layout stat	90109 3066
-layout statvfs	93176 1480
-layout statx	94657 4266
-layout termios	98924 817
-layout timespec	99742 759
-layout winsize	100502 1230
+layout cmsghdr	74066 466
+layout dirent	74533 864
+layout iovec	75398 1037
+layout landlock_ruleset_attr	76436 3979
+layout msghdr	80416 2792
+layout pollfd	83209 1642
+layout rlimit	84852 739
+layout siginfo_t	85592 2295
+layout sigset_t	87888 195
+layout sock_filter	88084 1692
+layout sock_fprog	89777 995
+layout stat	90773 3066
+layout statvfs	93840 1480
+layout statx	95321 4266
+layout termios	99588 817
+layout timespec	100406 759
+layout winsize	101166 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 101733
+values 102397
 
 -- accept4
 local core, library = ...
@@ -2300,6 +2303,30 @@ return function(fd, msg, flags)
 		return nil, reason ~= 0 and reason or nil
 	end
 	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- setpriority
+local core, library = ...
+local C = library.find("setpriority")
+local which_values = { [0] = true }
+local who_values = { [0] = true }
+
+return function(which, who, prio)
+	core.choice("setpriority, which", which, which_values)
+	core.choice("setpriority, who", who, who_values)
+	core.whole("setpriority, prio", prio, 0, 19)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(which, who, prio)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
 	core.raise()
 	return o1
 end

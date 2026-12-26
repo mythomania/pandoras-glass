@@ -5,9 +5,11 @@
 --   by_value.new({ query, name, names, now_ms }) -> values
 --     query(sql) -> a rows.Query of the current connection. name(name, is_new) -> the number of a property name; if it has none, one is created if is_new, or else nil is returned. names() -> the numbers of all names
 --     values:put(n, properties): replaces the properties of this thing. nil: removes it. Only within a transaction
+--     values:count(name) -> how many things have this yes or no with yes
 --     values:record(n) -> its indexed properties, with folded texts, or nil
 --     values:leads(condition) -> Leads: each returns all things that match this condition, and possibly others. The condition's texts have to be folded. Empty if the index can't be used for it
---     values:search(conditions, unread_of) -> a Search: go_on(count, ms) -> numbers, and whether that was all. The order is arbitrary. unread_of(n): its texts that haven't been read yet
+--     values:search(conditions, unread_of, within) -> a Search: go_on(count, ms) -> numbers, and whether that was all. The order is arbitrary. unread_of(n): its texts that haven't been read yet
+--       within: only things that are among these. nil: all
 --
 -- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts without spaces, and for words that are too long to be
 -- natural language. The postings store where units occur: an SQLite index (fts5) of texts such as "12 12n3": unit 12, which occurs in the property with name 3.
@@ -20,6 +22,8 @@ local M = {}
 --: Options = { query = Function({ String }, { rows.Query }), name = Function({ String, Boolean }, { Optional(Number) }), names = Function({}, { List(Number) }), now_ms = Function({}, { Number }) }
 --: Search = { go_on = Function({ Number, Number }, { List(Number), Boolean }) }
 -- next(count) -> at most this many numbers of things, possibly with repetitions; whether that was all; and whether all of these are certain to match
+-- lead: returns all of them, in any order. has(n): whether it's one
+--: Within = { lead = Lead, has = Function({ Number }, { Boolean }) }
 --: Lead = { next = Function({ Number }, { List(Number), Boolean, Boolean }) }
 -- A row of `has`, `texts` or `amounts`, without the thing
 --: Row = { table = String, name = Number, value = String, kind = Number, amount = Number }
@@ -71,6 +75,7 @@ local SQL = {
 	find_text = "select thing from texts where value = ? and name = ? and thing > ? order by thing limit ?",
 	find_any_text = "select name, thing from texts where value = ? and (name, thing) > (?, ?) order by name, thing limit ?",
 	find_amounts = "select amount, thing from amounts where name = ? and kind = ? and amount <= ? and (amount, thing) > (?, ?) order by amount, thing limit ?",
+	count_so = "select count(*) from amounts where name = ? and kind = 3 and amount = 1",
 	find_postings = "select rowid from postings where postings match ? and rowid > ? order by rowid limit ?",
 	words_containing = "select ending, word from endings where ending >= ? and ending < ? and (ending, word) > (?, ?) order by ending, word limit ?",
 	words_ending = "select ending, word from endings where ending = ? and word > ? order by word limit ?",
@@ -540,11 +545,12 @@ function Values:leads(one)
 end
 --: is_function(Values.leads, { Values, property.Condition }, { List(Lead) })
 
-function Values:search(conditions, unread_of)
-	--: is(conditions, List(property.Condition)); is(unread_of, Function({ Number }, { List(property.UnreadText) }))
+function Values:search(conditions, unread_of, within)
+	--: is(conditions, List(property.Condition)); is(unread_of, Function({ Number }, { List(property.UnreadText) })); is(within, Optional(Within))
 	local leads, wanted = {}, property.folded_conditions(conditions)
 	--: is(leads, List(Lead))
 	for _, one in ipairs(wanted) do for _, lead in ipairs(self:leads(one)) do leads[#leads + 1] = lead end end
+	if within then leads[#leads + 1] = within.lead end
 	local function everything()
 		local after = 0
 		return lead_of(true, function(count, put)
@@ -572,6 +578,7 @@ function Values:search(conditions, unread_of)
 			if n then
 				if not taken[n] then
 					taken[n] = true
+					if within and not within.has(n) then continue end
 					-- Conditions that depend on an unread text don't match, not even "not". The caller reports how many texts are unread.
 					local known = self:record(n)
 					if known and property.fits_folded(known, wanted, unread_of(n)) then found[#found + 1] = n end
@@ -603,7 +610,14 @@ function Values:search(conditions, unread_of)
 		return found, false
 	end }
 end
---: is_function(Values.search, { Values, List(property.Condition), Function({ Number }, { List(property.UnreadText) }) }, { Search })
+--: is_function(Values.search, { Values, List(property.Condition), Function({ Number }, { List(property.UnreadText) }), Optional(Within) }, { Search })
+
+function Values:count(name)
+	--: is(name, Number)
+	local own = self:query("count_so")
+	return own:one({ name }) and own:number(1) or 0
+end
+--: is_function(Values.count, { Values, Number }, { Number })
 
 
 return M

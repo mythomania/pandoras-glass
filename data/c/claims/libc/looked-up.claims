@@ -1689,6 +1689,25 @@
 --      On success, these system calls return 0.
 --: end
 
+--: function c.setpriority(which, who, prio)
+-- only for this process itself, and only down
+--:   is_one_of(which, PRIO_PROCESS)
+--:     documented("man-pages 6d4c5b67b948", "man2/getpriority.2:41-47")
+--      is one of PRIO_PROCESS, PRIO_PGRP, or PRIO_USER,
+--:   is_one_of(who, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/getpriority.2:59-62")
+--      denotes (respectively) the calling process,
+--:   is_between(prio, 0, 19)
+--:     documented("man-pages 6d4c5b67b948", "man2/getpriority.2:64-69")
+--      argument is a value in the range -20 to 19
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/getpriority.2:110-114")
+--      On failure, it returns -1 and sets errno
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/getpriority.2:110-114")
+--      On failure, it returns -1 and sets errno
+--: end
+
 --: function c.dup(oldfd)
 -- Any number: what it leads to is what this process was started with, or has already.
 --:   is_between(oldfd, 0, INT_MAX)

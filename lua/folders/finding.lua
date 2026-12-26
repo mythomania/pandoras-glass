@@ -6,6 +6,7 @@
 --   finding.list_below(tools, folder) -> a function that returns everything in Parts: first the direct content of a folder by name, then that of its subfolders
 --   finding.source({ tools, folder, read_text, read_properties }) -> a finding.sources Source(Found) for the index. A key is the path relative to the folder. Each subfolder is watched separately, as far
 --     as the system allows
+--     about(entry) (optional): what else is part of its version. Folders for which it isn't "" aren't followed. most_followed (optional): how many folders are followed at most
 --   finding.read_text_if(is_opened, read_text) -> read_text, or nil: whether the texts of a place's files are indexed
 --
 -- Links are found, but not followed. A subfolder that can't be listed is a loss.
@@ -23,7 +24,7 @@ local M = {}
 --: Found = { entry = folders.Entry, folder_names = List(String) }
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.Tools)
---: ToFind = { tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText), read_properties = Optional(file_finding.ReadProperties) }
+--: ToFind = { about = Optional(Function({ folders.Entry }, { String })), most_followed = Optional(Number), tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText), read_properties = Optional(file_finding.ReadProperties) }
 -- ms: how long a name isn't reported again. is_again: whether it changed again in that time
 --: Recent = { ms = Number, is_again = Boolean }
 --: List_ = Function({ results.Told(results.Part(folders.Entry)) }, { Running })
@@ -151,10 +152,11 @@ function M.source(options)
 	local tell, followed, count_followed, are_some_left, is_waiting, recent = nil, {}, 0, false, false, {}
 	--: is(tell, Optional(sources.Tell)); is(followed, Map(String, Running)); is(are_some_left, Boolean); is(is_waiting, Boolean); is(recent, Map(String, Recent))
 
+	local about, most_followed = options.about or function() return "" end, options.most_followed or MOST_FOLLOWED
 	local function stamp_of(entry)
 		--: is(entry, folders.Entry)
-		if entry.is == "file" then return changes.stamp(entry.file, tools.unix_time()) end
-		return entry.is
+		local own = entry.is == "file" and changes.stamp(entry.file, tools.unix_time()) or entry.is ~= "file" and entry.is or ""
+		return own ~= "" and own .. about(entry) or ""
 	end
 	--: is_function(stamp_of, { folders.Entry }, { String })
 	local function path_of(found)
@@ -186,7 +188,7 @@ function M.source(options)
 			for i, one in ipairs(part.value.items) do
 				local entry = one.entry
 				keys[i] = in_it(path, path_of(one))
-				if entry.is == "folder" then follow_one(keys[i] or "", entry) else continue end
+				if entry.is == "folder" and about(entry) == "" then follow_one(keys[i] or "", entry) else continue end
 			end
 			if #keys > 0 then hear_keys(keys, false) end
 			if more then more(hear) end
@@ -226,7 +228,7 @@ function M.source(options)
 			if found.is ~= "done" or not tell then return end
 			local entry = found.value
 			if not entry then return unfollow(own) end
-			if entry.is ~= "folder" then return unfollow(own) end
+			if entry.is ~= "folder" or about(entry) ~= "" then return unfollow(own) end
 			if not followed[own] then follow_below(own, entry) end
 		end)
 	end
@@ -235,7 +237,7 @@ function M.source(options)
 		--: is(path, String); is(folder, folders.Folder)
 		local follow = folder.follow_changes
 		if not tell or followed[path] then return end
-		if not follow or count_followed >= MOST_FOLLOWED then
+		if not follow or count_followed >= most_followed then
 			are_some_left = true
 			return
 		end
@@ -272,7 +274,7 @@ function M.source(options)
 				for i, one in ipairs(part.value.items) do
 					local path, entry = path_of(one), one.entry
 					listed[i], by_key[path] = { key = path, stamp = stamp_of(one.entry) }, one
-					if entry.is == "folder" then
+					if entry.is == "folder" and about(entry) == "" then
 						there[path] = true
 						follow_one(path, entry)
 					else continue end
@@ -336,7 +338,12 @@ function M.source(options)
 			end
 			count_followed = 0
 		end }
-	end or nil, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. (options.read_properties and " " .. options.read_properties.version or "") }
+	end or nil, list_waiting = function()
+		local all = {}
+		--: is(all, List(String))
+		for path, one in pairs(recent) do if one.is_again then all[#all + 1] = path end end
+		return all
+	end, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. (options.read_properties and " " .. options.read_properties.version or "") }
 end
 --: is_function(M.source, { ToFind }, { sources.Source(Found) })
 
