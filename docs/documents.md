@@ -10,7 +10,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell |
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
-Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.joining` (two texts that came from the same one), `documents.searching` (many files), `writing.in_documents` (mistakes in a document),
+Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.joining` (two texts that came from the same one), `documents.searching` (what is written in any file, for finding it: docs/finding.md), `writing.in_documents` (mistakes in a document),
 `tables.find_rows`, `tables.group` and `tables.sort`.
 
 ## Documents

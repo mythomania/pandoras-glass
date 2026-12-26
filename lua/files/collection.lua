@@ -13,6 +13,7 @@
 -- For impls that can't look something up:
 --   collection.filter(list, conditions, told): lists all with list(told), a Part of Files at a time, and tells those that fit
 --   collection.list_names(list, told): the names of all properties that these have
+local file_finding = require("files.finding")
 local files = require("files.file")
 local finding = require("finding.finding")
 local property = require("finding.property")
@@ -25,18 +26,7 @@ local M = {}
 --: Collection = { find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.Told(List(String)) }, { Running }))) }
 --: extends(Collection, finding.Findable(files.File))
 
-local function ask_for(steps, file, fail, next_)
-	--: is(steps, results.Steps)
-	--: is(file, files.File)
-	--: is(fail, Function({ results.Trouble }, {}))
-	--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
-	local list_properties = file.list_properties
-	if not list_properties then return next_({}, nil) end
-	steps.now(list_properties(function(known) if known.is == "done" then return next_(known.value, nil) else return fail(known) end end))
-end
---: is_function(ask_for, { results.Steps, files.File, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {})
-
-function M.filter(list, conditions, told) return finding.by_asking(list, ask_for).find(conditions, told) end
+function M.filter(list, conditions, told) return file_finding.by_properties(list, nil).find(conditions, told) end
 --: is_function(M.filter, { Function({ results.Told(results.Part(files.File)) }, { Running }), List(property.Condition), results.Told(results.Part(files.File)) }, { Running })
 
 function M.list_names(list, told)
@@ -56,7 +46,7 @@ function M.list_names(list, told)
 				table.sort(names)
 				return told(results.done(names))
 			end
-			return ask_for(steps, file, told, function(properties)
+			return file_finding.ask_for(steps, file, nil, nil, told, function(properties)
 				for _, one in ipairs(properties) do
 					if not seen[one.name] then names[#names + 1], seen[one.name] = one.name, true end
 				end

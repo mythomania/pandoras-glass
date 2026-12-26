@@ -6,6 +6,7 @@
 --   finding.by_looking(list, properties_of) -> a Findable: for what can only list: looks at each. list(told): tells parts
 --   finding.by_asking(list, ask) -> the same where what is known of a thing has to be asked for, or some of it is an UnreadText:
 --     ask(steps, thing, fail, next_): next_(properties, unread or nil)
+--     fail(result): "failed": nobody knows whether this one fits, which is a loss. Anything else ends the search
 --     It reads an unread text only if whether it fits depends on that alone. If that fails, it's among the losses
 --   finding.changed(findable, change) -> a Findable of what change(thing) makes of each: so that things of different types become one type, for all
 --   finding.all(tools, sources) -> a Findable of Arrivals. sources: { name, findable } each. Arrival.is:
@@ -39,8 +40,9 @@ local function look(steps, properties, unread, conditions, fail, next_)
 	steps.now(open.read(function(read)
 		if read.is == "failed" then return next_(false, { what = "the " .. open.name .. " of something", content = property.texts(properties, property.names.title)[1], why = read.why }) end
 		if read.is ~= "done" then return fail(read) end
-		local now, left = { { is = "text", name = open.name, text = read.value } }, {}
+		local now, left, text = {}, {}, read.value
 		--: is(now, List(property.Property)); is(left, List(property.UnreadText))
+		if text then now[1] = { is = "text", name = open.name, text = text } end
 		for _, one in ipairs(properties) do now[#now + 1] = one end
 		for _, one in ipairs(unread or {}) do if one ~= open then left[#left + 1] = one end end
 		return look(steps, now, left, conditions, fail, next_)
@@ -77,7 +79,14 @@ function M.by_asking(list, ask_for)
 							return later.running
 						end or nil, losses))
 					end
-					return ask_for(steps, thing, tell, function(properties, unread)
+					local function fail(result)
+						--: is(result, results.Trouble)
+						if result.is ~= "failed" then return tell(result) end
+						losses[#losses + 1] = { what = "what is known about something", content = nil, why = result.why }
+						return next_one()
+					end
+					--: is_function(fail, { results.Trouble }, {})
+					return ask_for(steps, thing, fail, function(properties, unread)
 						return look(steps, properties, unread, conditions, tell, function(fits, loss)
 							if fits then some[#some + 1] = thing end
 							losses[#losses + 1] = loss

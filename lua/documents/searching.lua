@@ -1,129 +1,151 @@
--- Searching for a text in many documents.
+-- What is written in a file, so that it can be found by it (docs/finding.md). A File doesn't say what it is: that is told by the name, if it has one here, or else by how it begins.
 --
---   searching.find(tools, folder, search, told): the files of a folder and of those in it, one after the other, in the order of their names. They come in parts, each as soon as something is found, and only what is asked for is read
---     search: wanted, ignores_case: as in document.find. reader: what reads them. format_of(name): the format of a file with this name, or nil if it isn't to be looked at
---       most_bytes: larger files are told as "not searched"
---   searching.by_name(formats) -> a format_of that goes by the end of the name
---   Each is, by `is`:
---     "found": document, and all passages in it. "not searched": why. placed: the file, as a folder has it. folder_names: the folders in which it is, from the outside in
+--   searching.new({ tools, reader, sheets, most_bytes }) -> Texts:
+--     read_text(file, name, told): a files.finding.ReadText: all that is written in it. nil: nobody here can read it as a text, such as a picture. It fails if it's in a format that can be read, but
+--       can't be, as it's broken, locked or larger than most_bytes
+--     read_document(file, name, told): the Document, to say where in it something is, or nil likewise: document.find has the passages. Fails for a spreadsheet
+--       A text that goes on from one paragraph to the next is found in the file, but is no passage
+--   reader: for all formats of documents. sheets: what has tables, by its format. open(file): its Tables. Of these, the values are read, and the names of the tables
+--   searching.format(begins, name, formats) -> which of these it is, or nil. begins: the first searching.BEGINS bytes, or all if it has fewer
 --
--- There is no index: each search reads everything again. Links aren't followed. What stands in pictures isn't found, unless the reader reads them.
+-- There is no index: each search reads everything again. What stands in pictures isn't found, unless the reader reads them. A text without a name for its format has to be UTF-8.
 local documents = require("documents.document")
-local folders = require("folders.folder")
+local files = require("files.file")
+local is_utf8 = require("web.json").is_utf8
+local known = require("documents.formats")
 local results = require("results")
+local tables = require("tables.table")
 
 local M = {}
 
---: Search = { wanted = String, ignores_case = Boolean, reader = documents.Reader, format_of = Function({ String }, { Optional(documents.Format) }), most_bytes = Number }
---: Found = { is = "found", placed = folders.PlacedFile, folder_names = List(String), document = documents.Document, passages = List(documents.Passage) }
---: NotSearched = { is = "not searched", placed = folders.PlacedFile, folder_names = List(String), why = String }
---: SearchResult = OneOf(Found, NotSearched)
---: Waiting = { entry = folders.Entry, folder_names = List(String) }
+--: local Running = results.Running
+--: Sheet = { format = documents.Format, open = Function({ files.File }, { tables.Tables }) }
+--: Options = { tools = results.Tools, reader = documents.Reader, sheets = List(Sheet), most_bytes = Number }
+--: Texts = { read_text = Function({ files.File, Optional(String), results.Told(Optional(results.Content(String))) }, { Running }), read_document = Function({ files.File, Optional(String), results.Told(Optional(documents.Document)) }, { Running }) }
+--: Read = { format = documents.Format, content = String }
 
-function M.by_name(formats)
-	--: is(formats, List(documents.Format))
-	return function(name)
-		--: is(name, String)
-		local ending = (name:match("%.([^.]+)$") or ""):lower()
-		for _, one in ipairs(formats) do if ending ~= "" and one.file_extension == ending then return one end end
-		return nil
-	end
+M.BEGINS = 4096
+
+-- "mimetype" is the first file in EPUB (OCF 3.3, 4.3) and OpenDocument (1.3, part 2, 3.3), and isn't packed. In Office Open XML, "[Content_Types].xml" is somewhere, and the folder says which one it is.
+local function packed_name(begins)
+	--: is(begins, String)
+	local function has(text) return begins:find(text, 1, true) ~= nil end
+	--: is_function(has, { String }, { Boolean })
+	if has("mimetypeapplication/epub+zip") then return "epub" end
+	if has("mimetypeapplication/vnd.oasis.opendocument.text") then return "odt" end
+	if has("mimetypeapplication/vnd.oasis.opendocument.spreadsheet") then return "ods" end
+	if has("mimetypeapplication/vnd.oasis.opendocument.presentation") then return "odp" end
+	if has("word/") then return "docx" end
+	if has("xl/") then return "xlsx" end
+	if has("ppt/") then return "pptx" end
+	return nil
 end
---: is_function(M.by_name, { List(documents.Format) }, { Function({ String }, { Optional(documents.Format) }) })
+--: is_function(packed_name, { String }, { Optional(String) })
 
-function M.find(tools, folder, search, told)
-	--: is(tools, results.Tools); is(folder, folders.Folder); is(search, Search); is(told, results.Told(results.Part(SearchResult)))
-	if search.wanted == "" then return results.later(tools, told, results.failed("there is nothing to search for")) end
-	-- The entries of a folder, before those that are waiting already.
-	local function with(entries, folder_names, waiting)
-		--: is(entries, List(folders.Entry)); is(folder_names, List(String)); is(waiting, List(Waiting))
-		local all = {}
-		--: is(all, List(Waiting))
-		table.sort(entries, function(a, b) return a.name < b.name end)
-		for i, entry in ipairs(entries) do all[i] = { entry = entry, folder_names = folder_names } end
-		for i = 1, #waiting do all[#all + 1] = waiting[i] end
-		return all
+local function name_of(begins)
+	--: is(begins, String)
+	if begins:sub(1, 4) == "PK\3\4" then return packed_name(begins) end
+	if begins:sub(1, 5) == "%PDF-" then return "pdf" end
+	if begins:sub(1, 5) == "{\\rtf" then return "rtf" end
+	-- The last letter may go on after what is known here.
+	local whole = #begins < M.BEGINS and begins or begins:gsub("[\192-\255][\128-\191]*$", "")
+	if begins:find("\0", 1, true) or not is_utf8(whole) then return nil end
+	local first = begins:gsub("^\239\187\191", ""):match("^%s*(<!?%a+[^>]*)")
+	if first and (first:lower():find("^<!doctype%s+html") or first:lower():find("^<html")) then return "html" end
+	return "plain"
+end
+--: is_function(name_of, { String }, { Optional(String) })
+
+function M.format(begins, name, formats)
+	--: is(begins, String); is(name, Optional(String)); is(formats, List(documents.Format))
+	local ending = name and name:match("%.([^.]+)$")
+	if ending then for _, one in ipairs(formats) do if one.file_extension == ending:lower() then return one end end end
+	local by_content = known[name_of(begins) or ""]
+	return by_content and documents.format(formats, by_content.name)
+end
+--: is_function(M.format, { String, Optional(String), List(documents.Format) }, { Optional(documents.Format) })
+
+function M.new(options)
+	--: is(options, Options)
+	local tools, reader, most_bytes = options.tools, options.reader, options.most_bytes
+	local formats = {}
+	--: is(formats, List(documents.Format))
+	for _, one in ipairs(reader.formats) do formats[#formats + 1] = one end
+	for _, one in ipairs(options.sheets) do formats[#formats + 1] = one.format end
+
+	-- What it is, and all of it; next_(nil) if it's nothing of all this.
+	local function recognize(steps, file, name, fail, next_)
+		--: is(steps, results.Steps); is(file, files.File); is(name, Optional(String))
+		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(Read) }, {}))
+		steps.now(file.read_part({ from_byte = 0, count_bytes = M.BEGINS }, function(first)
+			if first.is ~= "done" then return fail(first) end
+			local begins = first.value
+			local format, size = M.format(begins, name, formats), file.size_bytes
+			if not format then return next_(nil) end
+			if #begins < M.BEGINS and #begins <= most_bytes then return next_({ format = format, content = begins }) end
+			if size and size > most_bytes then return fail(results.failed("it's too large to be searched")) end
+			steps.now(file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(all)
+				if all.is ~= "done" then return fail(all) end
+				if #all.value > most_bytes then return fail(results.failed("it's too large to be searched")) end
+				next_({ format = format, content = all.value })
+			end))
+		end))
 	end
-	--: is_function(with, { List(folders.Entry), List(String), List(Waiting) }, { List(Waiting) })
-	local go_on = nil
-	--: is(go_on, Optional(Function({ List(Waiting), results.Told(results.Part(SearchResult)) }, { results.Running })))
-	-- waiting is copied by whoever changes it, as the same part can be asked for twice.
-	local function look(given, hear)
-		--: is(given, List(Waiting)); is(hear, results.Told(results.Part(SearchResult)))
-		local steps, waiting, at = results.steps(), given, 0
-		local function next_one()
-			if steps.is_stopped() then return hear({ is = "stopped" }) end
-			at = at + 1
-			local one = waiting[at]
-			if not one then return hear(results.part({}, nil)) end
-			local entry, folder_names = one.entry, one.folder_names
-			local function rest()
-				local left = {}
-				--: is(left, List(Waiting))
-				for i = at + 1, #waiting do left[#left + 1] = waiting[i] end
-				return left
-			end
-			--: is_function(rest, {}, { List(Waiting) })
-			local function tell(result)
-				--: is(result, SearchResult)
-				local left, again = rest(), go_on
-				hear(results.part({ result }, #left > 0 and again and function(more) return again(left, more) end or nil))
-			end
-			--: is_function(tell, { SearchResult }, {})
-			if entry.is == "folder" then
-				steps.now(results.list_all(entry.list, function(listed)
-					--: is(listed, results.Result(List(folders.Entry)))
-					if listed.is ~= "done" then return hear(listed) end
-					local names = {}
-					--: is(names, List(String))
-					for i, name in ipairs(folder_names) do names[i] = name end
-					names[#names + 1] = entry.name
-					waiting, at = with(listed.value, names, rest()), 0
-					next_one()
-				end))
-			elseif entry.is == "file" then
-				local format = search.format_of(entry.name)
-				if not format then return tools.wake(next_one, tools.now_ms()) end
-				local function skip(why)
-					--: is(why, String)
-					local result = { is = "not searched", placed = entry, folder_names = folder_names, why = why } --: is(result, SearchResult)
-					tell(result)
-				end
-				--: is_function(skip, { String }, {})
-				local size = entry.file.size_bytes
-				if not size then return skip("nobody knows how large it is") end
-				if size > search.most_bytes then return skip("it's too large") end
-				steps.now(entry.file.read(function(content)
-					if content.is == "stopped" then return hear(content) end
-					if content.is ~= "done" then return skip(results.why(content)) end
-					steps.now(search.reader.read({ content = content.value, format = format }, function(read)
-						if read.is == "stopped" then return hear(read) end
-						if read.is ~= "done" then return skip(results.why(read)) end
-						local document = read.value.value
-						local passages = documents.find(document.blocks, search.wanted, search.ignores_case)
-						if #passages == 0 then return next_one() end
-						local result = { is = "found", placed = entry, folder_names = folder_names, document = document, passages = passages } --: is(result, SearchResult)
-						tell(result)
-					end))
-				end))
-			else tools.wake(next_one, tools.now_ms()) end
-		end
-		--: is_function(next_one, {}, {})
-		next_one()
+	--: is_function(recognize, { results.Steps, files.File, Optional(String), Function({ results.Trouble }, {}), Function({ Optional(Read) }, {}) }, {})
+
+	local function read_document(file, name, told)
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(documents.Document)))
+		local steps = results.steps()
+		recognize(steps, file, name, told, function(read)
+			if not read then return told(results.done(nil)) end
+			steps.now(reader.read({ content = read.content, format = read.format }, function(document)
+				if document.is ~= "done" then return told(document) end
+				told(results.done(document.value.value))
+			end))
+		end)
 		return steps.running
 	end
-	--: is_function(look, { List(Waiting), results.Told(results.Part(SearchResult)) }, { results.Running })
-	go_on = look
-	local steps = results.steps()
-	steps.now(results.list_all(folder.list, function(listed)
-		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.is ~= "done" then return told(listed) end
-		local none, names = {}, {}
-		--: is(none, List(Waiting)); is(names, List(String))
-		steps.now(look(with(listed.value, names, none), told))
-	end))
-	return steps.running
+	--: is_function(read_document, { files.File, Optional(String), results.Told(Optional(documents.Document)) }, { Running })
+
+	local function read_sheet(steps, sheet, file, told)
+		--: is(steps, results.Steps); is(sheet, Sheet); is(file, files.File); is(told, results.Told(Optional(String)))
+		steps.now(sheet.open(file).list(function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			local lines, at = {}, 0
+			--: is(lines, List(String))
+			local function next_one()
+				at = at + 1
+				local one = listed.value[at]
+				if not one then return told(results.done(table.concat(lines, "\n"))) end
+				lines[#lines + 1] = one.name
+				steps.now(results.list_all(one.list_rows, function(rows)
+					--: is(rows, results.Result(List(tables.Row)))
+					if rows.is ~= "done" then return told(rows) end
+					for _, row in ipairs(rows.value) do for _, value in ipairs(row.values) do lines[#lines + 1] = tables.text(value) end end
+					next_one()
+				end))
+			end
+			--: is_function(next_one, {}, {})
+			next_one()
+		end))
+	end
+	--: is_function(read_sheet, { results.Steps, Sheet, files.File, results.Told(Optional(String)) }, {})
+
+	return { read_document = read_document, read_text = function(file, name, told)
+		local steps = results.steps()
+		recognize(steps, file, name, told, function(read)
+			if not read then return told(results.done(nil)) end
+			for _, one in ipairs(options.sheets) do if one.format.name == read.format.name then return read_sheet(steps, one, file, told) end end
+			steps.now(reader.read({ content = read.content, format = read.format }, function(document)
+				if document.is ~= "done" then return told(document) end
+				local text = documents.plain(document.value.value.blocks)
+				if not is_utf8(text) then return told(results.failed("its text isn't UTF-8")) end
+				told(results.done(text))
+			end))
+		end)
+		return steps.running
+	end }
 end
---: is_function(M.find, { results.Tools, folders.Folder, Search, results.Told(results.Part(SearchResult)) }, { results.Running })
+--: is_function(M.new, { Options }, { Texts })
 
 return M

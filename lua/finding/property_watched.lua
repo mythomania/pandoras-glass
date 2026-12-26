@@ -11,7 +11,7 @@ local watching = require("watching")
 --: Not = { is = "not", condition = Condition }
 --: AnyOf = { is = "any of", conditions = List(Condition) }
 --: Condition = OneOf(property.Has, TextHas, TextIs, property.NumberFromTo, property.TimeFromBefore, property.IsSo, Not, AnyOf)
---: Call = { does = "property.UnreadText.read", on = property.UnreadText, result = Optional(results.Result(watching.Content)) }
+--: Call = { does = "property.UnreadText.read", on = property.UnreadText, result = Optional(results.Result(Optional(watching.Content))) }
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
@@ -56,7 +56,7 @@ function kinds.UnreadText(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			name = value.name,
-			read = watching.called(own_read, watching.content(keeps(watcher, "UnreadText.read")), watcher.began, function(result)
+			read = watching.called(own_read, watching.optional(watching.content(keeps(watcher, "UnreadText.read"))), watcher.began, function(result)
 				local call = { does = "property.UnreadText.read", on = on(), result = result } --: is(call, Call)
 				return call
 			end),
@@ -270,7 +270,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
-	return texts.UnreadText(call.on) .. ": read()" .. watching.result_text(watching.content_text)(call.result)
+	return texts.UnreadText(call.on) .. ": read()" .. watching.result_text(watching.optional_text(watching.content_text))(call.result)
 end
 --: is_function(M.to_text, { Call }, { String })
 

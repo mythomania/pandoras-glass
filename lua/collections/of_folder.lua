@@ -3,10 +3,11 @@
 --   of_folder({ tools, folder, name_new_file }) -> a collection.Collection. name_new_file(properties) -> what a new file is called in the folder, which has no other use for
 --     it than that; nil: none can be added, but whatever is put in the folder is in the collection
 --
--- Each query looks at every file. The Files are the folder's own. One that is in several places there is told once; links aren't followed. Where files can't have properties,
+-- Each query looks at every file. The Files are the folder's own. One that is in several places there is told once; links aren't followed, and a folder there that can't be listed is a loss. Where files can't have properties,
 -- they are found by queries for what they don't have.
 local collections = require("files.collection")
 local files = require("files.file")
+local finding = require("folders.finding")
 local folders = require("folders.folder")
 local placing = require("collections.placing")
 local property = require("finding.property")
@@ -14,43 +15,40 @@ local results = require("results")
 
 --: Options = { tools = results.Tools, folder = folders.Folder, name_new_file = Optional(placing.NameNewFile) }
 --: local Running = results.Running
--- What is left to be listed, and what is known of files with several places. Both only grow at their beginning, so that a Part can be asked for its next more than once.
---: Left = { folder = folders.Folder, list_more = Optional(Function({ results.Told(results.Part(folders.Entry)) }, { Running })), below = Optional(Left) }
+-- What is known of files with several places. It only grows at its beginning, so that a Part can be asked for its next more than once.
 --: Seen = { file = files.File, before = Optional(Seen) }
 
-local function list(left, seen, told)
-	--: is(left, Left)
+-- list_found: as finding.list_below tells it, and its further parts.
+local function list(list_found, seen, told)
+	--: is(list_found, Function({ results.Told(results.Part(finding.Found)) }, { Running }))
 	--: is(seen, Optional(Seen))
 	--: is(told, results.Told(results.Part(files.File)))
-	return (left.list_more or left.folder.list)(function(listed)
+	return list_found(function(listed)
 		if listed.is ~= "done" then return told(listed) end
-		local found, rest, list_more = {}, left.below, listed.value.list_more
+		local found, list_more = {}, listed.value.list_more
 		--: is(found, List(files.File))
-		--: is(rest, Optional(Left))
-		if list_more then rest = { folder = left.folder, list_more = list_more, below = rest } end
-		for _, entry in ipairs(listed.value.items) do
-			local below = nil --: is(below, Optional(folders.Folder))
-			if entry.is == "folder" then below = entry elseif entry.is == "file" then
+		for _, one in ipairs(listed.value.items) do
+			local entry = one.entry
+			if entry.is == "file" then
 				local file, is_known = entry.file, false
 				if (entry.count_places or 1) > 1 then
-					local one = seen
-					while one and not is_known do is_known, one = one.file.is_same_as(file), one.before end
+					local before = seen
+					while before and not is_known do is_known, before = before.file.is_same_as(file), before.before end
 					if not is_known then seen = { file = file, before = seen } end
 				end
 				if not is_known then found[#found + 1] = file end
-			else below = nil end
-			if below then rest = { folder = below, below = rest } end
+			else continue end
 		end
-		local next_left, now_seen = rest, seen
-		told(results.part(found, next_left and function(more) return list(next_left, now_seen, more) end))
+		local now_seen = seen
+		told(results.part(found, list_more and function(more) return list(list_more, now_seen, more) end or nil, listed.value.losses))
 	end)
 end
---: is_function(list, { Left, Optional(Seen), results.Told(results.Part(files.File)) }, { Running })
+--: is_function(list, { Function({ results.Told(results.Part(finding.Found)) }, { Running }), Optional(Seen), results.Told(results.Part(files.File)) }, { Running })
 
 return function(options)
 	--: is(options, Options)
 	local tools, folder = options.tools, options.folder
-	local function all(told) return list({ folder = folder }, nil, told) end
+	local function all(told) return list(finding.list_below(tools, folder), nil, told) end
 	--: is_function(all, { results.Told(results.Part(files.File)) }, { Running })
 	local function describe(steps, placed, properties, told)
 		--: is(steps, results.Steps)
