@@ -12,6 +12,8 @@
 --     none now. It's another one after a crash, and nothing that was sent
 --     before is on the card then
 --   new_id(), give_id(id): a number for a picture, for writer():picture
+--   new_writer(), in the options: called for each new process; send() then sends what its result's finish() gives, and
+--     nothing of writer()
 --   send(target, done): sends what was drawn with the writer. target: the
 --     descriptor of the memory that the pixels asked for go to, or nil. done(true)
 --     is called once they are there, in a later poll, or done(false) if they
@@ -45,7 +47,10 @@ local values = require("apart.values")
 --: Export = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = Modifier, most_w = Number, most_h = Number }
 --: Exported = Function({ Optional(Export) }, {})
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }),
---:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String }, {}) }
+--:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String }, {}),
+--:     new_writer = Optional(Function({}, { Writer })) }
+-- What writes orders in place of draw.on_card, for a process that doesn't draw windows.
+--: Writer = { finish = Method({}, { List(memories.Bytes) }) }
 
 --: extends(memories.View, drivers.Bytes_)
 --: extends(linux_files.File, drivers.File)
@@ -179,7 +184,7 @@ function Card:lose(why, is_missing)
 	local opts, connection, waiting, exports = self.opts, self.connection, self.waiting, self.exports
 	if not connection then return end
 	connection:close()
-	self.connection, self.fd, self.own, self.waiting, self.exports, self.nodes = nil, nil, nil, {}, {}, nil
+	self.connection, self.fd, self.own, self.other, self.waiting, self.exports, self.nodes = nil, nil, nil, nil, {}, {}, nil
 	for _, fd in ipairs(self.fds) do opts.c.close(fd) end
 	self.fds = {}
 	opts.socket.wake(self.on_late, nil)
@@ -243,6 +248,8 @@ function Card:receive()
 	for _, message in ipairs(messages) do
 		if message.word == "ready" then
 			self.own, self.nodes, self.ready_at = on_card.new(self.opts.memory), nodes_of(fields_of(message)), self.opts.now_ms()
+			local new_writer = self.opts.new_writer
+			self.other = new_writer and new_writer()
 		elseif message.word == "exported" then
 			local fd, done, about = table.remove(self.fds, 1), self.exports[message.id], fields_of(message)
 			self.exports[message.id] = nil
@@ -363,7 +370,8 @@ function Card:send(target, done)
 	--: is(done, Done)
 	local opts, own = self.opts, self.own
 	if not own then return done(false) end
-	local order = own:finish()
+	local other = self.other
+	local order = other and other:finish() or own:finish()
 	local size = 0
 	for _, part in ipairs(order) do size = size + part:size() end
 	local file, at = self:file(size), 0
@@ -409,9 +417,9 @@ function M.new(opts)
 	local programs = processes({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
 	-- chosen: as choose() has it. card: the one that this means. which: of the drivers is tried. is_told: whether prefer() was called. waiting: who waits for a picture, in the order in which they were sent
 	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, which = 1, chosen = "none", card = nil, is_told = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
-		own = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, files = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
+		own = nil, other = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, files = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
 	--: is(self.card, Optional(cards.Card))
-	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.Cards))
+	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.Cards)); is(self.other, Optional(Writer))
 	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, Map(Number, Exported))
 	--: is(self.waiting, List(Sent)); is(self.files, List(File)); is(self.ids, Set(Number)); is(self.drivers, List(String))
 	self.on_ready = function() self:receive() end

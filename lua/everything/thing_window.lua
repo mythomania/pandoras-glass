@@ -1358,7 +1358,11 @@ function M.open(program, first, saved, told, as)
 			end
 		end
 		--: is_function(click, { pressing.Press }, {})
-		by.open({ begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, files = program.files_at(mine.at, say), change_look = change_look, look_for_folders = function(what)
+		by.open({ begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, drag_of = function(input)
+			local bound = program.bindings.by_press["thing " .. input]
+			local first = bound and bound[1]
+			return first and first.id or nil
+		end, files = program.files_at(mine.at, say), change_look = change_look, look_for_folders = function(what)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, confirm = program.confirm, clock = program.clock, written = program.written, is_cut = function(one) return program.cut.has(one.at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,

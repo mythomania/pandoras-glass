@@ -254,6 +254,12 @@ return {
 		VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT = {
 			256,
 			"VkAccessFlagBits" },
+		VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT = {
+			512,
+			"VkAccessFlagBits" },
+		VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT = {
+			1024,
+			"VkAccessFlagBits" },
 		VK_ACCESS_HOST_READ_BIT = {
 			8192,
 			"VkAccessFlagBits" },
@@ -302,6 +308,12 @@ return {
 		VK_COMMAND_POOL_CREATE_TRANSIENT_BIT = {
 			1,
 			"VkCommandPoolCreateFlagBits" },
+		VK_COMPARE_OP_ALWAYS = {
+			7,
+			"VkCompareOp" },
+		VK_COMPARE_OP_LESS = {
+			1,
+			"VkCompareOp" },
 		VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE = {
 			2,
 			"VkDescriptorType" },
@@ -335,11 +347,17 @@ return {
 		VK_FORMAT_B8G8R8A8_UNORM = {
 			44,
 			"VkFormat" },
+		VK_FORMAT_D32_SFLOAT = {
+			126,
+			"VkFormat" },
 		VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = {
 			128,
 			"VkFormatFeatureFlagBits" },
 		VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT = {
 			256,
+			"VkFormatFeatureFlagBits" },
+		VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT = {
+			512,
 			"VkFormatFeatureFlagBits" },
 		VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT = {
 			1,
@@ -356,11 +374,17 @@ return {
 		VK_IMAGE_ASPECT_COLOR_BIT = {
 			1,
 			"VkImageAspectFlagBits" },
+		VK_IMAGE_ASPECT_DEPTH_BIT = {
+			2,
+			"VkImageAspectFlagBits" },
 		VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT = {
 			128,
 			"VkImageAspectFlagBits" },
 		VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL = {
 			2,
+			"VkImageLayout" },
+		VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL = {
+			3,
 			"VkImageLayout" },
 		VK_IMAGE_LAYOUT_GENERAL = {
 			1,
@@ -388,6 +412,9 @@ return {
 			"VkImageType" },
 		VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT = {
 			16,
+			"VkImageUsageFlagBits" },
+		VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT = {
+			32,
 			"VkImageUsageFlagBits" },
 		VK_IMAGE_USAGE_SAMPLED_BIT = {
 			4,
@@ -443,11 +470,17 @@ return {
 		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT = {
 			1024,
 			"VkPipelineStageFlagBits" },
+		VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT = {
+			256,
+			"VkPipelineStageFlagBits" },
 		VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT = {
 			128,
 			"VkPipelineStageFlagBits" },
 		VK_PIPELINE_STAGE_HOST_BIT = {
 			16384,
+			"VkPipelineStageFlagBits" },
+		VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT = {
+			512,
 			"VkPipelineStageFlagBits" },
 		VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT = {
 			1,
@@ -458,6 +491,9 @@ return {
 		VK_PIPELINE_STAGE_VERTEX_SHADER_BIT = {
 			8,
 			"VkPipelineStageFlagBits" },
+		VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST = {
+			3,
+			"VkPrimitiveTopology" },
 		VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP = {
 			4,
 			"VkPrimitiveTopology" },
@@ -587,6 +623,9 @@ return {
 		VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO = {
 			26,
 			"VkStructureType" },
+		VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO = {
+			25,
+			"VkStructureType" },
 		VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO = {
 			27,
 			"VkStructureType" },
@@ -666,6 +705,8 @@ return {
 			bits = "VkCommandBufferUsageFlagBits" },
 		VkCommandPoolCreateFlags = {
 			bits = "VkCommandPoolCreateFlagBits" },
+		VkCompareOp = {
+			 },
 		VkComponentSwizzle = {
 			 },
 		VkCullModeFlags = {
@@ -685,7 +726,7 @@ return {
 		VkDynamicState = {
 			 },
 		VkExternalMemoryFeatureFlags = {
-			bits = "" },
+			bits = "VkExternalMemoryFeatureFlagBits" },
 		VkExternalMemoryHandleTypeFlagBits = {
 			 },
 		VkExternalMemoryHandleTypeFlags = {
@@ -701,7 +742,7 @@ return {
 		VkFrontFace = {
 			 },
 		VkImageAspectFlags = {
-			bits = "" },
+			bits = "VkImageAspectFlagBits" },
 		VkImageCreateFlags = {
 			bits = "VkImageCreateFlagBits" },
 		VkImageLayout = {
@@ -734,6 +775,8 @@ return {
 			bits = "" },
 		VkPipelineCreateFlags = {
 			bits = "VkPipelineCreateFlagBits" },
+		VkPipelineDepthStencilStateCreateFlags = {
+			bits = "" },
 		VkPipelineDynamicStateCreateFlags = {
 			bits = "" },
 		VkPipelineInputAssemblyStateCreateFlags = {
@@ -771,6 +814,8 @@ return {
 		VkShaderStageFlags = {
 			bits = "VkShaderStageFlagBits" },
 		VkSharingMode = {
+			 },
+		VkStencilOp = {
 			 },
 		VkStructureType = {
 			 },
@@ -830,6 +875,7 @@ return {
 		VkMemoryPropertyFlags = "VkFlags",
 		VkPipelineColorBlendStateCreateFlags = "VkFlags",
 		VkPipelineCreateFlags = "VkFlags",
+		VkPipelineDepthStencilStateCreateFlags = "VkFlags",
 		VkPipelineDynamicStateCreateFlags = "VkFlags",
 		VkPipelineInputAssemblyStateCreateFlags = "VkFlags",
 		VkPipelineLayoutCreateFlags = "VkFlags",
@@ -995,6 +1041,8 @@ return {
 			members = { { const = false, name = "blendEnable", stars = 0, type = "VkBool32" }, { const = false, name = "srcColorBlendFactor", stars = 0, type = "VkBlendFactor" }, { const = false, name = "dstColorBlendFactor", stars = 0, type = "VkBlendFactor" }, { const = false, name = "colorBlendOp", stars = 0, type = "VkBlendOp" }, { const = false, name = "srcAlphaBlendFactor", stars = 0, type = "VkBlendFactor" }, { const = false, name = "dstAlphaBlendFactor", stars = 0, type = "VkBlendFactor" }, { const = false, name = "alphaBlendOp", stars = 0, type = "VkBlendOp" }, { const = false, name = "colorWriteMask", optional = "true", stars = 0, type = "VkColorComponentFlags" } } },
 		VkPipelineColorBlendStateCreateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkPipelineColorBlendStateCreateFlags" }, { const = false, name = "logicOpEnable", stars = 0, type = "VkBool32" }, { const = false, free = true, name = "logicOp", stars = 0, type = "VkLogicOp" }, { const = false, name = "attachmentCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "attachmentCount", name = "pAttachments", optional = "true", stars = 1, type = "VkPipelineColorBlendAttachmentState" }, { const = false, count = "4", name = "blendConstants", stars = 0, type = "float" } } },
+		VkPipelineDepthStencilStateCreateInfo = {
+			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkPipelineDepthStencilStateCreateFlags" }, { const = false, name = "depthTestEnable", stars = 0, type = "VkBool32" }, { const = false, name = "depthWriteEnable", stars = 0, type = "VkBool32" }, { const = false, name = "depthCompareOp", stars = 0, type = "VkCompareOp" }, { const = false, name = "depthBoundsTestEnable", stars = 0, type = "VkBool32" }, { const = false, name = "stencilTestEnable", stars = 0, type = "VkBool32" }, { const = false, name = "front", stars = 0, type = "VkStencilOpState" }, { const = false, name = "back", stars = 0, type = "VkStencilOpState" }, { const = false, name = "minDepthBounds", stars = 0, type = "float" }, { const = false, name = "maxDepthBounds", stars = 0, type = "float" } } },
 		VkPipelineDynamicStateCreateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkPipelineDynamicStateCreateFlags" }, { const = false, name = "dynamicStateCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "dynamicStateCount", name = "pDynamicStates", stars = 1, type = "VkDynamicState" } } },
 		VkPipelineInputAssemblyStateCreateInfo = {
@@ -1024,6 +1072,8 @@ return {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkRenderPassCreateFlags" }, { const = false, name = "attachmentCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "attachmentCount", name = "pAttachments", stars = 1, type = "VkAttachmentDescription" }, { const = false, name = "subpassCount", stars = 0, type = "uint32_t" }, { const = true, len = "subpassCount", name = "pSubpasses", stars = 1, type = "VkSubpassDescription" }, { const = false, name = "dependencyCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "dependencyCount", name = "pDependencies", stars = 1, type = "VkSubpassDependency" } } },
 		VkShaderModuleCreateInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO" }, { const = true, free = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "flags", optional = "true", stars = 0, type = "VkShaderModuleCreateFlags" }, { const = false, name = "codeSize", stars = 0, type = "size_t" }, { const = true, len = "codeSize / 4", name = "pCode", stars = 1, type = "uint32_t" } } },
+		VkStencilOpState = {
+			members = { { const = false, name = "failOp", stars = 0, type = "VkStencilOp" }, { const = false, name = "passOp", stars = 0, type = "VkStencilOp" }, { const = false, name = "depthFailOp", stars = 0, type = "VkStencilOp" }, { const = false, name = "compareOp", stars = 0, type = "VkCompareOp" }, { const = false, name = "compareMask", stars = 0, type = "uint32_t" }, { const = false, name = "writeMask", stars = 0, type = "uint32_t" }, { const = false, name = "reference", stars = 0, type = "uint32_t" } } },
 		VkSubmitInfo = {
 			members = { { const = false, name = "sType", stars = 0, type = "VkStructureType", value = "VK_STRUCTURE_TYPE_SUBMIT_INFO" }, { const = true, name = "pNext", optional = "true", stars = 1, type = "void" }, { const = false, name = "waitSemaphoreCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "waitSemaphoreCount", name = "pWaitSemaphores", stars = 1, type = "VkSemaphore" }, { const = true, len = "waitSemaphoreCount", name = "pWaitDstStageMask", optional = "false,true", stars = 1, type = "VkPipelineStageFlags" }, { const = false, name = "commandBufferCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "commandBufferCount", name = "pCommandBuffers", stars = 1, type = "VkCommandBuffer" }, { const = false, name = "signalSemaphoreCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "signalSemaphoreCount", name = "pSignalSemaphores", stars = 1, type = "VkSemaphore" } } },
 		VkSubpassDescription = {
