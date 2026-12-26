@@ -5,7 +5,7 @@
 --   view with an `is` have the path of the item, whether it's currently created or not. The id of a column is that of its table, # and
 --   its number. The table is its parent, but doesn't count it as a child.
 --   A cell of a table that draws its cells itself has the path of the table, ##, its column, # and the key of its row.
---   What a control draws itself without elements (controls.Is.inner) has the path of the control, #~ and its key.
+--   Content that a control draws itself without elements (controls.Is.inner) has the path of the control, #~ and its key.
 --   meaning:about(id) -> About, or nil if the element doesn't exist any more
 --   meaning:child(id, i) -> id, or nil if it isn't loaded yet; meaning:parent(id) -> id, index
 --   meaning:focus() -> the id of the focused element; in a view, that of the active item
