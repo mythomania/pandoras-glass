@@ -21,12 +21,14 @@ import { Changes } from "../things/changes.js";
  * @property {() => number} [now_ms]
  * @property {string | undefined} [text]
  * @property {boolean} [multiline]
+ * @property {boolean} [can_change]
  * @property {((text: string) => void) | undefined} [changed] told of another text, but not of the one that it begins with
  */
 
 export class Field {
 	#changes = new Changes();
 	#has_lines;
+	#can_change;
 	#changed;
 
 	/**
@@ -35,6 +37,7 @@ export class Field {
 	 */
 	constructor(options, saved) {
 		this.#has_lines = options.multiline ?? false;
+		this.#can_change = options.can_change ?? true;
 		this.#changed = options.changed;
 		/** It wants the focus; until it has it. */
 		this.asks = false;
@@ -99,6 +102,20 @@ export class Field {
 	/** @param {Options} options */
 	adopt(options) {
 		this.#changed = options.changed;
+		if (options.can_change !== undefined) this.let_change(options.can_change);
+	}
+
+	/** Whether a person can. */
+	can_change() {
+		this.#changes.read("");
+		return this.#can_change;
+	}
+
+	/** @param {boolean} so */
+	let_change(so) {
+		if (this.#can_change === so) return;
+		this.#can_change = so;
+		this.touched();
 	}
 
 	/** Whoever does something to `on` calls it afterwards. */

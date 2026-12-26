@@ -251,6 +251,22 @@ function T.a_text_field()
 	t:double("textbox", "f") eq(field.on:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
 end
 
+-- One that is there for reading only: chosen and copied from, but not changed, and what would change it is left to others.
+function T.a_text_that_cant_be_changed()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { text = "one two", can_change = false, now_ms = zero })
+	local t = start(function() return column({ field_element("f", field) }) end, kept)
+	t:key("tab") eq(t:key("left", "ctrl shift"), true) t:key("c", "ctrl") eq(t.copied.clipboard, "two")
+	t.copied.clipboard = "three"
+	t:key("x", "ctrl") t:key("v", "ctrl") eq(t.copied.clipboard, "three")
+	for _, key in ipairs({ "backspace", "delete", "enter" }) do eq(t:key(key), false, key) end
+	t:type("x") eq(field.on.text, "one two") eq(#field.on.done, 0)
+	field:let_change(true) t:settle()
+	t:type("x") eq(field.on.text, "one x")
+	kept:field("f", { can_change = false, now_ms = zero }) t:settle()
+	eq(t:key("z", "ctrl"), false) eq(field.on.text, "one x")
+end
+
 function T.selecting_with_the_mouse_is_shown()
 	local kept = keeping.new(nil)
 	local field = kept:field("f", { text = "some words", now_ms = zero })
