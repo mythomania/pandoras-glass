@@ -5,6 +5,7 @@
 local by_formula = require("media.by_formula")
 local ffmpeg = require("commands.made.ffmpeg")
 local formulas = require("media.formulas")
+local formula_text = require("media.formula_text")
 local images = require("media.images")
 local kernels = require("media.kernels")
 local memories = require("bind.memory")
@@ -145,10 +146,10 @@ return function(workshop, memory)
 			return "(" .. (step.mixing == "light" and channel ~= "opacity" and lit(text) or text) .. ")"
 		end, x_px = ("((X+%s)/%s)"):format(number(frame.left_px + 0.5), number(step.px_per_unit)), y_px = ("((Y+%s)/%s)"):format(number(frame.top_px + 0.5), number(step.px_per_unit)),
 			least = function(a, b) return ("min(%s,%s)"):format(a, b) end, greatest = function(a, b) return ("max(%s,%s)"):format(a, b) end, power = function(a, b) return ("pow(%s,%s)"):format(a, b) end,
-			sine = function(a) return ("sin(%s)"):format(a) end, if_less = function(a, b, c, d) return ("if(lt(%s,%s),%s,%s)"):format(a, b, c, d) end } --: is(own, formulas.Language)
+			sine = function(a) return ("sin(%s)"):format(a) end, if_less = function(a, b, c, d) return ("if(lt(%s,%s),%s,%s)"):format(a, b, c, d) end } --: is(own, formula_text.Language)
 		local text = table.concat(heads) .. (#list > 1 and ("hstack=inputs=%d,"):format(#list) or "") .. "format=gbrap16le," .. geq(function(channel)
-			if channel == "opacity" then return stored(formulas.written(step.opacity, own), "sRGB") end
-			return stored(formulas.written(channel == "red" and step.red or channel == "green" and step.green or step.blue, own), step.mixing)
+			if channel == "opacity" then return stored(formula_text.written(step.opacity, own), "sRGB") end
+			return stored(formula_text.written(channel == "red" and step.red or channel == "green" and step.green or step.blue, own), step.mixing)
 		end) .. (",crop=%d:%d:0:0:exact=1"):format(frame.width_px, frame.height_px)
 		return { inputs = inputs, sizes = sizes, filters = function() return text end }
 	end

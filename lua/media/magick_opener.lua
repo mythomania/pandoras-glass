@@ -1,14 +1,15 @@
 -- Opens pictures with ImageMagick 7: also SVG, and with what the file says of itself.
 --
 --   magick_opener(workshop, memory) -> a PictureOpener (media.opening). workshop: media.workshop's, with the program `magick`
---   It reads files with the user's rights, so it isn't for those of strangers: library_opener is
+--   The program has to be shut in (linux.commands), as a file can be from anybody: it gets that one file and no network, so an SVG that names others shows nothing there
 local films = require("media.films")
-local folders = require("folders.folder")
+local files = require("files.file")
 local images = require("media.images")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
 local opening = require("media.opening")
 local pictures = require("media.pictures")
+local recognizing = require("media.recognizing")
 local results = require("results")
 local workshops = require("media.workshop")
 
@@ -47,8 +48,8 @@ return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
 
-	local function given(ending, content, all, width, height)
-		--: is(ending, String)
+	local function given(kind, content, all, width, height)
+		--: is(kind, String)
 		--: is(content, String)
 		--: is(all, List(Shown))
 		--: is(width, Number)
@@ -61,8 +62,8 @@ return function(workshop, memory)
 				if at >= start then number = i - 1 end
 				start = start + one.seconds
 			end
-			return workshops.work(workshop, { { ending = ending, content = content } }, function(bench)
-				local list = { command.raw(bench.names[1] or "") } --: is(list, Arguments)
+			return workshops.work(workshop, { { ending = "picture", content = content } }, function(bench)
+				local list = { command.raw(kind .. ":" .. (bench.names[1] or "")) } --: is(list, Arguments)
 				-- Those of an animation can be only what changed since the one before.
 				if #all > 1 then for _, one in ipairs({ command.coalesce(), command.raw("("), command.clone(("%d"):format(number)), command.raw(")"), command.delete(("0-%d"):format(#all - 1)) }) do list[#list + 1] = one end end
 				for _, one in ipairs({ command.auto_orient(), command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") }) do list[#list + 1] = one end
@@ -76,15 +77,17 @@ return function(workshop, memory)
 	--: is_function(given, { String, String, List(Shown), Number, Number }, { pictures.Picture })
 
 	return { open = function(file, told)
-		--: is(file, folders.File)
+		--: is(file, files.File)
 		local steps = results.steps()
-		-- Only letters and digits, as it takes some other ends for something to do.
-		local ending = (file.name:match("%.(%w+)$") or "picture"):lower()
 		steps.now(file.read(function(read)
 			if read.is ~= "done" then return told(read) end
 			local content = read.value
-			steps.now(workshops.work(workshop, { { ending = ending, content = content } }, function(bench)
-				local name = bench.names[1] or ""
+			local known = recognizing.picture(content:sub(1, recognizing.MOST_BYTES))
+			if not known then return told(results.failed("this is no picture, or none of a format that is known here")) end
+			local kind = known
+			steps.now(workshops.work(workshop, { { ending = "picture", content = content } }, function(bench)
+				-- It would find out by itself, but take a script for one, too.
+				local name = kind .. ":" .. (bench.names[1] or "")
 				bench.run(command.call({ command.raw(name), command.format("%m\n%w\n%h\n%W\n%H\n%T\n%[orientation]\n"), command.raw("info:-") }), nil, function(output)
 					local all = {} --: is(all, List(Shown))
 					for format, width, height, wide, high, hundredths, orientation in output:gmatch("([^\n]+)\n(%d+)\n(%d+)\n(%d+)\n(%d+)\n(%d+)\n([^\n]*)\n") do
@@ -102,7 +105,7 @@ return function(workshop, memory)
 						elseif first.format == "AVIF" or first.format == "HEIC" then losses[1] = { what = "what its colors mean, if it says so without a profile", why = "ImageMagick doesn't tell, and takes them for sRGB" } end
 						local width, height = first.width, first.height
 						if TURNED[first.orientation] then width, height = height, width end
-						local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(ending, content, all, width, height) --: is(picture, pictures.Picture)
+						local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height) --: is(picture, pictures.Picture)
 						local function tell(profile)
 							--: is(profile, Optional(String))
 							local opened = { picture = picture, icc_profile = profile, about = about, close = function() end } --: is(opened, opening.OpenedPicture)

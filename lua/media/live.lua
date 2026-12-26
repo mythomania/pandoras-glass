@@ -1,9 +1,8 @@
 -- What is there only now, such as a camera, a microphone, a screen or a stream. docs/making.md
 --
 --   Live: pictures, sound: what comes, or nil if it doesn't have that. Pictures are opaque or not, and all of one size
---     follow(on, told): from now on, calls on.picture(image, at_seconds) and on.sound(samples, at_seconds), of which one can be nil, with the seconds since its beginning, which is the same for
---       both. Samples come without gaps, but where on.missed(what, seconds) says so: "pictures" or "sound", because the program was too slow or the source had none. told: done once the
---       source has ended by itself; stopped
+--     follow(on, told): from now on, calls on.picture and on.sound, of which one can be nil, with the seconds since its beginning, which is the same for both. Samples come without gaps, but
+--       where on.missed says so, because the program was too slow or the source had none. told: done once the source has ended by itself; stopped
 --   What came isn't changed any more, so it can be kept.
 --
 --   live.newest(tools, live, told) -> { source, running }: source: a PictureSource whose picture is always the newest, whatever time is asked for; until there is one, whoever reads waits. So a
@@ -25,14 +24,17 @@ local M = {}
 --: LivePictures = { width_px = Number, height_px = Number, pictures_per_second = Optional(Number) }
 --: LiveSound = { channels = Number, samples_per_second = Number }
 --: Kind = OneOf("pictures", "sound")
---: On = { picture = Optional(Function({ images.Image, Number }, {})), sound = Optional(Function({ sounds.Samples, Number }, {})), missed = Function({ Kind, Number }, {}) }
+--: PictureNow = { image = images.Image, at_seconds = Number }
+--: SoundNow = { samples = sounds.Samples, at_seconds = Number }
+--: Missed = { what = Kind, seconds = Number }
+--: On = { picture = Optional(Function({ PictureNow }, {})), sound = Optional(Function({ SoundNow }, {})), missed = Function({ Missed }, {}) }
 --: Live = { pictures = Optional(LivePictures), sound = Optional(LiveSound), follow = Function({ On, results.Told(results.Nothing) }, { results.Running }) }
---: Newest = { source = pictures.PictureSource, running = results.Running }
---: Most = { seconds = Number, bytes = Number }
---: Options = { tools = results.Tools, memory = memories.Memory }
---: Keeping = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})), finish = Function({}, {}) }
---: Seen = { at = Number, image = images.Image }
---: Heard = { first = Number, samples = sounds.Samples }
+--: local Newest = { source = pictures.PictureSource, running = results.Running }
+--: local Most = { seconds = Number, bytes = Number }
+--: local Options = { tools = results.Tools, memory = memories.Memory }
+--: local Keeping = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})), finish = Function({}, {}) }
+--: local Seen = { at = Number, image = images.Image }
+--: local Heard = { first = Number, samples = sounds.Samples }
 
 function M.newest(tools, live, told)
 	--: is(tools, results.Tools)
@@ -52,7 +54,8 @@ function M.newest(tools, live, told)
 		for _, one in pairs(all) do one(result) end
 	end
 	--: is_function(tell_all, { results.Result(images.Image) }, {})
-	local running = live.follow({ picture = function(image)
+	local running = live.follow({ picture = function(now)
+		local image = now.image
 		newest = image
 		tell_all(results.done(image))
 	end, sound = nil, missed = function() end }, function(result)
@@ -114,7 +117,8 @@ function M.keep(options, live, most, told)
 		end
 		if sounding and #heard > 0 then
 			local rate, channels = sounding.samples_per_second, sounding.channels
-			local sound = { is = "given", source = { channels = channels, samples_per_second = rate, seconds = ends_at, read = function(from, count, hear)
+			local sound = { is = "given", source = { channels = channels, samples_per_second = rate, seconds = ends_at, read = function(stretch, hear)
+				local from, count = stretch.first, stretch.count
 				local out = mixing.new(memory, rate, channels, count)
 				for _, one in ipairs(heard) do
 					local begin, last = max(from, one.first), min(from + count, one.first + one.samples.count)
@@ -141,16 +145,18 @@ function M.keep(options, live, most, told)
 		end
 	end
 	--: is_function(took, { Number, Number }, {})
-	local on = { picture = nil, sound = nil, missed = function(what, seconds) missed[what] = (missed[what] or 0) + seconds end } --: is(on, On)
+	local on = { picture = nil, sound = nil, missed = function(one) missed[one.what] = (missed[one.what] or 0) + one.seconds end } --: is(on, On)
 	if shown then
-		on.picture = function(image, at)
+		on.picture = function(now)
+			local image, at = now.image, now.at_seconds
 			if is_over or at >= most.seconds or bytes >= most.bytes then return end
 			seen[#seen + 1] = { at = at, image = image }
 			took(image.frame.width_px * image.frame.height_px * 8, at + (shown.pictures_per_second and 1 / shown.pictures_per_second or 0))
 		end
 	end
 	if sounding then
-		on.sound = function(samples, at)
+		on.sound = function(now)
+			local samples, at = now.samples, now.at_seconds
 			if is_over or at >= most.seconds or bytes >= most.bytes then return end
 			heard[#heard + 1] = { first = floor(at * samples.samples_per_second + 0.5), samples = samples }
 			took(samples.count * samples.channels * 4, at + samples.count / samples.samples_per_second)

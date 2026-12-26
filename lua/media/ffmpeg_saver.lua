@@ -5,7 +5,7 @@
 --   pictures are in a file that loses nothing, which needs its room
 local ffmpeg = require("commands.made.ffmpeg")
 local films = require("media.films")
-local folders = require("folders.folder")
+local files = require("files.file")
 local images = require("media.images")
 local memories = require("bind.memory")
 local mixing = require("media.mixing")
@@ -37,6 +37,8 @@ local TRIES, AIM = 5, 0.97
 local GOOD_SOUND, SOUND_SHARE = 128000, 0.25
 -- Below this there's no picture any more (bits per second).
 local LEAST_PICTURES = 2000
+-- How many times as long as the film lasts one pass of encoding it can take.
+local SLOWEST = 200
 -- How many pictures there are at most between two that stand for themselves, where one can go to and cut (seconds).
 local APART = 5
 local OF_OPUS = { 8000, 12000, 16000, 24000, 48000 } --: is(OF_OPUS, List(Number))
@@ -96,12 +98,11 @@ return function(options)
 	--: is(formats, List(saving.FilmFormat))
 	for i, kind in ipairs(KINDS) do formats[i] = kind.format end
 
-	local function problem_of(film, how, kind, rate)
-		--: is(film, films.Film)
-		--: is(how, saving.HowFilm)
+	local function problem_of(how, kind, rate)
+		--: is(how, saving.FilmToSave)
 		--: is(kind, Optional(Kind))
 		--: is(rate, Number)
-		local problem = saving.problem_of_film(film, how, formats)
+		local film, problem = how.film, saving.problem_of_film(how, formats)
 		if problem or not kind then return problem or "FFmpeg doesn't write this here" end
 		if #film.sounds > 0 then
 			local rates, is_known = kind.rates, rate % 1 == 0
@@ -119,20 +120,18 @@ return function(options)
 		if picture and kind.pictures and not pictures.frame_of(picture) then return "the picture has no edges" end
 		return nil
 	end
-	--: is_function(problem_of, { films.Film, saving.HowFilm, Optional(Kind), Number }, { Optional(String) })
+	--: is_function(problem_of, { saving.FilmToSave, Optional(Kind), Number }, { Optional(String) })
 
-	local function save(film, how, place, told)
-		--: is(film, films.Film)
-		--: is(how, saving.HowFilm)
-		--: is(place, folders.NewPlace)
-		--: is(told, results.Told(results.WithLosses(folders.File)))
-		local found, rate = nil, how.samples_per_second or 48000
+	local function save(how, told)
+		--: is(how, saving.FilmToSave)
+		--: is(told, results.Told(results.WithLosses(files.File)))
+		local film, found, rate = how.film, nil, how.samples_per_second or 48000
 		--: is(found, Optional(Kind))
 		for _, one in ipairs(KINDS) do if one.format.name == how.format.name then found = one end end
-		local problem = problem_of(film, how, found, rate)
+		local problem = problem_of(how, found, rate)
 		if problem or not found then return results.later(tools, told, results.failed(problem or "")) end
 		local kind = found
-		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(film, how), results.steps_with_progress()
+		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(how), results.steps_with_progress()
 		local picture = kind.pictures and film.picture or nil
 		local count_of_sounds = min(#film.sounds, format.most_sounds)
 		if kind.muxer == "mp4" then
@@ -147,8 +146,8 @@ return function(options)
 		local picture_rate = how.pictures_per_second or film.pictures_per_second or 1
 		local total_pictures = max(1, ceil(film.seconds * picture_rate - 1e-6))
 
-		progress.now(workshops.work(workshop, {}, function(bench)
-			--: is(bench, workshops.Bench(folders.File))
+		progress.now(workshops.work(workshops.for_longer(workshop, film.seconds * SLOWEST), {}, function(bench)
+			--: is(bench, workshops.Bench(files.File))
 			local track_files, text_files, cover_file, about_file = {}, {}, nil, bench.name("txt")
 			--: is(track_files, List(String))
 			--: is(text_files, List(String))
@@ -161,10 +160,7 @@ return function(options)
 					local kept = read_described(output)
 					for one, value in pairs(film.about) do if kept[one:lower()] ~= value then losses[#losses + 1] = { what = one, why = "it can't be written into " .. format.name .. (kept[one:lower()] and " as it is" or "") } end end
 					bench.find(name, function(file)
-						bench.steps.now(folders.copy_file(file, place, function(copied)
-							if copied.is ~= "done" then return bench.tell(copied) end
-							bench.tell(results.done(copied.value.value))
-						end))
+						bench.steps.now(pieces.copy(file, how.to, bench.tell))
 					end)
 				end)
 			end
@@ -256,9 +252,10 @@ return function(options)
 						if quality.is ~= "at most" then return finish(name) end
 						local most = quality.bytes
 						bench.find(name, function(file)
-							if file.size_bytes <= most then return finish(name) end
+							local size = file.size_bytes or 0
+							if size <= most then return finish(name) end
 							-- What was too much is left out of the pictures, or of the sound if there are none, and a little more each time.
-							local over = (file.size_bytes - most) * 8 / film.seconds + most * 8 / film.seconds * 0.01 * tries
+							local over = (size - most) * 8 / film.seconds + most * 8 / film.seconds * 0.01 * tries
 							if tries >= TRIES or not source and sound_bits <= kind.least_sound then return bench.tell(results.failed("it can't be made as small as this")) end
 							if source then picture_bits = floor(picture_bits - over) else sound_bits = sound_within(sound_bits - over) end
 							try()
@@ -330,10 +327,7 @@ return function(options)
 			--: is_function(encode, {}, {})
 
 			local function describe()
-				bench.steps.now(bench.folder.add_file({ name = about_file, content = described(film) }, function(added)
-					if added.is ~= "done" then return bench.tell(added) end
-					encode()
-				end))
+				bench.add(about_file, described(film), encode)
 			end
 			--: is_function(describe, {}, {})
 
@@ -368,11 +362,10 @@ return function(options)
 						local ends = min(film.seconds, line.seconds and line.at_seconds + line.seconds or following and following.at_seconds or film.seconds)
 						inside[#inside + 1] = { at_seconds = at, seconds = ends - at, text = line.text }
 					end
-					bench.steps.now(bench.folder.add_file({ name = name, content = srt.write(inside) }, function(added)
-						if added.is ~= "done" then return bench.tell(added) end
+					bench.add(name, srt.write(inside), function()
 						text_files[#text_files + 1] = name
 						add_texts()
-					end))
+					end)
 				end))
 			end
 			--: is_function(add_texts, {}, {})
@@ -382,7 +375,7 @@ return function(options)
 				if not track then return add_texts() end
 				local channels, total, at, name = how.channels or sounds.channels_of(track.sound), floor(film.seconds * rate + 0.5), 0, bench.name("raw")
 				local before = #track_files * film.seconds
-				bench.steps.now(pieces.write({ folder = bench.folder, name = name }, function(give)
+				bench.steps.now(pieces.write(pieces.in_folder({ folder = bench.folder, name = name }), { size_bytes = total * channels * 4 }, function(give)
 					if at >= total then return give(nil, nil) end
 					local count = min(total - at, PIECE * rate)
 					bench.steps.now(mixing.mix({ tools = tools, memory = memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
@@ -400,13 +393,13 @@ return function(options)
 			--: is_function(add_sounds, {}, {})
 			add_sounds()
 		end, function(result)
-			--: is(result, results.Result(folders.File))
+			--: is(result, results.Result(files.File))
 			if result.is ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end))
 		return progress.running
 	end
-	--: is_function(save, { films.Film, saving.HowFilm, folders.NewPlace, results.Told(results.WithLosses(folders.File)) }, { results.Running })
+	--: is_function(save, { saving.FilmToSave, results.Told(results.WithLosses(files.File)) }, { results.Running })
 
 	return { name = "FFmpeg", formats = formats, save = save }
 end

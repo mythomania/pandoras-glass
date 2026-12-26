@@ -51,15 +51,15 @@ local M = {}
 --: Kernel = OneOf("lanczos3", "triangle", "nearest")
 --: Blend = OneOf("normal", "multiply", "screen", "add")
 --: PictureSource = { width_px = Number, height_px = Number, seconds = Optional(Number), read = Function({ Number, results.Told(images.Image) }, { results.Running }) }
---: Font = { content = String }
+--: Font = { content = results.Content(String) }
 --: Stop = { at = Number, color = images.Color }
 
 --: Given = { is = "given", source = PictureSource }
 --: Plain = { is = "color", color = images.Color }
 --: Gradient = { is = "gradient", shape = OneOf("linear", "radial"), from_x_px = Value, from_y_px = Value, to_x_px = Value, to_y_px = Value, stops = List(Stop), mixing = Optional(Mixing) }
 --: Noise = { is = "noise", seed = Number, mean = Number, standard_deviation = Number }
---: Text = { is = "text", text = String, font = Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
---: Svg = { is = "SVG", content = String, width_px = Number, height_px = Number }
+--: Text = { is = "text", text = results.Content(String), font = Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
+--: Svg = { is = "SVG", content = results.Content(String), width_px = Number, height_px = Number }
 --: Framed = { is = "framed", picture = Picture, left_px = Value, top_px = Value, width_px = Value, height_px = Value }
 --: Moved = { is = "moved", picture = Picture, right_px = Value, down_px = Value, mixing = Optional(Mixing) }
 --: Flipped = { is = "flipped", picture = Picture, exchanged = OneOf("left and right", "top and bottom") }

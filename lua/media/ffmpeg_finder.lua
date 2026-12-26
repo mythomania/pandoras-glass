@@ -33,7 +33,7 @@ return function(workshop, memory)
 			bench.feed(command.call({ command.hide_banner(), command.raw("-nostats"), command.f("f32le"), command.ar(("%d"):format(rate), nil), command.ch_layout(("%dc"):format(source.channels), nil), command.i("pipe:0"), command.af(filters), command.f("null"), command.raw("-") }), function(give)
 				if at >= total then return give(nil) end
 				local count = min(total - at, math.floor(PIECE * rate))
-				bench.steps.now(source.read(at, count, function(result)
+				bench.steps.now(source.read({ first = at, count = count }, function(result)
 					if result.is ~= "done" then return bench.tell(result) end
 					at = at + count
 					progress.tell_progress({ done = at / rate, total = seconds, unit = "seconds" })
@@ -53,15 +53,15 @@ return function(workshop, memory)
 	end
 	--: is_function(problem_of, { sounds.SoundSource }, { Optional(String) })
 
-	local function find_silence(source, limit, told)
-		--: is(source, sounds.SoundSource)
-		--: is(limit, finding.SilenceLimit)
+	local function find_silence(wanted, told)
+		--: is(wanted, finding.SilenceSearch)
 		--: is(told, results.Told(List(finding.Silence)))
+		local source = wanted.source
 		local problem = problem_of(source)
 		if problem then return results.later(tools, told, results.failed(problem)) end
 		local rate = source.samples_per_second
 		-- Just above, as it wants samples below it. And it doesn't tell a piece that is exactly as long as wanted.
-		return listen(source, ("silencedetect=noise=%.12g:duration=%.6f"):format(limit.quieter_than * (1 + 1e-6) + 1e-12, math.max(0, limit.at_least_seconds - 1 / rate)), function(result)
+		return listen(source, ("silencedetect=noise=%.12g:duration=%.6f"):format(wanted.quieter_than * (1 + 1e-6) + 1e-12, math.max(0, wanted.at_least_seconds - 1 / rate)), function(result)
 			--: is(result, results.Result(String))
 			if result.is ~= "done" then return told(result) end
 			local found, from = {}, nil
@@ -73,14 +73,14 @@ return function(workshop, memory)
 				if seconds then seconds = math.floor(seconds * rate + 0.5) / rate end
 				if what == "start" then from = seconds
 				elseif seconds and start then
-					if seconds - start >= limit.at_least_seconds - 1e-9 then found[#found + 1] = { from_seconds = math.max(0, start), seconds = seconds - math.max(0, start) } end
+					if seconds - start >= wanted.at_least_seconds - 1e-9 then found[#found + 1] = { from_seconds = math.max(0, start), seconds = seconds - math.max(0, start) } end
 					from = nil
 				end
 			end
 			told(results.done(found))
 		end)
 	end
-	--: is_function(find_silence, { sounds.SoundSource, finding.SilenceLimit, results.Told(List(finding.Silence)) }, { results.Running })
+	--: is_function(find_silence, { finding.SilenceSearch, results.Told(List(finding.Silence)) }, { results.Running })
 
 	local function measure_loudness(source, told)
 		--: is(source, sounds.SoundSource)
@@ -103,13 +103,13 @@ return function(workshop, memory)
 	end
 	--: is_function(measure_loudness, { sounds.SoundSource, results.Told(finding.Loudness) }, { results.Running })
 
-	local function find_scene_changes(source, how, told)
-		--: is(source, pictures.PictureSource)
-		--: is(how, finding.SceneLimit)
+	local function find_scene_changes(wanted, told)
+		--: is(wanted, finding.SceneSearch)
 		--: is(told, results.Told(List(finding.SceneChange)))
+		local source = wanted.source
 		local seconds = source.seconds
 		if not seconds then return results.later(tools, told, results.failed("nobody says how long it is")) end
-		local total, number, progress, count = math.ceil(seconds * how.pictures_per_second - 1e-6), 0, results.steps_with_progress(), source.width_px * source.height_px
+		local total, number, progress, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), 0, results.steps_with_progress(), source.width_px * source.height_px
 		if total < 2 then
 			local none = {} --: is(none, List(finding.SceneChange))
 			return results.later(tools, told, results.done(none))
@@ -119,7 +119,7 @@ return function(workshop, memory)
 			bench.feed(command.call({ command.hide_banner(), command.loglevel("error"), command.f("rawvideo"), command.pix_fmt("gray16le", nil), command.s(size, nil), command.i("pipe:0"),
 				command.vf("scale=in_range=pc:out_range=pc,format=yuv444p16le,tblend=c0_mode=difference:c1_mode=normal:c2_mode=normal,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-"), command.f("null"), command.raw("-") }), function(give)
 				if number >= total then return give(nil) end
-				bench.steps.now(source.read(number / how.pictures_per_second, function(result)
+				bench.steps.now(source.read(number / wanted.pictures_per_second, function(result)
 					if result.is ~= "done" then return bench.tell(result) end
 					local brightness, values = images.brightness(memory, result.value), memory.UInt16s(count)
 					for i = 0, count - 1 do values:set(i, math.floor(brightness:get(i) * 65535 + 0.5)) end
@@ -135,7 +135,7 @@ return function(workshop, memory)
 					n = n + 1
 					local own = (tonumber(value) or 0) / 65535
 					local least = min(own, abs(own - last))
-					if least > how.least then found[#found + 1] = { at_seconds = n / how.pictures_per_second, difference = least } end
+					if least > wanted.least then found[#found + 1] = { at_seconds = n / wanted.pictures_per_second, difference = least } end
 					last = own
 				end
 				bench.tell(results.done(found))
@@ -143,7 +143,7 @@ return function(workshop, memory)
 		end, told))
 		return progress.running
 	end
-	--: is_function(find_scene_changes, { pictures.PictureSource, finding.SceneLimit, results.Told(List(finding.SceneChange)) }, { results.Running })
+	--: is_function(find_scene_changes, { finding.SceneSearch, results.Told(List(finding.SceneChange)) }, { results.Running })
 
 	return { sounds = { name = "FFmpeg", most_off_seconds = 1e-6, most_off_decibels = 0.01, find_silence = find_silence, measure_loudness = measure_loudness }, scenes = { name = "FFmpeg", most_off = 5e-5, find_scene_changes = find_scene_changes } }
 end

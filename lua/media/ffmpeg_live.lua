@@ -13,6 +13,7 @@ local memories = require("bind.memory")
 local mixing = require("media.mixing")
 local places = require("commands.places")
 local results = require("results")
+local workshops = require("media.workshop")
 
 local floor = math.floor
 
@@ -112,7 +113,7 @@ return function(options, inputs, wanted)
 					image.values:set(i + 2, bytes:get(i) * 257)
 					image.values:set(i + 3, bytes:get(i + 3) * 257)
 				end
-				hear(image, at)
+				hear({ image = image, at_seconds = at })
 			elseif kind == "wb" and sounding then
 				local count, at = floor(#content / 4 / channels), count_of_samples / sounding.samples_per_second
 				count_of_samples = count_of_samples + count
@@ -120,10 +121,10 @@ return function(options, inputs, wanted)
 				if count == 0 or not hear then return end
 				local samples = mixing.new(options.memory, sounding.samples_per_second, channels, count)
 				samples.values:bytes():put(0, content:sub(1, count * channels * 4))
-				hear(mixing.with_channels(options.memory, samples, sounding.channels), at)
+				hear({ samples = mixing.with_channels(options.memory, samples, sounding.channels), at_seconds = at })
 			end
 		end)
-		local run, why, refusal = options.program:run(command.call(list), { directory = options.place, environment = options.environment, input = nil, network = true, notes_files = nil }, {
+		local run, why, refusal = options.program:run(command.call(list), { directory = options.place, environment = options.environment, input = nil, network = true, notes_files = nil, limits = { memory_bytes = workshops.MOST_MEMORY_BYTES, seconds = nil } }, {
 			output = take, said = function(bytes) if #said < 100 then said[#said + 1] = bytes end end, ended = function(ending)
 				if is_over then return end
 				is_over = true

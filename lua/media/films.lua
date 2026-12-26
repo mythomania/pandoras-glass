@@ -6,7 +6,7 @@
 --     sounds: Tracks, of which one is heard at a time, such as languages. language: as in the file, mostly three letters of ISO 639-2
 --     subtitles: the same. texts: Texts. chapters: in the order of their times
 --     about: what the file says of itself, by lower-case names such as "title" and "artist". cover: a picture that belongs to it, such as that of an album
---   Texts: "lines": they are there; "given": read(from_seconds, to_seconds, told): those that are seen at some moment in between, in their order; "in time", "sequence": as with sounds
+--   Texts: "lines": they are there; "given": read({ from_seconds, to_seconds }, told): those that are seen at some moment in between, in their order; "in time", "sequence": as with sounds
 --   Line: seconds: how long it's seen, or nil: until the next one
 --
 --   films.lines_between(tools, texts, from_seconds, to_seconds, told) -> a Running: Lines of any Texts
@@ -23,9 +23,10 @@ local max, min = math.max, math.min
 
 local M = {}
 
---: Line = { at_seconds = Number, seconds = Optional(Number), text = String }
+--: Line = { at_seconds = Number, seconds = Optional(Number), text = results.Content(String) }
 --: TextLines = { is = "lines", lines = List(Line) }
---: GivenTexts = { is = "given", read = Function({ Number, Number, results.Told(List(Line)) }, { results.Running }) }
+--: Between = { from_seconds = Number, to_seconds = Number }
+--: GivenTexts = { is = "given", read = Function({ Between, results.Told(List(Line)) }, { results.Running }) }
 --: TextsInTime = { is = "in time", texts = Texts, from_seconds = Number }
 --: TextsPart = { texts = Texts, seconds = Number }
 --: TextSequence = { is = "sequence", parts = List(TextsPart) }
@@ -33,7 +34,7 @@ local M = {}
 --: Track = { sound = sounds.Sound, language = Optional(String), title = Optional(String) }
 --: Subtitles = { texts = Texts, language = Optional(String), title = Optional(String) }
 --: Chapter = { at_seconds = Number, title = String }
---: About = Map(String, String)
+--: About = Map(String, results.Content(String))
 --: Film = { seconds = Number, picture = Optional(pictures.Picture), pictures_per_second = Optional(Number), sounds = List(Track), subtitles = List(Subtitles), chapters = List(Chapter), about = About, cover = Optional(pictures.Picture) }
 
 local function collect(tools, steps, texts, from, to, fail, next_)
@@ -53,7 +54,7 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 		end
 		return next_(out)
 	elseif texts.is == "given" then
-		steps.now(texts.read(from, to, function(result)
+		steps.now(texts.read({ from_seconds = from, to_seconds = to }, function(result)
 			if result.is ~= "done" then return fail(result) end
 			next_(result.value)
 		end))

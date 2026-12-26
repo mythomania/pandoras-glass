@@ -11,8 +11,8 @@
 --   formulas.at(formula, seconds) -> the same without time
 --   formulas.compiled(formula) -> f(x_px, y_px, colors) -> the number. The formula has no time in it. colors: { red, green, blue, opacity } of each picture, one
 --     after the other
+--   formulas.parts_of(formula) -> the formulas directly in it, in their order
 --   formulas.problem_of(formula, pictures) -> why it can't be calculated with so many pictures, or nil
---   formulas.written(formula, language) -> it as a text. language: how a painter writes each of them
 local values = require("media.values")
 
 local M = {}
@@ -32,8 +32,7 @@ local M = {}
 --: Sine = { is = "sine", of_radians = Formula }
 --: IfLess = { is = "if less", a = Formula, b = Formula, then_ = Formula, otherwise = Formula }
 --: Formula = OneOf(Number, values.Moving, ColorOf, Across, Down, Seconds, Sum, Product, Least, Greatest, Difference, Quotient, Power, Sine, IfLess)
---: Colors = List(Number)
---: Language = { number = Function({ Number }, { String }), color_of = Function({ Number, Channel }, { String }), x_px = String, y_px = String, least = Function({ String, String }, { String }), greatest = Function({ String, String }, { String }), power = Function({ String, String }, { String }), sine = Function({ String }, { String }), if_less = Function({ String, String, String, String }, { String }) }
+--: local Colors = List(Number)
 
 local CHANNELS = { red = 1, green = 2, blue = 3, opacity = 4 } --: is(CHANNELS, Map(String, Number))
 -- Deeper ones would be refused by some program.
@@ -66,7 +65,7 @@ end
 --: is_function(M.at, { Formula, Number }, { Formula })
 
 -- The formulas directly in one.
-local function inside(formula)
+function M.parts_of(formula)
 	--: is(formula, Formula)
 	local none = {} --: is(none, List(Formula))
 	if type(formula) == "number" then return none end
@@ -77,7 +76,7 @@ local function inside(formula)
 	elseif formula.is == "if less" then return { formula.a, formula.b, formula.then_, formula.otherwise }
 	else return none end
 end
---: is_function(inside, { Formula }, { List(Formula) })
+--: is_function(M.parts_of, { Formula }, { List(Formula) })
 
 function M.problem_of(formula, pictures, depth)
 	--: is(formula, Formula)
@@ -89,7 +88,7 @@ function M.problem_of(formula, pictures, depth)
 	if formula.is == "moving" then return values.problem_of(formula) end
 	if formula.is == "color of" and (formula.picture < 1 or formula.picture > pictures or formula.picture % 1 ~= 0) then return ("the formula wants picture %s of %d"):format(formula.picture, pictures) end
 	if (formula.is == "least" or formula.is == "greatest") and #formula.of == 0 then return "nothing is the " .. formula.is .. " of nothing" end
-	for _, one in ipairs(inside(formula)) do
+	for _, one in ipairs(M.parts_of(formula)) do
 		local problem = M.problem_of(one, pictures, deep)
 		if problem then return problem end
 	end
@@ -104,7 +103,7 @@ function M.compiled(formula)
 		return function() return number end
 	end
 	local parts = {} --: is(parts, List(Function({ Number, Number, Colors }, { Number })))
-	for i, one in ipairs(inside(formula)) do parts[i] = M.compiled(one) end
+	for i, one in ipairs(M.parts_of(formula)) do parts[i] = M.compiled(one) end
 	local function zero() return 0 end
 	local a, b, c, d = parts[1] or zero, parts[2] or zero, parts[3] or zero, parts[4] or zero
 	if formula.is == "moving" or formula.is == "seconds" then return zero
@@ -141,36 +140,5 @@ function M.compiled(formula)
 end
 --: is_function(M.compiled, { Formula }, { Function({ Number, Number, Colors }, { Number }) })
 
-function M.written(formula, language)
-	--: is(formula, Formula)
-	--: is(language, Language)
-	if type(formula) == "number" then return language.number(formula) end
-	local parts = {} --: is(parts, List(String))
-	for i, one in ipairs(inside(formula)) do parts[i] = M.written(one, language) end
-	local a, b = parts[1] or language.number(0), parts[2] or language.number(0)
-	local function joined(join)
-		--: is(join, Function({ String, String }, { String }))
-		local all = a
-		for i = 2, #parts do all = join(all, parts[i] or "") end
-		return all
-	end
-	if formula.is == "moving" or formula.is == "seconds" then return language.number(0)
-	elseif formula.is == "color of" then return language.color_of(formula.picture, formula.channel)
-	elseif formula.is == "x px" then return language.x_px
-	elseif formula.is == "y px" then return language.y_px
-	elseif formula.is == "sum" then return #parts == 0 and language.number(0) or "(" .. table.concat(parts, "+") .. ")"
-	elseif formula.is == "product" then return #parts == 0 and language.number(1) or "(" .. table.concat(parts, "*") .. ")"
-	elseif formula.is == "least" then return joined(language.least)
-	elseif formula.is == "greatest" then return joined(language.greatest)
-	elseif formula.is == "difference" then return "(" .. a .. "-" .. b .. ")"
-	elseif formula.is == "quotient" then
-		-- Divided by something else than 0 in any case, as some calculate both branches.
-		local is_none = language.if_less(language.greatest(b, "(0-" .. b .. ")"), language.number(1e-30), language.number(1), language.number(0))
-		return "((1-" .. is_none .. ")*" .. a .. "/(" .. b .. "+" .. is_none .. "))"
-	elseif formula.is == "power" then return language.if_less(a, language.number(0), language.number(0), language.power(language.greatest(a, language.number(0)), b))
-	elseif formula.is == "sine" then return language.sine(a)
-	else return language.if_less(a, b, parts[3] or "", parts[4] or "") end
-end
---: is_function(M.written, { Formula, Language }, { String })
 
 return M

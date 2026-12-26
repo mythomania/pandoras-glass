@@ -25,7 +25,7 @@ function IMPLS.of_our_own(world)
 	end
 end
 function IMPLS.of_ffmpeg(world)
-	local program, place = assert(world.commands.open(world.need("ffmpeg", "FFMPEG"))), world.commands.place(world.directory().path, "write")
+	local program, place = assert(world.shut_in_commands().open(world.need("ffmpeg", "FFMPEG"))), world.shut_in_commands().place(world.directory().path, "write")
 	return function(seconds)
 		return require("media.ffmpeg_live")({ tools = world.tools, memory = memory, program = program, place = place, environment = {} }, {
 			{ gives = "pictures", arguments = { command.raw("-re"), command.f("lavfi"), command.i(("color=0x00ff00:s=%dx%d:r=20:d=%g,format=gbrp,drawbox=0:0:%d:%d:0xff0000:fill"):format(WIDTH, HEIGHT, seconds, WIDTH / 2, HEIGHT / 2)) } },
@@ -38,7 +38,8 @@ function CHECKS.comes_as_it_happens(world, of)
 	local source, count, next_sample, begun, most_ahead = of(1.5), 0, 0, support.now_ms(), 0
 	local wrong
 	world.value(function(told)
-		return source.follow({ picture = function(image, at)
+		return source.follow({ picture = function(now)
+			local image, at = now.image, now.at_seconds
 			count = count + 1
 			most_ahead = math.max(most_ahead, at - (support.now_ms() - begun) / 1000)
 			local function color(x, y) return image.values:get((y * WIDTH + x) * 4) / 65535, image.values:get((y * WIDTH + x) * 4 + 1) / 65535 end
@@ -46,14 +47,15 @@ function CHECKS.comes_as_it_happens(world, of)
 			if red < 0.98 or green > 0.02 then wrong = ("top left: %g %g"):format(red, green) end
 			red, green = color(2, HEIGHT - 3)
 			if red > 0.02 or green < 0.98 then wrong = ("bottom left: %g %g"):format(red, green) end
-		end, sound = function(samples, at)
+		end, sound = function(now)
+			local samples, at = now.samples, now.at_seconds
 			near(at * 16000, next_sample, 0.01, "a gap")
 			for i = 0, samples.count - 1, 5 do
 				local value = 0.5 * math.sin(2 * math.pi * 500 * (next_sample + i) / 16000)
 				if math.abs(samples.values:get(i * 2 + 1) - value) > 1e-3 then wrong = ("sample %d: %g and not %g"):format(next_sample + i, samples.values:get(i * 2 + 1), value) end
 			end
 			next_sample = next_sample + samples.count
-		end, missed = function(what) if what == "pictures" then count = count + 1 end end }, told)
+		end, missed = function(one) if one.what == "pictures" then count = count + 1 end end }, told)
 	end)
 	eq(wrong, nil)
 	near(count, 30, 2)
@@ -113,7 +115,7 @@ function CHECKS.is_kept(world, of)
 end
 local tests = neighbors.each(support, IMPLS, CHECKS)
 for name, test in pairs(neighbors.each(support, { with_ffmpeg = function() end }, { what_is_not_there = function(world)
-	local program, place = assert(world.commands.open(world.need("ffmpeg", "FFMPEG"))), world.commands.place(world.directory().path, "write")
+	local program, place = assert(world.shut_in_commands().open(world.need("ffmpeg", "FFMPEG"))), world.shut_in_commands().place(world.directory().path, "write")
 	local source = require("media.ffmpeg_live")({ tools = world.tools, memory = memory, program = program, place = place, environment = {} }, { { gives = "both", arguments = { command.i("nowhere.mp4") } } }, { pictures = { width_px = 10, height_px = 10, pictures_per_second = 5 }, sound = nil })
 	eq(world.ask(function(told) return source.follow({ picture = function() end, sound = nil, missed = function() end }, told) end).is, "failed")
 	eq(world.ask(function(told) return live.newest(world.tools, source, function() end).source.read(0, told) end).is, "failed")

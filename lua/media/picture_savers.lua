@@ -15,7 +15,7 @@ local M = {}
 
 --: local Image = images.Image
 -- What a program does: percent: nil for exact. about: only what is in `kept`
---: Program = { name = String, formats = List(saving.PictureFormat), kept = Function({ saving.PictureFormat }, { Set(String) }), encode = Function({ Image, saving.HowPicture, Optional(Number), results.Told(String) }, { results.Running }),
+--: Program = { name = String, formats = List(saving.PictureFormat), kept = Function({ saving.PictureFormat }, { Set(String) }), encode = Function({ Image, saving.PictureToSave, Optional(Number), results.Told(String) }, { results.Running }),
 --:   decode = Function({ String, saving.PictureFormat, Image, results.Told(Image) }, { results.Running }) }
 
 local JPEG = { name = "JPEG", ending = "jpg", bits = 8, has_opacity = false, can_be_exact = false, can_be_smaller = true } --: is(JPEG, saving.PictureFormat)
@@ -32,13 +32,14 @@ local function saver(tools, memory, finder, program)
 	--: is(memory, memories.Memory)
 	--: is(finder, finding.PictureFinder)
 	--: is(program, Program)
-	return { name = program.name, formats = program.formats, save = function(image, how, told)
-		local format, quality, is_known = how.format, how.quality, false
+	return { name = program.name, formats = program.formats, save = function(how, told)
+		--: is(how, saving.PictureToSave)
+		local image, format, quality, is_known = how.image, how.format, how.quality, false
 		for _, one in ipairs(program.formats) do if one.name == format.name then is_known = true end end
 		if not is_known then return results.later(tools, told, results.failed(program.name .. " doesn't write " .. format.name .. " here")) end
 		if quality.is == "exact" and not format.can_be_exact then return results.later(tools, told, results.failed(format.name .. " can't be exact")) end
 		if image.frame.width_px < 1 or image.frame.height_px < 1 then return results.later(tools, told, results.failed("there's nothing to save")) end
-		local losses = saving.losses_of(image, how, program.kept(format))
+		local losses = saving.losses_of(how, program.kept(format))
 		local shown = format.has_opacity and image or images.on_black(memory, image)
 		local function finish(result)
 			--: is(result, results.Result(String))
@@ -54,15 +55,21 @@ local function saver(tools, memory, finder, program)
 				finish(result)
 			end)
 		end
-		return saving.search(quality, function(percent, encoded) return program.encode(shown, how, percent, encoded) end, function(content, judged)
+		local steps = results.steps()
+		steps.now(saving.search(quality, function(percent, encoded) return program.encode(shown, how, percent, encoded) end, function(content, judged)
 			local steps = results.steps()
 			steps.now(program.decode(content, format, shown, function(decoded)
 				if decoded.is ~= "done" then return judged(decoded) end
 				if steps.is_stopped() then return judged({ is = "stopped" }) end
-				steps.now(finder.measure_similarity(shown, decoded.value, judged))
+				steps.now(finder.measure_similarity({ one = shown, other = decoded.value }, judged))
 			end))
 			return steps.running
-		end, finish)
+		end, function(result)
+			-- WebP has fewer colors than pixels unless it's exact.
+			if result.is ~= "failed" or quality.is ~= "alike" or not format.can_be_exact or steps.is_stopped() then return finish(result) end
+			steps.now(program.encode(shown, how, nil, finish))
+		end))
+		return steps.running
 	end }
 end
 --: is_function(saver, { results.Tools, memories.Memory, finding.PictureFinder, Program }, { saving.PictureSaver })

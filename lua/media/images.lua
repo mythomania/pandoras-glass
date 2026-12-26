@@ -14,10 +14,12 @@
 --     largest: from 0 to 1, and where: at_x, at_y. mean: over all pixels, of each one's largest
 --   images.on_black(memory, image) -> how it looks on black, by its light: opaque. The same Image if it is that already
 --   images.brightness(memory, image) -> Floats: how bright each pixel is
+--   images.channel(image, channel, out): 0 to 2: how much red, green or blue each pixel has, times its opacity; 3: its opacity
 --   images.light(value) -> the light of a number of sRGB, both from 0 to 1. images.stored(light): the other way
 --   images.for_screen(memory, image) -> as draw.list and lua/film have them: 8 bits, multiplied by the opacity. images.of_screen(memory, picture, left_px, top_px)
 --   images.intersection(a, b), images.grown(frame, px), images.same_frame(a, b), images.whole(frame, scale): the edges times scale, rounded to whole px, at least 1 px apart
 local memories = require("bind.memory")
+local results = require("results")
 local raster = require("draw.raster")
 
 local floor, min, max, abs = math.floor, math.min, math.max, math.abs
@@ -25,7 +27,7 @@ local floor, min, max, abs = math.floor, math.min, math.max, math.abs
 local M = {}
 
 --: Frame = { left_px = Number, top_px = Number, width_px = Number, height_px = Number }
---: Image = { frame = Frame, values = memories.UInt16s }
+--: Image = { frame = Frame, values = results.Content(memories.UInt16s) }
 --: Color = { red = Number, green = Number, blue = Number, opacity = Number }
 --: Difference = { largest = Number, mean = Number, at_x = Number, at_y = Number }
 
@@ -184,6 +186,16 @@ function M.brightness(memory, image)
 	return out
 end
 --: is_function(M.brightness, { memories.Memory, Image }, { memories.Floats })
+
+function M.channel(image, channel, out)
+	--: is(image, Image)
+	--: is(channel, Number)
+	--: is(out, memories.Doubles)
+	local count, values = image.frame.width_px * image.frame.height_px, image.values
+	if channel == 3 then for i = 0, count - 1 do out:set(i, values:get(i * 4 + 3) / 65535) end
+	else for i = 0, count - 1 do out:set(i, values:get(i * 4 + channel) / 65535 * (values:get(i * 4 + 3) / 65535)) end end
+end
+--: is_function(M.channel, { Image, Number, memories.Doubles }, {})
 
 function M.light(value) return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4 end
 --: is_function(M.light, { Number }, { Number })

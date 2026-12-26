@@ -1,8 +1,9 @@
 -- What the program ffprobe tells of a file, as values.
 --
---   probed.look(workshop, name, told) -> a Running: Facts of the file of that name in the workshop's folder. workshop: media.workshop's, with the program `ffprobe`
---   probed.moments(workshop, name, stream, told): when each packet of that stream is due, in the order of the times (seconds, as in the file)
+--   probed.look(workshop, copy, told) -> a Running: Facts of a file (media.copies). workshop: media.workshop's, with the program `ffprobe`
+--   probed.moments(workshop, copy, stream, told): when each packet of that stream is due, in the order of the times (seconds, as in the file)
 local ffprobe = require("commands.made.ffprobe")
+local copies = require("media.copies")
 local films = require("media.films")
 local json = require("web.json")
 local results = require("results")
@@ -79,55 +80,53 @@ end
 local ENTRIES = "format=start_time,duration,format_name:format_tags:stream=index,codec_type,codec_name,width,height,sample_aspect_ratio,sample_rate,channels,duration,avg_frame_rate,color_transfer,color_primaries,pix_fmt:stream_tags"
 	.. ":stream_disposition=attached_pic:stream_side_data=rotation:chapter=start_time:chapter_tags"
 
-function M.look(workshop, name, told)
+function M.look(workshop, copy, told)
 	--: is(workshop, workshops.Workshop)
-	--: is(name, String)
+	--: is(copy, copies.Copy)
 	--: is(told, results.Told(Facts))
-	return workshops.work(workshop, {}, function(bench)
-		bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.of("json"), command.show_entries(ENTRIES), command.raw(name) }), nil, function(output)
-			local value, why = json.read(output)
-			if not value then return bench.tell(results.failed("ffprobe can't be understood: " .. (why or ""))) end
-			local all = fields_of(value)
-			local format = fields_of(all.format)
-			local start, streams, chapters = number_of(format.start_time) or 0, {}, {}
-			--: is(streams, List(Stream))
-			--: is(chapters, List(films.Chapter))
-			for i, stream in ipairs(items_of(all.streams)) do streams[i] = stream_of(stream) end
-			-- In Ogg, all that is said of the file is said of its first stream.
-			local about = tags_of(format.tags)
-			if text_of(format.format_name) == "ogg" then
-				for name, value in pairs(tags_of(fields_of(items_of(all.streams)[1]).tags)) do about[name] = about[name] or value end
-				local first = streams[1]
-				if first then first.title = nil end
-			end
-			for i, chapter in ipairs(items_of(all.chapters)) do
-				local fields = fields_of(chapter)
-				chapters[i] = { at_seconds = (number_of(fields.start_time) or 0) - start, title = tags_of(fields.tags).title or "" }
-			end
-			local facts = { streams = streams, starts_at_seconds = start, seconds = number_of(format.duration), chapters = chapters, about = about } --: is(facts, Facts)
-			bench.tell(results.done(facts))
-		end)
-	end, told)
+	return workshops.ask(workshop, copy.place, command.call({ command.hide_banner(), command.loglevel("error"), command.of("json"), command.show_entries(ENTRIES), command.raw(copy.name) }), function(asked)
+		if asked.is ~= "done" then return told(asked) end
+		local value, why = json.read(asked.value.output)
+		if not value then return told(results.failed("ffprobe can't be understood: " .. (why or ""))) end
+		local all = fields_of(value)
+		local format = fields_of(all.format)
+		local start, streams, chapters = number_of(format.start_time) or 0, {}, {}
+		--: is(streams, List(Stream))
+		--: is(chapters, List(films.Chapter))
+		for i, stream in ipairs(items_of(all.streams)) do streams[i] = stream_of(stream) end
+		-- In Ogg, all that is said of the file is said of its first stream.
+		local about = tags_of(format.tags)
+		if text_of(format.format_name) == "ogg" then
+			for name, value in pairs(tags_of(fields_of(items_of(all.streams)[1]).tags)) do about[name] = about[name] or value end
+			local first = streams[1]
+			if first then first.title = nil end
+		end
+		for i, chapter in ipairs(items_of(all.chapters)) do
+			local fields = fields_of(chapter)
+			chapters[i] = { at_seconds = (number_of(fields.start_time) or 0) - start, title = tags_of(fields.tags).title or "" }
+		end
+		local facts = { streams = streams, starts_at_seconds = start, seconds = number_of(format.duration), chapters = chapters, about = about } --: is(facts, Facts)
+		told(results.done(facts))
+	end)
 end
---: is_function(M.look, { workshops.Workshop, String, results.Told(Facts) }, { results.Running })
+--: is_function(M.look, { workshops.Workshop, copies.Copy, results.Told(Facts) }, { results.Running })
 
-function M.moments(workshop, name, stream, told)
+function M.moments(workshop, copy, stream, told)
 	--: is(workshop, workshops.Workshop)
-	--: is(name, String)
+	--: is(copy, copies.Copy)
 	--: is(stream, Number)
 	--: is(told, results.Told(List(Number)))
-	return workshops.work(workshop, {}, function(bench)
-		bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.select_streams(("%d"):format(stream)), command.of("csv=p=0"), command.show_entries("packet=pts_time,dts_time"), command.raw(name) }), nil, function(output)
-			local all = {} --: is(all, List(Number))
-			for shown, decoded in output:gmatch("([^,\n]*),?([^,\n]*)[^\n]*\n") do
-				local at = tonumber(shown) or tonumber(decoded)
-				if at then all[#all + 1] = at end
-			end
-			table.sort(all)
-			bench.tell(results.done(all))
-		end)
-	end, told)
+	return workshops.ask(workshop, copy.place, command.call({ command.hide_banner(), command.loglevel("error"), command.select_streams(("%d"):format(stream)), command.of("csv=p=0"), command.show_entries("packet=pts_time,dts_time"), command.raw(copy.name) }), function(asked)
+		if asked.is ~= "done" then return told(asked) end
+		local all = {} --: is(all, List(Number))
+		for shown, decoded in asked.value.output:gmatch("([^,\n]*),?([^,\n]*)[^\n]*\n") do
+			local at = tonumber(shown) or tonumber(decoded)
+			if at then all[#all + 1] = at end
+		end
+		table.sort(all)
+		told(results.done(all))
+	end)
 end
---: is_function(M.moments, { workshops.Workshop, String, Number, results.Told(List(Number)) }, { results.Running })
+--: is_function(M.moments, { workshops.Workshop, copies.Copy, Number, results.Told(List(Number)) }, { results.Running })
 
 return M

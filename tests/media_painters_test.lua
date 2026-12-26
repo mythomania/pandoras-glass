@@ -17,7 +17,7 @@ local IMPLS, CHECKS = {}, {}
 function IMPLS.of_our_own(world) return require("media.own_painter")(world.tools, memory, support.hb) end
 local function shop(world, name, variable)
 	local path, own = world.need(name, variable), world.directory()
-	return workshops.new({ tools = world.tools, program = assert(world.commands.open(path)), place = world.commands.place(own.path, "write"), folder = world.folder(own.path), environment = {} }), own
+	return workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(path)), place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} }), own
 end
 function IMPLS.of_imagemagick(world) return require("media.magick_painter")(shop(world, "magick", "MAGICK"), memory) end
 

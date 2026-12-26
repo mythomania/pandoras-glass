@@ -11,7 +11,7 @@ local memory, eq = support.memory, support.eq
 
 local function shop(world, name, variable)
 	local path, own = world.need(name, variable), world.directory()
-	return workshops.new({ tools = world.tools, program = assert(world.commands.open(path)), place = world.commands.place(own.path, "write"), folder = world.folder(own.path), environment = {} })
+	return workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(path)), place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} })
 end
 local function own(world) return require("media.own_finder")(world.tools, memory) end
 local function ffmpeg(world) return require("media.ffmpeg_finder")(shop(world, "ffmpeg", "FFMPEG"), memory) end
@@ -34,7 +34,7 @@ function ON_SOUND.silence(world, finder)
 	-- At its beginning and end, in the middle, across what is read at once (5 s), and one that is too short. The first sample of a tone is 0, and so is every 4th.
 	local tone = { is = "louder", sound = { is = "tone", hz = 12000 }, times = 0.5 }
 	local sound = { is = "sequence", parts = { { sound = quiet, seconds = 1 }, { sound = tone, seconds = 3 }, { sound = quiet, seconds = 2 }, { sound = tone, seconds = 1 }, { sound = quiet, seconds = 0.4 }, { sound = tone, seconds = 1 }, { sound = quiet, seconds = 0.5 } } }
-	local found = world.value(function(told) return finder.find_silence(source(world, sound, 48000, 2), { quieter_than = 0.01, at_least_seconds = 0.5 }, told) end)
+	local found = world.value(function(told) return finder.find_silence({ source = source(world, sound, 48000, 2), quieter_than = 0.01, at_least_seconds = 0.5 }, told) end)
 	eq(#found, 3, finder.name)
 	-- A tone begins and ends with a sample of 0, or the other way round.
 	local sample = 1.01 / 48000
@@ -44,8 +44,8 @@ function ON_SOUND.silence(world, finder)
 	end
 	-- One channel that isn't silent is enough.
 	local left = { is = "rearranged", sound = { is = "tone", hz = 100 }, channels = { { 1 }, { 0 } } }
-	eq(#world.value(function(told) return finder.find_silence(source(world, { is = "sequence", parts = { { sound = left, seconds = 2 } } }, 8000, 2), { quieter_than = 0.5, at_least_seconds = 0.5 }, told) end), 0)
-	eq(world.ask(function(told) return finder.find_silence(source(world, quiet, 8000, 1), { quieter_than = 0.5, at_least_seconds = 0.5 }, told) end).is, "failed")
+	eq(#world.value(function(told) return finder.find_silence({ source = source(world, { is = "sequence", parts = { { sound = left, seconds = 2 } } }, 8000, 2), quieter_than = 0.5, at_least_seconds = 0.5 }, told) end), 0)
+	eq(world.ask(function(told) return finder.find_silence({ source = source(world, quiet, 8000, 1), quieter_than = 0.5, at_least_seconds = 0.5 }, told) end).is, "failed")
 end
 function ON_SOUND.loudness(world, finder)
 	local function measured(sound, channels) return world.value(function(told) return finder.measure_loudness(source(world, sound, 48000, channels), told) end) end
@@ -90,7 +90,7 @@ function ON_PICTURE.borders(world, finder)
 		if x == 7 and y >= 3 and y < 9 or y == 5 and x >= 6 and x < 21 then return 1, 0, 0, 1 end
 		return 0.5 + (x * 7 + y) % 3 * 0.01, 0.5, 0.5, 1
 	end)
-	local function inside(border, of) return world.value(function(told) return finder.find_inside(of or image, border, told) end).frame end
+	local function inside(border, of) return world.value(function(told) return finder.find_inside({ image = of or image, color = border.color, tolerance = border.tolerance }, told) end).frame end
 	local frame = inside({ color = nil, tolerance = 0.05 })
 	eq(table.concat({ frame.left_px, frame.top_px, frame.width_px, frame.height_px }, " "), "6 3 15 6")
 	frame = inside({ color = nil, tolerance = 0.005 })
@@ -105,9 +105,15 @@ end
 function ON_PICTURE.how_alike(world, finder)
 	local function at(x, y) return 0.5 + 0.4 * math.sin(x * 0.7) * math.cos(y * 0.4), (x + y) % 9 / 8, y / 40, 1 end
 	local one = image_of(40, 40, at)
-	local function alike(a, b) return world.value(function(told) return finder.measure_similarity(a, b, told) end) end
+	local function alike(a, b) return world.value(function(told) return finder.measure_similarity({ one = a, other = b }, told) end) end
 	near(alike(one, one), 1, finder.most_off, finder.name)
-	-- Two that are the same everywhere: only the first part of the index is left. 0.2126 + 0.7152 + 0.0722 = 1.
+	-- Other colors aren't alike, and neither is what can be seen through, also if it's black. The mean of gray numbers is the same in all of these.
+	local flat = 0.5 / 0.7152
+	local gray = image_of(40, 40, function(x, y) local light = (x + y) % 9 / 9 return 0.5 * light, 0.5 * light, 0.5 * light, 1 end)
+	local green = image_of(40, 40, function(x, y) return 0, flat * ((x + y) % 9 / 9), 0, 1 end)
+	assert(alike(gray, green) < 0.2, alike(gray, green))
+	assert(alike(image_of(20, 20, function() return 0, 0, 0, 1 end), image_of(20, 20, function() return 0, 0, 0, 0.2 end)) < 0.5)
+	-- Two that are the same everywhere: only the first part of the index is left.
 	local dark, light = image_of(20, 20, function() return 0.3, 0.3, 0.3, 1 end), image_of(20, 20, function() return 0.6, 0.6, 0.6, 1 end)
 	near(alike(dark, light), (2 * 0.3 * 0.6 + 1e-4) / (0.09 + 0.36 + 1e-4), finder.most_off + 1e-4, finder.name)
 	-- Worse and worse, and the same as with ours.
@@ -120,10 +126,10 @@ function ON_PICTURE.how_alike(world, finder)
 		end)
 		local value = alike(one, other)
 		assert(value < before - 0.005, ("worse isn't less: %f after %f"):format(value, before))
-		near(value, world.value(function(told) return own(world).pictures.measure_similarity(one, other, told) end), finder.most_off, finder.name)
+		near(value, world.value(function(told) return own(world).pictures.measure_similarity({ one = one, other = other }, told) end), finder.most_off, finder.name)
 		before = value
 	end
-	eq(world.ask(function(told) return finder.measure_similarity(one, dark, told) end).is, "failed")
+	eq(world.ask(function(told) return finder.measure_similarity({ one = one, other = dark }, told) end).is, "failed")
 end
 
 function ON_SCENE.scene_changes(world, finder)
@@ -134,13 +140,13 @@ function ON_SCENE.scene_changes(world, finder)
 	local first = framed({ is = "laid", below = framed(gray(0.2)), above = bar })
 	local film = { is = "sequence", parts = { { picture = first, seconds = 1.2 }, { picture = framed({ is = "gradient", shape = "linear", from_x_px = 0, from_y_px = 0, to_x_px = 32, to_y_px = 0, stops = { { at = 0, color = { red = 1, green = 0, blue = 0, opacity = 1 } }, { at = 1, color = { red = 1, green = 1, blue = 0, opacity = 1 } } } }), seconds = 0.8 }, { picture = first, seconds = 1 } } }
 	local its = painting.source({ tools = world.tools, memory = memory, painter = require("media.own_painter")(world.tools, memory, nil) }, film, 1, 3)
-	local found = world.value(function(told) return finder.find_scene_changes(its, { least = 0.1, pictures_per_second = 10 }, told) end)
+	local found = world.value(function(told) return finder.find_scene_changes({ source = its, least = 0.1, pictures_per_second = 10 }, told) end)
 	eq(#found, 2, finder.name)
 	near(found[1].at_seconds, 1.2, 1e-9)
 	near(found[2].at_seconds, 2, 1e-9)
-	local other = world.value(function(told) return own(world).scenes.find_scene_changes(its, { least = 0.1, pictures_per_second = 10 }, told) end)
+	local other = world.value(function(told) return own(world).scenes.find_scene_changes({ source = its, least = 0.1, pictures_per_second = 10 }, told) end)
 	for i = 1, 2 do near(found[i].difference, other[i].difference, finder.most_off + 1e-5, finder.name) end
-	eq(#world.value(function(told) return finder.find_scene_changes(its, { least = 0.9, pictures_per_second = 10 }, told) end), 0)
+	eq(#world.value(function(told) return finder.find_scene_changes({ source = its, least = 0.9, pictures_per_second = 10 }, told) end), 0)
 end
 
 local tests = {}

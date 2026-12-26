@@ -12,13 +12,14 @@ local IMPLS, CHECKS = {}, {}
 function IMPLS.of_our_own(world) return require("media.own_mixer")(world.tools, memory) end
 function IMPLS.of_ffmpeg(world)
 	local path, own = world.need("ffmpeg", "FFMPEG"), world.directory()
-	return require("media.ffmpeg_mixer")(workshops.new({ tools = world.tools, program = assert(world.commands.open(path)), place = world.commands.place(own.path, "write"), folder = world.folder(own.path), environment = {} }), memory)
+	return require("media.ffmpeg_mixer")(workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(path)), place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} }), memory)
 end
 
 local RATE = 48000
 -- A given sound whose sample n in each channel is at(n / rate, channel), channel from 1.
 local function given(world, rate, channels, seconds, at)
-	return { is = "given", source = { channels = channels, samples_per_second = rate, seconds = seconds, read = function(from, count, told)
+	return { is = "given", source = { channels = channels, samples_per_second = rate, seconds = seconds, read = function(stretch, told)
+		local from, count = stretch.first, stretch.count
 		assert(from >= 0 and from % 1 == 0 and count % 1 == 0, "a source is asked for what it can't have")
 		local out = mixing.new(memory, rate, channels, count)
 		for n = 0, count - 1 do

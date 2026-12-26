@@ -20,7 +20,7 @@ local function library(world)
 	local own = world.directory()
 	local start = processes({ c = support.libc, memory = memory, architecture = support.architecture, root = support.root, socket = world.sockets, read_file = function(path) return (support.files.read_file(path)) end, now_ms = support.now_ms, log = function(why) error(why, 0) end })
 	local options = { files = support.files, memory = memory, root = support.root, socket = world.sockets, now_ms = support.now_ms, start = start }
-	return library_opener({ tools = world.tools, memory = memory, copies = copies.new({ tools = world.tools, place = world.commands.place(own.path, "write"), folder = world.folder(own.path) }),
+	return library_opener({ tools = world.tools, memory = memory, copies = copies.new({ tools = world.tools, place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path) }),
 		open_picture = require("picture.picture")(options).open, open_film = require("film.film")(options) }), own
 end
 function PICTURES.of_the_library(world) return library(world).pictures end
@@ -30,12 +30,12 @@ function FILMS.of_the_library(world)
 end
 function PICTURES.of_imagemagick(world)
 	local path, own = world.need("magick", "MAGICK"), world.directory()
-	return require("media.magick_opener")(workshops.new({ tools = world.tools, program = assert(world.commands.open(path)), place = world.commands.place(own.path, "write"), folder = world.folder(own.path), environment = {} }), memory)
+	return require("media.magick_opener")(workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(path)), place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} }), memory)
 end
 function FILMS.of_ffmpeg(world)
 	local own = world.directory()
-	return require("media.ffmpeg_opener")({ tools = world.tools, memory = memory, ffmpeg = assert(world.commands.open(world.need("ffmpeg", "FFMPEG"))), ffprobe = assert(world.commands.open(world.need("ffprobe", "FFPROBE"))),
-		place = world.commands.place(own.path, "write"), folder = world.folder(own.path), environment = {} }), own
+	return require("media.ffmpeg_opener")({ tools = world.tools, memory = memory, ffmpeg = assert(world.shut_in_commands().open(world.need("ffmpeg", "FFMPEG"))), ffprobe = assert(world.shut_in_commands().open(world.need("ffprobe", "FFPROBE"))),
+		place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} }), own
 end
 
 local function close_to(got, wanted, most, what) assert(got and math.abs(got - wanted) <= most, ("%s: %s and not %s"):format(what or "it is", tostring(got), wanted)) end
@@ -51,7 +51,7 @@ end
 
 local function file_of(world, path)
 	local folder, name = path:match("^(.*)/([^/]+)$")
-	return world.value(function(told) return require("folders.folder").find(world.folder(folder), name, told) end)
+	return world.value(function(told) return require("folders.folder").find(world.folder(folder), name, told) end).file
 end
 local function open(world, opener, path) return world.value(function(told) return opener.open(file_of(world, path), told) end) end
 local function paint(world, picture, at)
@@ -268,7 +268,7 @@ local function with_a_corner(world)
 	local function run(...)
 		local list, ending, said = { command.hide_banner(), command.loglevel("error") }, nil, {}
 		for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end
-		assert(assert(world.commands.open(path)):run(command.call(list), { directory = world.commands.place(own.path, "write") }, { said = function(bytes) said[#said + 1] = bytes end, ended = function(how) ending = how end }))
+		assert(assert(world.shut_in_commands().open(path)):run(command.call(list), { directory = world.shut_in_commands().place(own.path, "write") }, { said = function(bytes) said[#said + 1] = bytes end, ended = function(how) ending = how end }))
 		world.run(function() return ending end)
 		assert(ending.code == 0, table.concat(said))
 	end

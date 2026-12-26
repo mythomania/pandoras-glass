@@ -10,18 +10,18 @@
 --       pictures are in px of the file
 --   close(): of both: only once nobody uses them any more, or anything that was made of them. Nothing can be read then
 local films = require("media.films")
-local folders = require("folders.folder")
+local files = require("files.file")
 local pictures = require("media.pictures")
 local playing = require("media.playing")
 local results = require("results")
 
 local M = {}
 
---: OpenedPicture = { picture = pictures.Picture, icc_profile = Optional(String), about = Optional(films.About), close = Function({}, {}) }
---: PictureOpener = { open = Function({ folders.File, results.Told(results.WithLosses(OpenedPicture)) }, { results.Running }) }
+--: OpenedPicture = { picture = pictures.Picture, icc_profile = Optional(results.Content(String)), about = Optional(films.About), close = Function({}, {}) }
+--: PictureOpener = { open = Function({ files.File, results.Told(results.WithLosses(OpenedPicture)) }, { results.Running }) }
 -- at_seconds: nil if it's about the whole
 --: Problem = { at_seconds = Optional(Number), why = String }
 --: OpenedFilm = { film = films.Film, list_problems = Function({ results.Told(results.Part(Problem)) }, { results.Running }), start_player = Optional(Function({}, { playing.Player })), close = Function({}, {}) }
---: FilmOpener = { open = Function({ folders.File, results.Told(results.WithLosses(OpenedFilm)) }, { results.Running }) }
+--: FilmOpener = { open = Function({ files.File, results.Told(results.WithLosses(OpenedFilm)) }, { results.Running }) }
 
 return M

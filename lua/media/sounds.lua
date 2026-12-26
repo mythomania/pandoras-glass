@@ -13,7 +13,7 @@
 --   A sound with one channel is heard from everywhere; one with several becomes the mean of them where one is wanted. There's nothing between 5 channels and 2: rearrange them.
 --
 --   SoundSource: channels, samples_per_second; seconds: how long it is, if that's known
---     read(from, count, told): Samples from that sample on, from 0. Beyond its ends there's silence. told is called once, after read has returned
+--     read({ first, count }, told): Samples from that one on. Beyond its ends there's silence. told is called once, after read has returned
 --   Samples: values: those of one moment beside each other. count: moments
 --
 --   sounds.seconds_of(sound) -> how long, or nil if it never ends or nobody knows. sounds.channels_of(sound) -> how many it has by itself
@@ -29,8 +29,10 @@ local max, min = math.max, math.min
 
 local M = {}
 
---: Samples = { samples_per_second = Number, channels = Number, count = Number, values = memories.Floats }
---: SoundSource = { channels = Number, samples_per_second = Number, seconds = Optional(Number), read = Function({ Number, Number, results.Told(Samples) }, { results.Running }) }
+--: Samples = { samples_per_second = Number, channels = Number, count = Number, values = results.Content(memories.Floats) }
+-- first: from 0 on
+--: Stretch = { first = Number, count = Number }
+--: SoundSource = { channels = Number, samples_per_second = Number, seconds = Optional(Number), read = Function({ Stretch, results.Told(Samples) }, { results.Running }) }
 --: Given = { is = "given", source = SoundSource }
 --: Silence = { is = "silence" }
 --: Tone = { is = "tone", hz = Number }

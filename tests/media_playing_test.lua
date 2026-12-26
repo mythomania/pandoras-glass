@@ -46,9 +46,9 @@ local function open(world, speaker, name, folder)
 	local own = world.directory()
 	local start = processes({ c = support.libc, memory = memory, architecture = support.architecture, root = support.root, socket = world.sockets, read_file = function(path) return (support.files.read_file(path)) end, now_ms = support.now_ms, log = function(why) error(why, 0) end })
 	local options = { files = support.files, memory = memory, root = support.root, socket = world.sockets, now_ms = support.now_ms, start = start }
-	local opener = library_opener({ tools = world.tools, memory = memory, copies = copies.new({ tools = world.tools, place = world.commands.place(own.path, "write"), folder = world.folder(own.path) }),
+	local opener = library_opener({ tools = world.tools, memory = memory, copies = copies.new({ tools = world.tools, place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path) }),
 		open_picture = require("picture.picture")(options).open, open_film = require("film.film")(options), play_film = require("film.player")({ memory = memory, sound = speaker, wake = world.tools.wake, now_ms = support.now_ms }) })
-	local file = world.value(function(told) return folders.find(world.folder(folder or support.root .. "/tests/film"), name, told) end)
+	local file = world.value(function(told) return folders.find(world.folder(folder or support.root .. "/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end
 
@@ -60,7 +60,7 @@ local function with_a_corner(world)
 	local function run(...)
 		local list, ending, said = { command.hide_banner(), command.loglevel("error") }, nil, {}
 		for _, one in ipairs({ ... }) do list[#list + 1] = command.raw(one) end
-		assert(assert(world.commands.open(path)):run(command.call(list), { directory = world.commands.place(own.path, "write") }, { said = function(bytes) said[#said + 1] = bytes end, ended = function(how) ending = how end }))
+		assert(assert(world.shut_in_commands().open(path)):run(command.call(list), { directory = world.shut_in_commands().place(own.path, "write") }, { said = function(bytes) said[#said + 1] = bytes end, ended = function(how) ending = how end }))
 		world.run(function() return ending end)
 		assert(ending.code == 0, table.concat(said))
 	end

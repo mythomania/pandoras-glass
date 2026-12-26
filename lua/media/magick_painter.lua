@@ -3,6 +3,7 @@
 --   magick_painter(workshop, memory) -> a Painter (media.painting). workshop: media.workshop's, with the program `magick`
 local by_formula = require("media.by_formula")
 local formulas = require("media.formulas")
+local formula_text = require("media.formula_text")
 local images = require("media.images")
 local kernels = require("media.kernels")
 local magick = require("commands.made.magick")
@@ -40,7 +41,7 @@ local function language(step)
 		least = function(a, b) return ("min(%s,%s)"):format(a, b) end, greatest = function(a, b) return ("max(%s,%s)"):format(a, b) end, power = function(a, b) return ("pow(%s,%s)"):format(a, b) end,
 		sine = function(a) return ("sin(%s)"):format(a) end, if_less = function(a, b, c, d) return ("((%s<%s)?%s:%s)"):format(a, b, c, d) end }
 end
---: is_function(language, { painting.CalculatedStep }, { formulas.Language })
+--: is_function(language, { painting.CalculatedStep }, { formula_text.Language })
 
 return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
@@ -76,7 +77,7 @@ return function(workshop, memory)
 		for i, image in ipairs(step.images) do inputs[i] = input(image) end
 		return { inputs = inputs, arguments = function(names)
 			local list = #names > 0 and read(names, step.frame, step.mixing) or join(empty(step.frame), { command.set("colorspace", step.mixing == "light" and "RGB" or "sRGB") })
-			return join(list, { command.fx(("channel(%s,%s,%s,0,%s)"):format(formulas.written(step.red, own), formulas.written(step.green, own), formulas.written(step.blue, own), formulas.written(step.opacity, own))) })
+			return join(list, { command.fx(("channel(%s,%s,%s,0,%s)"):format(formula_text.written(step.red, own), formula_text.written(step.green, own), formula_text.written(step.blue, own), formula_text.written(step.opacity, own))) })
 		end }
 	end
 	--: is_function(calculated, { painting.CalculatedStep }, { Work })

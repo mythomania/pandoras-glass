@@ -2,8 +2,8 @@
 --
 --   ffmpeg_opener({ tools, memory, ffmpeg, ffprobe, place, folder, environment }) -> a FilmOpener (media.opening). ffmpeg, ffprobe: the programs. place and folder: the same one, which is
 --     only for this
---   It starts a program for each picture and each piece of sound, which takes 50 ms or more: it's for a few, and not for playing. It reads files with the user's rights, so it isn't for
---   those of strangers: library_opener is
+--   It starts a program for each picture and each piece of sound, which takes 50 ms or more: it's for a few, and not for playing. The programs have to be shut in (linux.commands), as a file can
+--   be from anybody: they get that one file, which they can't change, and no network
 local copies_of = require("media.copies")
 local commands = require("linux.commands")
 local ffmpeg = require("commands.made.ffmpeg")
@@ -74,30 +74,30 @@ return function(options)
 	local looking = workshops.new({ tools = tools, program = options.ffprobe, place = options.place, folder = options.folder, environment = options.environment })
 
 	-- What FFmpeg writes when it's told this.
-	local function output_of(list, said, told)
+	local function output_of(copy, list, said, told)
+		--: is(copy, copies_of.Copy)
 		--: is(list, Arguments)
 		--: is(said, List(String))
 		--: is(told, results.Told(String))
-		return workshops.work(workshop, {}, function(bench)
-			local all = { command.hide_banner(), command.loglevel("error") } --: is(all, Arguments)
-			for _, one in ipairs(list) do all[#all + 1] = one end
-			all[#all + 1] = command.raw("pipe:1")
-			bench.run(command.call(all), nil, function(output, errors)
-				for line in errors:gmatch("[^\n]+") do if #said < 100 then said[#said + 1] = line end end
-				bench.tell(results.done(output))
-			end)
-		end, told)
+		local all = { command.hide_banner(), command.loglevel("error") } --: is(all, Arguments)
+		for _, one in ipairs(list) do all[#all + 1] = one end
+		all[#all + 1] = command.raw("pipe:1")
+		return workshops.ask(workshop, copy.place, command.call(all), function(result)
+			if result.is ~= "done" then return told(result) end
+			for line in result.value.said:gmatch("[^\n]+") do if #said < 100 then said[#said + 1] = line end end
+			told(results.done(result.value.output))
+		end)
 	end
-	--: is_function(output_of, { Arguments, List(String), results.Told(String) }, { results.Running })
+	--: is_function(output_of, { copies_of.Copy, Arguments, List(String), results.Told(String) }, { results.Running })
 
-	local function given_picture(name, facts, stream, width, height, said)
-		--: is(name, String)
+	local function given_picture(copy, facts, stream, width, height, said)
+		--: is(copy, copies_of.Copy)
 		--: is(facts, probed.Facts)
 		--: is(stream, probed.Stream)
 		--: is(width, Number)
 		--: is(height, Number)
 		--: is(said, List(String))
-		local moments = remembered(tools, function(told) return probed.moments(looking, name, stream.index, told) end)
+		local moments = remembered(tools, function(told) return probed.moments(looking, copy, stream.index, told) end)
 		return { is = "given", source = { width_px = width, height_px = height, seconds = not stream.is_cover and facts.seconds or nil, read = function(at, told)
 			local steps = results.steps()
 			steps.now(moments(function(result)
@@ -112,8 +112,8 @@ return function(options)
 				end
 				local list = {} --: is(list, Arguments)
 				if moment > 0.0005 and not stream.is_cover then list[#list + 1] = command.ss(("%.6f"):format(moment - 0.0005)) end
-				for _, one in ipairs({ command.i(name), command.map(("0:%d"):format(stream.index)), command.frames("1", "v"), command.vf(("scale=%d:%d:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp,format=rgba64le"):format(width, height)), command.f("rawvideo") }) do list[#list + 1] = one end
-				steps.now(output_of(list, said, function(output)
+				for _, one in ipairs({ command.i(copy.name), command.map(("0:%d"):format(stream.index)), command.frames("1", "v"), command.vf(("scale=%d:%d:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp,format=rgba64le"):format(width, height)), command.f("rawvideo") }) do list[#list + 1] = one end
+				steps.now(output_of(copy, list, said, function(output)
 					--: is(output, results.Result(String))
 					if output.is ~= "done" then return told(output) end
 					local image = images.of_text(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height }, output.value)
@@ -123,22 +123,23 @@ return function(options)
 			return steps.running
 		end } }
 	end
-	--: is_function(given_picture, { String, probed.Facts, probed.Stream, Number, Number, List(String) }, { pictures.Picture })
+	--: is_function(given_picture, { copies_of.Copy, probed.Facts, probed.Stream, Number, Number, List(String) }, { pictures.Picture })
 
-	local function given_sound(name, facts, stream, said)
-		--: is(name, String)
+	local function given_sound(copy, facts, stream, said)
+		--: is(copy, copies_of.Copy)
 		--: is(facts, probed.Facts)
 		--: is(stream, probed.Stream)
 		--: is(said, List(String))
 		local rate, channels = stream.samples_per_second, stream.channels
-		return { is = "given", source = { channels = channels, samples_per_second = rate, seconds = stream.seconds or facts.seconds, read = function(from, count, told)
+		return { is = "given", source = { channels = channels, samples_per_second = rate, seconds = stream.seconds or facts.seconds, read = function(stretch, told)
+			local from, count = stretch.first, stretch.count
 			local begin = from / rate > FAR and floor(from / rate - BEFORE) or 0
 			local list = {} --: is(list, Arguments)
 			if begin > 0 then list[1] = command.ss(("%d"):format(begin)) end
 			local first = from - begin * rate
 			-- What the file leaves out is silence, also before its first sample.
-			for _, one in ipairs({ command.i(name), command.map(("0:%d"):format(stream.index)), command.af(("aresample=async=1:first_pts=0,atrim=start_sample=%d:end_sample=%d"):format(first, first + count)), command.f("f32le") }) do list[#list + 1] = one end
-			return output_of(list, said, function(output)
+			for _, one in ipairs({ command.i(copy.name), command.map(("0:%d"):format(stream.index)), command.af(("aresample=async=1:first_pts=0,atrim=start_sample=%d:end_sample=%d"):format(first, first + count)), command.f("f32le") }) do list[#list + 1] = one end
+			return output_of(copy, list, said, function(output)
 				--: is(output, results.Result(String))
 				if output.is ~= "done" then return told(output) end
 				local out, bytes = mixing.new(memory, rate, channels, count), output.value
@@ -148,21 +149,22 @@ return function(options)
 			end)
 		end } }
 	end
-	--: is_function(given_sound, { String, probed.Facts, probed.Stream, List(String) }, { sounds.Sound })
+	--: is_function(given_sound, { copies_of.Copy, probed.Facts, probed.Stream, List(String) }, { sounds.Sound })
 
-	local function given_texts(name, stream, said)
-		--: is(name, String)
+	local function given_texts(copy, stream, said)
+		--: is(copy, copies_of.Copy)
 		--: is(stream, probed.Stream)
 		--: is(said, List(String))
 		local lines_of = remembered(tools, function(told)
 			--: is(told, results.Told(List(films.Line)))
-			return output_of({ command.i(name), command.map(("0:%d"):format(stream.index)), command.f("srt") }, said, function(output)
+			return output_of(copy, { command.i(copy.name), command.map(("0:%d"):format(stream.index)), command.f("srt") }, said, function(output)
 				--: is(output, results.Result(String))
 				if output.is ~= "done" then return told(output) end
 				told(results.done(srt.read(output.value)))
 			end)
 		end)
-		return { is = "given", read = function(from, to, told)
+		return { is = "given", read = function(between, told)
+			local from, to = between.from_seconds, between.to_seconds
 			return lines_of(function(result)
 				--: is(result, results.Result(List(films.Line)))
 				if result.is ~= "done" then return told(result) end
@@ -172,7 +174,7 @@ return function(options)
 			end)
 		end }
 	end
-	--: is_function(given_texts, { String, probed.Stream, List(String) }, { films.Texts })
+	--: is_function(given_texts, { copies_of.Copy, probed.Stream, List(String) }, { films.Texts })
 
 	-- As it's seen: with square pixels, so that nothing is lost, and turned.
 	local function size_of(stream)
@@ -184,8 +186,8 @@ return function(options)
 	end
 	--: is_function(size_of, { probed.Stream }, { Number, Number })
 
-	local function film_of(name, facts, said, losses)
-		--: is(name, String)
+	local function film_of(copy, facts, said, losses)
+		--: is(copy, copies_of.Copy)
 		--: is(facts, probed.Facts)
 		--: is(said, List(String))
 		--: is(losses, List(results.Loss))
@@ -198,32 +200,32 @@ return function(options)
 		for _, stream in ipairs(facts.streams) do
 			if stream.kind == "video" and stream.width > 0 then
 				local width, height = size_of(stream)
-				if stream.is_cover then cover = cover or given_picture(name, facts, stream, width, height, said)
+				if stream.is_cover then cover = cover or given_picture(copy, facts, stream, width, height, said)
 				elseif picture then losses[#losses + 1] = { what = "another picture beside the first", why = "a film has one" }
 				else
-					picture, rate = given_picture(name, facts, stream, width, height, said), stream.pictures_per_second
+					picture, rate = given_picture(copy, facts, stream, width, height, said), stream.pictures_per_second
 					if stream.transfer == "smpte2084" or stream.transfer == "arib-std-b67" or stream.primaries == "bt2020" then losses[#losses + 1] = { what = "what is brighter than white, and colors that sRGB doesn't have", why = "a picture has the colors of sRGB" } end
 				end
 			elseif stream.kind == "audio" and stream.channels > 0 and stream.samples_per_second > 0 then
-				tracks[#tracks + 1] = { sound = given_sound(name, facts, stream, said), language = stream.language, title = stream.title }
+				tracks[#tracks + 1] = { sound = given_sound(copy, facts, stream, said), language = stream.language, title = stream.title }
 				if not seconds then seconds = stream.seconds end
 			elseif stream.kind == "subtitle" then
 				if DRAWN[stream.codec] then losses[#losses + 1] = { what = "the subtitles" .. (stream.language and " in " .. stream.language or ""), why = "they are pictures, and not text" }
-				else subtitles[#subtitles + 1] = { texts = given_texts(name, stream, said), language = stream.language, title = stream.title } end
+				else subtitles[#subtitles + 1] = { texts = given_texts(copy, stream, said), language = stream.language, title = stream.title } end
 			end
 		end
 		if not picture and #tracks == 0 then return nil, "there is neither a picture nor a sound in it" end
 		if not seconds then return nil, "nobody can say how long this is" end
 		return { seconds = seconds, picture = picture, pictures_per_second = rate, sounds = tracks, subtitles = subtitles, chapters = facts.chapters, about = facts.about, cover = cover }, nil
 	end
-	--: is_function(film_of, { String, probed.Facts, List(String), List(results.Loss) }, { Optional(films.Film), Optional(String) })
+	--: is_function(film_of, { copies_of.Copy, probed.Facts, List(String), List(results.Loss) }, { Optional(films.Film), Optional(String) })
 
 	return { open = function(file, told)
 		local steps = results.steps()
 		steps.now(copies_of.copy(copies, file, function(copied)
 			if copied.is ~= "done" then return told(copied) end
 			local copy = copied.value
-			steps.now(probed.look(looking, copy.name, function(looked)
+			steps.now(probed.look(looking, copy, function(looked)
 				if looked.is ~= "done" then
 					copy.remove()
 					return told(looked)
@@ -231,7 +233,7 @@ return function(options)
 				local said, losses = {}, {}
 				--: is(said, List(String))
 				--: is(losses, List(results.Loss))
-				local film, why = film_of(copy.name, looked.value, said, losses)
+				local film, why = film_of(copy, looked.value, said, losses)
 				if not film then
 					copy.remove()
 					return told(results.failed(why or "this is no film"))

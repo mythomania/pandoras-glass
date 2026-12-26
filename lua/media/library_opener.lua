@@ -7,7 +7,7 @@
 local copies_of = require("media.copies")
 local film_library = require("film.film")
 local films = require("media.films")
-local folders = require("folders.folder")
+local files = require("files.file")
 local images = require("media.images")
 local library_player = require("media.library_player")
 local memories = require("bind.memory")
@@ -85,7 +85,7 @@ return function(options)
 	--: is_function(given_picture, { picture_library.Picture }, { pictures.Picture })
 
 	local function open_picture(file, told)
-		--: is(file, folders.File)
+		--: is(file, files.File)
 		--: is(told, results.Told(results.WithLosses(opening.OpenedPicture)))
 		local steps = results.steps()
 		steps.now(file.read(function(read)
@@ -111,13 +111,14 @@ return function(options)
 		end))
 		return steps.running
 	end
-	--: is_function(open_picture, { folders.File, results.Told(results.WithLosses(opening.OpenedPicture)) }, { results.Running })
+	--: is_function(open_picture, { files.File, results.Told(results.WithLosses(opening.OpenedPicture)) }, { results.Running })
 
 	local function given_sound(own, number, sound)
 		--: is(own, film_library.Film)
 		--: is(number, Number)
 		--: is(sound, film_library.Sound)
-		return { is = "given", source = { channels = sound.channels, samples_per_second = sound.rate, seconds = sound.length, read = function(from, count, told)
+		return { is = "given", source = { channels = sound.channels, samples_per_second = sound.rate, seconds = sound.length, read = function(stretch, told)
+			local from, count = stretch.first, stretch.count
 			local out, steps, at = mixing.new(memory, sound.rate, sound.channels, count), results.steps(), 0
 			local function next_piece()
 				if at >= count then return told(results.done(out)) end
@@ -145,7 +146,8 @@ return function(options)
 	local function given_texts(own, number)
 		--: is(own, film_library.Film)
 		--: is(number, Number)
-		return { is = "given", read = function(from, to, told)
+		return { is = "given", read = function(between, told)
+			local from, to = between.from_seconds, between.to_seconds
 			return asked(function(result)
 				--: is(result, results.Result(List(film_library.Line)))
 				if result.is ~= "done" then return told(result) end
@@ -202,7 +204,7 @@ return function(options)
 	--: is_function(film_of, { film_library.Film, Number, Optional(images.Image), List(results.Loss) }, { films.Film })
 
 	local function open_film(file, told)
-		--: is(file, folders.File)
+		--: is(file, files.File)
 		--: is(told, results.Told(results.WithLosses(opening.OpenedFilm)))
 		local steps = results.steps()
 		steps.now(copies_of.copy(options.copies, file, function(copied)
@@ -293,7 +295,7 @@ return function(options)
 		end))
 		return steps.running
 	end
-	--: is_function(open_film, { folders.File, results.Told(results.WithLosses(opening.OpenedFilm)) }, { results.Running })
+	--: is_function(open_film, { files.File, results.Told(results.WithLosses(opening.OpenedFilm)) }, { results.Running })
 
 	return { pictures = { open = open_picture }, films = { open = open_film } }
 end

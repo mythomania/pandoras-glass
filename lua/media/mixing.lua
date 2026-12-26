@@ -38,9 +38,9 @@ local M = {}
 --: StretchedStep = { is = "stretched", samples = Samples, speed = Number, count = Number }
 --: Step = OneOf(ToneStep, NoiseStep, LouderStep, MixedStep, FilteredStep, RearrangedStep, ResampledStep, StretchedStep)
 --: Mixer = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), mix = Function({ Step, results.Told(Samples) }, { results.Running }) }
---: Wanted = { sound = Sound, samples_per_second = Number, channels = Number, first = Number, count = Number }
---: Options = { tools = results.Tools, memory = memories.Memory, mixer = Mixer }
---: Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}) }
+--: local Wanted = { sound = Sound, samples_per_second = Number, channels = Number, first = Number, count = Number }
+--: local Options = { tools = results.Tools, memory = memories.Memory, mixer = Mixer }
+--: local Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}) }
 
 -- 6 minutes of 48000 Hz with 4 channels.
 local MOST = 2 ^ 26
@@ -151,7 +151,7 @@ local function read(job, source, samples_per_second, first, count, next_)
 		-- Sources only know what is after their beginning.
 		local lead = min(many, max(0, -from))
 		if lead == many then return go_on(M.new(memory, own, source.channels, many)) end
-		job.steps.now(source.read(from + lead, many - lead, function(result)
+		job.steps.now(source.read({ first = from + lead, count = many - lead }, function(result)
 			if result.is ~= "done" then return job.fail(result) end
 			go_on(lead == 0 and result.value.count == many and result.value or M.cut(memory, result.value, -lead, many))
 		end))
@@ -358,8 +358,8 @@ function M.source(options, sound, samples_per_second, channels)
 	--: is(sound, Sound)
 	--: is(samples_per_second, Number)
 	--: is(channels, Number)
-	return { channels = channels, samples_per_second = samples_per_second, seconds = sounds.seconds_of(sound), read = function(from, count, told)
-		return M.mix(options, { sound = sound, samples_per_second = samples_per_second, channels = channels, first = from, count = count }, told)
+	return { channels = channels, samples_per_second = samples_per_second, seconds = sounds.seconds_of(sound), read = function(stretch, told)
+		return M.mix(options, { sound = sound, samples_per_second = samples_per_second, channels = channels, first = stretch.first, count = stretch.count }, told)
 	end }
 end
 --: is_function(M.source, { Options, Sound, Number, Number }, { sounds.SoundSource })

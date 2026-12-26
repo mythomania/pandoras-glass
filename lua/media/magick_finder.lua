@@ -18,18 +18,18 @@ return function(workshop, memory)
 	local function sized(image) return command.size(("%dx%d"):format(image.frame.width_px, image.frame.height_px)) end
 	--: is_function(sized, { images.Image }, { magick.OfMagick })
 
-	local function find_inside(image, border, told)
-		--: is(image, images.Image)
-		--: is(border, finding.Border)
+	local function find_inside(wanted, told)
+		--: is(wanted, finding.BorderSearch)
 		--: is(told, results.Told(finding.Inside))
-		local values, color, none = image.values, border.color, { frame = nil }
+		local image = wanted.image
+		local values, color, none = image.values, wanted.color, { frame = nil }
 		--: is(none, finding.Inside)
 		if image.frame.width_px * image.frame.height_px == 0 then return results.later(workshop.tools, told, results.done(none)) end
-		local wanted = color or { red = values:get(0) / 65535, green = values:get(1) / 65535, blue = values:get(2) / 65535, opacity = values:get(3) / 65535 }
+		local looked_for = color or { red = values:get(0) / 65535, green = values:get(1) / 65535, blue = values:get(2) / 65535, opacity = values:get(3) / 65535 }
 		return workshops.work(workshop, { { ending = "rgba", content = images.text(image) } }, function(bench)
 			local parts = {} --: is(parts, List(String))
-			for name, value in pairs({ r = wanted.red, g = wanted.green, b = wanted.blue }) do parts[#parts + 1] = ("abs(u.%s*u.a-%.12g)"):format(name, value * wanted.opacity) end
-			local far = ("max(max(%s,%s),max(%s,abs(u.a-%.12g)))>%.12g"):format(parts[1] or "0", parts[2] or "0", parts[3] or "0", wanted.opacity, border.tolerance)
+			for name, value in pairs({ r = looked_for.red, g = looked_for.green, b = looked_for.blue }) do parts[#parts + 1] = ("abs(u.%s*u.a-%.12g)"):format(name, value * looked_for.opacity) end
+			local far = ("max(max(%s,%s),max(%s,abs(u.a-%.12g)))>%.12g"):format(parts[1] or "0", parts[2] or "0", parts[3] or "0", looked_for.opacity, wanted.tolerance)
 			-- White where it's something else, black around it, and then what isn't black.
 			bench.run(command.call({ sized(image), command.depth("16"), command.endian("LSB"), command.raw("rgba:" .. (bench.names[1] or "")), command.fx(("channel(%s,%s,%s,0,1)"):format(far, far, far)), command.alpha("off"), command.bordercolor("black"),
 				command.border("1"), command.format("%@"), command.raw("info:-") }), nil, function(output)
@@ -42,33 +42,45 @@ return function(workshop, memory)
 			end)
 		end, told)
 	end
-	--: is_function(find_inside, { images.Image, finding.Border, results.Told(finding.Inside) }, { results.Running })
+	--: is_function(find_inside, { finding.BorderSearch, results.Told(finding.Inside) }, { results.Running })
 
-	local function gray(image)
+	-- One of its four numbers for each pixel, as a gray picture of doubles.
+	local function gray(image, channel)
 		--: is(image, images.Image)
-		local count, brightness = image.frame.width_px * image.frame.height_px, images.brightness(memory, image)
-		local all = memory.Floats(math.max(1, count))
-		all:copy(0, brightness, 0, count)
-		return { ending = "gray", content = all:bytes():text(0, count * 4) }
+		--: is(channel, Number)
+		local count = image.frame.width_px * image.frame.height_px
+		local all = memory.Doubles(math.max(1, count))
+		images.channel(image, channel, all)
+		return { ending = "gray", content = all:bytes():text(0, count * 8) }
 	end
-	--: is_function(gray, { images.Image }, { workshops.Input })
+	--: is_function(gray, { images.Image, Number }, { workshops.Input })
 
-	local function measure_similarity(one, other, told)
-		--: is(one, images.Image)
-		--: is(other, images.Image)
+	local function measure_similarity(pair, told)
+		--: is(pair, finding.Pair)
 		--: is(told, results.Told(Number))
+		local one, other = pair.one, pair.other
 		if one.frame.width_px ~= other.frame.width_px or one.frame.height_px ~= other.frame.height_px then return results.later(workshop.tools, told, results.failed("these images have different sizes")) end
-		return workshops.work(workshop, { gray(one), gray(other) }, function(bench)
-			local list = { sized(one), command.depth("32"), command.define("quantum:format=floating-point"), command.endian("LSB"), command.raw("gray:" .. (bench.names[1] or "")), command.raw("gray:" .. (bench.names[2] or "")) } --: is(list, Arguments)
+		if one.frame.width_px * one.frame.height_px == 0 then return results.later(workshop.tools, told, results.done(1)) end
+		local inputs = {} --: is(inputs, List(workshops.Input))
+		for channel = 0, 3 do inputs[channel * 2 + 1], inputs[channel * 2 + 2] = gray(one, channel), gray(other, channel) end
+		return workshops.work(workshop, inputs, function(bench)
 			-- What its SSIM is has changed between versions, but DSSIM always was (1 - SSIM) / 2.
-			for _, one_more in ipairs({ command.define("compare:ssim-radius=5"), command.define("compare:ssim-sigma=1.5"), command.raw("-metric"), command.raw("DSSIM"), command.compare(), command.format("%[distortion]"), command.raw("info:-") }) do list[#list + 1] = one_more end
+			local list = { sized(one), command.depth("64"), command.define("quantum:format=floating-point"), command.endian("LSB"), command.define("compare:ssim-radius=5"), command.define("compare:ssim-sigma=1.5") } --: is(list, Arguments)
+			for channel = 0, 3 do
+				for _, more in ipairs({ command.raw("("), command.raw("gray:" .. (bench.names[channel * 2 + 1] or "")), command.raw("gray:" .. (bench.names[channel * 2 + 2] or "")), command.raw("-metric"), command.raw("DSSIM"), command.compare(), command.raw(")") }) do list[#list + 1] = more end
+			end
+			for _, more in ipairs({ command.format("%[distortion]\n"), command.raw("info:-") }) do list[#list + 1] = more end
 			bench.run(command.call(list), nil, function(output)
-				local value = tonumber(output)
-				bench.tell(value and results.done(1 - 2 * value) or results.failed("ImageMagick can't be understood"))
+				local least, count = 1, 0
+				for line in output:gmatch("[^\n]+") do
+					local value = tonumber(line)
+					if value then least, count = math.min(least, 1 - 2 * value), count + 1 end
+				end
+				bench.tell(count == 4 and results.done(least) or results.failed("ImageMagick can't be understood"))
 			end)
 		end, told)
 	end
-	--: is_function(measure_similarity, { images.Image, images.Image, results.Told(Number) }, { results.Running })
+	--: is_function(measure_similarity, { finding.Pair, results.Told(Number) }, { results.Running })
 
 	return { name = "ImageMagick", most_off = 1e-5, find_inside = find_inside, measure_similarity = measure_similarity }
 end

@@ -36,8 +36,8 @@ local M = {}
 --: local Picture = pictures.Picture
 --: local Mixing = pictures.Mixing
 --: NoiseStep = { is = "noise", frame = Frame, seed = Number, mean = Number, standard_deviation = Number }
---: TextStep = { is = "text", frame = Frame, text = String, font = pictures.Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
---: SvgStep = { is = "SVG", frame = Frame, content = String }
+--: TextStep = { is = "text", frame = Frame, text = results.Content(String), font = pictures.Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
+--: SvgStep = { is = "SVG", frame = Frame, content = results.Content(String) }
 --: BlurredStep = { is = "blurred", frame = Frame, image = Image, standard_deviation_px = Number, mixing = Mixing }
 --: Smooth = OneOf("lanczos3", "triangle")
 --: ResizedStep = { is = "resized", frame = Frame, image = Image, kernel = Smooth, mixing = Mixing }
@@ -47,11 +47,11 @@ local M = {}
 --: LaidStep = { is = "laid", frame = Frame, below = Image, above = Image, blend = pictures.Blend, mixing = Mixing }
 --: Step = OneOf(NoiseStep, TextStep, SvgStep, BlurredStep, ResizedStep, MovedStep, CalculatedStep, MixedStep, LaidStep)
 --: Painter = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), paint = Function({ Step, results.Told(Image) }, { results.Running }) }
---: Wanted = { picture = Picture, scale = Number, at_seconds = Number, frame = Optional(Frame) }
---: Options = { tools = results.Tools, memory = memories.Memory, painter = Painter }
---: Cached = { at = Number, scale = Number, frame = Frame, image = Image }
+--: local Wanted = { picture = Picture, scale = Number, at_seconds = Number, frame = Optional(Frame) }
+--: local Options = { tools = results.Tools, memory = memories.Memory, painter = Painter }
+--: local Cached = { at = Number, scale = Number, frame = Frame, image = Image }
 -- what: is called for each step instead of painting it, if somebody only wants to know which there are.
---: Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}), painted = Map(Picture, List(Cached)) }
+--: local Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}), painted = Map(Picture, List(Cached)) }
 
 -- As far as a Gaussian is more than 1/255 of anything (5 standard deviations: less than 1e-6).
 local FAR = 5

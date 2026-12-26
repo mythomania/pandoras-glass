@@ -1,24 +1,26 @@
 -- Saving pictures and films as files, and cutting files without encoding them again. docs/making.md
 --
 --   PictureSaver: formats: those that it can write, to choose from. Another one fails
---     save(image, how, told): the content of the file, and what is lost. Below 16 bits or without opacity in the format, that's a loss
+--     save({ image, format, quality, about }, told): the content of the file, and what is lost. Below 16 bits or without opacity in the format, that's a loss
 --       quality: "exact": every pixel as it is; only if the format can. "at most": the best that has no more bytes; fails if there's none. "alike": the smallest whose
 --         similarity (media.finding) is at least this. Encoders call something quality, too, but a number means something else in each
 --       about: by names such as "title". What isn't kept is a loss
 --   FilmSaver: formats: likewise
---     save(film, how, place, told): the File there. Its Running has progress in pictures, or seconds if there is no picture. Everything is painted and mixed with what the saver was given
+--     save({ film, to, format, quality, … }, told): the File that `to` made of it. Its Running has progress in pictures, or seconds if there is no picture. Everything is painted and mixed with what the saver was given
 --       quality: "exact": pictures with 16 bits and samples as floats; "at most": no more bytes than this, and as good as can be expected then; "bits per second": about as many as that on
 --         average, for the pictures and for each sound
 --       pictures_per_second: nil: the film's own. Each picture is what is seen in the middle of its time
 --       samples_per_second: nil for 48000. channels: nil: those that each sound has
 --   FilmCutter: works on files, as nothing is encoded again and so nothing is lost
---     formats: the endings of the names that it knows
---     cut(file, from_seconds, to_seconds, place, told): what is in it from then to then. That's only possible at some pictures: from_seconds is told as it really became, at or before the
+--     formats: what it knows, for people. It looks into a file to find out which one it is, and fails for others
+--     cut({ file, to, from_seconds, to_seconds }, told): what is in it from then to then. That's only possible at some pictures: from_seconds is told as it really became, at or before the
 --       wanted one, and to_seconds as well
---     join(files, place, told): one after the other. Fails if they aren't encoded in the same way, as they would have to be encoded again
+--     join({ files, to }, told): one after the other. Fails if they aren't encoded in the same way, as they would have to be encoded again
+--   NewFile: where what is made goes. begin_writing(coming, told): as files.File.replace_in_pieces has it, so { begin_writing = file.replace_in_pieces } is one. pieces.in_folder(place) is one in a
+--     folder. size_bytes is said if it's known
 --   Losses: as everywhere. An empty list: all that was asked for is there
 local films = require("media.films")
-local folders = require("folders.folder")
+local files = require("files.file")
 local images = require("media.images")
 local results = require("results")
 
@@ -30,23 +32,26 @@ local M = {}
 --: AtMost = { is = "at most", bytes = Number }
 --: Alike = { is = "alike", similarity = Number }
 --: Quality = OneOf(Exact, AtMost, Alike)
---: HowPicture = { format = PictureFormat, quality = Quality, about = films.About }
---: PictureSaver = { name = String, formats = List(PictureFormat), save = Function({ images.Image, HowPicture, results.Told(results.WithLosses(String)) }, { results.Running }) }
+--: PictureToSave = { image = images.Image, format = PictureFormat, quality = Quality, about = films.About }
+--: PictureSaver = { name = String, formats = List(PictureFormat), save = Function({ PictureToSave, results.Told(results.WithLosses(results.Content(String))) }, { results.Running }) }
+--: NewFile = { begin_writing = Function({ files.Coming, results.Told(files.Writing) }, { results.Running }) }
 
 -- most_sounds, has_...: what a file of this format can have
 --: FilmFormat = { name = String, ending = String, has_picture = Boolean, has_opacity = Boolean, most_sounds = Number, has_subtitles = Boolean, has_chapters = Boolean, has_cover = Boolean, can_be_exact = Boolean, can_be_smaller = Boolean }
 --: BitsPerSecond = { is = "bits per second", pictures = Number, each_sound = Number }
 --: FilmQuality = OneOf(Exact, AtMost, BitsPerSecond)
---: HowFilm = { format = FilmFormat, quality = FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
---: FilmSaver = { name = String, formats = List(FilmFormat), save = Function({ films.Film, HowFilm, folders.NewPlace, results.Told(results.WithLosses(folders.File)) }, { results.Running }) }
---: Cut = { file = folders.File, from_seconds = Number, to_seconds = Number }
---: FilmCutter = { name = String, endings = List(String), cut = Function({ folders.File, Number, Number, folders.NewPlace, results.Told(results.WithLosses(Cut)) }, { results.Running }), join = Function({ List(folders.File), folders.NewPlace, results.Told(results.WithLosses(folders.File)) }, { results.Running }) }
+--: FilmToSave = { film = films.Film, to = NewFile, format = FilmFormat, quality = FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
+--: FilmSaver = { name = String, formats = List(FilmFormat), save = Function({ FilmToSave, results.Told(results.WithLosses(files.File)) }, { results.Running }) }
+--: FileToCut = { file = files.File, to = NewFile, from_seconds = Number, to_seconds = Number }
+--: Cut = { file = files.File, from_seconds = Number, to_seconds = Number }
+--: FilesToJoin = { files = List(files.File), to = NewFile }
+--: FilmCutter = { name = String, formats = List(String), cut = Function({ FileToCut, results.Told(results.WithLosses(Cut)) }, { results.Running }), join = Function({ FilesToJoin, results.Told(results.WithLosses(files.File)) }, { results.Running }) }
 
 -- For impls: what the format can't keep of an image.
-function M.losses_of(image, how, kept)
-	--: is(image, images.Image)
-	--: is(how, HowPicture)
+function M.losses_of(how, kept)
+	--: is(how, PictureToSave)
 	--: is(kept, Set(String))
+	local image = how.image
 	local losses, count, values = {}, image.frame.width_px * image.frame.height_px, image.values
 	--: is(losses, List(results.Loss))
 	local is_clear, is_fine = false, false
@@ -59,14 +64,12 @@ function M.losses_of(image, how, kept)
 	for name in pairs(how.about) do if not kept[name] then losses[#losses + 1] = { what = name, why = "it can't be written into " .. how.format.name } end end
 	return losses
 end
---: is_function(M.losses_of, { images.Image, HowPicture, Set(String) }, { List(results.Loss) })
-
+--: is_function(M.losses_of, { PictureToSave, Set(String) }, { List(results.Loss) })
 
 -- For impls: what the format can't keep of a film. Whether something could be seen through its pictures is only known once they're painted.
-function M.losses_of_film(film, how)
-	--: is(film, films.Film)
-	--: is(how, HowFilm)
-	local losses, format = {}, how.format
+function M.losses_of_film(how)
+	--: is(how, FilmToSave)
+	local losses, format, film = {}, how.format, how.film
 	--: is(losses, List(results.Loss))
 	local function lose(what, why) losses[#losses + 1] = { what = what, why = why or format.name .. " can't have that" } end
 	--: is_function(lose, { String, Optional(String) }, {})
@@ -77,13 +80,13 @@ function M.losses_of_film(film, how)
 	if film.cover and not format.has_cover then lose("the cover") end
 	return losses
 end
---: is_function(M.losses_of_film, { films.Film, HowFilm }, { List(results.Loss) })
+--: is_function(M.losses_of_film, { FilmToSave }, { List(results.Loss) })
 
 -- For impls: why this can't be saved so, or nil.
-function M.problem_of_film(film, how, formats)
-	--: is(film, films.Film)
-	--: is(how, HowFilm)
+function M.problem_of_film(how, formats)
+	--: is(how, FilmToSave)
 	--: is(formats, List(FilmFormat))
+	local film = how.film
 	local problem, is_known, format, quality = films.problem_of(film), false, how.format, how.quality
 	if problem then return problem end
 	for _, one in ipairs(formats) do if one.name == format.name then is_known = true end end
@@ -94,7 +97,7 @@ function M.problem_of_film(film, how, formats)
 	if not (film.picture and format.has_picture) and #film.sounds == 0 then return "there's nothing to save" end
 	return nil
 end
---: is_function(M.problem_of_film, { films.Film, HowFilm, List(FilmFormat) }, { Optional(String) })
+--: is_function(M.problem_of_film, { FilmToSave, List(FilmFormat) }, { Optional(String) })
 
 -- For impls: of what encode(percent) makes, for whole percents from 1 to 100, the one with the largest percent that has at most so many bytes, or with the smallest that is alike enough, by
 -- halving. judge(content): how alike it is.

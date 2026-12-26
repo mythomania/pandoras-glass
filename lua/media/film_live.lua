@@ -59,11 +59,11 @@ return function(options, film, wanted)
 			painting_now = source.read(at, function(result)
 				if is_over then return end
 				if result.is ~= "done" then return tell(result) end
-				hear(result.value, at)
+				hear({ image = result.value, at_seconds = at })
 				local following = number + 1
 				local due = floor(min(now(), film.seconds) * wanted.pictures_per_second)
 				if due > following then
-					on.missed("pictures", (due - following) / wanted.pictures_per_second)
+					on.missed({ what = "pictures", seconds = (due - following) / wanted.pictures_per_second })
 					following = due
 				end
 				tools.wake(function() paint(following) end, begun_ms + following / wanted.pictures_per_second * 1000)
@@ -82,7 +82,7 @@ return function(options, film, wanted)
 				if result.is ~= "done" then return tell(result) end
 				tools.wake(function()
 					if is_over then return end
-					hear(result.value, first / rate)
+					hear({ samples = result.value, at_seconds = first / rate })
 					mix(first + count)
 				end, begun_ms + (first + count) / rate * 1000)
 			end)

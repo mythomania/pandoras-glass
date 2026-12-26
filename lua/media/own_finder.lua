@@ -29,22 +29,22 @@ return function(tools, memory)
 	--: is(tools, results.Tools)
 	--: is(memory, memories.Memory)
 
-	local function find_silence(source, limit, told)
-		--: is(source, sounds.SoundSource)
-		--: is(limit, finding.SilenceLimit)
+	local function find_silence(wanted, told)
+		--: is(wanted, finding.SilenceSearch)
 		--: is(told, results.Told(List(finding.Silence)))
+		local source = wanted.source
 		if not source.seconds then return results.later(tools, told, results.failed("nobody says how long it is")) end
 		local found, since, last = {}, 0, 0
 		--: is(found, List(finding.Silence))
 		local rate = source.samples_per_second
 		local function finish(at)
 			--: is(at, Number)
-			if (at - since) / rate >= limit.at_least_seconds and at > since then found[#found + 1] = { from_seconds = since / rate, seconds = (at - since) / rate } end
+			if (at - since) / rate >= wanted.at_least_seconds and at > since then found[#found + 1] = { from_seconds = since / rate, seconds = (at - since) / rate } end
 		end
 		return finding.read_all(source, PIECE, function(samples, from)
 			for n = 0, samples.count - 1 do
 				for channel = 0, samples.channels - 1 do
-					if abs(samples.values:get(n * samples.channels + channel)) > limit.quieter_than then
+					if abs(samples.values:get(n * samples.channels + channel)) > wanted.quieter_than then
 						finish(from + n)
 						since = from + n + 1
 						break
@@ -58,7 +58,7 @@ return function(tools, memory)
 			told(results.done(found))
 		end)
 	end
-	--: is_function(find_silence, { sounds.SoundSource, finding.SilenceLimit, results.Told(List(finding.Silence)) }, { results.Running })
+	--: is_function(find_silence, { finding.SilenceSearch, results.Told(List(finding.Silence)) }, { results.Running })
 
 	local function measure_loudness(source, told)
 		--: is(source, sounds.SoundSource)
@@ -108,13 +108,13 @@ return function(tools, memory)
 	end
 	--: is_function(measure_loudness, { sounds.SoundSource, results.Told(finding.Loudness) }, { results.Running })
 
-	local function find_inside(image, border, told)
-		--: is(image, images.Image)
-		--: is(border, finding.Border)
+	local function find_inside(wanted, told)
+		--: is(wanted, finding.BorderSearch)
 		--: is(told, results.Told(finding.Inside))
+		local image = wanted.image
 		return slices.run(tools, function(pause)
 			local width, height, all = image.frame.width_px, image.frame.height_px, image.values
-			local color = border.color
+			local color = wanted.color
 			if not color and width * height > 0 then color = { red = all:get(0) / 65535, green = all:get(1) / 65535, blue = all:get(2) / 65535, opacity = all:get(3) / 65535 } end
 			local none = { frame = nil } --: is(none, finding.Inside)
 			if not color then return none end
@@ -125,7 +125,7 @@ return function(tools, memory)
 					local i = (y * width + x) * 4
 					local own = all:get(i + 3) / 65535
 					local most = max(abs(own - opacity), abs(all:get(i) / 65535 * own - red), abs(all:get(i + 1) / 65535 * own - green), abs(all:get(i + 2) / 65535 * own - blue))
-					if most > border.tolerance then left, right, top, bottom = min(left, x), max(right, x), min(top, y), y end
+					if most > wanted.tolerance then left, right, top, bottom = min(left, x), max(right, x), min(top, y), y end
 				end
 				pause()
 			end
@@ -134,12 +134,12 @@ return function(tools, memory)
 			return inside
 		end, told)
 	end
-	--: is_function(find_inside, { images.Image, finding.Border, results.Told(finding.Inside) }, { results.Running })
+	--: is_function(find_inside, { finding.BorderSearch, results.Told(finding.Inside) }, { results.Running })
 
-	local function measure_similarity(one, other, told)
-		--: is(one, images.Image)
-		--: is(other, images.Image)
+	local function measure_similarity(pair, told)
+		--: is(pair, finding.Pair)
 		--: is(told, results.Told(Number))
+		local one, other = pair.one, pair.other
 		return slices.run(tools, function(pause)
 			if one.frame.width_px ~= other.frame.width_px or one.frame.height_px ~= other.frame.height_px then error("these images have different sizes", 0) end
 			local width, height = one.frame.width_px, one.frame.height_px
@@ -150,56 +150,75 @@ return function(tools, memory)
 				local weight = math.exp(-((i - REACH) / DEVIATION) ^ 2 / 2)
 				weights[i + 1], total = weight, total + weight
 			end
-			-- The Gaussian mean of what of(i) gives for each pixel.
-			local function blurred(of)
-				--: is(of, Function({ Number }, { Number }))
-				local between, out = memory.Doubles(count), memory.Doubles(count)
+			if width * height == 0 then return 1 end
+			local a, b, product, between = memory.Doubles(count), memory.Doubles(count), memory.Doubles(count), memory.Doubles(count)
+			-- Puts the Gaussian mean of what is in `from` for each pixel into `to`.
+			local function blur(from, to)
+				--: is(from, memories.Doubles)
+				--: is(to, memories.Doubles)
 				for y = 0, height - 1 do
+					local row = y * width
 					for x = 0, width - 1 do
 						local sum = 0
-						for i, weight in ipairs(weights) do sum = sum + weight * of(y * width + max(0, min(width - 1, x + i - 1 - REACH))) end
-						between:set(y * width + x, sum / total)
+						for i = 0, 2 * REACH do sum = sum + (weights[i + 1] or 0) * from:get(row + max(0, min(width - 1, x + i - REACH))) end
+						between:set(row + x, sum / total)
 					end
-					pause()
+					if y % 16 == 0 then pause() end
 				end
 				for y = 0, height - 1 do
-					for x = 0, width - 1 do
-						local sum = 0
-						for i, weight in ipairs(weights) do sum = sum + weight * between:get(max(0, min(height - 1, y + i - 1 - REACH)) * width + x) end
-						out:set(y * width + x, sum / total)
+					for x = 0, width - 1 do to:set(y * width + x, 0) end
+					for i = 0, 2 * REACH do
+						local row, weight = max(0, min(height - 1, y + i - REACH)) * width, (weights[i + 1] or 0) / total
+						for x = 0, width - 1 do to:set(y * width + x, to:get(y * width + x) + weight * between:get(row + x)) end
 					end
-					pause()
+					if y % 16 == 0 then pause() end
 				end
-				return out
 			end
-			--: is_function(blurred, { Function({ Number }, { Number }) }, { memories.Doubles })
-			local a, b = images.brightness(memory, one), images.brightness(memory, other)
-			local mean_a, mean_b = blurred(function(i) return a:get(i) end), blurred(function(i) return b:get(i) end)
-			local both, square_a, square_b = blurred(function(i) return a:get(i) * b:get(i) end), blurred(function(i) return a:get(i) ^ 2 end), blurred(function(i) return b:get(i) ^ 2 end)
-			local sum = 0
-			for i = 0, width * height - 1 do
-				local x, y = mean_a:get(i), mean_b:get(i)
-				sum = sum + (2 * x * y + C1) * (2 * (both:get(i) - x * y) + C2) / ((x * x + y * y + C1) * (square_a:get(i) - x * x + square_b:get(i) - y * y + C2))
+			--: is_function(blur, { memories.Doubles, memories.Doubles }, {})
+			local mean_a, mean_b, both, square_a, square_b = memory.Doubles(count), memory.Doubles(count), memory.Doubles(count), memory.Doubles(count), memory.Doubles(count)
+			local function blur_product(p, q, to)
+				--: is(p, memories.Doubles)
+				--: is(q, memories.Doubles)
+				--: is(to, memories.Doubles)
+				for i = 0, count - 1 do product:set(i, p:get(i) * q:get(i)) end
+				blur(product, to)
 			end
-			return width * height > 0 and sum / count or 1
+			--: is_function(blur_product, { memories.Doubles, memories.Doubles, memories.Doubles }, {})
+			local least = 1
+			for channel = 0, 3 do
+				images.channel(one, channel, a)
+				images.channel(other, channel, b)
+				blur(a, mean_a)
+				blur(b, mean_b)
+				blur_product(a, b, both)
+				blur_product(a, a, square_a)
+				blur_product(b, b, square_b)
+				local sum = 0
+				for i = 0, count - 1 do
+					local x, y = mean_a:get(i), mean_b:get(i)
+					sum = sum + (2 * x * y + C1) * (2 * (both:get(i) - x * y) + C2) / ((x * x + y * y + C1) * (square_a:get(i) - x * x + square_b:get(i) - y * y + C2))
+				end
+				least = min(least, sum / count)
+			end
+			return least
 		end, told)
 	end
-	--: is_function(measure_similarity, { images.Image, images.Image, results.Told(Number) }, { results.Running })
+	--: is_function(measure_similarity, { finding.Pair, results.Told(Number) }, { results.Running })
 
-	local function find_scene_changes(source, how, told)
-		--: is(source, pictures.PictureSource)
-		--: is(how, finding.SceneLimit)
+	local function find_scene_changes(wanted, told)
+		--: is(wanted, finding.SceneSearch)
 		--: is(told, results.Told(List(finding.SceneChange)))
+		local source = wanted.source
 		local seconds, found, steps, number, before, difference = source.seconds, {}, results.steps_with_progress(), 0, nil, nil
 		--: is(found, List(finding.SceneChange))
 		--: is(before, Optional(memories.Floats))
 		--: is(difference, Optional(Number))
 		if not seconds then return results.later(tools, told, results.failed("nobody says how long it is")) end
-		local total, count = math.ceil(seconds * how.pictures_per_second - 1e-6), source.width_px * source.height_px
+		local total, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), source.width_px * source.height_px
 		local function go_on()
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if number >= total then return told(results.done(found)) end
-			local at = number / how.pictures_per_second
+			local at = number / wanted.pictures_per_second
 			steps.now(source.read(at, function(result)
 				if result.is ~= "done" then return told(result) end
 				local now, old = images.brightness(memory, result.value), before
@@ -208,7 +227,7 @@ return function(tools, memory)
 					for i = 0, count - 1 do sum = sum + abs(now:get(i) - old:get(i)) end
 					local own, last = sum / max(1, count), difference
 					local least = min(own, abs(own - (last or 0)))
-					if least > how.least then found[#found + 1] = { at_seconds = at, difference = least } end
+					if least > wanted.least then found[#found + 1] = { at_seconds = at, difference = least } end
 					difference = own
 				end
 				before, number = now, number + 1
@@ -221,7 +240,7 @@ return function(tools, memory)
 		go_on()
 		return steps.running
 	end
-	--: is_function(find_scene_changes, { pictures.PictureSource, finding.SceneLimit, results.Told(List(finding.SceneChange)) }, { results.Running })
+	--: is_function(find_scene_changes, { finding.SceneSearch, results.Told(List(finding.SceneChange)) }, { results.Running })
 
 	return { sounds = { name = "our own", most_off_seconds = 1e-6, most_off_decibels = 1e-3, find_silence = find_silence, measure_loudness = measure_loudness }, pictures = { name = "our own", most_off = 1e-6, find_inside = find_inside, measure_similarity = measure_similarity },
 		scenes = { name = "our own", most_off = 1e-5, find_scene_changes = find_scene_changes } }
