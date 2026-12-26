@@ -21,6 +21,9 @@ used by code. How interfaces are made here in general is in `interfaces.md`. **[
   tabs, title or settings, and does nothing outside of itself. It says what happened: rang, a notice, a command or the program has ended, it waits for a command or a password, wants to copy or to open a
   link, or pasting would run lines. Which program runs and what stands beside it is up to whoever uses it.
 
+- **Ctrl+F looks through all that is shown, also what scrolled away**, by the same interface as in documents (`ui.search`). While somebody searches, the screen stands still. A program that has all of the screen, such as vim, gets Ctrl+F
+  itself, as only it knows what it doesn't show. In a shell the key is lost to the shell, which moves a letter on with it. **Open for the user.**
+
 ## The emulator is our own, not a library
 
 Measured with esctest2 (640 cases, the same options for all) and by speed (MB/s for plain, colored, Unicode and full screen output):
@@ -75,7 +78,6 @@ commands. A screen is made for people, changes with the version, and doesn't say
 ## Not built
 
 - **The part in a web page.** Pages can show a document only as a frame of the same server, without scripts. A terminal there needs the rows as data and a part that runs in the page.
-- **Searching with Ctrl+F.** The interface for it (`ui.search`) is still being made. The part has all it needs: rows and what scrolled away.
 - zellij; programs over SSH and in containers as terminals of ours (`ssh -tt` and `podman exec -it` as words of a NewTerminal should do, with `unclear_codes` for a lost connection, but it's not tried); an impl made by wrapping.
 - Typing with input methods; pasting by the middle button; blinking; Alt with the pointer; that a row beside the cursor's is read to who can't see it.
 - Sixel and iTerm2's pictures, letters of double size, 8-bit C1, pictures by placeholders and animated ones, pictures of what scrolled away, resizing by programs, key releases, character sets of countries but the one for lines, explicit

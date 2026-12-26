@@ -3,7 +3,7 @@
 --   drawn.new(style, colors) -> Drawn. style(weight): of a font whose letters are all as wide; colors: a Colors
 --   drawn.cell_width, drawn.cell_height: logical pixels
 --   drawn:row(list, row, Shown): Shown: columns: how many there are. changed: the Screen's colors. from, to: which columns are selected; none if from > to. cursor: in this row, or nil.
---     is_used: whether it has the focus
+--     found: what somebody has looked for. is_used: whether it has the focus
 --   drawn:place_of(row, column) -> where a column is seen, and drawn:column_at(row, place): they differ where something is written from right to left. Both from 1
 --   drawn.back(colors, changed), drawn.colors(is_dark) -> xterm's colors
 --   Colors: 0xRRGGBB. sixteen: those that programs only know by number
@@ -25,9 +25,11 @@ local band, bor, floor, lshift, max, min = bit.band, bit.bor, math.floor, bit.ls
 --: local Look = terminal.Look
 --: local Cursor = terminal.Cursor
 --: local ChangedColors = terminal.ChangedColors
---: Colors = { text = Number, back = Number, cursor = Number, selection = Number, sixteen = List(Number) }
+--: Colors = { text = Number, back = Number, cursor = Number, selection = Number, found = Number, sixteen = List(Number) }
 --: Style = Function({ Number }, { layouts.Wanted })
---: Shown = { columns = Number, changed = ChangedColors, from = Number, to = Number, cursor = Optional(Cursor), is_used = Boolean }
+-- found: what is marked
+--: Span = { from = Number, to = Number }
+--: Shown = { found = List(Span), columns = Number, changed = ChangedColors, from = Number, to = Number, cursor = Optional(Cursor), is_used = Boolean }
 --: extends(layouts.Layout, display.Layout)
 -- place: of its first cell from the left. by: how much narrower or wider it is drawn, to be as wide as its cells. shift: from there, logical pixels
 --: Piece = { layout = layouts.Layout, place = Number, cells = Number, by = Number, shift = Number, top = Number, look = Look }
@@ -58,7 +60,7 @@ function M.colors(is_dark)
 	--: is(is_dark, Boolean)
 	local sixteen = { 0x000000, 0xCD0000, 0x00CD00, 0xCDCD00, 0x0000EE, 0xCD00CD, 0x00CDCD, 0xE5E5E5, 0x7F7F7F, 0xFF0000, 0x00FF00, 0xFFFF00, 0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF }
 	--: is(sixteen, List(Number))
-	return { text = is_dark and 0xE5E5E5 or 0x000000, back = is_dark and 0x000000 or 0xFFFFFF, cursor = is_dark and 0xE5E5E5 or 0x000000, selection = is_dark and 0x335577 or 0xB4D5FE, sixteen = sixteen }
+	return { text = is_dark and 0xE5E5E5 or 0x000000, back = is_dark and 0x000000 or 0xFFFFFF, cursor = is_dark and 0xE5E5E5 or 0x000000, selection = is_dark and 0x335577 or 0xB4D5FE, found = is_dark and 0x665500 or 0xFFE680, sixteen = sixteen }
 end
 --: is_function(M.colors, { Boolean }, { Colors })
 
@@ -242,10 +244,15 @@ function Drawn:row(list, row, shown)
 		if back then list:fill((one.place - 1) * wide, 0, one.cells * wide, high, solid(back)) end
 	end
 	local places = laid.places
-	for column = shown.from, places and shown.to or shown.from do
-		local place = places and places[column] or column
-		if column <= shown.to then list:fill((place - 1) * wide, 0, places and wide or (shown.to - shown.from + 1) * wide, high, solid(self.colors.selection)) end
+	local function mark(from, to, color)
+		--: is(from, Number); is(to, Number); is(color, Number)
+		for column = from, places and to or from do
+			local place = places and places[column] or column
+			if column <= to then list:fill((place - 1) * wide, 0, places and wide or (to - from + 1) * wide, high, solid(color)) end
+		end
 	end
+	for _, one in ipairs(shown.found) do mark(one.from, one.to, self.colors.found) end
+	mark(shown.from, shown.to, self.colors.selection)
 	local cursor, over = shown.cursor, nil
 	--: is(over, Optional(display.Rect))
 	if cursor then

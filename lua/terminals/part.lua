@@ -5,14 +5,15 @@
 --   part:element(key, grows) -> the element. grows: it is as high as the terminal; else the terminal gets as many rows and columns as there's room for, once it's shown and each time
 --     that somebody uses it, as others can look at the same one with another size. ui.shown takes a Part as it is
 --   part:state() -> State: trouble: why it isn't known at the moment what is shown. Whoever calls it inside changes.reading is told when it's another
---   part.bar: a scroll bar's (ui.bar)
+--   part.bar: a scroll bar's (ui.bar). part.searched: for ui.search, which ui.shown opens with Ctrl+F: all that scrolled away, too
 --   part:close(): it looks no more
 --   Said.is, besides what terminals.terminal has:
 --     "ended": its program. "waits": waits_for
 --     "wants to open": a link that a person has followed. The text on it can say anything, so show them the address first
 --     "would run lines": the program couldn't tell what is pasted from typing, so each line would be run: paste_anyway() does it
 --     "did not arrive": why: what was typed or pasted
--- All keys are the program's, but those with Super, Ctrl+Shift+C and Ctrl+Shift+V, Ctrl+Insert and Shift+Insert, the menu key, and Ctrl+Tab and Ctrl+Shift+Tab, which go to the next element, as in GTK's
+-- While something is searched, all stands still, until somebody types to the program again.
+-- Ctrl+F searches, unless a program has all of the screen, which then gets it as any other key. All other keys are the program's, but those with Super, Ctrl+Shift+C and Ctrl+Shift+V, Ctrl+Insert and Shift+Insert, the menu key, and Ctrl+Tab and Ctrl+Shift+Tab, which go to the next element, as in GTK's
 -- texts. Shift with Page Up, Page Down, Home and End looks at what scrolled away, unless a program has all of the screen. The pointer selects text if the program doesn't
 -- want it, or with Shift; Ctrl with a press follows a link.
 -- While somebody looks at what scrolled away, all stands still. What ran by while that was fetched can be missing between it and the screen, or be there twice.
@@ -27,8 +28,10 @@ local keeping = require("ui.kept")
 local looks = require("terminals.looks")
 local memories = require("bind.memory")
 local paints = require("draw.paint")
+local folding = require("unicode.folding")
 local results = require("results")
 local rows = require("terminals.rows")
+local searching = require("ui.search")
 local terminals = require("terminals.terminal")
 local timers = require("ui.timer")
 
@@ -50,9 +53,11 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 -- row: 1 is the first of the screen, 0 the last that scrolled away. column: how many are before it
 --: Place = { row = Number, column = Number }
 -- from: where it began. What is selected lies between both, whichever is first. by: "character", "word" or "line"
+-- What was looked for and is there. from, to: the first and the last character's columns; last_row: where it ends, if it goes on in further rows
+--: Hit = { row = Number, from = Number, last_row = Number, to = Number }
 --: Selection = { from = Place, to = Place }
 -- What a row was drawn with. stamp: another number whenever that is another
---: Seen = { row = Optional(Row), shown = drawing.Shown, stamp = Number }
+--: Seen = { row = Optional(Row), shown = drawing.Shown, stamp = Number, version = Number }
 --: Image = { x = Number, y = Number, w = Number, h = Number, own_x = Number, own_y = Number, own_w = Number, own_h = Number, image = paints.Image }
 --: Layer = { boxes = List(Image), draw = elements.Draw }
 --: Known = { image = paints.Image, number = Number }
@@ -68,6 +73,8 @@ local NAMED = { enter = "enter", tab = "tab", escape = "escape", backspace = "ba
 --: is(NAMED, Map(String, terminals.KeyName))
 local BUTTONS = { left = "left", middle = "middle", right = "right" }
 --: is(BUTTONS, Map(String, terminals.Button))
+local NONE = {}
+--: is(NONE, List(drawing.Span))
 local NO_ROW = { stretches = {}, shown_columns = 0, goes_on = false, marks = {}, pictures = {} }
 --: is(NO_ROW, Row)
 local AS_THEY_ARE = { text = nil, back = nil, cursor = nil, palette = {} }
@@ -144,7 +151,13 @@ local function show(self, screen)
 	self.changes:wrote("")
 end
 
-local fetch
+-- Whether what is seen is kept from changing under somebody.
+local function is_still(self)
+	--: is(self, Part)
+	return self.up > 0 or self.finding ~= nil
+end
+
+local fetch, look_for_more
 
 local function scroll_to(self, up)
 	--: is(self, Part); is(up, Number)
@@ -157,7 +170,7 @@ local function scroll_to(self, up)
 	end
 	self.up = max(0, min(up, most))
 	if self.up == was then return false end
-	if self.up == 0 then
+	if not is_still(self) then
 		local fetching = self.fetching
 		self.turn = self.turn + 1
 		if fetching then fetching.stop() end
@@ -183,10 +196,11 @@ function fetch(self)
 		self.fetching = nil
 		if result.is ~= "done" then
 			self.is_all = true
+			if self.finding then look_for_more(self) end
 			return
 		end
 		-- The screen that this ends at is the one of now, not that of when it was asked for.
-		if #self.above == 0 and self.latest then show(self, self.latest) end
+		if #self.above == 0 and self.latest and not self.finding then show(self, self.latest) end
 		for _, line in ipairs(result.value.items) do
 			local list = rows.rows_of({ number = 0, stretches = line.stretches, columns = line.columns, marks = {}, pictures = {} }, columns, looks.plain())
 			for i = #list, 1, -1 do
@@ -203,9 +217,10 @@ function fetch(self)
 		local wanted = self.wanted_up
 		scroll_to(self, max(self.up, wanted))
 		tell_bar(self)
-		if not self.is_all and #self.above < wanted + AHEAD then return fetch(self) end
+		if self.finding then look_for_more(self) end
+		if not self.is_all and (#self.above < wanted + AHEAD or self.finding) then return fetch(self) end
 		-- Nothing had scrolled away. That can be another time.
-		if self.up == 0 then
+		if not is_still(self) then
 			self.above, self.more, self.is_all, self.wanted_up = {}, nil, false, 0
 			tell_bar(self)
 		end
@@ -421,6 +436,152 @@ local function extend(self, x, y)
 end
 --: is_function(extend, { Part, Number, Number }, {})
 
+-- Searching (ui.search) -----------------------------------------------------------------------------------------------------------
+
+-- What there is of it in the rows from first to last, the lowest first.
+local function hits_in(self, first, last)
+	--: is(self, Part); is(first, Number); is(last, Number)
+	local wanted, found, index = folding(self.finding or ""), {}, first
+	--: is(found, List(Hit))
+	if wanted == "" then return found end
+	while index <= last do
+		-- All rows of a line, as what is looked for can go on in the next one. begins: where each character is in the folded text
+		local parts, begins, cells, size, line_last = {}, {}, {}, 0, 0
+		--: is(parts, List(String)); is(begins, List(Number)); is(cells, List(Hit))
+		while true do
+			local row, own = row_at(self, index) or NO_ROW, index
+			line_last = 0
+			local function add(text, from, to)
+				--: is(text, String); is(from, Number); is(to, Number)
+				local folded = folding(text)
+				if folded == "" then return end
+				parts[#parts + 1], begins[#begins + 1], cells[#cells + 1] = folded, size + 1, { row = own, from = from, last_row = own, to = to }
+				size = size + #folded
+			end
+			each(row, function(text, from, to)
+				if from > line_last + 1 then add(" ", line_last + 1, from - 1) end
+				line_last = to
+				add(text, from, to)
+			end)
+			index = index + 1
+			if not row.goes_on or index > last then break end
+		end
+		local text, at, on = table.concat(parts), 1, 1
+		while true do
+			local from, to = text:find(wanted, at, true)
+			if not from or not to then break end
+			while begins[on + 1] and (begins[on + 1] or 0) <= from do on = on + 1 end
+			local begin, ended = cells[on], on
+			while begins[ended + 1] and (begins[ended + 1] or 0) <= to do ended = ended + 1 end
+			local finish = cells[ended]
+			if begin and finish then found[#found + 1] = { row = begin.row, from = begin.from, last_row = finish.row, to = finish.to } end
+			at = to + 1
+		end
+	end
+	local turned = {}
+	--: is(turned, List(Hit))
+	for i = #found, 1, -1 do turned[#turned + 1] = found[i] or found[1] end
+	return turned
+end
+--: is_function(hits_in, { Part, Number, Number }, { List(Hit) })
+
+local function bring(self, number)
+	--: is(self, Part); is(number, Number)
+	local hit = self.hits[number]
+	if not hit then return end
+	self.at = number
+	select(self, { row = hit.row, column = hit.from - 1 }, { row = hit.last_row, column = hit.to })
+	local first = first_live(self) - self.up
+	if hit.row < first or hit.row >= first + max(1, floor(self.h / self.drawn.cell_height)) then scroll_to(self, max(0, first_live(self) - hit.row + floor(self.room_rows / 3))) end
+	self.changes:wrote("found")
+end
+
+-- In those rows that weren't looked through yet.
+function look_for_more(self)
+	--: is(self, Part)
+	local above = #self.above
+	if above > self.sought then
+		for _, hit in ipairs(hits_in(self, 1 - above, -self.sought)) do self.hits[#self.hits + 1] = hit end
+		self.sought = above
+		self.version = self.version + 1
+	end
+	local origin = self.origin
+	if origin then
+		for number, hit in ipairs(self.hits) do
+			if hit.row <= origin then
+				self.origin = nil
+				bring(self, number)
+				break
+			end
+		end
+		-- All of it is below.
+		if self.origin and self.is_all then
+			self.origin = nil
+			if self.hits[1] then bring(self, #self.hits) end
+		end
+	end
+	self.changes:wrote("found")
+	self.changes:wrote("")
+end
+--: is_function(look_for_more, { Part }, {})
+
+local function find(self, text)
+	--: is(self, Part); is(text, String)
+	self.hits, self.sought, self.version, self.at = {}, 0, self.version + 1, nil
+	if text == "" then
+		self.finding, self.origin, self.began, self.wanted_up = nil, nil, nil, self.up
+		unselect(self)
+		if self.up == 0 then
+			-- As if somebody had scrolled down again.
+			self.up = 1
+			scroll_to(self, 0)
+		end
+		self.changes:wrote("found")
+		return
+	end
+	-- While somebody types, each letter counts from where they were at the first.
+	self.began = self.began or first_live(self) - self.up + self.room_rows - 1
+	self.finding, self.origin = text, self.began
+	unselect(self)
+	local screen = self.shown
+	if screen then self.hits = hits_in(self, 1, #screen.rows) end
+	if not self.terminal.history then self.is_all = true end
+	look_for_more(self)
+	fetch(self)
+end
+
+-- The program goes on being seen. What was looked for is looked for again if somebody goes on with it.
+local function stop_finding(self)
+	--: is(self, Part)
+	local text = self.finding
+	if not text then return end
+	find(self, "")
+	self.found_before = text
+end
+
+local function searched_of(self)
+	--: is(self, Part)
+	return { find = function(text)
+		self.found_before = nil
+		find(self, text)
+	end, go = function(by)
+		local before = self.found_before
+		if before then
+			self.found_before = nil
+			return find(self, before)
+		end
+		self.origin = nil
+		if #self.hits > 0 then bring(self, ((self.at or 1) - 1 - by) % #self.hits + 1) end
+	end, state = function()
+		self.changes:read("found")
+		local at, count = self.at, #self.hits
+		local hit = at and self.hits[at]
+		local row = hit and row_at(self, hit.row)
+		return { count = count, at = at and count - at + 1, is_done = self.finding == nil or self.is_all, said = row and rows.text_of(row.stretches) or "" }
+	end }
+end
+--: is_function(searched_of, { Part }, { searching.Searched })
+
 -- The pointer ---------------------------------------------------------------------------------------------------------------------
 
 local function link_at(self, place)
@@ -587,10 +748,11 @@ local function key(self, e)
 		if way == -math.huge then scroll_to(self, 0) else scroll(self, way == math.huge and 1e6 or way * max(1, self.room_rows - 1)) end
 		return true
 	end
-	if screen.ending then return false end
+	if screen.ending or e.key == "f" and e.ctrl and not e.shift and not e.alt and not screen.is_whole_page then return false end
 	local own = key_of(e)
 	if not own then return false end
 	ask_size(self)
+	stop_finding(self)
 	unselect(self)
 	scroll_to(self, 0)
 	-- What an input method or a key for several letters has made is no key that could be pressed.
@@ -611,6 +773,7 @@ local function paste(self, text)
 	--: is(self, Part); is(text, String)
 	local screen = self.shown
 	if not screen or screen.ending then return end
+	stop_finding(self)
 	unselect(self)
 	scroll_to(self, 0)
 	local function hand_over(may_run_lines)
@@ -641,12 +804,14 @@ function M.new(terminal, options)
 	--: is(terminal, Terminal)
 	--: is(options, Options)
 	local self = setmetatable({ terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
-		fetching = nil, up = 0, wanted_up = 0, turn = 0, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
+		fetching = nil, up = 0, wanted_up = 0, turn = 0, finding = nil, found_before = nil, hits = {}, sought = 0, version = 0, at = nil, origin = nil, began = nil, searched = nil, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
 		wheel_x = 0, wheel_y = 0, last_row = 0, last_column = 0, seen = {}, draws = {}, images = weak_map(), last_image = 0, below = layer(), over = layer(), trouble = nil, is = nil, make = nil, following = nil, arrange = nil }, Part)
 	--: is(self.latest, Optional(Screen)); is(self.shown, Optional(Screen)); is(self.above, List(Row)); is(self.more, Optional(Function({ results.Told(results.Part(terminals.Line)) }, { results.Running })))
 	--: is(self.fetching, Optional(results.Running)); is(self.sizing, Optional(timers.Timer)); is(self.dragging, Optional(timers.Timer)); is(self.selection, Optional(Selection)); is(self.start, Optional(Place)); is(self.finger_y, Optional(Number))
 	--: is(self.seen, List(Seen)); is(self.draws, List(elements.Draw)); is(self.images, Map(terminals.PictureData, Known)); is(self.trouble, Optional(String)); is(self.is, Optional(controls.Is))
 	--: is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.following, Optional(results.Running)); is(self.arrange, Optional(elements.Arrange))
+	--: is(self.finding, Optional(String)); is(self.found_before, Optional(String)); is(self.hits, List(Hit)); is(self.at, Optional(Number)); is(self.origin, Optional(Number)); is(self.began, Optional(Number)); is(self.searched, Optional(searching.Searched))
+	self.searched = searched_of(self)
 	self.following = terminal.follow({
 		started = function()
 			self.trouble = nil
@@ -661,7 +826,7 @@ function M.new(terminal, options)
 			local before, screen = self.latest, happening.screen
 			self.latest = screen
 			-- What somebody looks at above stands still.
-			if self.up == 0 then show(self, screen) end
+			if not is_still(self) then show(self, screen) end
 			self.changes:wrote("state")
 			local ending, waits_for = screen.ending, screen.waits_for
 			if waits_for and (not before or before.waits_for ~= waits_for) then options.said({ is = "waits", waits_for = waits_for }) end
@@ -809,7 +974,7 @@ local function make(self)
 		screen = self.shown
 	end
 	self.first = first_live(self) - self.up
-	local cursor = screen and self.up == 0 and not screen.ending and screen.cursor or nil
+	local cursor = screen and not is_still(self) and not screen.ending and screen.cursor or nil
 	local fits = floor(self.w / drawn.cell_width + 0.001)
 	-- With less room than others who look at it have, one sees where the cursor is.
 	self.left = cursor and self.w > 0 and max(0, min(cursor.column - fits, (screen and screen.columns or 0) - fits)) or 0
@@ -819,6 +984,17 @@ local function make(self)
 	children[1] = { kind = "drawing", w = 0, h = 0, draw = draw_back, args = { drawing.back(self.options.colors, colors) } }
 	add_pictures(self, children, true)
 	self.under = #children
+	local spans, last_index = {}, self.first + self.room_rows - 1
+	--: is(spans, Map(Number, List(drawing.Span)))
+	for _, hit in ipairs(self.hits) do
+		-- The lowest are the first.
+		if hit.last_row < self.first then break end
+		for index = max(hit.row, self.first), min(hit.last_row, last_index) do
+			local own = spans[index] or {}
+			own[#own + 1] = { from = index == hit.row and hit.from or 1, to = index == hit.last_row and hit.to or screen and screen.columns or 1 }
+			spans[index] = own
+		end
+	end
 	local selection, from, to = self.selection, nil, nil
 	--: is(from, Optional(Place)); is(to, Optional(Place))
 	if selection then from, to = in_order(selection) end
@@ -832,8 +1008,8 @@ local function make(self)
 		end
 		local own = cursor and cursor.row == index and cursor or nil
 		local seen = self.seen[number]
-		if not seen or seen.row ~= row or seen.shown.changed ~= colors or seen.shown.from ~= first or seen.shown.to ~= last or not is_same_cursor(seen.shown.cursor, own) then
-			seen = { row = row, shown = { columns = columns, changed = colors, from = first, to = last, cursor = own, is_used = false }, stamp = (seen and seen.stamp or 0) + 1 }
+		if not seen or seen.version ~= self.version or seen.row ~= row or seen.shown.changed ~= colors or seen.shown.from ~= first or seen.shown.to ~= last or not is_same_cursor(seen.shown.cursor, own) then
+			seen = { row = row, shown = { found = spans[index] or NONE, columns = columns, changed = colors, from = first, to = last, cursor = own, is_used = false }, stamp = (seen and seen.stamp or 0) + 1, version = self.version }
 			--: is(seen, Seen)
 			self.seen[number] = seen
 		end
