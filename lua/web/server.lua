@@ -365,7 +365,7 @@ local function reach(self, request, device, at, name)
 	local asked = reached:get(at, name, request.query, function(heard)
 		self.asked = nil
 		if self.state ~= "asked" then return end
-		local may_keep = heard.status == 200 and (heard.holds == "nothing private" or heard.holds == "content" and handing.devices:keeps_content(device))
+		local may_keep = heard.status == 200 and heard.holds ~= "a password"
 		give_reached(self, request, heard, may_keep)
 	end)
 	if self.state == "asked" then

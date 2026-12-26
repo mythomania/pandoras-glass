@@ -265,8 +265,7 @@ asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safar
 - **What changed** is only the computer's business: it makes the answer anew and compares. No interface needs times, `MODSEQ` or sync tokens for that; those save something between the computer and a server.
 - **Pictures come in the size they're shown** from a function that takes a File and a size, read only, on the computer. So the page gives back an address and gets a small picture, which is kept like all else.
 - **Another version of our types** has another address, by a hash of the answer's type in the query, so nothing old is read wrongly. Bytes have none and stay.
-- **What is kept is what somebody looked at.** It lies in the browser's cache, no better protected than the device. What has a `results.Password` in it is `no-store`. **Whether what `results.Content` marks is kept** is one choice for each device, `devices:set_keeps_content`, and *the user hasn't decided yet what holds
-  without it:* until then it's `no-store`, and so are pictures, also the small ones. What counts is what is in the answer, not what its type could have.
+- **What is kept is what somebody looked at.** It lies in the browser's cache, no better protected than the device. What has a `results.Password` in it is `no-store`. All else is kept, as whoever may see something may keep it (`everything.md`).
 - **If the browser throws it away,** which it may do at any time, it's fetched again.
 - **A device that isn't let in any more** gets `Clear-Site-Data` with the refusal. That doesn't help if it never connects again.
 - **Without any connection** the page itself has to come from somewhere: a service worker with the page and its program, and nothing else. It needs HTTPS or `localhost`. At home without a certificate, a page that is open goes on showing what it has, but can't be opened.
@@ -279,7 +278,7 @@ asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safar
 | asked again, nothing changed | 110 + 44 | 641 + 174 |
 | a change | 154 + 97 | 724 + 148 |
 
-*One folder with 12 pictures of 350 KB each, shown at 320 by 240, in Chromium* [T], if content may be kept: 87.5 KB when it's first opened, with all pictures; 2.7 KB after a reload, all of it there at once from the cache; 11.5 KB after one picture changed. If it may not, the pictures come again each time. Each time the computer reads and makes the small
+*One folder with 12 pictures of 350 KB each, shown at 320 by 240, in Chromium* [T]: 87.5 KB when it's first opened, with all pictures; 2.7 KB after a reload, all of it there at once from the cache; 11.5 KB after one picture changed. Each time the computer reads and makes the small
 pictures anew, only to find that they are the same.
 
 A folder with 200 photos (made-up names, sizes and times) is 4.9 KB packed. Opened again: 0.2 KB. After one file changed: 4.9 KB again, as the list is another one; while it's open, `follow_changes` says the name, and that entry alone is about 0.4 KB. With 1,000 in one part it would be 23 KB, so a part has 200. A line of our own would save less than 0.2 KB for each call, and we'd have to build the cache, the comparing, resuming and the bytes beside it. That's why there is none.
