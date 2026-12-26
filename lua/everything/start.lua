@@ -221,7 +221,7 @@ local function file_with(name, content)
 	if not path or not (there and there.size == #content or sys.replace_file(path, content, true)) then return nil end
 	return path
 end
-local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, now_ms = sys.now_ms, wake = sys.wake })
+local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, at_path = function(path) return on_disk.folder_at(reach, path) end, now_ms = sys.now_ms, wake = sys.wake })
 local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
 local lettered, choices, persons = {}, require("text.font_choice"), require("ui.person")
 local shipped_face = fonts.primary
@@ -391,8 +391,11 @@ local function watch_desktop()
 	desktop = sys.clipboards.open(own_rules.other_programs)
 	if desktop then copies.watch(desktop) end
 end
+local rules_text
 local function read_rules()
 	local text = read_settings(clipboard_path)
+	if text and text == rules_text then return end
+	rules_text = text
 	if not text then own_rules = first_rules return end
 	local new, why = clipboard_rules.read(json.read_any(text), first_rules)
 	if new then
@@ -441,44 +444,14 @@ local function leave_out(id, is_so)
 	end, function(read) return clipboard_rules.leaves_out(read, id) == is_so end) then return end
 	program.say(is_so and "Copies from " .. name .. " are no longer remembered" or "Copies from " .. name .. " are remembered again")
 end
--- look.json can be a link, or be in a linked folder, and what it leads to can change at each step of the way.
-local leading = require("files.leading")
-local stop_links, links = {}, ""
-local function follow_links()
-	local all, said = leading.places(sys.files, look_path), {}
-	for index, one in ipairs(all) do said[index] = one.directory .. "\0" .. one.name end
-	local now = table.concat(said, "\0")
-	if now == links then return end
-	-- Folders in both are followed without a gap.
-	local before = stop_links
-	stop_links, links = {}, now
-	for index, one in ipairs(all) do
-		stop_links[index] = follow(on_disk.at_of(reach, one.directory), one.name, function()
-			look.again()
-			follow_links()
-		end)
-	end
-	for _, stop in ipairs(before) do stop() end
+-- Each can be a link, or be in a linked folder, and none has to be there yet.
+do
+	local follow_file = require("everything.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })
+	follow_file(look_path, look.again)
+	follow_file(clipboard_path, read_rules)
+	follow_file(settings .. "/sharing.json", function() if sharing then sharing.again() end end)
+	follow_file(settings .. "/indexing.json", function() if indexes then indexes.again() end end)
 end
--- The folder may not be there yet.
-local function follow_look()
-	if sys.files.kind(settings) == "dir" then
-		follow(on_disk.at_of(reach, settings), "clipboard.json", read_rules)
-		follow(on_disk.at_of(reach, settings), "sharing.json", function() if sharing then sharing.again() end end)
-		follow(on_disk.at_of(reach, settings), "indexing.json", function() if indexes then indexes.again() end end)
-		return follow_links()
-	end
-	local stop
-	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
-		if not stop or sys.files.kind(settings) ~= "dir" then return end
-		stop()
-		stop = nil
-		look.again()
-		read_rules()
-		follow_look()
-	end)
-end
-follow_look()
 sys.hear_shade(look.by_desktop)
 sys.hear_stillness(function(is_still)
 	is_still_now = is_still
