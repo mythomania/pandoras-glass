@@ -2,8 +2,9 @@
 # Says where the servers and programs are against which the interfaces are tested (tests/neighbors.lua), from nixpkgs:
 #
 #   eval "$(tests/servers)"       with those that are on this machine already. tests/all does it by itself
-#   eval "$(tests/servers get)"   fetches the others, about 1 GB
+#   eval "$(tests/servers get)"   fetches the others, about 5 GB, LibreOffice being most of it
 #
+# A package with "^" says which output is meant, else it's "out".
 # What a variable of the environment says already stays. Whoever has no Nix sets them, or has the programs in PATH.
 set -eu
 # Without "get" nothing is built either.
@@ -14,7 +15,8 @@ while read -r package variables; do
 		eval "[ -n \"\${${one%%=*}:-}\" ]" || missing="$missing $one"
 	done
 	[ -n "$missing" ] || continue
-	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$package^out" 2>/dev/null) || {
+	case $package in *^*) output=$package ;; *) output=$package^out ;; esac
+	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$output" 2>/dev/null) || {
 		echo "tests/servers: there is no $package here" >&2
 		continue
 	}
@@ -34,4 +36,17 @@ pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
+pandoc PANDOC=bin/pandoc
+typst TYPST=bin/typst
+libreoffice SOFFICE=bin/soffice
+poppler-utils PDFTOTEXT=bin/pdftotext PDFTOPPM=bin/pdftoppm
+tesseract TESSERACT=bin/tesseract
+sqlite^bin SQLITE3=bin/sqlite3
+hunspell^bin HUNSPELL=bin/hunspell
+hunspellDicts.en-us-large HUNSPELL_DICTIONARY=share/hunspell/en_US.aff
+tree-sitter TREE_SITTER=bin/tree-sitter
+tree-sitter-grammars.tree-sitter-lua TREE_SITTER_LUA=parser
+tree-sitter-grammars.tree-sitter-python TREE_SITTER_PYTHON=parser
+lua-language-server LUA_LANGUAGE_SERVER=bin/lua-language-server
+harper HARPER_LS=bin/harper-ls
 END
