@@ -106,6 +106,16 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
   An `iframe` per window would keep the code as it is, but menus would be cut off at the window's edge, and every window would load the program again.
 - **Transparency and click-through** work without workarounds, since the page decides what a click hits. Blur is `backdrop-filter`.
 
+### HTML
+
+"one thing i wanted was high quality html/js output". For everything the page shows:
+
+- The element that exists for something, not a `div` with a role: a window is an `article` with a heading, or a `dialog` if it's modal; a folder is a list of links, so "Open in new tab" and "Copy link" work; an image is an `img` with alt text. Other elements only where the layout needs them.
+- Every thing has an address of its own, which those links use. Opening it shows that thing.
+- Heading levels follow the nesting. So far everything is an `h1`.
+- Without CSS, and in reader mode, the page is readable and in a sensible order: the elements of windows are in the order in which they were opened, and stacking is only `z-index`.
+- The browser's find, zoom, selection and printing keep working.
+
 ### Input depends on the device, not on the page
 
 - Opening an item is a binding: a double click with a mouse, a tap with a finger, on the desktop as well.
