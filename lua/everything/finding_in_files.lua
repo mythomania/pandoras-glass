@@ -37,7 +37,7 @@ local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, S
 local TYPED, CHECKS = { "find", "replace", "include", "exclude" }, { "case", "word", "pattern", "hidden", "ignored" } --: is(TYPED, List(String)); is(CHECKS, List(String))
 local LABELS = { find = "Find", replace = "Replace with", include = "Files to include", exclude = "Files to exclude", case = "Match case", word = "Whole words", pattern = "Regular expression", hidden = "Hidden files", ignored = "Files ignored by Git" }
 --: is(LABELS, Map(String, String))
-local SKIPPED = { { "hidden", "hidden" }, { "ignored", "ignored by Git" }, { "excluded", "excluded" }, { "binary", "not text" }, { "large", "too large" }, { "unreadable", "not readable" } } --: is(SKIPPED, List(List(String)))
+local SKIPPED = { { "hidden", "hidden" }, { "ignored", "ignored by Git" }, { "excluded", "excluded" }, { "binary", "not text" }, { "encoded", "not in UTF-8" }, { "large", "too large" }, { "unreadable", "not readable" } } --: is(SKIPPED, List(List(String)))
 
 local function short(text)
 	--: is(text, String)
@@ -275,7 +275,7 @@ return function(o)
 			if has_more then out[#out + 1] = "only the first " .. file_search.MOST .. " matches are shown" end
 			local now = skipped
 			if now then
-				local counts, all = { hidden = now.hidden, ignored = now.ignored, excluded = now.excluded, binary = now.binary, large = now.large, unreadable = now.unreadable }, {} --: is(counts, Map(String, Number)); is(all, List(String))
+				local counts, all = { hidden = now.hidden, ignored = now.ignored, excluded = now.excluded, binary = now.binary, encoded = now.encoded, large = now.large, unreadable = now.unreadable }, {} --: is(counts, Map(String, Number)); is(all, List(String))
 				for _, one in ipairs(SKIPPED) do
 					local count = counts[one[1] or ""] or 0
 					if count > 0 then all[#all + 1] = count .. " " .. (one[2] or "") end
