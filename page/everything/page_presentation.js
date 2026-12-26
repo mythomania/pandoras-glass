@@ -576,6 +576,8 @@ export function presentation(shared) {
 		root.addEventListener("keydown", (e) => {
 			if (e.defaultPrevented || e.isComposing) return;
 			const key = key_of(e), name = bindings.of_key(key), by_text = bindings.of_text(key);
+			// It closes the dialog, which the browser does.
+			if (key.key === "escape" && root.querySelector("dialog:modal")) return;
 			const is_in_text = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 			// What is selected is the browser's to copy, and it says itself what is pasted.
 			if (name === "ctrl+v" || name === "ctrl+c" && !getSelection()?.isCollapsed) return;
