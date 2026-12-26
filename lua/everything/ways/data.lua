@@ -540,8 +540,9 @@ return function(tools, coloring, view_of, schemas_)
 					return text.history.step(is_forth)
 				end
 				if not is_text then structure.to_text() end
-				text.history.step(is_forth)
+				local is_done = text.history.step(is_forth)
 				if not is_text then structure.from_text() end
+				return is_done
 			end
 
 			local made = { page = function()

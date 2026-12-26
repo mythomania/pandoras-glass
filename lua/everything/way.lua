@@ -129,7 +129,7 @@ local M = {}
 --: Searching = { set_text = Function({ String }, {}), page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
 --: Tool = { stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Things = { at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
---: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, {}), text = String }
+--: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.
 --: Takes = { is_part = Optional(Function({ String }, { Boolean })), says = Optional(String), rects = Optional(Function({}, { Optional(List(popups.Rect)) })) }

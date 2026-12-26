@@ -127,8 +127,17 @@ local function open(around, coloring, join, told, given_encoding)
 			coming, version = content, nil
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
-			encoding.replace(content, form, function(result)
+			encoding.replace(content, form, function(result, is_unwritable)
 				coming = nil
+				-- Whatever the file is by now, this content can't be written.
+				if result.is ~= "done" and is_unwritable then
+					wrong("Not saved: " .. results.why(result))
+					if is_again then
+						is_again = false
+						look_again(nil, false)
+					end
+					return settled()
+				end
 				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
 				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
 				now_given(content)
@@ -224,6 +233,7 @@ local function open(around, coloring, join, told, given_encoding)
 			end
 		end })
 		field = on
+		on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo: typing. The file with the text" or "Can't undo: typing. The file with the removed text") .. " can't be read.") end
 		-- What was read from the journal is another string.
 		on:share(given)
 		-- Whether that was what the file had when it was here the last time.
@@ -405,7 +415,7 @@ local function open(around, coloring, join, told, given_encoding)
 			return out
 		end, history = { text = "typing", can = function(is_forth)
 			return on:can_step(is_forth)
-		end, step = function(is_forth) on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
+		end, step = function(is_forth) return on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
 			hearers[#hearers + 1] = done
 			look_again(nil, false)
 		end })

@@ -137,7 +137,9 @@ function T.what_undo_needs_is_read_from_the_file()
 	eq(after.text == LONG .. "123" .. ("x"):rep(501), true)
 	-- Without the file nothing can be undone past it, and nothing breaks.
 	field.on.heard = nil
-	field.on:undo()
+	local stuck = {}
+	field.on.stuck = function(is_forth) stuck[#stuck + 1] = is_forth end
+	eq(field:step(false), true)
 	eq(files["written.1"], nil)
 	while field.on.done[1] do
 		local before = #field.on.done
@@ -146,6 +148,8 @@ function T.what_undo_needs_is_read_from_the_file()
 	end
 	eq(#field.on.done, 1)
 	eq(field:text(), "a-yz")
+	eq(#stuck, 1) eq(stuck[1], false)
+	eq(field:step(false), false)
 end
 
 return T

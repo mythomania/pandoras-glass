@@ -25,6 +25,7 @@
 --   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none overlaps another. after: the selections then
 --   on:undo(), on:redo()
 --   on:know(content): a version of the text that is in memory anyway, as the file has it. What undoing brings back shares it, so that it isn't there twice and comparing the two is fast. nil: none
+--   on.stuck(is_forth): a step couldn't be undone (or, is_forth, redone), as its long text can't be read any more; nothing has changed
 --   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one; "anew": it started over, and the edit says nothing
 --   on:follow(hear) -> stop: hear(a, b, s) runs after each change, also an undo: the bytes from a to before b have just become s. For who keeps something about the text, whether it's shown or not; there can
 --     be several. An edit with several parts tells of the last one first, when on.content has all of them already
@@ -120,6 +121,7 @@ function M.new(opts)
 	--: is(shown, Optional(Showing))
 	local heard = nil
 	--: is(heard, Optional(Function({ String, Edit }, {})))
+	local stuck = nil --: is(stuck, Optional(Function({ Boolean }, {})))
 	local following = {}
 	--: is(following, List(Hearing))
 	-- Closed, as the times of saved edits are of another clock.
@@ -130,7 +132,7 @@ function M.new(opts)
 	--: is(selected, List(Selection))
 	local content = not saved and opts.content or pieces.of(text)
 	return setmetatable({ content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
-		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, following = following }, Text)
+		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, stuck = stuck, following = following }, Text)
 end
 
 function Text:length() return self.content.bytes end
@@ -535,13 +537,19 @@ function Text:know(content)
 	self.known = content
 end
 
+local function is_stuck(self, is_forth)
+	--: is(self, Text); is(is_forth, Boolean)
+	local tell_ = self.stuck
+	if tell_ then tell_(is_forth) end
+end
+
 function Text:undo()
 	before(self)
 	local e = table.remove(self.done)
 	if not e then return end
 	if not apply(self, e.parts, true, e.before) then
 		self.done[#self.done + 1] = e
-		return
+		return is_stuck(self, false)
 	end
 	self.closed = true
 	self.undone[#self.undone + 1] = e
@@ -554,7 +562,7 @@ function Text:redo()
 	if not e then return end
 	if not apply(self, e.parts, false, e.after) then
 		self.undone[#self.undone + 1] = e
-		return
+		return is_stuck(self, true)
 	end
 	self.closed = true
 	self.done[#self.done + 1] = e

@@ -165,7 +165,9 @@ export class Field {
 	}
 
 	/** @param {boolean} _is_forth */
-	step(_is_forth) {}
+	step(_is_forth) {
+		return false;
+	}
 	/** Nothing before this can be taken back. */
 	start_over() {}
 

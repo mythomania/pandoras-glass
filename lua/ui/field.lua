@@ -16,7 +16,7 @@
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
 --     field:become(version): the same with a Version, such as of a long text that was read in parts
---   field:can_step(is_forth), field:step(is_forth): undo and redo
+--   field:can_step(is_forth), field:step(is_forth) -> whether that could be done: undo and redo
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.pieces. field:go_to_change(): moves the caret to the first difference
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
 --     field:know(version): this one is in memory anyway, so what undoing brings back shares it
@@ -165,9 +165,12 @@ end
 
 function Field:step(is_forth)
 	--: is(is_forth, Boolean)
+	local before = is_forth and #self.on.undone or #self.on.done
 	if is_forth then self.on:redo() else self.on:undo() end
 	self:touched()
+	return (is_forth and #self.on.undone or #self.on.done) < before
 end
+--: is_function(Field.step, { Field, Boolean }, { Boolean })
 
 function Field:adopt(o)
 	--: is(o, Options)
