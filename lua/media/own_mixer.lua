@@ -4,6 +4,7 @@
 local memories = require("bind.memory")
 local mixing = require("media.mixing")
 local results = require("results")
+local slices = require("media.slices")
 local sounds = require("media.sounds")
 local stretch = require("film.stretch")
 local values = require("media.values")
@@ -13,7 +14,6 @@ local floor, max, min, sin = math.floor, math.max, math.min, math.sin
 --: local Samples = sounds.Samples
 --: Pause = Function({}, {})
 
-local SLICE_MS = 4
 -- After so many samples it looks at the clock.
 local ROW = 4096
 -- The kernel of the resampler: how many crossings of 0 it has on each side, how many places are known between two, where it begins to fall (as a share of
@@ -182,24 +182,5 @@ return function(tools, memory)
 	end
 	--: is_function(calculate, { mixing.Step, Pause }, { Samples })
 
-	return { name = "our own", most_off = 1e-6, why_not = function() return nil end, mix = function(step, told)
-		local made, is_stopped = nil, false
-		--: is(made, Optional(Samples))
-		local go_on = in_pieces(function(pause) made = calculate(step, pause) end)
-		local function slice()
-			if is_stopped then return told({ is = "stopped" }) end
-			local until_ms, is_done = tools.now_ms() + SLICE_MS, false
-			local ran, why = attempt(function()
-				repeat is_done = go_on() until is_done or tools.now_ms() >= until_ms
-				return true
-			end)
-			if not ran then return told(results.failed(why or "it can't be calculated")) end
-			if not is_done then return tools.wake(slice, tools.now_ms()) end
-			local samples = made
-			if samples then told(results.done(samples)) else told(results.failed("nothing was mixed")) end
-		end
-		--: is_function(slice, {}, {})
-		tools.wake(slice, tools.now_ms())
-		return { stop = function() is_stopped = true end }
-	end }
+	return { name = "our own", most_off = 1e-6, why_not = function() return nil end, mix = function(step, told) return slices.run(tools, function(pause) return calculate(step, pause) end, told) end }
 end

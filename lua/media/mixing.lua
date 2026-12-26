@@ -2,6 +2,7 @@
 --
 --   mixing.mix({ tools, memory, mixer }, wanted, told) -> a Running; told gets Samples (media.sounds). wanted: { sound, samples_per_second, channels, first, count }: sample n of
 --     what comes out is at (first + n) / samples_per_second seconds. Taken in pieces, it's the same as at once
+--   mixing.source(options, sound, samples_per_second, channels) -> a SoundSource, which mixes what is read
 --   mixing.first_of(tools, mixers) -> a Mixer: for each step the first that can do it
 --
 --   Mixer: what carries out single steps.
@@ -350,6 +351,18 @@ function M.mix(options, wanted, told)
 	return steps.running
 end
 --: is_function(M.mix, { Options, Wanted, results.Told(Samples) }, { results.Running })
+
+-- Any Sound as something that has samples, for what doesn't want to know how it's made.
+function M.source(options, sound, samples_per_second, channels)
+	--: is(options, Options)
+	--: is(sound, Sound)
+	--: is(samples_per_second, Number)
+	--: is(channels, Number)
+	return { channels = channels, samples_per_second = samples_per_second, seconds = sounds.seconds_of(sound), read = function(from, count, told)
+		return M.mix(options, { sound = sound, samples_per_second = samples_per_second, channels = channels, first = from, count = count }, told)
+	end }
+end
+--: is_function(M.source, { Options, Sound, Number, Number }, { sounds.SoundSource })
 
 function M.first_of(tools, mixers)
 	--: is(tools, results.Tools)

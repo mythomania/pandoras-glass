@@ -14,6 +14,7 @@ local memories = require("bind.memory")
 local painting = require("media.painting")
 local pictures = require("media.pictures")
 local results = require("results")
+local slices = require("media.slices")
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -37,9 +38,6 @@ local function held(view)
 	return setmetatable({ view = view }, Held)
 end
 --: extends(Held, font_file.File)
-
--- For how long it calculates until the rest of the program has its turn.
-local SLICE_MS = 4
 
 return function(tools, memory, hb)
 	--: is(tools, results.Tools)
@@ -371,24 +369,5 @@ return function(tools, memory, hb)
 	end
 	--: is_function(calculate, { painting.Step, Pause }, { Image })
 
-	return { name = "our own", most_off = 1 / 65535, why_not = why_not, paint = function(step, told)
-		local made, is_stopped = nil, false
-		--: is(made, Optional(Image))
-		local go_on = in_pieces(function(pause) made = calculate(step, pause) end)
-		local function slice()
-			if is_stopped then return told({ is = "stopped" }) end
-			local until_ms, is_done = tools.now_ms() + SLICE_MS, false
-			local ran, why = attempt(function()
-				repeat is_done = go_on() until is_done or tools.now_ms() >= until_ms
-				return true
-			end)
-			if not ran then return told(results.failed(why or "it can't be calculated")) end
-			if not is_done then return tools.wake(slice, tools.now_ms()) end
-			local image = made
-			if image then told(results.done(image)) else told(results.failed("nothing was painted")) end
-		end
-		--: is_function(slice, {}, {})
-		tools.wake(slice, tools.now_ms())
-		return { stop = function() is_stopped = true end }
-	end }
+	return { name = "our own", most_off = 1 / 65535, why_not = why_not, paint = function(step, told) return slices.run(tools, function(pause) return calculate(step, pause) end, told) end }
 end

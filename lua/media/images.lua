@@ -12,6 +12,7 @@
 --   images.copied(memory, image, frame, from): each pixel is the one that from(x, y) -> x, y names. x, y count from the corners of the two
 --   images.difference(a, b) -> Difference: how far two images of the same size are from each other in what can be seen: colors times opacity, and the opacity.
 --     largest: from 0 to 1, and where: at_x, at_y. mean: over all pixels, of each one's largest
+--   images.brightness(memory, image) -> Floats: how bright each pixel is
 --   images.light(value) -> the light of a number of sRGB, both from 0 to 1. images.stored(light): the other way
 --   images.for_screen(memory, image) -> as draw.list and lua/film have them: 8 bits, multiplied by the opacity. images.of_screen(memory, picture, left_px, top_px)
 --   images.intersection(a, b), images.grown(frame, px), images.same_frame(a, b), images.whole(frame, scale): the edges times scale, rounded to whole px, at least 1 px apart
@@ -137,6 +138,19 @@ function M.difference(a, b)
 	return { largest = largest, mean = sum / max(1, width * height), at_x = at % max(1, width), at_y = floor(at / max(1, width)) }
 end
 --: is_function(M.difference, { Image, Image }, { Difference })
+
+-- How bright each pixel is, from 0 to 1: numbers of sRGB, weighted as ITU-R BT.709 does, times the opacity.
+function M.brightness(memory, image)
+	--: is(memory, memories.Memory)
+	--: is(image, Image)
+	local count, values = image.frame.width_px * image.frame.height_px, image.values
+	local out = memory.Floats(max(1, count))
+	for i = 0, count - 1 do
+		out:set(i, (0.2126 * values:get(i * 4) + 0.7152 * values:get(i * 4 + 1) + 0.0722 * values:get(i * 4 + 2)) / 65535 * values:get(i * 4 + 3) / 65535)
+	end
+	return out
+end
+--: is_function(M.brightness, { memories.Memory, Image }, { memories.Floats })
 
 function M.light(value) return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4 end
 --: is_function(M.light, { Number }, { Number })

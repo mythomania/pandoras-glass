@@ -2,6 +2,7 @@
 --
 --   painting.paint({ tools, memory, painter }, wanted, told) -> a Running; told gets an Image (media.images). wanted: { picture, scale, at_seconds, frame }: scale: px that are
 --     painted for one of the picture's. frame: only this part, in px that are painted; nil for all: then the picture has to have edges
+--   painting.source(options, picture, scale, seconds) -> a PictureSource, which paints what is read, or nil if the picture has no edges. It has the frame that the picture has at 0
 --   painting.first_of(tools, painters) -> a Painter: for each step the first that can do it
 --
 --   Painter: what carries out single steps.
@@ -341,6 +342,25 @@ function M.larger(frame)
 	return max(1, min(16, floor(math.sqrt(5e7 / max(1, frame.width_px * frame.height_px)))))
 end
 --: is_function(M.larger, { Frame }, { Number })
+
+-- Any Picture as something that has pixels, for what doesn't want to know how it's made.
+function M.source(options, picture, scale, seconds)
+	--: is(options, Options)
+	--: is(picture, Picture)
+	--: is(scale, Number)
+	--: is(seconds, Optional(Number))
+	local own = pictures.frame_of(picture)
+	if not own then return nil end
+	local frame = images.whole(own, scale)
+	return { width_px = frame.width_px, height_px = frame.height_px, seconds = seconds, read = function(at, told)
+		return M.paint(options, { picture = picture, scale = scale, at_seconds = at, frame = frame }, function(result)
+			if result.is ~= "done" then return told(result) end
+			local image = { frame = { left_px = 0, top_px = 0, width_px = frame.width_px, height_px = frame.height_px }, values = result.value.values } --: is(image, Image)
+			told(results.done(image))
+		end)
+	end }
+end
+--: is_function(M.source, { Options, Picture, Number, Optional(Number) }, { Optional(pictures.PictureSource) })
 
 function M.first_of(tools, painters)
 	--: is(tools, results.Tools)
