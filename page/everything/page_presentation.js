@@ -276,7 +276,7 @@ export function presentation(shared) {
 			}, { kind: "button", key: "close", look: rule("bar_press"), text: "×", label: "Close", press: () => close(false) });
 			let { main } = own;
 			// What can't be changed is a text, and no field.
-			if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: main.key, look: main.look, letters: main.letters, text: main.field.text() };
+			if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: main.key, look: main.look, letters: main.letters, text: main.field.text(), coloring: main.field.coloring };
 			return { ...own, look: sheet, main, top: [{ kind: "group", key: "bar", look: rule("bar"), children: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("bar_path"), children: path }, ...bar] }, ...own.top] };
 		}
 

@@ -1,8 +1,7 @@
-// Syntax highlighting of fields. A browser shows the text of a field in one color, so the same text lies over it in a `pre` that nothing can press and nobody is told of, in which ranges are colored (CSS Custom
-// Highlight API). The field's own is transparent, and everything else about it is as always: caret, selection, undo, spelling. Where a browser doesn't have that, the text stays plain.
+// Syntax highlighting: ranges of a text are colored by the CSS Custom Highlight API, so its element stays as it is. That doesn't reach into fields: a browser shows the text of a field in one color, so the same text lies over it in a `pre` that nothing can press and nobody is told of, which is colored
+// instead. The field's own is transparent, and everything else about it is as always: caret, selection, undo, spelling. Where a browser doesn't have that, the text stays plain.
 import * as code_colors from "./ui/code_colors.js";
 import { guests } from "./match.js";
-/** @import { Field } from "./ui/field.js" */
 /** @import { Colors } from "./everything/text_colors.js" */
 /** @import { Result, Running } from "./results.js" */
 
@@ -77,10 +76,9 @@ function places_in(text) {
 	};
 }
 
-class ColoredText {
-	#node;
+/** The colors of one text. */
+class Coloring {
 	#colored;
-	#over = document.createElement("pre");
 	#text = document.createTextNode("");
 	#ink = "";
 	/** @type {Colors | undefined} */
@@ -91,23 +89,10 @@ class ColoredText {
 	#running;
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	#timer;
-	#sizes = new ResizeObserver(() => this.#place());
-	#scrolled = () => this.#follow();
 
-	/** @param {HTMLTextAreaElement} node @param {Colored} colored */
-	constructor(node, colored) {
-		this.#node = node;
+	/** @param {Colored} colored */
+	constructor(colored) {
 		this.#colored = colored;
-		this.#over.className = "colored_text";
-		this.#over.ariaHidden = "true";
-		this.#over.inert = true;
-		// Otherwise a line break at the end would have no line of its own, as it has one in a field.
-		this.#over.append(this.#text, "\u200b");
-		guests.add(this.#over);
-		node.addEventListener("scroll", this.#scrolled, { passive: true });
-		this.#sizes.observe(node);
-		this.#text.data = node.value;
-		this.#ask();
 	}
 
 	/** @param {Colored} colored */
@@ -115,53 +100,34 @@ class ColoredText {
 		return this.#colored === colored;
 	}
 
-	update() {
-		const node = this.#node, { value } = node, before = this.#text.data;
-		if (node.nextElementSibling !== this.#over) node.after(this.#over);
-		if (value !== before) {
-			let from = 0, same = 0;
-			const most = Math.min(value.length, before.length);
-			while (from < most && value[from] === before[from]) from++;
-			while (same < most - from && value[value.length - 1 - same] === before[before.length - 1 - same]) same++;
-			// The ranges move along.
-			this.#text.replaceData(from, before.length - from - same, value.slice(from, value.length - same));
+	/**
+	 * It's shown there now, in that color.
+	 * @param {Text} text
+	 * @param {string} ink
+	 */
+	show(text, ink) {
+		if (text !== this.#text) {
+			this.#text = text;
 			this.#colors = undefined;
-			clearTimeout(this.#timer);
-			this.#timer = setTimeout(() => this.#ask(), RESTS_MS);
+			this.#clear();
+			this.#ask();
 		}
-		this.#place();
-	}
-
-	close() {
-		clearTimeout(this.#timer);
-		this.#running?.stop();
-		this.#sizes.disconnect();
-		this.#clear();
-		this.#over.remove();
-		this.#node.removeEventListener("scroll", this.#scrolled);
-		delete this.#node.dataset.colored;
-	}
-
-	#place() {
-		const node = this.#node, over = this.#over;
-		if (!node.isConnected) return;
-		delete node.dataset.colored;
-		const style = getComputedStyle(node), ink = style.color;
-		for (const name of SAME) if (over.style[name] !== style[name]) over.style[name] = style[name];
-		const wide = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth), high = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
-		// Without the scroll bar.
-		Object.assign(over.style, { left: `${node.offsetLeft}px`, top: `${node.offsetTop}px`, width: `${node.clientWidth + wide}px`, height: `${node.clientHeight + high}px`, color: ink });
-		node.style.setProperty("--ink", ink);
-		node.dataset.colored = "";
-		this.#follow();
 		if (ink === this.#ink) return;
 		this.#ink = ink;
 		this.#draw();
 	}
 
-	#follow() {
-		this.#over.scrollTop = this.#node.scrollTop;
-		this.#over.scrollLeft = this.#node.scrollLeft;
+	/** Until it's known better, the colors stay where they are. */
+	changed() {
+		this.#colors = undefined;
+		clearTimeout(this.#timer);
+		this.#timer = setTimeout(() => this.#ask(), RESTS_MS);
+	}
+
+	close() {
+		clearTimeout(this.#timer);
+		this.#running?.stop();
+		this.#clear();
 	}
 
 	#ask() {
@@ -198,15 +164,114 @@ class ColoredText {
 	}
 }
 
+class ColoredField {
+	#node;
+	#coloring;
+	#over = document.createElement("pre");
+	#text = document.createTextNode("");
+	#sizes = new ResizeObserver(() => this.#place());
+	#scrolled = () => this.#follow();
+
+	/** @param {HTMLTextAreaElement} node @param {Colored} colored */
+	constructor(node, colored) {
+		this.#node = node;
+		this.#coloring = new Coloring(colored);
+		this.#over.className = "colored_text";
+		this.#over.ariaHidden = "true";
+		this.#over.inert = true;
+		// Otherwise a line break at the end would have no line of its own, as it has one in a field.
+		this.#over.append(this.#text, "\u200b");
+		guests.add(this.#over);
+		node.addEventListener("scroll", this.#scrolled, { passive: true });
+		this.#sizes.observe(node);
+		this.#text.data = node.value;
+	}
+
+	/** @param {Colored} colored */
+	is_of(colored) {
+		return this.#coloring.is_of(colored);
+	}
+
+	update() {
+		const node = this.#node, { value } = node, before = this.#text.data;
+		if (node.nextElementSibling !== this.#over) node.after(this.#over);
+		if (value !== before) {
+			let from = 0, same = 0;
+			const most = Math.min(value.length, before.length);
+			while (from < most && value[from] === before[from]) from++;
+			while (same < most - from && value[value.length - 1 - same] === before[before.length - 1 - same]) same++;
+			// The ranges move along.
+			this.#text.replaceData(from, before.length - from - same, value.slice(from, value.length - same));
+			this.#coloring.changed();
+		}
+		this.#place();
+	}
+
+	close() {
+		this.#coloring.close();
+		this.#sizes.disconnect();
+		this.#over.remove();
+		this.#node.removeEventListener("scroll", this.#scrolled);
+		delete this.#node.dataset.colored;
+	}
+
+	#place() {
+		const node = this.#node, over = this.#over;
+		if (!node.isConnected) return;
+		delete node.dataset.colored;
+		const style = getComputedStyle(node), ink = style.color;
+		for (const name of SAME) if (over.style[name] !== style[name]) over.style[name] = style[name];
+		const wide = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth), high = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+		// Without the scroll bar.
+		Object.assign(over.style, { left: `${node.offsetLeft}px`, top: `${node.offsetTop}px`, width: `${node.clientWidth + wide}px`, height: `${node.clientHeight + high}px`, color: ink });
+		node.style.setProperty("--ink", ink);
+		node.dataset.colored = "";
+		this.#follow();
+		this.#coloring.show(this.#text, ink);
+	}
+
+	#follow() {
+		this.#over.scrollTop = this.#node.scrollTop;
+		this.#over.scrollLeft = this.#node.scrollLeft;
+	}
+}
+
+/** One that isn't in a field. */
+class ColoredText {
+	#node;
+	#coloring;
+
+	/** @param {HTMLElement} node @param {Colored} colored */
+	constructor(node, colored) {
+		this.#node = node;
+		this.#coloring = new Coloring(colored);
+	}
+
+	/** @param {Colored} colored */
+	is_of(colored) {
+		return this.#coloring.is_of(colored);
+	}
+
+	update() {
+		// Another text has another node (match.js).
+		const text = this.#node.firstChild;
+		if (text instanceof Text) this.#coloring.show(text, getComputedStyle(this.#node).color);
+	}
+
+	close() {
+		this.#coloring.close();
+	}
+}
+
 /** Those of one page. */
 export class ColoredTexts {
-	/** @type {Map<HTMLTextAreaElement, ColoredText>} */
+	/** @type {Map<HTMLElement, ColoredField | ColoredText>} */
 	#all = new Map();
 
-	/** @param {{ node: HTMLTextAreaElement, field: Field | undefined }[]} fields all that are there now */
-	update(fields) {
+	/** @param {{ node: HTMLElement, coloring: Colored }[]} texts all that are there now, of fields and others */
+	update(texts) {
 		if (!("highlights" in CSS)) return;
-		const wanted = new Map(fields.flatMap(({ node, field }) => field?.coloring && node.value.length <= LONGEST ? [[node, field.coloring]] : []));
+		const wanted = new Map(texts.flatMap(({ node, coloring }) => (node instanceof HTMLTextAreaElement ? node.value : node.textContent).length <= LONGEST ? [[node, coloring]] : []));
 		for (const [node, one] of this.#all) {
 			const colored = wanted.get(node);
 			if (colored && one.is_of(colored)) continue;
@@ -214,7 +279,7 @@ export class ColoredTexts {
 			this.#all.delete(node);
 		}
 		for (const [node, colored] of wanted) {
-			const one = this.#all.get(node) ?? new ColoredText(node, colored);
+			const one = this.#all.get(node) ?? (node instanceof HTMLTextAreaElement ? new ColoredField(node, colored) : new ColoredText(node, colored));
 			this.#all.set(node, one);
 			one.update();
 		}

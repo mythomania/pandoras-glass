@@ -122,7 +122,11 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
 			give_focus(node);
 		}
-		colored.update([...root.querySelectorAll("textarea")].map((node) => ({ node, field: field_of(node) })));
+		colored.update([...root.querySelectorAll("textarea, :is(main, section) > :is(p, pre)")].flatMap((node) => {
+			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
+			const coloring = thing?.kind === "field" ? thing.field.coloring : thing?.kind === "text" ? thing.coloring : undefined;
+			return coloring ? [{ node, coloring }] : [];
+		}));
 		focus_again();
 		for (const node of root.querySelectorAll("iframe")) fit(node);
 		for (const node of root.querySelectorAll("dialog")) {

@@ -122,7 +122,7 @@ function seen(type, at) {
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, and what this device isn't allowed to do.
-const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "save_copy", "save_without_metadata", "change_encoding",
+const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "marking_opacity", "edit", "save_copy", "save_without_metadata", "change_encoding",
 	"sort", "filter", ...[...shipped.people.keys()].filter((id) => /^(sort_|names_|folders_|filter_always)/.test(id)), ...(first.can_change ? [] : ["save"]), ...(first.can_arrange ? [] : ["take", "put", "upload"])];
 const people = new Map([...shipped.people].filter(([id, one]) => (first.can_change || !one.of_interface) && !WITHOUT.includes(id)));
 
