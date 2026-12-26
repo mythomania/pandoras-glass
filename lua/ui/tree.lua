@@ -1274,6 +1274,15 @@ local function show_focus(hub)
 	local node = hub.focus and hub.by_path[hub.focus]
 	local wanted = hub.show
 	hub.show = nil
+	for long in pairs(hub.longs) do
+		local on = hub.by_path[long.path] == long and long.parent and editor_of(long.el)
+		if on and on.wants_sight then
+			on.wants_sight = false
+			local _, y, h = on:caret_rect()
+			-- With some of what is around it.
+			if y and h then show(long, y - 3 * h, 7 * h) end
+		end
+	end
 	if not node then return end
 	local on = editor_of(node.el)
 	if on then
@@ -1671,6 +1680,10 @@ local function draw_lines(list, node, el, on)
 		for _, row in ipairs(changes.rows) do fill_row(list, node, row, left, mild) end
 		fill_selected(list, el, changes.base_selection, aside and aside.left or 0)
 		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left) end
+	end
+	if on.found then
+		local found = code_colors.found(el.color)
+		for _, r in ipairs(on:found_boxes(shown.first, shown.last)) do list:fill(r.x + left, r.y, r.w, r.h, found) end
 	end
 	fill_selected(list, el, shown.pair, left)
 	fill_selected(list, el, shown.selection, left)

@@ -62,6 +62,13 @@ function M.changed(ink)
 end
 --: is_function(M.changed, { Number }, { Changed })
 
+-- Behind what a search has found.
+function M.found(ink)
+	--: is(ink, Number)
+	return is_light(ink) and 0x80a06a00 or 0x90ffcf4d
+end
+--: is_function(M.found, { Number }, { Number })
+
 local PROBLEMS_ON_LIGHT = { mistake = 0xffc62828, doubt = 0xff9a6200, hint = 0xff3f6fb0 } --: is(PROBLEMS_ON_LIGHT, Map(String, Number))
 local PROBLEMS_ON_DARK = { mistake = 0xffff8a80, doubt = 0xffe8b84a, hint = 0xff8fbcff } --: is(PROBLEMS_ON_DARK, Map(String, Number))
 function M.problems(ink)
