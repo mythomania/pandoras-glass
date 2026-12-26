@@ -23,7 +23,7 @@ local M = {}
 --: local Edit = language.Edit
 --: local Part = edits.Part
 --: Structure = { doc = Function({}, { Doc }), entry_of = Function({ String }, { Optional(Entry) }), put = Function({ List(Part), Number, String }, {}) }
---: Options = { tools = results.Tools, list = String, language = language.Language, structure = Structure, changed = Function({ OneOf("table", "cells") }, {}) }
+--: Options = { tools = results.Tools, list = String, language = language.Language, structure = Structure, changed = Function({ OneOf("table", "cells") }, {}), say = Function({ String }, {}) }
 --: Records = { is_there = Function({}, { Boolean }), table = Function({}, { tables.Table }), writes = tables.Writes, entry = Function({ String, Number }, { Optional(Entry) }), read_again = Function({}, {}) }
 -- One of several edits after each other: it's asked for the text that those before it have made.
 --: Step = Function({ Doc }, { Optional(Edit), Optional(String) })
@@ -96,7 +96,7 @@ local function in_one(spoken, doc, steps)
 		local a, b = edit.parts[1], edit.parts[#edit.parts]
 		if a and b then
 			local by = pieces.length(content) - pieces.length(now.content)
-			now = spoken.read(content, { doc = now, from = a.pos, to = b.pos + #b.removed, by = by })
+			now = spoken.read(content, { doc = now, from = a.pos, to = b.pos + #b.removed, by = by }, nil)
 		end
 	end
 	local out, length = {}, pieces.length(now.content) --: is(out, List(Part))
@@ -203,7 +203,7 @@ function M.new(o)
 
 	local function table_now()
 		if has_more then columns, has_more = tables.columns(names, false), false end
-		local is_asked = false
+		local is_asked, columns_now = false, columns
 		-- The table has more columns than was known.
 		local function ask()
 			if is_asked or not has_more then return end
@@ -215,7 +215,7 @@ function M.new(o)
 			return list and list.count or 0
 		end
 		--: is_function(count, {}, { Number })
-		local own = walked.new({ tools = o.tools, columns = columns, blocks = { size = BLOCK, guess = function() return count(), true end, count = function(told) return results.later(o.tools, told, results.done(count())) end, index_of = function(key)
+		local blocks = { size = BLOCK, guess = function() return count(), true end, count = function(told) return results.later(o.tools, told, results.done(count())) end, index_of = function(key)
 			local list = list_now()
 			local item = list and list.item_of(key)
 			local one = list and item and list.item(item)
@@ -231,10 +231,20 @@ function M.new(o)
 			end
 			ask()
 			return results.later(o.tools, told, results.done(rows))
-		end } })
+		end } --: is(blocks, walked.Blocks)
+		-- It keeps what it has read, which holds only for the text that it was read from.
+		local own, read_from = nil, nil --: is(own, Optional(walked.Walked)); is(read_from, Optional(Doc))
+		local function walk()
+			local doc, known = structure.doc(), own
+			if known and read_from == doc then return known end
+			local new = walked.new({ tools = o.tools, columns = columns_now, blocks = blocks })
+			own, read_from = new, doc
+			return new
+		end
+		--: is_function(walk, {}, { walked.Walked })
 		local kinds = { "text", "number", "integer", "boolean", "nothing" } --: is(kinds, List(tables.Kind))
 		if has_null then kinds[#kinds + 1] = "null" end
-		return { name = o.list, columns = columns, kinds = kinds, adds = "anywhere", removes = true, are_keys_places = true, read_rows = own.read_rows, count_rows = own.count_rows }
+		return { name = o.list, columns = columns, kinds = kinds, adds = "anywhere", removes = true, are_keys_places = true, read_rows = function(asked, told) return walk().read_rows(asked, told) end, count_rows = function(conditions, told) return walk().count_rows(conditions, told) end }
 	end
 	--: is_function(table_now, {}, { tables.Table })
 
@@ -258,8 +268,8 @@ function M.new(o)
 	end
 	--: is_function(source_of, { tables.Value, Optional(String) }, { Optional(String), Optional(String) })
 	-- A record with these values, as something new.
-	local function new_record(values, in_lines)
-		--: is(values, List(tables.Value)); is(in_lines, Boolean)
+	local function new_record(values, in_lines, is_tight)
+		--: is(values, List(tables.Value)); is(in_lines, Boolean); is(is_tight, Boolean)
 		local out = {} --: is(out, List(String))
 		for i, value in ipairs(values) do
 			local name = names[i]
@@ -269,21 +279,23 @@ function M.new(o)
 			local source = tables.text(value)
 			if type(value) == "string" then source = parts.quoted(value) elseif type(value) == "number" then source = ("%.17g"):format(value) end
 			if type(value) == "number" and tonumber(("%.15g"):format(value)) == value then source = ("%.15g"):format(value) end
-			out[#out + 1] = parts.quoted(name) .. ": " .. source
+			out[#out + 1] = parts.quoted(name) .. (is_tight and ":" or ": ") .. source
 		end
-		local text = #out == 0 and "{}" or in_lines and "{\n  " .. table.concat(out, ",\n  ") .. "\n}" or "{ " .. table.concat(out, ", ") .. " }"
+		local text = #out == 0 and "{}" or in_lines and "{\n  " .. table.concat(out, ",\n  ") .. "\n}" or is_tight and "{" .. table.concat(out, ",") .. "}" or "{ " .. table.concat(out, ", ") .. " }"
 		local made, why = spoken.pieces(text, false)
 		local one = made and made[1]
 		if not one then return nil, why end
 		return one, nil
 	end
-	--: is_function(new_record, { List(tables.Value), Boolean }, { Optional(language.New), Optional(String) })
+	--: is_function(new_record, { List(tables.Value), Boolean, Boolean }, { Optional(language.New), Optional(String) })
 	local function news(rows, before)
 		--: is(rows, List(List(tables.Value))); is(before, Optional(Entry))
 		local doc, out = structure.doc(), {} --: is(out, List(language.New))
 		local in_lines = before ~= nil and doc.between(before.value_from, before.value_to):find("\n", 1, true) ~= nil
+		-- As JSON without any spaces has it.
+		local is_tight = before ~= nil and doc.between(before.value_from, before.value_to):find('^{"[^"]*":[^%s]') ~= nil
 		for i, values in ipairs(rows) do
-			local one, why = new_record(values, in_lines)
+			local one, why = new_record(values, in_lines, is_tight)
 			if not one then return nil, why end
 			out[i] = one
 		end
@@ -300,12 +312,22 @@ function M.new(o)
 	--: is_function(record_at, { Doc, Number, String, Number }, { Optional(Entry) })
 	local function run(steps, what, renamed)
 		--: is(steps, List(Step)); is(what, String); is(renamed, Optional(Function({ Number }, { Optional(Number) })))
-		local made, why = in_one(spoken, structure.doc(), steps)
+		local counted, lost = {}, 0 --: is(counted, List(Step))
+		for i, step in ipairs(steps) do
+			counted[i] = function(doc)
+				--: is(doc, Doc)
+				local edit, no = step(doc)
+				lost = lost + (edit and edit.lost or 0)
+				return edit, no
+			end
+		end
+		local made, why = in_one(spoken, structure.doc(), counted)
 		if not made then return nil, why end
 		local first = made[1]
 		called = renamed
 		if first then structure.put(made, first.pos, what == "typing" and "edit cell" or what:find(" ", 1, true) and what or what .. " cells") end
 		if has_more or renamed then o.changed("table") else o.changed("cells") end
+		if lost > 0 then o.say("Also deleted: " .. (lost == 1 and "1 comment" or lost .. " comments")) end
 		return true, nil
 	end
 	--: is_function(run, { List(Step), String, Optional(Function({ Number }, { Optional(Number) })) }, { Optional(Boolean), Optional(String) })

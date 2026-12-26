@@ -6,6 +6,8 @@
 --     name(address) -> how a text is called in the list
 --     colors(index, read) -> the text that read() returns in a writing.colorer, as the text of that index in the set; or nil
 --     code(index) -> what its lines are written with (fields.Code), or nil if it isn't code
+--     open(entry): Enter or a double press on the row of that entry; nil: nothing
+--   own:active() -> the entry whose row is active, or nil
 --     proposes: false: only the places are shown, without checkboxes, and in the text as it is. nil: true
 --   own:propose(so): changes that. own.set; own:chosen() -> which entries are chosen (edit_set.Chosen); at first all of them
 --   own:choose(entries, so): the entries of these indices are chosen from now on, or not
@@ -37,7 +39,7 @@ local M = {}
 -- How much of a line is shown in the list, and how much of it before the edit, in bytes.
 local MOST, MOST_BEFORE = 200, 60
 
---: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), kept = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.Colored) }), code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean) }
+--: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), kept = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.Colored) }), code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean), open = Optional(Function({ Number }, {})) }
 -- text: its index. at, count: which one it is of how many on its level. entry: nil for the row of the text itself. part: the first one of the entry in that text.
 --: Row = { text = Number, entry = Optional(Number), part = Optional(edit_set.EditPart), at = Number, count = Number }
 
@@ -114,7 +116,11 @@ function M.new(o)
 	--: is(source, controls.Source)
 	local list = nil --: is(list, Optional(lists.ListBox))
 	list = lists.new({ name = o.set.title, source = source, asked = o.kept:asking():of(source), choice = choice, open = function(open)
-		for _, key in ipairs(open) do self:fold(key) end
+		for _, key in ipairs(open) do
+			local row = self.rows[key]
+			local entry, open_one = row and row.entry, o.open
+			if entry and open_one then open_one(entry) else self:fold(key) end
+		end
 	end, first = function(e)
 		if self.proposes and (e.key == "space" or e.text == " ") and not e.ctrl and not e.alt then
 			local all = list and list:chosen() or {}
@@ -217,6 +223,14 @@ function Review:propose(so)
 	self:preview(self.choice.active)
 	self.noted:wrote("proposes")
 end
+
+function Review:active()
+	self.choice.changes:read("active")
+	local active = self.choice.active
+	local row = active and self.rows[active]
+	return row and row.entry
+end
+--: is_function(Review.active, { Review }, { Optional(Number) })
 
 function Review:chosen()
 	self.noted:read("chosen")

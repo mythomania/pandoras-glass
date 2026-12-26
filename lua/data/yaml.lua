@@ -5,10 +5,12 @@
 --   yaml.name_source(name) -> how a name is written
 --   yaml.inline: a tree.Inline, which always can
 --   yaml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't YAML; and the text that its places are of
+local cuts = require("data.cuts")
 local edits = require("text.edit")
 local json = require("web.json")
 local language = require("data.language")
 local parts = require("data.parts")
+local split = require("data.split")
 local reader = require("data.yaml_read")
 local tree = require("data.tree")
 
@@ -140,7 +142,7 @@ end
 local ALIAS = "^%*.* needs &"
 local function value(source)
 	--: is(source, String)
-	local read = reader.read(source)
+	local read = reader.read(source, nil)
 	local one = read.root.items[1]
 	for _, each in ipairs(read.mistakes) do if not each.why:find(ALIAS) then return nil, each.why, 0 end end
 	if not one or #read.root.items ~= 1 then return nil, "Only one value can be here.", 0 end
@@ -194,6 +196,20 @@ local function fitted(source, holder, old)
 end
 --: is_function(fitted, { String, Optional(Node), Optional(Node) }, { Optional(String), Optional(String) })
 
+-- A list or record in brackets as lines, as it's written among others in lines.
+local function in_lines(node)
+	--: is(node, Node)
+	local out = {} --: is(out, List(String))
+	for i, one in ipairs(node.items) do
+		local source = inline(one)
+		-- Nothing stands around it now that a text would have to be told from.
+		if one.kind == "text" and one.tag == "" then source = text_source(one.value, one.style == "'" and "'" or "plain", false) or source end
+		out[i] = (node.kind == "record" and name_as(one.entry.name or "", "", false) .. ": " or "- ") .. source
+	end
+	return table.concat(out, "\n")
+end
+--: is_function(in_lines, { Node }, { String })
+
 -- How much further in what is below a name begins, as the first time in the file: lists, for which that can be 0, and records.
 local function dash_in(text)
 	--: is(text, String)
@@ -238,7 +254,7 @@ local function nodes_of(pasted)
 	-- What was taken from further in.
 	local space = pasted:match("^\n*( +)[^%s]")
 	if space then pasted = ("\n" .. pasted):gsub("\n" .. space, "\n"):sub(2) end
-	local read = reader.read(pasted)
+	local read = reader.read(pasted, nil)
 	for _, one in ipairs(read.mistakes) do if not one.why:find(ALIAS) then return nil, pasted end end
 	return read, pasted
 end
@@ -299,6 +315,12 @@ end, add = function(text, holder, after, new)
 		local name = one.name and name_as(one.name, like, in_brackets) or nil
 		local source, why = fitted(one.source, holder, nil)
 		if not source then return nil, after, why end
+		local fresh = value(source)
+		if not in_brackets and fresh and fresh.style == "flow" and #fresh.items > 0 and fresh.tag == "" and fresh.anchor == "" then
+			local are_in_lines = first == nil
+			for _, each in ipairs(holder.items) do are_in_lines = are_in_lines or each.kind == fresh.kind and each.style == "block" end
+			if are_in_lines then source = in_lines(fresh) end
+		end
 		sources[i] = in_brackets and (name and name .. ": " .. source or source) or entry_source(text, name, source, col)
 	end
 	if in_brackets then return parts.add(text, inside, after, sources, first and (parts.margin(text, first.entry.first)) or "", first ~= nil and parts.are_in_lines(text, inside)), after, nil end
@@ -382,6 +404,6 @@ end, pieces = function(given, needs_names)
 	return out, nil
 end } --: is(spec, tree.Spec)
 
-M.language = tree.language(spec)
+M.language = split.language(tree.language(spec), { cut = cuts.yaml, form = cuts.yaml_form, has_sections = false, is_alone = function(text) return not cuts.yaml_is_odd(text) end })
 
 return M

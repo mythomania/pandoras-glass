@@ -34,6 +34,20 @@ Programs are distinguished by name, so the caller must make sure that no program
 - Undoing a creation deletes the thing, unless the user has written to it since.
 - Redo reverts an undo by the same rules.
 
+### Erasing
+
+Deleting a thing keeps its history, so it can be undone. `keeper.erase` removes a thing for good: its values and their history, by everybody; its parts; its links, lists and index entries; and the contents that nothing else has ever named.
+Only the keeper has it, so no program that is handed a store can erase anything. Whoever calls it asks the person first, or follows a rule that they've set.
+
+- **Afterwards nothing of it is in the files.** SQLite overwrites what is deleted (`secure_delete`), the helper process deletes the contents and then empties the WAL. This takes a moment, longer while a lot is being written. It's recorded in the
+  store, so after a crash the next start finishes it.
+- **What remains:** the id, that something was erased and when, and links from other things, which lead to nothing. The words for earlier changes show "…" in place of its values.
+- **Undo skips it,** and reports what couldn't be reverted.
+- **Not covered:** SSDs and file systems such as btrfs write to new places, so old bytes can stay on the disk until they're reused. Backups and snapshots keep what they have. Stores from before format 6 can have old copies in unused parts of the file;
+  copying such a store with `VACUUM INTO` leaves them behind. Contents from before format 6 are never deleted, because which things name them wasn't recorded.
+
+This was tried by searching the bytes of the files for 3,477 erased words, with the program running, after closing it, and after `kill -9` right after erasing and a new start.
+
 ### Searching
 
 `store.find({ kind = "song", conditions = property.typed("blue gar") })` takes conditions as described in finding.md, along with a kind and links. An index in the store's own file (`lua/finding/by_value.lua`) leads to the matches. Queries with only "not" or an empty text check every thing of the kind.
@@ -75,7 +89,7 @@ Deleting a thing deletes its parts in the same change, and `restore` brings back
 Large contents are files beside the store, `things-contents/<SHA-256>`. The store has only their name and size. SQLite would write each byte twice and make copies slow, and FFmpeg can read files directly. SHA-256 lets other tools verify them; ours runs at 100 MB/s in plain Lua.
 
 - Files are written once and never changed. They are written under a temporary name, synced, renamed, and the directory is synced. **Only then can a change refer to them,** so a change never names a missing file after a power failure.
-- Files that no change refers to are deleted after a day. All others stay, even when the thing is deleted, because that can be undone.
+- Files that no change refers to are deleted after a day. All others stay, even when the thing is deleted, because that can be undone. Erasing removes them, see above.
 - A backup must copy the store first, then the directory.
 - Programs get a content as a readable record, never a path. Knowing a hash gives no access.
 
@@ -141,7 +155,7 @@ SQLite was chosen for its reliability after power failures, changes without a sy
 - Long values keep reverse differences, and a full copy at least every 1,000 versions.
 - The helper process writes the WAL back into the file about once a second. From 64 MB on, the program helps, and from 256 MB on, changes wait for it, so that the log can't fill the disk.
 - A list holds 4 bytes per thing, so any position is available at once.
-- Older formats are converted when opened; the current version is 5. Older programs can't open a converted store. Undo steps from before format 4 can't be redone, and are reported as "changed".
+- Older formats are converted when opened; the current version is 6. Older programs can't open a converted store. Undo steps from before format 4 can't be redone, and are reported as "changed".
 
 ## Performance
 
@@ -205,6 +219,6 @@ If a change gives no result for a minute, the page is told that the result is un
 ## Not built
 
 - Views for pages, marks and contents, and a program that reads pages.
-- Rules for thinning out history, erasing data, and deleting contents that are no longer needed. Erasing must also remove index entries in the same change.
+- Rules for thinning out history.
 - Export and import, then sync: first with a folder, and encrypted before any place that isn't the user's own.
 - Data without history, such as half-typed text. It would also simplify the three steps above.

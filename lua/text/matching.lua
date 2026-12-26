@@ -3,6 +3,7 @@
 --   matching.new(sought) -> Matching, or nil and why not. sought:
 --     text; is_case: capitals matter; is_word: only whole words; is_pattern: text is a regular expression (text.pattern)
 --   own.conditions: what holds for the text of anything that has a match (finding.property), so that an index can say where to look. {} if nothing is known. It can hold for texts without a match
+--   own.may_have(part) -> false if no match has text in this part of a longer content. own.overlap: parts that are looked at one after the other have to share this many bytes, so that none is missed at their ends
 --   own.find(content, most) -> the matches, at most that many, in order; and whether there are more. Empty ones are left out
 --   own.begin(content, most) -> step: the same in parts of a few ms, as an expression can take long. step() -> nil as long as it isn't finished, and then what find returns
 --   own.replaced(content, match, by) -> what the match becomes. In a regular expression, `by` can have $1 to $99 for groups, $& for the whole match, $$ for $, and \n and \t
@@ -17,7 +18,7 @@ local STEPS = 100000
 --: extends(pattern.Match, pattern.Span)
 --: Sought = { text = String, is_case = Boolean, is_word = Boolean, is_pattern = Boolean }
 --: Step = Function({}, { Optional(List(pattern.Match)), Boolean })
---: Matching = { begin = Function({ String, Number }, { Step }), conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replaced = Function({ String, pattern.Match, String }, { String }) }
+--: Matching = { may_have = Function({ String }, { Boolean }), overlap = Number, begin = Function({ String, Number }, { Step }), conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replaced = Function({ String, pattern.Match, String }, { String }) }
 
 function M.new(sought)
 	--: is(sought, Sought)
@@ -109,7 +110,15 @@ function M.new(sought)
 		return table.concat(out)
 	end
 	--: is_function(replaced, { String, pattern.Match, String }, { String })
-	return { begin = begin, conditions = conditions, find = find, replaced = replaced }, nil
+	-- What an expression needs is compared as text.pattern sees it, too.
+	local required = needs and (expression and needs or seen_text) or nil
+	local function may_have(part)
+		--: is(part, String)
+		return not required or pattern.seen(part, ignores_case):find(required, 1, true) ~= nil
+	end
+	--: is_function(may_have, { String }, { Boolean })
+	-- A capital can take more bytes than the small letter, at most three for one.
+	return { may_have = may_have, overlap = required and 3 * #required or 0, begin = begin, conditions = conditions, find = find, replaced = replaced }, nil
 end
 --: is_function(M.new, { Sought }, { Optional(Matching), Optional(String) })
 
