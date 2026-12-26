@@ -1,8 +1,8 @@
--- The arrangements that a look can name. Each is a module of its own that says what it does in a window and, in CSS, in a
--- page. Another one is a module of the same form and a line here.
+-- The layouts that a look can choose. Each is a module that implements it for windows and as CSS for
+-- pages. To add one, write a module of the same form and add a line here.
 --
 --   lays.of(lay) -> arrangement (ui.lays.types); always the same one for the same table
---   lays.NONE: the one that holds if a look says none: one below the other, as in any page
+--   lays.NONE: the default if a look doesn't specify one: children below each other
 local across = require("ui.lays.across")
 local down = require("ui.lays.down")
 local places = require("ui.lays.places")

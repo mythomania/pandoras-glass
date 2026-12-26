@@ -1,7 +1,7 @@
--- How many items further a key goes in a list, or in tiles.
+-- How many items a key moves by in a list or in tiles.
 --
---   steps(key, n, rtl, seen, index, count) -> number, or nil if it goes nowhere there. key: as in ui.elements' Key.
---     n: how many are side by side. seen: how many are in sight. index: of the active one, 0 for none. count: of all
+--   steps(key, n, rtl, seen, index, count) -> number, or nil if the key doesn't move there. key: as in ui.elements' Key.
+--     n: the number of columns. seen: the number of visible items. index: of the active item, 0 for none. count: of all items
 local max, min, floor = math.max, math.min, math.floor
 
 -- Up and down stay in their column, as in GTK's grids.

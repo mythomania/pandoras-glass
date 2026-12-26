@@ -1,17 +1,17 @@
--- Where a view stands. Get one from ui.kept. The view keeps it up to date; views that share one go along when somebody
--- scrolls in one of them, and otherwise each looks after itself.
+-- The scroll position of a view. Get one from ui.kept. The view keeps it up to date. Views that share a Place scroll
+-- together; otherwise they are independent.
 local changes = require("things.changes")
 
 local M = {}
 
--- The item key has its start at offset from the view's. index: where it was last. x: the same from side to side, from the side where the
--- person begins to read, in a view that can be scrolled that way.
+-- The item with this key starts at offset from the start of the view. index: its last known index. x: the horizontal scroll position, from
+-- the side where reading starts, for views that scroll horizontally.
 --: At = { key = Optional(String), index = Number, offset = Number, x = Optional(Number) }
 
 local Place = {}
 Place.__index = Place
 
--- changes: "" is written when somebody has scrolled.
+-- changes: "" is written after scrolling.
 function M.new(at)
 	--: is(at, Optional(At))
 	return setmetatable({ key = at and at.key, index = at and at.index or 1, offset = at and at.offset or 0, x = at and at.x,

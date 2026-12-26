@@ -1,12 +1,12 @@
--- A field, and what fits what is typed there: commands, things, or anything else that can be picked. ARIA's combobox with a listbox, and what Raycast and the palette of ~/git/interact
--- (packages/menus) are. The focus stays in the field; its keys are commands for ui.bindings, and it reads none itself.
+-- A search field with a list of matching commands, things or other items: ARIA's combobox with a listbox, similar to Raycast and the palette of ~/git/interact
+-- (packages/menus). The focus stays in the field. Keys are available as commands for ui.bindings; the palette doesn't read any itself.
 --
 --   palette.new({ kept, now_ms, label, look, nothing, help, ask, close, blank }) -> palette
---     ask(words, add) -> a Running, or nil: asked each time that something else is typed: add(items), any number of times, now or later. What still comes for the words before isn't heard any more
---     close(): something was picked, before it's done, or nothing is to be. nothing(words): what it says when there is nothing. help: what can be typed, there until something is
+--     ask(words, add) -> a Running, or nil: called after each change of the text. add(items) can be called any number of times, now or later. Results for previous texts are ignored
+--     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
---   palette.again(): asks for the same words once more
---   Item: key: no two have the same. is_first: it stands before all that aren't, whenever it comes. is_last: whoever shows them puts it after the others as long as nothing is typed. label. words: more words that it's found by, which aren't shown. note: what else there is to say of it, in pale. hint: how else it's called. small(): how it looks: a picture or a text, or nil; asked while drawing
+--   palette.again(): repeats the current search
+--   Item: key: unique. is_first: sorted before all items without it, whenever it's added. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -27,7 +27,7 @@ local M = {}
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
 --: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), stop = Function({}, {}) }
 
--- After the last letter (ms): searching while somebody still types is work for nothing.
+-- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
 local NONE = {} --: is(NONE, looks.Rule)
 
@@ -71,13 +71,13 @@ function M.new(o)
 		running = nil
 		if before then before.stop() end
 	end
-	-- Whether what is there is about what is typed by now; and whether the first of that is to be run once it's there.
+	-- is_current: whether the shown items match the current text. is_run: whether the first item is to be run as soon as they do.
 	local is_current, is_run = true, false --: is(is_current, Boolean); is(is_run, Boolean)
 	local function ask(words)
 		--: is(words, String)
 		stop()
 		local mine, is_first = token, true
-		-- What was there stays until something else is, so that nothing flickers.
+		-- The previous items stay until the first new ones arrive, to avoid flickering.
 		local new = o.ask(words, function(items)
 			if mine ~= token then return end
 			if is_first then order, by_key, is_first, has_moved = {}, {}, false, false end

@@ -1,11 +1,11 @@
--- What a scroll bar shows of a view, and where it takes it. Make one outside the parts, give it to the view as `bar`, and
--- to ui.behaviors' scroll_bar. It has no looks.
+-- The state of a scroll bar. Create one outside of the parts, and pass it to the view as `bar` and
+-- to ui.behaviors' scroll_bar. It doesn't define the appearance.
 --
 --   bar.new() -> bar
---   bar:shows() -> from, to: the part of the whole that is seen, 0 to 1. It is counted in items, of which only those seen
---     have a height: with items of very different heights, to - from changes on the way.
---   bar:go(from): has the view begin there
---   bar.thumb(from, to, length, least) -> start, size of the thumb on a track of that length; size is at least least
+--   bar:shows() -> from, to: the visible part of the whole, from 0 to 1. It's measured in items, because only the heights of visible
+--     items are known: if their heights differ a lot, to - from changes while scrolling.
+--   bar:go(from): scrolls the view to this position
+--   bar.thumb(from, to, length, least) -> start, size of the thumb on a track of this length; size is at least least
 local changes = require("things.changes")
 
 local M = {}
@@ -15,9 +15,9 @@ local max, min = math.max, math.min
 local Bar = {}
 Bar.__index = Bar
 
--- view: the path of the view that filled it last. wanted: where the view has yet to go. held: where on the thumb
--- the pointer holds it.
--- changes: "" when it shows something else, "wanted" for the view.
+-- view: the path of the view that last updated it. wanted: the position that the view should scroll to. held: the
+-- position in the thumb where the pointer holds it.
+-- changes: "" when the visible part changes, "wanted" for the view.
 function M.new()
 	local bar = setmetatable({ from = 0, to = 1, view = nil, wanted = nil, held = nil, changes = changes.new() }, Bar)
 	--: is(bar.held, Optional(Number))
@@ -35,7 +35,7 @@ function Bar:go(from)
 	self.changes:wrote("wanted")
 end
 
--- For the view.
+-- Called by the view.
 function Bar:set(view, from, to)
 	--: is(view, String)
 	--: is(from, Number)
