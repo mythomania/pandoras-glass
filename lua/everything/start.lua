@@ -149,23 +149,38 @@ local ways = {
 }
 
 program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
-	small = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
+	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], colors = seen.colors, sheet = seen.palette, blank = blank },
 	bin = bin, is_in_bin = is_in_bin, shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
-local ok, was_shown = xpcall(function()
-	program.start()
-	-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
-	repeat
-		windows:run()
-		if program.is_opening() then sys.wait(100) end
-	until not windows:is_open() and not program.is_opening()
-	return true
-end, function(e)
-	e = tostring(e)
-	return e:sub(-#INTERRUPTED) == INTERRUPTED and INTERRUPTED or debug.traceback(e, 2)
-end)
+-- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
+local MOST_FAULTS, WITHIN_MS = 5, 2000
+local faults, is_started = {}, false
+local ok, was_shown
+repeat
+	ok, was_shown = xpcall(function()
+		if not is_started then
+			is_started = true
+			program.start()
+		end
+		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
+		repeat
+			windows:run()
+			if program.is_opening() then sys.wait(100) end
+		until not windows:is_open() and not program.is_opening()
+		return true
+	end, function(e)
+		e = tostring(e)
+		return e:sub(-#INTERRUPTED) == INTERRUPTED and INTERRUPTED or debug.traceback(e, 2)
+	end)
+	local is_over = ok or was_shown == INTERRUPTED
+	if not is_over then
+		faults[#faults + 1] = sys.now_ms()
+		is_over = #faults >= MOST_FAULTS and faults[#faults] - faults[#faults - MOST_FAULTS + 1] < WITHIN_MS
+		if not is_over then log(was_shown) end
+	end
+until is_over
 program.finish()
 disk.close()
 free()

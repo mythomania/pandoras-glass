@@ -22,12 +22,19 @@ is marked with is data in `folder_types.lua`, a module of its own, as a page doe
 (`everything.opener`): a table with a function `open_folder` that takes a path and tells a Folder. Its form comes by itself, like all others. So nobody gets a folder that the person hasn't
 named. Another impl is one more function there, or one more entry.
 
-What is open is in `$XDG_STATE_HOME/everything/open.json`: for each window its thing, what is chosen, where it was scrolled to and half-typed text; what was open before; and how often what was used. Passwords aren't. It's written half a second after a change.
+What is open is in `$XDG_STATE_HOME/everything/open.json`: for each window its thing, what is chosen, where it was scrolled to, how large it is and what can be undone; what was open before; and how often what was used. Passwords aren't. It's
+written a second after a change, and at once when something was done. A file that can't be read is left as it is, and `open.new.json` is used.
+
+**What is typed** is beside it, in one file for each text (`journal.lua`, `written.lua`): how it was when typing began, then a line for each step. A step is added when the next one begins or after a pause of a second, so typing never writes all of it
+again. If the program is killed, the last word can be missing, and after a power cut also what the disk hadn't stored yet, as nothing waits for the disk.
+
+**A file is only written by "Save".** Closing and "Quit" ask nothing: what isn't in the file yet is kept, is there again when the thing is opened, is said under its name, and can be given up. It's forgotten after 60 days, except if something in it
+isn't in the file. A file that something else has changed isn't written over: the window says so and offers both. A picture's old content goes to the trash first.
 
 ## How a thing is shown
 
 **A Way** (`everything/way.lua`) shows one kind of thing: a text as its text, a picture as the picture, a folder as the things in it, each as it looks itself. `start.lua` has the list; the first that can show it does. A Way says what only
-it can do (`actions`), what of it can be had with the hand and at which side (`parts`), and which things are in it (`things`). It names no key, no movement, no menu and nothing around it. What no Way knows shows its name.
+it can do (`actions`), what of it can be changed while it's edited (`tools`), and which things are in it (`things`). It names no key, no movement, no menu and nothing around it. What no Way knows shows its name.
 
 **What a person can do is one kind of action,** `{ id, needs, run }`, for everything that calls it (`lua/actions`, after ~/git/interact, packages/actions). Those of a thing come from the functions of its interface: what a function takes is what
 the action needs (`everything/doing.lua`). What is still missing is asked for by how it was called: after a stroke the next folder that is pressed, after the palette by a picker, an area on the picture itself.
@@ -56,13 +63,13 @@ Where it differs from ~/git/interact:
 Things go through the clipboard or by the hand (`everything/handed.lua`): in the program as themselves, to other programs as files. "Take" and "put" move, "copy" and "put" copy, pulling moves. Into a folder it goes there. Nowhere in particular it goes
 into `$XDG_DATA_HOME/everything/things` and is there as a window. From other programs it's always a copy.
 
-Nothing is written over: a name that is taken gets a number. What is removed goes to the desktop's bin (freedesktop.org, Trash).
+Nothing is written over: a name that is taken gets a number, and the system's own call makes sure of it. A file whose rights say it's only for reading isn't replaced. What is removed goes to the desktop's bin (freedesktop.org, Trash).
 
 ## Windows
 
-One process. Starting it again calls up finding (`only_one`), so a key of the desktop can be bound to that. Finding goes through all folders that were open, by names and by what is written in texts; there is no index.
+One process. "Quit" ends it, and the next start has the same windows, the last used one in front. Where they are is up to the desktop: it's asked to remember it (xdg-session-management), and few do. Starting it again calls up finding (`only_one`), so a key of the desktop can be bound to that. Finding goes through all folders that were open, by names and by what is written in texts; there is no index.
 
-Each window has its own undo, and says what was undone. What a thing remembers by itself, as a text does, comes first.
+Each window has its own undo, also after a new start, and says what was undone. What can't be undone says why, stays the next one, and can be given up. What a thing remembers by itself, as a text does, comes first.
 
 ## The log, and undo
 
@@ -108,12 +115,11 @@ Until they say, it does what stands first.
 
 1. **What is there at the first start?** Nothing but what they open. Or their home folder?
 2. **A file that is pasted or dropped:** a copy of it, or the file itself, so that changing it changes that one? The second needs a lasting right to it.
-3. **What does Remove do to a window** of what was removed? It stays, so that it can be undone there.
+3. **What does "Move to trash" do to a window** of what is in the trash by then? It stays, so that it can be undone there.
 4. **What does Ctrl+Z take back:** the last thing done in this window, or anywhere? Now it's this window. They said "depends on intent, ideally should be obvious what is being undone".
-5. **How long does the log stay,** and what is in it? Until the program ends, without content and without what was only read. Does undo have to work after a new start?
+5. **How long does the log stay,** and what is in it? Until the program ends, without content and without what was only read.
 6. **Passwords:** asked for again after each start. Or kept, and where: in the desktop's keyring?
-7. **Texts** are written half a second after the last letter. Or only when somebody says so?
-8. **What asks first?** Nothing now, as all of it can be undone.
-9. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** may they be deleted once this does what they did?
+7. **What asks first?** Nothing now, as all of it can be undone.
+8. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** may they be deleted once this does what they did?
 
 How it looks and feels comes after that, on the first version.

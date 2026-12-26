@@ -152,8 +152,8 @@ end
 -- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
 --: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
--- size(), forget(): as window.window's own_size and forget.
---: Opened = { close = Function({}, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
+-- size(), forget(): as window.window's own_size and forget. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
+--: Opened = { close = Function({}, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
 
 local function open_one(system, o, where)
 	--: is(system, System)
@@ -457,7 +457,7 @@ function M.new(system, reader)
 	--: is(reader, Optional(atspi.Reader))
 	local all = {}
 	--: is(all, List(Shown))
-	return setmetatable({ system = system, reader = reader, all = all, used = nil }, Windows)
+	return setmetatable({ system = system, reader = reader, all = all, used = nil, passed = nil }, Windows)
 end
 
 function Windows:problem_with(where)
@@ -477,7 +477,12 @@ function Windows:open(o, where)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return { close = shown.close, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, put = function(there) return shown.win:put(there) end, set_title = function(new)
+	return { close = shown.close, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, come_forward = function()
+		local from = self.used or shown.win
+		local token = self.passed
+		if not token and from ~= shown.win then token = from:ask_to_show() end
+		if token then shown.win:come_forward(token) end
+	end, pass_on = function() self.passed = shown.win:ask_to_show() end, put = function(there) return shown.win:put(there) end, set_title = function(new)
 		shown.set_title(new)
 		if self.reader then self.reader:set_title(shown.ui, new) end
 	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
@@ -517,7 +522,7 @@ function Windows:run()
 		local left = {}
 		--: is(left, List(Shown))
 		for i, shown in ipairs(self.all) do
-			self.used = shown.win
+			self.used, self.passed = shown.win, nil
 			if shown.handle(shown.win:poll(i == 1 and wait or 0)) then
 				left[#left + 1] = shown
 			else

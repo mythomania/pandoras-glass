@@ -11,6 +11,7 @@ local looks = require("ui.looks")
 local pictures = require("picture.picture")
 local planes = require("ui.plane")
 local raster = require("draw.raster")
+local recognizing = require("media.recognizing")
 local results = require("results")
 local shown = require("ui.shown")
 local sources = require("film.source")
@@ -51,10 +52,13 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local function small(_, read, side, told)
+	local function small(begins, read, side, told)
+		--: is(begins, String)
 		--: is(read, Function({ results.Told(String) }, {}))
 		--: is(side, Number)
 		--: is(told, Function({ Optional(way.Small) }, {}))
+		-- FFmpeg finds a picture in many a file that isn't one, such as a texture in a model. A film's first one, or what is on a record, does say which it is.
+		if not recognizing.picture(begins) and not recognizing.film(begins) then return told(nil) end
 		read(function(content)
 			if content.is ~= "done" or content.value == "" then return told(nil) end
 			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image } or nil) end)
@@ -63,7 +67,7 @@ return function(o)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
-		around.read(function(content)
+		around.begins(function(begins) if begins.is ~= "done" or not recognizing.picture(begins.value) then return told(nil) end around.read(function(content)
 			if content.is ~= "done" or content.value == "" then return told(nil) end
 			o.open({ bytes = content.value }, function(opened)
 				if not opened then return told(nil) end
@@ -141,27 +145,34 @@ return function(o)
 					return change_of(values.text(f.text), part_of(f.before), part_of(f.after))
 				end
 				--: is_function(again, { Json }, { way.Change })
-				local function look_again()
+				-- is_anew: it's made into a picture again even if the file is the same.
+				local function look_again(is_anew, done)
+					--: is(is_anew, Boolean); is(done, Function({ Optional(String) }, {}))
 					around.read_again(function(now)
 						local why = now.is ~= "done" and results.why(now) or nil
 						if why ~= gone then
 							gone = why
 							noted:wrote("says")
 						end
-						if now.is ~= "done" or now.value == bytes then return end
+						if now.is ~= "done" then return done(why) end
+						if now.value == bytes and not is_anew then return done(nil) end
 						local read = now.value
 						token = token + 1
 						local mine = token
 						o.open({ bytes = read }, function(new)
 							-- One that is still being written can't be opened yet, and is told of again.
-							if not new then return end
-							if mine ~= token then return new:close() end
+							if not new then return done("It can't be read.") end
+							if mine ~= token then
+								new:close()
+								return done(nil)
+							end
 							local before, was_cropped = picture, is_cropped()
 							picture, bytes = new, read
 							local is_as_large = new.width == whole.width and new.height == whole.height
 							whole = { x = 0, y = 0, width = new.width, height = new.height }
-							look_at(was_cropped and is_as_large and part or whole)
+							look_at((was_cropped or is_cropping) and is_as_large and part or whole)
 							before:close()
+							done(nil)
 						end)
 					end)
 				end
@@ -293,9 +304,9 @@ return function(o)
 							context.finish()
 						end } end
 						return out
-					end, tools = { crops }, again = again, looked = look_again })
+					end, tools = { crops }, again = again, looked = function() look_again(false, way.nothing) end, reload = function(done) look_again(true, done) end })
 			end)
-		end)
+		end) end)
 	end
 	local own = { id = "picture", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own

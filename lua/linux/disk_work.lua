@@ -137,9 +137,13 @@ local function work(disk, memory, random)
 		if not bytes then return nil, cause end
 		return { bytes:text(0, bytes:size()), to_value(now) }, nil
 	end
+	-- Another file in its place would get around what somebody has said about it.
+	local function is_closed(path) return disk.status(path) ~= nil and not disk.can_write(path) end
+	--: is_function(is_closed, { String }, { Boolean })
 	function does.begin(given)
 		local path = text(given[1])
 		local name = name_of(path)
+		if is_closed(path) then return nil, name .. " is only for reading" end
 		local part = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(random(8))
 		local made, why = disk.create(part)
 		if not made then return nil, why end
@@ -178,6 +182,7 @@ local function work(disk, memory, random)
 			give_up(part)
 			return changed(path)
 		end
+		if ok and is_closed(path) then ok, why = nil, name_of(path) .. " is only for reading" end
 		-- It stays the same file, so what is known about it stays, too.
 		if ok and before then
 			local known, trouble = disk.attributes(path)

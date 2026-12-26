@@ -6,6 +6,7 @@
 --   list:grid(), list:row(key): the same if the items have cells of their own
 --   Keys move the active item, which has the focus as far as drawings are told, chosen or not. If it is gone, the one that
 --   took its place is active, until it comes back or the person goes elsewhere.
+--   A press on it where no item is takes the choice away, and so does Escape
 --   list:ask(): it wants the focus; list.asks: until it has it
 --   What is done is done to the chosen items, never to one that is only active. list:chosen() -> the keys of the chosen items that are in the list as it is now, in its order
 local asking = require("ui.asking")
@@ -125,6 +126,7 @@ local function key_down(self, e)
 			if not active then return end
 			if e.shift then up_to(self, active) elseif e.ctrl then choice:toggle(active) else choice:only({ active }) end
 		end)
+	elseif e.key == "escape" and not o.opens_at_once and choice.count > 0 then turn(function() choice:choose({}) end)
 	elseif other and other(e) then return true
 	elseif typed then
 		local text, later = self.ahead:add(typed, e.time)
@@ -142,8 +144,11 @@ function ListBox:is()
 	local source, choice = o.source, o.choice
 	local _, asked = choice:the_active()
 	local active = active_now(self)
+	local press = nil --: is(press, Optional(Function({ controls.Press }, {})))
+	-- With Shift or Ctrl somebody wants more, and has missed.
+	if not o.opens_at_once then press = function(p) if not p.shift and not p.ctrl then o.asked.turn(function() choice:choose({}) end) end end end
 	return {
-		role = "listbox", name = o.name, focusable = true, active = active, asked = asked, asks = self.asks,
+		press = press, role = "listbox", name = o.name, focusable = true, active = active, asked = asked, asks = self.asks,
 		choice = { many = true, keys = function() return self:chosen() end, choose = function(keys) choice:choose(keys) end },
 		-- Only for keys: whoever presses an item has chosen where to start, and the list mustn't move under the pointer.
 		focused = function(got, by_key)

@@ -72,7 +72,11 @@ function M.open(o)
 	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Into which folder" or "Find or do", help = wants_folder and "A name, or a place such as ~/Documents" or "A name, words in a text, something to do, or a place such as ~/Documents", look = o.sheet, blank = o.blank, close = function()
 		-- What was picked says so itself.
 		is_over = true
-		if opened then opened.close() end
+		local window = opened
+		if window then
+			window.pass_on()
+			window.close()
+		end
 	end, nothing = function(words) return words == "" and "Nothing has been opened yet." or "Nothing here has “" .. words .. "”." end, ask = function(words, add)
 		if words:find("^[~/]") then
 			o.complete(words, function(all)
@@ -83,12 +87,17 @@ function M.open(o)
 			return nil
 		end
 		local out = {} --: is(out, List(palettes.Item))
+		local last = {} --: is(last, List(palettes.Item))
 		if not wants_folder then for _, one in ipairs(o.actions()) do if begins(one.label, words) then
-			one.is_first = true
-			out[#out + 1] = one
+			if one.is_last and words == "" then last[#last + 1] = one
+			else
+				one.is_first = true
+				out[#out + 1] = one
+			end
 		end end end
 		for _, one in ipairs(o.recent()) do if matches(one.name, words) and (one.is_folder or not wants_folder) then out[#out + 1] = item_of(one, true) end end
 		if begins("Home folder", words) then out[#out + 1] = item_of({ at = o.at_home, name = "Home folder", is_folder = true, note = "" }, true) end
+		for _, one in ipairs(last) do out[#out + 1] = one end
 		add(out)
 		if not words:find("%S") then return nil end
 		local running = nil --: is(running, Optional(results.Running))
@@ -106,11 +115,7 @@ function M.open(o)
 		end)
 		return running
 	end })
-	if o.words ~= "" then
-		local field = kept:field("words", { now_ms = o.now_ms })
-		field.on:set_text(o.words)
-		field:touched()
-	end
+	if o.words ~= "" then palette.set_text(o.words) end
 	local commands = palette.commands()
 	commands.quit = bindings.does(o.quit)
 	commands["palette close"] = bindings.does(function() finish(nil) end)
@@ -142,7 +147,7 @@ function M.open(o)
 	opened = window
 	return { close = function() finish(nil) end, words = function()
 		if is_over or wants_folder then return nil end
-		return kept:field("words", { now_ms = o.now_ms }):text()
+		return palette.text()
 	end }, nil
 end
 --: is_function(M.open, { Options }, { Optional(Finder), Optional(String) })

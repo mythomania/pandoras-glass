@@ -81,6 +81,10 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
   settled with the user, on something they can open.
 - "dude i hope we dont manually virtualize": in a page, long lists are the browser's work.
 - Searching what is shown (Ctrl+F) belongs to the UI, for everything.
+- On texts that wrote themselves into their files: "preserved history doesnt mean write everything all the time no?". On texts that could be changed at once: "seems like text files are editable by default too which is maybe not ideal".
+  On crop marks: "idk if that (edit mode) should be default behavior".
+- "what if i want to quit the app and have it bring back all the windows next time".
+- "why click away from selection (but still in window) no unselect?", "why right click cant close !!".
 
 ## Where it runs
 

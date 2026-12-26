@@ -6,7 +6,7 @@
 --     close(): something was picked, before it's done, or nothing is to be. nothing(words): what it says when there is nothing. help: what can be typed, there until something is
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
 --   palette.again(): asks for the same words once more
---   Item: key: no two have the same. is_first: it stands before all that aren't, whenever it comes. label. note: what else there is to say of it, in pale. hint: how else it's called. small(): how it looks: a picture or a text, or nil; asked while drawing
+--   Item: key: no two have the same. is_first: it stands before all that aren't, whenever it comes. is_last: whoever shows them puts it after the others as long as nothing is typed. label. note: what else there is to say of it, in pale. hint: how else it's called. small(): how it looks: a picture or a text, or nil; asked while drawing
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -22,10 +22,10 @@ local timers = require("ui.timer")
 local M = {}
 
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Item = { is_first = Optional(Boolean), key = String, label = String, note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
+--: Item = { is_first = Optional(Boolean), is_last = Optional(Boolean), key = String, label = String, note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 --: Ask = Function({ String, Function({ List(Item) }, {}) }, { Optional(results.Running) })
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = looks.Sheet, blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
---: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), again = Function({}, {}), stop = Function({}, {}) }
+--: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), stop = Function({}, {}) }
 
 -- After the last letter (ms): searching while somebody still types is work for nothing.
 local PAUSE = 90
@@ -71,6 +71,8 @@ function M.new(o)
 		running = nil
 		if before then before.stop() end
 	end
+	-- Whether what is there is about what is typed by now; and whether the first of that is to be run once it's there.
+	local is_current, is_run = true, false --: is(is_current, Boolean); is(is_run, Boolean)
 	local function ask(words)
 		--: is(words, String)
 		stop()
@@ -89,6 +91,11 @@ function M.new(o)
 			local first = order[1]
 			if first and not has_moved then choice:only({ first.key }) end
 			noted:wrote("all")
+			is_current = true
+			if is_run and first then
+				is_run = false
+				pick(first)
+			end
 		end)
 		if mine == token then running = new end
 	end
@@ -97,6 +104,7 @@ function M.new(o)
 	local field = kept:field("words", { now_ms = o.now_ms, changed = function(text)
 		local before = timer
 		if before then kept:timers():stop(before) end
+		is_current, is_run = false, false
 		timer = kept:timers():after(PAUSE, function()
 			timer = nil
 			ask(text)
@@ -130,7 +138,10 @@ function M.new(o)
 		return { seen, { look = look.label or NONE, text = item and item.label or "" }, { look = look.note or NONE, text = note }, { look = look.hint or NONE, text = item and item.hint or "" } }
 	end
 	--: is_function(row, { String }, { List(things.Cell) })
-	return { active = active, stop = stop, text = function() return field:text() end, again = function() ask(field:text()) end, page = function()
+	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)
+		field.on:set_text(text)
+		field:touched()
+	end, again = function() ask(field:text()) end, page = function()
 		noted:read("all")
 		local main = { kind = "table", key = "all", look = look.table, row_look = look.row, name = o.label, columns = { { name = "How it looks" }, { name = "Name" }, { name = "More" }, { name = "Key" } }, source = source, row = row, list = list } --: is(main, things.Thing)
 		if #order == 0 then main = { kind = "text", key = "nothing", look = look.nothing, text = o.nothing(field:text()), live = "status" } end
@@ -141,7 +152,7 @@ function M.new(o)
 		local small = small_of(name)
 		return small and small.picture or o.blank
 	end, commands = function()
-		return { ["palette next"] = bindings.does(function() go(1) end), ["palette before"] = bindings.does(function() go(-1) end), ["palette run"] = bindings.does(function() pick(active()) end),
+		return { ["palette next"] = bindings.does(function() go(1) end), ["palette before"] = bindings.does(function() go(-1) end), ["palette run"] = bindings.does(function() if is_current then pick(active()) else is_run = true end end),
 			["palette close"] = bindings.does(o.close) }
 	end }
 end

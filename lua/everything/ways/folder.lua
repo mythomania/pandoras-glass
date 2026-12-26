@@ -23,6 +23,9 @@ local function is_before(a, b)
 	--: is(a, String)
 	--: is(b, String)
 	local one, other = a:lower(), b:lower()
+	-- A name comes before the same with more behind it, whatever their endings are.
+	local stem, other_stem = one:match("^(.+)%.[^.]*$") or one, other:match("^(.+)%.[^.]*$") or other
+	if stem ~= other_stem then return stem < other_stem end
 	if one == other then return a < b end
 	return one < other
 end
@@ -41,6 +44,7 @@ return function(o)
 		local over = nil --: is(over, Optional(String))
 		local look_again, is_told = nil, false
 		--: is(look_again, Optional(Function({}, {})))
+		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 
 		local source = { count = function()
 			noted:read("all")
@@ -120,7 +124,13 @@ return function(o)
 				scale = math.max(0.5, math.min(4, scale * by))
 				noted:wrote("page")
 				around.keep()
-			end, looked = function() if look_again then look_again() end end, is_paper = true,
+			end, looked = function() if look_again then look_again() end end, reload = function(done)
+				hearers[#hearers + 1] = done
+				local all = {} --: is(all, List(Thing))
+				for _, one in pairs(by_name) do all[#all + 1] = one end
+				around.small_again(all)
+				if look_again then look_again() end
+			end, is_paper = true,
 			things = { chosen = chosen, choose = function(one) choice:only({ one.name }) end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
 				local now = nil --: is(now, Optional(String))
 				if paths then
@@ -155,6 +165,9 @@ return function(o)
 				-- As file managers have it: what begins with a dot is for programs.
 				for _, one in ipairs(listed or {}) do if one.name:sub(1, 1) ~= "." then all[one.name] = one end end
 				came(all)
+				local heard = hearers
+				hearers = {}
+				for _, hear in ipairs(heard) do hear(trouble) end
 				if is_told then return end
 				is_told = true
 				told(view)

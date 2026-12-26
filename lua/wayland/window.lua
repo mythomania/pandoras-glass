@@ -191,7 +191,7 @@ local function setup(conn, system, opts, where)
 		where = where, title = opts.title, decoration_manager = decoration_manager, layer_shell = layer_shell, layer_manager = nil, tag_manager = nil,
 		xdg_surface = nil, toplevel = nil, decoration = nil, layer = nil, tagged = nil, is_waiting = false,
 		-- extents: zxdg_output_manager_v1, which has the size of screens in logical pixels. bounds: how large a window can be, if the compositor says so.
-		extents = nil, bounds = nil,
+		extents = nil, activator = nil, bounds = nil,
 		-- free: how large it was when the compositor last let it choose, logical pixels.
 		free = { w = opts.width, h = opts.height }, remembered = nil,
 		-- held_size: what it can't be smaller than once it is shown; nil: said already. window_size: how large it is as an ordinary one, while it is pinned.
@@ -677,6 +677,41 @@ function Window:set_title(title)
 	self.title = title
 	local toplevel = self.toplevel
 	if toplevel then self.conn:send(toplevel, 2, wire.string(title)) end
+end
+
+-- xdg_activation_v1. activator: nil until it's asked for.
+local function activator_of(self)
+	--: is(self, Window)
+	local known = self.activator
+	if known then return known end
+	local global = self.conn:global("xdg_activation_v1")
+	if global then self.activator = self.conn:bind(global, 1) end
+	return self.activator
+end
+--: is_function(activator_of, { Window }, { Optional(Number) })
+
+function Window:ask_to_show()
+	local activator, seat, conn = activator_of(self), self.seat, self.conn
+	if not activator then return nil end
+	local text = nil --: is(text, Optional(String))
+	local token = conn:new_id(function(opcode, m)
+		--: is(m, String)
+		if opcode == 0 then text = wire.read_string(m, 0) end -- done
+	end)
+	conn:send(activator, 1, u32(token)) -- get_activation_token
+	if seat then conn:send(token, 0, u32(self.input_serial) .. u32(seat.id)) end -- set_serial
+	conn:send(token, 2, u32(self.surface.id)) -- set_surface
+	conn:send(token, 3) -- commit
+	conn:roundtrip()
+	conn:destroy(token, 4)
+	return text
+end
+--: is_function(Window.ask_to_show, { Window }, { Optional(String) })
+
+function Window:come_forward(token)
+	--: is(token, String)
+	local activator = activator_of(self)
+	if activator then self.conn:send(activator, 2, wire.string(token) .. u32(self.surface.id)) end -- activate
 end
 
 function Window:begin_move() grab(self, 5, "") end

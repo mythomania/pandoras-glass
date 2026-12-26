@@ -1,6 +1,7 @@
 -- How things look in a list: each is found out when it's first seen, by the first Way that can say it, a few at a time, and only so many are kept.
 --
---   smalls({ reach, types, ways, side, most_bytes, follow }) -> small(thing) -> how it looks, or nil until it's known, and if there is nothing to see. Who asked while being drawn is told.
+--   smalls({ reach, types, ways, side, most_bytes, follow }) -> { small, again }
+--     small(thing) -> how it looks, or nil until it's known, and if there is nothing to see. Who asked while being drawn is told. again(things): they are looked at again, whatever is known; until then they look as before
 --     side(): how large a picture is at most, in device pixels. most_bytes: of larger files only the beginning is read. follow: everything.following's: what is in
 --     a folder can change without anything being different about the folder
 local changes = require("things.changes")
@@ -15,13 +16,14 @@ local way = require("everything.way")
 --: local Json = json.Json
 --: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow }
 -- stop: following it; only of a folder.
---: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})) }
+--: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})), ask = Optional(Function({}, {})) }
+--: Smalls = { small = Function({ thing.Thing }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- Of what is in a folder.
 local NAMES = 12
 
-return function(o)
+local function new(o)
 	--: is(o, Options)
 	local reach, noted, known, count, last, waiting, busy = o.reach, changes.new(), {}, 0, 0, {}, 0
 	--: is(known, Map(String, One)); is(waiting, List(Function({ Function({}, {}) }, {}))); is(busy, Number)
@@ -88,13 +90,19 @@ return function(o)
 			ask(1)
 		end)
 	end
-	local function small_of(one)
+	-- Another content is another look.
+	local function key_of(one)
 		--: is(one, thing.Thing)
 		local own = thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder")
 		if not own then return nil end
-		-- Another content is another look.
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
-		local key = one.at .. " " .. (type(changed) == "number" and tostring(changed) or "") .. " " .. (type(size) == "number" and tostring(size) or "")
+		return one.at .. " " .. (type(changed) == "number" and tostring(changed) or "") .. " " .. (type(size) == "number" and tostring(size) or "")
+	end
+	--: is_function(key_of, { thing.Thing }, { Optional(String) })
+	local function small_of(one)
+		--: is(one, thing.Thing)
+		local key = key_of(one)
+		if not key then return nil end
 		noted:read(key)
 		local there = known[key]
 		last = last + 1
@@ -102,7 +110,7 @@ return function(o)
 			there.number = last
 			return there.small
 		end
-		local new = { small = nil, number = last, stop = nil } --: is(new, One)
+		local new = { small = nil, number = last, stop = nil, ask = nil } --: is(new, One)
 		known[key], count = new, count + 1
 		if count > KEPT then
 			local all = {} --: is(all, List(Number))
@@ -119,19 +127,31 @@ return function(o)
 		end
 		local function ask()
 			waiting[#waiting + 1] = function(done)
-				find(one, function(small)
-					new.small = small
+				local found = nil --: is(found, Optional(way.Small))
+				find(one, function(small) found = small end, function()
+					new.small = found
 					noted:wrote(key)
-				end, done)
+					done()
+				end)
 			end
 			go_on()
 		end
 		--: is(ask, following.Hear)
+		new.ask = function() ask() end
 		local folder = thing.part(o.types, one, "folders.folder.Folder")
 		if folder then new.stop = o.follow(folder.at, nil, ask) end
 		ask()
 		return nil
 	end
 	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })
-	return small_of
+	return { small = small_of, again = function(all)
+		for _, one in ipairs(all) do
+			local there = known[key_of(one) or ""]
+			local ask = there and there.ask
+			if ask then ask() end
+		end
+	end }
 end
+--: is_function(new, { Options }, { Smalls })
+
+return new

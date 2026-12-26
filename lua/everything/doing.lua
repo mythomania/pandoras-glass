@@ -31,7 +31,8 @@ local M = {}
 --: Options = { reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), date_text = Function({}, { String }) }
 --: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, {}), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved: at: where it is by then.
---: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String }
+-- is_back: it was put back again, of several of which another couldn't be.
+--: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String, is_back = Optional(Boolean) }
 -- What the bin has to say of what was moved there: at: where that goes, by what the files are called.
 --: Note = { at = String, texts = Map(String, String) }
 --: Told = Function({ Optional(String) }, {})
@@ -99,6 +100,13 @@ function M.new(o)
 	end
 	--: is_function(free_name, { String, String, Function({ Optional(String), String }, {}) }, {})
 
+	-- Why something couldn't come to be there: said by what is seen, as the system only has a sentence of its own for it. Nothing is ever written over (rename_to_free).
+	local function why_not(folder_at, name, why, told)
+		--: is(folder_at, String); is(name, String); is(why, String); is(told, Told)
+		reach.find(thing.in_folder(reach, folder_at, name), function(there) told(there.is == "done" and "There is something else called “" .. name .. "” by now." or why) end)
+	end
+	--: is_function(why_not, { String, String, String, Told }, {})
+
 	local function relocate(folder_at, name, to_folder_at, to_name, told)
 		--: is(folder_at, String); is(name, String); is(to_folder_at, String); is(to_name, String)
 		--: is(told, Told)
@@ -107,9 +115,9 @@ function M.new(o)
 			if folder == nil then return told(why) end
 			-- As it is by now.
 			reach.find(at, function(found)
-				if found.is ~= "done" then return told(name .. ": " .. results.why(found)) end
+				if found.is ~= "done" then return told("“" .. name .. "” isn't there any more.") end
 				reach.call(at, "move_to", object({ folder = folder, name = to_name }), function(moved)
-					if moved.is ~= "done" then return told(name .. ": " .. results.why(moved)) end
+					if moved.is ~= "done" then return why_not(to_folder_at, to_name, name .. ": " .. results.why(moved), told) end
 					o.moved(at, thing.in_folder(reach, to_folder_at, to_name), to_name)
 					o.changed(folder_at)
 					o.changed(to_folder_at)
@@ -144,13 +152,17 @@ function M.new(o)
 		--: is(note, Optional(Note))
 		return { text = text, kept = function()
 			local items, texts = {}, {} --: is(items, List(Json)); is(texts, Map(String, Json))
-			for i, one in ipairs(steps) do items[i] = object({ folder_at = one.folder_at, name = one.name, to_folder_at = one.to_folder_at, to_name = one.to_name }) end
+			for i, one in ipairs(steps) do items[i] = object({ folder_at = one.folder_at, name = one.name, to_folder_at = one.to_folder_at, to_name = one.to_name, is_back = one.is_back }) end
 			for name, content in pairs(note and note.texts or {}) do texts[name] = content end
 			return object({ is = "moves", text = text, steps = list(items), note = note and object({ at = note.at, texts = object(texts) }) or nil })
 		end, back = function(told)
 			in_turn(#steps, function(i, done)
 				local one = steps[#steps + 1 - i]
-				if one then relocate(one.to_folder_at, one.to_name, one.folder_at, one.name, done) end
+				if not one or one.is_back then return done(nil) end
+				relocate(one.to_folder_at, one.to_name, one.folder_at, one.name, function(why)
+					if not why then one.is_back = true end
+					done(why)
+				end)
 			end, function(why)
 				-- What is known of a thing in the bin comes and goes with it. Without it nothing is lost, so nobody is told if that can't be done.
 				if not why and note then for name in pairs(note.texts) do
@@ -166,7 +178,11 @@ function M.new(o)
 			if note then for name, content in pairs(note.texts) do reach.call(note.at, "add_file", object({ name = name, content = content }), function() end) end end
 			in_turn(#steps, function(i, done)
 				local one = steps[i]
-				if one then relocate(one.folder_at, one.name, one.to_folder_at, one.to_name, done) end
+				if not one or not one.is_back then return done(nil) end
+				relocate(one.folder_at, one.name, one.to_folder_at, one.to_name, function(why)
+					if not why then one.is_back = nil end
+					done(why)
+				end)
 			end, function(why) told(why) end)
 		end }
 	end
@@ -353,9 +369,9 @@ function M.new(o)
 			--: is(told, Told)
 			local at = thing.in_folder(reach, folder_at, from)
 			reach.find(at, function(found)
-				if found.is ~= "done" then return told(results.why(found)) end
+				if found.is ~= "done" then return told("“" .. from .. "” isn't there any more.") end
 				reach.call(at, "rename", to, function(result)
-					if result.is ~= "done" then return told(results.why(result)) end
+					if result.is ~= "done" then return why_not(folder_at, to, results.why(result), told) end
 					o.moved(at, thing.in_folder(reach, folder_at, to), to)
 					o.changed(folder_at)
 					told(nil)
@@ -373,10 +389,11 @@ function M.new(o)
 		return { text = "new folder “" .. name .. "”", kept = function() return object({ is = "new folder", at = at, name = name }) end, back = function(told)
 			local own = thing.in_folder(reach, at, name)
 			reach.find(own, function(found)
-				if found.is ~= "done" then return told(results.why(found)) end
+				if found.is ~= "done" then return told("It isn't there any more.") end
 				reach.call(own, "remove_if_empty", nil, function(result)
 					o.changed(at)
-					told(result.is ~= "done" and results.why(result) or nil)
+					if result.is == "done" then return told(nil) end
+					thing.list(reach, types, own, function(all) told(all and #all > 0 and "There is something in it." or results.why(result)) end)
 				end)
 			end)
 		end, forth = function(told)
@@ -396,7 +413,7 @@ function M.new(o)
 			local steps, note = {}, nil --: is(steps, List(Step)); is(note, Optional(Note))
 			for i, one in ipairs(values.items(f.steps)) do
 				local s = values.fields(one)
-				steps[i] = { folder_at = values.text(s.folder_at), name = values.text(s.name), to_folder_at = values.text(s.to_folder_at), to_name = values.text(s.to_name) }
+				steps[i] = { folder_at = values.text(s.folder_at), name = values.text(s.name), to_folder_at = values.text(s.to_folder_at), to_name = values.text(s.to_name), is_back = s.is_back == true or nil }
 			end
 			if f.note ~= nil then
 				local n, texts = values.fields(f.note), {} --: is(texts, Map(String, String))

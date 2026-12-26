@@ -23,6 +23,9 @@ local function is_text(bytes)
 	--: is(bytes, String)
 	return json.is_utf8(bytes) and not bytes:find("[%z\1-\8\14-\26\28-\31]")
 end
+-- The last letter may go on after what was read.
+local function whole_letters(begins) return #begins < way.BEGINS and begins or (begins:gsub("[\192-\255][\128-\191]*$", "")) end
+--: is_function(whole_letters, { String }, { String })
 
 -- How much higher it is while it says what is wrong.
 local TROUBLE = 96
@@ -75,9 +78,7 @@ return function(look)
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
-		-- The last letter may go on after what was read.
-		local text = begins:gsub("[\192-\255][\128-\191]*$", "")
-		if #begins < way.BEGINS then text = begins end
+		local text = whole_letters(begins)
 		if text == "" or not is_text(text) then return told(nil) end
 		told({ text = #text > SMALL_LETTERS and text:sub(1, SMALL_LETTERS):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" or text })
 	end
@@ -86,7 +87,7 @@ return function(look)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		local size = around.part.value.size_bytes
 		if type(size) == "number" and size > MOST_BYTES then return told(nil) end
-		around.read(function(read)
+		around.begins(function(begins) if begins.is ~= "done" or not is_text(whole_letters(begins.value)) then return told(nil) end around.read(function(read)
 			if read.is ~= "done" or not is_text(read.value) then return told(nil) end
 			local kept, scale, noted = around.kept, 1, changes.new()
 			local saved = around.saved
@@ -114,8 +115,9 @@ return function(look)
 			-- person says which of the two stays, nothing is written. trouble: why what was to be saved isn't in the file.
 			local given, coming, theirs, trouble = shown_of(read.value), nil, nil, nil
 			--: is(given, String); is(coming, Optional(String)); is(theirs, Optional(String)); is(trouble, Optional(String))
-			local is_again, told_closed = false, nil
-			--: is(is_again, Boolean); is(told_closed, Optional(Function({}, {})))
+			-- is_said: that it's saved is still to be read.
+			local is_again, is_said, told_closed = false, false, nil
+			--: is(is_again, Boolean); is(is_said, Boolean); is(told_closed, Optional(Function({}, {})))
 			local field = nil --: is(field, Optional(fields.Field))
 			local function typed() return field and field:text() or given end
 			--: is_function(typed, {}, { String })
@@ -137,6 +139,7 @@ return function(look)
 				wrong("Something else has changed this file, too. What you typed is here, and not in the file.")
 			end
 			local look_again
+			local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 			-- is_once_more: it failed before.
 			local function write(is_once_more)
 				--: is(is_once_more, Boolean)
@@ -152,7 +155,8 @@ return function(look)
 					given = text
 					wrong(nil)
 					around.note()
-					around.say("Saved")
+					if not told_closed then around.say("Saved") end
+					is_said = true
 					if is_again then
 						is_again = false
 						look_again(nil, false)
@@ -169,7 +173,13 @@ return function(look)
 					return
 				end
 				around.read_again(function(now)
-					if coming then return end
+					if coming then
+						is_again = true
+						return
+					end
+					local heard = hearers
+					hearers = {}
+					for _, hear in ipairs(heard) do hear(now.is ~= "done" and "It can't be read." or nil) end
 					if now.is ~= "done" then wrong("The file can't be read any more: " .. results.why(now))
 					elseif not is_text(now.value) then
 						theirs = theirs or ""
@@ -198,7 +208,13 @@ return function(look)
 				end)
 			end
 			--: is_function(look_again, { Optional(String), Boolean }, {})
-			local on = kept:field("text", { text = given, multiline = true, now_ms = around.now_ms, changed = function() noted:wrote("unsaved") end })
+			local on = kept:field("text", { text = given, multiline = true, now_ms = around.now_ms, changed = function()
+				noted:wrote("unsaved")
+				if is_said then
+					is_said = false
+					around.say("")
+				end
+			end })
 			field = on
 			-- Whether that was what the file had when it was here the last time: said as a hash, or in full by earlier versions.
 			local function was(said, text)
@@ -292,8 +308,11 @@ return function(look)
 					scale = math.max(0.5, math.min(4, scale * by))
 					noted:wrote("scale")
 					around.keep()
-				end, is_paper = true, looked = function() look_again(nil, false) end })
-		end)
+				end, is_paper = true, looked = function() look_again(nil, false) end, reload = function(done)
+				hearers[#hearers + 1] = done
+				look_again(nil, false)
+			end })
+		end) end)
 	end
 	local own = { id = "text", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
