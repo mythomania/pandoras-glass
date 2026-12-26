@@ -7,6 +7,7 @@
 --       methods: IANA's registry of HTTP's methods, as XML: each with whether it's safe and whether it's idempotent
 --       packets: numbers and binary packets, as the documents about SSH write them. After "->" those that the text after it names
 --       ipp: IANA's registry of what printers understand, as XML
+--       irc: the commands and replies of RFC 2812
 --       rnc: a schema in RELAX NG's compact form, from the first "namespace" on
 -- What looks like it and can't be read is told on stderr.
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
@@ -106,6 +107,39 @@ elseif kind == "dtd" then
 				seen[own] = true
 				io.write(own, what == "ELEMENT" and is_property[name:gsub("^.*:", "")] and " <!-- property -->" or "", "\n")
 			end
+		end
+	end
+elseif kind == "irc" then
+	io.write("# From ", path:match("[^/]*$"):gsub("%.txt$", ""):upper(), " by tools/net/extract.lua: command, name, parameters, about; reply, number, name, what it says\n")
+	local seen = {}
+	for i, line in ipairs(lines) do
+		local name = line:match("^%s+Command: (%u+)%s*$")
+		local number, reply = line:match("^%s+(%d%d%d)%s+([RE][PR][LR]_[%w_]+)%s*$")
+		local function until_blank(from)
+			local parts = {}
+			while lines[from] and lines[from]:find("%S") do
+				parts[#parts + 1] = lines[from]:match("^%s*(.-)%s*$")
+				from = from + 1
+			end
+			return table.concat(parts, " "), from
+		end
+		if name then
+			local takes, after = until_blank(i + 1)
+			while lines[after] and not lines[after]:find("%S") do after = after + 1 end
+			local about = until_blank(after)
+			io.write(table.concat({ "command", name, (takes:gsub("^Parameters:%s*", ""):gsub("^None$", "")), about:match("^(.-%.)%s") or about }, "\t"), "\n")
+		elseif number and not seen[number] then
+			seen[number] = true
+			local from = i + 1
+			while lines[from] and not lines[from]:find("%S") do from = from + 1 end
+			local parts, text = {}, ""
+			while lines[from] and lines[from]:find("%S") and not lines[from]:find("^%s+%d%d%d%s") and not lines[from]:find("^%s+%- ") do
+				parts[#parts + 1] = lines[from]:match("^%s*(.-)%s*$")
+				from = from + 1
+			end
+			-- Some have no quotes at all.
+			text = table.concat(parts, " ")
+			io.write(table.concat({ "reply", number, reply, text:match('^"(.-)"$') or text:match('^"(.-)"%s') or text:sub(1, 1) == "<" and text or "" }, "\t"), "\n")
 		end
 	end
 elseif kind == "rnc" then
