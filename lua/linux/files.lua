@@ -410,6 +410,7 @@ return function(c, memory)
 		c.close(from_dir)
 		c.close(to_dir)
 		if ok then return true end
+		if cause == c.EXDEV then return nil, on_disk.ELSEWHERE end
 		if cause == c.EINVAL then
 			if M.status(to) then return nil, message("cannot create", to, c.EEXIST) end
 			return M.rename(from, to)

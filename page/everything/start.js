@@ -328,7 +328,7 @@ function ask_first({ question, about, yes, run }) {
 const program = {
 	reach, types, ways, people, bindings: bound, follow, look: { ...look, ...here, again_from: () => undefined },
 	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: (at) => is_removed(at) ? "In the trash" : undefined, file_with: () => undefined, files_at: () => undefined, indexing_of: () => undefined, confirm: ask_first,
-	clock, written, cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || downloads.stop(own) || pasted.stop_copying(own),
+	clock, written, cut: pasted.cut, move: pasted.move, stop_copying: (own) => uploads.stop(own) || downloads.stop(own) || pasted.stop_copying(own),
 	add: (name, content, folder_at, own, said) => pasted.add(name, content, folder_at, own, undefined, said, undefined), kept_at_once: keep,
 	edited(own, name, _how, _edit, field) {
 		const fields = typed.get(own) ?? new Map();

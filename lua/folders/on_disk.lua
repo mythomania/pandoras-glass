@@ -554,8 +554,9 @@ return function(options)
 	end
 	--: is_function(on, { disks.Disk, String }, { folders.Folder })
 
-	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes.
-	local function copy(entry, place, told)
+	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes. takes: moves it, for places that `move_to` can't reach, as disk_work's begin_copy has it
+	local function copy(entry, place, told, takes)
+		--: is(takes, Optional(Boolean))
 		--: is(entry, OneOf(folders.PlacedFile, folders.Subfolder)); is(place, folders.NewPlace)
 		--: is(told, results.Told(results.WithLosses(results.Nothing)))
 		local where, from, before = places[place.folder], nil, nil --: is(from, Optional(String)); is(before, Optional(Status))
@@ -583,11 +584,12 @@ return function(options)
 			finish(why and results.failed(why) or { is = "unclear", why = "the process for disk access ended unexpectedly" })
 		end
 		local was = where.is == "listed" and disk_work.to_value(where.status) or disk_work.OUTERMOST --: is(was, Value)
-		disk.ask("begin_copy", { path, disk_work.to_value(status), where.path, was, place.name }, function(begun, why)
+		disk.ask("begin_copy", { path, disk_work.to_value(status), where.path, was, place.name, takes == true }, function(begun, why)
 			local id = begun and begun[1]
 			if not id then return fail(why) end
+			local is_late = false
 			local function go_on()
-				if is_stopped then
+				if is_stopped and not is_late then
 					return disk.ask("stop_copying", { id }, function() finish({ is = "stopped" }) end)
 				end
 				disk.ask("go_on_copying", { id }, function(got, trouble)
@@ -596,7 +598,10 @@ return function(options)
 					if type(files_done) == "number" and type(bytes) == "number" then
 						steps.tell_progress(entry.is == "file" and { done = bytes, total = status.size, unit = "bytes" } or { done = files_done, total = nil, unit = "files" })
 					end
-					if got[1] ~= true then return go_on() end
+					if got[1] ~= true then
+						is_late = got[4] == true
+						return go_on()
+					end
 					if type(lost) == "table" then
 						for _, one in ipairs(lost.kind == "items" and lost.items or {}) do
 							local f = type(one) == "table" and one.kind == "fields" and one.fields or {} --: is(f, Map(String, Value))
@@ -612,7 +617,7 @@ return function(options)
 		end)
 		return { stop = function() is_stopped = true end, follow_progress = steps.running.follow_progress }
 	end
-	--: is_function(copy, { OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(Running) })
+	--: is_function(copy, { OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)), Optional(Boolean) }, { Optional(Running) })
 
 	return { copy = copy, at = function(path)
 		--: is(path, String)
