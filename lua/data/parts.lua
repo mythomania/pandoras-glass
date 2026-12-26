@@ -20,6 +20,7 @@ local M = {}
 local byte, max, min, sub = string.byte, math.max, math.min, string.sub
 local NEWLINE, STEP = 10, "  "
 
+M.NO_CHANGE = "Nothing to change."
 M.FAILED = "This change isn't possible in the tree. Edit the file as text."
 
 function M.lines_between(text, from, to)

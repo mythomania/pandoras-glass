@@ -11,6 +11,7 @@ local drafted = require("everything.drafted")
 local file_at = require("everything.file_at")
 local files = require("files.file")
 local first_of = require("tables.first")
+local grid_actions = require("everything.grid_actions")
 local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
 local invoking = require("actions.invoking")
@@ -756,14 +757,11 @@ return function(o)
 				if id == "keep_mine" then return "Keep mine" elseif id == "take_theirs" then return "Keep theirs" end
 				local one = current
 				if not one then return nil end
-				local active, about, table_ = one.grid.active, one.grid:about(), one.changed.table
+				local about, table_ = one.grid:about(), one.changed.table
 				local name = "“" .. about.column .. "”"
 				if id == "first_row_names" and table_.is_first_row_names then return "Use first row as data" end
-				if not active then return nil end
-				if id == "sort_up" then return "Sort ascending by " .. name elseif id == "sort_down" then return "Sort descending by " .. name
-				elseif id == "filter_by" then return "Filter by " .. name .. "…"
-				elseif id == "column_number" then return "Treat " .. name .. " as numbers" elseif id == "column_text" then return "Treat " .. name .. " as text" end
-				return nil
+				if one.grid.active then if id == "column_number" then return "Treat " .. name .. " as numbers" elseif id == "column_text" then return "Treat " .. name .. " as text" end end
+				return grid_actions.label(id, one.grid)
 			end
 			--: is_function(label, { String }, { Optional(String) })
 			local function top_of()
@@ -854,13 +852,7 @@ return function(o)
 				local grid, table_ = one.grid, one.changed.table
 				local active = grid.active
 				local column = active and table_.columns[active.column]
-				if #grid.order > 0 then add("sort_none", function()
-					local order = {}
-					--: is(order, List(String))
-					for _, each_ in ipairs(grid.order) do order[#order + 1] = each_.column end
-					for _, id in ipairs(order) do for i, each_ in ipairs(table_.columns) do if each_.id == id then grid:sort(i, nil) end end end
-				end) end
-				if #grid.conditions > 0 then add("filter_none", function() grid:only({}) end) end
+				grid_actions.add(out, grid, one.shown, around)
 				-- The table with another choice about it.
 				local function choose(set)
 					--: is(set, Function({ Choice }, {}))
@@ -875,48 +867,10 @@ return function(o)
 					choose(function(choice) choice.has_names, choice.reads = not table_.is_first_row_names, {} end)
 				end) end
 				if not active or not column then return out end
-				local index = active.column
-				local function only_also(condition)
-					--: is(condition, property.Condition)
-					local conditions = {}
-					--: is(conditions, List(property.Condition))
-					for i, each_ in ipairs(grid.conditions) do conditions[i] = each_ end
-					conditions[#conditions + 1] = condition
-					grid:only(conditions)
-				end
-				--: is_function(only_also, { property.Condition }, {})
-				add("sort_up", function() grid:sort(index, "up") end)
-				add("sort_down", function() grid:sort(index, "down") end)
-				local same = grid:same()
-				if same then add("filter_same", function() only_also(same) end) end
-				out[#out + 1] = { id = "filter_by", needs = { { name = "text", wants = "text" } }, run = function(given, context)
-					local text = given.text
-					if type(text) == "string" and text ~= "" then
-						local number, has = tonumber(text), { is = "text has", name = column.id, text = text }
-						--: is(has, property.Condition)
-						if number then only_also({ is = "any of", conditions = { has, { is = "number from to", name = column.id, from = number, to = number } } }) else only_also(has) end
-					end
-					context.finish()
-				end }
-				add("fit_width", function() grid:wide(index, nil) end)
 				if table_.read_column_as then
 					local is_number = column.reads == "number"
 					add(is_number and "column_text" or "column_number", function() choose(function(choice) choice.reads[column.id] = is_number and "text" or "number" end) end)
 				end
-				add("copy_cells", function()
-					local offered = one.shown:offered(false)
-					if offered then
-						around.copy(offered)
-						around.say("Copied")
-					end
-				end)
-				if not grid.can_change then return out end
-				add("paste_cells", function()
-					around.copied(function(given) if given then one.shown:take(given) else around.say("The clipboard is empty.") end end)
-				end)
-				add("edit_cell", function() grid:begin(nil) end)
-				if table_.adds then add("add_row", function() grid:add_row() end) end
-				if table_.removes then add("remove_rows", function() grid:remove_rows() end) end
 				return out
 			end
 			--: is_function(actions, {}, { List(invoking.Action) })

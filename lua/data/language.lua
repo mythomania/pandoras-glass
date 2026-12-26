@@ -12,6 +12,7 @@
 --     set(entry, source), rename(entry, name), move(entry, by) with by 1 or -1
 --     remove(entries), also of several lists and records
 --     add(at, key, after, new): into what begins at `at` and is called `key`, behind that many entries
+--     set_all(sets), add_all(adds): the same for several, each add into another list or record; quicker than one by one, as the text is read again once
 --
 --   language.inside(listed) -> the Inside of what was read at once. language.entries(inside) -> all of them. language.read_text(spoken, text) -> the Doc of a String
 local edits = require("text.edit")
@@ -33,10 +34,12 @@ M.WHOLE = -1
 -- key: of the entry that it was about, as it is then, or nil if there is none. after: where that is. lost: how many comments go with it.
 --: Edit = { parts = List(edits.Part), key = Optional(String), after = Number, lost = Number }
 --: New = { name = Optional(String), source = String }
+--: Value = { entry = Entry, source = String }
+--: Place = { at = Number, key = String, after = Number, new = List(New) }
 --: Mistake = { at = Number, why = String }
 -- doc: as it was. from, to: what of it is another text now, by: how much longer that is.
 --: Before = { doc = Doc, from = Number, to = Number, by = Number }
---: Doc = { content = pieces.Pieces, between = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({}, { List(Mistake) }), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
+--: Doc = { content = pieces.Pieces, between = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({}, { List(Mistake) }), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), set_all = Function({ List(Value) }, { Optional(Edit), Optional(String) }), add_all = Function({ List(Place) }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
 --: Language = { read = Function({ pieces.Pieces, Optional(Before) }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ Doc, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ Doc, Entry }, { String }), copied = Function({ Doc, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
 
 function M.inside(listed)

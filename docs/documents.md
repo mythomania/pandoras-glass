@@ -232,7 +232,7 @@ That settings are data with a description of what is allowed, and so need no edi
 ### What one sees and does
 
 **A data file opens as what is in it:** a line for each entry, its name on the left and its value on the right, further in for each level. Lists and records open and close; a closed one shows how it begins and how many are in it. Comments stand
-where they are in the file, pale. A list of records is a table (`ui/grid.lua`). "Show as text" and "Show as structure" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
+where they are in the file, pale. A list of records can be shown as a table ("Show as table"). "Show as text" and "Show as tree" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
 
 **While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
 as that; "Change to text" and "Change to number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as this file's language, else as JSON, YAML or TOML, and written as this file writes it; into INI and its like only what is written so.
@@ -353,7 +353,9 @@ its name. *Not tried.*
    are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: none of JSON that opens at all, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
 3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
-4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
+4. **Lists as tables.** Built: `data/records.lua` is a `tables.Table` over a list in the text, for `ui.grid`. A column for each name, in the order in which they come; the first 1000 records are looked through, others add theirs when they're read. A missing field is empty and null is pale; clearing a cell removes the field, and typing `null` writes one. Numbers
+   stay as they're written. A record or list in a cell shows how it begins, and Enter goes to it in the tree. Several cells are one edit and one step to undo: 1000 cells in a list of 40,000 records take 0.13 s, 500 cells in 21 KB of YAML 0.03 s, sorting the 40,000 1.5 s in slices [T]. Tried with 8,000 random changes to JSON, YAML, TOML and JSON Lines, each read again. In TOML, a value
+   can't take the place of a `[table]` of its own. *Missing:* columns for fields of inner records. **Descriptions** for any file, in structure and text.
 5. **Changing many.** Then **large files,** with the tree of the text. Then **settings of other programs.** Then **the page.**
 
 **Agreed with those who work beside this.** *Tables:* the grid is handed what it writes to, so that a list in JSON, and a CSV that is open as text, become edits of that text; `tables.table` gets values for "not there" and for a list or record in a cell.

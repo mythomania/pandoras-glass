@@ -12,12 +12,14 @@
 --     shown(entry): a value as it's seen in a line, a text only in quotes where it could be taken for something else. can_be(entry, kind): whether make(kind) can do it. typed_of(entry): as the language has it. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
 --     change(what): the "name" or the "value" is typed; yes becomes no. make(kind): "text" or "number" of what is there. add(), move(by), find(text), next_mistake(). remove(), removing(): what that does, in
 --     words, or nil if there's nothing to remove
+--     doc() -> the text as it's read now (data.language). entry_of(key). put(parts, after, kind): changes the text, and nobody is taken there. go_to(key): opens what it's in
 --     mistakes() -> how many there are, or nil if that would take long; wrong() -> what is wrong with the file as a whole, or nil
 local asking = require("ui.asking")
 local changes = require("things.changes")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local descriptions = require("data.description")
+local edits = require("text.edit")
 local fields = require("ui.field")
 local language = require("data.language")
 local lists = require("ui.list")
@@ -841,7 +843,25 @@ function M.new(o)
 	end
 	--: is_function(find_line, { String }, { Boolean })
 
-	return { about = function()
+	return { doc = function()
+		up_to_date()
+		return doc
+	end, entry_of = function(key)
+		up_to_date()
+		return entry_of(key)
+	end, put = function(all, after, kind)
+		--: is(all, List(edits.Part)); is(after, Number); is(kind, String)
+		field.on:change(all, kind, { { anchor = after, caret = after } })
+		field:touched()
+		again()
+	end, go_to = function(key)
+		--: is(key, String)
+		up_to_date()
+		local one = entry_of(key)
+		if not one then return end
+		reveal(one.from)
+		choose(key)
+	end, about = function()
 		local line = active()
 		return line and line.about
 	end, pick = function(key, text)

@@ -461,7 +461,7 @@ return function(o)
 		--: is(r, Reader); is(inside, Inside); is(w, Window); is(made, List(Part)); is(wanted, List(Meant)); is(lost, Number); is(about, Number)
 		made = in_order(made)
 		local first, last, by = made[1], made[#made], 0
-		if not first or not last then return nil, "Nothing to change." end
+		if not first or not last then return nil, parts.NO_CHANGE end
 		local at = 0
 		for _, one in ipairs(made) do
 			if one.pos < at then return nil, FAILED end
@@ -631,6 +631,37 @@ return function(o)
 			if there.is_closed ~= now.is_closed or there.ends ~= now.ends + by or #then_.mistakes() > #find_mistakes() then return nil, why end
 			local new = there.entry(entry.index)
 			return { parts = { { pos = at, removed = first.removed, inserted = first.inserted } }, key = new and new.key, after = new and new.value_from or now.at, lost = 0 }, nil
+		end, set_all = function(all)
+			--: is(all, List(language.Value))
+			local made, groups, order = {}, {}, {}
+			--: is(made, List(Part)); is(groups, Map(String, List(language.Value))); is(order, List(Inside))
+			for _, one in ipairs(all) do
+				local now = above(one.entry)
+				if not now then return nil, FAILED end
+				local group = groups[now.key] or {} --: is(group, List(language.Value))
+				if #group == 0 then groups[now.key], order[#order + 1] = group, now end
+				group[#group + 1] = one
+			end
+			local key, after, step = nil, 0, step_in(head()) --: is(key, Optional(String)); is(after, Number)
+			for _, now in ipairs(order) do
+				local group, from, to = groups[now.key] or {}, math.huge, 0 --: is(group, List(language.Value)); is(from, Number)
+				for _, one in ipairs(group) do from, to = min(from, one.entry.index), max(to, one.entry.index) end
+				local w = window(r, now, from - 1, to + 1, o)
+				local wanted, own = wanted_of(w), {} --: is(own, List(Part))
+				for _, one in ipairs(group) do
+					local i = one.entry.index - w.first + 1
+					local entry, want = w.now.entries[i], wanted[i]
+					if not entry or not want then return nil, FAILED end
+					want.value = put_at(one.source, (margin(w.text, entry.from)), step)
+					own[#own + 1] = part(w.text, entry.value_from, entry.value_to, want.value)
+				end
+				local edit, why = done(r, now, w, own, wanted, 0, from - w.first + 1)
+				if not edit and why ~= parts.NO_CHANGE then return nil, why end
+				for _, one in ipairs(edit and edit.parts or {}) do made[#made + 1] = one end
+				if edit and not key then key, after = edit.key, edit.after end
+			end
+			if #made == 0 then return nil, parts.NO_CHANGE end
+			return { parts = in_order(made), key = key, after = after, lost = 0 }, nil
 		end, rename = function(entry, name)
 			--: is(entry, Entry); is(name, String)
 			local now = above(entry)
@@ -735,6 +766,18 @@ return function(o)
 				made[1] = part(text, place, place, (before and "\n" or "") .. table.concat(sources, "\n") .. (next_ and not before and "\n" or ""))
 			else made = parts.add(text, w.now, i, sources, space, in_lines) end
 			return done(r, now, w, made, wanted, 0, i + #new)
+		end, add_all = function(places)
+			--: is(places, List(language.Place))
+			local made, first, now = {}, nil, doc --: is(made, List(Part)); is(first, Optional(Edit))
+			for _, one in ipairs(places) do
+				local edit, why = nil, FAILED --: is(edit, Optional(Edit)); is(why, Optional(String))
+				if now then edit, why = now.add(one.at, one.key, one.after, one.new) end
+				if not edit then return nil, why end
+				for _, each in ipairs(edit.parts) do made[#made + 1] = each end
+				first = first or edit
+			end
+			if not first then return nil, parts.NO_CHANGE end
+			return { parts = in_order(made), key = first.key, after = first.after, lost = 0 }, nil
 		end }
 		--: is(own, Doc)
 		doc = own

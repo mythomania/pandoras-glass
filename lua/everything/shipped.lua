@@ -38,6 +38,8 @@ M.people = {
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
+	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
+	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
 	change_name = { label = "Rename", is_here = true },
 	add_entry = { label = "Add entry", is_here = true },
@@ -105,6 +107,7 @@ local WORDS = {
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
 	as_table = "grid rows columns",
+	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
 	add_entry = "new insert",

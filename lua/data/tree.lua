@@ -287,7 +287,7 @@ function M.language(spec)
 		local function done(made, changed, lost, holder, index)
 			--: is(made, List(Part)); is(changed, Map(Node, List(Want))); is(lost, Number); is(holder, List(Number)); is(index, Number)
 			made = parts.in_order(made)
-			if #made == 0 then return nil, "Nothing to change." end
+			if #made == 0 then return nil, parts.NO_CHANGE end
 			local new = parts.with(text, made)
 			if not new then return nil, FAILED end
 			local then_ = read_of(new)
@@ -305,6 +305,44 @@ function M.language(spec)
 		end
 		--: is_function(done, { List(Part), Map(Node, List(Want)), Number, List(Number), Number }, { Optional(language.Edit), Optional(String) })
 
+		-- Into several lists and records, each once.
+		local function add_all(places)
+			--: is(places, List(language.Place))
+			local made, changed, come, first, index = {}, {}, 0, nil, 0
+			--: is(made, List(Part)); is(changed, Map(Node, List(Want))); is(first, Optional(Node))
+			for _, place in ipairs(places) do
+				local over, after, new = by_place[place.at], place.after, place.new
+				if not over or changed[over] then return nil, FAILED end
+				local names, all = {}, {}
+				--: is(names, Set(String)); is(all, List(New))
+				for _, one in ipairs(over.items) do names[one.entry.name or ""] = true end
+				for i, one in ipairs(new) do
+					local name = one.name
+					if over.kind == "record" then
+						if not name then return nil, "Entries here need a name." end
+						local own, n = name, 2
+						while names[own] do own, n = name .. " " .. n, n + 1 end
+						names[own], name = true, own
+					else name = nil end
+					all[i] = { name = name, source = one.source }
+				end
+				local own_made, really, why = spec.add(text, over, after, all)
+				if not own_made then return nil, why end
+				for _, each in ipairs(own_made) do made[#made + 1] = each end
+				local wants = wants_of(over)
+				for i, one in ipairs(all) do
+					local node, no, comments = spec.value(one.source)
+					if not node then return nil, no end
+					come = come + comments
+					table.insert(wants, really + i, { name = one.name or "", node = nil, said = M.said(node) })
+				end
+				changed[over] = wants
+				if not first then first, index = over, really + #all end
+			end
+			if not first then return nil, parts.NO_CHANGE end
+			return done(made, changed, -come, way_to(first), index)
+		end
+		--: is_function(add_all, { List(language.Place) }, { Optional(language.Edit), Optional(String) })
 		local doc = { content = content, between = function(from, to) return text:sub(from + 1, to) end, whole = function() return text end, inside = function(at, _)
 			--: is(at, Number)
 			local node, there = by_place[at], insides[at]
@@ -350,6 +388,25 @@ function M.language(spec)
 			if not other or not want then return nil, no end
 			want.said = M.said(other)
 			return done(made, { [over] = wants }, 0, way_to(over), entry.index)
+		end, set_all = function(all)
+			--: is(all, List(language.Value))
+			local made, changed, first, index = {}, {}, nil, 0
+			--: is(made, List(Part)); is(changed, Map(Node, List(Want))); is(first, Optional(Node))
+			for _, one in ipairs(all) do
+				local node = node_of[one.entry.key]
+				local over = node and node.over
+				if not node or not over then return nil, FAILED end
+				local own, why = spec.set(text, node, one.source)
+				if not own then return nil, why end
+				for _, each in ipairs(own) do made[#made + 1] = each end
+				local wants, new = changed[over] or wants_of(over), spec.value(one.source)
+				local want = wants[one.entry.index]
+				if want and new then want.node, want.said = nil, M.said(new) end
+				changed[over] = wants
+				if not first then first, index = over, one.entry.index end
+			end
+			if not first then return nil, parts.NO_CHANGE end
+			return done(made, changed, 0, way_to(first), index)
 		end, rename = function(entry, name)
 			--: is(entry, Entry); is(name, String)
 			local node = node_of[entry.key]
@@ -428,41 +485,14 @@ function M.language(spec)
 				end
 			end
 			local first, lost = order[1], 0
-			if not first then return nil, "Nothing to change." end
+			if not first then return nil, parts.NO_CHANGE end
 			-- What is put back in the same place doesn't go.
 			made = parts.in_order(made)
 			for _, one in ipairs(now.comments) do
 				for _, part in ipairs(made) do if one.from >= part.pos and one.to <= part.pos + #part.removed and not part.inserted:find(text:sub(one.from + 1, one.to), 1, true) then lost = lost + 1 end end
 			end
 			return done(made, changed, lost, way_to(first), first_index)
-		end, add = function(at, _, after, new)
-			--: is(at, Number); is(after, Number); is(new, List(New))
-			local over = by_place[at]
-			if not over then return nil, FAILED end
-			local names, all = {}, {}
-			--: is(names, Set(String)); is(all, List(New))
-			for _, one in ipairs(over.items) do names[one.entry.name or ""] = true end
-			for i, one in ipairs(new) do
-				local name = one.name
-				if over.kind == "record" then
-					if not name then return nil, "Entries here need a name." end
-					local own, n = name, 2
-					while names[own] do own, n = name .. " " .. n, n + 1 end
-					names[own], name = true, own
-				else name = nil end
-				all[i] = { name = name, source = one.source }
-			end
-			local made, really, why = spec.add(text, over, after, all)
-			if not made then return nil, why end
-			local wants, come = wants_of(over), 0
-			for i, one in ipairs(all) do
-				local node, no, comments = spec.value(one.source)
-				if not node then return nil, no end
-				come = come + comments
-				table.insert(wants, really + i, { name = one.name or "", node = nil, said = M.said(node) })
-			end
-			return done(made, { [over] = wants }, -come, way_to(over), really + #all)
-		end }
+		end, add_all = add_all, add = function(at, key, after, new) return add_all({ { at = at, key = key, after = after, new = new } }) end }
 		--: is(doc, language.Doc)
 		return doc
 	end
