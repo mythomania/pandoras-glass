@@ -1,6 +1,6 @@
 // The style sheets of looks that are only known in the page, such as those of the person's own look.json. The server's policy allows no style in the HTML, but these.
 //
-//   sheets(pictures) -> wear(page) -> whether the page looks different now. pictures(name): of the pictures that a look names
+//   sheets(pictures, root) -> wear(page) -> whether the page looks different now. pictures(name): of the pictures that a look names. root: the article that the page is in
 import * as styles from "./ui/styles.js";
 /** @import { Page, Thing } from "./ui/things.js" */
 /** @import { Sheet } from "./ui/looks.js" */
@@ -16,24 +16,32 @@ function kinds(thing) {
 	return thing.kind === "group" ? `${name}(${thing.children.map(kinds).join()})` : name;
 }
 
-/** @param {(name: string) => Picture | undefined} pictures */
-export function sheets(pictures) {
-	/** @type {WeakMap<Sheet, Map<string, CSSStyleSheet>>} */
-	const known = new WeakMap();
+/** Those of pages that are one of several, which share them. @type {WeakMap<Sheet, Map<string, { sheet: CSSStyleSheet, name: string }>>} */
+const shared = new WeakMap();
+let count = 0;
+
+/**
+ * @param {(name: string) => Picture | undefined} pictures
+ * @param {HTMLElement} root
+ */
+export function sheets(pictures, root) {
 	/** @param {Page} page */
 	return (page) => {
-		const key = [page.main, ...page.top].map(kinds).join(), all = known.get(page.look) ?? new Map();
-		known.set(page.look, all);
-		let sheet = all.get(key);
-		if (!sheet) {
-			sheet = new CSSStyleSheet();
+		const key = [page.main, ...page.top].map(kinds).join(), all = shared.get(page.look) ?? new Map();
+		shared.set(page.look, all);
+		let known = all.get(key);
+		if (!known) {
+			known = { sheet: new CSSStyleSheet(), name: `look${++count}` };
 			// What is in the rows says `of` in its rules, and isn't asked for only to be looked at here.
 			const { main } = page, bare = main.kind === "table" ? { ...main, source: { ...main.source, count: () => 0 } } : main;
-			sheet.replaceSync(styles.css({ ...page, main: bare }, pictures));
-			all.set(key, sheet);
+			known.sheet.replaceSync(styles.css({ ...page, main: bare }, pictures, `.${known.name}`));
+			all.set(key, known);
+			document.adoptedStyleSheets.push(known.sheet);
 		}
-		if (document.adoptedStyleSheets[0] === sheet) return false;
-		document.adoptedStyleSheets = [sheet];
+		if (root.dataset.look === known.name) return false;
+		root.classList.remove(root.dataset.look ?? known.name);
+		root.classList.add(known.name);
+		root.dataset.look = known.name;
 		return true;
 	};
 }

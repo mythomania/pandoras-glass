@@ -8,10 +8,11 @@
 -- whole pixels; nearest: used by stroke: for each pixel of the current row, the squared
 -- distance from its center to the nearest segment; covers,
 -- colors: the row being painted; spares: surfaces of the same size
--- for drawing groups (raster.spare); later: as in draw.scaled's Where. Coordinates are
+-- for drawing groups (raster.spare); level: for the content of distorted groups (raster.level); later: as in draw.scaled's Where. Coordinates are
 -- device pixels. Colors are 0xAARRGGBB with straight (not premultiplied)
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
+local bends = require("draw.bend")
 local blends = require("draw.blend")
 local covers = require("draw.cover")
 local paints = require("draw.paint")
@@ -24,7 +25,7 @@ local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.m
 local huge = math.huge
 
 --: local Pixels = memory.UInt32s
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface), painter = Optional(painters.Painter), later = Optional(List(scaled.Later)) }
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), later = Optional(List(scaled.Later)) }
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
@@ -36,7 +37,7 @@ function M.new(new, w, h)
 	local spares = {}
 	--: is(spares, Map(Number, Surface))
 	local s = { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
-		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares, painter = nil, later = nil }
+		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares, level = nil, painter = nil, later = nil }
 	--: is(s, Surface)
 	return s
 end
@@ -71,6 +72,19 @@ function M.spare(s, depth)
 	return spare
 end
 --: is_function(M.spare, { Surface, Number }, { Surface })
+
+-- A surface of at least w x h pixels for one level of a distorted group (draw.bend), with whatever it had before.
+function M.level(s, w, h)
+	--: is(s, Surface)
+	local level = s.level
+	if not level or level.w < w or level.h < h then
+		-- In steps, so that it isn't made again for each size while something is dragged.
+		level = M.new(s.new, ceil(max(w, level and level.w or 0) / 256) * 256, ceil(max(h, level and level.h or 0) / 256) * 256)
+		s.level = level
+	end
+	return level
+end
+--: is_function(M.level, { Surface, Number, Number }, { Surface })
 
 -- Sets the clip to the intersection of the surface and the rectangle
 -- [x0, x1) x [y0, y1) (whole pixels); returns the previous clip.
@@ -504,6 +518,59 @@ function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 		end
 	end
 end
+
+-- Draws the cells of a distorted group that use its index-th level, which is drawn on `from`. size: 1, or 2 for one result for two by two pixels
+function M.bent(s, from, bend, index, size)
+	--: is(s, Surface); is(from, Surface); is(bend, bends.Bend); is(index, Number); is(size, Number)
+	local level = bend.levels[index]
+	if not level then return end
+	local px, own, stride, wide, cell = s.px, from.px, s.stride, from.stride, bend.cell
+	local us, vs, which, across = bend.us, bend.vs, bend.which, bend.across
+	local by, left, top, w, h = level.by, level.x + 0.5, level.y + 0.5, level.w, level.h
+	-- It begins at the same pixels whatever the clip is.
+	local x0, x1, y1 = max(level.left, s.x0 - s.x0 % size), min(level.right, s.x1), min(level.bottom, s.y1)
+	for y = max(level.top, s.y0 - s.y0 % size), y1 - 1, size do
+		local down = (y + size / 2 - bend.y) / cell
+		local j = floor(down)
+		local t = down - j
+		for x = x0, x1 - 1, size do
+			local right = (x + size / 2 - bend.x) / cell
+			local i = floor(right)
+			if which[j * across + i + 1] == index then
+				local r, p = right - i, j * (across + 1) + i + 1
+				local q = p + across + 1
+				local a, b, c, d = us[p] or 0, us[p + 1] or 0, us[q] or 0, us[q + 1] or 0
+				local u = a + (b - a) * r
+				u = (u + (c + (d - c) * r - u) * t) * by - left
+				a, b, c, d = vs[p] or 0, vs[p + 1] or 0, vs[q] or 0, vs[q + 1] or 0
+				local v = a + (b - a) * r
+				v = (v + (c + (d - c) * r - v) * t) * by - top
+				-- In 256ths, so that what isn't distorted stays as sharp as it was.
+				u, v = floor(u * 256 + 0.5), floor(v * 256 + 0.5)
+				local iu, iv = rshift(u, 8), rshift(v, 8)
+				-- Beside the level there is nothing, and its margin is empty as well.
+				if u >= 0 and v >= 0 and iu + 1 < w and iv + 1 < h then
+					local at, k, l = iv * wide + iu, band(u, 255), band(v, 255)
+					local c0, c1, c2, c3 = own:get(at), own:get(at + 1), own:get(at + wide), own:get(at + wide + 1)
+					local rb0 = band(rshift(band(c0, 0xff00ff) * (256 - k) + band(c1, 0xff00ff) * k, 8), 0xff00ff)
+					local rb1 = band(rshift(band(c2, 0xff00ff) * (256 - k) + band(c3, 0xff00ff) * k, 8), 0xff00ff)
+					local ag0 = band(rshift(band(rshift(c0, 8), 0xff00ff) * (256 - k) + band(rshift(c1, 8), 0xff00ff) * k, 8), 0xff00ff)
+					local ag1 = band(rshift(band(rshift(c2, 8), 0xff00ff) * (256 - k) + band(rshift(c3, 8), 0xff00ff) * k, 8), 0xff00ff)
+					local new = bor(band(rshift(rb0 * (256 - l) + rb1 * l, 8), 0xff00ff), band(ag0 * (256 - l) + ag1 * l, 0xff00ff00))
+					if new ~= 0 then
+						if size == 1 then px:set(y * stride + x, over(px:get(y * stride + x), new))
+						else
+							for yy = max(y, s.y0), min(y + size, y1) - 1 do
+								for xx = max(x, s.x0), min(x + size, x1) - 1 do px:set(yy * stride + xx, over(px:get(yy * stride + xx), new)) end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+--: is_function(M.bent, { Surface, Surface, bends.Bend, Number, Number }, {})
 
 -- Moves the pixels of rectangle (x, y, w, h) (whole pixels, within the
 -- surface) by (dx, dy), ignoring the clip. Pixels that are moved outside of it are

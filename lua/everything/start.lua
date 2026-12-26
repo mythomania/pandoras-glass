@@ -218,6 +218,10 @@ local function follow_look()
 end
 follow_look()
 sys.hear_shade(look.by_desktop)
+sys.hear_stillness(function(is_still)
+	person.still = is_still
+	look.redress()
+end)
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
@@ -262,7 +266,7 @@ local ways = {
 }
 
 -- Another lens (lens.lens) is another line here.
-local lenses = { require("lens.kinds.magnifier") }
+local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
 local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do
@@ -275,7 +279,10 @@ for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
-program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+local endings = shipped.opens
+for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
+
+program = require("everything.program").new({ open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
 			local surface = require("draw.raster").new(sys.memory, w, h)

@@ -240,6 +240,13 @@ local function open_window(o, options)
 				taken = wants_taken
 				if not where then places = nil
 				elseif where.rects then places = where.rects()
+				elseif where.is_part then
+					local all = {} --: is(all, List(popups.Rect))
+					for _, one in ipairs(given.boxes(where.is_part)) do
+						local x0, y0, x1, y1 = math.max(0, math.floor(one.x)), math.max(0, math.floor(one.y)), math.min(w, math.ceil(one.x + one.w)), math.min(h, math.ceil(one.y + one.h))
+						if x1 > x0 and y1 > y0 then all[#all + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } end
+					end
+					places = all
 				else
 					local list = given.list()
 					places = list and filled(o.picture_of(list, win.w, win.h, win.scale), win.scale, MOST_PLACES)
@@ -419,7 +426,7 @@ local function open_window(o, options)
 	for i, tool in ipairs(o.tools) do tools[i] = { id = tool.id, run = function() if inside then tool.run(inside) end end } end
 	return { close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
 		clipboard = function() return inside and inside.win:given("clipboard") end, at = function(x, y) return inside and inside.at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
-		open_menu = function(x, y, is_held, items, chosen)
+		open_menu = function(x, y, is_held, items, _, chosen)
 			if beside then beside:hide() end
 			if menu then menu:open(x, y, is_held, items, chosen) end
 		end, hide_controls = function()

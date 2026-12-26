@@ -10,6 +10,7 @@
 --   thing.place_of(at) -> the address of the folder that it's in, and its name there, or nil: an address says how something was reached
 --   thing.list(reach, types, folder_at, told): told(all that is in it, as it is now), or told(nil, why)
 --   thing.in_folder(reach, folder_at, name) -> the address of what is called that there
+local texts = require("unicode.texts")
 local described = require("web.described")
 local percent = require("web.percent")
 local json = require("web.json")
@@ -147,5 +148,12 @@ function M.list(reach, types, folder_at, told)
 	ask(folder_at, "list")
 end
 --: is_function(M.list, { reaching.Reach, described.Types, String, Function({ Optional(List(Thing)), String }, {}) }, {})
+
+-- What is for programs: it begins with a dot, or the system marks it so.
+function M.is_hidden(one)
+	--: is(one, Thing)
+	return texts.starts(one.name, ".") or one.value.is_hidden == true
+end
+--: is_function(M.is_hidden, { Thing }, { Boolean })
 
 return M

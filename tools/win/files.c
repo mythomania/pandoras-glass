@@ -681,6 +681,9 @@ static int look_at(HANDLE handle, double *about)
 	seconds = made / TICKS - (made % TICKS < 0);
 	about[13] = (found.dwFileAttributes & FILE_ATTRIBUTE_ENCRYPTED) != 0;
 	about[11] = (double)seconds;
+	// What a drive has at its top is marked so, too.
+	wchar_t path[8];
+	about[14] = (found.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) && GetFinalPathNameByHandleW(handle, path, 8, VOLUME_NAME_NONE) != 1;
 	about[12] = (double)((made - seconds * TICKS) * 100);
 	return 0;
 }
