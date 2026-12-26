@@ -244,7 +244,7 @@ Another system with something of its own, such as Windows, gets another impl; wi
 | PNG of a text or code | 93 to 103 ms | 25 ms |
 | broken | 29 ms | 0 ms |
 
-About 25 ms of each is the start of the process that decodes. A photograph takes 250 to 310 KB, so 500 MB have about 1,800. Finding one takes up to 1 ms, most of it for looking at what is mounted. GLib finds ours valid.
+About 25 ms of each is the start of the process that decodes. A photograph takes 250 to 310 KB, so 500 MB have about 1,800. Finding one takes up to 1 ms, without reading the file. GLib finds ours valid.
 
 #### The two interfaces
 
