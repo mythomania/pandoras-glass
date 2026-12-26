@@ -24,7 +24,7 @@ return function(ffi)
 
 	-- Lua code calls Windows itself through a library of ours (tools/win), like any other library.
 	function system.library()
-		error("the libraries of Windows aren't bound", 0)
+		error("libraries of Windows aren't supported yet", 0)
 	end
 
 	local GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING = 0x80000000, 1, 3

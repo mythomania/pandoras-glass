@@ -49,30 +49,30 @@ input da561a739089be34 data/c/libc/features.h
 input 6721d52e69e4ed31 data/c/libc/inttypes.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
-input 940f87f70b494e3d lua/bind/cells.lua
-input ee49edfed0e3e55c lua/bind/checks.lua
-input 1fc73a5eb9a72820 lua/bind/claims.lua
+input 2b657d6f515dce36 lua/bind/cells.lua
+input b4d1db01a8e158aa lua/bind/checks.lua
+input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input e48bb3a3091a198d lua/bind/core.lua
-input 77d8c3d72e703ad3 lua/bind/declarations.lua
-input 89c6daf24c7fe0fe lua/bind/derive.lua
+input fbd8d1b4bc57344b lua/bind/core.lua
+input 7b203e1f35790653 lua/bind/declarations.lua
+input 58aaae9a5306468e lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
-input d85e8c4aa348e009 lua/bind/expressions.lua
-input 5943492878cd2735 lua/bind/fields.lua
+input 45c308858b4c1198 lua/bind/expressions.lua
+input faf66ffabb3d71a4 lua/bind/fields.lua
 input cf3a659c92096446 lua/bind/ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input fc76fe13e02abf6d lua/bind/kept.lua
-input 6b01aa1b44343666 lua/bind/library.lua
-input 3934be07e50dc199 lua/bind/passing.lua
+input 47a07837e7ffcf68 lua/bind/library.lua
+input 63ed7a5e17b559ca lua/bind/passing.lua
 input f237474832e480e4 lua/bind/plan.lua
-input 62709c2d38336609 lua/bind/platforms.lua
-input 8fbf40f4f5045a40 lua/bind/preprocess.lua
-input 29520063ccc3957d lua/bind/raw.lua
+input 4f43af0af314b3a7 lua/bind/platforms.lua
+input c7aabb73b92174f4 lua/bind/preprocess.lua
+input 5ecbbb8cbcf69488 lua/bind/raw.lua
 input 80c2e8f9335e35cd lua/bind/raw_linux.lua
-input af98d3c31b1cd5bf lua/bind/raw_windows.lua
+input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
-input d5a1334477c76ded lua/bind/wrappers.lua
+input f40547e798b0fdee lua/bind/wrappers.lua
 input 41c28d4b020ae3a3 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
@@ -467,7 +467,7 @@ layout hb_glyph_position_t	93939 1272
 layout hb_ot_color_layer_t	95212 436
 layout hb_ot_name_entry_t	95649 1169
 layout hb_ot_var_axis_info_t	96819 1100
-layout hb_variation_t	97920 909
+layout hb_variation_t	97920 920
 release hb_blob_destroy	release_hb_blob_destroy
 release hb_buffer_destroy	release_hb_buffer_destroy
 release hb_draw_funcs_destroy	release_hb_draw_funcs_destroy
@@ -476,7 +476,7 @@ release hb_font_destroy	release_hb_font_destroy
 release hb_paint_funcs_destroy	release_hb_paint_funcs_destroy
 release hb_set_destroy	release_hb_set_destroy
 release hb_unicode_funcs_destroy	release_hb_unicode_funcs_destroy
-values 98830
+values 98841
 
 -- hb_blob_create.HB_MEMORY_MODE_DUPLICATE, which is C's hb_blob_create
 local core, library = ...
@@ -2916,7 +2916,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.is_float32(p + i, 4), label .. ".value", "its bits aren't those of a number")
+			core.right(core.is_float32(p + i, 4), label .. ".value", "it isn't a number, but a NaN with extra bits")
 		end
 	end,
 }

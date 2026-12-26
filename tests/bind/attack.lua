@@ -30,10 +30,10 @@ local function random(n)
 end
 
 -- What the core may say. Anything else is a mistake in it.
-local EXPECTED = { "is closed", "this is ended by", "the same length in both", "Keep a copy", "the same object twice", "one argument needs the other", "in use by a call", "can only be read", "^index ", "elements from", "nothing says",
+local EXPECTED = { "is closed", "this is released by", "the same length in both", "Keep a copy", "the same object twice", "one argument needs the other", "in use by a call", "can only be read", "^index ", "elements from", "no claim says",
 	"overlap", "on purpose", "smaller memory", "as many as", "can't have a size", "too many calls", "too many callbacks",
-	"at least", "is too large", "keeps it may change it", "what it needs itself", "only a callback was shown",
-	"only shown to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only the flags", "one of the values", "there aren't so many", "has to give", "mustn't give", "has to be ", "mustn't be ", "C gave a length of" }
+	"at least", "is too large", "keeps it may change it", "what it needs itself", "only passed to a callback",
+	"only passed to a callback", "a String of at most", "a whole number from", "a whole number of 32", "a number from", "only allowed flags", "one of the allowed values", "there are fewer than that", "has to return", "mustn't return", "has to be ", "mustn't be ", "C returned a length of" }
 local function is_expected(why)
 	for _, text in ipairs(EXPECTED) do
 		if tostring(why):gsub("^[^:]*:%d+: ", ""):find(text) then

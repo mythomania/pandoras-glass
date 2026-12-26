@@ -209,7 +209,7 @@ return function(outside)
 	function tools.writable(memory)
 		--: is(memory, Memory)
 		if memory.store.count ~= 0 then
-			error("this " .. memory.layout.name .. " can only be read" .. (memory.store.pointer and "" or ", as C uses it"), 3)
+			error("this " .. memory.layout.name .. " can only be read" .. (memory.store.pointer and "" or ", because C is using it"), 3)
 		end
 	end
 
@@ -226,7 +226,7 @@ return function(outside)
 		--: is(label, String); is(memory, Memory); is(name, String)
 		local made = memory.store.made
 		if not made or made.name ~= name or made.address ~= memory.p or made.length ~= memory.length then
-			error(label .. " has to be all that " .. name .. " wrote, and nothing else", 3)
+			error(label .. " has to be exactly what " .. name .. " wrote", 3)
 		end
 	end
 
@@ -257,7 +257,7 @@ return function(outside)
 		--: is(less, Number)
 		local rows, columns = tonumber(one), tonumber(other)
 		if not rows or not columns or rows < less or columns < less then
-			error("C gave a length of " .. tostring(one) .. " times " .. tostring(other), 3)
+			error("C returned a length of " .. tostring(one) .. " times " .. tostring(other), 3)
 		end
 		return (rows - less) * (columns - less)
 	end
@@ -398,7 +398,7 @@ return function(outside)
 	function tools.ends(label, memory, index, offset, count)
 		--: is(label, String); is(memory, Memory); is(index, Number); is(offset, Number); is(count, Number)
 		if not raw.string_of(raw.place(memory, index, offset), count):find("%z") then
-			error(label .. ": this text has no end, as C wrote it", 3)
+			error(label .. ": C wrote a string without a zero byte at the end", 3)
 		end
 	end
 
@@ -407,7 +407,7 @@ return function(outside)
 		--: is(library, Loaded)
 		local layout = library.layouts[name]
 		if not layout then
-			error("the library was described without its struct " .. name, 0)
+			error("the description of the library lacks the struct " .. name, 0)
 		end
 		return layout
 	end
@@ -415,7 +415,7 @@ return function(outside)
 		--: is(library, Loaded); is(name, String)
 		local kind = library.kinds[name]
 		if not kind then
-			error("the library was described without its kind " .. name, 0)
+			error("the description of the library lacks the kind " .. name, 0)
 		end
 		return kind
 	end
@@ -558,7 +558,7 @@ return function(outside)
 					if size % 1 ~= 0 then
 						error(label .. ": " .. path .. (" needs a multiple of %d elements"):format(link.per), 3)
 					elseif (sizes[link.length_of] or size) ~= size then
-						error(label .. ": " .. path .. " has another length than what it belongs to", 3)
+						error(label .. ": " .. path .. " has a different length than the field it belongs to", 3)
 					elseif link.length_of ~= "" then
 						sizes[link.length_of] = size
 					end

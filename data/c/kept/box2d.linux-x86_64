@@ -37,30 +37,30 @@ input - data/c/libc/x86_64/math.h
 input - data/c/libc/x86_64/stdbool.h
 input - data/c/libc/x86_64/stddef.h
 input - data/c/libc/x86_64/stdint.h
-input 940f87f70b494e3d lua/bind/cells.lua
-input ee49edfed0e3e55c lua/bind/checks.lua
-input 1fc73a5eb9a72820 lua/bind/claims.lua
+input 2b657d6f515dce36 lua/bind/cells.lua
+input b4d1db01a8e158aa lua/bind/checks.lua
+input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input e48bb3a3091a198d lua/bind/core.lua
-input 77d8c3d72e703ad3 lua/bind/declarations.lua
-input 89c6daf24c7fe0fe lua/bind/derive.lua
+input fbd8d1b4bc57344b lua/bind/core.lua
+input 7b203e1f35790653 lua/bind/declarations.lua
+input 58aaae9a5306468e lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
-input d85e8c4aa348e009 lua/bind/expressions.lua
-input 5943492878cd2735 lua/bind/fields.lua
+input 45c308858b4c1198 lua/bind/expressions.lua
+input faf66ffabb3d71a4 lua/bind/fields.lua
 input cf3a659c92096446 lua/bind/ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
 input fc76fe13e02abf6d lua/bind/kept.lua
-input 6b01aa1b44343666 lua/bind/library.lua
-input 3934be07e50dc199 lua/bind/passing.lua
+input 47a07837e7ffcf68 lua/bind/library.lua
+input 63ed7a5e17b559ca lua/bind/passing.lua
 input f237474832e480e4 lua/bind/plan.lua
-input 62709c2d38336609 lua/bind/platforms.lua
-input 8fbf40f4f5045a40 lua/bind/preprocess.lua
-input 29520063ccc3957d lua/bind/raw.lua
+input 4f43af0af314b3a7 lua/bind/platforms.lua
+input c7aabb73b92174f4 lua/bind/preprocess.lua
+input 5ecbbb8cbcf69488 lua/bind/raw.lua
 input 80c2e8f9335e35cd lua/bind/raw_linux.lua
-input af98d3c31b1cd5bf lua/bind/raw_windows.lua
+input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
-input d5a1334477c76ded lua/bind/wrappers.lua
+input f40547e798b0fdee lua/bind/wrappers.lua
 input 41c28d4b020ae3a3 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
@@ -714,408 +714,408 @@ call b2CastShapePolygon	40618 869
 call b2CastShapeSegment	41488 744
 call b2Chain_GetSegmentCount	42233 401
 call b2Chain_GetSegments	42635 731
-call b2Chain_GetSurfaceMaterial	43367 835
-call b2Chain_GetWorld	44203 409
-call b2Chain_IsValid	44613 372
-call b2Chain_SetAllSurfaceMaterials	44986 625
-call b2Chain_SetSurfaceMaterial	45612 984
-call b2ClipVector	46597 836
-call b2CollideCapsuleAndCircle	47434 1020
-call b2CollideCapsules	48455 1461
-call b2CollideChainSegmentAndCapsule	49917 1930
-call b2CollideChainSegmentAndCircle	51848 1065
-call b2CollideChainSegmentAndPolygon	52914 1815
-call b2CollideCircles	54730 939
-call b2CollidePolygonAndCapsule	55670 1436
-call b2CollidePolygonAndCircle	57107 1161
-call b2CollidePolygons	58269 1231
-call b2CollideSegmentAndCapsule	59501 1545
-call b2CollideSegmentAndCircle	61047 1020
-call b2CollideSegmentAndPolygon	62068 1430
-call b2ComputeCapsuleBounds	63499 792
-call b2ComputeCapsuleMass	64292 632
-call b2ComputeCircleBounds	64925 785
-call b2ComputeCircleMass	65711 626
-call b2ComputeCosSin	66338 437
-call b2ComputeHull	66776 631
-call b2ComputePolygonBounds	67408 921
-call b2ComputePolygonMass	68330 759
-call b2ComputeRotationBetweenUnitVectors	69090 1102
-call b2ComputeSegmentBounds	70193 792
-call b2ComputeSegmentDistance	70986 1120
-call b2ComputeShapeDistance	72107 1512
-call b2ComputeTimeOfImpact	73620 545
-call b2Contact_GetData	74166 435
-call b2Contact_IsValid	74602 380
-call b2CreateBody	74983 734
-call b2CreateCapsuleShape	75718 941
-call b2CreateChain	76660 1297
-call b2CreateChainSegmentShape	77958 1350
-call b2CreateCircleShape	79309 924
-call b2CreateDistanceJoint	80234 1483
-call b2CreateDynamicTree	81718 548
-call b2CreateFilterJoint	82267 1302
-call b2CreateMotorJoint	83570 1293
-call b2CreateMoverJoint	84864 1293
-call b2CreatePogoJoint	86158 1284
-call b2CreatePolygonShape	87443 1074
-call b2CreatePrismaticJoint	88518 1493
-call b2CreateRecording	90012 536
-call b2CreateReplay	90549 889
-call b2CreateRevoluteJoint	91439 1459
-call b2CreateSegmentShape	92899 1182
-call b2CreateTreeProxy	94082 1154
-call b2CreateWeldJoint	95237 1284
-call b2CreateWheelJoint	96522 1453
-call b2CreateWorld	97976 651
-call b2CreateWorldFromSnapshot	98628 846
-call b2DefaultDistanceJointDef	99475 355
-call b2DefaultExplosionDef	99831 343
-call b2DefaultFilter	100175 325
-call b2DefaultFilterJointDef	100501 349
-call b2DefaultMotorJointDef	100851 346
-call b2DefaultMoverJointDef	101198 346
-call b2DefaultPogoJointDef	101545 343
-call b2DefaultPrismaticJointDef	101889 358
-call b2DefaultQueryFilter	102248 340
-call b2DefaultRevoluteJointDef	102589 355
-call b2DefaultShapeDef	102945 331
-call b2DefaultSurfaceMaterial	103277 352
-call b2DefaultWeldJointDef	103630 343
-call b2DefaultWheelJointDef	103974 346
-call b2DefaultWorldDef	104321 331
-call b2DestroyBody	104653 311
-call b2DestroyChain	104965 319
-call b2DestroyDynamicTree	105285 492
-call b2DestroyJoint	105778 319
-call b2DestroyRecording	106098 500
-call b2DestroyReplay	106599 470
-call b2DestroyShape	107070 506
-call b2DestroyWorld	107577 319
-call b2DistanceJoint_EnableLimit	107897 711
-call b2DistanceJoint_EnableMotor	108609 711
-call b2DistanceJoint_EnableSpring	109321 720
-call b2DistanceJoint_GetCurrentLength	110042 689
-call b2DistanceJoint_GetCurrentMotorForce	110732 705
-call b2DistanceJoint_GetLowerLimit	111438 677
-call b2DistanceJoint_GetMaxMotorForce	112116 689
-call b2DistanceJoint_GetRestLength	112806 677
-call b2DistanceJoint_GetSpringDampingRatio	113484 709
-call b2DistanceJoint_GetSpringForce	114194 681
-call b2DistanceJoint_GetSpringForceRange	114876 1001
-call b2DistanceJoint_GetSpringHertz	115878 681
-call b2DistanceJoint_GetTargetMotorSpeed	116560 701
-call b2DistanceJoint_GetUpperLimit	117262 677
-call b2DistanceJoint_IsLimitEnabled	117940 696
-call b2DistanceJoint_IsMotorEnabled	118637 696
-call b2DistanceJoint_IsSpringEnabled	119334 700
-call b2DistanceJoint_SetLimits	120035 874
-call b2DistanceJoint_SetMaxMotorForce	120910 759
-call b2DistanceJoint_SetRestLength	121670 748
-call b2DistanceJoint_SetSpringDampingRatio	122419 812
-call b2DistanceJoint_SetSpringForceRange	123232 1069
-call b2DistanceJoint_SetSpringHertz	124302 749
-call b2DistanceJoint_SetTargetMotorSpeed	125052 794
-call b2DynamicTree_CastBox	125847 1525
-call b2DynamicTree_CastRay	127373 1525
-call b2DynamicTree_GetAreaRatio	128899 443
-call b2DynamicTree_GetByteCount	129343 445
-call b2DynamicTree_GetHeight	129789 434
-call b2DynamicTree_GetProxyCount	130224 446
-call b2DynamicTree_GetRootBounds	130671 481
-call b2DynamicTree_OverlapAABB	131153 1454
-call b2DynamicTree_OverlapAABBAll	132608 1248
-call b2DynamicTree_Validate	133857 376
-call b2GetByteCount	134234 288
-call b2GetGraphColor	134523 350
-call b2GetLengthUnitsPerMeter	134874 306
-call b2GetMilliseconds	135181 478
-call b2GetSweepTransform	135660 642
-call b2GetTicks	136303 282
-call b2GetVersion	136586 320
-call b2Hash	136907 541
-call b2IsAVX2Available	137449 307
-call b2IsDoublePrecision	137757 311
-call b2IsValidAABB	138069 479
-call b2IsValidFloat	138549 388
-call b2IsValidPlane	138938 460
-call b2IsValidPos	139399 451
-call b2IsValidRay	139851 488
-call b2IsValidRot	140340 450
-call b2IsValidTransform	140791 480
-call b2IsValidVec2	141272 455
-call b2IsValidWorldTransform	141728 500
-call b2Joint_GetAngularSeparation	142229 872
-call b2Joint_GetBodyA	143102 408
-call b2Joint_GetBodyB	143511 408
-call b2Joint_GetCollideConnected	143920 428
-call b2Joint_GetConstraintForce	144349 445
-call b2Joint_GetConstraintTorque	144795 868
-call b2Joint_GetConstraintTuning	145664 698
-call b2Joint_GetForceThreshold	146363 407
-call b2Joint_GetLinearSeparation	146771 868
-call b2Joint_GetLocalFrameA	147640 438
-call b2Joint_GetLocalFrameB	148079 438
-call b2Joint_GetTorqueThreshold	148518 410
-call b2Joint_GetType	148929 377
-call b2Joint_GetUserData	149307 397
-call b2Joint_GetWorld	149705 409
-call b2Joint_IsValid	150115 372
-call b2Joint_SetCollideConnected	150488 463
-call b2Joint_SetConstraintTuning	150952 582
-call b2Joint_SetForceThreshold	151535 464
-call b2Joint_SetLocalFrameA	152000 598
-call b2Joint_SetLocalFrameB	152599 598
-call b2Joint_SetTorqueThreshold	153198 468
-call b2Joint_SetUserData	153667 443
-call b2Joint_WakeBodies	154111 331
-call b2MakeBox	154443 480
-call b2MakeOffsetBox	154924 1197
-call b2MakeOffsetPolygon	156122 1270
-call b2MakeOffsetProxy	157393 1222
-call b2MakeOffsetRoundedBox	158616 1364
-call b2MakeOffsetRoundedPolygon	159981 1425
-call b2MakePolygon	161407 571
-call b2MakeProxy	161979 735
-call b2MakeRoundedBox	162715 599
-call b2MakeSquare	163315 402
-call b2MotorJoint_GetAngularDampingRatio	163718 698
-call b2MotorJoint_GetAngularHertz	164417 670
-call b2MotorJoint_GetAngularVelocity	165088 682
-call b2MotorJoint_GetLinearDampingRatio	165771 694
-call b2MotorJoint_GetLinearHertz	166466 666
-call b2MotorJoint_GetLinearVelocity	167133 713
-call b2MotorJoint_GetMaxSpringForce	167847 678
-call b2MotorJoint_GetMaxSpringTorque	168526 682
-call b2MotorJoint_GetMaxVelocityForce	169209 686
-call b2MotorJoint_GetMaxVelocityTorque	169896 690
-call b2MotorJoint_SetAngularDampingRatio	170587 779
-call b2MotorJoint_SetAngularHertz	171367 736
-call b2MotorJoint_SetAngularVelocity	172104 763
-call b2MotorJoint_SetLinearDampingRatio	172868 774
-call b2MotorJoint_SetLinearHertz	173643 731
-call b2MotorJoint_SetLinearVelocity	174375 873
-call b2MotorJoint_SetMaxSpringForce	175249 758
-call b2MotorJoint_SetMaxSpringTorque	176008 767
-call b2MotorJoint_SetMaxVelocityForce	176776 768
-call b2MotorJoint_SetMaxVelocityTorque	177545 777
-call b2MoverJoint_GetLinearVelocity	178323 713
-call b2MoverJoint_GetMaxVelocityForce	179037 721
-call b2MoverJoint_SetLinearVelocity	179759 873
-call b2MoverJoint_SetMaxVelocityForce	180633 885
-call b2PogoJoint_GetCurrentLength	181519 669
-call b2PogoJoint_GetCurrentSpeed	182189 665
-call b2PogoJoint_GetImpulse	182855 645
-call b2PogoJoint_GetRestLength	183501 657
-call b2PogoJoint_GetSpringDampingRatio	184159 689
-call b2PogoJoint_GetSpringHertz	184849 661
-call b2PogoJoint_SetRestLength	185511 724
-call b2PogoJoint_SetSpringDampingRatio	186236 788
-call b2PogoJoint_SetSpringHertz	187025 725
-call b2PointInCapsule	187751 699
-call b2PointInCircle	188451 692
-call b2PointInPolygon	189144 822
-call b2PrismaticJoint_EnableLimit	189967 717
-call b2PrismaticJoint_EnableMotor	190685 717
-call b2PrismaticJoint_EnableSpring	191403 726
-call b2PrismaticJoint_GetCurrentMotorForce	192130 710
-call b2PrismaticJoint_GetCurrentSpeed	192841 888
-call b2PrismaticJoint_GetCurrentTranslation	193730 714
-call b2PrismaticJoint_GetLowerLimit	194445 682
-call b2PrismaticJoint_GetMaxMotorForce	195128 694
-call b2PrismaticJoint_GetSpringDampingRatio	195823 714
-call b2PrismaticJoint_GetSpringHertz	196538 686
-call b2PrismaticJoint_GetTargetMotorSpeed	197225 706
-call b2PrismaticJoint_GetTargetTranslation	197932 710
-call b2PrismaticJoint_GetUpperLimit	198643 682
-call b2PrismaticJoint_IsLimitEnabled	199326 701
-call b2PrismaticJoint_IsMotorEnabled	200028 701
-call b2PrismaticJoint_IsSpringEnabled	200730 705
-call b2PrismaticJoint_SetLimits	201436 947
-call b2PrismaticJoint_SetMaxMotorForce	202384 765
-call b2PrismaticJoint_SetSpringDampingRatio	203150 818
-call b2PrismaticJoint_SetSpringHertz	203969 755
-call b2PrismaticJoint_SetTargetMotorSpeed	204725 800
-call b2PrismaticJoint_SetTargetTranslation	205526 809
-call b2Recording_GetData	206336 707
-call b2Recording_GetSize	207044 450
-call b2Recording_SaveToFile	207495 541
-call b2Replay_DrawFrameQueries	208037 991
-call b2Replay_GetBodyCount	209029 435
-call b2Replay_GetDivergeFrame	209465 444
-call b2Replay_GetFrame	209910 423
-call b2Replay_GetFrameQuery	210334 565
-call b2Replay_GetFrameQueryCount	210900 453
-call b2Replay_GetInfo	211354 461
-call b2Replay_GetKeyframeBudget	211816 452
-call b2Replay_GetKeyframeBytes	212269 449
-call b2Replay_GetKeyframeInterval	212719 456
-call b2Replay_GetKeyframeMinInterval	213176 465
-call b2Replay_HasDiverged	213642 447
-call b2Replay_IsAtEnd	214090 435
-call b2Replay_Restart	214526 365
-call b2Replay_SeekFrame	214892 472
-call b2Replay_SetKeyframePolicy	215365 643
-call b2Replay_StepFrame	216009 441
-call b2RevoluteJoint_EnableLimit	216451 711
-call b2RevoluteJoint_EnableMotor	217163 711
-call b2RevoluteJoint_EnableSpring	217875 720
-call b2RevoluteJoint_GetCurrentAngle	218596 685
-call b2RevoluteJoint_GetCurrentMotorTorque	219282 709
-call b2RevoluteJoint_GetCurrentSpeed	219992 685
-call b2RevoluteJoint_GetLowerLimit	220678 677
-call b2RevoluteJoint_GetMaxMotorTorque	221356 693
-call b2RevoluteJoint_GetSpringDampingRatio	222050 709
-call b2RevoluteJoint_GetSpringHertz	222760 681
-call b2RevoluteJoint_GetTargetAngle	223442 681
-call b2RevoluteJoint_GetTargetMotorSpeed	224124 701
-call b2RevoluteJoint_GetUpperLimit	224826 677
-call b2RevoluteJoint_IsLimitEnabled	225504 696
-call b2RevoluteJoint_IsMotorEnabled	226201 696
-call b2RevoluteJoint_IsSpringEnabled	226898 700
-call b2RevoluteJoint_SetLimits	227599 939
-call b2RevoluteJoint_SetMaxMotorTorque	228539 768
-call b2RevoluteJoint_SetSpringDampingRatio	229308 812
-call b2RevoluteJoint_SetSpringHertz	230121 749
-call b2RevoluteJoint_SetTargetAngle	230871 749
-call b2RevoluteJoint_SetTargetMotorSpeed	231621 794
-call b2Shape_ApplyWind	232416 1135
-call b2Shape_AreContactEventsEnabled	233552 440
-call b2Shape_AreHitEventsEnabled	233993 428
-call b2Shape_ArePreSolveEventsEnabled	234422 443
-call b2Shape_AreSensorEventsEnabled	234866 437
-call b2Shape_CastRay	235304 868
-call b2Shape_ComputeMassData	236173 440
-call b2Shape_EnableContactEvents	236614 427
-call b2Shape_EnableHitEvents	237042 411
-call b2Shape_EnablePreSolveEvents	237454 431
-call b2Shape_EnableSensorEvents	237886 423
-call b2Shape_GetBody	238310 405
-call b2Shape_GetBounds	238716 418
-call b2Shape_GetCapsule	239135 670
-call b2Shape_GetChainSegment	239806 700
-call b2Shape_GetCircle	240507 664
-call b2Shape_GetClosestPoint	241172 656
-call b2Shape_GetContactCapacity	241829 410
-call b2Shape_GetContactData	242240 741
-call b2Shape_GetDensity	242982 386
-call b2Shape_GetFilter	243369 420
-call b2Shape_GetFriction	243790 389
-call b2Shape_GetParentChain	244180 427
-call b2Shape_GetPolygon	244608 670
-call b2Shape_GetRestitution	245279 398
-call b2Shape_GetSegment	245678 670
-call b2Shape_GetSensorCapacity	246349 407
-call b2Shape_GetSensorData	246757 725
-call b2Shape_GetSurfaceMaterial	247483 456
-call b2Shape_GetType	247940 377
-call b2Shape_GetUserData	248318 397
-call b2Shape_GetUserMaterial	248716 405
-call b2Shape_GetWorld	249122 409
-call b2Shape_IsSensor	249532 395
-call b2Shape_IsValid	249928 372
-call b2Shape_SetCapsule	250301 549
-call b2Shape_SetChainSegment	250851 941
-call b2Shape_SetCircle	251793 535
-call b2Shape_SetDensity	252329 623
-call b2Shape_SetFilter	252953 538
-call b2Shape_SetFriction	253492 436
-call b2Shape_SetPolygon	253929 680
-call b2Shape_SetRestitution	254610 460
-call b2Shape_SetSegment	255071 788
-call b2Shape_SetSurfaceMaterial	255860 661
-call b2Shape_SetUserData	256522 443
-call b2Shape_SetUserMaterial	256966 572
-call b2Shape_TestPoint	257539 598
-call b2SolvePlanes	258138 1029
-call b2TransformPolygon	259168 1222
-call b2ValidateHull	260391 480
-call b2ValidateRecording	260872 781
-call b2WeldJoint_GetAngularDampingRatio	261654 693
-call b2WeldJoint_GetAngularHertz	262348 665
-call b2WeldJoint_GetLinearDampingRatio	263014 689
-call b2WeldJoint_GetLinearHertz	263704 661
-call b2WeldJoint_SetAngularDampingRatio	264366 771
-call b2WeldJoint_SetAngularHertz	265138 708
-call b2WeldJoint_SetLinearDampingRatio	265847 766
-call b2WeldJoint_SetLinearHertz	266614 703
-call b2WheelJoint_EnableLimit	267318 693
-call b2WheelJoint_EnableMotor	268012 693
-call b2WheelJoint_EnableSpring	268706 702
-call b2WheelJoint_GetCurrentMotorTorque	269409 694
-call b2WheelJoint_GetLowerLimit	270104 662
-call b2WheelJoint_GetMaxMotorTorque	270767 678
-call b2WheelJoint_GetSpringDampingRatio	271446 694
-call b2WheelJoint_GetSpringHertz	272141 666
-call b2WheelJoint_GetTargetMotorSpeed	272808 686
-call b2WheelJoint_GetUpperLimit	273495 662
-call b2WheelJoint_IsLimitEnabled	274158 681
-call b2WheelJoint_IsMotorEnabled	274840 681
-call b2WheelJoint_IsSpringEnabled	275522 685
-call b2WheelJoint_SetLimits	276208 915
-call b2WheelJoint_SetMaxMotorTorque	277124 750
-call b2WheelJoint_SetSpringDampingRatio	277875 794
-call b2WheelJoint_SetSpringHertz	278670 731
-call b2WheelJoint_SetTargetMotorSpeed	279402 776
-call b2World_CastMover	280179 1436
-call b2World_CastRay	281616 1935
-call b2World_CastRayClosest	283552 1143
-call b2World_CastShape	284696 2164
-call b2World_CollideMover	286861 1615
-call b2World_Draw	288477 780
-call b2World_DumpMemoryStats	289258 346
-call b2World_EnableContinuous	289605 415
-call b2World_EnableRestitutionPropagation	290021 463
-call b2World_EnableSSE2Fallback	290485 423
-call b2World_EnableSleeping	290909 407
-call b2World_EnableWarmStarting	291317 423
-call b2World_Explode	291741 940
-call b2World_GetAwakeBodyCount	292682 407
-call b2World_GetBodyEvents	293090 436
-call b2World_GetBounds	293527 418
-call b2World_GetContactEvents	293946 448
-call b2World_GetContactRecycleDistance	294395 431
-call b2World_GetContactTuning	294827 858
-call b2World_GetCounters	295686 428
-call b2World_GetGravity	296115 421
-call b2World_GetHitEventThreshold	296537 416
-call b2World_GetJointEvents	296954 440
-call b2World_GetMaxCapacity	297395 437
-call b2World_GetMaxLinearSpeed	297833 407
-call b2World_GetProfile	298241 424
-call b2World_GetRestitutionIterations	298666 428
-call b2World_GetRestitutionThreshold	299095 425
-call b2World_GetSensorEvents	299521 444
-call b2World_GetSnapshot	299966 815
-call b2World_GetStateHash	300782 396
-call b2World_GetUserData	301179 397
-call b2World_GetWorkerCount	301577 398
-call b2World_IsContinuousEnabled	301976 428
-call b2World_IsRestitutionPropagationEnabled	302405 464
-call b2World_IsSleepingEnabled	302870 422
-call b2World_IsValid	303293 372
-call b2World_IsWarmStartingEnabled	303666 434
-call b2World_OverlapAABB	304101 1603
-call b2World_OverlapShape	305705 1626
-call b2World_RebuildStaticTree	307332 352
-call b2World_RestoreFromSnapshot	307685 766
-call b2World_SetContactRecycleDistance	308452 542
-call b2World_SetContactTuning	308995 744
-call b2World_SetCustomFilterCallback	309740 1301
-call b2World_SetFrictionCallback	311042 999
-call b2World_SetGravity	312042 549
-call b2World_SetHitEventThreshold	312592 482
-call b2World_SetMaxLinearSpeed	313075 521
-call b2World_SetPreSolveCallback	313597 2587
-call b2World_SetRestitutionCallback	316185 1029
-call b2World_SetRestitutionIterations	317215 476
-call b2World_SetRestitutionThreshold	317692 494
-call b2World_SetUserData	318187 443
-call b2World_SetWorkerCount	318631 482
-call b2World_StartRecording	319114 687
-call b2World_Step	319802 485
-call b2World_StopRecording	320288 340
-call b2Yield	320629 217
+call b2Chain_GetSurfaceMaterial	43367 837
+call b2Chain_GetWorld	44205 409
+call b2Chain_IsValid	44615 372
+call b2Chain_SetAllSurfaceMaterials	44988 625
+call b2Chain_SetSurfaceMaterial	45614 986
+call b2ClipVector	46601 836
+call b2CollideCapsuleAndCircle	47438 1020
+call b2CollideCapsules	48459 1461
+call b2CollideChainSegmentAndCapsule	49921 1930
+call b2CollideChainSegmentAndCircle	51852 1065
+call b2CollideChainSegmentAndPolygon	52918 1815
+call b2CollideCircles	54734 939
+call b2CollidePolygonAndCapsule	55674 1436
+call b2CollidePolygonAndCircle	57111 1161
+call b2CollidePolygons	58273 1231
+call b2CollideSegmentAndCapsule	59505 1545
+call b2CollideSegmentAndCircle	61051 1020
+call b2CollideSegmentAndPolygon	62072 1430
+call b2ComputeCapsuleBounds	63503 792
+call b2ComputeCapsuleMass	64296 632
+call b2ComputeCircleBounds	64929 785
+call b2ComputeCircleMass	65715 626
+call b2ComputeCosSin	66342 437
+call b2ComputeHull	66780 631
+call b2ComputePolygonBounds	67412 921
+call b2ComputePolygonMass	68334 759
+call b2ComputeRotationBetweenUnitVectors	69094 1102
+call b2ComputeSegmentBounds	70197 792
+call b2ComputeSegmentDistance	70990 1120
+call b2ComputeShapeDistance	72111 1512
+call b2ComputeTimeOfImpact	73624 545
+call b2Contact_GetData	74170 435
+call b2Contact_IsValid	74606 380
+call b2CreateBody	74987 734
+call b2CreateCapsuleShape	75722 941
+call b2CreateChain	76664 1297
+call b2CreateChainSegmentShape	77962 1350
+call b2CreateCircleShape	79313 924
+call b2CreateDistanceJoint	80238 1483
+call b2CreateDynamicTree	81722 548
+call b2CreateFilterJoint	82271 1302
+call b2CreateMotorJoint	83574 1293
+call b2CreateMoverJoint	84868 1293
+call b2CreatePogoJoint	86162 1284
+call b2CreatePolygonShape	87447 1074
+call b2CreatePrismaticJoint	88522 1493
+call b2CreateRecording	90016 536
+call b2CreateReplay	90553 889
+call b2CreateRevoluteJoint	91443 1459
+call b2CreateSegmentShape	92903 1182
+call b2CreateTreeProxy	94086 1154
+call b2CreateWeldJoint	95241 1284
+call b2CreateWheelJoint	96526 1453
+call b2CreateWorld	97980 651
+call b2CreateWorldFromSnapshot	98632 846
+call b2DefaultDistanceJointDef	99479 355
+call b2DefaultExplosionDef	99835 343
+call b2DefaultFilter	100179 325
+call b2DefaultFilterJointDef	100505 349
+call b2DefaultMotorJointDef	100855 346
+call b2DefaultMoverJointDef	101202 346
+call b2DefaultPogoJointDef	101549 343
+call b2DefaultPrismaticJointDef	101893 358
+call b2DefaultQueryFilter	102252 340
+call b2DefaultRevoluteJointDef	102593 355
+call b2DefaultShapeDef	102949 331
+call b2DefaultSurfaceMaterial	103281 352
+call b2DefaultWeldJointDef	103634 343
+call b2DefaultWheelJointDef	103978 346
+call b2DefaultWorldDef	104325 331
+call b2DestroyBody	104657 311
+call b2DestroyChain	104969 319
+call b2DestroyDynamicTree	105289 492
+call b2DestroyJoint	105782 319
+call b2DestroyRecording	106102 500
+call b2DestroyReplay	106603 470
+call b2DestroyShape	107074 506
+call b2DestroyWorld	107581 319
+call b2DistanceJoint_EnableLimit	107901 713
+call b2DistanceJoint_EnableMotor	108615 713
+call b2DistanceJoint_EnableSpring	109329 722
+call b2DistanceJoint_GetCurrentLength	110052 691
+call b2DistanceJoint_GetCurrentMotorForce	110744 707
+call b2DistanceJoint_GetLowerLimit	111452 679
+call b2DistanceJoint_GetMaxMotorForce	112132 691
+call b2DistanceJoint_GetRestLength	112824 679
+call b2DistanceJoint_GetSpringDampingRatio	113504 711
+call b2DistanceJoint_GetSpringForce	114216 683
+call b2DistanceJoint_GetSpringForceRange	114900 1003
+call b2DistanceJoint_GetSpringHertz	115904 683
+call b2DistanceJoint_GetTargetMotorSpeed	116588 703
+call b2DistanceJoint_GetUpperLimit	117292 679
+call b2DistanceJoint_IsLimitEnabled	117972 698
+call b2DistanceJoint_IsMotorEnabled	118671 698
+call b2DistanceJoint_IsSpringEnabled	119370 702
+call b2DistanceJoint_SetLimits	120073 876
+call b2DistanceJoint_SetMaxMotorForce	120950 761
+call b2DistanceJoint_SetRestLength	121712 750
+call b2DistanceJoint_SetSpringDampingRatio	122463 814
+call b2DistanceJoint_SetSpringForceRange	123278 1071
+call b2DistanceJoint_SetSpringHertz	124350 751
+call b2DistanceJoint_SetTargetMotorSpeed	125102 796
+call b2DynamicTree_CastBox	125899 1525
+call b2DynamicTree_CastRay	127425 1525
+call b2DynamicTree_GetAreaRatio	128951 443
+call b2DynamicTree_GetByteCount	129395 445
+call b2DynamicTree_GetHeight	129841 434
+call b2DynamicTree_GetProxyCount	130276 446
+call b2DynamicTree_GetRootBounds	130723 481
+call b2DynamicTree_OverlapAABB	131205 1454
+call b2DynamicTree_OverlapAABBAll	132660 1248
+call b2DynamicTree_Validate	133909 376
+call b2GetByteCount	134286 288
+call b2GetGraphColor	134575 350
+call b2GetLengthUnitsPerMeter	134926 306
+call b2GetMilliseconds	135233 478
+call b2GetSweepTransform	135712 642
+call b2GetTicks	136355 282
+call b2GetVersion	136638 320
+call b2Hash	136959 541
+call b2IsAVX2Available	137501 307
+call b2IsDoublePrecision	137809 311
+call b2IsValidAABB	138121 479
+call b2IsValidFloat	138601 388
+call b2IsValidPlane	138990 460
+call b2IsValidPos	139451 451
+call b2IsValidRay	139903 488
+call b2IsValidRot	140392 450
+call b2IsValidTransform	140843 480
+call b2IsValidVec2	141324 455
+call b2IsValidWorldTransform	141780 500
+call b2Joint_GetAngularSeparation	142281 874
+call b2Joint_GetBodyA	143156 408
+call b2Joint_GetBodyB	143565 408
+call b2Joint_GetCollideConnected	143974 428
+call b2Joint_GetConstraintForce	144403 445
+call b2Joint_GetConstraintTorque	144849 870
+call b2Joint_GetConstraintTuning	145720 698
+call b2Joint_GetForceThreshold	146419 407
+call b2Joint_GetLinearSeparation	146827 870
+call b2Joint_GetLocalFrameA	147698 438
+call b2Joint_GetLocalFrameB	148137 438
+call b2Joint_GetTorqueThreshold	148576 410
+call b2Joint_GetType	148987 377
+call b2Joint_GetUserData	149365 397
+call b2Joint_GetWorld	149763 409
+call b2Joint_IsValid	150173 372
+call b2Joint_SetCollideConnected	150546 463
+call b2Joint_SetConstraintTuning	151010 582
+call b2Joint_SetForceThreshold	151593 464
+call b2Joint_SetLocalFrameA	152058 598
+call b2Joint_SetLocalFrameB	152657 598
+call b2Joint_SetTorqueThreshold	153256 468
+call b2Joint_SetUserData	153725 443
+call b2Joint_WakeBodies	154169 331
+call b2MakeBox	154501 480
+call b2MakeOffsetBox	154982 1197
+call b2MakeOffsetPolygon	156180 1270
+call b2MakeOffsetProxy	157451 1222
+call b2MakeOffsetRoundedBox	158674 1364
+call b2MakeOffsetRoundedPolygon	160039 1425
+call b2MakePolygon	161465 571
+call b2MakeProxy	162037 735
+call b2MakeRoundedBox	162773 599
+call b2MakeSquare	163373 402
+call b2MotorJoint_GetAngularDampingRatio	163776 700
+call b2MotorJoint_GetAngularHertz	164477 672
+call b2MotorJoint_GetAngularVelocity	165150 684
+call b2MotorJoint_GetLinearDampingRatio	165835 696
+call b2MotorJoint_GetLinearHertz	166532 668
+call b2MotorJoint_GetLinearVelocity	167201 715
+call b2MotorJoint_GetMaxSpringForce	167917 680
+call b2MotorJoint_GetMaxSpringTorque	168598 684
+call b2MotorJoint_GetMaxVelocityForce	169283 688
+call b2MotorJoint_GetMaxVelocityTorque	169972 692
+call b2MotorJoint_SetAngularDampingRatio	170665 781
+call b2MotorJoint_SetAngularHertz	171447 738
+call b2MotorJoint_SetAngularVelocity	172186 765
+call b2MotorJoint_SetLinearDampingRatio	172952 776
+call b2MotorJoint_SetLinearHertz	173729 733
+call b2MotorJoint_SetLinearVelocity	174463 875
+call b2MotorJoint_SetMaxSpringForce	175339 760
+call b2MotorJoint_SetMaxSpringTorque	176100 769
+call b2MotorJoint_SetMaxVelocityForce	176870 770
+call b2MotorJoint_SetMaxVelocityTorque	177641 779
+call b2MoverJoint_GetLinearVelocity	178421 715
+call b2MoverJoint_GetMaxVelocityForce	179137 723
+call b2MoverJoint_SetLinearVelocity	179861 875
+call b2MoverJoint_SetMaxVelocityForce	180737 887
+call b2PogoJoint_GetCurrentLength	181625 671
+call b2PogoJoint_GetCurrentSpeed	182297 667
+call b2PogoJoint_GetImpulse	182965 647
+call b2PogoJoint_GetRestLength	183613 659
+call b2PogoJoint_GetSpringDampingRatio	184273 691
+call b2PogoJoint_GetSpringHertz	184965 663
+call b2PogoJoint_SetRestLength	185629 726
+call b2PogoJoint_SetSpringDampingRatio	186356 790
+call b2PogoJoint_SetSpringHertz	187147 727
+call b2PointInCapsule	187875 699
+call b2PointInCircle	188575 692
+call b2PointInPolygon	189268 822
+call b2PrismaticJoint_EnableLimit	190091 719
+call b2PrismaticJoint_EnableMotor	190811 719
+call b2PrismaticJoint_EnableSpring	191531 728
+call b2PrismaticJoint_GetCurrentMotorForce	192260 712
+call b2PrismaticJoint_GetCurrentSpeed	192973 892
+call b2PrismaticJoint_GetCurrentTranslation	193866 716
+call b2PrismaticJoint_GetLowerLimit	194583 684
+call b2PrismaticJoint_GetMaxMotorForce	195268 696
+call b2PrismaticJoint_GetSpringDampingRatio	195965 716
+call b2PrismaticJoint_GetSpringHertz	196682 688
+call b2PrismaticJoint_GetTargetMotorSpeed	197371 708
+call b2PrismaticJoint_GetTargetTranslation	198080 712
+call b2PrismaticJoint_GetUpperLimit	198793 684
+call b2PrismaticJoint_IsLimitEnabled	199478 703
+call b2PrismaticJoint_IsMotorEnabled	200182 703
+call b2PrismaticJoint_IsSpringEnabled	200886 707
+call b2PrismaticJoint_SetLimits	201594 949
+call b2PrismaticJoint_SetMaxMotorForce	202544 767
+call b2PrismaticJoint_SetSpringDampingRatio	203312 820
+call b2PrismaticJoint_SetSpringHertz	204133 757
+call b2PrismaticJoint_SetTargetMotorSpeed	204891 802
+call b2PrismaticJoint_SetTargetTranslation	205694 811
+call b2Recording_GetData	206506 707
+call b2Recording_GetSize	207214 450
+call b2Recording_SaveToFile	207665 541
+call b2Replay_DrawFrameQueries	208207 991
+call b2Replay_GetBodyCount	209199 435
+call b2Replay_GetDivergeFrame	209635 444
+call b2Replay_GetFrame	210080 423
+call b2Replay_GetFrameQuery	210504 565
+call b2Replay_GetFrameQueryCount	211070 453
+call b2Replay_GetInfo	211524 461
+call b2Replay_GetKeyframeBudget	211986 452
+call b2Replay_GetKeyframeBytes	212439 449
+call b2Replay_GetKeyframeInterval	212889 456
+call b2Replay_GetKeyframeMinInterval	213346 465
+call b2Replay_HasDiverged	213812 447
+call b2Replay_IsAtEnd	214260 435
+call b2Replay_Restart	214696 365
+call b2Replay_SeekFrame	215062 472
+call b2Replay_SetKeyframePolicy	215535 643
+call b2Replay_StepFrame	216179 441
+call b2RevoluteJoint_EnableLimit	216621 713
+call b2RevoluteJoint_EnableMotor	217335 713
+call b2RevoluteJoint_EnableSpring	218049 722
+call b2RevoluteJoint_GetCurrentAngle	218772 687
+call b2RevoluteJoint_GetCurrentMotorTorque	219460 711
+call b2RevoluteJoint_GetCurrentSpeed	220172 687
+call b2RevoluteJoint_GetLowerLimit	220860 679
+call b2RevoluteJoint_GetMaxMotorTorque	221540 695
+call b2RevoluteJoint_GetSpringDampingRatio	222236 711
+call b2RevoluteJoint_GetSpringHertz	222948 683
+call b2RevoluteJoint_GetTargetAngle	223632 683
+call b2RevoluteJoint_GetTargetMotorSpeed	224316 703
+call b2RevoluteJoint_GetUpperLimit	225020 679
+call b2RevoluteJoint_IsLimitEnabled	225700 698
+call b2RevoluteJoint_IsMotorEnabled	226399 698
+call b2RevoluteJoint_IsSpringEnabled	227098 702
+call b2RevoluteJoint_SetLimits	227801 941
+call b2RevoluteJoint_SetMaxMotorTorque	228743 770
+call b2RevoluteJoint_SetSpringDampingRatio	229514 814
+call b2RevoluteJoint_SetSpringHertz	230329 751
+call b2RevoluteJoint_SetTargetAngle	231081 751
+call b2RevoluteJoint_SetTargetMotorSpeed	231833 796
+call b2Shape_ApplyWind	232630 1139
+call b2Shape_AreContactEventsEnabled	233770 440
+call b2Shape_AreHitEventsEnabled	234211 428
+call b2Shape_ArePreSolveEventsEnabled	234640 443
+call b2Shape_AreSensorEventsEnabled	235084 437
+call b2Shape_CastRay	235522 868
+call b2Shape_ComputeMassData	236391 440
+call b2Shape_EnableContactEvents	236832 427
+call b2Shape_EnableHitEvents	237260 411
+call b2Shape_EnablePreSolveEvents	237672 431
+call b2Shape_EnableSensorEvents	238104 423
+call b2Shape_GetBody	238528 405
+call b2Shape_GetBounds	238934 418
+call b2Shape_GetCapsule	239353 672
+call b2Shape_GetChainSegment	240026 702
+call b2Shape_GetCircle	240729 666
+call b2Shape_GetClosestPoint	241396 656
+call b2Shape_GetContactCapacity	242053 410
+call b2Shape_GetContactData	242464 741
+call b2Shape_GetDensity	243206 386
+call b2Shape_GetFilter	243593 420
+call b2Shape_GetFriction	244014 389
+call b2Shape_GetParentChain	244404 427
+call b2Shape_GetPolygon	244832 672
+call b2Shape_GetRestitution	245505 398
+call b2Shape_GetSegment	245904 672
+call b2Shape_GetSensorCapacity	246577 407
+call b2Shape_GetSensorData	246985 725
+call b2Shape_GetSurfaceMaterial	247711 456
+call b2Shape_GetType	248168 377
+call b2Shape_GetUserData	248546 397
+call b2Shape_GetUserMaterial	248944 405
+call b2Shape_GetWorld	249350 409
+call b2Shape_IsSensor	249760 395
+call b2Shape_IsValid	250156 372
+call b2Shape_SetCapsule	250529 549
+call b2Shape_SetChainSegment	251079 941
+call b2Shape_SetCircle	252021 535
+call b2Shape_SetDensity	252557 623
+call b2Shape_SetFilter	253181 538
+call b2Shape_SetFriction	253720 436
+call b2Shape_SetPolygon	254157 680
+call b2Shape_SetRestitution	254838 460
+call b2Shape_SetSegment	255299 788
+call b2Shape_SetSurfaceMaterial	256088 661
+call b2Shape_SetUserData	256750 443
+call b2Shape_SetUserMaterial	257194 572
+call b2Shape_TestPoint	257767 598
+call b2SolvePlanes	258366 1029
+call b2TransformPolygon	259396 1222
+call b2ValidateHull	260619 480
+call b2ValidateRecording	261100 781
+call b2WeldJoint_GetAngularDampingRatio	261882 695
+call b2WeldJoint_GetAngularHertz	262578 667
+call b2WeldJoint_GetLinearDampingRatio	263246 691
+call b2WeldJoint_GetLinearHertz	263938 663
+call b2WeldJoint_SetAngularDampingRatio	264602 773
+call b2WeldJoint_SetAngularHertz	265376 710
+call b2WeldJoint_SetLinearDampingRatio	266087 768
+call b2WeldJoint_SetLinearHertz	266856 705
+call b2WheelJoint_EnableLimit	267562 695
+call b2WheelJoint_EnableMotor	268258 695
+call b2WheelJoint_EnableSpring	268954 704
+call b2WheelJoint_GetCurrentMotorTorque	269659 696
+call b2WheelJoint_GetLowerLimit	270356 664
+call b2WheelJoint_GetMaxMotorTorque	271021 680
+call b2WheelJoint_GetSpringDampingRatio	271702 696
+call b2WheelJoint_GetSpringHertz	272399 668
+call b2WheelJoint_GetTargetMotorSpeed	273068 688
+call b2WheelJoint_GetUpperLimit	273757 664
+call b2WheelJoint_IsLimitEnabled	274422 683
+call b2WheelJoint_IsMotorEnabled	275106 683
+call b2WheelJoint_IsSpringEnabled	275790 687
+call b2WheelJoint_SetLimits	276478 917
+call b2WheelJoint_SetMaxMotorTorque	277396 752
+call b2WheelJoint_SetSpringDampingRatio	278149 796
+call b2WheelJoint_SetSpringHertz	278946 733
+call b2WheelJoint_SetTargetMotorSpeed	279680 778
+call b2World_CastMover	280459 1436
+call b2World_CastRay	281896 1935
+call b2World_CastRayClosest	283832 1143
+call b2World_CastShape	284976 2164
+call b2World_CollideMover	287141 1615
+call b2World_Draw	288757 780
+call b2World_DumpMemoryStats	289538 346
+call b2World_EnableContinuous	289885 415
+call b2World_EnableRestitutionPropagation	290301 463
+call b2World_EnableSSE2Fallback	290765 423
+call b2World_EnableSleeping	291189 407
+call b2World_EnableWarmStarting	291597 423
+call b2World_Explode	292021 940
+call b2World_GetAwakeBodyCount	292962 407
+call b2World_GetBodyEvents	293370 436
+call b2World_GetBounds	293807 418
+call b2World_GetContactEvents	294226 448
+call b2World_GetContactRecycleDistance	294675 431
+call b2World_GetContactTuning	295107 858
+call b2World_GetCounters	295966 428
+call b2World_GetGravity	296395 421
+call b2World_GetHitEventThreshold	296817 416
+call b2World_GetJointEvents	297234 440
+call b2World_GetMaxCapacity	297675 437
+call b2World_GetMaxLinearSpeed	298113 407
+call b2World_GetProfile	298521 424
+call b2World_GetRestitutionIterations	298946 428
+call b2World_GetRestitutionThreshold	299375 425
+call b2World_GetSensorEvents	299801 444
+call b2World_GetSnapshot	300246 815
+call b2World_GetStateHash	301062 396
+call b2World_GetUserData	301459 397
+call b2World_GetWorkerCount	301857 398
+call b2World_IsContinuousEnabled	302256 428
+call b2World_IsRestitutionPropagationEnabled	302685 464
+call b2World_IsSleepingEnabled	303150 422
+call b2World_IsValid	303573 372
+call b2World_IsWarmStartingEnabled	303946 434
+call b2World_OverlapAABB	304381 1603
+call b2World_OverlapShape	305985 1626
+call b2World_RebuildStaticTree	307612 352
+call b2World_RestoreFromSnapshot	307965 766
+call b2World_SetContactRecycleDistance	308732 542
+call b2World_SetContactTuning	309275 744
+call b2World_SetCustomFilterCallback	310020 1301
+call b2World_SetFrictionCallback	311322 999
+call b2World_SetGravity	312322 549
+call b2World_SetHitEventThreshold	312872 482
+call b2World_SetMaxLinearSpeed	313355 521
+call b2World_SetPreSolveCallback	313877 2587
+call b2World_SetRestitutionCallback	316465 1029
+call b2World_SetRestitutionIterations	317495 476
+call b2World_SetRestitutionThreshold	317972 494
+call b2World_SetUserData	318467 443
+call b2World_SetWorkerCount	318911 482
+call b2World_StartRecording	319394 687
+call b2World_Step	320082 485
+call b2World_StopRecording	320568 340
+call b2Yield	320909 217
 declare ask_b2Body_GetWorld	uint32_t @ask_b2Body_GetWorld(uint64_t) __asm__("b2Body_GetWorld");
 declare ask_b2Body_IsEnabled	bool @ask_b2Body_IsEnabled(uint64_t) __asm__("b2Body_IsEnabled");
 declare ask_b2Body_IsValid	bool @ask_b2Body_IsValid(uint64_t) __asm__("b2Body_IsValid");
@@ -1752,87 +1752,87 @@ id b2WorldId	uint32_t @type_b2WorldIds 4 ask_b2World_IsValid
 kind b2DynamicTree	address
 kind b2Recording	address
 kind b2Replay	address
-layout b2AABB	320847 2042
-layout b2BodyDef	322890 9954
-layout b2BodyEvents	332845 986
-layout b2BodyIds	333832 722
-layout b2BodyMoveEvent	334555 3625
-layout b2BoxCastInput	338181 3358
-layout b2Capacity	341540 2677
-layout b2Capsule	344218 2105
-layout b2CastOutput	346324 2514
-layout b2ChainDef	348839 5952
-layout b2ChainIds	354792 730
-layout b2ChainSegment	355523 3500
-layout b2Circle	359024 1366
-layout b2CollisionPlane	360391 2666
-layout b2ContactBeginTouchEvent	363058 1862
-layout b2ContactData	364921 9667
-layout b2ContactEndTouchEvent	374589 1856
-layout b2ContactEvents	376446 2508
-layout b2ContactHitEvent	378955 3713
-layout b2ContactIds	382669 748
-layout b2CosSin	383418 1095
-layout b2Counters	384514 1780
-layout b2DebugDraw	386295 20903
-layout b2DistanceInput	407199 6308
-layout b2DistanceJointDef	413508 13917
-layout b2DistanceOutput	427426 3110
-layout b2ExplosionDef	430537 2854
-layout b2Filter	433392 1576
-layout b2FilterJointDef	434969 8975
-layout b2Hull	443945 1097
-layout b2JointEvent	445043 1092
-layout b2JointEvents	446136 977
-layout b2JointIds	447114 730
-layout b2LocalManifold	447845 2713
-layout b2Manifold	450559 7447
-layout b2MassData	458007 1795
-layout b2MotionLocks	459803 1072
-layout b2MotorJointDef	460876 13993
-layout b2MoverJointDef	474870 10581
-layout b2Plane	485452 1407
-layout b2PlaneResult	486860 2468
-layout b2PlaneSolverResult	489329 1149
-layout b2PogoJointDef	490479 12565
-layout b2Polygon	503045 2020
-layout b2PrismaticJointDef	505066 13125
-layout b2Profile	518192 10374
-layout b2QueryFilter	528567 1113
-layout b2RayCastInput	529681 2389
-layout b2RayResult	532071 3122
-layout b2ReplayInfo	535194 3430
-layout b2ReplayQueryInfo	538625 4707
-layout b2RevoluteJointDef	543333 13019
-layout b2Rot	556353 1283
-layout b2Segment	557637 1719
-layout b2SegmentDistanceResult	559357 3125
-layout b2SensorBeginTouchEvent	562483 1426
-layout b2SensorEndTouchEvent	563910 1420
-layout b2SensorEvents	565331 1762
-layout b2ShapeCastInput	567094 3575
-layout b2ShapeCastPairInput	570670 7567
-layout b2ShapeDef	578238 7969
-layout b2ShapeIds	586208 730
-layout b2ShapeProxy	586939 1928
-layout b2Simplex	588868 8435
-layout b2SimplexCache	597304 686
-layout b2SurfaceMaterial	597991 2898
-layout b2Sweep	600890 4344
-layout b2TOIInput	605235 13009
-layout b2TOIOutput	618245 2237
-layout b2Transform	620483 2285
-layout b2TreeStats	622769 424
-layout b2Vec2	623194 937
-layout b2Version	624132 497
-layout b2WeldJointDef	624630 10833
-layout b2WheelJointDef	635464 12634
-layout b2WorldDef	648099 11058
-layout b2WorldIds	659158 730
+layout b2AABB	321127 2030
+layout b2BodyDef	323158 9942
+layout b2BodyEvents	333101 986
+layout b2BodyIds	334088 711
+layout b2BodyMoveEvent	334800 3590
+layout b2BoxCastInput	338391 3346
+layout b2Capacity	341738 2677
+layout b2Capsule	344416 2105
+layout b2CastOutput	346522 2514
+layout b2ChainDef	349037 5996
+layout b2ChainIds	355034 719
+layout b2ChainSegment	355754 3500
+layout b2Circle	359255 1366
+layout b2CollisionPlane	360622 2666
+layout b2ContactBeginTouchEvent	363289 1829
+layout b2ContactData	365119 9634
+layout b2ContactEndTouchEvent	374754 1823
+layout b2ContactEvents	376578 2508
+layout b2ContactHitEvent	379087 3680
+layout b2ContactIds	382768 737
+layout b2CosSin	383506 1095
+layout b2Counters	384602 1780
+layout b2DebugDraw	386383 20935
+layout b2DistanceInput	407319 6284
+layout b2DistanceJointDef	413604 13847
+layout b2DistanceOutput	427452 3110
+layout b2ExplosionDef	430563 2854
+layout b2Filter	433418 1576
+layout b2FilterJointDef	434995 8905
+layout b2Hull	443901 1085
+layout b2JointEvent	444987 1081
+layout b2JointEvents	446069 977
+layout b2JointIds	447047 719
+layout b2LocalManifold	447767 2713
+layout b2Manifold	450481 7447
+layout b2MassData	457929 1795
+layout b2MotionLocks	459725 1072
+layout b2MotorJointDef	460798 13923
+layout b2MoverJointDef	474722 10511
+layout b2Plane	485234 1407
+layout b2PlaneResult	486642 2468
+layout b2PlaneSolverResult	489111 1149
+layout b2PogoJointDef	490261 12495
+layout b2Polygon	502757 2020
+layout b2PrismaticJointDef	504778 13055
+layout b2Profile	517834 10374
+layout b2QueryFilter	528209 1113
+layout b2RayCastInput	529323 2377
+layout b2RayResult	531701 3111
+layout b2ReplayInfo	534813 3418
+layout b2ReplayQueryInfo	538232 4695
+layout b2RevoluteJointDef	542928 12949
+layout b2Rot	555878 1271
+layout b2Segment	557150 1719
+layout b2SegmentDistanceResult	558870 3125
+layout b2SensorBeginTouchEvent	561996 1404
+layout b2SensorEndTouchEvent	563401 1398
+layout b2SensorEvents	564800 1762
+layout b2ShapeCastInput	566563 3575
+layout b2ShapeCastPairInput	570139 7543
+layout b2ShapeDef	577683 7969
+layout b2ShapeIds	585653 719
+layout b2ShapeProxy	586373 1928
+layout b2Simplex	588302 8435
+layout b2SimplexCache	596738 686
+layout b2SurfaceMaterial	597425 2898
+layout b2Sweep	600324 4320
+layout b2TOIInput	604645 12961
+layout b2TOIOutput	617607 2237
+layout b2Transform	619845 2261
+layout b2TreeStats	622107 424
+layout b2Vec2	622532 937
+layout b2Version	623470 497
+layout b2WeldJointDef	623968 10763
+layout b2WheelJointDef	634732 12564
+layout b2WorldDef	647297 11058
+layout b2WorldIds	658356 719
 release b2DestroyDynamicTree	release_b2DestroyDynamicTree
 release b2DestroyRecording	release_b2DestroyRecording
 release b2DestroyReplay	release_b2DestroyReplay
-values 659889
+values 659076
 
 -- b2Atan2
 local core, library = ...
@@ -3079,7 +3079,7 @@ local ask_b2Chain_GetSegmentCount = library.find("ask_b2Chain_GetSegmentCount")
 return function(chainId, segmentIndex)
 	core.id("b2Chain_GetSurfaceMaterial, chainId", library.ids.b2ChainId, chainId)
 	core.whole("b2Chain_GetSurfaceMaterial, segmentIndex", segmentIndex, 0, 2147483647)
-	core.right(segmentIndex < tonumber(ask_b2Chain_GetSegmentCount(chainId.value)), "b2Chain_GetSurfaceMaterial, segmentIndex", "it has to be less than what b2Chain_GetSegmentCount gives")
+	core.right(segmentIndex < tonumber(ask_b2Chain_GetSegmentCount(chainId.value)), "b2Chain_GetSurfaceMaterial, segmentIndex", "it has to be less than what b2Chain_GetSegmentCount returns")
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call(chainId.value, segmentIndex)
@@ -3140,7 +3140,7 @@ return function(chainId, material, segmentIndex)
 	core.memory("b2Chain_SetSurfaceMaterial, material", library.layouts.b2SurfaceMaterial, material, 1)
 	core.whole("b2Chain_SetSurfaceMaterial, segmentIndex", segmentIndex, 0, 2147483647)
 	core.connect("b2Chain_SetSurfaceMaterial, material", material, true, core.none, library)
-	core.right(segmentIndex < tonumber(ask_b2Chain_GetSegmentCount(chainId.value)), "b2Chain_SetSurfaceMaterial, segmentIndex", "it has to be less than what b2Chain_GetSegmentCount gives")
+	core.right(segmentIndex < tonumber(ask_b2Chain_GetSegmentCount(chainId.value)), "b2Chain_SetSurfaceMaterial, segmentIndex", "it has to be less than what b2Chain_GetSegmentCount returns")
 	local call = C
 	if library.callback_count > 0 or material.store.leads_back then call = core.calling(library, C, core.list(material)) end
 	call(chainId.value, material.p, segmentIndex)
@@ -4431,7 +4431,7 @@ return function(jointId, enableLimit)
 	core.boolean("b2DistanceJoint_EnableLimit, enableLimit", enableLimit)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_EnableLimit, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_EnableLimit, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4449,7 +4449,7 @@ return function(jointId, enableMotor)
 	core.boolean("b2DistanceJoint_EnableMotor, enableMotor", enableMotor)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_EnableMotor, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_EnableMotor, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4467,7 +4467,7 @@ return function(jointId, enableSpring)
 	core.boolean("b2DistanceJoint_EnableSpring, enableSpring", enableSpring)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_EnableSpring, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_EnableSpring, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4484,7 +4484,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetCurrentLength, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetCurrentLength, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetCurrentLength, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4503,7 +4503,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetCurrentMotorForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetCurrentMotorForce, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetCurrentMotorForce, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4522,7 +4522,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetLowerLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetLowerLimit, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetLowerLimit, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4541,7 +4541,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetMaxMotorForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetMaxMotorForce, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetMaxMotorForce, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4560,7 +4560,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetRestLength, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetRestLength, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetRestLength, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4579,7 +4579,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetSpringDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4598,7 +4598,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetSpringForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetSpringForce, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetSpringForce, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4619,7 +4619,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetSpringForceRange, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetSpringForceRange, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetSpringForceRange, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local lowerForce_place = new_lowerForce()
 	local upperForce_place = new_upperForce()
@@ -4641,7 +4641,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetSpringHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetSpringHertz, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetSpringHertz, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4660,7 +4660,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetTargetMotorSpeed, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4679,7 +4679,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_GetUpperLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_GetUpperLimit, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_GetUpperLimit, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4698,7 +4698,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_IsLimitEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4717,7 +4717,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_IsMotorEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4736,7 +4736,7 @@ return function(jointId)
 	core.id("b2DistanceJoint_IsSpringEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4757,7 +4757,7 @@ return function(jointId, minLength, maxLength)
 	core.float("b2DistanceJoint_SetLimits, maxLength", maxLength, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_SetLimits, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_SetLimits, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4775,7 +4775,7 @@ return function(jointId, force)
 	core.float("b2DistanceJoint_SetMaxMotorForce, force", force, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_SetMaxMotorForce, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_SetMaxMotorForce, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4793,7 +4793,7 @@ return function(jointId, length)
 	core.float("b2DistanceJoint_SetRestLength, length", length, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_SetRestLength, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_SetRestLength, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4811,7 +4811,7 @@ return function(jointId, dampingRatio)
 	core.float("b2DistanceJoint_SetSpringDampingRatio, dampingRatio", dampingRatio, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4831,7 +4831,7 @@ return function(jointId, lowerForce, upperForce)
 	core.right(lowerForce <= upperForce, "b2DistanceJoint_SetSpringForceRange, lowerForce", "it can't be larger than upperForce")
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_SetSpringForceRange, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_SetSpringForceRange, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4849,7 +4849,7 @@ return function(jointId, hertz)
 	core.float("b2DistanceJoint_SetSpringHertz, hertz", hertz, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_SetSpringHertz, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_SetSpringHertz, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -4867,7 +4867,7 @@ return function(jointId, motorSpeed)
 	core.float("b2DistanceJoint_SetTargetMotorSpeed, motorSpeed", motorSpeed, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0, "b2DistanceJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_distanceJoint for it")
+		core.right(answer == 0, "b2DistanceJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_distanceJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5345,7 +5345,7 @@ return function(jointId)
 	core.id("b2Joint_GetAngularSeparation, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0 or answer == 1 or answer == 2 or answer == 5 or answer == 6 or answer == 7 or answer == 8, "b2Joint_GetAngularSeparation, jointId", "b2Joint_GetType has to give b2_distanceJoint or b2_filterJoint or b2_motorJoint or b2_prismaticJoint or b2_revoluteJoint or b2_weldJoint or b2_wheelJoint for it")
+		core.right(answer == 0 or answer == 1 or answer == 2 or answer == 5 or answer == 6 or answer == 7 or answer == 8, "b2Joint_GetAngularSeparation, jointId", "b2Joint_GetType has to return b2_distanceJoint or b2_filterJoint or b2_motorJoint or b2_prismaticJoint or b2_revoluteJoint or b2_weldJoint or b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5420,7 +5420,7 @@ return function(jointId)
 	core.id("b2Joint_GetConstraintTorque, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0 or answer == 1 or answer == 2 or answer == 5 or answer == 6 or answer == 7 or answer == 8, "b2Joint_GetConstraintTorque, jointId", "b2Joint_GetType has to give b2_distanceJoint or b2_filterJoint or b2_motorJoint or b2_prismaticJoint or b2_revoluteJoint or b2_weldJoint or b2_wheelJoint for it")
+		core.right(answer == 0 or answer == 1 or answer == 2 or answer == 5 or answer == 6 or answer == 7 or answer == 8, "b2Joint_GetConstraintTorque, jointId", "b2Joint_GetType has to return b2_distanceJoint or b2_filterJoint or b2_motorJoint or b2_prismaticJoint or b2_revoluteJoint or b2_weldJoint or b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5472,7 +5472,7 @@ return function(jointId)
 	core.id("b2Joint_GetLinearSeparation, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 0 or answer == 1 or answer == 2 or answer == 5 or answer == 6 or answer == 7 or answer == 8, "b2Joint_GetLinearSeparation, jointId", "b2Joint_GetType has to give b2_distanceJoint or b2_filterJoint or b2_motorJoint or b2_prismaticJoint or b2_revoluteJoint or b2_weldJoint or b2_wheelJoint for it")
+		core.right(answer == 0 or answer == 1 or answer == 2 or answer == 5 or answer == 6 or answer == 7 or answer == 8, "b2Joint_GetLinearSeparation, jointId", "b2Joint_GetType has to return b2_distanceJoint or b2_filterJoint or b2_motorJoint or b2_prismaticJoint or b2_revoluteJoint or b2_weldJoint or b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5882,7 +5882,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetAngularDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetAngularDampingRatio, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetAngularDampingRatio, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5901,7 +5901,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetAngularHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetAngularHertz, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetAngularHertz, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5920,7 +5920,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetAngularVelocity, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetAngularVelocity, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetAngularVelocity, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5939,7 +5939,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetLinearDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetLinearDampingRatio, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetLinearDampingRatio, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5958,7 +5958,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetLinearHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetLinearHertz, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetLinearHertz, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5977,7 +5977,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetLinearVelocity, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetLinearVelocity, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetLinearVelocity, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -5996,7 +5996,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetMaxSpringForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetMaxSpringForce, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetMaxSpringForce, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6015,7 +6015,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetMaxSpringTorque, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetMaxSpringTorque, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetMaxSpringTorque, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6034,7 +6034,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetMaxVelocityForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetMaxVelocityForce, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetMaxVelocityForce, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6053,7 +6053,7 @@ return function(jointId)
 	core.id("b2MotorJoint_GetMaxVelocityTorque, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_GetMaxVelocityTorque, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_GetMaxVelocityTorque, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6073,7 +6073,7 @@ return function(jointId, damping)
 	core.float("b2MotorJoint_SetAngularDampingRatio, damping", damping, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetAngularDampingRatio, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetAngularDampingRatio, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6091,7 +6091,7 @@ return function(jointId, hertz)
 	core.float("b2MotorJoint_SetAngularHertz, hertz", hertz, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetAngularHertz, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetAngularHertz, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6109,7 +6109,7 @@ return function(jointId, velocity)
 	core.float("b2MotorJoint_SetAngularVelocity, velocity", velocity, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetAngularVelocity, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetAngularVelocity, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6127,7 +6127,7 @@ return function(jointId, damping)
 	core.float("b2MotorJoint_SetLinearDampingRatio, damping", damping, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetLinearDampingRatio, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetLinearDampingRatio, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6145,7 +6145,7 @@ return function(jointId, hertz)
 	core.float("b2MotorJoint_SetLinearHertz, hertz", hertz, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetLinearHertz, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetLinearHertz, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6164,7 +6164,7 @@ return function(jointId, velocity)
 	core.connect("b2MotorJoint_SetLinearVelocity, velocity", velocity, true, core.none, library)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetLinearVelocity, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetLinearVelocity, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 or velocity.store.leads_back then call = core.calling(library, C, core.list(velocity)) end
@@ -6182,7 +6182,7 @@ return function(jointId, maxForce)
 	core.float("b2MotorJoint_SetMaxSpringForce, maxForce", maxForce, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetMaxSpringForce, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetMaxSpringForce, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6200,7 +6200,7 @@ return function(jointId, maxTorque)
 	core.float("b2MotorJoint_SetMaxSpringTorque, maxTorque", maxTorque, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetMaxSpringTorque, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetMaxSpringTorque, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6218,7 +6218,7 @@ return function(jointId, maxForce)
 	core.float("b2MotorJoint_SetMaxVelocityForce, maxForce", maxForce, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetMaxVelocityForce, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetMaxVelocityForce, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6236,7 +6236,7 @@ return function(jointId, maxTorque)
 	core.float("b2MotorJoint_SetMaxVelocityTorque, maxTorque", maxTorque, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 2, "b2MotorJoint_SetMaxVelocityTorque, jointId", "b2Joint_GetType has to give b2_motorJoint for it")
+		core.right(answer == 2, "b2MotorJoint_SetMaxVelocityTorque, jointId", "b2Joint_GetType has to return b2_motorJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6253,7 +6253,7 @@ return function(jointId)
 	core.id("b2MoverJoint_GetLinearVelocity, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 3, "b2MoverJoint_GetLinearVelocity, jointId", "b2Joint_GetType has to give b2_moverJoint for it")
+		core.right(answer == 3, "b2MoverJoint_GetLinearVelocity, jointId", "b2Joint_GetType has to return b2_moverJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6272,7 +6272,7 @@ return function(jointId)
 	core.id("b2MoverJoint_GetMaxVelocityForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 3, "b2MoverJoint_GetMaxVelocityForce, jointId", "b2Joint_GetType has to give b2_moverJoint for it")
+		core.right(answer == 3, "b2MoverJoint_GetMaxVelocityForce, jointId", "b2Joint_GetType has to return b2_moverJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6293,7 +6293,7 @@ return function(jointId, velocity)
 	core.connect("b2MoverJoint_SetLinearVelocity, velocity", velocity, true, core.none, library)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 3, "b2MoverJoint_SetLinearVelocity, jointId", "b2Joint_GetType has to give b2_moverJoint for it")
+		core.right(answer == 3, "b2MoverJoint_SetLinearVelocity, jointId", "b2Joint_GetType has to return b2_moverJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 or velocity.store.leads_back then call = core.calling(library, C, core.list(velocity)) end
@@ -6312,7 +6312,7 @@ return function(jointId, maxForce)
 	core.connect("b2MoverJoint_SetMaxVelocityForce, maxForce", maxForce, true, core.none, library)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 3, "b2MoverJoint_SetMaxVelocityForce, jointId", "b2Joint_GetType has to give b2_moverJoint for it")
+		core.right(answer == 3, "b2MoverJoint_SetMaxVelocityForce, jointId", "b2Joint_GetType has to return b2_moverJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 or maxForce.store.leads_back then call = core.calling(library, C, core.list(maxForce)) end
@@ -6329,7 +6329,7 @@ return function(jointId)
 	core.id("b2PogoJoint_GetCurrentLength, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_GetCurrentLength, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_GetCurrentLength, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6348,7 +6348,7 @@ return function(jointId)
 	core.id("b2PogoJoint_GetCurrentSpeed, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6367,7 +6367,7 @@ return function(jointId)
 	core.id("b2PogoJoint_GetImpulse, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_GetImpulse, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_GetImpulse, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6386,7 +6386,7 @@ return function(jointId)
 	core.id("b2PogoJoint_GetRestLength, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_GetRestLength, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_GetRestLength, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6405,7 +6405,7 @@ return function(jointId)
 	core.id("b2PogoJoint_GetSpringDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6424,7 +6424,7 @@ return function(jointId)
 	core.id("b2PogoJoint_GetSpringHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_GetSpringHertz, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_GetSpringHertz, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6444,7 +6444,7 @@ return function(jointId, length)
 	core.float("b2PogoJoint_SetRestLength, length", length, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_SetRestLength, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_SetRestLength, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6462,7 +6462,7 @@ return function(jointId, dampingRatio)
 	core.float("b2PogoJoint_SetSpringDampingRatio, dampingRatio", dampingRatio, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6480,7 +6480,7 @@ return function(jointId, hertz)
 	core.float("b2PogoJoint_SetSpringHertz, hertz", hertz, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 4, "b2PogoJoint_SetSpringHertz, jointId", "b2Joint_GetType has to give b2_pogoJoint for it")
+		core.right(answer == 4, "b2PogoJoint_SetSpringHertz, jointId", "b2Joint_GetType has to return b2_pogoJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6550,7 +6550,7 @@ return function(jointId, enableLimit)
 	core.boolean("b2PrismaticJoint_EnableLimit, enableLimit", enableLimit)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_EnableLimit, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_EnableLimit, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6568,7 +6568,7 @@ return function(jointId, enableMotor)
 	core.boolean("b2PrismaticJoint_EnableMotor, enableMotor", enableMotor)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_EnableMotor, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_EnableMotor, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6586,7 +6586,7 @@ return function(jointId, enableSpring)
 	core.boolean("b2PrismaticJoint_EnableSpring, enableSpring", enableSpring)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_EnableSpring, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_EnableSpring, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6603,7 +6603,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetCurrentMotorForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetCurrentMotorForce, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetCurrentMotorForce, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6622,11 +6622,11 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetCurrentSpeed, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6645,7 +6645,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetCurrentTranslation, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetCurrentTranslation, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetCurrentTranslation, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6664,7 +6664,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetLowerLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetLowerLimit, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetLowerLimit, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6683,7 +6683,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetMaxMotorForce, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetMaxMotorForce, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetMaxMotorForce, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6702,7 +6702,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetSpringDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6721,7 +6721,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetSpringHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetSpringHertz, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetSpringHertz, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6740,7 +6740,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetTargetMotorSpeed, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6759,7 +6759,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetTargetTranslation, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetTargetTranslation, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetTargetTranslation, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6778,7 +6778,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_GetUpperLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_GetUpperLimit, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_GetUpperLimit, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6797,7 +6797,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_IsLimitEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6816,7 +6816,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_IsMotorEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6835,7 +6835,7 @@ return function(jointId)
 	core.id("b2PrismaticJoint_IsSpringEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6857,7 +6857,7 @@ return function(jointId, lower, upper)
 	core.right(lower <= upper, "b2PrismaticJoint_SetLimits, lower", "it can't be larger than upper")
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_SetLimits, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_SetLimits, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6875,7 +6875,7 @@ return function(jointId, force)
 	core.float("b2PrismaticJoint_SetMaxMotorForce, force", force, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_SetMaxMotorForce, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_SetMaxMotorForce, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6893,7 +6893,7 @@ return function(jointId, dampingRatio)
 	core.float("b2PrismaticJoint_SetSpringDampingRatio, dampingRatio", dampingRatio, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6911,7 +6911,7 @@ return function(jointId, hertz)
 	core.float("b2PrismaticJoint_SetSpringHertz, hertz", hertz, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_SetSpringHertz, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_SetSpringHertz, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6929,7 +6929,7 @@ return function(jointId, motorSpeed)
 	core.float("b2PrismaticJoint_SetTargetMotorSpeed, motorSpeed", motorSpeed, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -6947,7 +6947,7 @@ return function(jointId, translation)
 	core.float("b2PrismaticJoint_SetTargetTranslation, translation", translation, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 5, "b2PrismaticJoint_SetTargetTranslation, jointId", "b2Joint_GetType has to give b2_prismaticJoint for it")
+		core.right(answer == 5, "b2PrismaticJoint_SetTargetTranslation, jointId", "b2Joint_GetType has to return b2_prismaticJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7254,7 +7254,7 @@ return function(jointId, enableLimit)
 	core.boolean("b2RevoluteJoint_EnableLimit, enableLimit", enableLimit)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_EnableLimit, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_EnableLimit, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7272,7 +7272,7 @@ return function(jointId, enableMotor)
 	core.boolean("b2RevoluteJoint_EnableMotor, enableMotor", enableMotor)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_EnableMotor, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_EnableMotor, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7290,7 +7290,7 @@ return function(jointId, enableSpring)
 	core.boolean("b2RevoluteJoint_EnableSpring, enableSpring", enableSpring)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_EnableSpring, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_EnableSpring, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7307,7 +7307,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetCurrentAngle, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetCurrentAngle, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetCurrentAngle, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7326,7 +7326,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetCurrentMotorTorque, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetCurrentMotorTorque, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetCurrentMotorTorque, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7345,7 +7345,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetCurrentSpeed, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetCurrentSpeed, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7364,7 +7364,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetLowerLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetLowerLimit, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetLowerLimit, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7383,7 +7383,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetMaxMotorTorque, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetMaxMotorTorque, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetMaxMotorTorque, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7402,7 +7402,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetSpringDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7421,7 +7421,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetSpringHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetSpringHertz, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetSpringHertz, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7440,7 +7440,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetTargetAngle, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetTargetAngle, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetTargetAngle, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7459,7 +7459,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetTargetMotorSpeed, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7478,7 +7478,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_GetUpperLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_GetUpperLimit, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_GetUpperLimit, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7497,7 +7497,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_IsLimitEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7516,7 +7516,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_IsMotorEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7535,7 +7535,7 @@ return function(jointId)
 	core.id("b2RevoluteJoint_IsSpringEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7557,7 +7557,7 @@ return function(jointId, lower, upper)
 	core.right(lower <= upper, "b2RevoluteJoint_SetLimits, lower", "it can't be larger than upper")
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_SetLimits, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_SetLimits, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7575,7 +7575,7 @@ return function(jointId, torque)
 	core.float("b2RevoluteJoint_SetMaxMotorTorque, torque", torque, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_SetMaxMotorTorque, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_SetMaxMotorTorque, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7593,7 +7593,7 @@ return function(jointId, dampingRatio)
 	core.float("b2RevoluteJoint_SetSpringDampingRatio, dampingRatio", dampingRatio, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7611,7 +7611,7 @@ return function(jointId, hertz)
 	core.float("b2RevoluteJoint_SetSpringHertz, hertz", hertz, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_SetSpringHertz, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_SetSpringHertz, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7629,7 +7629,7 @@ return function(jointId, angle)
 	core.float("b2RevoluteJoint_SetTargetAngle, angle", angle, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_SetTargetAngle, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_SetTargetAngle, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7647,7 +7647,7 @@ return function(jointId, motorSpeed)
 	core.float("b2RevoluteJoint_SetTargetMotorSpeed, motorSpeed", motorSpeed, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 6, "b2RevoluteJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_revoluteJoint for it")
+		core.right(answer == 6, "b2RevoluteJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_revoluteJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7670,7 +7670,7 @@ return function(shapeId, wind, drag, lift, wake)
 	core.connect("b2Shape_ApplyWind, wind", wind, true, core.none, library)
 	do
 		local answer = tonumber(ask_b2Body_IsEnabled(ask_b2Shape_GetBody(shapeId.value)))
-		core.right(answer == 1, "b2Shape_ApplyWind, shapeId", "b2Body_IsEnabled has to give 1 for what b2Shape_GetBody gives")
+		core.right(answer == 1, "b2Shape_ApplyWind, shapeId", "b2Body_IsEnabled has to return 1 for what b2Shape_GetBody returns")
 	end
 	local call = C
 	if library.callback_count > 0 or wind.store.leads_back then call = core.calling(library, C, core.list(wind)) end
@@ -7855,7 +7855,7 @@ return function(shapeId)
 	core.id("b2Shape_GetCapsule, shapeId", library.ids.b2ShapeId, shapeId)
 	do
 		local answer = tonumber(ask_b2Shape_GetType(shapeId.value))
-		core.right(answer == 1, "b2Shape_GetCapsule, shapeId", "b2Shape_GetType has to give b2_capsuleShape for it")
+		core.right(answer == 1, "b2Shape_GetCapsule, shapeId", "b2Shape_GetType has to return b2_capsuleShape for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7874,7 +7874,7 @@ return function(shapeId)
 	core.id("b2Shape_GetChainSegment, shapeId", library.ids.b2ShapeId, shapeId)
 	do
 		local answer = tonumber(ask_b2Shape_GetType(shapeId.value))
-		core.right(answer == 4, "b2Shape_GetChainSegment, shapeId", "b2Shape_GetType has to give b2_chainSegmentShape for it")
+		core.right(answer == 4, "b2Shape_GetChainSegment, shapeId", "b2Shape_GetType has to return b2_chainSegmentShape for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -7893,7 +7893,7 @@ return function(shapeId)
 	core.id("b2Shape_GetCircle, shapeId", library.ids.b2ShapeId, shapeId)
 	do
 		local answer = tonumber(ask_b2Shape_GetType(shapeId.value))
-		core.right(answer == 0, "b2Shape_GetCircle, shapeId", "b2Shape_GetType has to give b2_circleShape for it")
+		core.right(answer == 0, "b2Shape_GetCircle, shapeId", "b2Shape_GetType has to return b2_circleShape for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8016,7 +8016,7 @@ return function(shapeId)
 	core.id("b2Shape_GetPolygon, shapeId", library.ids.b2ShapeId, shapeId)
 	do
 		local answer = tonumber(ask_b2Shape_GetType(shapeId.value))
-		core.right(answer == 3, "b2Shape_GetPolygon, shapeId", "b2Shape_GetType has to give b2_polygonShape for it")
+		core.right(answer == 3, "b2Shape_GetPolygon, shapeId", "b2Shape_GetType has to return b2_polygonShape for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8049,7 +8049,7 @@ return function(shapeId)
 	core.id("b2Shape_GetSegment, shapeId", library.ids.b2ShapeId, shapeId)
 	do
 		local answer = tonumber(ask_b2Shape_GetType(shapeId.value))
-		core.right(answer == 2, "b2Shape_GetSegment, shapeId", "b2Shape_GetType has to give b2_segmentShape for it")
+		core.right(answer == 2, "b2Shape_GetSegment, shapeId", "b2Shape_GetType has to return b2_segmentShape for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8457,7 +8457,7 @@ return function(jointId)
 	core.id("b2WeldJoint_GetAngularDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_GetAngularDampingRatio, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_GetAngularDampingRatio, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8476,7 +8476,7 @@ return function(jointId)
 	core.id("b2WeldJoint_GetAngularHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_GetAngularHertz, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_GetAngularHertz, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8495,7 +8495,7 @@ return function(jointId)
 	core.id("b2WeldJoint_GetLinearDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_GetLinearDampingRatio, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_GetLinearDampingRatio, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8514,7 +8514,7 @@ return function(jointId)
 	core.id("b2WeldJoint_GetLinearHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_GetLinearHertz, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_GetLinearHertz, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8534,7 +8534,7 @@ return function(jointId, dampingRatio)
 	core.float("b2WeldJoint_SetAngularDampingRatio, dampingRatio", dampingRatio, 0, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_SetAngularDampingRatio, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_SetAngularDampingRatio, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8552,7 +8552,7 @@ return function(jointId, hertz)
 	core.float("b2WeldJoint_SetAngularHertz, hertz", hertz, 0, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_SetAngularHertz, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_SetAngularHertz, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8570,7 +8570,7 @@ return function(jointId, dampingRatio)
 	core.float("b2WeldJoint_SetLinearDampingRatio, dampingRatio", dampingRatio, 0, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_SetLinearDampingRatio, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_SetLinearDampingRatio, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8588,7 +8588,7 @@ return function(jointId, hertz)
 	core.float("b2WeldJoint_SetLinearHertz, hertz", hertz, 0, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 7, "b2WeldJoint_SetLinearHertz, jointId", "b2Joint_GetType has to give b2_weldJoint for it")
+		core.right(answer == 7, "b2WeldJoint_SetLinearHertz, jointId", "b2Joint_GetType has to return b2_weldJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8606,7 +8606,7 @@ return function(jointId, enableLimit)
 	core.boolean("b2WheelJoint_EnableLimit, enableLimit", enableLimit)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_EnableLimit, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_EnableLimit, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8624,7 +8624,7 @@ return function(jointId, enableMotor)
 	core.boolean("b2WheelJoint_EnableMotor, enableMotor", enableMotor)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_EnableMotor, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_EnableMotor, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8642,7 +8642,7 @@ return function(jointId, enableSpring)
 	core.boolean("b2WheelJoint_EnableSpring, enableSpring", enableSpring)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_EnableSpring, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_EnableSpring, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8659,7 +8659,7 @@ return function(jointId)
 	core.id("b2WheelJoint_GetCurrentMotorTorque, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_GetCurrentMotorTorque, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_GetCurrentMotorTorque, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8678,7 +8678,7 @@ return function(jointId)
 	core.id("b2WheelJoint_GetLowerLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_GetLowerLimit, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_GetLowerLimit, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8697,7 +8697,7 @@ return function(jointId)
 	core.id("b2WheelJoint_GetMaxMotorTorque, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_GetMaxMotorTorque, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_GetMaxMotorTorque, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8716,7 +8716,7 @@ return function(jointId)
 	core.id("b2WheelJoint_GetSpringDampingRatio, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_GetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8735,7 +8735,7 @@ return function(jointId)
 	core.id("b2WheelJoint_GetSpringHertz, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_GetSpringHertz, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_GetSpringHertz, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8754,7 +8754,7 @@ return function(jointId)
 	core.id("b2WheelJoint_GetTargetMotorSpeed, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_GetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8773,7 +8773,7 @@ return function(jointId)
 	core.id("b2WheelJoint_GetUpperLimit, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_GetUpperLimit, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_GetUpperLimit, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8792,7 +8792,7 @@ return function(jointId)
 	core.id("b2WheelJoint_IsLimitEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_IsLimitEnabled, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8811,7 +8811,7 @@ return function(jointId)
 	core.id("b2WheelJoint_IsMotorEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_IsMotorEnabled, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8830,7 +8830,7 @@ return function(jointId)
 	core.id("b2WheelJoint_IsSpringEnabled, jointId", library.ids.b2JointId, jointId)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_IsSpringEnabled, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8852,7 +8852,7 @@ return function(jointId, lower, upper)
 	core.right(lower <= upper, "b2WheelJoint_SetLimits, lower", "it can't be larger than upper")
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_SetLimits, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_SetLimits, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8870,7 +8870,7 @@ return function(jointId, torque)
 	core.float("b2WheelJoint_SetMaxMotorTorque, torque", torque, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_SetMaxMotorTorque, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_SetMaxMotorTorque, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8888,7 +8888,7 @@ return function(jointId, dampingRatio)
 	core.float("b2WheelJoint_SetSpringDampingRatio, dampingRatio", dampingRatio, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_SetSpringDampingRatio, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8906,7 +8906,7 @@ return function(jointId, hertz)
 	core.float("b2WheelJoint_SetSpringHertz, hertz", hertz, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_SetSpringHertz, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_SetSpringHertz, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -8924,7 +8924,7 @@ return function(jointId, motorSpeed)
 	core.float("b2WheelJoint_SetTargetMotorSpeed, motorSpeed", motorSpeed, -3.4028234663852886e+38, 3.4028234663852886e+38)
 	do
 		local answer = tonumber(ask_b2Joint_GetType(jointId.value))
-		core.right(answer == 8, "b2WheelJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to give b2_wheelJoint for it")
+		core.right(answer == 8, "b2WheelJoint_SetTargetMotorSpeed, jointId", "b2Joint_GetType has to return b2_wheelJoint for it")
 	end
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
@@ -9957,7 +9957,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i]))), label .. "", "b2IsValidAABB says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i]))), label .. "", "b2IsValidAABB rejects it")
 			core.float(label .. ".lowerBound.x", core.read_float32(p + i, 0), -100000000, 100000000)
 			core.float(label .. ".lowerBound.y", core.read_float32(p + i, 4), -100000000, 100000000)
 			core.float(label .. ".upperBound.x", core.read_float32(p + i, 8), -100000000, 100000000)
@@ -10262,7 +10262,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].rotation))), label .. ".rotation", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].rotation))), label .. ".rotation", "b2IsValidRot rejects it")
 			core.whole(label .. ".type", tonumber(p[i]["type"]), 0, 2)
 			core.float(label .. ".position.x", core.read_float32(p + i, 4), -100000000, 100000000)
 			core.float(label .. ".position.y", core.read_float32(p + i, 8), -100000000, 100000000)
@@ -10333,7 +10333,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2BodyId, p[i], false), label .. "", "the b2BodyId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2BodyId, p[i], false), label .. "", "the b2BodyId doesn't exist")
 		end
 	end,
 }
@@ -10424,13 +10424,13 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].transform))), label .. ".transform", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].transform.q))), label .. ".transform.q", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].transform))), label .. ".transform", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].transform.q))), label .. ".transform.q", "b2IsValidRot rejects it")
 			core.float(label .. ".transform.p.x", core.read_float32(p + i, 8), -100000000, 100000000)
 			core.float(label .. ".transform.p.y", core.read_float32(p + i, 12), -100000000, 100000000)
 			core.float(label .. ".transform.q.c", core.read_float32(p + i, 16), -3.4028234663852886e+38, 3.4028234663852886e+38)
 			core.float(label .. ".transform.q.s", core.read_float32(p + i, 20), -3.4028234663852886e+38, 3.4028234663852886e+38)
-			core.right(core.has_id(library.ids.b2BodyId, p[i].bodyId, false), label .. ".bodyId", "the b2BodyId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].bodyId, false), label .. ".bodyId", "the b2BodyId doesn't exist")
 		end
 	end,
 }
@@ -10517,7 +10517,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].box))), label .. ".box", "b2IsValidAABB says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].box))), label .. ".box", "b2IsValidAABB rejects it")
 			core.float(label .. ".box.lowerBound.x", core.read_float32(p + i, 0), -100000000, 100000000)
 			core.float(label .. ".box.lowerBound.y", core.read_float32(p + i, 4), -100000000, 100000000)
 			core.float(label .. ".box.upperBound.x", core.read_float32(p + i, 8), -100000000, 100000000)
@@ -10945,10 +10945,10 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.is_float32(p + i, 20), label .. ".ghost1.x", "its bits aren't those of a number")
-			core.right(core.is_float32(p + i, 24), label .. ".ghost1.y", "its bits aren't those of a number")
-			core.right(core.is_float32(p + i, 28), label .. ".ghost2.x", "its bits aren't those of a number")
-			core.right(core.is_float32(p + i, 32), label .. ".ghost2.y", "its bits aren't those of a number")
+			core.right(core.is_float32(p + i, 20), label .. ".ghost1.x", "it isn't a number, but a NaN with extra bits")
+			core.right(core.is_float32(p + i, 24), label .. ".ghost1.y", "it isn't a number, but a NaN with extra bits")
+			core.right(core.is_float32(p + i, 28), label .. ".ghost2.x", "it isn't a number, but a NaN with extra bits")
+			core.right(core.is_float32(p + i, 32), label .. ".ghost2.y", "it isn't a number, but a NaN with extra bits")
 			core.whole(label .. ".filter.groupIndex", tonumber(p[i].filter.groupIndex), -2147483648, 2147483647)
 		end
 	end,
@@ -10976,7 +10976,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ChainId, p[i], false), label .. "", "the b2ChainId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ChainId, p[i], false), label .. "", "the b2ChainId doesn't exist")
 		end
 	end,
 }
@@ -11260,9 +11260,9 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId doesn't exist")
 		end
 	end,
 }
@@ -11490,9 +11490,9 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId doesn't exist")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId doesn't exist")
 			core.float(label .. ".manifold.normal.x", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".manifold.normal.y", core.read_float32(p + i, 32), -100000000, 100000000)
 			core.float(label .. ".manifold.rollingImpulse", core.read_float32(p + i, 36), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -11559,9 +11559,9 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId doesn't exist")
 		end
 	end,
 }
@@ -11733,9 +11733,9 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdA, false), label .. ".shapeIdA", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeIdB, false), label .. ".shapeIdB", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ContactId, p[i].contactId, false), label .. ".contactId", "the b2ContactId doesn't exist")
 			core.float(label .. ".point.x", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".point.y", core.read_float32(p + i, 32), -100000000, 100000000)
 			core.float(label .. ".normal.x", core.read_float32(p + i, 36), -100000000, 100000000)
@@ -11767,7 +11767,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ContactId, p[i], false), label .. "", "the b2ContactId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ContactId, p[i], false), label .. "", "the b2ContactId doesn't exist")
 		end
 	end,
 }
@@ -12373,11 +12373,11 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].drawingBounds))), label .. ".drawingBounds", "b2IsValidAABB says that it's no good")
-			core.right(core.is_float32(p + i, 80), label .. ".drawingBounds.lowerBound.x", "its bits aren't those of a number")
-			core.right(core.is_float32(p + i, 84), label .. ".drawingBounds.lowerBound.y", "its bits aren't those of a number")
-			core.right(core.is_float32(p + i, 88), label .. ".drawingBounds.upperBound.x", "its bits aren't those of a number")
-			core.right(core.is_float32(p + i, 92), label .. ".drawingBounds.upperBound.y", "its bits aren't those of a number")
+			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].drawingBounds))), label .. ".drawingBounds", "b2IsValidAABB rejects it")
+			core.right(core.is_float32(p + i, 80), label .. ".drawingBounds.lowerBound.x", "it isn't a number, but a NaN with extra bits")
+			core.right(core.is_float32(p + i, 84), label .. ".drawingBounds.lowerBound.y", "it isn't a number, but a NaN with extra bits")
+			core.right(core.is_float32(p + i, 88), label .. ".drawingBounds.upperBound.x", "it isn't a number, but a NaN with extra bits")
+			core.right(core.is_float32(p + i, 92), label .. ".drawingBounds.upperBound.y", "it isn't a number, but a NaN with extra bits")
 			core.float(label .. ".forceScale", core.read_float32(p + i, 96), -3.4028234663852886e+38, 3.4028234663852886e+38)
 			core.float(label .. ".jointScale", core.read_float32(p + i, 100), -3.4028234663852886e+38, 3.4028234663852886e+38)
 		end
@@ -12542,8 +12542,8 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].transform))), label .. ".transform", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].transform.q))), label .. ".transform.q", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].transform))), label .. ".transform", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].transform.q))), label .. ".transform.q", "b2IsValidRot rejects it")
 			core.whole(label .. ".proxyA.count", tonumber(p[i].proxyA.count), 1, 8)
 			core.float(label .. ".proxyA.radius", core.read_float32(p + i, 68), 0, 3.4028234663852886e+38)
 			core.whole(label .. ".proxyB.count", tonumber(p[i].proxyB.count), 1, 8)
@@ -12882,12 +12882,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -13350,12 +13350,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -13398,7 +13398,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2ValidateHull(p[i])), label .. "", "b2ValidateHull says that it's no good")
+			core.right(core.has_worked(ask_b2ValidateHull(p[i])), label .. "", "b2ValidateHull rejects it")
 			core.whole(label .. ".count", tonumber(p[i].count), 0, 8)
 			for j = 0, 7 do
 				core.float(label .. ".points[].x", core.read_float32(p + i, 0 + j * 8), -100000000, 100000000)
@@ -13440,7 +13440,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2JointId, p[i].jointId, false), label .. ".jointId", "the b2JointId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2JointId, p[i].jointId, false), label .. ".jointId", "the b2JointId doesn't exist")
 		end
 	end,
 }
@@ -13498,7 +13498,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2JointId, p[i], false), label .. "", "the b2JointId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2JointId, p[i], false), label .. "", "the b2JointId doesn't exist")
 		end
 	end,
 }
@@ -14201,12 +14201,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -14473,12 +14473,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -14954,12 +14954,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -15346,12 +15346,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -15741,7 +15741,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidRay(p[i])), label .. "", "b2IsValidRay says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidRay(p[i])), label .. "", "b2IsValidRay rejects it")
 			core.float(label .. ".origin.x", core.read_float32(p + i, 0), -100000000, 100000000)
 			core.float(label .. ".origin.y", core.read_float32(p + i, 4), -100000000, 100000000)
 			core.float(label .. ".translation.x", core.read_float32(p + i, 8), -100000000, 100000000)
@@ -15841,7 +15841,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeId, false), label .. ".shapeId", "the b2ShapeId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].shapeId, false), label .. ".shapeId", "the b2ShapeId doesn't exist")
 			core.float(label .. ".point.x", core.read_float32(p + i, 8), -100000000, 100000000)
 			core.float(label .. ".point.y", core.read_float32(p + i, 12), -100000000, 100000000)
 			core.float(label .. ".normal.x", core.read_float32(p + i, 16), -100000000, 100000000)
@@ -15935,7 +15935,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].bounds))), label .. ".bounds", "b2IsValidAABB says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].bounds))), label .. ".bounds", "b2IsValidAABB rejects it")
 			core.float(label .. ".timeStep", core.read_float32(p + i, 8), -3.4028234663852886e+38, 3.4028234663852886e+38)
 			core.float(label .. ".lengthScale", core.read_float32(p + i, 16), -3.4028234663852886e+38, 3.4028234663852886e+38)
 			core.float(label .. ".bounds.lowerBound.x", core.read_float32(p + i, 20), -100000000, 100000000)
@@ -16068,7 +16068,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].aabb))), label .. ".aabb", "b2IsValidAABB says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidAABB(core.load(ask_type_b2AABB, p[i].aabb))), label .. ".aabb", "b2IsValidAABB rejects it")
 			core.float(label .. ".aabb.lowerBound.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".aabb.lowerBound.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".aabb.upperBound.x", core.read_float32(p + i, 32), -100000000, 100000000)
@@ -16379,12 +16379,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -16441,7 +16441,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i]))), label .. "", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i]))), label .. "", "b2IsValidRot rejects it")
 			core.float(label .. ".c", core.read_float32(p + i, 0), -3.4028234663852886e+38, 3.4028234663852886e+38)
 			core.float(label .. ".s", core.read_float32(p + i, 4), -3.4028234663852886e+38, 3.4028234663852886e+38)
 		end
@@ -16631,8 +16631,8 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].sensorShapeId, false), label .. ".sensorShapeId", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].visitorShapeId, false), label .. ".visitorShapeId", "the b2ShapeId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].sensorShapeId, false), label .. ".sensorShapeId", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].visitorShapeId, false), label .. ".visitorShapeId", "the b2ShapeId doesn't exist")
 		end
 	end,
 }
@@ -16671,8 +16671,8 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].sensorShapeId, false), label .. ".sensorShapeId", "the b2ShapeId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2ShapeId, p[i].visitorShapeId, false), label .. ".visitorShapeId", "the b2ShapeId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].sensorShapeId, false), label .. ".sensorShapeId", "the b2ShapeId doesn't exist")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i].visitorShapeId, false), label .. ".visitorShapeId", "the b2ShapeId doesn't exist")
 		end
 	end,
 }
@@ -17028,8 +17028,8 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].transform))), label .. ".transform", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].transform.q))), label .. ".transform.q", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].transform))), label .. ".transform", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].transform.q))), label .. ".transform.q", "b2IsValidRot rejects it")
 			core.whole(label .. ".proxyA.count", tonumber(p[i].proxyA.count), 1, 8)
 			core.float(label .. ".proxyA.radius", core.read_float32(p + i, 68), 0, 3.4028234663852886e+38)
 			core.whole(label .. ".proxyB.count", tonumber(p[i].proxyB.count), 1, 8)
@@ -17299,7 +17299,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2ShapeId, p[i], false), label .. "", "the b2ShapeId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2ShapeId, p[i], false), label .. "", "the b2ShapeId doesn't exist")
 		end
 	end,
 }
@@ -17871,8 +17871,8 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].q1))), label .. ".q1", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].q2))), label .. ".q2", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].q1))), label .. ".q1", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].q2))), label .. ".q2", "b2IsValidRot rejects it")
 			core.float(label .. ".localCenter.x", core.read_float32(p + i, 0), -100000000, 100000000)
 			core.float(label .. ".localCenter.y", core.read_float32(p + i, 4), -100000000, 100000000)
 			core.float(label .. ".c1.x", core.read_float32(p + i, 8), -100000000, 100000000)
@@ -18203,10 +18203,10 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepA.q1))), label .. ".sweepA.q1", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepA.q2))), label .. ".sweepA.q2", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepB.q1))), label .. ".sweepB.q1", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepB.q2))), label .. ".sweepB.q2", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepA.q1))), label .. ".sweepA.q1", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepA.q2))), label .. ".sweepA.q2", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepB.q1))), label .. ".sweepB.q1", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].sweepB.q2))), label .. ".sweepB.q2", "b2IsValidRot rejects it")
 			core.whole(label .. ".proxyA.count", tonumber(p[i].proxyA.count), 1, 8)
 			core.float(label .. ".proxyA.radius", core.read_float32(p + i, 68), 0, 3.4028234663852886e+38)
 			core.whole(label .. ".proxyB.count", tonumber(p[i].proxyB.count), 1, 8)
@@ -18371,8 +18371,8 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i]))), label .. "", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].q))), label .. ".q", "b2IsValidRot says that it's no good")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i]))), label .. "", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].q))), label .. ".q", "b2IsValidRot rejects it")
 			core.float(label .. ".p.x", core.read_float32(p + i, 0), -100000000, 100000000)
 			core.float(label .. ".p.y", core.read_float32(p + i, 4), -100000000, 100000000)
 			core.float(label .. ".q.c", core.read_float32(p + i, 8), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -18693,12 +18693,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -19008,12 +19008,12 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform says that it's no good")
-			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot says that it's no good")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId is gone, or there's none")
-			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId is gone, or there's none")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameA))), label .. ".base.localFrameA", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameA.q))), label .. ".base.localFrameA.q", "b2IsValidRot rejects it")
+			core.right(core.has_worked(ask_b2IsValidWorldTransform(core.load(ask_type_b2Transform, p[i].base.localFrameB))), label .. ".base.localFrameB", "b2IsValidWorldTransform rejects it")
+			core.right(core.has_worked(ask_b2IsValidRot(core.load(ask_type_b2Rot, p[i].base.localFrameB.q))), label .. ".base.localFrameB.q", "b2IsValidRot rejects it")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdA, false), label .. ".base.bodyIdA", "the b2BodyId doesn't exist")
+			core.right(core.has_id(library.ids.b2BodyId, p[i].base.bodyIdB, false), label .. ".base.bodyIdB", "the b2BodyId doesn't exist")
 			core.float(label .. ".base.localFrameA.p.x", core.read_float32(p + i, 24), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.p.y", core.read_float32(p + i, 28), -100000000, 100000000)
 			core.float(label .. ".base.localFrameA.q.c", core.read_float32(p + i, 32), -3.4028234663852886e+38, 3.4028234663852886e+38)
@@ -19367,7 +19367,7 @@ return {
 	check = function(label, memory)
 		local p = memory.p
 		for i = 0, memory.length - 1 do
-			core.right(core.has_id(library.ids.b2WorldId, p[i], false), label .. "", "the b2WorldId is gone, or there's none")
+			core.right(core.has_id(library.ids.b2WorldId, p[i], false), label .. "", "the b2WorldId doesn't exist")
 		end
 	end,
 }
