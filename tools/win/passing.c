@@ -507,7 +507,11 @@ static ULONG STDMETHODCALLTYPE source_hold(IDropSource *self)
 static HRESULT STDMETHODCALLTYPE source_goes_on(IDropSource *self, BOOL is_escaped, DWORD keys)
 {
 	(void)self;
-	return is_escaped ? DRAGDROP_S_CANCEL : keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON) ? S_OK : DRAGDROP_S_DROP;
+	HRESULT result = is_escaped ? DRAGDROP_S_CANCEL : keys & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON) ? S_OK : DRAGDROP_S_DROP;
+	// The other program can take its time with what it got, such as to ask somebody something.
+	if (result != S_OK && along && along->hwnd)
+		ShowWindow(along->hwnd, SW_HIDE);
+	return result;
 }
 
 static HRESULT STDMETHODCALLTYPE source_feedback(IDropSource *self, DWORD effect)

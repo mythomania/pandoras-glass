@@ -47,7 +47,8 @@ return function(opts)
 	--: is(opts, Options)
 	local c, turns, files = opts.c, opts.turns, opts.files
 	local places, start = places_of(), starting(c, opts.memory, turns).program
-	local why_of = texts(c, opts.memory).why
+	local text = texts(c, opts.memory)
+	local why_of = text.why
 
 	-- What is there now, in the places that a program may write to.
 	local function snapshot(wanted)
@@ -208,6 +209,11 @@ return function(opts)
 		local environment = {} --: is(environment, List(String))
 		for _, entry in ipairs(opts.environment) do environment[#environment + 1] = entry end
 		for _, entry in ipairs(how.environment or {}) do environment[#environment + 1] = entry end
+		-- Without it, Windows doesn't start what is in a container (ERROR_ENVVAR_NOT_FOUND). The program gets the path of a folder that only its container has.
+		if container then
+			local own = text.take(function(room) return c.win_about(c.WIN_LOCAL_DATA, room) end)
+			environment[#environment + 1] = "LOCALAPPDATA=" .. files.shown(own or "/C:/")
+		end
 		local limits, before, began = how.limits, how.notes_files and snapshot(writable) or nil, opts.now_ms()
 		local program, why, code = start({ path = self.path, words = call.words, directory = how.directory.path, environment = environment, container = container,
 			most_bytes = limits and limits.memory_bytes, pipes = how.on_pipes_of_its_own and c.WIN_PIPES_3_AND_4 or c.WIN_USUAL_PIPES })

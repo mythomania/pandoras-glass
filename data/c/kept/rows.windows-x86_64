@@ -1,7 +1,7 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version rows 4
 entry rows rows 4 windows-x86_64 rows.h ; data/c/rows/ data/c/LIBC/ ; data/c/claims/rows/looked-up.claims ; ;
-file cec02e67b4ddb5a4
+file 79e3fc170bdb2918
 input 02f9fe10c82120e0 data/c/claims/rows/looked-up.claims
 input 6c589ac53b14ac21 data/c/rows/rows.h
 input - data/c/rows/stddef.h

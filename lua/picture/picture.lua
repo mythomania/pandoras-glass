@@ -33,7 +33,6 @@
 local colors = require("picture.colors")
 local files = require("files.on_disk")
 local finishing = require("picture.finish")
-local lock = require("locked.lock")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local processes = require("locked.process")
@@ -47,7 +46,7 @@ local floor, max, min = math.floor, math.max, math.min
 local START_MS, STEP_MS = 20000, 120000
 -- What a process may have: addresses, and shared memory. The largest pictures need 4 bytes for each pixel in one piece, and some for the file.
 local LIMITS = { memory = 2 ^ 32, file = 2 ^ 27 }
---: is(LIMITS, lock.Limits)
+--: is(LIMITS, processes.Limits)
 -- How many processes there are at a time. One that has nothing to do is ended for another one.
 local PROCESSES = 4
 -- The most pixels that a process gives at once, and that an image has.

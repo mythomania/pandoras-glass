@@ -4,14 +4,13 @@
 --   tree_colors(options) -> a Colorer. options: { files, memory, root, start, wake, now_ms, log }: as linux.system has them; languages() -> those that there are by now (writing.languages)
 local colorers = require("writing.colorer")
 local languages = require("writing.languages")
-local lock = require("locked.lock")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local processes = require("locked.process")
 
 -- What a process may have: addresses, and shared memory, which its text goes through.
 local LIMITS = { memory = 2 ^ 32, file = 2 ^ 28 }
---: is(LIMITS, lock.Limits)
+--: is(LIMITS, processes.Limits)
 -- For how long it may calculate until it's ready, for a whole text, and for what was typed (ms). Who takes longer than that stays plain.
 local START_MS, TEXT_MS, TEXT_MS_FOR_BYTE, STEP_MS = 10000, 2000, 0.002, 5000
 -- Longer texts stay plain (bytes): a tree takes 40 times as much.

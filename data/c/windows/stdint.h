@@ -11,4 +11,6 @@ typedef long long int64_t;
 typedef unsigned long long uint64_t;
 typedef long long intptr_t;
 typedef unsigned long long uintptr_t;
+#define INT64_C(number) number##LL
+#define UINT64_C(number) number##ULL
 #endif

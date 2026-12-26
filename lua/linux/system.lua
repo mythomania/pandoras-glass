@@ -99,6 +99,7 @@ local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
+local lockeds = require("linux.locked")
 local memories = require("bind.memory")
 local networks = require("linux.network")
 local only_one = require("linux.only_one")
@@ -465,7 +466,7 @@ return function(opts)
 
 	local listen = listeners(opts.c, memory, socket, log)
 
-	local start = locked({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file,
+	local start = locked({ start = lockeds({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file, now_ms = process.now_ms }), wake = socket.wake,
 		now_ms = process.now_ms, log = log })
 
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
