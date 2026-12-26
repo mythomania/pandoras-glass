@@ -206,6 +206,9 @@ int win_window_put(win_window *window, int x, int y, int w, int h);
 int win_window_least(win_window *window, int w, int h);
 // While an edge of it is pulled, it stays so many times as wide as it's high; 0: as it's pulled.
 int win_window_shape(win_window *window, double shape);
+// Of one with WIN_CLEAR: only there it's a part of it for the pointer and what is dropped, also where nothing is seen; elsewhere they go through what is wholly clear, to whatever is behind.
+// places: four numbers for each: its left and upper edge, width and height. is_everywhere: then they don't count.
+int win_window_takes(win_window *window, const double *places, size_t count, int is_everywhere);
 // How much at its edges isn't a part of it for the pointer.
 int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 // about: WIN_WINDOW_ABOUT numbers: x, y, w, h; the same with a title bar and borders; device pixels for each logical one; 1 if it's minimized, 2 if it's as large as the screen, or 0

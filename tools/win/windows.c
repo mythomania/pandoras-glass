@@ -119,6 +119,51 @@ static void paint(win_window *window)
 	LeaveCriticalSection(&window->lock);
 }
 
+// Windows sends the pointer to what is behind where the alpha of a layered window is 0, and only there. So what is a part of it gets one that nobody sees.
+static void mark_taken(win_window *window, RECT area, bool is_taken)
+{
+	for (int y = area.top; y < area.bottom; y++) {
+		unsigned int *row = window->pixels + (size_t)y * window->picture_w;
+		for (int x = area.left; x < area.right; x++)
+			if (!(row[x] & 0xFEFFFFFF))
+				row[x] = is_taken ? 0x01000000 : 0;
+	}
+}
+
+static void mark(win_window *window, RECT area)
+{
+	if (!(window->looks & WIN_CLEAR) || (window->looks & (WIN_POPUP | WIN_THROUGH)))
+		return;
+	mark_taken(window, area, !window->is_taken_partly);
+	for (size_t at = 0; window->is_taken_partly && at + 4 <= window->taken_count; at += 4) {
+		const double *one = window->taken + at;
+		RECT there = { (int)one[0], (int)one[1], (int)(one[0] + one[2]), (int)(one[1] + one[3]) }, both;
+		if (IntersectRect(&both, &there, &area))
+			mark_taken(window, both, true);
+	}
+}
+
+GIVEN int win_window_takes(win_window *window, const double *places, size_t count, int is_everywhere)
+{
+	double *own = malloc(count * sizeof *own + 1);
+	if (!own) {
+		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+		return own_failure();
+	}
+	memcpy(own, places, count * sizeof *own);
+	EnterCriticalSection(&window->lock);
+	free(window->taken);
+	window->taken = own, window->taken_count = count, window->is_taken_partly = !is_everywhere;
+	if (window->picture) {
+		GdiFlush();
+		mark(window, (RECT){ 0, 0, window->picture_w, window->picture_h });
+	}
+	LeaveCriticalSection(&window->lock);
+	if (window->hwnd)
+		PostMessageW(window->hwnd, OWN_AGAIN, 0, 0);
+	return 0;
+}
+
 GIVEN int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1)
 {
 	if (w < 1 || h < 1 || (size_t)w * (size_t)h != count || x0 < 0 || y0 < 0 || x1 > w || y1 > h) {
@@ -150,6 +195,7 @@ GIVEN int win_window_draw(win_window *window, const unsigned int *pixels, size_t
 	GdiFlush();
 	for (int y = y0; y < y1 && x0 < x1; y++)
 		memcpy(window->pixels + (size_t)y * w + x0, pixels + (size_t)y * w + x0, (size_t)(x1 - x0) * sizeof *pixels);
+	mark(window, (RECT){ x0, y0, x1, y1 });
 	LeaveCriticalSection(&window->lock);
 	return 0;
 }
@@ -432,6 +478,10 @@ static LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam,
 			InvalidateRect(hwnd, NULL, FALSE);
 		if (!IsIconic(hwnd))
 			ReleaseSemaphore(wants_frames, 1, NULL);
+		return 0;
+	case OWN_AGAIN:
+		if (window->is_shown && (window->looks & WIN_CLEAR))
+			paint(window);
 		return 0;
 	case OWN_MENU: {
 		HMENU menu = GetSystemMenu(hwnd, FALSE);
@@ -819,6 +869,7 @@ GIVEN void win_window_close(win_window *window)
 		DeleteObject(window->bitmap);
 	}
 	DeleteCriticalSection(&window->lock);
+	free(window->taken);
 	free(window);
 }
 

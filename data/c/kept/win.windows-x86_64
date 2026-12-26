@@ -1,10 +1,10 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file 210f650b3a55acb3
-input 96f377af64e6f283 data/c/claims/win/looked-up.claims
+file 4fddfde07eab6841
+input 4e1bf12a496fa66b data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input d9aa82629fdec490 data/c/win/win.h
+input 53592c0d8bafc562 data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 8f9d0d47329163c7 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
@@ -136,6 +136,7 @@ needs win_window_present	declare win_window_present;kind win_window;
 needs win_window_put	declare win_window_put;kind win_window;
 needs win_window_shape	declare win_window_shape;kind win_window;
 needs win_window_take_keyboard	declare win_window_take_keyboard;kind win_window;
+needs win_window_takes	declare win_window_takes;kind win_window;
 needs win_window_typing	declare win_window_typing;kind win_window;
 needs win_write	declare win_write;kind win_file;
 needs win_written	declare win_written;
@@ -235,9 +236,10 @@ call win_window_present	54820 499
 call win_window_put	55320 755
 call win_window_shape	56076 576
 call win_window_take_keyboard	56653 517
-call win_window_typing	57171 862
-call win_write	58034 765
-call win_written	58800 640
+call win_window_takes	57171 1025
+call win_window_typing	58197 862
+call win_write	59060 765
+call win_written	59826 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -343,6 +345,7 @@ declare win_window_present	int32_t @win_window_present(void *) __asm__("win_wind
 declare win_window_put	int32_t @win_window_put(void *, int32_t, int32_t, int32_t, int32_t) __asm__("win_window_put");
 declare win_window_shape	int32_t @win_window_shape(void *, double) __asm__("win_window_shape");
 declare win_window_take_keyboard	int32_t @win_window_take_keyboard(void *) __asm__("win_window_take_keyboard");
+declare win_window_takes	int32_t @win_window_takes(void *, void *, uint64_t, int32_t) __asm__("win_window_takes");
 declare win_window_typing	int32_t @win_window_typing(void *, int32_t, int32_t, int32_t, int32_t, int32_t) __asm__("win_window_typing");
 declare win_write	int32_t @win_write(void *, void *, uint64_t) __asm__("win_write");
 declare win_written	int32_t @win_written(const char *, void *, uint64_t) __asm__("win_written");
@@ -364,7 +367,7 @@ release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 59441
+values 60467
 
 -- win_about
 local core, library = ...
@@ -2191,6 +2194,30 @@ return function(window)
 	local call = C
 	if library.callback_count > 0 or window.cell.leads_back then call = core.calling(library, C, core.list(window)) end
 	local result = call(window.cell.pointer)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_window_takes
+local core, library = ...
+local C = library.find("win_window_takes")
+
+return function(window, places, is_everywhere)
+	core.handle("win_window_takes, window", library.kinds.win_window, window)
+	core.memory("win_window_takes, places", library.layouts.Doubles, places, 0)
+	core.whole("win_window_takes, is_everywhere", is_everywhere, -2147483648, 2147483647)
+	core.apart("win_window_takes, window and places", window.cell, places.store, true, false)
+	core.connect("win_window_takes, places", places, true, core.none, library)
+	local count_size = places.length
+	core.whole("win_window_takes, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or window.cell.leads_back or places.store.leads_back then call = core.calling(library, C, core.list(window, places)) end
+	local result = call(window.cell.pointer, places.p, count_size, is_everywhere)
 	if result < 0 then
 		core.raise()
 		return nil, tonumber(result)
