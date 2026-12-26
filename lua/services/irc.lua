@@ -9,6 +9,8 @@ local M = {}
 --: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
 --: JOIN_takes = { channel = List(String), key = Optional(List(String)) }
 --: JOIN_gives_item = { reply = String, parameters = List(String) }
+--: NAMES_takes = { channel = Optional(List(String)), target = Optional(String) }
+--: NAMES_gives_item = { reply = String, parameters = List(String) }
 --: PRIVMSG_takes = { msgtarget = String, ["text to be sent"] = String }
 --: PRIVMSG_gives_item = { reply = String, parameters = List(String) }
 
@@ -115,6 +117,49 @@ function M.read_List_of_JOIN_gives_item(value)
 end
 --: is_function(M.read_List_of_JOIN_gives_item, { Optional(Json) }, { Optional(List(JOIN_gives_item)) })
 
+function M.write_NAMES_gives_item(value)
+	--: is(value, NAMES_gives_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.reply = M.write_text(value.reply)
+	fields.parameters = M.write_List_of_text(value.parameters)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_NAMES_gives_item, { NAMES_gives_item }, { Json })
+function M.read_NAMES_gives_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.reply)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_text(fields.parameters)
+	if v2 == nil then return nil end
+	return { reply = v1, parameters = v2 }
+end
+--: is_function(M.read_NAMES_gives_item, { Optional(Json) }, { Optional(NAMES_gives_item) })
+
+function M.write_List_of_NAMES_gives_item(value)
+	--: is(value, List(NAMES_gives_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_NAMES_gives_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_NAMES_gives_item, { List(NAMES_gives_item) }, { Json })
+function M.read_List_of_NAMES_gives_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(NAMES_gives_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_NAMES_gives_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_NAMES_gives_item, { Optional(Json) }, { Optional(List(NAMES_gives_item)) })
+
 function M.write_PRIVMSG_gives_item(value)
 	--: is(value, PRIVMSG_gives_item)
 	local fields = {}
@@ -174,6 +219,24 @@ function M.JOIN(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.JOIN, { services.Connection, JOIN_takes, Function({ Optional(List(JOIN_gives_item)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+-- By using the NAMES command, a user can list all nicknames that are visible to him.
+function M.NAMES(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, NAMES_takes)
+	--: is(done, Function({ Optional(List(NAMES_gives_item)), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	local v1 = arguments.channel
+	if v1 ~= nil then own.channel = M.write_List_of_text(v1) end
+	local v2 = arguments.target
+	if v2 ~= nil then own.target = M.write_text(v2) end
+	return connection.call("NAMES", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_List_of_NAMES_gives_item(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.NAMES, { services.Connection, NAMES_takes, Function({ Optional(List(NAMES_gives_item)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 -- PRIVMSG is used to send private messages between users, as well as to send messages to channels.
 function M.PRIVMSG(connection, arguments, done, hearing)

@@ -3,7 +3,8 @@
 --   irc_chat({ tools, connection, nick, channel }) -> a chat.Chat. nick: what the connection was made with. channel: such as "#place"
 --
 -- It joins the channel once something is asked of it, and stays. A message is a line, and short: 512 bytes with all that the server puts around
--- it, which cuts off the rest without a word. So one that is longer, or has several lines, fails.
+-- it, which cuts off the rest without a word. So one that is longer, or has several lines, fails. Replies, reactions, editing and removing need message tags,
+-- and several lines a batch of them (IRCv3), which net.irc doesn't speak. Files aren't sent over the server at all.
 local chats = require("chats.chat")
 local irc = require("services.irc")
 local outcomes = require("services.outcomes")
@@ -29,7 +30,7 @@ return function(options)
 	local is_in, is_followed = false, false
 	local followers = {}
 	-- has_missed: whether it heard before the channel was left
-	--: Hearer = { follower = results.Follower(Message), has_missed = Boolean, has_begun = Boolean }
+	--: Hearer = { follower = results.Follower(chats.Happening), has_missed = Boolean, has_begun = Boolean }
 	--: is(followers, Set(Hearer))
 	local function each(tell)
 		--: is(tell, Function({ Hearer }, {}))
@@ -38,9 +39,18 @@ return function(options)
 		for one in pairs(followers) do all[#all + 1] = one end
 		for _, one in ipairs(all) do if followers[one] then tell(one) end end
 	end
-	local function said(message)
+	-- Nothing but the message itself says which one it is.
+	local function say(sender, text)
+		--: is(sender, String)
+		--: is(text, String)
+		local own = nil
+		--: is(own, Optional(Message))
+		local message = { sender_name = sender, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = sender == nick, answers = nil, file = nil,
+			is_same_as = function(other) return other == own end }
 		--: is(message, Message)
-		each(function(one) one.follower.heard(message) end)
+		own = message
+		each(function(one) one.follower.heard({ is = "said", message = message }) end)
+		return message
 	end
 	local function away(why)
 		--: is(why, String)
@@ -72,7 +82,7 @@ return function(options)
 			local text = schema.text(given[2]) or ""
 			-- What "/me waves" sends; the others of this kind aren't for people (CTCP).
 			local acted = text:match("^\1ACTION (.-)\1?$")
-			if acted or text:sub(1, 1) ~= "\1" then said({ sender_name = who, text = acted or text, said_at_unix_seconds = tools.unix_time(), is_mine = who == nick }) end
+			if acted or text:sub(1, 1) ~= "\1" then say(who, acted or text) end
 		elseif who == nick then
 			prefix = from
 			if happening.what == "NICK" then nick = first
@@ -110,6 +120,29 @@ return function(options)
 	--: is_function(join, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	return {
+		can_have_lines = false,
+		list_people = function(told)
+			--: is(told, results.Told(List(chats.Person)))
+			local steps = results.steps()
+			join(steps, told, function()
+				steps.now(irc.NAMES(connection, { channel = { channel }, target = nil }, outcomes.expect(false, told, function(replies)
+					--: is(replies, List(irc.NAMES_gives_item))
+					local all = {}
+					--: is(all, List(chats.Person))
+					for _, one in ipairs(replies) do
+						if one.reply == "RPL_NAMREPLY" then
+							-- Before a name can stand what somebody may do here, such as "@" (RFC 2812, 353), and newer servers have more signs.
+							for name in (one.parameters[#one.parameters] or ""):gmatch("[^ ]+") do
+								local own = name:gsub("^[~&@%%+!]+", "")
+								all[#all + 1] = { name = own, shown_name = nil, is_me = own == nick }
+							end
+						end
+					end
+					told(results.done(all))
+				end)))
+			end)
+			return steps.running
+		end,
 		send_text = function(text, told)
 			--: is(text, String)
 			--: is(told, results.Told(Message))
@@ -121,17 +154,14 @@ return function(options)
 					return steps.now(results.later(tools, told, results.failed(("%d bytes are too long: a message has at most %d here"):format(#text, LONGEST - around))))
 				end
 				steps.now(irc.PRIVMSG(connection, { msgtarget = channel, ["text to be sent"] = text }, outcomes.expect(true, told, function()
-					local message = { sender_name = nick, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = true }
-					--: is(message, Message)
 					-- The server doesn't tell anybody what they said themselves.
-					said(message)
-					told(results.done(message))
+					told(results.done(say(nick, text)))
 				end)))
 			end)
 			return steps.running
 		end,
 		follow_messages = function(follower)
-			--: is(follower, results.Follower(Message))
+			--: is(follower, results.Follower(chats.Happening))
 			local own = { follower = results.steady(follower), has_missed = false, has_begun = false }
 			--: is(own, Hearer)
 			tools.wake(function()

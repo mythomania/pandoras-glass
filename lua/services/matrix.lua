@@ -7,12 +7,22 @@ local M = {}
 
 --: local Json = json.Json
 --: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: GetContentAuthed_takes = { serverName = String, mediaId = String, timeout_ms = Optional(Number) }
+--: GetOneRoomEvent_takes = { roomId = String, eventId = String }
+--: GetOneRoomEvent_gives_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: GetOneRoomEvent_gives = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetOneRoomEvent_gives_unsigned), room_id = String }
+--: GetJoinedMembersByRoom_takes = { roomId = String }
+--: GetJoinedMembersByRoom_gives_joined_value = { avatar_url = Optional(String), display_name = Optional(String) }
+--: GetJoinedMembersByRoom_gives = { joined = Optional(Map(String, GetJoinedMembersByRoom_gives_joined_value)) }
 --: GetRoomEvents_takes = { roomId = String, from = Optional(String), to = Optional(String), dir = OneOf("b", "f"), limit = Optional(Number), filter = Optional(String) }
 --: GetRoomEvents_gives_chunk_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
 --: GetRoomEvents_gives_chunk_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetRoomEvents_gives_chunk_item_unsigned), room_id = String }
 --: GetRoomEvents_gives_state_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
 --: GetRoomEvents_gives_state_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetRoomEvents_gives_state_item_unsigned), room_id = String }
 --: GetRoomEvents_gives = { chunk = List(GetRoomEvents_gives_chunk_item), ["end"] = Optional(String), start = String, state = Optional(List(GetRoomEvents_gives_state_item)) }
+--: RedactEvent_body = { reason = Optional(String) }
+--: RedactEvent_takes = { roomId = String, eventId = String, txnId = String, body = RedactEvent_body }
+--: RedactEvent_gives = { event_id = Optional(String) }
 --: SendMessage_takes = { roomId = String, eventType = String, txnId = String, body = Map(String, Json) }
 --: SendMessage_gives = { event_id = String }
 --: Sync_takes = { filter = Optional(String), since = Optional(String), full_state = Optional(Boolean), set_presence = Optional(OneOf("offline", "online", "unavailable")), timeout = Optional(Number) }
@@ -51,6 +61,8 @@ local M = {}
 --: Sync_gives_rooms_leave_value = { account_data = Optional(Sync_gives_rooms_leave_value_account_data), state = Optional(Sync_gives_rooms_leave_value_state), timeline = Optional(Sync_gives_rooms_leave_value_timeline) }
 --: Sync_gives_rooms = { invite = Optional(Map(String, Sync_gives_rooms_invite_value)), join = Optional(Map(String, Sync_gives_rooms_join_value)), knock = Optional(Map(String, Sync_gives_rooms_knock_value)), leave = Optional(Map(String, Sync_gives_rooms_leave_value)) }
 --: Sync_gives = { account_data = Optional(Sync_gives_account_data), device_lists = Optional(Map(String, Json)), device_one_time_keys_count = Optional(Map(String, Number)), next_batch = String, presence = Optional(Sync_gives_presence), rooms = Optional(Sync_gives_rooms), to_device = Optional(Map(String, Json)) }
+--: UploadContent_takes = { filename = Optional(String), body = Json }
+--: UploadContent_gives = { content_uri = String }
 
 function M.is_something(value)
 	--: is(value, Optional(Json))
@@ -111,6 +123,146 @@ function M.read_Map_of_any(value)
 	return own
 end
 --: is_function(M.read_Map_of_any, { Optional(Json) }, { Optional(Map(String, Json)) })
+
+function M.write_GetOneRoomEvent_gives_unsigned(value)
+	--: is(value, GetOneRoomEvent_gives_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetOneRoomEvent_gives_unsigned, { GetOneRoomEvent_gives_unsigned }, { Json })
+function M.read_GetOneRoomEvent_gives_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_GetOneRoomEvent_gives_unsigned, { Optional(Json) }, { Optional(GetOneRoomEvent_gives_unsigned) })
+
+function M.write_GetOneRoomEvent_gives(value)
+	--: is(value, GetOneRoomEvent_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_GetOneRoomEvent_gives_unsigned(v7) end
+	fields.room_id = M.write_text(value.room_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetOneRoomEvent_gives, { GetOneRoomEvent_gives }, { Json })
+function M.read_GetOneRoomEvent_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_GetOneRoomEvent_gives_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	local v8 = M.read_text(fields.room_id)
+	if v8 == nil then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7, room_id = v8 }
+end
+--: is_function(M.read_GetOneRoomEvent_gives, { Optional(Json) }, { Optional(GetOneRoomEvent_gives) })
+
+function M.write_GetJoinedMembersByRoom_gives_joined_value(value)
+	--: is(value, GetJoinedMembersByRoom_gives_joined_value)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.avatar_url
+	if v1 ~= nil then fields.avatar_url = M.write_text(v1) end
+	local v2 = value.display_name
+	if v2 ~= nil then fields.display_name = M.write_text(v2) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetJoinedMembersByRoom_gives_joined_value, { GetJoinedMembersByRoom_gives_joined_value }, { Json })
+function M.read_GetJoinedMembersByRoom_gives_joined_value(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.avatar_url)
+	if v1 == nil and M.is_something(fields.avatar_url) then return nil end
+	local v2 = M.read_text(fields.display_name)
+	if v2 == nil and M.is_something(fields.display_name) then return nil end
+	return { avatar_url = v1, display_name = v2 }
+end
+--: is_function(M.read_GetJoinedMembersByRoom_gives_joined_value, { Optional(Json) }, { Optional(GetJoinedMembersByRoom_gives_joined_value) })
+
+function M.write_Map_of_GetJoinedMembersByRoom_gives_joined_value(value)
+	--: is(value, Map(String, GetJoinedMembersByRoom_gives_joined_value))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_GetJoinedMembersByRoom_gives_joined_value(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_GetJoinedMembersByRoom_gives_joined_value, { Map(String, GetJoinedMembersByRoom_gives_joined_value) }, { Json })
+function M.read_Map_of_GetJoinedMembersByRoom_gives_joined_value(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, GetJoinedMembersByRoom_gives_joined_value))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_GetJoinedMembersByRoom_gives_joined_value(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_GetJoinedMembersByRoom_gives_joined_value, { Optional(Json) }, { Optional(Map(String, GetJoinedMembersByRoom_gives_joined_value)) })
+
+function M.write_GetJoinedMembersByRoom_gives(value)
+	--: is(value, GetJoinedMembersByRoom_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.joined
+	if v1 ~= nil then fields.joined = M.write_Map_of_GetJoinedMembersByRoom_gives_joined_value(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetJoinedMembersByRoom_gives, { GetJoinedMembersByRoom_gives }, { Json })
+function M.read_GetJoinedMembersByRoom_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_GetJoinedMembersByRoom_gives_joined_value(fields.joined)
+	if v1 == nil and M.is_something(fields.joined) then return nil end
+	return { joined = v1 }
+end
+--: is_function(M.read_GetJoinedMembersByRoom_gives, { Optional(Json) }, { Optional(GetJoinedMembersByRoom_gives) })
 
 function M.write_GetRoomEvents_gives_chunk_item_unsigned(value)
 	--: is(value, GetRoomEvents_gives_chunk_item_unsigned)
@@ -336,6 +488,44 @@ function M.read_GetRoomEvents_gives(value)
 	return { chunk = v1, ["end"] = v2, start = v3, state = v4 }
 end
 --: is_function(M.read_GetRoomEvents_gives, { Optional(Json) }, { Optional(GetRoomEvents_gives) })
+
+function M.write_RedactEvent_body(value)
+	--: is(value, RedactEvent_body)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.reason
+	if v1 ~= nil then fields.reason = M.write_text(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_RedactEvent_body, { RedactEvent_body }, { Json })
+function M.read_RedactEvent_body(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.reason)
+	if v1 == nil and M.is_something(fields.reason) then return nil end
+	return { reason = v1 }
+end
+--: is_function(M.read_RedactEvent_body, { Optional(Json) }, { Optional(RedactEvent_body) })
+
+function M.write_RedactEvent_gives(value)
+	--: is(value, RedactEvent_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.event_id
+	if v1 ~= nil then fields.event_id = M.write_text(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_RedactEvent_gives, { RedactEvent_gives }, { Json })
+function M.read_RedactEvent_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.event_id)
+	if v1 == nil and M.is_something(fields.event_id) then return nil end
+	return { event_id = v1 }
+end
+--: is_function(M.read_RedactEvent_gives, { Optional(Json) }, { Optional(RedactEvent_gives) })
 
 function M.write_SendMessage_gives(value)
 	--: is(value, SendMessage_gives)
@@ -1679,6 +1869,70 @@ function M.read_Sync_gives(value)
 end
 --: is_function(M.read_Sync_gives, { Optional(Json) }, { Optional(Sync_gives) })
 
+function M.write_UploadContent_gives(value)
+	--: is(value, UploadContent_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content_uri = M.write_text(value.content_uri)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_UploadContent_gives, { UploadContent_gives }, { Json })
+function M.read_UploadContent_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.content_uri)
+	if v1 == nil then return nil end
+	return { content_uri = v1 }
+end
+--: is_function(M.read_UploadContent_gives, { Optional(Json) }, { Optional(UploadContent_gives) })
+
+function M.getContentAuthed(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetContentAuthed_takes)
+	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.serverName = M.write_text(arguments.serverName)
+	own.mediaId = M.write_text(arguments.mediaId)
+	local v3 = arguments.timeout_ms
+	if v3 ~= nil then own.timeout_ms = M.write_number(v3) end
+	return connection.call("getContentAuthed", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.getContentAuthed, { services.Connection, GetContentAuthed_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.getOneRoomEvent(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetOneRoomEvent_takes)
+	--: is(done, Function({ Optional(GetOneRoomEvent_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomId = M.write_text(arguments.roomId)
+	own.eventId = M.write_text(arguments.eventId)
+	return connection.call("getOneRoomEvent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_GetOneRoomEvent_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.getOneRoomEvent, { services.Connection, GetOneRoomEvent_takes, Function({ Optional(GetOneRoomEvent_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.getJoinedMembersByRoom(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetJoinedMembersByRoom_takes)
+	--: is(done, Function({ Optional(GetJoinedMembersByRoom_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomId = M.write_text(arguments.roomId)
+	return connection.call("getJoinedMembersByRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_GetJoinedMembersByRoom_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.getJoinedMembersByRoom, { services.Connection, GetJoinedMembersByRoom_takes, Function({ Optional(GetJoinedMembersByRoom_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
 function M.getRoomEvents(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetRoomEvents_takes)
@@ -1701,6 +1955,23 @@ function M.getRoomEvents(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.getRoomEvents, { services.Connection, GetRoomEvents_takes, Function({ Optional(GetRoomEvents_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.redactEvent(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, RedactEvent_takes)
+	--: is(done, Function({ Optional(RedactEvent_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomId = M.write_text(arguments.roomId)
+	own.eventId = M.write_text(arguments.eventId)
+	own.txnId = M.write_text(arguments.txnId)
+	own.body = M.write_RedactEvent_body(arguments.body)
+	return connection.call("redactEvent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_RedactEvent_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.redactEvent, { services.Connection, RedactEvent_takes, Function({ Optional(RedactEvent_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.sendMessage(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
@@ -1741,5 +2012,21 @@ function M.sync(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.sync, { services.Connection, Sync_takes, Function({ Optional(Sync_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.uploadContent(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, UploadContent_takes)
+	--: is(done, Function({ Optional(UploadContent_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	local v1 = arguments.filename
+	if v1 ~= nil then own.filename = M.write_text(v1) end
+	own.body = M.write_any(arguments.body)
+	return connection.call("uploadContent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_UploadContent_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.uploadContent, { services.Connection, UploadContent_takes, Function({ Optional(UploadContent_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

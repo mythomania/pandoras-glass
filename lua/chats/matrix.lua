@@ -1,32 +1,107 @@
 -- A room on a Matrix server (net.openapi, data/net/matrix.json).
 --
---   matrix({ tools, connection, room, user }) -> a chat.Chat and a chat.PastMessages. room: its id, "!...". user: "@name:server", who the connection is
---     signed for, and who has to be in the room
+--   matrix({ tools, connection, room, user }) -> a chat.Chat. room: its id, "!...". user: "@name:server", who the connection is signed for, and who has
+--     to be in the room
 --
--- It can't encrypt, so in a room that is encrypted nothing is sent, and all of this fails. Pictures and the like are only there as the text that
--- comes with them. sender_name is "@name:server".
+-- It can't encrypt, so in a room that is encrypted nothing is sent, and all of this fails. sender_name is "@name:server".
+-- What was edited, and what a reaction or a reply is about, only comes as the id of a message. If that one wasn't heard here before, it's asked for,
+-- and is told as it was before all edits. A file is kept by the server even when its message is removed.
 local chats = require("chats.chat")
 local hash = require("web.hash")
 local json = require("web.json")
 local matrix = require("services.matrix")
 local outcomes = require("services.outcomes")
 local results = require("results")
+local schema = require("net.schema")
 local services = require("net.service")
 
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
 --: extends(Tools, results.Tools)
 --: Options = { tools = Tools, connection = services.Connection, room = String, user = String }
 --: local Message = chats.Message
+--: local Happening = chats.Happening
+--: local Steps = results.Steps
 --: local Json = json.Json
+--: Event = { type = String, event_id = String, sender = String, origin_server_ts = Number, content = Map(String, Json) }
+-- Of a reaction, by the event that made it.
+--: Kept = { message = Message, reaction = chats.Reaction }
 --: Fail = Function({ results.Trouble }, {})
 
 -- How many messages are told at a time, how long the server may wait for something to happen, and when to ask again after it couldn't.
 local PART, WAIT_MS, AGAIN_MS = 50, 30000, 5000
+-- How many messages are known at least, for what is said about them later.
+local KNOWN = 1000
+-- What somebody has to be allowed to redact what others said, unless the room says something else (m.room.power_levels).
+local REDACT = 50
+
+-- step(i, go_on) for each number, one after the other, and then done(). Without recursion, as most of them go on at once.
+local function each(count, step, done)
+	--: is(count, Number)
+	--: is(step, Function({ Number, Function({}, {}) }, {}))
+	--: is(done, Function({}, {}))
+	local i, is_running, is_ready = 0, false, false
+	local function go()
+		is_ready = true
+		if is_running then return end
+		is_running = true
+		while is_ready do
+			is_ready, i = false, i + 1
+			if i > count then return done() end
+			step(i, go)
+		end
+		is_running = false
+	end
+	--: is_function(go, {}, {})
+	go()
+end
+local function object(fields)
+	--: is(fields, Map(String, Json))
+	return { is = "object", fields = fields }
+end
+--: is_function(object, { Map(String, Json) }, { Json })
 
 return function(options)
 	--: is(options, Options)
 	local tools, connection, room, user = options.tools, options.connection, options.room, options.user
-	local is_open = false
+	local is_open, is_moderator = false, false
+	-- What is known, by the ids of the events. The oldest go once there are too many.
+	local known, reactions, removed, edits, order = {}, {}, {}, {}, {}
+	--: is(known, Map(String, Message)); is(reactions, Map(String, Kept)); is(removed, Set(String)); is(edits, Set(String)); is(order, List(String))
+	local ids = weak_map() --: is(ids, Map(Message, String))
+	local function keep(id)
+		--: is(id, String)
+		order[#order + 1] = id
+		if #order < 2 * KNOWN then return end
+		for i = 1, KNOWN do
+			local old = order[i] or ""
+			known[old], reactions[old], removed[old], edits[old] = nil, nil, nil, nil
+		end
+		local left = {}
+		--: is(left, List(String))
+		for i = KNOWN + 1, #order do left[#left + 1] = order[i] end
+		order = left
+	end
+
+	-- What the state of the room says about who may do what.
+	local owners = {}
+	--: is(owners, Set(String))
+	local function take_state(kind, sender, content)
+		--: is(kind, String)
+		--: is(sender, String)
+		--: is(content, Map(String, Json))
+		if kind == "m.room.power_levels" then
+			local users = schema.fields(content.users)
+			local own = schema.number(users and users[user]) or schema.number(content.users_default) or 0
+			is_moderator = own >= (schema.number(content.redact) or REDACT)
+		elseif kind == "m.room.create" and (tonumber(schema.text(content.room_version) or "") or 0) >= 12 then
+			-- Since room version 12, who made it isn't in m.room.power_levels, and may do everything.
+			owners[sender] = true
+			for _, one in ipairs(schema.items(content.additional_creators) or {}) do
+				local name = schema.text(one)
+				if name then owners[name] = true end
+			end
+		end
+	end
 
 	-- What sync is to tell: of this room only what was said, and of its state only these.
 	local function filter(state, most)
@@ -35,7 +110,7 @@ return function(options)
 		return ('{"presence":{"types":[]},"account_data":{"types":[]},"room":{"rooms":[%s],"account_data":{"types":[]},"ephemeral":{"types":[]},"state":{"types":[%s]},"timeline":{"limit":%d}}}'):format(json.text(room), state, most)
 	end
 	--: is_function(filter, { String, Number }, { String })
-	local FILTER, ENCRYPTION = filter("", PART), filter('"m.room.encryption"', 1)
+	local FILTER, ENCRYPTION = filter("", PART), filter('"m.room.encryption","m.room.power_levels","m.room.create"', 1)
 
 	-- next_ only if the room isn't encrypted. Once it is, it stays so.
 	local function check(steps, fail, next_)
@@ -48,9 +123,11 @@ return function(options)
 			local own = answer.rooms and answer.rooms.join and answer.rooms.join[room]
 			if not own then return fail(results.failed(user .. " isn't in this room")) end
 			for _, one in ipairs(own.state and own.state.events or {}) do
+				take_state(one.type, one.sender, one.content)
 				if one.type == "m.room.encryption" then return fail(results.failed("the room is encrypted, which this can't do")) end
 			end
 			for _, one in ipairs(own.timeline and own.timeline.events or {}) do
+				take_state(one.type, one.sender, one.content)
 				if one.type == "m.room.encryption" then return fail(results.failed("the room is encrypted, which this can't do")) end
 			end
 			is_open = true
@@ -58,55 +135,277 @@ return function(options)
 		end)))
 	end
 
-	-- nil: it isn't something that somebody said.
-	local function read(kind, sender, at_ms, content)
+	-- Something in the room, told once it's there.
+	local function send(steps, kind, content, told, next_)
+		--: is(steps, Steps)
 		--: is(kind, String)
-		--: is(sender, String)
-		--: is(at_ms, Number)
 		--: is(content, Map(String, Json))
-		if kind == "m.room.encryption" or kind == "m.room.encrypted" then is_open = false end
-		local text = content.body
-		-- What was taken back has no text any more.
-		if kind ~= "m.room.message" or type(text) ~= "string" then return nil end
-		return { sender_name = sender, text = text, said_at_unix_seconds = at_ms / 1000, is_mine = sender == user }
+		--: is(told, Fail)
+		--: is(next_, Function({ String }, {}))
+		check(steps, told, function()
+			steps.now(matrix.sendMessage(connection, { roomId = room, eventType = kind, txnId = hash.hex(tools.random(16)), body = content }, outcomes.expect(true, told, function(answer)
+				--: is(answer, matrix.SendMessage_gives)
+				next_(answer.event_id)
+			end)))
+		end)
 	end
-	--: is_function(read, { String, String, Number, Map(String, Json) }, { Optional(Message) })
+	local function redact(id, told)
+		--: is(id, String)
+		--: is(told, results.Told(results.Nothing))
+		return matrix.redactEvent(connection, { roomId = room, eventId = id, txnId = hash.hex(tools.random(16)), body = { reason = nil } }, outcomes.expect(true, told, function() told(results.nothing) end))
+	end
+	--: is_function(redact, { String, results.Told(results.Nothing) }, { results.Running })
+	local function problem_of(text)
+		--: is(text, String)
+		if text == "" then return "there is nothing to say" end
+		if not json.is_utf8(text) then return "it isn't text" end
+		return nil
+	end
+
+	local message_of, reaction_of
+	local function say(content, quoted, told)
+		--: is(content, Map(String, Json))
+		--: is(quoted, Optional(chats.Quoted))
+		--: is(told, results.Told(Message))
+		local steps = results.steps()
+		send(steps, "m.room.message", content, told, function(id)
+			local message = message_of({ type = "m.room.message", event_id = id, sender = user, origin_server_ts = tools.unix_time() * 1000, content = content }, content, quoted)
+			if message then told(results.done(message)) else told(outcomes.no_answer(true)) end
+		end)
+		return steps.running
+	end
+	--: is_function(say, { Map(String, Json), Optional(chats.Quoted), results.Told(Message) }, { results.Running })
+
+	-- event: that of the message itself. content: how it is now. nil: it isn't something that somebody said, or has been removed.
+	message_of = function(event, content, answers)
+		--: is(event, Event)
+		--: is(content, Map(String, Json))
+		--: is(answers, Optional(chats.Quoted))
+		local body, kind, id = schema.text(content.body), schema.text(content.msgtype) or "m.text", event.event_id
+		if event.type ~= "m.room.message" or not body then return nil end
+		local text = body
+		local server, media = (schema.text(content.url) or ""):match("^mxc://([^/]+)/([^/]+)$")
+		local file, about = nil, schema.fields(content.info)
+		--: is(file, Optional(chats.SentFile))
+		if server and media then
+			local given = schema.text(content.filename)
+			local name = given or body
+			file = { name = name, content_type = schema.text(about and about.mimetype) or "application/octet-stream", size_bytes = schema.number(about and about.size), read = function(told)
+				local steps = results.steps_with_progress()
+				steps.now(matrix.getContentAuthed(connection, { serverName = server, mediaId = media, timeout_ms = nil }, outcomes.expect(false, told, function(value)
+					local own = schema.text(value)
+					if own then told(results.done(own)) else told(outcomes.no_answer(false)) end
+				end), { part = nil, progress = function(done, total) steps.tell_progress({ done = done, total = total, unit = "bytes" }) end }))
+				return steps.running
+			end }
+			if name == text then text = "" end
+		elseif answers then
+			-- What older programs put before a reply, for those that don't know replies: "> <@bob:example.org> what he said".
+			local rest = text:match("^> <@[^\n]*\n(.*)$")
+			while rest and rest:find("^>") do rest = rest:match("^[^\n]*\n(.*)$") end
+			text = rest and rest:gsub("^\n", "") or text
+		end
+		local is_mine = event.sender == user
+		local message = { sender_name = event.sender, text = text, said_at_unix_seconds = event.origin_server_ts / 1000, is_mine = is_mine, answers = answers, file = file,
+			is_same_as = function(other) return ids[other] == id end,
+			reply = function(own, told)
+				local problem = problem_of(own)
+				if problem then return results.later(tools, told, results.failed(problem)) end
+				return say({ msgtype = "m.text", body = own, ["m.relates_to"] = object({ ["m.in_reply_to"] = object({ event_id = id }) }) }, { sender_name = event.sender, text = text }, told)
+			end,
+			edit = is_mine and not file and function(own, told)
+				local problem = problem_of(own)
+				if problem then return results.later(tools, told, results.failed(problem)) end
+				local steps, now = results.steps(), { msgtype = kind, body = own }
+				--: is(now, Map(String, Json))
+				-- The body is for those that don't know what editing is.
+				send(steps, "m.room.message", { msgtype = kind, body = "* " .. own, ["m.new_content"] = object(now), ["m.relates_to"] = object({ rel_type = "m.replace", event_id = id }) }, told, function()
+					local edited = message_of(event, now, answers)
+					if edited then told(results.done(edited)) else told(outcomes.no_answer(true)) end
+				end)
+				return steps.running
+			end or nil,
+			remove = (is_mine or is_moderator or owners[user]) and function(told) return redact(id, told) end or nil,
+			react = function(own, told)
+				local problem = problem_of(own)
+				if problem then return results.later(tools, told, results.failed(problem)) end
+				local steps = results.steps()
+				send(steps, "m.reaction", { ["m.relates_to"] = object({ rel_type = "m.annotation", event_id = id, key = own }) }, told, function(reaction_id) told(results.done(reaction_of(reaction_id, own, user))) end)
+				return steps.running
+			end }
+		--: is(message, Message)
+		if not known[id] then keep(id) end
+		ids[message], known[id] = id, message
+		return message
+	end
+	--: is_function(message_of, { Event, Map(String, Json), Optional(chats.Quoted) }, { Optional(Message) })
+	reaction_of = function(id, text, by)
+		--: is(id, String)
+		--: is(text, String)
+		--: is(by, String)
+		return { text = text, by_name = by, is_mine = by == user, take_back = by == user and function(told) return redact(id, told) end or nil }
+	end
+	--: is_function(reaction_of, { String, String, String }, { chats.Reaction })
+
+	-- The event with this id as next_ gets it, or nil if there is none that this user may see.
+	local function fetch(steps, id, fail, next_)
+		--: is(steps, Steps)
+		--: is(id, String)
+		--: is(fail, Fail)
+		--: is(next_, Function({ Optional(Event) }, {}))
+		steps.now(matrix.getOneRoomEvent(connection, { roomId = room, eventId = id }, function(answer, outcome)
+			if answer then return next_({ type = answer.type, event_id = answer.event_id, sender = answer.sender, origin_server_ts = answer.origin_server_ts, content = answer.content }) end
+			if outcome.is == "refused" then return next_(nil) end
+			fail(outcomes.trouble(outcome, false))
+		end))
+	end
+	-- What something is about: next_(nil) if it isn't a message, or not any more.
+	local function find(steps, id, fail, next_)
+		--: is(steps, Steps)
+		--: is(id, String)
+		--: is(fail, Fail)
+		--: is(next_, Function({ Optional(Message) }, {}))
+		local own = known[id]
+		if own then return next_(own) end
+		fetch(steps, id, fail, function(event)
+			-- Asked for on and on, a chain of replies would lead to the beginning of the room.
+			local relation = event and schema.fields(event.content["m.relates_to"])
+			next_(event and message_of(event, event.content, relation and relation["m.in_reply_to"] ~= nil and { sender_name = nil, text = nil } or nil))
+		end)
+	end
+	local function said(steps, event, content, fail, next_)
+		--: is(steps, Steps)
+		--: is(event, Event)
+		--: is(content, Map(String, Json))
+		--: is(fail, Fail)
+		--: is(next_, Function({ Optional(Message) }, {}))
+		local relation = schema.fields(event.content["m.relates_to"])
+		local answered = schema.fields(relation and relation["m.in_reply_to"])
+		local id = schema.text(answered and answered.event_id)
+		if not id or schema.text(event.content.body) == nil then return next_(message_of(event, content, nil)) end
+		find(steps, id, fail, function(message)
+			local quoted = { sender_name = message and message.sender_name, text = not removed[id] and message and message.text or nil }
+			--: is(quoted, chats.Quoted)
+			next_(message_of(event, content, quoted))
+		end)
+	end
+	-- What an event replaces, or nil, and with what.
+	local function replaced_by(event)
+		--: is(event, Event)
+		local relation = schema.fields(event.content["m.relates_to"])
+		if event.type ~= "m.room.message" or not relation or schema.text(relation.rel_type) ~= "m.replace" then return nil, nil end
+		return schema.text(relation.event_id), schema.fields(event.content["m.new_content"])
+	end
+	--: is_function(replaced_by, { Event }, { Optional(String), Optional(Map(String, Json)) })
+
+	-- What an event means, or nil if it's nothing that a Chat tells.
+	local function understand(steps, event, fail, next_)
+		--: is(steps, Steps)
+		--: is(event, Event)
+		--: is(fail, Fail)
+		--: is(next_, Function({ Optional(Happening) }, {}))
+		local kind, content = event.type, event.content
+		if kind == "m.room.encryption" or kind == "m.room.encrypted" then is_open = false end
+		take_state(kind, event.sender, content)
+		local replaced, new = replaced_by(event)
+		if replaced then
+			edits[event.event_id] = true
+			keep(event.event_id)
+			return find(steps, replaced, fail, function(message)
+				-- Nobody can edit what others said, though anybody can send this.
+				if not message or not new or message.sender_name ~= event.sender then return next_(nil) end
+				local before = { type = "m.room.message", event_id = replaced, sender = event.sender, origin_server_ts = message.said_at_unix_seconds * 1000, content = new }
+				--: is(before, Event)
+				local now = message_of(before, new, message.answers)
+				if now then next_({ is = "edited", message = now }) else next_(nil) end
+			end)
+		elseif kind == "m.room.message" then
+			return said(steps, event, content, fail, function(message) if message then next_({ is = "said", message = message }) else next_(nil) end end)
+		elseif kind == "m.reaction" then
+			local relation = schema.fields(content["m.relates_to"])
+			local id, text = schema.text(relation and relation.event_id), schema.text(relation and relation.key)
+			if not id or not text then return next_(nil) end
+			return find(steps, id, fail, function(message)
+				if not message then return next_(nil) end
+				local reaction = reaction_of(event.event_id, text, event.sender)
+				reactions[event.event_id] = { message = message, reaction = reaction }
+				keep(event.event_id)
+				next_({ is = "reacted", message = message, reaction = reaction })
+			end)
+		elseif kind == "m.room.redaction" then
+			local id = schema.text(content.redacts) or ""
+			local taken, message = reactions[id], known[id]
+			if taken then return next_({ is = "reaction taken back", message = taken.message, reaction = taken.reaction }) end
+			if edits[id] then return next_(nil) end
+			removed[id] = true
+			if message then return next_({ is = "removed", message = message }) end
+			return fetch(steps, id, fail, function(own)
+				local gone = own and message_of(own, { body = "" }, nil)
+				if gone then next_({ is = "removed", message = gone }) else next_(nil) end
+			end)
+		end
+		next_(nil)
+	end
 
 	-- Backwards from one place to another; nil: from the newest, and to the first.
 	local function past(steps, from, to, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, Steps)
 		--: is(from, Optional(String))
 		--: is(to, Optional(String))
 		--: is(fail, Fail)
-		--: is(next_, Function({ List(Message), Optional(String) }, {}))
+		--: is(next_, Function({ List(Event), Optional(String) }, {}))
 		steps.now(matrix.getRoomEvents(connection, { roomId = room, dir = "b", from = from, to = to, limit = PART, filter = nil }, outcomes.expect(false, fail, function(answer)
 			--: is(answer, matrix.GetRoomEvents_gives)
 			local all = {}
-			--: is(all, List(Message))
-			for _, one in ipairs(answer.chunk) do all[#all + 1] = read(one.type, one.sender, one.origin_server_ts, one.content) end
+			--: is(all, List(Event))
+			for i, one in ipairs(answer.chunk) do all[i] = { type = one.type, event_id = one.event_id, sender = one.sender, origin_server_ts = one.origin_server_ts, content = one.content } end
 			next_(all, #answer.chunk > 0 and answer["end"] or nil)
 		end)))
 	end
 
-
 	local chat = {
+		can_have_lines = true,
 		send_text = function(text, told)
 			--: is(text, String)
 			--: is(told, results.Told(Message))
-			local steps = results.steps()
-			if text == "" then return results.later(tools, told, results.failed("there is nothing to say")) end
-			if not json.is_utf8(text) then return results.later(tools, told, results.failed("it isn't text")) end
+			local problem = problem_of(text)
+			if problem then return results.later(tools, told, results.failed(problem)) end
+			return say({ msgtype = "m.text", body = text }, nil, told)
+		end,
+		send_file = function(file, told)
+			--: is(file, chats.NewFile)
+			--: is(told, results.Told(Message))
+			local problem = problem_of(file.name) or problem_of(file.content_type) or file.text and problem_of(file.text)
+			if problem then return results.later(tools, told, results.failed(problem)) end
+			local steps = results.steps_with_progress()
 			check(steps, told, function()
-				steps.now(matrix.sendMessage(connection, { roomId = room, eventType = "m.room.message", txnId = hash.hex(tools.random(16)), body = { msgtype = "m.text", body = text } }, outcomes.expect(true, told, function()
-					local message = { sender_name = user, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = true }
-					--: is(message, Message)
-					told(results.done(message))
-				end)))
+				-- Until there is a message, nobody sees it. The server then has it for nothing.
+				steps.now(matrix.uploadContent(connection, { filename = nil, body = file.content }, outcomes.expect(false, told, function(answer)
+					--: is(answer, matrix.UploadContent_gives)
+					local kind = file.content_type:match("^(%a+)/") or ""
+					local content = { msgtype = (kind == "image" or kind == "audio" or kind == "video") and "m." .. kind or "m.file", body = file.text or file.name, filename = file.name, url = answer.content_uri,
+						info = object({ mimetype = file.content_type, size = #file.content }) }
+					--: is(content, Map(String, Json))
+					steps.now(say(content, nil, told))
+				end), { part = nil, progress = function(done, total)
+					-- That of the answer comes here, too.
+					if total == #file.content then steps.tell_progress({ done = done, total = total, unit = "bytes" }) end
+				end }))
 			end)
 			return steps.running
 		end,
+		list_people = function(told)
+			--: is(told, results.Told(List(chats.Person)))
+			return matrix.getJoinedMembersByRoom(connection, { roomId = room }, outcomes.expect(false, told, function(answer)
+				--: is(answer, matrix.GetJoinedMembersByRoom_gives)
+				local all = {}
+				--: is(all, List(chats.Person))
+				for name, one in pairs(answer.joined or {}) do all[#all + 1] = { name = name, shown_name = one.display_name, is_me = name == user } end
+				told(results.done(all))
+			end))
+		end,
 		follow_messages = function(given)
-			--: is(given, results.Follower(Message))
+			--: is(given, results.Follower(Happening))
 			local steps, is_over, follower = results.steps(), false, results.steady(given)
 			-- What the server calls the place up to which all was heard.
 			local since = nil
@@ -118,17 +417,25 @@ return function(options)
 				follower.interrupted(results.why(result))
 				tools.wake(function() if not is_over then look() end end, tools.now_ms() + AGAIN_MS)
 			end
-			local function tell(messages, now)
-				--: is(messages, List(Message))
+			local function tell(events, now)
+				--: is(events, List(Event))
 				--: is(now, String)
-				if is_over then return end
-				local is_first = since == nil
-				since = now
-				follower.started({ can_have_missed_some = false })
-				if not is_first then
-					for _, one in ipairs(messages) do if not is_over then follower.heard(one) end end
-				end
-				look()
+				local happenings = {}
+				--: is(happenings, List(Happening))
+				-- Nothing is told before all of it is understood: if that fails, it begins again at the same place.
+				each(since and #events or 0, function(i, go_on)
+					local event = events[i]
+					if event then understand(steps, event, fail, function(happening)
+						happenings[#happenings + 1] = happening
+						go_on()
+					end) end
+				end, function()
+					if is_over then return end
+					since = now
+					follower.started({ can_have_missed_some = false })
+					for _, one in ipairs(happenings) do if not is_over then follower.heard(one) end end
+					look()
+				end)
 			end
 			look = function() check(steps, fail, function()
 				local from = since
@@ -136,8 +443,8 @@ return function(options)
 					--: is(answer, matrix.Sync_gives)
 					local joined = answer.rooms and answer.rooms.join and answer.rooms.join[room]
 					local timeline, all = joined and joined.timeline, {}
-					--: is(all, List(Message))
-					for _, one in ipairs(timeline and timeline.events or {}) do all[#all + 1] = read(one.type, one.sender, one.origin_server_ts, one.content) end
+					--: is(all, List(Event))
+					for i, one in ipairs(timeline and timeline.events or {}) do all[i] = { type = one.type, event_id = one.event_id, sender = one.sender, origin_server_ts = one.origin_server_ts, content = one.content } end
 					if not from or not timeline or not timeline.limited then return tell(all, answer.next_batch) end
 					-- There were more than it tells at once: those between are asked for.
 					local function fill(at)
@@ -160,17 +467,40 @@ return function(options)
 	}
 	--: is(chat, chats.Chat)
 
-	local function list(from, told)
+	-- edited: what came up so far of edits, which stand before the messages, as the newest are first.
+	local function list(from, edited, told)
 		--: is(from, Optional(String))
+		--: is(edited, Map(String, Event))
 		--: is(told, results.Told(results.Part(Message)))
 		local steps = results.steps()
 		check(steps, told, function()
-			past(steps, from, nil, told, function(all, more) told(results.part(all, more and function(next_) return list(more, next_) end or nil)) end)
+			past(steps, from, nil, told, function(events, more)
+				local all = {}
+				--: is(all, List(Message))
+				each(#events, function(i, go_on)
+					local event = events[i]
+					if not event then return go_on() end
+					local replaced = replaced_by(event)
+					if replaced then
+						if not edited[replaced] or edited[replaced].sender ~= event.sender then edited[replaced] = event end
+						return go_on()
+					end
+					local by, new = edited[event.event_id], nil
+					--: is(new, Optional(Map(String, Json)))
+					if by and by.sender == event.sender then
+						local _, content = replaced_by(by)
+						new = content
+					end
+					said(steps, event, new or event.content, told, function(message)
+						all[#all + 1] = message
+						go_on()
+					end)
+				end, function() told(results.part(all, more and function(next_) return list(more, edited, next_) end or nil)) end)
+			end)
 		end)
 		return steps.running
 	end
-	--: is_function(list, { Optional(String), results.Told(results.Part(Message)) }, { results.Running })
-	local past_messages = { list_messages = function(told) return list(nil, told) end }
-	--: is(past_messages, chats.PastMessages)
-	return chat, past_messages
+	--: is_function(list, { Optional(String), Map(String, Event), results.Told(results.Part(Message)) }, { results.Running })
+	chat.list_messages = function(told) return list(nil, {}, told) end
+	return chat
 end

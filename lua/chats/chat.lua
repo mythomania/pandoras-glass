@@ -1,19 +1,85 @@
--- A place where people talk to each other, such as a channel or a room. That is two interfaces: not every one keeps what was said.
+-- A place where people talk to each other, such as a channel or a room.
 --
 --   Chat:
+--     can_have_lines: whether a text can have several lines. Which others are possible, only trying shows
 --     send_text(text, told): the Message, once the others can see it. It's one Message, or fails where it can't be one
---     follow_messages(follower) -> a Running: hears each Message from now on, one's own, too, wherever it was sent from
---   PastMessages:
---     list_messages(told): the newest first
---   Message: sender_name: as the others know them there. is_mine: whether whoever has the Chat said it
---     said_at_unix_seconds: by the clock of whoever took it, or of this computer where nobody says it
+--     send_file(file, told): likewise. text: what is said about it, or nil
+--     list_people(told): who is there, also those who don't look right now, where they still belong to it
+--     follow_messages(follower) -> a Running: hears what happens from now on, one's own doing, too, wherever that was done
+--     list_messages(told): the newest first, as they are now. nil where nobody keeps them; chats.remembered makes a Chat that does
+--   Happening.is:
+--     "said": message
+--     "edited": message, as it is now
+--     "removed": message, as it was, if somebody has heard it: otherwise its text is ""
+--     "reacted" and "reaction taken back": message, reaction. The second only of what was heard of this Chat before
+--   Message: sender_name: as they are known there, and nobody else. said_at_unix_seconds: by the clock of whoever took it, or of this computer where
+--     nobody says it
+--     is_mine: whether whoever has the Chat said it
+--     answers: what it replies to, or nil if it's no reply. What nobody can tell of that any more is nil
+--     file: with it; the text is what is said about it. size_bytes: nil if nobody said it
+--     is_same_as(other): whether it's the same one, perhaps before or after it was edited
+--     reply(text, told): the new Message. edit(text, told): this one with another text. remove(told): for everybody. react(reaction, told): with an
+--       emoji, or a short text. edit and remove are nil where that isn't allowed, as with most messages of others
+--   Reaction: text: the emoji. take_back: nil if it's somebody else's, or can't be
+--   Person: name: what sender_name has. shown_name: what they'd like to be called, or nil
+--
+--   chat.send_in_several(chat, text, told): each line that isn't empty as a Message of its own: { sent, unclear, not_sent, why }. It stops at the first that
+--     can't be sent. If some were sent before, that's still "done": not_sent has it and all that follow, or `unclear` has it, if nobody knows whether the
+--     others see it. For where can_have_lines is false
 local results = require("results")
 
 local M = {}
 
 --: local Running = results.Running
---: Message = { sender_name = String, text = String, said_at_unix_seconds = Number, is_mine = Boolean }
---: Chat = { send_text = Function({ String, results.Told(Message) }, { Running }), follow_messages = Function({ results.Follower(Message) }, { Running }) }
---: PastMessages = { list_messages = Function({ results.Told(results.Part(Message)) }, { Running }) }
+--: Quoted = { sender_name = Optional(String), text = Optional(String) }
+--: SentFile = { name = String, content_type = String, size_bytes = Optional(Number), read = Function({ results.Told(String) }, { Running }) }
+--: NewFile = { name = String, content_type = String, content = String, text = Optional(String) }
+--: Reaction = { text = String, by_name = String, is_mine = Boolean, take_back = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
+--: Message = { sender_name = String, text = String, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ String, results.Told(Message) }, { Running })), edit = Optional(Function({ String, results.Told(Message) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })), react = Optional(Function({ String, results.Told(Reaction) }, { Running })) }
+--: Said = { is = "said", message = Message }
+--: Edited = { is = "edited", message = Message }
+--: Removed = { is = "removed", message = Message }
+--: Reacted = { is = "reacted", message = Message, reaction = Reaction }
+--: TakenBack = { is = "reaction taken back", message = Message, reaction = Reaction }
+--: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
+--: Person = { name = String, shown_name = Optional(String), is_me = Boolean }
+--: Chat = { can_have_lines = Boolean, send_text = Function({ String, results.Told(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.Told(Message) }, { Running })), list_people = Function({ results.Told(List(Person)) }, { Running }), follow_messages = Function({ results.Follower(Happening) }, { Running }), list_messages = Optional(Function({ results.Told(results.Part(Message)) }, { Running })) }
+
+--: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
+
+function M.send_in_several(chat, text, told)
+	--: is(chat, Chat)
+	--: is(text, String)
+	--: is(told, results.Told(Several))
+	local steps, left, sent = results.steps(), {}, {}
+	--: is(left, List(String)); is(sent, List(Message))
+	for line in text:gmatch("[^\r\n]+") do if line:find("%S") then left[#left + 1] = line end end
+	local function tell(unclear, why)
+		--: is(unclear, Optional(String))
+		--: is(why, Optional(String))
+		local several = { sent = sent, unclear = unclear, not_sent = left, why = why } --: is(several, Several)
+		told(results.done(several))
+	end
+	local function send_next()
+		local line = left[1]
+		if not line then return tell(nil, nil) end
+		steps.now(chat.send_text(line, function(result)
+			if result.is == "done" then
+				sent[#sent + 1] = result.value
+				table.remove(left, 1)
+				return send_next()
+			end
+			if #sent == 0 then return told(result) end
+			if result.is ~= "unclear" then return tell(nil, results.why(result)) end
+			table.remove(left, 1)
+			tell(line, result.why)
+		end))
+	end
+	--: is_function(send_next, {}, {})
+	if #left == 0 then left[1] = text end
+	send_next()
+	return steps.running
+end
+--: is_function(M.send_in_several, { Chat, String, results.Told(Several) }, { Running })
 
 return M

@@ -5,14 +5,17 @@ local results = require("results")
 
 -- What most folders take for a name, less ".pdf" and a number.
 local MOST_NAME = 240
+-- A file is what it is: whoever prints it later chooses.
+local CHOICES = { most_copies = 1, sides = {}, papers = {}, trays = {}, can_choose_pages = false }
+--: is(CHOICES, printers.Choices)
 
 return function(tools, folder)
 	--: is(tools, results.Tools)
 	--: is(folder, folders.Folder)
-	return { print_pdf = function(document, told)
-		--: is(document, printers.Document)
+	return { find_choices = function(told) return results.later(tools, told, results.done(CHOICES)) end, print_pdf = function(document, told)
+		--: is(document, printers.Pdf)
 		--: is(told, results.Told(results.Nothing))
-		local problem = printers.problem_of_document(document)
+		local problem = printers.problem_of_pdf(document, CHOICES)
 		if problem then return results.later(tools, told, results.failed(problem)) end
 		local title, steps = printers.shortened(document.title:gsub("[/%c]", "-"), MOST_NAME), results.steps()
 		if not title:find("%S") then title = "untitled" end
@@ -29,7 +32,7 @@ return function(tools, folder)
 					number = number + 1
 					name = ("%s %d.pdf"):format(title, number)
 				end
-				steps.now(folder.add_file({ name = name, content = document.pdf }, function(added)
+				steps.now(folder.add_file({ name = name, content = document.content }, function(added)
 					if added.is == "done" then return told(results.nothing) end
 					-- Somebody can have taken the name since. If they haven't, it's the same again.
 					if added.is == "failed" and before ~= name then return try(name) end

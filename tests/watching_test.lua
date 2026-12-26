@@ -43,14 +43,14 @@ function M.a_log_of_a_folder()
 1 Folder: add_folder("d")
 1 done after some ms: Subfolder { name = "d" }
 2 Subfolder { name = "d" }: add_file(NewFile { name = "a", content = "]] .. ("x\\n"):rep(30) .. [["... (80 bytes) })
-2 done after some ms: File { name = "a", size_bytes = 80, changed_at_unix_seconds = then }
-3 File { name = "a", size_bytes = 80, changed_at_unix_seconds = then }: replace("new")
-3 done after some ms: File { name = "a", size_bytes = 3, changed_at_unix_seconds = then }
+2 done after some ms: File { name = "a", size_bytes = 80, changed_at_unix_seconds = then, is_program = false }
+3 File { name = "a", size_bytes = 80, changed_at_unix_seconds = then, is_program = false }: replace("new")
+3 done after some ms: File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false }
 4 Subfolder { name = "d" }: remove_if_empty()
 4 failed after some ms: WHY
 5 Subfolder { name = "d" }: list()
-5 done after some ms: { File { name = "a", size_bytes = 3, changed_at_unix_seconds = then } }
-6 File { name = "a", size_bytes = 3, changed_at_unix_seconds = then }: remove()
+5 done after some ms: { File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false } }
+6 File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false }: remove()
 6 done after some ms
 7 Folder: list()
 7 stopped after some ms: it was stopped]]
@@ -62,22 +62,27 @@ end
 function M.followers_and_parts()
 	local world, heard, follower = neighbors.new(support), {}, nil
 	local watcher = showing(world)
-	local message = { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false }
-	local watched = require("chats.chat_watched")
-	local chat = watched.Chat({ send_text = function() error("not asked for") end, follow_messages = function(own) follower = own return { stop = function() heard[#heard + 1] = "stop" end } end }, watcher)
-	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, heard = function(own) heard[#heard + 1] = own.text end, interrupted = function(why) heard[#heard + 1] = why end })
+	local message
+	message = { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, is_same_as = function(other) return other == message end }
+	local function rest(told) return results.later(world.tools, told, results.part({ message }, nil)) end
+	local function no() error("not asked for") end
+	local chat = require("chats.chat_watched").Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { stop = function() heard[#heard + 1] = "stop" end } end,
+		list_messages = function(told) return results.later(world.tools, told, results.part({ message, message }, rest)) end }, watcher)
+	eq(chat.send_file, nil)
+	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, heard = function(own) heard[#heard + 1] = own.is .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
 	follower.started({ can_have_missed_some = true })
-	follower.heard(message)
+	follower.heard({ is = "said", message = message })
 	follower.interrupted("gone")
 	running.stop()
 	running.stop()
-	eq(table.concat(heard, ", "), "started, hi, gone, stop, stop")
-	local function rest(told) return results.later(world.tools, told, results.part({ message }, nil)) end
-	local past = watched.PastMessages({ list_messages = function(told) return results.later(world.tools, told, results.part({ message, message }, rest)) end }, watcher)
-	eq(#world.value(function(told) return results.list_all(past.list_messages, told) end), 3)
-	local shown = 'Message { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false }'
-	eq((table.concat(world.log, "\n"):gsub("after %d+ ms", "after some ms")), table.concat({ "1 Chat: follow_messages()", "1 heard started, and can have missed some", "1 heard " .. shown, "1 heard interrupted: gone", "1 stopped after some ms",
-		"2 PastMessages: list_messages()", "2 done after some ms: { " .. shown .. ", " .. shown .. " } and more", "3 PastMessages: list_messages's list_more()", "3 done after some ms: { " .. shown .. " }" }, "\n"))
+	eq(table.concat(heard, ", "), "started, said hi, gone, stop, stop")
+	local all = world.value(function(told) return results.list_all(chat.list_messages, told) end)
+	eq(#all, 3)
+	eq(all[1].is_same_as(all[3]), true)
+	local shown = 'Message { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, answers = nil, file = nil }'
+	local on = "Chat { can_have_lines = false }"
+	eq((table.concat(world.log, "\n"):gsub("after %d+ ms", "after some ms")), table.concat({ "1 " .. on .. ": follow_messages()", "1 heard started, and can have missed some", "1 heard Said { message = " .. shown .. " }", "1 heard interrupted: gone", "1 stopped after some ms",
+		"2 " .. on .. ": list_messages()", "2 done after some ms: { " .. shown .. ", " .. shown .. " } and more", "3 " .. on .. ": list_messages's list_more()", "3 done after some ms: { " .. shown .. " }" }, "\n"))
 	world.close()
 end
 
