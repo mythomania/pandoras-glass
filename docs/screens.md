@@ -944,7 +944,7 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 | scrolling a long text over a blurred backdrop, the same | 12 ms, 20 ms | 18 ms, 26 ms |
 | a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second, with those of the controls | 65 | 66 |
 | the same: processor time per second, of all processes | 1.15 s, 0.69 of them for decoding | 1.21 s, 1.04 of them for decoding |
-| the same on a 3840×2160 screen | 49 to 53, 1.14 s, 0.71 of them for decoding | 47, 1.58 s |
+| the same on a 3840×2160 screen | 49 to 50, 1.13 s, 0.70 of them for decoding | 65 to 66, 2.07 s, 1.67 of them for decoding |
 
 **What makes scrolling fast on the card:**
 
@@ -952,7 +952,7 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 
-**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which cost the processor up to 0.85 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics needs about 16 ms for a frame of a film of that size, of which 7 are for the conversion, and doesn't reach 60 per second; the 7900 XTX hasn't been tried. What would save more:
+**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics needs about 16 ms for a frame of a film of that size, of which 7 are for the conversion, and doesn't reach 60 per second. The processor does, with almost twice the processor time. The 7900 XTX hasn't been tried. What would save more:
 
 1. **Decoding on the graphics card,** if it's allowed: the picture is on the card already, and nothing is copied. The same shader converts it.
 2. **Letting the card's process read the decoder's shared memory.** That saves two of the five copies, about 0.1 to 0.2 s per second at 3840×2160 and 60 per second. The decoder then needs several places to write to, and has to be told when each is free.

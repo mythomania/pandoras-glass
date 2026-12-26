@@ -385,9 +385,9 @@ make a frame depend on what is seen; each primitive has its box for that, and it
      A + 2√2 P + 8π pixels; P counts twice for the edges that clipping adds. Where the box reaches behind the viewer, only the rectangle counts.
 
    With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
-   Now it takes 3 to 8 ms in 2 to 4 orders, the longest 2.9 ms, and a scene with 20 draws 1 to 3 ms in one order (800x600, while turning). A triangle that alone is above the limit is drawn once for each part of its rectangle.
+   Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.
 
-   **On the software driver** nothing resets anything, so an order has no strict limit: it's filled so that it takes about 50 ms, by how long the last one took. The torus takes 80 to 115 ms there.
+   **On the software driver** nothing resets anything, so an order has no strict limit: it's filled so that it takes about 50 ms, by how long the last one took. The torus takes 80 to 88 ms there (median; 90 % within 111).
    Models are drawn on the card that draws windows, and by the software driver if none does; `MODELS_ON` in the environment names another for trials.
 
    **"Strict" means 50 ms times the error of the estimate,** which was put at 10 to 20 in a review before small triangles and more memory were measured. The kernel resets a card after 10 s.
