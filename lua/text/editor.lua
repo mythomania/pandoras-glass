@@ -272,6 +272,7 @@ function M.new(on, style)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
+		shares = function(content) if parts then parts.content = content end end,
 	}
 	self:follow_marks()
 	return self

@@ -33,6 +33,7 @@ export const sharing = (one, _other) => one;
  * @typedef {object} Options
  * @property {() => number} [now_ms]
  * @property {string | undefined} [text]
+ * @property {string | undefined} [content] a Version, in place of text
  * @property {boolean} [multiline]
  * @property {boolean} [can_change]
  * @property {boolean} [password]
@@ -69,7 +70,7 @@ export class Field {
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
-			text: saved?.text ?? options.text ?? "",
+			text: saved?.text ?? options.content ?? options.text ?? "",
 			/** All of it is to be selected when it gets the focus. */
 			is_selected: false,
 			select_all() {
@@ -153,6 +154,11 @@ export class Field {
 		this.touched();
 	}
 
+	/** @param {string} version */
+	become(version) {
+		this.replace_with(version);
+	}
+
 	/** Undoing is the browser's. @param {boolean} _is_forth */
 	can_step(_is_forth) {
 		return false;
@@ -230,6 +236,8 @@ export class Field {
 	}
 	/** @param {string} _version */
 	share(_version) {}
+	/** @param {string} _version */
+	know(_version) {}
 
 	/** Whoever does something to `on` calls it afterwards. */
 	touched() {

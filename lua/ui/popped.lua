@@ -74,7 +74,10 @@ local function open(o)
 	local _, _, w, h = tree.box_of(menu)
 	local popup, why = win:open_popup({ rect = o.place, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
 		gravity = "bottom_right", adjust = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, translucent = true })
-	if not popup then return nil, why end
+	if not popup then
+		ui:close()
+		return nil, why
+	end
 	ui:resize(ceil(w), ceil(h), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, win = win, kept = kept, now_ms = o.now_ms, gone = false }, Popped)
 end

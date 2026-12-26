@@ -15,9 +15,11 @@
 --   field:ask(): requests the focus; field.asks: true until it has it
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
+--     field:become(version): the same with a Version, such as of a long text that was read in parts
 --   field:can_step(is_forth), field:step(is_forth): undo and redo
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.pieces. field:go_to_change(): moves the caret to the first difference
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
+--     field:know(version): this one is in memory anyway, so what undoing brings back shares it
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
 --   field:recolored(): what is around its letters is drawn again, without scrolling to the caret
@@ -47,7 +49,7 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 -- The saved state, as in text.edit.
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
 -- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
---: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
+--: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
 -- line: the marker for line comments. around: the markers for block comments (as in writing.languages). blocks: as in text.line_edits. indent: one level of indentation if the text has none yet; a tab by default.
 --: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String), blocks = Optional(line_edits.Blocks) }
@@ -68,7 +70,7 @@ function M.new(o, saved)
 	if saved then
 		before = { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
 	end
-	local on = edits.new({ text = o.text, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
+	local on = edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
 	local code = nil
@@ -129,16 +131,15 @@ end
 
 function Field:replace_with(text)
 	--: is(text, String)
+	self:become(pieces.of(text))
+end
+
+function Field:become(version)
+	--: is(version, Version)
 	local on = self.on
-	local old = on:text()
-	if old == text then return end
-	local from, most = 0, math.min(#old, #text)
-	while from < most and old:byte(from + 1) == text:byte(from + 1) do from = from + 1 end
-	while from > 0 and (is_middle(old, from) or is_middle(text, from)) do from = from - 1 end
-	local after = 0
-	while after < most - from and old:byte(#old - after) == text:byte(#text - after) do after = after + 1 end
-	while after > 0 and is_middle(old, #old - after) do after = after - 1 end
-	local removed, inserted = old:sub(from + 1, #old - after), text:sub(from + 1, #text - after)
+	local from, to, other_to = pieces.changed(on.content, version)
+	if from == to and from == other_to then return end
+	local removed, inserted = on:between(from, to), pieces.between(version, from, other_to)
 	local parts = #removed > LONG and #inserted > LONG and by_lines(from, removed, inserted) or { { pos = from, removed = removed, inserted = inserted } }
 	--: is(parts, List(edits.Part))
 	local function moved(at)
@@ -151,7 +152,8 @@ function Field:replace_with(text)
 		end
 		return at + by
 	end
-	on:change(parts, "set", { { anchor = moved(on.anchor), caret = moved(on.caret) } })
+	local after = { anchor = moved(on.anchor), caret = moved(on.caret) } --: is(after, edits.Selection)
+	on:change(parts, "set", { after })
 	self:touched()
 end
 
@@ -223,6 +225,12 @@ function Field:share(version)
 	--: is(version, Version)
 	local shared = pieces.sharing(self.on.content, version)
 	self.on.content, self.before = shared, shared
+	self:know(version)
+end
+
+function Field:know(version)
+	--: is(version, Version)
+	self.on:know(version)
 end
 
 function Field:go_to_change()

@@ -48,7 +48,7 @@ if #wanted > 0 or token then
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
-local program, sharing, indexes
+local program, sharing, indexes, windows
 local function hear_asked(is_start)
 	local paths, by = {}, nil
 	for _, one in ipairs(asked.take()) do
@@ -86,6 +86,14 @@ local journal = require("everything.journal").new({
 		end, close = function() file:close() end }
 	end,
 	remove = function(name) sys.files.remove(state .. "/" .. name) end,
+	part = function(name, from, count)
+		local file = sys.files.open(state .. "/" .. name)
+		if not file then return nil end
+		local bytes = file:bytes(from, count)
+		file:close()
+		return bytes and bytes:text(0, bytes:size())
+	end,
+	freed = function() if windows then windows:freed() end end,
 	list = function()
 		local names = {}
 		for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
@@ -178,7 +186,7 @@ local person = require("ui.person").new(fonts, 1, false, nil, function(letters)
 end)
 local bus = sys.accessibility_bus()
 local copies
-local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
+windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
 local pixels = sys.memory.UInt32s(1)
 pixels:set(0, 0)
 local blank = { px = pixels, w = 1, h = 1 }

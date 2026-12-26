@@ -9,6 +9,13 @@
 --   text_files.is_text(bytes): whether it's UTF-8 without control characters that don't occur in texts. text_files.whole_letters(begins, most): the first `most` bytes of a file, or all if it has fewer, without
 --     an incomplete character at the end
 --   text_files.read(bytes) -> its text with "\n" as line endings, and its Form. text_files.read_as(bytes, form) -> its text for a known Form. text_files.write(text, form) -> bytes
+--   Long texts are read and written in parts, as putting them together would take several times their memory:
+--   text_files.reader({ id, is_guess, language }) -> Reader. id: the encoding, or nil to recognize it. is_guess: nobody has said it, so one that is certain counts instead
+--     add(bytes, is_last) -> "more"; or "again": it's in another encoding than its beginning looked like, so it has to be read from the beginning again, by a reader with next_id() as its id; or
+--       "none": it isn't a text
+--     finish() -> Read: content (a Version of ui.field), form, written, id, is_guess, sample. After the last part
+--   text_files.PART: how long the parts are: a file of no more is read and written at once. text_files.is_long(content): whether it's to be written in parts
+--   text_files.writer(content, form, written) -> next() -> the next bytes; nil after the last; or nil and why: as encoded, with the letter "" if there is none to tell of
 --     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end with it, otherwise "\n"
 --   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.pieces, known from then on. text_files.is_of(said, content): whether that is what was said about it: its digest, or its text or another digest, as earlier versions did. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
 local bit = require("bit")
@@ -25,6 +32,11 @@ local byte, min = string.byte, math.min
 --: Form = { mark = String, ends = String }
 
 --: local Written = encodings.Own
+--: ToRead = { id = Optional(String), is_guess = Boolean, language = Optional(String) }
+--: Read = { content = pieces.Pieces, form = Form, written = Written, id = String, is_guess = Boolean, sample = String }
+--: Added = OneOf("more", "again", "none")
+--: Reader = { add = Function({ String, Boolean }, { Added }), finish = Function({}, { Read }), next_id = Function({}, { String }) }
+--: Wrong = { letter = String, line = Number }
 
 M.encodings = encodings.all
 M.label = encodings.label
@@ -142,6 +154,140 @@ function M.write(text, form)
 	return form.mark .. (form.ends == "\n" and text or text:gsub("\n", "\r\n"))
 end
 --: is_function(M.write, { String, Form }, { String })
+
+-- In parts ----------------------------------------------------------------------------------------------------------
+
+local PART = 8 * 2 ^ 20
+M.PART = PART
+function M.is_long(content)
+	--: is(content, pieces.Pieces)
+	return content.bytes > PART
+end
+--: is_function(M.is_long, { pieces.Pieces }, { Boolean })
+
+-- How many bytes at the end belong to a character that may go on.
+local function cut_letter(bytes)
+	--: is(bytes, String)
+	for k = 1, min(3, #bytes) do
+		local one = byte(bytes, -k) or 0
+		if one >= 0xC0 then return k end
+		if one < 0x80 then return 0 end
+	end
+	return 0
+end
+--: is_function(cut_letter, { String }, { Number })
+local function count(text, what)
+	--: is(text, String); is(what, String)
+	local found, at = 0, text:find(what, 1, true)
+	while at do found, at = found + 1, text:find(what, at + #what, true) end
+	return found
+end
+--: is_function(count, { String, String }, { Number })
+
+function M.reader(o)
+	--: is(o, ToRead)
+	local id, is_guess, decoder, next_id = o.id, o.is_guess, nil, "" --: is(decoder, Optional(encodings.Decoder))
+	local rest, held, mark, ends, content, sample = "", "", nil, nil, pieces.of(""), nil
+	--: is(mark, Optional(String)); is(ends, Optional(String)); is(sample, Optional(String))
+	-- text: decoded, and whole characters.
+	local function take(text, is_last)
+		--: is(text, String); is(is_last, Boolean)
+		if held ~= "" then text, held = held .. text, "" end
+		if not is_last and byte(text, -1) == 13 then text, held = text:sub(1, -2), "\r" end
+		if not mark and text ~= "" then
+			mark = text:sub(1, 3) == MARK and MARK or ""
+			if mark ~= "" then text = text:sub(#MARK + 1) end
+		end
+		if not is_text(text) then return false end
+		if ends ~= "\n" and text:find("\n", 1, true) then
+			local before = ends
+			ends = count(text, "\r\n") == count(text, "\n") and "\r\n" or "\n"
+			if before and ends == "\n" then
+				-- Not all lines end the same way, so all ends stay as they are.
+				local all, at = pieces.of(""), 0
+				while at < content.bytes do
+					all, at = pieces.joined(all, pieces.of((pieces.between(content, at, at + PART):gsub("\n", "\r\n")))), at + PART
+				end
+				content = all
+			end
+		end
+		if ends == "\r\n" then text = text:gsub("\r\n", "\n") end
+		content = pieces.joined(content, pieces.of(text))
+		return true
+	end
+	--: is_function(take, { String, Boolean }, { Boolean })
+	-- What makes nothing of the bytes so far known: the encoding that they look like.
+	local function begin(bytes, is_last)
+		--: is(bytes, String); is(is_last, Boolean)
+		local now, is_only_guess = M.recognized(bytes, o.language, not is_last and #bytes or nil)
+		if not now then return false end
+		id, is_guess = now, is_only_guess
+		if now ~= "utf-8" or is_only_guess then decoder = encodings.decoder(now) end
+		return true
+	end
+	--: is_function(begin, { String, Boolean }, { Boolean })
+	local is_first = true
+	local function add(bytes, is_last)
+		--: is(bytes, String); is(is_last, Boolean)
+		if rest ~= "" then bytes, rest = rest .. bytes, "" end
+		if is_first then
+			is_first = false
+			if (not id or is_guess) and not begin(bytes, is_last) then return "none" end
+			-- Nothing better is known by now than what the person has seen so far.
+			if is_guess and o.id then id = o.id end
+			if id and (is_guess or id ~= "utf-8") then decoder = encodings.decoder(id) end
+		end
+		if not sample or not sample:find("[\128-\255]") then sample = M.sample(bytes) end
+		local own = decoder
+		if own then return take(own.push(bytes, is_last), is_last) and "more" or "none" end
+		local tail = is_last and 0 or cut_letter(bytes)
+		if tail > 0 then bytes, rest = bytes:sub(1, -tail - 1), bytes:sub(-tail) end
+		if is_text(bytes) then return take(bytes, is_last) and "more" or "none" end
+		if o.id then
+			-- Somebody has said that it's UTF-8, so what isn't stays as it is.
+			own = encodings.decoder("utf-8")
+			decoder = own
+			return take(own.push(bytes, is_last), is_last) and "more" or "none"
+		end
+		local now = M.recognized(bytes, o.language, not is_last and #bytes or nil)
+		if not now then return "none" end
+		next_id = now
+		return "again"
+	end
+	--: is_function(add, { String, Boolean }, { Added })
+	return { add = add, next_id = function() return next_id end, finish = function()
+		local own = decoder
+		return { content = content, form = { mark = mark or "", ends = ends or "\n" }, written = own and own.own or encodings.new("utf-8"), id = id or "utf-8", is_guess = is_guess, sample = sample or "" }
+	end }
+end
+--: is_function(M.reader, { ToRead }, { Reader })
+
+-- What is typed next to bytes that mean nothing can mean something together with them, but never across the end of a line. So parts end there, if one is near.
+local NEAR = 65536
+function M.writer(content, form, written)
+	--: is(content, pieces.Pieces); is(form, Form); is(written, Written)
+	local at, lines, is_first = 0, 0, true
+	return function()
+		if at >= content.bytes and not is_first then return nil, nil end
+		local to = min(content.bytes, at + PART)
+		if to < content.bytes then
+			local near = pieces.between(content, to - NEAR, to)
+			local k = #near
+			while k > 0 and byte(near, k) ~= 10 do k = k - 1 end
+			if k > 0 then to = to - #near + k else to = to - cut_letter(near) end
+		end
+		local text = pieces.between(content, at, to)
+		local before = lines
+		if written.id ~= "utf-8" then lines = lines + count(text, "\n") end
+		at = to
+		local bytes, letter, line = M.encoded(M.write(text, { mark = is_first and form.mark or "", ends = form.ends }), written)
+		is_first = false
+		if bytes then return bytes, nil end
+		local wrong = { letter = letter or "", line = before + (line or 1) } --: is(wrong, Wrong)
+		return nil, wrong
+	end
+end
+--: is_function(M.writer, { pieces.Pieces, Form, Written }, { Function({}, { Optional(String), Optional(Wrong) }) })
 
 -- How long a digest is.
 local DIGEST = 32
