@@ -6,14 +6,14 @@
 --       only_saves: files can only be saved over, as when a single one is shared (folders.single)
 --       trash: files.trash'. at(path) -> a folder.Folder
 --       keep(path, content, told): keeps the content that a file had before the device wrote to it; told(why): why it can't, or nil. nil: that isn't wanted
---   Shared: folder. removing: everything.removing's, removed: the folder that belongs to it; both nil if nothing can be moved there
+--   Shared: folder. files: everything.remote_files', removed: the folder with what it has moved to the trash; both nil if files can only be saved
 --
 -- A device that can change things saves, adds, renames and moves files and folders, all of it within the shared folder, and moves them to the trash. It can't delete anything, make a file
 -- executable, change properties, or make links, which could lead outside. Links aren't followed anyway (folders.on_disk), and where one leads isn't told if that is outside.
 -- What a file had is kept once for each series of saves by this device: not if the current content is from this device already.
 local files = require("files.file")
 local folders = require("folders.folder")
-local removing = require("everything.removing")
+local remote_files = require("everything.remote_files")
 local results = require("results")
 local trashes = require("files.trash")
 
@@ -24,7 +24,7 @@ local M = {}
 --: History = { written = Map(String, String), thrown = Map(String, Thrown), count = Number }
 --: Change = { only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
 --: Options = { folder = folders.Folder, path = String, history = History, tools = results.Tools, change = Optional(Change) }
---: Shared = { folder = folders.Folder, removing = Optional(removing.Removing), removed = Optional(folders.Folder) }
+--: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder) }
 --: Place = { folder = folders.Folder, path = String }
 -- Where something is again that was in the trash.
 --: Back = { path = String, name = String }
@@ -192,9 +192,9 @@ function M.new(o)
 		return { is = "other", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name }
 	end
 	local folder = folder_of(o.folder, o.path)
-	if not change or not arranges then return { folder = folder, removing = nil, removed = nil } end
+	if not change or not arranges then return { folder = folder, files = nil, removed = nil } end
 
-	-- Something in the trash, by the name that `put` gave for it.
+	-- Something in the trash, by the name that `put_in_trash` gave for it.
 	local function find_thrown(id, told)
 		--: is(id, String); is(told, results.Told(Optional(folders.Entry)))
 		local one = history.thrown[id]
@@ -250,7 +250,44 @@ function M.new(o)
 		end)
 	end
 	--: is_function(find_thrown, { String, results.Told(Optional(folders.Entry)) }, { Running })
-	return { folder = folder, removed = { list = function(told) return results.later(o.tools, told, results.part({})) end, find_one = find_thrown }, removing = { put = function(what, told)
+	local function copy(what, told)
+		--: is(what, remote_files.ToCopy); is(told, results.Told(remote_files.Copied))
+		local from, to = places[what.folder], places[what.to]
+		if not from or not to then return results.later(o.tools, told, results.failed(NOT_HERE)) end
+		if folders.problem_of_name(what.to_name) then return results.later(o.tools, told, results.failed("“" .. what.to_name .. "” can't be a name.")) end
+		local steps = results.steps_with_progress()
+		steps.now(folders.find_seen(from.folder, what.name, what.told_by ~= "" and what.told_by or nil, function(found)
+			if found.is ~= "done" then return told(found) end
+			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.NewPlace)
+			local running = nil --: is(running, Optional(Running))
+			local function ended(losses)
+				--: is(losses, List(results.Loss))
+				local copied = { losses = losses } --: is(copied, remote_files.Copied)
+				told(results.done(copied))
+			end
+			--: is_function(ended, { List(results.Loss) }, {})
+			if one.is == "file" then
+				running = folders.add_copy(one.file, place, function(copied)
+					if copied.is ~= "done" then return told(copied) end
+					local new = copied.value.value
+					history.written[below(to.path, new.name)] = new.file.version
+					ended(copied.value.losses)
+				end)
+			elseif one.is == "folder" then
+				if (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
+				running = folders.copy_folder(one, place, nil, function(copied)
+					if copied.is ~= "done" then return told(copied) end
+					ended(copied.value.losses)
+				end)
+			else return told(results.failed("Only files and folders can be copied.")) end
+			local follow = running.follow_progress
+			if follow then follow(steps.tell_progress) end
+			steps.now(running)
+		end))
+		return steps.running
+	end
+	--: is_function(copy, { remote_files.ToCopy, results.Told(remote_files.Copied) }, { Running })
+	return { folder = folder, removed = { list = function(told) return results.later(o.tools, told, results.part({})) end, find_one = find_thrown }, files = { copy = copy, put_in_trash = function(what, told)
 		local place = places[what.folder]
 		if not place then return results.later(o.tools, told, results.failed(NOT_HERE)) end
 		if what.told_by == "" or folders.problem_of_name(what.name) then return results.later(o.tools, told, results.failed("It can't be moved to the trash.")) end
@@ -262,7 +299,7 @@ function M.new(o)
 				history.count = history.count + 1
 				local id = ("%d"):format(history.count)
 				if there then history.thrown[id] = { path = now, told_by = there.told_by } end
-				local put = { name = id } --: is(put, removing.Put)
+				local put = { name = id } --: is(put, remote_files.Put)
 				told(results.done(put))
 			end)
 		end)

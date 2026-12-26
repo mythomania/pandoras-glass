@@ -399,7 +399,7 @@ local function begin_shared(now, gives, device, is_private)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
 	if kind == "dir" then
 		local own = limited(disk.at(path), path, false)
-		return { folder = own.folder, name = name or "/", can_change = change ~= nil, removing = own.removing, removed = own.removed }
+		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed }
 	end
 	if kind == "file" and name then
 		place = place == "" and "/" or place
