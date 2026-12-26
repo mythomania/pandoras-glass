@@ -5,7 +5,9 @@
 import { Changes } from "../things/changes.js";
 import * as code_colors from "../ui/code_colors.js";
 import * as bindings from "../ui/bindings.js";
+import * as effects from "../backdrop/effects.js";
 import * as looks from "../ui/looks.js";
+import { put_fonts } from "./fonts.js";
 import * as selections from "../window/selections.js";
 import * as stacks from "../window/stack.js";
 import { FILES, given_files, given_of } from "../window/transfer.js";
@@ -25,9 +27,6 @@ const EDGE = 10, SLOP = 4, FIRST_W = 640, FIRST_H = 480;
 
 /** The key of the row of buttons. */
 const BUTTONS = "buttons";
-
-/** Of what is behind a window, if its look says so. */
-const BLUR = "blur(16px)";
 
 const OWN = new CSSStyleSheet();
 OWN.replaceSync(`
@@ -54,7 +53,7 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 		position: absolute;
 		min-height: 0;
 		overflow: auto;
-		backdrop-filter: var(--behind);
+		backdrop-filter: var(--backdrop, none);
 		border: 1px solid var(--edge);
 		border-radius: var(--round);
 		box-shadow: 0 2px 8px rgb(0 0 0 / .25);
@@ -74,7 +73,7 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 	border-radius: var(--round);
 	background: none;
 	color: inherit;
-	backdrop-filter: var(--behind);
+	backdrop-filter: var(--backdrop, none);
 
 	> article { max-height: min(440px, 100dvh - 16px); overflow: auto; }
 	&::backdrop { background: none; }
@@ -496,9 +495,10 @@ export function presentation(shared) {
 			wear(page) {
 				const seen = options.seen();
 				const { is_paper = false } = view;
+				put_fonts(root.style, seen);
 				root.style.setProperty("--edge", is_paper ? looks.hex(seen.line) : "transparent");
+				root.style.setProperty("--backdrop", is_paper ? effects.css(seen.backdrop.window) : "none");
 				root.style.setProperty("--round", `${seen.round.window}px`);
-				root.style.setProperty("--behind", is_paper && seen.window < 1 && seen.blurs.window ? BLUR : "none");
 				root.classList.toggle("clear", !is_paper || seen.window === 0);
 				return put_on(page);
 			},
@@ -700,9 +700,10 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 	show({
 		root, prefix: "palette:", signal, kept, page, pictures,
 		wear(page) {
+			put_fonts(dialog.style, seen());
 			dialog.style.setProperty("--edge", looks.hex(seen().line));
+			dialog.style.setProperty("--backdrop", effects.css(seen().backdrop.finder));
 			dialog.style.setProperty("--round", `${seen().round.window}px`);
-			dialog.style.setProperty("--behind", seen().blurs.finder ? BLUR : "none");
 			return put_on(page);
 		},
 	});
@@ -730,7 +731,7 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
  */
 function copy_offered(offered, log) {
 	const type = selections.text_type(new Map(offered.types.map((one) => [one, true])));
-	if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(text)) log("The browser didn't allow copying."); });
+	if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(new Map([["text/plain", text]]))) log("The browser didn't allow copying."); });
 }
 
 /**

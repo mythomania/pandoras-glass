@@ -1141,8 +1141,9 @@ function UI:close() drop(self.root) end
 function UI:resize(w, h, scale)
 	--: is(scale, Number)
 	local hub = self.hub
+	-- One to the same size doesn't reach the views inside, as nothing is measured again.
+	if w ~= self.w or h ~= self.h then hub.sized = hub.sized + 1 end
 	self.w, self.h, hub.scale, hub.stale = w, h, scale, true
-	hub.sized = hub.sized + 1
 	hub.state:resize(w)
 	hub.damage = { { 0, 0, ceil(w * scale), ceil(h * scale) } }
 end
@@ -2366,6 +2367,25 @@ function M.box_around(node, x, y, w, h)
 	return x, y, w, h
 end
 --: is_function(M.box_around, { Node, Number, Number, Number, Number }, { Number, Number, Number, Number })
+
+--: Ground = { x = Number, y = Number, w = Number, h = Number, round = Number }
+
+-- Where the backgrounds in it lie (elements' ground), from back to front. Without those that are transformed.
+function UI:grounds()
+	local out = {} --: is(out, List(Ground))
+	local function walk(node)
+		--: is(node, Node)
+		local el = node.el
+		local round = el.kind == "drawing" and el.ground or nil
+		local box = round and box_of(node)
+		if round and box then out[#out + 1] = { x = box.x, y = box.y, w = box.w, h = box.h, round = round } end
+		for _, one in ipairs(node.nodes) do walk(one) end
+	end
+	--: is_function(walk, { Node }, {})
+	walk(self.root)
+	return out
+end
+--: is_function(UI.grounds, { UI }, { List(Ground) })
 
 -- The bounding box of its visible form.
 function M.box_of(node)

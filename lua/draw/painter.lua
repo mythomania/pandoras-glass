@@ -22,12 +22,14 @@
 --     now: from the group's coordinates to device pixels; rest: its place, or
 --     nil while it's moving; x0 to y1: its bounds, in its own coordinates
 --   on:bent(bend, is_coarse, contents): draws a distorted group (draw.bend) within the clip. contents(painter, level) draws one of the bend's levels, whose first pixel is 0, 0 there. is_coarse: one result for two by two pixels is enough
+--   on:filtered(plan, x0, y0, x1, y1, contents): draws a filtered group (draw.filter) at these pixels, which are the plan's target. contents(painter) draws the plan's first picture, whose first pixel is 0, 0 there
 --   on.is_slow: whether distorting many pixels takes too long for each frame
 --   on.is_going_on, on.is_bending: whether the current content is inside a movable
 --     for which this is true (draw.movable)
 --   on.cover: creates sources (draw.cover)
 local bends = require("draw.bend")
 local covers = require("draw.cover")
+local filters = require("draw.filter")
 local memory = require("bind.memory")
 local harfbuzz = require("text.harfbuzz")
 local movables = require("draw.movable")
@@ -54,6 +56,7 @@ local paints = require("draw.paint")
 --:     paint = Method({ covers.Source, paints.Paint, Affine }, {}),
 --:     whole = Method({ As, Function({ Painter }, {}) }, {}),
 --:     bent = Method({ bends.Bend, Boolean, Function({ Painter, bends.Level }, {}) }, {}),
+--:     filtered = Method({ filters.Plan, Number, Number, Number, Number, Function({ Painter }, {}) }, {}),
 --:     moving = Method({ movables.Movable, What, Affine, Optional(Place), Number, Number, Number, Number, Contents }, {}) }
 
 return {}

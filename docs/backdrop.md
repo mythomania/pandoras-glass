@@ -1,0 +1,47 @@
+# What is behind a surface
+
+`backdrop` in `look.json` is a list of effects that are applied one after another to what lies behind a translucent surface, before the surface's own color is drawn on it. (`behind` is something else: what is behind transparent pictures.)
+
+```json
+{ "all": {
+  "backdrop": {
+    "window": [],
+    "menu": [{ "kind": "blur", "radius": 12 }, { "kind": "color", "saturation": 1.4 }, { "kind": "noise", "amount": 0.02 }]
+  } } }
+```
+
+- **Surfaces** are `window`, `finder` (the command palette), `menu` (menus and the controls beside a window), `marking` (the marking menu) and `panel` (what opens over a window's content: the panels for sorting and filtering, suggestions and explanations while typing). A list directly in `backdrop` is for all of them. `marking` is as `menu` if it isn't set, and `panel` as `marking`. The same holds for their `opacity`. Edges and text previews in folders have an opacity, but no effects.
+- As usual it can be set for everything, a type or one thing. A later layer replaces the list of a surface as a whole.
+- **An empty list** means no effect. If nothing is set, windows and the command palette are blurred where the desktop can do that, unless their opacity is 0, and menus have no effect.
+- **Behind an opaque surface** nothing is calculated.
+- **Tint** isn't an effect of its own: that's the surface's color with its `opacity`.
+- **`blur`** is the short form: `false` is an empty list for all surfaces, `true` a blur with the usual values. If both are in the same layer, `backdrop` counts more.
+
+| Kind | Values | |
+|---|---|---|
+| `blur` | `radius` (logical pixels, the standard deviation as in CSS; 16 if not set), `method`: `gaussian` (usual), `box` or `dual`; `passes` for the last two | `dual`, making the content smaller and larger again, is what compositors do; it's cheaper for a large radius |
+| `color` | `brightness`, `contrast`, `saturation`; 1 is unchanged | |
+| `noise` | `amount`, 0 to 1; 0.04 if not set | hides steps in smooth gradients. The pattern is fixed to the surface |
+| `glass`, `fisheye`, `magnifier`, `gravity` | `amount` | the lenses of `lua/lens/kinds`, stretched over the surface |
+
+A kind is a file in `lua/backdrop/kinds/` (`backdrop.kind` has the fields) and an entry in `effects.KINDS`; the settings window takes its values from there. Each lens is a kind by itself.
+
+## Who draws it
+
+| What is behind | Drawn by | Used |
+|---|---|---|
+| Our own window, behind its menus, controls and panels | us (`lua/backdrop/behind.lua`) | everything |
+| Other windows, behind our windows and the command palette | the compositor | whether there's a blur in the list. Its strength is in the compositor's settings |
+| What is behind a window or the command palette in the page | the browser, by `backdrop-filter` | `blur` with its radius (always Gaussian) and `color`. Menus are opaque there |
+
+- **Menus and panels are surfaces of their own (popups) over the window's.** So the effect is drawn into the window, below them, where a background is (`ground` in `ui.elements`). Where a popup extends past the window, what is there belongs to other programs, and stays as it is.
+- **The compositor's settings are never changed.** They're the user's, and they apply to all programs.
+- **The settings window says what isn't used,** at the value, such as "Not used behind windows." The value stays in the file, since it can hold elsewhere.
+- **Not built:** contrast and saturation by KWin (`org_kde_kwin_contrast`), since there was no KWin to try it with; the compositor's blur behind popups; Hyprland's `xray`, which the user can set there.
+
+## Costs
+
+- The changed content is kept in the window's own pixels. If nothing within reach of the effects changes, nothing is calculated again. A lens can show anything within its box, so any change in the box means all of it.
+- The two painters have one operation for it, `list:filter` (`draw.filter` has the passes that both draw). A Gaussian blur with a large radius is calculated on a smaller picture, so that there are never more than 64 samples for a pixel.
+- Without effects, or without popups over the window, there's no additional work.
+- `contrast.blurred` (when text gets an outline) counts for a surface that is blurred with a radius of at least 4.

@@ -23,11 +23,11 @@ local path = require("path")
 local floor = math.floor
 
 -- Bump when what the cache holds, or how, changes.
-local CACHE_VERSION = 2
+local CACHE_VERSION = 3
 
 --: local Axis = harfbuzz.Axis
 -- langs: "tag:strength,...". cover: the ranges of code points, see pack_ranges.
---: Record = { index = Number, families = List(String), style = String, weight = Number, width = Number, italic = Boolean, langs = String, cover = String, color = Boolean, format = String, axes = List(Axis) }
+--: Record = { index = Number, families = List(String), style = String, weight = Number, width = Number, italic = Boolean, fixed = Boolean, langs = String, cover = String, color = Boolean, format = String, axes = List(Axis) }
 -- A font file as it was when its faces were read.
 --: Scanned = { name = String, stamp = String, faces = List(Record) }
 --: Directory = { stamp = String, files = List(Scanned), subdirs = List(String) }
@@ -80,6 +80,7 @@ local function put_face(out, r)
 	put_number(out, r.weight)
 	put_number(out, r.width)
 	put_number(out, r.italic and 1 or 0)
+	put_number(out, r.fixed and 1 or 0)
 	put_string(out, r.langs)
 	put_string(out, r.cover)
 	put_number(out, r.color and 1 or 0)
@@ -153,7 +154,7 @@ function Reader:faces()
 	for i = 1, self:number() do
 		faces[i] = {
 			index = self:number(), families = self:strings(), style = self:string(), weight = self:number(),
-			width = self:number(), italic = self:number() == 1, langs = self:string(), cover = self:string(),
+			width = self:number(), italic = self:number() == 1, fixed = self:number() == 1, langs = self:string(), cover = self:string(),
 			color = self:number() == 1, format = self:string(), axes = self:axes(),
 		}
 	end
@@ -242,7 +243,8 @@ return function(opts)
 		end
 		local face = opts.hb.face_from_tables(data)
 		local font = opts.hb.font(face, face.upem)
-		local families, style, langs = describe.names(face, face:table("OS/2"))
+		local os2, post = face:table("OS/2"), tables.post
+		local families, style, langs = describe.names(face, os2)
 		if #families == 0 then return nil end
 		local lang_list = {}
 		for l, strength in pairs(langs) do lang_list[#lang_list + 1] = l .. ":" .. strength end
@@ -254,6 +256,7 @@ return function(opts)
 			weight = font:style("wght"),
 			width = font:style("wdth"),
 			italic = font:style("ital") >= 0.5 or font:style("slnt") ~= 0,
+			fixed = describe.is_fixed(os2, post and post:part(12, 4)),
 			langs = table.concat(lang_list, ","),
 			cover = pack_ranges(face:unicodes()),
 			color = (tables.COLR and true) or (bitmaps and true) or false,
@@ -368,7 +371,7 @@ return function(opts)
 					for t, s in r.langs:gmatch("([^,:]+):(%d)") do langs[t] = tonumber(s) end
 					local face = setmetatable({
 						file = file, index = r.index, families = r.families, style = r.style, weight = r.weight,
-						width = r.width, italic = r.italic, langs = langs, color = r.color, format = r.format,
+						width = r.width, italic = r.italic, fixed = r.fixed, langs = langs, color = r.color, format = r.format,
 						axes = r.axes, cover = r.cover, ranges = nil,
 					}, Face)
 					faces[#faces + 1] = face
@@ -393,20 +396,20 @@ return function(opts)
 
 	local preferences = {}
 
-	-- Families the configuration prefers for text in family (or sans-serif) in language tag
+	-- Families the configuration prefers for text in these families (or sans-serif) in language tag
 	-- (BCP 47, or nil): a list of { name, strong }, strong meaning the
 	-- configuration binds it strongly (it outranks the language a face is made
 	-- for).
-	local function preferred(tag, family)
+	local function preferred(tag, families)
 		--: is(tag, Optional(String))
-		--: is(family, Optional(String))
-		local key = (tag or "") .. " " .. (family or "")
+		--: is(families, Optional(List(String)))
+		local key = (tag or "") .. "\0" .. table.concat(families or {}, "\0")
 		local p = preferences[key]
 		if p then return p end
 		p = {}
 		--: is(p, List(fonts.Preference))
 		local fc_lang = tag and fontconfig_lang(tag)
-		local pattern, bindings = config:substitute({ family = { family or "sans-serif" }, lang = fc_lang and { fc_lang } or nil })
+		local pattern, bindings = config:substitute({ family = families or { "sans-serif" }, lang = fc_lang and { fc_lang } or nil })
 		local bound = bindings and bindings.family or {}
 		for i, name in ipairs(pattern.family or {}) do
 			-- A rule can add a family that is a number, which fontconfig ignores.

@@ -13,8 +13,10 @@ local M = {}
 
 --: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
 
--- The assumed maximum average width of a letter, and the padding, in logical pixels.
-local LETTER, AROUND, MOST_WIDE, HIGH = 10, 64, 720, 72
+-- The assumed maximum average width of a letter, the padding, and the height with one line and of each further line, in logical pixels.
+local LETTER, AROUND, MOST_WIDE, HIGH, LINE = 10, 64, 720, 72, 26
+-- The usual average width of a letter, for how many lines a text takes.
+local USUAL = 8.5
 local STAYS_MS = 10000
 
 function M.open(o, text, clicked)
@@ -25,8 +27,15 @@ function M.open(o, text, clicked)
 		is_over = true
 	end
 	--: is_function(finish, {}, {})
+	-- The window has to be as high as the text when that wraps: nothing in it scrolls. A long word, such as a path, can break a line early, which the last line is for.
+	local wide, lines = 0, 0
+	for part in (text .. "\n"):gmatch("([^\n]*)\n") do
+		local own = #part * LETTER
+		wide, lines = math.max(wide, own), lines + math.max(1, math.ceil(#part * USUAL / (MOST_WIDE - AROUND)))
+	end
+	if lines > 1 then lines = lines + 1 end
 	local kept = keeping.new(nil)
-	local window, why = o.windows:open({ title = "Everything", person = o.person, kept = kept, bare = true, floats = true, size = function() return math.min(MOST_WIDE, #text * LETTER + AROUND), HIGH end, min_w = 120, min_h = 32,
+	local window, why = o.windows:open({ title = "Everything", person = o.person, kept = kept, bare = true, floats = true, size = function() return math.min(MOST_WIDE, wide + AROUND), HIGH + (lines - 1) * LINE end, min_w = 120, min_h = 32,
 		edge = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.round.window

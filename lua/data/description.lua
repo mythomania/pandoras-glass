@@ -1,4 +1,4 @@
--- What can be in a file with data, for data.structure: a type (net.types) with explanations and limits, and what holds where nothing is said. A text whose format is "color" is one such as #1d2127.
+-- What can be in a file with data, for data.structure: a type (net.types) with explanations and limits, and what holds where nothing is said. A text whose format is "color" is one such as #1d2127, one with "font" or "code font" the name of a font or the path of its file.
 --
 --   description.plain(type, names) -> the type as it is once names are followed and "all" is joined: never "named", and "all" only where that can't be said otherwise. What the others here take is that
 --   description.within(type, names, kind, look) -> what the inside of a record or list of that type is, as such a type. kind: which of the two is there. look(name) -> what is there with that name, if that is one value; of several types, those that this rules out don't count. nil: nothing is said of it
@@ -13,8 +13,8 @@ local M = {}
 
 --: local Type = types.Type
 --: local Names = types.Names
--- names: what types of that name are. holds(names): what a program goes by if nothing is there, as people see it; nil: that isn't known. opens: what is open to begin with. has_all: what isn't in the file is always seen. unchecked: rules that nobody checks here, by their keyword.
---: Description = { type = Type, names = Names, holds = Function({ List(String) }, { Optional(String) }), opens = List(String), has_all = Boolean, unchecked = Optional(List(String)) }
+-- names: what types of that name are. holds(names): what a program goes by if nothing is there, as people see it; nil: that isn't known. opens: what is open to begin with. has_all: what isn't in the file is always seen. note(names, said): what else a person should know of the value there, such as that this computer can't use it. unchecked: rules that nobody checks here, by their keyword.
+--: Description = { type = Type, names = Names, holds = Function({ List(String) }, { Optional(String) }), opens = List(String), has_all = Boolean, unchecked = Optional(List(String)), note = Optional(Function({ List(String), String }, { Optional(String) })) }
 --: Value = { kind = String, said = String }
 --: Look = Function({ String }, { Optional(Value) })
 
@@ -227,6 +227,13 @@ function M.is_color(type_)
 	return type_ ~= nil and type_.is == "text" and type_.format == "color"
 end
 --: is_function(M.is_color, { Optional(Type) }, { Boolean })
+
+-- The name of an installed font, or the path of a font's file. "code font": for code.
+function M.is_font(type_)
+	--: is(type_, Optional(Type))
+	return type_ ~= nil and type_.is == "text" and (type_.format == "font" or type_.format == "code font")
+end
+--: is_function(M.is_font, { Optional(Type) }, { Boolean })
 
 -- So many choices are said; there can be thousands.
 local MOST_SAID = 12

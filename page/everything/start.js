@@ -52,6 +52,7 @@ import { uploading } from "./uploading.js";
 /** @import { Own, Program } from "./thing_window.js" */
 /** @import { Around, Way } from "./way.js" */
 /** @import { Match, Search } from "./search.js" */
+/** @import { Ask, Source } from "./sources.js" */
 /** @import { TextColors } from "./text_colors.js" */
 /** @import { TextHelping } from "./text_helping.js" */
 /** @import { Part, Result } from "../results.js" */
@@ -93,7 +94,8 @@ const blank = { address: address_of('<svg xmlns="http://www.w3.org/2000/svg" wid
 /** @type {Map<string, Picture>} */
 const checkers = new Map();
 
-const person = { rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size }) };
+/** Texts are as large as the fonts of the settings make them; the browser has the rest. @param {() => Seen} seen */
+const person_of = (seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) });
 
 const carrying = side();
 /** @param {Thing} part */
@@ -322,7 +324,7 @@ const program = {
 	},
 	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { most: shipped.most_buttons, changes: shipped.changes, groups: shipped.groups, keeps_more: true }, first_slots: shipped.slots, layout: arounds.nothing,
 	doing,
-	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
+	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
 	open: ({ at }) => go(at), find, pick_folder: (from, got) => find(from, got), folders: () => [...windows.values()].filter((own) => own.folder()).length, asked: undefined, offer: handed.offer, take,
 	takes: ({ types }) => !first.can_arrange ? undefined : types.has(handed.OWN) ? handed.OWN : types.has(FILES) ? FILES : selections.text_type(types),
 	gone(own) {
@@ -347,21 +349,71 @@ function find(from, got) {
 	finder?.close();
 	/** @param {string} at */
 	const known = (at) => ({ at, name: name_of(at), is_folder: at === SHARED || window_at(at)[1]?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
+	/**
+	 * @param {ReturnType<typeof known>} one
+	 * @param {boolean} is_first
+	 */
+	const item_of = (one, is_first) => ({ is_first, key: one.at, label: one.name, note: one.note, small: () => small_of(one.at), run: () => got ? got(one.at) : go(one.at) });
+	/**
+	 * @param {string} id
+	 * @param {Ask} ask
+	 * @returns {Source}
+	 */
+	const always = (id, ask) => ({ id, label: shipped.sources.get(id)?.label ?? id, scope: shipped.sources.get(id)?.scope ?? [], asked: "always", open: () => [{ ask }, undefined] });
+	/** As everything.program has them on the computer. @type {Source[]} */
+	const searched = [];
+	if (!got) searched.push(always("actions", (typed, add, ended) => {
+		const all = [...from?.actions() ?? [], ...here.has_any() ? [{ key: "do reset_look", label: "Reset the appearance in this browser", words: "look colors dark light opacity sort default", note: "", run: here.reset }] : []];
+		add(all.filter((one) => finders.begins(`${one.label} ${one.words ?? ""}`, typed)).map((one) => {
+			if (typed === "") one.is_first = !one.is_last; else one.is_last = undefined;
+			return { item: one };
+		}));
+		ended();
+		return undefined;
+	}));
+	searched.push(always("recent", (typed, add, ended) => {
+		const all = [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known);
+		const out = all.filter((one) => finders.matches(one.name, typed) && (one.is_folder || !got)).map((one) => ({ item: item_of(one, typed === "") }));
+		const home = known(first.begins);
+		if (finders.begins(home.name, typed)) out.push({ item: item_of(home, typed === "") });
+		add(out);
+		ended();
+		return undefined;
+	}));
+	// Once somebody has asked for contents, all searches until this closes include them.
+	let reads_all = false;
+	searched.push(always("files", (typed, add, ended, again) => {
+		if (!/\S/.test(typed)) {
+			ended();
+			return undefined;
+		}
+		return looked_for(typed, (found) => add(found.filter((one) => one.is_folder || !got).map((one) => ({ item: item_of({ at: one.at, name: one.name, is_folder: one.is_folder, note: one.line ?? one.places.join(" / ") }, false), fit: one.rank >= 4 ? one.rank : undefined }))), (is_left_out) => {
+			if (is_left_out && !got) add([{ item: { is_offer: true, stays: true, key: "contents", label: `Search file contents for “${typed.trim()}”`, note: "", run() {
+				reads_all = true;
+				again();
+			} } }]);
+			ended();
+		}, got ? "names" : reads_all ? "all" : "indexed");
+	}));
 	const [mine, why] = finders.open({
-		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", actions: () => [...from?.actions() ?? [], ...here.has_any() ? [{ key: "do reset_look", label: "Reset the appearance in this browser", words: "look colors dark light opacity sort default", note: "", run: here.reset }] : []], recent: () => [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known),
-		look: looked_for, home: known(first.begins), open: go, picked: (at) => got?.(at),
-		small(at) {
-			const small = smalls.small_at(at);
-			return small && { picture: small.picture, text: small.text };
-		},
+		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched,
+		open: go, picked: (at) => got?.(at), small: small_of,
 		seen: () => seen(undefined, undefined), blank, now_ms, takes: () => undefined, take() {}, closed: () => { if (finder === mine) finder = undefined; },
 	});
 	if (!mine) console.warn(why);
 	finder = mine;
 }
+/** @param {string} at */
+function small_of(at) {
+	const small = smalls.small_at(at);
+	return small && { picture: small.picture, text: small.text };
+}
 /**
  * As everything.looking does on the computer.
- * @type {Parameters<typeof finders.open>[0]["look"]}
+ * @param {string} words
+ * @param {(found: Match[]) => void} add
+ * @param {(is_left_out: boolean) => void} ended whether there are contents that "all" would search besides
+ * @param {string} reads
  */
 function looked_for(words, add, ended, reads) {
 	let running = { stop() {} };
@@ -369,11 +421,11 @@ function looked_for(words, add, ended, reads) {
 	function hear(result) {
 		if (result.is !== "done") return ended(false);
 		const { items, list_more, losses } = result.value;
-		add(items.map(({ at, name, is_folder, places, line, rank }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Set() }, places, line, rank })));
+		add(items);
 		if (list_more) running = list_more(hear);
 		else ended(losses.some(({ what }) => what === "contents"));
 	}
-	if (search) running = search.find({ words, reads: reads ?? "indexed" }, hear);
+	if (search) running = search.find({ words, reads }, hear);
 	else ended(false);
 	return { stop: () => running.stop() };
 }

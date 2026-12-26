@@ -19,6 +19,7 @@ local meanings = require("ui.meaning")
 local segment = require("unicode.segment")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
+local pieces = require("text.pieces")
 local utf8 = require("unicode.utf8")
 local v = require("input.dbus_value")
 
@@ -67,8 +68,8 @@ local TOLD = { [CHECKED] = "checked", [ENABLED] = "enabled", [EXPANDED] = "expan
 --: States = Map(Number, Boolean)
 -- What was last reported about something: name, states and children; nil if it hasn't been requested.
 --: Known = { name = String, value = Optional(String), states = States, children = Optional(List(String)), count = Number }
--- text: of the focused field, as code points; caret and the other end of the selection are counted in those.
---: Typed = { id = String, text = List(Number), caret = Number, anchor = Number }
+-- content: of the focused field; caret and the other end of the selection are counted in code points.
+--: Typed = { id = String, content = pieces.Pieces, caret = Number, anchor = Number }
 -- The cached selection of the view id, because clients request the selected items one by one, and there can be 100,000.
 -- told: whether it has changed since.
 --: Chosen = { id = String, keys = List(String), reader = changes.Reader, told = Boolean }
@@ -167,49 +168,46 @@ end
 
 -- Text ----------------------------------------------------------------------------------------
 
--- The displayed text of a field, as code points, which AT-SPI counts in; starts: the byte offset of each.
---: Shown = { on = edits.Text, ed = editor.Editor, field = fields.Field, points = List(Number), starts = List(Number), text = String }
+-- The displayed text of a field. AT-SPI counts in code points; count: how many it has.
+--: Shown = { on = edits.Text, ed = editor.Editor, field = fields.Field, content = pieces.Pieces, count = Number }
 
 local function shown_of(object)
 	--: is(object, Object)
 	local field = object.about.is.edit
 	if not field then return nil end
 	local ed = typing.of(field)
-	local on = ed.on
-	local points, starts = utf8.decode(on:text())
-	return { on = on, ed = ed, field = field, points = points, starts = starts, text = on:text() }
+	local content = ed.on.content
+	return { on = ed.on, ed = ed, field = field, content = content, count = pieces.points_before(content, content.bytes) }
 end
 --: is_function(shown_of, { Object }, { Optional(Shown) })
 
 local BULLET = "•"
 
+-- The code point that starts at or before a byte offset, counted from 0.
+local function point_of(shown, at)
+	--: is(shown, Shown)
+	--: is(at, Number)
+	return pieces.points_before(shown.content, at)
+end
+
+local function byte_of(shown, point) return pieces.point_start(shown.content, point) end
+--: is_function(byte_of, { Shown, Number }, { Number })
+
 local function piece(shown, first, last)
 	--: is(shown, Shown)
 	--: is(first, Number)
 	--: is(last, Number)
-	local count = #shown.points
+	local count = shown.count
 	if last < 0 then last = count end
 	first, last = max(0, min(first, count)), max(0, min(last, count))
 	if last <= first then return "" end
 	if shown.on.password then return BULLET:rep(last - first) end
-	return shown.text:sub((shown.starts[first + 1] or 0) + 1, shown.starts[last + 1] or #shown.text)
+	return pieces.between(shown.content, byte_of(shown, first), byte_of(shown, last))
 end
 --: is_function(piece, { Shown, Number, Number }, { String })
 
--- The code point that starts at or before a byte offset, counted from 0.
-local function point_of(shown, byte)
-	--: is(shown, Shown)
-	--: is(byte, Number)
-	local low, high = 1, #shown.starts
-	while low < high do
-		local middle = floor((low + high + 1) / 2)
-		if (shown.starts[middle] or 0) <= byte then low = middle else high = middle - 1 end
-	end
-	return low - 1
-end
-
-local function byte_of(shown, point) return shown.starts[max(0, min(point, #shown.points)) + 1] or #shown.text end
---: is_function(byte_of, { Shown, Number }, { Number })
+-- How many code points around it are looked at for a word: a paragraph can be as long as the whole text.
+local AROUND = 2000
 
 -- From the start of the word that contains a point to the start of the next one; words as in UAX #29.
 local function word_at(shown, at, first, last)
@@ -217,9 +215,8 @@ local function word_at(shown, at, first, last)
 	--: is(at, Number)
 	--: is(first, Number)
 	--: is(last, Number)
-	local points = {}
-	--: is(points, List(Number))
-	for i = first + 1, last do points[#points + 1] = shown.points[i] end
+	first, last = max(first, at - AROUND), min(last, at + AROUND)
+	local points = utf8.decode(pieces.between(shown.content, byte_of(shown, first), byte_of(shown, last)))
 	local breaks = segment.word_breaks(points)
 	local from, to, began = first, last, true
 	for i, point in ipairs(points) do
@@ -236,12 +233,33 @@ local function word_at(shown, at, first, last)
 end
 --: is_function(word_at, { Shown, Number, Number, Number }, { Number, Number })
 
+-- How much is searched at once for the start of a line.
+local BACK = 65536
+-- The bytes of the line with the one at `at`, with its "\n".
+local function paragraph_at(shown, at)
+	--: is(shown, Shown); is(at, Number)
+	local content, before = shown.content, at
+	local from = 0
+	while before > 0 do
+		local start = max(0, before - BACK)
+		local ends = pieces.between(content, start, before):match(".*()\n")
+		if ends then
+			from = start + ends
+			break
+		end
+		before = start
+	end
+	local ends = pieces.search(content, "\n", at)
+	return from, ends and ends + 1 or content.bytes
+end
+--: is_function(paragraph_at, { Shown, Number }, { Number, Number })
+
 -- unit: "char", "word", "line" or "paragraph"; -> the range of code points
 local function unit_at(shown, at, unit)
 	--: is(shown, Shown)
 	--: is(at, Number)
 	--: is(unit, String)
-	local count = #shown.points
+	local count = shown.count
 	at = max(0, min(at, count))
 	if unit == "char" then return at, min(count, at + 1) end
 	if shown.on.password then return 0, count end
@@ -250,10 +268,8 @@ local function unit_at(shown, at, unit)
 		local line, after = tl:line_of(byte, "down"), tl:line_from(byte, "down", 1)
 		return point_of(shown, line.start), after and point_of(shown, after.start) or count
 	end
-	local first, last = at, at
-	while first > 0 and shown.points[first] ~= 10 do first = first - 1 end
-	while last < count and shown.points[last + 1] ~= 10 do last = last + 1 end
-	last = min(count, last + 1)
+	local from, to = paragraph_at(shown, byte_of(shown, at))
+	local first, last = point_of(shown, from), point_of(shown, to)
 	if unit == "paragraph" then return first, last end
 	return word_at(shown, at, first, last)
 end
@@ -518,11 +534,12 @@ local TEXT = {
 	GetTextAfterOffset = function(_, s, args)
 		local unit = BOUNDARY[number_at(args, 2)] or "char"
 		local _, to = unit_at(s, number_at(args, 1), unit)
-		if to >= #s.points then return part_of(s, to, to) end
+		if to >= s.count then return part_of(s, to, to) end
 		return part_of(s, unit_at(s, to, unit))
 	end,
 	GetCharacterAtOffset = function(_, s, args)
-		return numbers("i", { s.on.password and 0x2022 or s.points[number_at(args, 1) + 1] or 0 })
+		local at = number_at(args, 1)
+		return numbers("i", { s.on.password and 0x2022 or at >= 0 and utf8.decode(piece(s, at, at + 1))[1] or 0 })
 	end,
 	SetCaretOffset = function(_, s, args) return flag(select(s, number_at(args, 1), number_at(args, 1))) end,
 	GetNSelections = function(_, s) return numbers("i", { s.on.anchor ~= s.on.caret and 1 or 0 }) end,
@@ -533,8 +550,8 @@ local TEXT = {
 		local caret = point_of(s, s.on.caret)
 		return flag(select(s, caret, caret))
 	end,
-	GetAttributes = function(_, s) return answered("a{ss}ii", { pairs_of({}), v.number(0), v.number(#s.points) }) end,
-	GetAttributeRun = function(_, s) return answered("a{ss}ii", { pairs_of({}), v.number(0), v.number(#s.points) }) end,
+	GetAttributes = function(_, s) return answered("a{ss}ii", { pairs_of({}), v.number(0), v.number(s.count) }) end,
+	GetAttributeRun = function(_, s) return answered("a{ss}ii", { pairs_of({}), v.number(0), v.number(s.count) }) end,
 	GetAttributeValue = function() return text("") end,
 	GetDefaultAttributes = function() return answered("a{ss}", { pairs_of({}) }) end,
 	GetDefaultAttributeSet = function() return answered("a{ss}", { pairs_of({}) }) end,
@@ -831,7 +848,7 @@ local function property(self, o, interface, name)
 		elseif name == "AccessibleId" then return { "s", v.text(o.id) }
 		elseif name == "Description" or name == "Locale" or name == "HelpText" then return { "s", v.text("") } end
 	elseif interface == "Text" and shown then
-		if name == "CharacterCount" then return { "i", v.number(#shown.points) }
+		if name == "CharacterCount" then return { "i", v.number(shown.count) }
 		elseif name == "CaretOffset" then return { "i", v.number(point_of(shown, shown.on.caret)) } end
 	elseif interface == "Action" and name == "NActions" then
 		return { "i", v.number(is.press and 1 or 0) }
@@ -1082,6 +1099,9 @@ local function tell(self, window, id, known)
 	known.children = now
 end
 
+-- How many code points of a change are told: nobody listens to more, and there can be 100 MB.
+local MOST_TOLD = 10000
+
 local function tell_text(self, window, id)
 	--: is(self, Reader)
 	--: is(window, Window)
@@ -1092,27 +1112,22 @@ local function tell_text(self, window, id)
 		window.typed = nil
 		return
 	end
-	local now = { id = id, text = shown.points, caret = point_of(shown, shown.on.caret), anchor = point_of(shown, shown.on.anchor) }
+	local now = { id = id, content = shown.content, caret = point_of(shown, shown.on.caret), anchor = point_of(shown, shown.on.anchor) }
 	--: is(now, Typed)
 	local before = window.typed
 	window.typed = now
 	if not before or before.id ~= id then return end
-	local a, b = before.text, now.text
-	local same, tail = 0, 0
-	while same < #a and same < #b and a[same + 1] == b[same + 1] do same = same + 1 end
-	while tail < #a - same and tail < #b - same and a[#a - tail] == b[#b - tail] do tail = tail + 1 end
-	local function changed(what, points)
-		--: is(what, String)
-		--: is(points, List(Number))
-		local count = #points - same - tail
+	local from, to, now_to = pieces.changed(before.content, now.content)
+	local start = pieces.points_before(now.content, from)
+	local function changed(what, content, last)
+		--: is(what, String); is(content, pieces.Pieces); is(last, Number)
+		local count = pieces.points_before(content, last) - start
 		if count <= 0 then return end
-		local parts = {}
-		--: is(parts, List(String))
-		for i = same + 1, same + count do parts[#parts + 1] = shown.on.password and BULLET or utf8.char(points[i] or 32) end
-		emit(self, window, id, "Object", "TextChanged", what, same, count, v.variant("s", v.text(table.concat(parts))))
+		local text_ = shown.on.password and BULLET:rep(count) or pieces.between(content, from, min(last, pieces.point_start(content, start + MOST_TOLD)))
+		emit(self, window, id, "Object", "TextChanged", what, start, count, v.variant("s", v.text(text_)))
 	end
-	changed("delete", a)
-	changed("insert", b)
+	changed("delete", before.content, to)
+	changed("insert", now.content, now_to)
 	if now.caret ~= before.caret then object_event(self, window, id, "TextCaretMoved", "", now.caret, nil) end
 	local chosen, was = now.caret ~= now.anchor, before.caret ~= before.anchor
 	if (chosen or was) and (now.caret ~= before.caret or now.anchor ~= before.anchor) then

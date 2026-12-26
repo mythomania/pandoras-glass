@@ -542,6 +542,14 @@ function M.encoded(text, own)
 end
 --: is_function(M.encoded, { String, Own }, { Optional(String), Optional(String) })
 
+-- Whether decoded(encoded(text)) is this text for certain, which is far faster than trying: a byte is a letter there whatever is beside it, and the text has none that stands for a byte
+-- without a meaning, all of which begin with this one.
+function M.is_exact(text, id)
+	--: is(text, String); is(id, String)
+	return charsets.bytes[id] ~= nil and not text:find("\239", 1, true)
+end
+--: is_function(M.is_exact, { String, String }, { Boolean })
+
 local guess = guessing(function(bytes, id) return (decoded(bytes, id)) end, function(id, code) return double_of(id).of[code] end)
 function M.guessed(bytes, language)
 	--: is(bytes, String); is(language, Optional(String))

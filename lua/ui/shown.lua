@@ -490,7 +490,9 @@ function M.new(o)
 	--: is_function(menu_at, { String, String, Function({}, { List(things.Item) }) }, { menus.Menu })
 
 	-- One item of a menu or of what can be chosen. mark: "" for only its room.
-	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above)
+	-- letters: the family of fonts that the text is written in; nil: that of everything else.
+	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters)
+		--: is(letters, Optional(String))
 		--: is(dress, Dress)
 		--: is(inside, Around)
 		--: is(path, String)
@@ -505,7 +507,7 @@ function M.new(o)
 		near.chosen, near.open = chosen, above ~= nil
 		local mask, may = met(worn, near)
 		local ink = inked(inside.ink, rule_of(worn, mask))
-		local children = { text_in(text, ink, nil, nil) }
+		local children = { text_in(text, ink, nil, nil, letters) }
 		--: is(children, List(elements.Element))
 		if mark then
 			children[2] = mark_in(mark ~= "" and mark or nil, ink)
@@ -514,7 +516,7 @@ function M.new(o)
 		children[#children + 1] = above
 		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, middle = true, children = children })
 	end
-	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element) }, { elements.Element })
+	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String) }, { elements.Element })
 
 	-- A menu that is open, above everything else. path: of what it belongs to.
 	local function menu_of(dress, around, menu, path)
@@ -692,7 +694,10 @@ function M.new(o)
 			--: is_function(now, {}, { things.Choose })
 			-- It asks for its source and value anew each time.
 			local whole = { count = function() return now().source.count() end, key_at = function(i) return now().source.key_at(i) end,
-				index_of = function(key) return now().source.index_of(key) end, name = function(key) return now().source.name(key) end }
+				index_of = function(key) return now().source.index_of(key) end, name = function(key) return now().source.name(key) end, letters = function(key)
+					local letters = now().source.letters
+					return letters and letters(key) or nil
+				end }
 			--: is(whole, controls.Source)
 			kept = { el = el, radios = radios.new(), bar = bars.new(), option = function() return nothing() end, dress = dress, ink = inside.ink, near = near, value = nil,
 				select = selects.new({ name = el.label, source = whole, asked = asking:of(whole), value = function() return now().value end,
@@ -718,7 +723,7 @@ function M.new(o)
 			return box(worn, mask, may, inside.ink, { key = el.key, is = kept.radios:is(o), names = names, start = true, children = children })
 		end
 		local ink, select = inside.ink, kept.select
-		local shows = { kind = "text", text = el.value and source.name(el.value) or "", style = dresser.style(ink), color = ink.color.value, halo = ink.halo, wide = true, whole = true }
+		local shows = { kind = "text", text = el.value and source.name(el.value) or "", style = dresser.style(ink, el.value and source.letters and source.letters(el.value) or nil), color = ink.color.value, halo = ink.halo, wide = true, whole = true }
 		--: is(shows, elements.Element)
 		local children = { { kind = "group", arrange = shut_of(ink.size * em), children = { shows, mark_in("down", ink) } } }
 		--: is(children, List(elements.Element))
@@ -733,7 +738,7 @@ function M.new(o)
 				kept.dress, kept.ink, kept.near, kept.value = dress, within.ink, menu_near, el.value
 				kept.option = function(key)
 					local is = select:option(key)
-					local element = item_of(dress, within, over .. "/view", key, select.source.name(key), is.selected and "tick" or "", is, false, is.selected == true, nil)
+					local element = item_of(dress, within, over .. "/view", key, select.source.name(key), is.selected and "tick" or "", is, false, is.selected == true, nil, select.source.letters and select.source.letters(key) or nil)
 					element.key = nil
 					return element
 				end

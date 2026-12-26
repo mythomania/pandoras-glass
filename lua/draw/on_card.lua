@@ -21,6 +21,7 @@
 -- movable groups, as records in their own coordinates (a Scene): while a group is
 -- moved, turned or zoomed, a frame only contains its new position.
 local bends = require("draw.bend")
+local filters = require("draw.filter")
 local changes = require("things.changes")
 local covers = require("draw.cover")
 local harfbuzz = require("text.harfbuzz")
@@ -32,6 +33,7 @@ local painters = require("draw.painter")
 local paints = require("draw.paint")
 local movables = require("draw.movable")
 local raster = require("draw.raster")
+local rewritten = require("draw.rewritten")
 local scaled = require("draw.scaled")
 local scalings = require("draw.scaling")
 local shapes = require("draw.shape")
@@ -126,10 +128,15 @@ function M.new(memory)
 	local scenes, words = {}, new_words(memory, 65536)
 	--: is(scenes, Map(movables.Movable, List(Scene)))
 	local pending = weak_map() --: is(pending, Map(movables.Movable, Pending))
-	-- words: data to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
+	local counts = weak_map() --: is(counts, Map(Pixels, Number))
+	local pixels = {} --: is(pixels, List(Pixels))
+	local uploads = {} --: is(uploads, List(Number))
+	-- counts: from draw.rewritten, for the pixels that are on the card. pixels: what this order uploads after the words, pixels_size in all; uploads: where
+	-- `before` has their positions
+	-- words: masks to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
 	-- epoch: incremented when something is released that scenes may refer to
 	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
-		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, next_id = M.FIRST, order = 1, cover = nil,
+		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, counts = counts, pixels = pixels, pixels_size = 0, uploads = uploads, next_id = M.FIRST, order = 1, cover = nil,
 		draws = {}, gone = {}, across = 0, high = {} }, Cards)
 end
 
@@ -208,6 +215,16 @@ function Cards:put_mask(alpha, w, h, is_kept)
 end
 --: is_function(Cards.put_mask, { Cards, Bytes, Number, Number, Boolean }, { Place })
 
+function Cards:upload(place, px)
+	--: is(place, Place); is(px, Pixels)
+	local size = place.w * place.h
+	self.counts[px] = rewritten.count(px)
+	self.uploads[#self.uploads + 1] = #self.before + 3
+	self.pixels[#self.pixels + 1] = px:part(0, size)
+	orders.code.upload(self.before, place.page.id, self.pixels_size, place.x, place.y, place.w, place.h)
+	self.pixels_size = self.pixels_size + size
+end
+
 function Cards:put_picture(px, w, h)
 	--: is(px, Pixels)
 	--: is(w, Number); is(h, Number)
@@ -215,6 +232,7 @@ function Cards:put_picture(px, w, h)
 	if known then
 		local own = self.large[known.page.id]
 		if own then own.used = self.order end
+		if self.counts[px] ~= rewritten.count(px) then self:upload(known, px) end
 		return known
 	end
 	local place = nil
@@ -229,9 +247,7 @@ function Cards:put_picture(px, w, h)
 		place = { page = page, x = 0, y = 0, w = w, h = h }
 	end
 	local there = place
-	local at = self.words:room(w * h)
-	self.words.own:copy(at, px, 0, w * h)
-	orders.code.upload(self.before, there.page.id, at, there.x, there.y, w, h)
+	self:upload(there, px)
 	self.pictures[px] = there
 	return there
 end
@@ -306,11 +322,15 @@ function Cards:finish()
 	--: is(steps, List(Number))
 	local at = words:room(items.count)
 	words.own:copy(at, items.own, 0, items.count)
-	-- The position of the items is only known now.
+	-- A buffer on the card has at least one word, also if only pictures are let go of.
+	if words.count == 0 then words:room(1) end
+	-- The positions of the items and the pixels are only known now.
+	for _, index in ipairs(self.uploads) do self.before[index] = (self.before[index] or 0) + words.count end
 	for _, value in ipairs(self.before) do steps[#steps + 1] = value end
 	for _, value in ipairs(self.steps) do steps[#steps + 1] = value == huge and at or value end
 	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
-	local order = orders.pack(self.memory, words.own, words.count, steps)
+	local order = orders.pack(self.memory, words.own, words.count, steps, self.pixels)
+	self.uploads, self.pixels, self.pixels_size = {}, {}, 0
 	local memory = self.memory
 	local fresh = new_words(memory, 65536)
 	self.words, self.records, self.items, self.before, self.steps, self.draws, self.gone = fresh, fresh, new_words(memory, 256 * ITEM), {}, {}, {}, {}
@@ -353,7 +373,7 @@ function Cards:finish()
 	end
 	return order
 end
---: is_function(Cards.finish, { Cards }, { Bytes })
+--: is_function(Cards.finish, { Cards }, { List(Bytes) })
 
 -- Records -------------------------------------------------------------------------------------------------------------
 
@@ -848,6 +868,41 @@ function Target:bent(bend, _, contents)
 			local at = cards:write({ bend.x, bend.y, bend.cell, bend.across, bend.down, index, level.by, level.x, level.y, corners, which }, BENT)
 			self:item(level.left, level.top, level.right, level.bottom, NOTHING, NOTHING, false, { kind = PAINTS.bent, at = at }, 0, 1, 0, id, 0)
 		end
+	end
+end
+
+local PASSED, WITH_NOISE = { true, true, [8] = true, [9] = true, [10] = true }, { true, true, [8] = true, [9] = true, [10] = true, [12] = true, [13] = true }
+--: is(PASSED, Map(Number, Boolean)); is(WITH_NOISE, Map(Number, Boolean))
+
+function Target:filtered(plan, x0, y0, x1, y1, contents)
+	--: is(plan, filters.Plan); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(contents, Function({ Painter }, {}))
+	local cards, scene, before = self.cards, self.scene, plan.first
+	-- A picture for a pass, or for the content, and what draws it.
+	local function picture(w, h, target)
+		--: is(w, Number); is(h, Number); is(target, Target)
+		target.scene, target.is_going_on, target.is_bending = scene, self.is_going_on, self.is_bending
+		orders.code.picture(cards.before, target.id, "color", w, h)
+		if scene then scene.layers[#scene.layers + 1] = target.id else cards.gone[#cards.gone + 1] = target.id end
+	end
+	--: is_function(picture, { Number, Number, Target }, {})
+	local from = new_target(cards, cards:new_id(), 0, 0, before.w, before.h, 0, 0, before.w, cards:cover_for(before.w))
+	picture(before.w, before.h, from)
+	contents(from)
+	from:close()
+	for index, pass in ipairs(plan.passes) do
+		local to, edge, is_last = pass.to, pass.edge, index == #plan.passes
+		local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
+		local color, noise = is_last and plan.color, is_last and plan.noise
+		local list = { before.x, before.y, pass.by, left, top, max(left, min(before.w, ceil(edge.x1) - before.x) - 1), max(top, min(before.h, ceil(edge.y1) - before.y) - 1), #pass.taps / 3, cards:write_floats(pass.taps),
+			color and 1 or noise and 2 or 0, color and color.brightness or noise and noise.amount or 0, color and color.contrast or noise and plan.left or 0, color and color.saturation or noise and plan.top or 0 }
+		--: is(list, List(Number))
+		local paint = { kind = PAINTS.filtered, at = cards:write(list, noise and WITH_NOISE or PASSED) } --: is(paint, Kind)
+		if is_last then return self:item(x0, y0, x1, y1, NOTHING, NOTHING, false, paint, 0, 1, 0, from.id, 0) end
+		local target = new_target(cards, cards:new_id(), to.x, to.y, to.w, to.h, to.x, to.y, to.w, self.cover)
+		picture(to.w, to.h, target)
+		target:item(to.x, to.y, to.x + to.w, to.y + to.h, NOTHING, NOTHING, false, paint, 0, 1, 0, from.id, 0)
+		target:close()
+		from, before = target, to
 	end
 end
 

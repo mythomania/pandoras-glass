@@ -117,6 +117,25 @@ function T.edits_and_scrolling()
 end
 
 -- Rows between random paragraphs, some in place of paragraphs. What is laid out is what isn't hidden, with the rows between.
+function T.scrolls_to_where_another_layout_was()
+	local text = words(6000)
+	for _ = 1, 20 do
+		local one, other, top = long.new(pieces.of(text), style), long.new(pieces.of(text), style), 0
+		one:set_width(240) other:set_width(240)
+		for _ = 1, 3 do
+			top = random(math.floor(one:height()))
+			top = top + one:show(top, top + 300)
+		end
+		local was, start = one:top(), random(3000)
+		other:begin_at(was)
+		eq(other:top().at, was.at)
+		local now = start + other:show(start, start + 300)
+		eq(other:top().at, was.at)
+		assert(math.abs(other:line_of(was.at, "down").top - now - (one:line_of(was.at, "down").top - top)) < 1e-6)
+		eq(other:show(now, now + 300), 0)
+	end
+end
+
 function T.rows_between_paragraphs()
 	for round = 1, 30 do
 		local text = words(random(1500)) .. "\n"

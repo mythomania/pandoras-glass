@@ -24,6 +24,12 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Films and models
 - **Dragging turns a 3D model,** Shift+drag and the middle button pan. Taken: yes.
+- **The light on a model.** Taken: one light from behind the viewer's left shoulder, above, and a weaker light from all around that is brighter from above. It stays where it is while the model is turned.
+- **The view when a model opens.** Taken: from the front right and a bit above, all of it in the picture with a tenth of room around. The file's own cameras are choices beside the window, not the opening view.
+- **Behind a model.** Taken: nothing, as for pictures, so the desktop shows through; `behind` in look.json changes it, for all models or one.
+- **Which card draws models.** Taken: they are to follow the setting for windows. For now the driver that calculates on the processor draws them whatever the setting says, because a model made to take long could make the kernel reset a real card for every program on it; that changes when a frame's work is split into limited pieces.
+- **Other input on a model:** Ctrl+wheel and the keys for larger and smaller zoom toward the pointer, Home returns to the opening view, the arrow keys turn. Taken: these, all of them bindings.
+- **A model that can't be read** says why in the window, and is shown by the next way (a `.gltf` as data, a `.glb` as an unknown file). Taken: yes.
 
 ## Fonts and look
 - **With nothing set, the app's own font comes before the system's.** Taken: yes; the system's default can be chosen.
@@ -46,7 +52,22 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **CI or GitHub one day.** Taken: nothing.
 
 ## Launcher
-The design is being written; its questions will be added here.
+The design is docs/launcher.md; section 5 there has the reasons.
+
+- **The launcher is the search window of Ctrl+K,** with the same sources, not a smaller thing for programs only. Taken: the same window.
+- **Which sources are on at first.** Taken: files, actions, recent things, the app's windows, games, calculator and units, and applications after all of these. Everything else is off until switched on; packages are only asked when "pkg" is typed.
+- **Sources that ask a server** (weather, stocks, web suggestions, some package searches) send what is typed. Taken: none is built. Planned: off at first, each says what it sends and to whom, and nothing is sent while typing, only on Enter.
+- **Staying without a window, and starting at login.** Taken: off unless switched on; no start at login.
+- **Starting other programs:** installed applications on Enter, started as the desktop would start them, not shut in. Taken: yes. A typed command line: not built. Entries that need a terminal: left out.
+- **An empty field** shows actions and recently opened things, as before. Taken: yes; never a list of programs.
+- **The key that calls it from anywhere.** Taken: Super+Space is proposed where the desktop asks; on Hyprland the app says which line to write and writes nothing itself.
+- **Words that address a search to one source.** Taken: those of the user's own launcher (`pkg`, `game`, `steam`), and `in:games` as the full form.
+- **Letters out of order,** so that "frfx" finds Firefox. Taken: no; parts of words in any order, and what is chosen often comes first.
+- **A click beside the search window closes it.** Taken: only where the desktop tells the window that it lost the focus.
+- **Passwords as a source.** Taken: no.
+- **The other actions of a result.** Taken: not built; planned as the menu of a right-click, for the selected result.
+- **What was typed and chosen is remembered,** to order results by use. Taken: yes, in the state file.
+- **An application entry for the app** (`everything.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
 
 ## Publishing
 - **The repository `pterror/everything` is private.** The user's other repositories are mostly public. Taken: private, because the history holds built FFmpeg libraries (about 23 MB each, several versions), and publishing those means offering their sources too; once it's public, the history can't be cleaned quietly.

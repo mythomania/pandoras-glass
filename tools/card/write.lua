@@ -118,6 +118,7 @@ local function describe(name)
 		end
 		-- Which of the two is there depends on the type of the descriptor.
 		if name == "VkWriteDescriptorSet" and member.stars > 0 then text = "Optional(" .. text .. ")" end
+		if has(chosen.structs[name].may, own) then text = "Optional(" .. text .. ")" end
 		fields[#fields + 1] = own .. " = " .. text
 	end
 	for next in (chosen.structs[name].next or ""):gmatch("%S+") do
@@ -284,6 +285,11 @@ function put_struct(writer, name)
 		elseif name == "VkWriteDescriptorSet" and given[member.name] and member.stars > 0 then
 			inner.open("if " .. value .. " ~= nil then")
 			inner.add("core.some(\"" .. full .. "\", " .. value .. ", 1, 1)")
+			put_value(inner, member, target, value, full, 0)
+			inner.close()
+		elseif given[member.name] and has(own.may, member.name) then
+			assert(member.optional and member.stars > 0 and not member.len, full .. " may not be left out")
+			inner.open("if " .. value .. " ~= nil then")
 			put_value(inner, member, target, value, full, 0)
 			inner.close()
 		elseif given[member.name] then

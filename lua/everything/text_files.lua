@@ -109,7 +109,7 @@ function M.encoded(content, written)
 		return nil, letter, before + 1
 	end
 	-- What was typed next to bytes that mean nothing can mean something together with them.
-	return encodings.decoded(bytes, written.id) == content and bytes or nil, nil, nil
+	return (encodings.is_exact(content, written.id) or encodings.decoded(bytes, written.id) == content) and bytes or nil, nil, nil
 end
 --: is_function(M.encoded, { String, Written }, { Optional(String), Optional(String), Optional(Number) })
 

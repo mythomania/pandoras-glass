@@ -319,9 +319,23 @@ local function around_view(rule, bar, o, d)
 			local wanted = natural or room.h
 			local high = wanted and max(s.least_h, min(most_h, wanted)) or max(s.least_h, most_h)
 			local inner, inside = max(0, high - 2 * border), max(0, w - before - after)
-			local _, h = view:measure(inside, inner < huge and inner or nil)
-			local scrolls = bar.to - bar.from < 1 and inside > BAR
-			if scrolls then _, h = view:measure(inside - BAR, inner) end
+			local limit, h = inner < huge and inner or nil, 0 --: is(limit, Optional(Number))
+			local function tries(with_bar)
+				--: is(with_bar, Boolean)
+				local _, high_ = view:measure(with_bar and inside - BAR or inside, limit)
+				h = high_
+				return bar.to - bar.from < 1 and inside > BAR
+			end
+			-- First as it was the last time: in another width a text has another height, and a view at its end would be scrolled to the end of that.
+			local before_ = bar.to - bar.from < 1 and inside > BAR
+			local scrolls = tries(before_)
+			if scrolls ~= before_ then
+				local still = tries(scrolls)
+				if still and not scrolls then
+					tries(true)
+					scrolls = true
+				end
+			end
 			if not wanted then high = max(s.least_h, h + 2 * border) end
 			view:put(o.rtl and after + (scrolls and BAR or 0) or before, border)
 			if scrolls then
@@ -697,12 +711,12 @@ function M.new(o)
 	--: is(o, Options)
 	local person, state, rtl, pictures = o.person, o.state, o.person.rtl, o.pictures or no_pictures
 	-- Lengths of looks are in heights of the person's text.
-	local em = person.style(16).size
+	local em = person.em or person.style(16).size
 	local dresses, inks, styles, halos = {}, {}, {}, {}
 	--: is(halos, Map(String, display.Halo))
 	--: is(dresses, Map(looks.Sheet, Dress))
 	--: is(inks, Map(String, Ink))
-	--: is(styles, Map(String, layouts.Wanted))
+	--: is(styles, Map(String, { base = layouts.Wanted, style = layouts.Wanted }))
 
 	-- The same one for the same values, as others tell by that whether it is another.
 	local function halo_of(halo)
@@ -749,13 +763,13 @@ function M.new(o)
 		--: is(hangs, Optional(Boolean))
 		local align = ink.align == "center" and "center" or (ink.align == "end") == rtl and "left" or "right"
 		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
-		local known = styles[name]
-		if known then return known end
 		local lettered = person.lettered
 		local base = letters and lettered and lettered(ink.size * 16, letters) or person.style(ink.size * 16, ink.weight)
+		local known = styles[name]
+		if known and known.base == base then return known.style end
 		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab, hangs = hangs }
 		--: is(style, layouts.Wanted)
-		styles[name] = style
+		styles[name] = { base = base, style = style }
 		return style
 	end
 	--: is_function(style_of, { Ink, Optional(String), Optional(Number), Optional(Boolean) }, { layouts.Wanted })

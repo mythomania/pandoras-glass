@@ -3,6 +3,7 @@
 --   desktop_palette({ windows, person, bindings, blurs, log }) -> everything.presentation's open_palette
 local bindings = require("ui.bindings")
 local edged = require("ui.edged")
+local effects = require("backdrop.effects")
 local elements = require("ui.elements")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
@@ -26,7 +27,7 @@ local function desktop_palette(tools)
 				return seen.line, seen.round.window
 			end), behind = function(can, is_free)
 				tools.blurs(can)
-				if not o.seen().blurs.finder then return nil end
+				if not effects.asks_blur(o.seen().backdrop.finder) then return nil end
 				return is_free and o.seen().round.window or 0
 			end, frame = function(root) return root end, paused = function() end, log = tools.log, root = shown.new({ person = tools.person, kept = o.kept, page = o.page, pictures = o.pictures }),
 			passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function() end, take = o.take },

@@ -30,8 +30,8 @@ local memory = require("bind.memory")
 --: VkSampler = { is_open = Method({}, { Boolean }) }
 --: VkShaderModule = { is_open = Method({}, { Boolean }) }
 --: VkApplicationInfo = {}
---: VkAttachmentDescription = { format = Number, loadOp = Number }
---: VkAttachmentReference = {}
+--: VkAttachmentDescription = { format = Number, loadOp = Number, initialLayout = Number, finalLayout = Number }
+--: VkAttachmentReference = { attachment = Number, layout = Number }
 --: VkBufferCreateInfo = { size = Number, usage = Number }
 --: VkBufferImageCopy = { bufferOffset = Number, imageOffset = VkOffset3D, imageExtent = VkExtent3D }
 --: VkBufferMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, buffer = VkBuffer }
@@ -60,16 +60,17 @@ local memory = require("bind.memory")
 --: VkFormatProperties = { optimalTilingFeatures = Number }
 --: VkFormatProperties2 = { VkDrmFormatModifierPropertiesListEXT = VkDrmFormatModifierPropertiesListEXT }
 --: VkFramebufferCreateInfo = { renderPass = VkRenderPass, pAttachments = List(VkImageView), width = Number, height = Number }
---: VkGraphicsPipelineCreateInfo = { pStages = List(VkPipelineShaderStageCreateInfo), pVertexInputState = VkPipelineVertexInputStateCreateInfo, pInputAssemblyState = VkPipelineInputAssemblyStateCreateInfo, pViewportState = VkPipelineViewportStateCreateInfo, pRasterizationState = VkPipelineRasterizationStateCreateInfo, pMultisampleState = VkPipelineMultisampleStateCreateInfo, pColorBlendState = VkPipelineColorBlendStateCreateInfo, pDynamicState = VkPipelineDynamicStateCreateInfo, layout = VkPipelineLayout, renderPass = VkRenderPass }
+--: VkGraphicsPipelineCreateInfo = { pStages = List(VkPipelineShaderStageCreateInfo), pVertexInputState = VkPipelineVertexInputStateCreateInfo, pInputAssemblyState = VkPipelineInputAssemblyStateCreateInfo, pViewportState = VkPipelineViewportStateCreateInfo, pRasterizationState = VkPipelineRasterizationStateCreateInfo, pMultisampleState = VkPipelineMultisampleStateCreateInfo, pDepthStencilState = Optional(VkPipelineDepthStencilStateCreateInfo), pColorBlendState = VkPipelineColorBlendStateCreateInfo, pDynamicState = VkPipelineDynamicStateCreateInfo, layout = VkPipelineLayout, renderPass = VkRenderPass }
 --: VkImageCopy = { srcOffset = VkOffset3D, dstOffset = VkOffset3D, extent = VkExtent3D }
 --: VkImageCreateInfo = { format = Number, extent = VkExtent3D, usage = Number, tiling = Number, VkExternalMemoryImageCreateInfo = Optional(VkExternalMemoryImageCreateInfo), VkImageDrmFormatModifierListCreateInfoEXT = Optional(VkImageDrmFormatModifierListCreateInfoEXT) }
 --: VkImageDrmFormatModifierListCreateInfoEXT = { pDrmFormatModifiers = List(Modifier) }
 --: VkImageDrmFormatModifierPropertiesEXT = { drmFormatModifier = Modifier }
 --: VkImageFormatProperties = { maxExtent = VkExtent3D }
 --: VkImageFormatProperties2 = { imageFormatProperties = VkImageFormatProperties, VkExternalImageFormatProperties = VkExternalImageFormatProperties }
---: VkImageMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, oldLayout = Number, newLayout = Number, srcQueueFamilyIndex = Number, dstQueueFamilyIndex = Number, image = VkImage }
+--: VkImageMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, oldLayout = Number, newLayout = Number, srcQueueFamilyIndex = Number, dstQueueFamilyIndex = Number, image = VkImage, subresourceRange = VkImageSubresourceRange }
 --: VkImageSubresource = {}
---: VkImageViewCreateInfo = { image = VkImage, format = Number }
+--: VkImageSubresourceRange = { aspectMask = Number }
+--: VkImageViewCreateInfo = { image = VkImage, format = Number, subresourceRange = VkImageSubresourceRange }
 --: VkInstanceCreateInfo = { pApplicationInfo = VkApplicationInfo }
 --: VkMemoryAllocateInfo = { allocationSize = Number, memoryTypeIndex = Number, VkMemoryDedicatedAllocateInfo = Optional(VkMemoryDedicatedAllocateInfo), VkExportMemoryAllocateInfo = Optional(VkExportMemoryAllocateInfo) }
 --: VkMemoryDedicatedAllocateInfo = { image = VkImage }
@@ -90,8 +91,9 @@ local memory = require("bind.memory")
 --: VkPhysicalDeviceProperties2 = { VkPhysicalDeviceDrmPropertiesEXT = VkPhysicalDeviceDrmPropertiesEXT }
 --: VkPipelineColorBlendAttachmentState = { blendEnable = Boolean }
 --: VkPipelineColorBlendStateCreateInfo = { pAttachments = List(VkPipelineColorBlendAttachmentState) }
+--: VkPipelineDepthStencilStateCreateInfo = { depthWriteEnable = Boolean, depthCompareOp = Number }
 --: VkPipelineDynamicStateCreateInfo = { pDynamicStates = List(Number) }
---: VkPipelineInputAssemblyStateCreateInfo = {}
+--: VkPipelineInputAssemblyStateCreateInfo = { topology = Number }
 --: VkPipelineLayoutCreateInfo = { pSetLayouts = List(VkDescriptorSetLayout), pPushConstantRanges = List(VkPushConstantRange) }
 --: VkPipelineMultisampleStateCreateInfo = {}
 --: VkPipelineRasterizationStateCreateInfo = {}
@@ -105,7 +107,7 @@ local memory = require("bind.memory")
 --: VkRenderPassCreateInfo = { pAttachments = List(VkAttachmentDescription), pSubpasses = List(VkSubpassDescription) }
 --: VkShaderModuleCreateInfo = { pCode = View }
 --: VkSubmitInfo = { pCommandBuffers = List(VkCommandBuffer) }
---: VkSubpassDescription = { pColorAttachments = List(VkAttachmentReference) }
+--: VkSubpassDescription = { pColorAttachments = List(VkAttachmentReference), pDepthStencilAttachment = Optional(VkAttachmentReference) }
 --: VkSubresourceLayout = { offset = Number, rowPitch = Number }
 --: VkViewport = { width = Number, height = Number }
 --: VkWriteDescriptorSet = { dstSet = VkDescriptorSet, dstBinding = Number, descriptorType = Number, pBufferInfo = Optional(List(VkDescriptorBufferInfo)), pImageInfo = Optional(List(VkDescriptorImageInfo)) }
@@ -121,7 +123,7 @@ local memory = require("bind.memory")
 --: 	vkCmdCopyBufferToImage = Function({ VkCommandBuffer, VkBuffer, VkImage, List(VkBufferImageCopy) }, {}),
 --: 	vkCmdCopyImage = Function({ VkCommandBuffer, VkImage, VkImage, List(VkImageCopy) }, {}),
 --: 	vkCmdCopyImageToBuffer = Function({ VkCommandBuffer, VkImage, VkBuffer, List(VkBufferImageCopy) }, {}),
---: 	vkCmdDraw = Function({ VkCommandBuffer, Number, Number }, {}),
+--: 	vkCmdDraw = Function({ VkCommandBuffer, Number, Number, Number }, {}),
 --: 	vkCmdEndRenderPass = Function({ VkCommandBuffer }, {}),
 --: 	vkCmdPipelineBarrier = Function({ VkCommandBuffer, Number, Number, List(VkBufferMemoryBarrier), List(VkImageMemoryBarrier) }, {}),
 --: 	vkCmdPushConstants = Function({ VkCommandBuffer, VkPipelineLayout, View }, {}),
@@ -180,6 +182,8 @@ local memory = require("bind.memory")
 --: 	vkWaitForFences = Function({ VkDevice, List(VkFence), Number }, { Number }),
 --: 	VK_ACCESS_COLOR_ATTACHMENT_READ_BIT = Number,
 --: 	VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT = Number,
+--: 	VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT = Number,
+--: 	VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT = Number,
 --: 	VK_ACCESS_HOST_READ_BIT = Number,
 --: 	VK_ACCESS_SHADER_READ_BIT = Number,
 --: 	VK_ACCESS_TRANSFER_READ_BIT = Number,
@@ -189,6 +193,8 @@ local memory = require("bind.memory")
 --: 	VK_BUFFER_USAGE_STORAGE_BUFFER_BIT = Number,
 --: 	VK_BUFFER_USAGE_TRANSFER_DST_BIT = Number,
 --: 	VK_BUFFER_USAGE_TRANSFER_SRC_BIT = Number,
+--: 	VK_COMPARE_OP_ALWAYS = Number,
+--: 	VK_COMPARE_OP_LESS = Number,
 --: 	VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE = Number,
 --: 	VK_DESCRIPTOR_TYPE_STORAGE_BUFFER = Number,
 --: 	VK_DYNAMIC_STATE_SCISSOR = Number,
@@ -199,13 +205,18 @@ local memory = require("bind.memory")
 --: 	VK_ERROR_OUT_OF_HOST_MEMORY = Number,
 --: 	VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = Number,
 --: 	VK_FORMAT_B8G8R8A8_UNORM = Number,
+--: 	VK_FORMAT_D32_SFLOAT = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT = Number,
+--: 	VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT = Number,
 --: 	VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT = Number,
 --: 	VK_FORMAT_FEATURE_TRANSFER_DST_BIT = Number,
 --: 	VK_FORMAT_FEATURE_TRANSFER_SRC_BIT = Number,
 --: 	VK_FORMAT_R8_UNORM = Number,
+--: 	VK_IMAGE_ASPECT_COLOR_BIT = Number,
+--: 	VK_IMAGE_ASPECT_DEPTH_BIT = Number,
 --: 	VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL = Number,
+--: 	VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL = Number,
 --: 	VK_IMAGE_LAYOUT_GENERAL = Number,
 --: 	VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL = Number,
 --: 	VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL = Number,
@@ -214,6 +225,7 @@ local memory = require("bind.memory")
 --: 	VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT = Number,
 --: 	VK_IMAGE_TILING_OPTIMAL = Number,
 --: 	VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT = Number,
+--: 	VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT = Number,
 --: 	VK_IMAGE_USAGE_SAMPLED_BIT = Number,
 --: 	VK_IMAGE_USAGE_TRANSFER_DST_BIT = Number,
 --: 	VK_IMAGE_USAGE_TRANSFER_SRC_BIT = Number,
@@ -226,11 +238,15 @@ local memory = require("bind.memory")
 --: 	VK_PHYSICAL_DEVICE_TYPE_CPU = Number,
 --: 	VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT = Number,
 --: 	VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT = Number,
+--: 	VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT = Number,
 --: 	VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT = Number,
 --: 	VK_PIPELINE_STAGE_HOST_BIT = Number,
+--: 	VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT = Number,
 --: 	VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT = Number,
 --: 	VK_PIPELINE_STAGE_TRANSFER_BIT = Number,
 --: 	VK_PIPELINE_STAGE_VERTEX_SHADER_BIT = Number,
+--: 	VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST = Number,
+--: 	VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP = Number,
 --: 	VK_QUEUE_FAMILY_FOREIGN_EXT = Number,
 --: 	VK_QUEUE_FAMILY_IGNORED = Number,
 --: 	VK_QUEUE_GRAPHICS_BIT = Number,

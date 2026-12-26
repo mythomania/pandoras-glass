@@ -1,8 +1,9 @@
 -- The allowed content of look.json, with a description of each setting (data.description).
 --
---   look_described(ids) -> its type. ids: the ids of the Ways, which can each have their own look
+--   look_described(ids, cards) -> its type. ids: the ids of the Ways, which can each have their own look. cards: the PCI ids of the graphics cards
 local arranging = require("everything.arranging")
 local descriptions = require("data.description")
+local effects = require("backdrop.effects")
 local languages = require("data.languages")
 local types = require("net.types")
 
@@ -24,15 +25,51 @@ local function record(fields)
 end
 --: is_function(record, { List(types.Field) }, { Type })
 
-return function(ids)
-	--: is(ids, List(String))
+return function(ids, cards)
+	--: is(ids, List(String)); is(cards, List(String))
 	local color, part, ratio, size = { is = "text", format = "color", pattern = descriptions.SIX_DIGITS }, number(0, 1), number(1, 21), number(0, 4)
 	--: is(color, Type)
 	local orders = {} --: is(orders, List(String))
 	for i, one in ipairs(arranging.orders) do orders[i] = one.id end
 	local parts = {} --: is(parts, List(String))
 	for i, one in ipairs(arranging.parts) do parts[i] = one.id end
+	local function font(format)
+		--: is(format, String)
+		local one = { is = "text", format = format } --: is(one, Type)
+		return record({
+			field("family", one, "Name of an installed font, sans-serif, serif or monospace for the system's default, or the path of a font file."),
+			field("fallback", { is = "list", of = one }, "Fonts for characters that the font doesn't have, in this order. The system's order comes after them."),
+			field("size", number(0.5, 4), "Size of this font, relative to normal, for fonts that look small or large."),
+			field("weight", number(1, 1000), "400: regular, 700: bold."),
+			field("features", { is = "record", fields = {}, others = number(0, 65535) }, "OpenType features by their four letters, such as ss01 or liga. 1: on, 0: off."),
+			field("axes", { is = "record", fields = {}, others = number(-32768, 32767) }, "Axes of variable fonts by their four letters, such as opsz."),
+		})
+	end
+	--: is_function(font, { String }, { Type })
+	local kinds, methods, values, by_name = {}, {}, {}, {} --: is(kinds, List(String)); is(methods, List(String)); is(values, List(types.Field)); is(by_name, Map(String, Number))
+	for i, kind in ipairs(effects.KINDS) do
+		kinds[i] = kind.id
+		for _, one in ipairs(kind.methods or {}) do methods[#methods + 1] = one end
+		for _, one in ipairs(kind.values) do
+			local at = by_name[one.name]
+			local before = at and values[at]
+			local old = before and before.type
+			if before and old and old.is == "number" then
+				-- Several kinds have a value of this name.
+				before.type = { is = "number", is_whole = one.is_whole, least = math.min(old.least or one.least, one.least), most = math.max(old.most or one.most, one.most) }
+				before.about = "Strength of noise and lenses. Not set: the usual one of the effect."
+			else
+				values[#values + 1] = field(one.name, { is = "number", is_whole = one.is_whole, least = one.least, most = one.most }, one.about)
+				by_name[one.name] = #values
+			end
+		end
+	end
+	local effect = { field("kind", { is = "text", choices = kinds }, "Type of effect."), field("method", { is = "text", choices = methods }, "Blur: how it's calculated. gaussian: smooth. dual: faster for a large radius.") }
+	for _, one in ipairs(values) do effect[#effect + 1] = one end
+	local list = { is = "list", of = record(effect) } --: is(list, Type)
 	local partial = record({
+		field("font", font("font"), "Font of text."),
+		field("code_font", font("code font"), "Font of code. It doesn't have to be fixed-width."),
 		field("letters", number(0.5, 4), "Text size, relative to normal."),
 		field("space", size, "Spacing, relative to normal."),
 		field("round", size, "Roundness of corners, relative to normal. 0: square."),
@@ -41,11 +78,19 @@ return function(ids)
 			field("window", part, "Opacity of windows."),
 			field("finder", part, "Opacity of the search window."),
 			field("menu", part, "Opacity of menus."),
-			field("marking", part, "Opacity of the marking menu and of the panels for sorting and filtering. Not set: as menus, but at least 0.9, because they are over the text of the window."),
+			field("marking", part, "Opacity of the marking menu. Not set: as menus, but at least 0.9, because it is over the text of the window."),
+			field("panel", part, "Opacity of panels, such as for sorting and filtering, and of suggestions while typing. Not set: as the marking menu."),
 			field("small", part, "Opacity of text previews in folders. Not set: as the window."),
 			field("line", part, "Opacity of lines and borders."),
 		}) } }, "0: fully transparent, 1: opaque. Open it to set windows and menus separately."),
-		field("blur", { is = "boolean" }, "Blur what is behind windows, where the desktop supports it."),
+		field("backdrop", { is = "either", types = { list, record({
+			field("window", list, "Behind windows."),
+			field("finder", list, "Behind the search window."),
+			field("menu", list, "Behind menus and controls."),
+			field("marking", list, "Behind the marking menu. Not set: as menus."),
+			field("panel", list, "Behind panels. Not set: as the marking menu."),
+		}) } }, "Effects on what is behind translucent windows and menus, such as blur, applied in order."),
+		field("blur", { is = "boolean" }, "Blur what is behind windows and menus. For more control, use backdrop."),
 		field("through", { is = "boolean" }, "Clicks on empty space go to what is behind the window."),
 		field("sort", record({
 			field("by", { is = "text", choices = orders }, "What folders are sorted by."),
@@ -116,12 +161,17 @@ return function(ids)
 	})
 	local of_types = {} --: is(of_types, List(types.Field))
 	for i, id in ipairs(ids) do of_types[i] = field(id, partial, nil) end
+	of_types[#of_types + 1] = field("interface", partial, "Search, menus and dialogs. Toolbars only take the fonts.")
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	local formats = {} --: is(formats, List(types.Field))
 	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end
+	local graphics = { "none", "auto" }
+	--: is(graphics, List(String))
+	for _, id in ipairs(cards) do graphics[#graphics + 1] = id end
 	return record({
+		field("graphics_card", { is = "text", choices = graphics }, "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),
 		field("light", partial, "Only with the light theme."),
