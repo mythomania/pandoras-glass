@@ -25,6 +25,46 @@ Chromium, NVK and NVIDIA's developer, I read excerpts that a search gave, not th
 
 ## 1. The design
 
+### How a picture is enlarged and shrunk
+
+From the user: "interpolation should be relatively cheap right? what about changing default/current interpolation mode". Today `paint.lua` always enlarges between four pixels and shrinks by the mean of the area.
+
+**Whoever makes the list says it, for each picture,** and leaves it out for what is done today. Which one is the default, and for what, is up to the program.
+
+```lua
+-- draw/scaling.lua
+--: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
+--   weight: of a pixel, by how far it is from the place that is asked for, in pixels, and by how large it's shown. reach: beyond
+--     this it's 0
+--: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
+--   moving: what stands in while its size or angle changes, or nil for the same. finer: how many steps larger than needed to shrink from
+{ kind = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
+```
+
+A new one is a new record with two functions, and nothing else changes. Both painters turn `weight` into a table of numbers, and the card only sees that. So one shader does all of them, and nobody's code runs on the card. CSS's `pixelated`, nearest with edges that stay even at any size, can be added like this too.
+Shrinking stretches the kernel by as much as the picture gets smaller. If the weights can be negative, the result is cut to what a color can be.
+
+| | Reach | Pixels read for one, enlarged | While it's zoomed or turned | Shrinks from |
+|---|---|---|---|---|
+| nearest | 0.5 | 1 | **itself**, or it would blur on every movement | the next larger step |
+| bilinear, and the mean of the area for shrinking (as today) | 1 | 4 | itself | the next larger step |
+| bicubic | 2 | 16 | bilinear | one step larger than that |
+| Lanczos | 3 | 36 | bilinear | one step larger than that |
+
+- **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic and Lanczos are chosen for fine detail, and the mean has weakened that:
+  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `finer` is 1 for them, and at most 16 pixels are read from memory for each one shown. Nearest is meant for enlarging. Shrunk, it picks a
+  pixel of the step, not of the original, as that would need all of a huge picture.
+- **While it's zoomed or turned,** the scaling itself says what stands in, and the map of a `movable` says that it is. So neither the program nor the painter needs a rule. [CSS](https://drafts.csswg.org/css-images-3/#the-image-rendering) names the same as something that browsers may do.
+- **While it's only moved, nothing stands in.** The card calculates what is in sight for each frame. On the processor, a picture moves by whole pixels, so what is finished stays right, and only the strip that comes in is
+  calculated. Kept are the pixels in sight and a small margin, however large the picture is, and zooming throws them away. `movable` needs nothing new for this: whether a map only moves can be seen from its first four numbers. It isn't urgent (the user: "for now probably fine"), and
+  isn't built first.
+- **At rest, the dear ones don't hold up typing.** On the card, 36 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made in pieces of a few ms
+  between other things, first across, then down, and is kept, as smaller pictures are today. Then the rectangle is drawn again. If the picture changes or is zoomed before that, it's given up.
+- **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Whole pictures repeat
+  their last pixel, too.
+- **In which light:** in the values as they're stored, for all of them. That's what `paint.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
+  distance. mpv shrinks in linear light by default, and advises against that for enlarging, where Lanczos leaves halos. [R] Linear light for shrinking would need steps made that way too, so it's a choice for all steps of a picture and not only for the painter.
+
 ### Who does what
 
 ```
