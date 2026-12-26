@@ -32,7 +32,7 @@ input c57ce773f892eca3 lua/bind/passing.lua
 input effe131cea756357 lua/bind/plan.lua
 input 2ad2a6726a494ad0 lua/bind/platforms.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input 2f588ec70539473a lua/bind/raw.lua
+input 61d5b8a570dd5911 lua/bind/raw.lua
 input a8eca12cc9cabc54 lua/bind/raw_linux.lua
 input 11e600d673f482fc lua/bind/raw_windows.lua
 input 22266a8a33757514 lua/bind/records.lua

@@ -129,7 +129,9 @@
 --   { type = "scale", scale }: a resize follows
 --   { type = "frame" }: ready() may have become true
 --   { type = "close" }: the person asked to close the window, or the
---     connection ended, for the reason in the window's `dead`
+--     connection ended, for the reason in the window's `dead`. When the
+--     compositor restarts, the window reconnects instead: focus is lost,
+--     popups are closed, and "decoration", "scale" and "resize" follow
 --   { type = "decoration", csd }: csd, constrained or can_blur is another one
 --   { type = "focus", focused }: the window gained or lost the keyboard
 --   { type = "drag", what, given, x, y }: something is dragged over the window or

@@ -7,7 +7,9 @@
 -- The first message (apart.values) says which driver it loads and what it may
 -- do. Then each "order" comes with one or two descriptors: a file in memory
 -- with an order (gpu.orders), and one that the pixels it asks for are written
--- to. "done" with its number is the answer. Whatever goes wrong ends the
+-- to. "done" with its number is the answer. "export" with a number, a size and
+-- a list of modifiers makes a picture of that number, which is answered with
+-- "exported" and its descriptor, a dma-buf; "gone" ends it. Whatever goes wrong ends the
 -- process: the program draws by itself then, and may start another.
 local root, parent = ...
 local ffi = require("ffi")
@@ -24,6 +26,9 @@ typedef struct { void *base; size_t size; } CardPart;
 typedef struct { void *name; uint32_t name_size; CardPart *parts; size_t part_count; void *control; size_t control_size; int flags; } CardMessage;
 typedef struct { size_t size; int level, type; int fds[]; } CardControl;
 ssize_t card_receive(int, CardMessage *, int) __asm__("recvmsg");
+ssize_t card_send_with(int, const CardMessage *, int) __asm__("sendmsg");
+typedef struct { int fd; short events, revents; } CardPoll;
+int card_poll(CardPoll *, unsigned long, int) __asm__("poll");
 ]])
 local C = ffi.C
 -- PR_SET_PDEATHSIG, SIGKILL: it ends with the program, whatever it does then.
@@ -36,9 +41,21 @@ local LONGEST_MS = 4000
 
 local values = require("apart.values")
 
-local function say(word, id, text)
-	local bytes = values.write({ word = word, id = id, name = text or "", values = {} })
+-- fields: a map of values, or nil. fd: goes with it, or nil
+local function say(word, id, text, fields, fd)
+	local bytes = values.write({ word = word, id = id, name = text or "", values = { fields and { kind = "fields", fields = fields } } })
 	local sent = 0
+	if fd then
+		local part = ffi.new("CardPart[1]", { { ffi.cast("void *", ffi.cast("const char *", bytes)), #bytes } })
+		-- CMSG_LEN(4), and CMSG_SPACE(4) of 8 more. SOL_SOCKET, SCM_RIGHTS
+		local held = ffi.new("uint64_t[3]")
+		local head = ffi.cast("CardControl *", held)
+		head.size, head.level, head.type, head.fds[0] = 20, 1, 1, fd
+		local message = ffi.new("CardMessage[1]")
+		message[0].parts, message[0].part_count, message[0].control, message[0].control_size = part, 1, held, 24
+		repeat sent = tonumber(C.card_send_with(SOCKET, message, NO_SIGNAL)) until sent >= 0 or ffi.errno() ~= EINTR
+		if sent < 0 then os.exit(0, true) end
+	end
 	while sent < #bytes do
 		local n = tonumber(C.card_send(SOCKET, ffi.cast("const char *", bytes) + sent, #bytes - sent, NO_SIGNAL))
 		if n < 0 and ffi.errno() ~= EINTR then os.exit(0, true) end
@@ -92,17 +109,44 @@ local function open(settings)
 		domains = {}, landlock = limits.landlock.fields, architecture = limits.architecture, socket = limits.socket, has_network = false, may_be_open = true })
 	local vk, memory = dofile(root .. "/lua/card.lua")(root, settings.driver)
 	local gpu = require("gpu.card")(vk, memory, shaders)
+	local pick, place
 	for index, one in ipairs(assert(gpu.list())) do
+		local is_wanted = false
+		for _, node in ipairs(one.nodes) do is_wanted = is_wanted or node[1] == settings.major and node[2] == settings.minor end
 		-- VK_PHYSICAL_DEVICE_TYPE_CPU: a driver that calculates on the processor.
-		if (one.kind == 4) == settings.is_software then return assert(gpu.open(index)), memory, one.name end
+		if (one.kind == 4) == settings.is_software and (is_wanted or not pick) then pick, place = one, index end
 	end
-	error("this driver has no such card", 0)
+	if not pick then error("this driver has no such card", 0) end
+	return assert(gpu.open(place)), memory, pick
 end
 
-local ok, card, memory, name = pcall(open, hear().values[1].fields)
+local ok, card, memory, about = pcall(open, hear().values[1].fields)
 if not ok then return say("cannot", 0, tostring(card)) end
-local orders, there = require("gpu.orders"), { pictures = {}, records = {} }
-say("ready", 0, name)
+local orders, there = require("gpu.orders"), { pictures = {}, records = {}, before = {} }
+local nodes = {}
+for _, node in ipairs(about.nodes) do nodes[#nodes + 1] = { kind = "items", items = { node[1], node[2] } } end
+say("ready", 0, about.name, { shares = card.shares, nodes = { kind = "items", items = nodes } })
+
+-- Descriptors of the pictures that the compositor shows.
+local exported = {}
+local POLLOUT, LONGEST_READ_MS = 4, 1000
+
+local function export(message)
+	local id, asked, wanted = message.id, message.values[1].fields, {}
+	for index = 1, #asked.modifiers.items, 2 do
+		wanted[#wanted + 1] = { high = asked.modifiers.items[index], low = asked.modifiers.items[index + 1] }
+	end
+	assert(not there.pictures[id], "there is such a picture already")
+	local picture, one, why = card:exported(asked.w, asked.h, wanted)
+	if not picture then error(why, 0) end
+	there.pictures[id], exported[id] = picture, one.fd
+	-- A compositor lets go of a picture when it has told its card to read it, and may not have waited until that is done. The
+	-- kernel knows: https://docs.kernel.org/driver-api/dma-buf.html, "Implicit Fence Poll Support".
+	there.before[id] = function()
+		C.card_poll(ffi.new("CardPoll[1]", { { one.fd, POLLOUT, 0 } }), 1, LONGEST_READ_MS)
+	end
+	say("exported", id, "", { offset = one.offset, pitch = one.pitch, high = one.modifier.high, low = one.modifier.low, most_w = one.most_w, most_h = one.most_h }, one.fd)
+end
 
 local function each(f, fd, bytes, size, at)
 	local count = 0
@@ -113,20 +157,36 @@ local function each(f, fd, bytes, size, at)
 	end
 end
 
-while true do
-	local message = hear()
+-- Returns whether it can go on.
+local function draw(message)
 	local from, into = table.remove(fds, 1), message.values[1] and table.remove(fds, 1)
 	local size = tonumber(C.card_seek(from, 0, 2))
 	local bytes = memory.Bytes(size)
 	each(C.card_pread, from, ffi.cast("char *", bytes.p), size, 0)
 	C.card_close(from)
 	local done, ticket, answers = pcall(orders.run, card, memory, bytes, there)
-	if not done or not ticket then return say("cannot", 0, tostring(done and answers or ticket)) end
-	if ticket:wait(LONGEST_MS) ~= "done" then return say("cannot", 0, "the card is gone, or hangs") end
+	if not done or not ticket then say("cannot", 0, tostring(done and answers or ticket)) return false end
+	if ticket:wait(LONGEST_MS) ~= "done" then say("cannot", 0, "the card is gone, or hangs") return false end
 	for _, answer in ipairs(answers) do
 		each(C.card_pwrite, into, ffi.cast("const char *", answer.room:bytes().p), answer.size, answer.at)
 		card:give_back(answer.room)
 	end
 	if into then C.card_close(into) end
 	say("done", message.id)
+	return true
+end
+
+while true do
+	local message = hear()
+	if message.word == "export" then
+		local done, why = pcall(export, message)
+		if not done then return say("cannot", 0, tostring(why)) end
+	elseif message.word == "gone" then
+		local id = message.id
+		card:let_go(there.pictures[id])
+		C.card_close(exported[id])
+		there.pictures[id], there.before[id], exported[id] = nil, nil, nil
+	elseif not draw(message) then
+		return
+	end
 end
