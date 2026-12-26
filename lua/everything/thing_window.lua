@@ -891,9 +891,9 @@ function M.open(program, first, saved, told, as)
 			--: is(id, String)
 			run(id, is_here(id) and { mine } or picked(), { via = "control", at = nil }, nil)
 		end
-		local function add(id, label, is_kept, list)
-			--: is(id, String); is(label, String); is(is_kept, Boolean); is(list, Function({}, { List(rows.Button) }))
-			out[#out + 1] = { id = id, label = label, lines = {}, is_kept = is_kept, buttons = list, run = press_one }
+		local function add(id, label, is_kept, list, is_cut)
+			--: is(id, String); is(label, String); is(is_kept, Boolean); is(list, Function({}, { List(rows.Button) })); is(is_cut, Optional(Boolean))
+			out[#out + 1] = { is_cut = is_cut, id = id, label = label, lines = {}, is_kept = is_kept, buttons = list, run = press_one }
 		end
 		noted:read("editing")
 		local now_view, is_unsaved = view, view and view.unsaved and view.unsaved() or false
@@ -934,7 +934,7 @@ function M.open(program, first, saved, told, as)
 			end
 			for i, id in ipairs(offered.first(in_slots(what, order), is_left_out, program.buttons.most)) do all[i] = button(id, nil) end
 			return all
-		end)
+		end, true)
 		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_brief = true, says = function() return nil end, is_kept = function() return false end, groups = function()
 			local ids = {} --: is(ids, List(String))
 			for i, one in ipairs(offered_now()) do ids[i] = one.id end
