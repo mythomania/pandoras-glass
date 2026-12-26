@@ -62,9 +62,10 @@ Scaler.__index = Scaler
 -- The cached cells of one picture. They're shared by maps that only differ by a translation in whole pixels.
 --: Grid = { by = Affine, scaling = Scaling, cells = Map(Number, Cell) }
 
-local CELL = 128
--- The maximum number of cached cells: 64 MB.
-local CELLS = 1024
+-- LuaJIT gives memory of at least 128 KB back to the system as soon as it is collected, and smaller parts often never. A cell has 144 KB.
+local CELL = 192
+-- The maximum number of cached cells: 63 MB.
+local CELLS = 448
 -- If at least this many pixels aren't cached, Scalings with a `quick` one show that first.
 local LARGE = 2 ^ 20
 -- The key of a cell is its row times this, plus its column.

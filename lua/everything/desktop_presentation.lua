@@ -128,10 +128,10 @@ local function info_sign(list, w, h, args, status)
 	local x, y, color, outline = w / 2 - 8, h / 2 - 8, args[5] or 0, args[6] or 0
 	local stem, dot = { x + 8, y + 7.25, x + 8, y + 11.25 }, { x + 8, y + 4.75, x + 8, y + 5.25 }
 	if outline ~= 0 then
-		list:round_rect(x + 1.5, y + 1.5, 13, 13, 6.5, nil, 3.5, outline)
-		list:stroke(stem, 4, outline)
+		list:round_rect(x + 0.5, y + 0.5, 15, 15, 7.5, nil, 3.5, outline)
+		list:stroke(stem, 3.5, outline)
 	end
-	list:round_rect(x + 1.5, y + 1.5, 13, 13, 6.5, nil, 1.5, color)
+	list:round_rect(x + 0.5, y + 0.5, 15, 15, 7.5, nil, 1.5, color)
 	list:stroke(stem, 1.6, color)
 	list:stroke(dot, 1.8, color)
 end
