@@ -480,6 +480,7 @@ M.sources = {
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
 	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
 	notes = { label = "Notes", scope = { "note", "notes" } },
+	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 

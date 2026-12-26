@@ -600,7 +600,9 @@ local function serve(now, bases, devices, keep)
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end
--- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes" } ] }. Nothing looks for notebooks by itself.
+-- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes", "kind": "obsidian" } ] }. Nothing looks for notebooks by itself.
+-- kind: "obsidian" for Markdown files, which is what one without a kind is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
+local NOTEBOOK_KINDS = { obsidian = true, logseq = true, org = true }
 local notebooks_path = settings .. "/notebooks.json"
 local function notebook_folders()
 	local json = require("web.json")
@@ -609,17 +611,28 @@ local function notebook_folders()
 	local out = {}
 	for _, one in ipairs(type(list) == "table" and list.is == "list" and list.items or {}) do
 		local path = type(one) == "table" and one.is == "object" and one.fields.path
-		if type(path) == "string" then out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path } end
+		local kind = type(one) == "table" and one.is == "object" and one.fields.kind
+		if type(path) == "string" then out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path, kind = NOTEBOOK_KINDS[kind] and kind or "obsidian" } end
 	end
 	return out
+end
+-- A graph of Logseq has its settings in "logseq"; files of Org are told by their names, if no Markdown is beside them.
+local function notebook_kind(path)
+	if sys.files.kind(path .. "/logseq/config.edn") or sys.files.kind(path .. "/logseq/pages-metadata.edn") then return "logseq" end
+	local has_org, has_markdown = false, false
+	for _, one in ipairs(sys.files.list(path) or {}) do
+		local name = one.name
+		if name:lower():match("%.org$") then has_org = true elseif name:lower():match("%.md$") then has_markdown = true end
+	end
+	return has_org and not has_markdown and "org" or "obsidian"
 end
 local notebooks = { has = function(path)
 	for _, one in ipairs(notebook_folders()) do if one.path == path then return true end end
 	return false
 end, set = function(path, is_one)
 	local folders = {}
-	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path } } end end
-	if is_one then folders[#folders + 1] = { is = "object", fields = { path = path } } end
+	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path, kind = one.kind } } end end
+	if is_one then folders[#folders + 1] = { is = "object", fields = { path = path, kind = notebook_kind(path) } } end
 	local there, why = sys.files.make_private(settings)
 	if not there then return "Can't create " .. settings .. ": " .. tostring(why) end
 	local ok, trouble = sys.replace_file(sys.files.realpath(notebooks_path) or notebooks_path, require("web.json").write_any({ is = "object", fields = { folders = { is = "list", items = folders } } }) .. "\n")
@@ -750,11 +763,19 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end
 		local notes = shipped.sources.notes
 		if notes then
-			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, open = function(path, title) program.open(on_disk.at_of(reach, path), title) end, at_of = function(path) return on_disk.at_of(reach, path) end,
-				open_notebook = function(path, name, told)
-					local tools = { now_ms = sys.now_ms, wake = sys.wake }
-					return require("notes.obsidian").open({ tools = tools, clock = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
-				end })
+			local kept = require("everything.kept_notebooks")(function(path, name, told)
+				local tools = { now_ms = sys.now_ms, wake = sys.wake }
+				local clock, kind = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), "obsidian"
+				for _, one in ipairs(notebook_folders()) do if one.path == path then kind = one.kind end end
+				if kind == "logseq" then return require("notes.logseq").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil }, told) end
+				if kind == "org" then return require("notes.org").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil, habits = nil }, told) end
+				return require("notes.obsidian").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
+			end)
+			local function open(path, title) program.open(on_disk.at_of(reach, path), title) end
+			local function at_of(path) return on_disk.at_of(reach, path) end
+			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of })
+			local tasks = shipped.sources.tasks
+			if tasks then out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of }) end
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
