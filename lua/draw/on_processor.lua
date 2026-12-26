@@ -8,6 +8,7 @@ local outlines = require("text.outline")
 local painters = require("draw.painter")
 local paints = require("draw.paint")
 local raster = require("draw.raster")
+local scaled = require("draw.scaled")
 
 --: local Affine = harfbuzz.Affine
 --: local As = painters.As
@@ -21,7 +22,7 @@ local function new(s)
 	--: is(s, raster.Surface)
 	local on = s.painter
 	if not on then
-		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover }, Processor)
+		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover, is_going_on = false, is_bending = false }, Processor)
 		s.painter = on
 	end
 	on.x0, on.y0, on.x1, on.y1 = s.x0, s.y0, s.x1, s.y1
@@ -76,7 +77,11 @@ function Processor:paint(source, paint, by)
 	--: is(source, covers.Source)
 	--: is(paint, paints.Paint)
 	--: is(by, Affine)
-	local rows = raster.paints(self.s):rows(paint, by, self.x0, self.x1)
+	local s = self.s
+	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = 0, top = 0, right = s.w, bottom = s.h,
+		is_going_on = self.is_going_on, is_bending = self.is_bending, later = s.later }
+	--: is(where, scaled.Where)
+	local rows = raster.paints(s):rows(paint, by, where)
 	if rows then raster.paint(self.s, source, self.x0, self.y0, self.x1, self.y1, 0, rows) end
 end
 
@@ -98,7 +103,11 @@ function Processor:whole(as, contents)
 		local layer = raster.spare(s, as.depth)
 		raster.clip(layer, x0, y0, x1, y1)
 		raster.clear(layer, x0, y0, x1, y1)
-		contents(new(layer))
+		layer.later = s.later
+		local on = new(layer)
+		on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
+		contents(on)
+		on.is_going_on, on.is_bending = false, false
 		raster.compose(s, layer, as.blend, source, solid, x0, y0, x1, y1)
 	end
 end

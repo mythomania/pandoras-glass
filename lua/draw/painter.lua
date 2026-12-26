@@ -22,6 +22,8 @@
 --     moved. what: says which group it is; the same contents have the same.
 --     now: from the group's coordinates to device pixels; rest: its place, or
 --     nil while it's moving; x0 to y1: it's all in there, in its coordinates
+--   on.is_going_on, on.is_bending: whether what is drawn now lies in a movable of
+--     which this is so (draw.movable)
 --   on.cover: makes sources (draw.cover)
 local covers = require("draw.cover")
 local memory = require("bind.memory")
@@ -39,7 +41,7 @@ local paints = require("draw.paint")
 --: What = { is = "what" }
 --: Contents = Function({ Painter, Place }, {})
 --: As = { source = Optional(covers.Source), solid = Number, blend = String, alone = Boolean, open = Boolean, depth = Number }
---: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.Cover,
+--: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.Cover, is_going_on = Boolean, is_bending = Boolean,
 --:     clip = Method({ Number, Number, Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number, Number, Number }, {}),
 --:     round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),

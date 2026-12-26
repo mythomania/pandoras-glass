@@ -15,6 +15,7 @@
 --   path         contours as text.harfbuzz has them, y down; they may lie within each
 --                other the other way around, but not cross
 local bit = require("bit")
+local affines = require("draw.affine")
 local covers = require("draw.cover")
 local harfbuzz = require("text.harfbuzz")
 local painters = require("draw.painter")
@@ -38,33 +39,7 @@ local function round(v) return floor(v + 0.5) end
 
 -- Affines ------------------------------------------------------------------------------
 
--- First b, then a.
-function M.times(a, b)
-	--: is(a, Affine)
-	--: is(b, Affine)
-	return { a = a.a * b.a + a.c * b.b, b = a.b * b.a + a.d * b.b, c = a.a * b.c + a.c * b.d, d = a.b * b.c + a.d * b.d,
-		e = a.a * b.e + a.c * b.f + a.e, f = a.b * b.e + a.d * b.f + a.f }
-end
---: is_function(M.times, { Affine, Affine }, { Affine })
-
--- nil if all of it comes to lie on a line.
-function M.inverse(m)
-	--: is(m, Affine)
-	local det = m.a * m.d - m.b * m.c
-	if abs(det) < 1e-12 then return nil end
-	return { a = m.d / det, b = -m.b / det, c = -m.c / det, d = m.a / det, e = (m.c * m.f - m.d * m.e) / det,
-		f = (m.b * m.e - m.a * m.f) / det }
-end
---: is_function(M.inverse, { Affine }, { Optional(Affine) })
-
--- The box around a box.
-function M.around(m, x0, y0, x1, y1)
-	--: is(m, Affine)
-	local ax, bx, cy, dy = m.a * x0, m.a * x1, m.c * y0, m.c * y1
-	local ex, fx, gy, hy = m.b * x0, m.b * x1, m.d * y0, m.d * y1
-	return min(ax, bx) + min(cy, dy) + m.e, min(ex, fx) + min(gy, hy) + m.f, max(ax, bx) + max(cy, dy) + m.e,
-		max(ex, fx) + max(gy, hy) + m.f
-end
+M.times, M.inverse, M.around = affines.times, affines.inverse, affines.around
 
 function M.place(ox, oy, scale)
 	local place = { by = { a = scale, b = 0, c = 0, d = scale, e = ox * scale, f = oy * scale }, snap = { ox = ox, oy = oy, scale = scale } }
@@ -294,7 +269,13 @@ local function put(paint, place)
 	--: is(paint, paints.Paint)
 	--: is(place, Place)
 	local snap = place.snap
-	if paint.kind == "picture" and snap then
+	if paint.kind == "steps" and snap then
+		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
+		local there = { kind = "steps", of = paint.of, number = paint.number, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x,
+			h = round((snap.oy + paint.y + paint.h) * k) - y, seen = paint.seen, scaling = paint.scaling }
+		--: is(there, paints.Paint)
+		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
+	elseif paint.kind == "picture" and snap then
 		-- Whole pixels, so that one drawn as large as it is stays as it is.
 		local k, x, y, w, h = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale), 0, 0
 		if paint.tiled and not paint.cut then
@@ -308,7 +289,7 @@ local function put(paint, place)
 			--: is(wide, List(Number))
 			for i, v in ipairs(sides) do wide[i] = edge(v * k) end
 		end
-		local there = { kind = "picture", image = paint.image, x = x, y = y, w = w, h = h, tiled = paint.tiled, cut = paint.cut, sides = wide }
+		local there = { kind = "picture", image = paint.image, x = x, y = y, w = w, h = h, tiled = paint.tiled, cut = paint.cut, sides = wide, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	end

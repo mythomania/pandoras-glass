@@ -455,10 +455,13 @@ local function draw_group(on, op, place, glyphs, depth)
 			--: is(on, Painter)
 			--: is(at, painters.Place)
 			local a, b, c, d = box_at(at, own.x0, own.y0, own.x1, own.y1)
+			local is_going_on, is_bending = on.is_going_on, on.is_bending
+			on.is_going_on, on.is_bending = is_going_on or movable.is_going_on, is_bending or movable.is_bending
 			draw_whole(on, a, b, c, d, at, op.cut, op.solid, op.blend, op.blends, op.is_open, depth, function(on)
 				--: is(on, Painter)
 				draw.contents(on, own, at, glyphs, depth + 1)
 			end)
+			on.is_going_on, on.is_bending = is_going_on, is_bending
 		end
 		--: is(contents, painters.Contents)
 		local at = put(inner, movable)

@@ -164,6 +164,33 @@ vec4 pictured(uint at, vec2 middle) {
 	return mix(upper, lower, v);
 }
 
+vec4 scaled(uint at, vec2 middle) {
+	vec2 p = mapped(at, middle);
+	if (any(lessThan(p, vec2(real(at + 6u), real(at + 7u)))) || any(greaterThanEqual(p, vec2(real(at + 8u), real(at + 9u))))) return vec4(0.0);
+	vec2 u = (p - vec2(real(at + 10u), real(at + 11u))) / real(at + 12u) - 0.5;
+	ivec2 place = ivec2(records[at + 13u], records[at + 14u]), last = ivec2(records[at + 15u], records[at + 16u]) - 1;
+	// In 256ths of the way to the next pixel, which can be that one itself.
+	ivec2 phases = ivec2(floor(u * float(PHASES) + 0.5));
+	ivec2 first = phases >> 8, phase = phases & 255;
+	uint n = records[at + 18u], m = records[at + 21u];
+	uint across = records[at + 17u] + uint(phase.x) * n, down = records[at + 20u] + uint(phase.y) * m;
+	first += ivec2(records[at + 19u], records[at + 22u]);
+	vec4 sum = vec4(0.0);
+	for (uint j = 0u; j < MOST_TAPS; j++) {
+		if (j >= m) break;
+		float weight = real(down + j);
+		if (weight == 0.0) continue;
+		vec4 row = vec4(0.0);
+		for (uint i = 0u; i < MOST_TAPS; i++) {
+			if (i >= n) break;
+			row += real(across + i) * texel(picture, place + clamp(first + ivec2(i, j), ivec2(0), last));
+		}
+		sum += weight * row;
+	}
+	float a = clamp(sum.a, 0.0, 1.0);
+	return vec4(clamp(sum.rgb, vec3(0.0), vec3(a)), a);
+}
+
 vec4 frame(uint at, vec2 middle) {
 	vec4 b = reals(at);
 	float r = real(at + 4u), width = real(at + 5u);
@@ -206,6 +233,7 @@ vec4 painted(uint kind, uint at, vec2 middle) {
 		return along(at, fract((turn - real(at + 12u)) / (2.0 * PI)), false);
 	}
 	if (kind == PAINT_PICTURE) return pictured(at, middle);
+	if (kind == PAINT_SCALED) return scaled(at, middle);
 	if (kind == PAINT_FRAME) return frame(at, middle);
 	return layer(at, middle);
 }

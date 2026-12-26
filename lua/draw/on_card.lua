@@ -16,6 +16,7 @@
 -- Masks and pictures that were used lately stay on the card. So does what lies
 -- in a movable group, as records in pixels of its own (a Scene): while it's
 -- moved, turned or zoomed, a frame only says where they are now.
+local changes = require("things.changes")
 local covers = require("draw.cover")
 local harfbuzz = require("text.harfbuzz")
 local interface = require("gpu.interface")
@@ -26,6 +27,8 @@ local painters = require("draw.painter")
 local paints = require("draw.paint")
 local movables = require("draw.movable")
 local raster = require("draw.raster")
+local scaled = require("draw.scaled")
+local scalings = require("draw.scaling")
 local shapes = require("draw.shape")
 
 local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
@@ -43,8 +46,9 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 -- A picture with a page of its own.
 --: Large = { px = Pixels, used = Number }
 -- What was drawn of a movable group, at `place`, as far as it lies in x0 to y1 of the group's coordinates. what: the list, or the group with it.
--- maps, draws: as orders.code.draw has them. layers: the pictures of groups in it. nested: movables in it, and how often they had been put. epoch: when
---: Scene = { id = Number, what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, items = Number, draws = List(Number), layers = List(Number), nested = Map(movables.Movable, Number), epoch = Number, used = Number }
+-- maps, draws: as orders.code.draw has them. layers: the pictures of groups in it. nested: movables in it, and how often they had been put.
+-- looked: what pictures in steps are in it, and their version. stands_in: something is only seen until it's at rest. epoch: when
+--: Scene = { id = Number, what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, items = Number, draws = List(Number), layers = List(Number), nested = Map(movables.Movable, Number), looked = Map(changes.Changes, Number), stands_in = Boolean, epoch = Number, used = Number }
 -- What an item takes besides its records.
 --: Taken = { masks = Number, picture = Number, behind = Number, replaces = Boolean }
 
@@ -99,7 +103,8 @@ Target.__index = Target
 
 function M.new(memory)
 	--: is(memory, memories.Memory)
-	local masks, pictures, large, tables = weak_map(), weak_map(), {}, weak_map()
+	local masks, pictures, large, tables, taps = weak_map(), weak_map(), {}, weak_map(), weak_map()
+	--: is(taps, Map(scalings.Taps, Number))
 	--: is(masks, Map(Bytes, Place))
 	--: is(pictures, Map(Pixels, Place))
 	--: is(large, Map(Number, Large))
@@ -110,9 +115,9 @@ function M.new(memory)
 	--: is(scenes, Map(movables.Movable, List(Scene)))
 	-- words: what is copied to pictures, and the records that are only for this order. records, items: those written now, a scene's or this order's.
 	-- epoch: counts how often something was given up that scenes may need
-	return setmetatable({ memory = memory, scenes = scenes, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables,
+	return setmetatable({ memory = memory, scenes = scenes, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
 		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, next_id = M.FIRST, order = 1, cover = nil,
-		draws = {}, gone = {}, across = 0 }, Cards)
+		draws = {}, gone = {}, across = 0, high = {} }, Cards)
 end
 
 function Cards:new_id()
@@ -221,7 +226,7 @@ end
 
 -- Orders --------------------------------------------------------------------------------------------------------------
 
--- into_x, into_y: which device pixel is the first of the picture
+-- into_x, into_y: which device pixel is the first of the picture. all_x0 to all_y1: all that can be seen, also what isn't drawn now
 local function new_target(cards, id, left, top, w, h, into_x, into_y, across, cover)
 	--: is(cards, Cards)
 	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(into_x, Number); is(into_y, Number); is(across, Number)
@@ -229,7 +234,8 @@ local function new_target(cards, id, left, top, w, h, into_x, into_y, across, co
 	local draws = {}
 	--: is(draws, List(Number))
 	local self = setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, scene = nil, maps = {}, own_map = nil, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
-		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0 }, Target)
+		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_going_on = false, is_bending = false,
+		all_x0 = left, all_y0 = top, all_x1 = left + w, all_y1 = top + h }, Target)
 	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.own_map, Optional(Number))
 	return self
 end
@@ -248,17 +254,20 @@ end
 
 function Cards:picture(id, w, h)
 	--: is(id, Number); is(w, Number); is(h, Number)
+	self.high[id] = h
 	orders.code.picture(self.before, id, "color", w, h)
 end
 
 function Cards:let_go(id)
 	--: is(id, Number)
+	self.high[id] = nil
 	orders.code.gone(self.before, id)
 end
 
 function Cards:start(id, w, x0, y0, x1, y1)
 	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	local target = new_target(self, id, x0, y0, x1 - x0, y1 - y0, 0, 0, w, self:cover_for(w))
+	target.all_x0, target.all_y0, target.all_x1, target.all_y1 = 0, 0, w, self.high[id] or y1
 	self.draws[#self.draws + 1] = target
 	return target
 end
@@ -284,7 +293,7 @@ function Cards:finish()
 	local memory = self.memory
 	local fresh = new_words(memory, 65536)
 	self.words, self.records, self.items, self.before, self.steps, self.draws, self.gone = fresh, fresh, new_words(memory, 256 * ITEM), {}, {}, {}, {}
-	self.tables = weak_map()
+	self.tables, self.taps = weak_map(), weak_map()
 	self.order = self.order + 1
 	for kind, pages in pairs(self.pages) do
 		if #pages > PAGES then
@@ -654,13 +663,64 @@ end
 local LINEAR, CIRCLES = { true, true, [10] = true }, { true, true, [13] = true }
 --: is(LINEAR, Map(Number, Boolean)); is(CIRCLES, Map(Number, Boolean))
 
+function Cards:weights(taps)
+	--: is(taps, scalings.Taps)
+	local known = self.taps[taps]
+	if known then return known end
+	local size = taps.weights:size()
+	local at = self.records:room(size)
+	self.records.floats:copy(at, taps.weights, 0, size)
+	self.taps[taps] = at
+	return at
+end
+--: is_function(Cards.weights, { Cards, scalings.Taps }, { Number })
+
+local SCALED = { [14] = true, [15] = true, [16] = true, [17] = true, [18] = true, [19] = true, [20] = true, [21] = true, [22] = true, [23] = true }
+--: is(SCALED, Map(Number, Boolean))
+-- Further than any picture goes. What Vulkan does with infinity is up to the card.
+local FAR = 1e30
+
+-- Each pixel belongs to only one of the pieces, by its middle, so all are cut by the same cover.
+function Target:scaled(source, plan)
+	--: is(source, covers.Source)
+	--: is(plan, scaled.Plan)
+	local cards, by, scene = self.cards, plan.by, self.scene
+	if scene and plan.stands_in then scene.stands_in = true end
+	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
+	-- From somewhere near, as floats have 24 bits.
+	local left, top = floor(by.a * x0 + by.c * y0 + by.e), floor(by.b * x0 + by.d * y0 + by.f)
+	for _, piece in ipairs(plan.pieces) do
+		self:clip(max(x0, piece.a), max(y0, piece.b), min(x1, piece.c), min(y1, piece.d))
+		if self.x0 < self.x1 and self.y0 < self.y1 then
+			local image, across, down = piece.image, piece.across, piece.down
+			local place = cards:put_picture(image.px, image.w, image.h)
+			local list = { by.a, by.b, by.c, by.d, by.e - left, by.f - top, max(-FAR, piece.x0 - left), max(-FAR, piece.y0 - top), min(FAR, piece.x1 - left), min(FAR, piece.y1 - top),
+				piece.x - left, piece.y - top, piece.size, place.x, place.y, image.w, image.h, cards:weights(across), across.count, across.first, cards:weights(down), down.count, down.first }
+			--: is(list, List(Number))
+			self:through(source, { kind = PAINTS.scaled, at = cards:write(list, SCALED) }, 0, 1, place.page.id, 0)
+		end
+	end
+	self:clip(x0, y0, x1, y1)
+end
+
 function Target:paint(source, paint, by)
 	--: is(source, covers.Source)
 	--: is(paint, paints.Paint)
 	--: is(by, Affine)
 	local cards = self.cards
-	local plan = cards.paints:plan(paint, by)
+	local scene = self.scene
+	if scene and paint.kind == "steps" then
+		local noted = paint.of.changes
+		scene.looked[noted] = noted.version
+	else
+		-- Nothing else changes by itself.
+	end
+	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.all_x0, top = self.all_y0, right = self.all_x1, bottom = self.all_y1,
+		is_going_on = self.is_going_on, is_bending = self.is_bending, later = nil }
+	--: is(where, scaled.Where)
+	local plan = cards.paints:plan(paint, by, where)
 	if not plan then return end
+	if plan.kind == "scaled" then return self:scaled(source, plan) end
 	if plan.kind == "picture" then
 		local own, page = cards:laid(plan)
 		self:through(source, own, 0, 1, page, 0)
@@ -704,7 +764,8 @@ function Target:whole(as, contents)
 	local w, high = x1 - x0, y1 - y0
 	local id = cards:new_id()
 	local layer, scene = new_target(cards, id, x0, y0, w, high, x0, y0, self.w, self.cover), self.scene
-	layer.scene = scene
+	layer.scene, layer.is_going_on, layer.is_bending = scene, self.is_going_on, self.is_bending
+	layer.all_x0, layer.all_y0, layer.all_x1, layer.all_y1 = self.all_x0, self.all_y0, self.all_x1, self.all_y1
 	-- What is there now, and is put into another picture.
 	local function copy(into)
 		--: is(into, Number)
@@ -771,19 +832,19 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, contents)
 	--: is(what, painters.What); is(place, painters.Place)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: is(contents, painters.Contents)
-	local scene = { id = self:new_id(), what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, items = 0, draws = {}, layers = {}, nested = {}, epoch = self.epoch,
+	local scene = { id = self:new_id(), what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, items = 0, draws = {}, layers = {}, nested = {}, looked = {}, stands_in = false, epoch = self.epoch,
 		used = self.order }
 	--: is(scene, Scene)
 	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
 	a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
-	local words, records, items, tables = self.words, self.records, self.items, self.tables
-	self.records, self.items, self.tables = new_words(self.memory, 4096), new_words(self.memory, 256 * ITEM), weak_map()
+	local words, records, items, tables, taps = self.words, self.records, self.items, self.tables, self.taps
+	self.records, self.items, self.tables, self.taps = new_words(self.memory, 4096), new_words(self.memory, 256 * ITEM), weak_map(), weak_map()
 	local own, own_items = self.records, self.items
 	local target = new_target(self, 0, a, b, c - a, d - b, a, b, c - a, self:cover_for(c - a))
 	target.scene = scene
 	contents(target, place)
 	target:end_draw()
-	self.records, self.items, self.tables = records, items, tables
+	self.records, self.items, self.tables, self.taps = records, items, tables, taps
 	scene.draws, scene.items = target.draws, own.count
 	local count = own.count + own_items.count
 	if count == 0 then count = 1 end
@@ -830,6 +891,8 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	if old then
 		is_there = old.epoch == cards.epoch
 		for nested, count in pairs(old.nested) do is_there = is_there and nested.count == count end
+		for looked, version in pairs(old.looked) do is_there = is_there and looked.version == version end
+		if not movable.is_bending then is_there = is_there and not old.stands_in end
 		if rest then
 			step_x, step_y = whole_step(old.place, rest)
 			is_there = is_there and step_x ~= nil

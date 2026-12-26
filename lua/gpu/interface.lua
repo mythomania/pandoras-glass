@@ -30,12 +30,14 @@ M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
 --     of draw.paint's Table; colors are premultiplied 0xAARRGGBB
 --   picture: a to f, again; x, y, w in the picture; then for across and down
 --     how many pieces, and p0, p1, u0, u1, times of 3 of them
+--   scaled: one Piece of draw.scaled's Plan: a to f; x0, y0, x1, y1; x, y, size; x, y, w, h in
+--     the picture; then for across and down where the weights are, how many for each phase, first
 --   frame: x, y, w, h, r, border's width, fill, border: draw.raster's round_rect
 --   layer: x, y of where the picture lies
 --   blended: the same, x, y of where the picture of what is behind lies,
 --     and the number of the mode. mixed: it was drawn over a copy of what is
 --     behind, and takes its place as far as the item covers it
-M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7 }
+M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7, scaled = 8 }
 M.PIECES = 3
 
 M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge", "color_burn", "hard_light", "soft_light", "difference",
@@ -43,6 +45,8 @@ M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge",
 
 -- No loop goes on for longer, whatever the records say.
 M.MOST_SLICES, M.MOST_POINTS = 96, 17
+-- As draw.scaling has them.
+M.PHASES, M.MOST_TAPS = 256, 24
 
 -- What each binding is, in the order of their numbers from 0.
 M.bindings = { "records", "masks", "picture", "behind" }
@@ -70,6 +74,8 @@ function M.glsl()
 	lines[#lines + 1] = number("pieces", M.PIECES)
 	lines[#lines + 1] = number("most_slices", M.MOST_SLICES)
 	lines[#lines + 1] = number("most_points", M.MOST_POINTS)
+	lines[#lines + 1] = number("phases", M.PHASES)
+	lines[#lines + 1] = number("most_taps", M.MOST_TAPS)
 	for index, name in ipairs(M.bindings) do
 		lines[#lines + 1] = index == 1 and ("layout(std430, set = 0, binding = 0) readonly buffer Records { uint %s[]; };"):format(name)
 			or ("layout(set = 0, binding = %d) uniform texture2D %s;"):format(index - 1, name)

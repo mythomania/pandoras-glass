@@ -8,6 +8,7 @@
 --   movable:back(x, y): the point of the group that lies there; nil if it's
 --     drawn as a line
 --   movable.map, movable.is_going_on, movable.count (how often it was put)
+--   movable.is_bending: it's going on, and its size or angle was another at rest
 local harfbuzz = require("text.harfbuzz")
 
 local abs = math.abs
@@ -22,7 +23,7 @@ Movable.__index = Movable
 function M.new()
 	local map = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	--: is(map, Affine)
-	return setmetatable({ map = map, is_going_on = false, count = 0 }, Movable)
+	return setmetatable({ map = map, rest = map, is_going_on = false, is_bending = false, count = 0 }, Movable)
 end
 
 function Movable:put(map, is_going_on)
@@ -32,7 +33,10 @@ function Movable:put(map, is_going_on)
 	if not (a and b and c and d and e and f) then error("a map has six numbers", 0) end
 	local own = { a = a, b = b, c = c, d = d, e = e, f = f }
 	--: is(own, Affine)
+	local rest = self.rest
 	self.map, self.is_going_on, self.count = own, is_going_on, self.count + 1
+	self.is_bending = is_going_on and not (rest.a == a and rest.b == b and rest.c == c and rest.d == d)
+	if not is_going_on then self.rest = own end
 end
 
 function Movable:back(x, y)

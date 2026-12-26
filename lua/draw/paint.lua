@@ -1,11 +1,11 @@
 -- What a shape is filled with: gradients and pictures, as rows of pixels.
 --
 --   paint.new(memory) -> paints
---   paints:rows(paint, by, x0, x1) -> source, or nil for nothing; by: from device pixels to the
---     coordinates that paint is in; x0, x1: the pixels that rows are asked for
+--   paints:rows(paint, by, where) -> source, or nil for nothing; by: from device pixels to the
+--     coordinates that paint is in; where: draw.scaled's, within which rows are asked for
 --   source:row(y, out, x0, x1): out[x] for the pixels [x0, x1) of row y,
 --     premultiplied 0xAARRGGBB
---   paints:plan(paint, by): the same in numbers, for who calculates the rows in another way
+--   paints:plan(paint, by, where): the same in numbers, for who calculates the rows in another way
 --
 -- A paint is a table that nobody changes any more:
 --   { kind = "linear", x0, y0, x1, y1, stops, repeats }: from one point to the other
@@ -20,12 +20,19 @@
 --     edges; sides, in the same order, how wide those are here. Corners keep
 --     their form, the rest is stretched, or with tiled repeated as
 --     often as it fits in whole pieces. An edge without a pixel has no width.
+--     scaling (draw.scaling): how it's made larger and smaller. Not for one that is
+--     tiled or cut
+--   { kind = "steps", of, number, x, y, w, h, seen, scaling }: one that is there in steps
+--     and tiles, as draw.scaled has it. Which of them are needed is found out when it's
+--     drawn, so it needs no other list to be zoomed
 --
 -- Colors are mixed premultiplied and in sRGB as they are, as CSS has it (Images 3,
 -- 3.4.2).
 local bit = require("bit")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
+local scaled = require("draw.scaled")
+local scalings = require("draw.scaling")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.min, math.max, math.sqrt, math.atan2, math.abs, math.pi
@@ -37,8 +44,9 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: Linear = { kind = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, stops = Stops, repeats = Optional(Boolean) }
 --: Radial = { kind = "radial", x = Number, y = Number, rx = Number, ry = Number, stops = Stops, repeats = Optional(Boolean) }
 --: Conic = { kind = "conic", x = Number, y = Number, angle = Number, stops = Stops }
---: Picture = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), cut = Optional(List(Number)), sides = Optional(List(Number)) }
---: Paint = OneOf(Linear, Radial, Conic, Picture)
+--: Picture = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), cut = Optional(List(Number)), sides = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
+--: local Stepped = scaled.Stepped
+--: Paint = OneOf(Linear, Radial, Conic, Picture, Stepped)
 --: Source = { row = Method({ Number, Pixels, Number, Number }, {}) }
 -- What rows are calculated from. across, down: the pieces of both sides, see below. image: already as large as it's drawn, if
 -- that's smaller
@@ -46,7 +54,12 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: IsRadial = { kind = "radial", t = Table, by = Affine, repeats = Boolean }
 --: IsConic = { kind = "conic", t = Table, by = Affine, angle = Number }
 --: Laid = { kind = "picture", by = Affine, image = Image, across = List(Piece), down = List(Piece), again = Boolean }
---: Plan = OneOf(IsLinear, IsRadial, IsConic, Laid)
+--: local Scaled = scaled.Plan
+--: Plan = OneOf(IsLinear, IsRadial, IsConic, Laid, Scaled)
+--: local Where = scaled.Where
+--: extends(Image, scaled.Image)
+
+--: extends(scaled.Moving, Source); extends(scaled.Cells, Source)
 
 local Paints = {}
 Paints.__index = Paints
@@ -458,10 +471,22 @@ local function picture_rows(memory, laid, x0, x1)
 end
 --: is_function(picture_rows, { memories.Memory, Laid, Number, Number }, { Source })
 
--- A paint in numbers, for who calculates its rows; nil if nothing is to be seen of it. by: as for rows
-function Paints:plan(p, by)
+-- As draw.scaled has it, or nil if it's drawn here.
+local function of_scaled(p)
+	--: is(p, Picture)
+	if not p.scaling or p.tiled or p.cut then return nil end
+	return { kind = "picture", image = p.image, x = p.x, y = p.y, w = p.w, h = p.h, scaling = p.scaling }
+end
+--: is_function(of_scaled, { Picture }, { Optional(scaled.Whole) })
+
+-- A paint in numbers, for who calculates its rows; nil if nothing is to be seen of it. by, where: as for rows
+function Paints:plan(p, by, where)
 	--: is(p, Paint)
 	--: is(by, Affine)
+	--: is(where, Where)
+	if p.kind == "steps" then return self.scaler:plan(p, by, where) end
+	local whole = p.kind == "picture" and of_scaled(p)
+	if whole then return self.scaler:plan(whole, by, where) end
 	-- How much longer the device's pixels make a length there, about.
 	local scale = 1 / sqrt(max(1e-12, abs(by.a * by.d - by.b * by.c)))
 	if p.kind == "linear" then
@@ -489,21 +514,25 @@ function Paints:plan(p, by)
 		return self:laid(p, by)
 	end
 end
---: is_function(Paints.plan, { Paints, Paint, Affine }, { Optional(Plan) })
+--: is_function(Paints.plan, { Paints, Paint, Affine, Where }, { Optional(Plan) })
 
-function Paints:rows(p, by, x0, x1)
+function Paints:rows(p, by, where)
 	--: is(p, Paint)
 	--: is(by, Affine)
-	local plan = self:plan(p, by)
-	if not plan then return nil end
+	--: is(where, Where)
+	if p.kind == "steps" then return self.scaler:rows(p, by, where) end
+	local whole = p.kind == "picture" and of_scaled(p)
+	if whole then return self.scaler:rows(whole, by, where) end
+	local plan = self:plan(p, by, where)
+	if not plan or plan.kind == "scaled" then return nil end
 	if plan.kind == "linear" then 
 		return setmetatable({ t = plan.t, from = plan.from, dx = plan.dx, dy = plan.dy, repeats = plan.repeats }, LinearRows)
 	end
 	if plan.kind == "radial" then return setmetatable({ t = plan.t, by = plan.by, repeats = plan.repeats }, RadialRows) end
 	if plan.kind == "conic" then return setmetatable({ t = plan.t, by = plan.by, angle = plan.angle }, ConicRows) end
-	return picture_rows(self.memory, plan, x0, x1)
+	return picture_rows(self.memory, plan, where.x0, where.x1)
 end
---: is_function(Paints.rows, { Paints, Paint, Affine, Number, Number }, { Optional(Source) })
+--: is_function(Paints.rows, { Paints, Paint, Affine, Where }, { Optional(Source) })
 
 local M = {}
 
@@ -512,7 +541,7 @@ function M.new(memory)
 	local tables, sizes = weak_map(), weak_map()
 	--: is(tables, Map(Paint, Table))
 	--: is(sizes, Map(Image, Sizes))
-	return setmetatable({ memory = memory, tables = tables, sizes = sizes }, Paints)
+	return setmetatable({ memory = memory, tables = tables, sizes = sizes, scaler = scaled.new(memory) }, Paints)
 end
 
 return M
