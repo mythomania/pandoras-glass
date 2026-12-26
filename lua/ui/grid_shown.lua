@@ -61,6 +61,14 @@ local DARK, LIGHT = 0xff1c1c1e, 0xfff4f4f5
 local MOST_LAID = 4000
 
 local WHOLE, PADDED, SIDE_BY_SIDE = arranges.behind(0, 0), arranges.behind(8, 3), arranges.row(6)
+-- As wide as it wants to be, in the middle at the bottom.
+local AT_BOTTOM = { widths = function() return 0, 0 end, place = function(children, room)
+	local child = children.at(1)
+	local _, wish = child:widths()
+	local w, h = child:measure(math.min(room.w, wish), nil)
+	child:put(math.floor((room.w - w) / 2), math.max(0, (room.h or h) - h - 2 * dresses.BAR))
+	return room.w, room.h or h
+end } --: is(AT_BOTTOM, elements.Arrange)
 -- What is behind, what is above, and the cells in the rest of the room.
 local BELOW = {
 	widths = function(children) return children.at(3):widths() end,
@@ -1113,7 +1121,18 @@ local function make(self)
 	is.value = about.column ~= "" and about.column .. (about.number and " " .. about.number or "") .. ": " .. about.text or nil
 	local back = { kind = "drawing", w = 0, h = 0, args = { colors.ground }, draw = draw_back }
 	--: is(back, elements.Element)
-	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = self.options.small and self.options.small.round or 0 }, children = { { kind = "group", key = "cells", arrange = arrange, children = children } } }
+	local inner = { { kind = "group", key = "cells", arrange = arrange, children = children } } --: is(inner, List(elements.Element))
+	local waiting, part = grid:waiting()
+	if waiting then
+		local text = waiting .. (part and " " .. part .. "%" or "")
+		local cancel = { kind = "group", key = "cancel", arrange = PADDED, clip = { border = 0, round = 0 }, is = behaviors.button({ name = "Cancel", press = function() grid:cancel() end }), children = { { kind = "drawing", w = 0, h = 0, draw = draw_chip, args = { colors.solid } }, { kind = "text", text = "Cancel (Esc)", style = m.style, color = colors.solid } } }
+		--: is(cancel, elements.Element)
+		local told = { kind = "group", key = "waiting", arrange = AT_BOTTOM, children = { { kind = "group", arrange = PADDED, clip = { border = 0, round = 0 }, children = { { kind = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } },
+			{ kind = "group", arrange = SIDE_BY_SIDE, children = { { kind = "group", arrange = PADDED, children = { { kind = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } }, { kind = "text", key = "how far", text = text, style = m.style, color = colors.solid } } }, cancel } } } } } }
+		--: is(told, elements.Element)
+		inner[2] = told
+	end
+	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = self.options.small and self.options.small.round or 0 }, children = inner }
 	--: is(cells, elements.Element)
 	if #grid.conditions == 0 then return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } } end
 	local chips = {}

@@ -702,6 +702,22 @@ tests.cells_from_a_page = with_world(function(_, eq)
 	eq(said("<p>See</p><table><tr><td>1</table>") .. said("<b>x</b>") .. said(""), "no cellsno cellsno cells", "text")
 	eq(said("<table><tr><td rowspan=99999 colspan=99999>1</table>"), "no cells", "too wide")
 end)
+tests.many_rows_are_sorted_in_slices = with_world(function(world, eq)
+	local walked, results = require("tables.walked"), require("results")
+	for _, count in ipairs({ 0, 1, 512, 513, 1500, 5000 }) do
+		local list, last, is_over = {}, 0, false
+		for i = 1, count do list[i] = i end
+		-- Many are alike, and those stay as they were.
+		local function rank(one) return one * 7919 % 97 end
+		walked.sort(world.tools, results.steps(), list, function(a, b) return rank(a) < rank(b) end, function(part) assert(part >= last and part <= 1, part) last = part end, function() is_over = true end)
+		world.run(function() return is_over end)
+		eq(#list, count, "all of them")
+		for i = 2, count do
+			local a, b = list[i - 1], list[i]
+			assert(rank(a) < rank(b) or rank(a) == rank(b) and a < b, count .. " at " .. i)
+		end
+	end
+end)
 tests.a_file_with_commas = with_world(function(world, eq)
 	local csv = require("tables.csv")
 	local guess = csv.guess("a;b\n1;2\n3;4\n")

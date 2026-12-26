@@ -71,7 +71,7 @@ Built: the interface and what is behind it; the control in a window for viewing,
 ### Asking for the rows that are in sight
 
 - **A place is a row, not a number:** the first or last ones, those before, after or from a row, or about a part of the whole, for the scroll bar. SQLite: "OFFSET requires time proportional to the offset value" ([R](https://sqlite.org/rowvalue.html)); it
-  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it.
+  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it. Sorting and filtering say how far they are after 0.4 s, and can be canceled with Escape or a button; the rows from before stay in sight until then. [T] A million rows of CSV (43 MB) take 6 to 9 s, in slices of 6 ms, and the longest anybody else waited was 0.1 s. A million rows of SQLite take 2 s, in a process of its own, which can't say how far it is.
 - **An order that the source can't walk,** as there's no index for it, and conditions are answered once, and the keys of the rows are kept as long as the Table is. Then each part is as quick as the first. For a million rows in SQLite: 260 ms once, instead of
   56 ms for each part. [T]
 - **A column has an `id`:** its name, or with its letter if the name is empty or there twice. That is the property's name in a condition.
