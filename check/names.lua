@@ -437,7 +437,7 @@ local function checker(data, inside, files)
 		end,
 		CallStatement = function(node)
 			expression(node.call)
-			local first = level > 0 and node.call.callee and node.call.callee.name ~= "extends" and node.call.args[1]
+			local first = node.call.callee and node.call.callee.name ~= "extends" and node.call.args[1]
 			while first and first.type == "Index" do
 				first = first.object
 			end

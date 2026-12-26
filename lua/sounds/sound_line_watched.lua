@@ -5,7 +5,7 @@ local watching = require("watching")
 
 --: Line_follow = { does = "sound_line.Line.follow", on = sound_line.Line, heard = Optional(watching.Heard(sound_line.Happening)) }
 --: Line_choose_delay = { does = "sound_line.Line.choose_delay", on = sound_line.Line, given = Number, result = Optional(results.Result(results.Nothing)) }
---: Line_close = { does = "sound_line.Line.close", on = sound_line.Line, result = Optional(results.Result(results.Nothing)) }
+--: Line_close = { does = "sound_line.Line.close", on = sound_line.Line }
 --: SoundLines_open = { does = "sound_line.SoundLines.open", on = sound_line.SoundLines, given = sound_line.Wanted, result = Optional(results.Result(sound_line.Line)) }
 --: Call = OneOf(Line_follow, Line_choose_delay, Line_close, SoundLines_open)
 --: Watcher = { began = watching.Began(Call) }
@@ -94,10 +94,11 @@ function kinds.Line(watcher)
 				return call
 			end)(told)
 		end or nil,
-			close = watching.ended(own_close, watcher.began, function(result)
-				local call = { does = "sound_line.Line.close", on = on(), result = result } --: is(call, Line_close)
-				return call
-			end),
+			close = function()
+			local call = { does = "sound_line.Line.close", on = on() } --: is(call, Line_close)
+			watcher.began(call)
+			own_close()
+		end,
 		} --: is(wrapped, sound_line.Line)
 		kept[1] = wrapped
 		Line_originals[wrapped] = value
@@ -195,7 +196,7 @@ function M.to_text(call)
 	elseif call.does == "sound_line.Line.choose_delay" then
 		return texts.Line(call.on) .. ": choose_delay(" .. watching.number_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "sound_line.Line.close" then
-		return texts.Line(call.on) .. ": close()" .. watching.result_text(watching.nothing_text)(call.result)
+		return texts.Line(call.on) .. ": close" .. "()"
 	else
 		return texts.SoundLines(call.on) .. ": open(" .. texts.Wanted(call.given) .. ")" .. watching.result_text(texts.Line)(call.result)
 	end

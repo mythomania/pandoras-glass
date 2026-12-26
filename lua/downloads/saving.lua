@@ -1,0 +1,86 @@
+-- Something on the web, straight into a file. For what should go on after a pause, there is downloads.download.
+--
+--   saving(tools, visitor, address, place, told) -> a Running with progress. address: an addresses' Address. place: a folder.NewPlace. tells the PlacedFile
+-- What comes faster than the folder takes it is held until then.
+local addresses = require("net.addresses")
+local folders = require("folders.folder")
+local results = require("results")
+local visiting = require("net.visiting")
+
+return function(tools, visitor, address, place, told)
+	--: is(tools, results.Tools)
+	--: is(visitor, visiting.Visitor)
+	--: is(address, addresses.Address)
+	--: is(place, folders.NewPlace)
+	--: is(told, results.Told(folders.PlacedFile))
+	local waiting, count, total, status, ended, writing, is_over, is_writing, hearing = {}, 0, nil, "", false, nil, false, false, {}
+	--: is(waiting, List(String)); is(total, Optional(Number)); is(writing, Optional(folders.NewFileWriting)); is(hearing, List(Function({ results.Progress }, {})))
+	local running = nil
+	--: is(running, Optional(results.Running))
+	local function fail(result)
+		--: is(result, results.Trouble)
+		if is_over then return end
+		is_over = true
+		local own, asking = writing, running
+		if asking then asking.stop() end
+		if own then own.give_up(function() told(result) end) else tools.wake(function() told(result) end, tools.now_ms()) end
+	end
+	--: is_function(fail, { results.Trouble }, {})
+	local function go_on()
+		if is_over or is_writing or #waiting == 0 and not ended then return end
+		local own = writing
+		if not own then
+			local in_pieces = place.folder.add_file_in_pieces
+			if in_pieces then
+				is_writing = true
+				in_pieces({ name = place.name, size_bytes = total }, function(begun)
+					is_writing = false
+					if begun.is ~= "done" then return fail(begun) end
+					writing = begun.value
+					if is_over then return begun.value.give_up(function() end) end
+					go_on()
+				end)
+			elseif ended then
+				local add_file = place.folder.add_file
+				if not add_file then return fail(results.failed("nothing can be added there")) end
+				is_over = true
+				add_file({ name = place.name, content = table.concat(waiting) }, told)
+			end
+			return
+		end
+		is_writing = true
+		local piece = table.concat(waiting)
+		waiting = {}
+		if piece == "" then
+			is_over = true
+			own.finish(function(result)
+				if result.is ~= "done" then return own.give_up(function() told(result) end) end
+				told(result)
+			end)
+			return
+		end
+		own.write(piece, function(result)
+			is_writing = false
+			if result.is ~= "done" then return fail(result) end
+			go_on()
+		end)
+	end
+	--: is_function(go_on, {}, {})
+	running = visitor.ask({ method = "GET", address = address, headers = {}, body = "" }, { head = function(_, head)
+		if head.status < 200 or head.status > 299 then status = ("%d %s"):format(head.status, head.reason) end
+		total = tonumber(head.headers["content-length"] or "")
+	end, body = function(bytes)
+		if status ~= "" or is_over then return end
+		count = count + #bytes
+		waiting[#waiting + 1] = bytes
+		for _, hear in ipairs(hearing) do hear({ done = count, total = total, unit = "bytes" }) end
+		go_on()
+	end, ended = function(trouble)
+		if trouble then return fail(trouble) end
+		if status ~= "" then return fail(results.failed(status)) end
+		ended = true
+		go_on()
+	end })
+	local own = { stop = function() fail({ is = "stopped" }) end, follow_progress = function(hear) hearing[#hearing + 1] = hear end } --: is(own, results.Running)
+	return own
+end

@@ -20,7 +20,7 @@ local plan_watched = require("plans.plan_watched")
 --: Disk_take_out = { does = "disk.Disk.take_out", on = disk.Disk, result = Optional(results.Result(results.Nothing)) }
 --: Disks_list = { does = "disk.Disks.list", on = disk.Disks, result = Optional(results.Result(List(disk.Disk))) }
 --: Disks_follow = { does = "disk.Disks.follow", on = disk.Disks, heard = Optional(watching.Heard(List(disk.Disk))) }
---: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_details, file_watched.File_set_detail, file_watched.File_add_another_detail, file_watched.File_remove_detail, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
+--: Call = OneOf(NeedsPassword_go_on, Volume_find_space, Volume_open, Volume_close, Disk_plan_division, Disk_take_out, Disks_list, Disks_follow, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to, plan_watched.Plan_carry_out, plan_watched.Plan_give_up, plan_watched.Earlier_plan_return)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { NeedsPassword = Optional(Function({ disk.NeedsPassword }, {})), Volume = Optional(Function({ disk.Volume }, {})), Disk = Optional(Function({ disk.Disk }, {})), Disks = Optional(Function({ disk.Disks }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
 
@@ -424,13 +424,13 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.delete_everywhere" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.list_details" then
+	elseif call.does == "file.File.list_properties" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.set_detail" then
+	elseif call.does == "file.File.set_property" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.add_another_detail" then
+	elseif call.does == "file.File.add_another_property" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.remove_detail" then
+	elseif call.does == "file.File.remove_property" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "folder.NewFileWriting.write" then
 		folder_watched.visit(call, folder_visitor(visitor))
@@ -541,13 +541,13 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.delete_everywhere" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.list_details" then
+	elseif call.does == "file.File.list_properties" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.set_detail" then
+	elseif call.does == "file.File.set_property" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.add_another_detail" then
+	elseif call.does == "file.File.add_another_property" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.remove_detail" then
+	elseif call.does == "file.File.remove_property" then
 		return file_watched.to_text(call)
 	elseif call.does == "folder.NewFileWriting.write" then
 		return folder_watched.to_text(call)

@@ -14,7 +14,7 @@ local folder_watched = require("folders.folder_watched")
 --: Place = OneOf("File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
 --: Format_recognize = { does = "inside.Format.recognize", on = inside.Format, given = file.File, result = Optional(results.Result(Boolean)) }
 --: Format_look_inside = { does = "inside.Format.look_inside", on = inside.Format, given = file.File, result = Optional(results.Result(inside.Inside)) }
---: Call = OneOf(Format_recognize, Format_look_inside, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_details, file_watched.File_set_detail, file_watched.File_add_another_detail, file_watched.File_remove_detail, collection_watched.Collection_find, collection_watched.Collection_add_file, collection_watched.Collection_add_file_in_pieces, collection_watched.Collection_list_detail_names, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to)
+--: Call = OneOf(Format_recognize, Format_look_inside, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, collection_watched.Collection_find, collection_watched.Collection_add_file, collection_watched.Collection_add_file_in_pieces, collection_watched.Collection_list_property_names, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Format = Optional(Function({ inside.Format }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), Collection = Optional(Function({ collection.Collection }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})) }
 
@@ -291,13 +291,13 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.delete_everywhere" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.list_details" then
+	elseif call.does == "file.File.list_properties" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.set_detail" then
+	elseif call.does == "file.File.set_property" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.add_another_detail" then
+	elseif call.does == "file.File.add_another_property" then
 		file_watched.visit(call, file_visitor(visitor))
-	elseif call.does == "file.File.remove_detail" then
+	elseif call.does == "file.File.remove_property" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "collection.Collection.find" then
 		collection_watched.visit(call, collection_visitor(visitor))
@@ -305,7 +305,7 @@ function M.visit(call, visitor)
 		collection_watched.visit(call, collection_visitor(visitor))
 	elseif call.does == "collection.Collection.add_file_in_pieces" then
 		collection_watched.visit(call, collection_visitor(visitor))
-	elseif call.does == "collection.Collection.list_detail_names" then
+	elseif call.does == "collection.Collection.list_property_names" then
 		collection_watched.visit(call, collection_visitor(visitor))
 	elseif call.does == "folder.NewFileWriting.write" then
 		folder_watched.visit(call, folder_visitor(visitor))
@@ -395,13 +395,13 @@ function M.to_text(call)
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.delete_everywhere" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.list_details" then
+	elseif call.does == "file.File.list_properties" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.set_detail" then
+	elseif call.does == "file.File.set_property" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.add_another_detail" then
+	elseif call.does == "file.File.add_another_property" then
 		return file_watched.to_text(call)
-	elseif call.does == "file.File.remove_detail" then
+	elseif call.does == "file.File.remove_property" then
 		return file_watched.to_text(call)
 	elseif call.does == "collection.Collection.find" then
 		return collection_watched.to_text(call)
@@ -409,7 +409,7 @@ function M.to_text(call)
 		return collection_watched.to_text(call)
 	elseif call.does == "collection.Collection.add_file_in_pieces" then
 		return collection_watched.to_text(call)
-	elseif call.does == "collection.Collection.list_detail_names" then
+	elseif call.does == "collection.Collection.list_property_names" then
 		return collection_watched.to_text(call)
 	elseif call.does == "folder.NewFileWriting.write" then
 		return folder_watched.to_text(call)

@@ -21,6 +21,7 @@ local sftp = require("services.sftp")
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Attributes = sftp.ATTRS
+--: Latest = { attributes = Attributes }
 --: Names = { oldpath = String, newpath = String }
 --: extends(Names, sftp.Rename_takes)
 --: extends(Names, sftp.Rename_over_takes)
@@ -193,12 +194,20 @@ return function(options)
 	end
 	--: is_function(remove, { String, results.Told(Nothing) }, { Running })
 
-	function M.file(path, name, attributes)
+	-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+	function M.file(path, name, attributes, latest)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
+		--: is(latest, Latest)
 		local permissions = attributes.permissions
-		local begin_again = beginning(path, name, attributes, function(now) return M.file(path, name, now) end)
+		local function changed(now)
+			--: is(now, Attributes)
+			latest.attributes = now
+			return M.file(path, name, now, latest)
+		end
+		--: is_function(changed, { Attributes }, { files.File })
+		local begin_again = beginning(path, name, attributes, changed)
 		return places.file(path, {
 			is_same_as = places_of.never, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime, is_program = permissions and permissions % 128 >= 64,
 			loses_if_changed = {},
@@ -224,32 +233,33 @@ return function(options)
 				local attrs = { permissions = with_program(permissions % RIGHTS, whether) } --: is(attrs, Attributes)
 				check(steps, path, name, attributes, told, function()
 					steps.now(sftp.setstat(connection, { path = path, attrs = attrs }, outcomes.expect(true, told, function()
-						found(steps, path, told, function(now) told(results.done(M.file(path, name, now))) end)
+						found(steps, path, told, function(now) told(results.done(changed(now))) end)
 					end)))
 				end)
 				return steps.running
 			end,
 		})
 	end
-	--: is_function(M.file, { String, String, Attributes }, { files.File })
+	--: is_function(M.file, { String, String, Attributes, Latest }, { files.File })
 
 	function M.placed(path, name, attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
-		local beside = path:sub(1, #path - #name)
+		local beside, latest = path:sub(1, #path - #name), { attributes = attributes }
+		--: is(latest, Latest)
 		local function renamed(to, to_name, told)
 			--: is(to, String)
 			--: is(to_name, String)
 			--: is(told, results.Told(folders.PlacedFile))
-			return rename(path, name, attributes, to, to_name, told, function(now) told(results.done(M.placed(to, to_name, now))) end)
+			return rename(path, name, latest.attributes, to, to_name, told, function(now) told(results.done(M.placed(to, to_name, now))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.PlacedFile) }, { Running })
 		return places.placed(path, {
-			is = "file", name = name, file = M.file(path, name, attributes), is_same_place = places_of.never,
+			is = "file", name = name, file = M.file(path, name, attributes, latest), is_same_place = places_of.never,
 			remove = function(told)
 				local steps = results.steps()
-				check(steps, path, name, attributes, told, function() steps.now(remove(path, told)) end)
+				check(steps, path, name, latest.attributes, told, function() steps.now(remove(path, told)) end)
 				return steps.running
 			end,
 			rename = function(to, told) return renamed(beside .. to, to, told) end,

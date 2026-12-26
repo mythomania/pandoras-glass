@@ -29,7 +29,7 @@ function M.wrappers_are_what_the_interfaces_say()
 	local part = module.write(syntax.parse, "a.b", function() return "--: Often = { is = \"often\", count = Number }\n--: Seldom = { is = \"seldom\" }\n--: Happening = OneOf(results.Unwatched(Often), Seldom)\n--: Thing = { follow = Function({ results.Follower(Happening) }, { results.Running }), count = results.Unwatched(Function({}, { Number })), close = Function({}, {}) }\n" end)
 	assert(part:find('watching.followed_in_part(', 1, true) and part:find('function(value) return value.is ~= "often" end)', 1, true) and part:find("count = value.count,", 1, true)
 		and part:find("close = watching.ended(own_close, watcher.began", 1, true) and part:find("--: Call = OneOf(Thing_follow, Thing_close)", 1, true), part)
-	local ok_, why = pcall(module.write, syntax.parse, "a.b", function() return "--: Thing = { do_it = Function({ String }, {}) }\n" end)
+	local ok_, why = pcall(module.write, syntax.parse, "a.b", function() return "--: Thing = { do_it = Function({ String, String }, {}) }\n" end)
 	eq(ok_, false)
 	assert(why:find("can't be watched yet", 1, true), why)
 end
