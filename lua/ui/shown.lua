@@ -593,8 +593,10 @@ function M.new(o)
 		if several and not field.on.password then field.finds = function(how) open_field_search(el.label, field, how) end end
 		local selection, selection_line = looks.selected(ink.color.value, ink.halo and ink.halo.color)
 		if rule.selected then selection, selection_line = rule.selected.value, rule.selected_line and rule.selected_line.value or nil end
+		-- For lines that aren't wrapped.
+		local across = several and el.shows and not el.shows.wraps and bar_of(path .. "/across") or nil
 		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = selection, selection_line = selection_line, caret = ink.color.value, shows = several and el.shows or nil, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = selection, selection_line = selection_line, caret = ink.color.value, across = across, shows = several and el.shows or nil, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -604,7 +606,7 @@ function M.new(o)
 		local bar = bar_of(path)
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, own = own, sides = false, bar = bar, high = not fills_page and style.size * LINES or nil,
 			view = elements.only(box(inner_of(dress, rule), 0, 0, ink, { names = NO_NAMES, children = { text } }), arrange.whole, bar, false, fills_page and dress.sheet or nil),
-			thumb = thumb_of(el.label, bar, ink, path) })
+			thumb = thumb_of(el.label, bar, ink, path), below = across and thumb_of(el.label, across, ink, path, true) })
 	end
 	--: is_function(field_of, { Dress, Around, things.Field, Boolean }, { elements.Element })
 

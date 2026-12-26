@@ -540,6 +540,10 @@ function M.open(program, first, saved, told, as)
 			--: is(verb, String)
 			local now_open = opened
 			if not now_open then return end
+			-- As the keys do: what is selected in the text comes before the file.
+			local field = is_self and own and own.text()
+			local text = field and field:lift(verb == "take")
+			if text then return now_open.copy(selections.text(text)) end
 			local offered = offered_of(what, verb)
 			if verb == "take" then
 				local ended = program.cut.begin(what)
@@ -639,13 +643,14 @@ function M.open(program, first, saved, told, as)
 			add(one.id, now(function() if opened then opened.open_chooser(one.id) end end))
 		end
 		add("find", now(function() program.find(own) end))
+		local to_symbol = is_self and own and program.go_to_symbol and program.go_to_symbol(own)
+		if to_symbol then add("go_to_symbol", now(to_symbol)) end
 		local switch, from = program.switch, own
 		if switch and from then
 			local to_any, to_same = switch(from, false), switch(from, true)
 			if to_any then add("switch_window", now(to_any)) end
 			if to_same then add("switch_same", now(to_same)) end
-			local to_symbol = is_self and program.go_to_symbol and program.go_to_symbol(from)
-			if to_symbol then add("go_to_symbol", now(to_symbol)) end
+
 		end
 		add("quit", now(program.quit))
 		add("close", now(function()

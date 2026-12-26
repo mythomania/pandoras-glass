@@ -27,6 +27,8 @@ SHEET.replaceSync(`
 	user-select: none;
 }
 textarea[data-colored], textarea[data-colored]::selection { color: transparent; }
+/* As in ui/styles.lua, whose rule takes currentcolor, which is transparent here. */
+textarea[data-colored]::selection { background: var(--chosen-text, color-mix(in srgb, var(--ink) 25%, transparent)); }
 textarea[data-colored] { caret-color: var(--ink); }
 /* The colors of the system are the user's choice. */
 @media (forced-colors: active) {

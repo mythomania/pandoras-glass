@@ -9,7 +9,7 @@
 --   Shown: least, most: the corners of the box around all that it draws. lacks: what of the scene it doesn't show.
 --     draw(projection, w, h, done): done(a picture of w x h device pixels, colors multiplied with alpha), or done(nil, why);
 --       one after the other. changed(hear): hear() whenever the same call would give another picture, as after a
---       texture has arrived. close()
+--       texture has arrived. is_whole(): no texture is still on its way. close()
 local cameras = require("model.camera")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
@@ -21,7 +21,7 @@ local M = {}
 --:     picture = Function({ Number, Function({ Optional(raster.Image) }, {}) }, {}) }
 --: Shown = { least = List(Number), most = List(Number), lacks = List(scenes.Lack),
 --:     draw = Function({ cameras.Projection, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}) }, {}),
---:     changed = Function({ Function({}, {}) }, {}), close = Function({}, {}) }
+--:     changed = Function({ Function({}, {}) }, {}), is_whole = Function({}, { Boolean }), close = Function({}, {}) }
 --: Drawer = { show = Function({ scenes.Scene, Source, Function({ Optional(Shown), Optional(String) }, {}) }, {}) }
 
 return M

@@ -28,7 +28,8 @@
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
---     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
+--     replace_file(path, bytes, may_be_lost) -> true, or nil and why: all of it or nothing (files.on_disk). It waits for the disk
+--     saving() -> a files.saving, which saves the program's own files without waiting for the disk
 --     clipboards: linux.clipboards': open(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
@@ -89,6 +90,7 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
 local companions = require("linux.companions")
+local starting = require("companions")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
@@ -124,6 +126,7 @@ local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
+local saving = require("files.saving")
 local path = require("path")
 local png = require("draw.png")
 local processes = require("linux.processes")
@@ -164,6 +167,17 @@ local BUS_MS = 250
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
 --: extends(inflate.Decoder, http.Decoder)
+
+-- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
+local function watched_folders(about, start, now_ms, is_low)
+	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
+	local watch = watching(about)
+	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
+	return { at = disk.at, copy = disk.copy, close = function()
+		disk.close()
+		watch.close()
+	end }
+end
 
 return function(opts)
 	--: is(opts, Options)
@@ -537,14 +551,10 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
-			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
-			return { at = disk.at, copy = disk.copy, close = function()
-				disk.close()
-				watch.close()
-			end }
+			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
 		random = random,

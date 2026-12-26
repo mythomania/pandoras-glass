@@ -54,7 +54,8 @@ function M.new(ui, now_ms, clipboard, dragged)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(clipboard, Clipboard)
 	--: is(dragged, Optional(Function({ Dragged }, { Boolean })))
-	return setmetatable({ dragged = dragged, ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
+	-- lifted: the field whose selected text was dragged last, and what was in it. dropping: the text over which something is held
+	return setmetatable({ lifted = nil, dropping = nil, dragged = dragged, ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
 		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil, held = nil, pointing = nil }, Input)
 end
 
@@ -467,7 +468,7 @@ local function claim(self, gesture, x, y)
 		local what = { text = field.on:selected_text(), paths = gesture.paths }
 		--: is(what, Dragged)
 		if dragged(what) then
-			self.gesture = nil
+			self.gesture, self.lifted = nil, { path = lifting, version = field:version() }
 			return
 		end
 		press_field(lifted, field, gesture.x, gesture.y, 1, false)
@@ -744,6 +745,67 @@ function Input:paste(given)
 	return false
 end
 --: is_function(Input.paste, { Input, selections.Given }, { Boolean })
+
+-- The text there that something can be dropped into, and where.
+local function drop_spot(self, x, y)
+	--: is(self, Input); is(x, Number); is(y, Number)
+	local paths = {} --: is(paths, List(String))
+	for i, one in ipairs(self:at(x, y)) do paths[i] = one.path end
+	local path, is = pressable(self, paths)
+	local node, field = node_of(self, path), is and is.edit
+	if not node or not is or not field or not is.paste or not field.on.can_change then return nil, nil, 0 end
+	local at_x, at_y = tree.place_in(node, x, y)
+	local own = at_x - node.sx + tree.slide_of(node)
+	if typing.of(field):is_in_base(own) then return nil, nil, 0 end
+	return node, field, (typing.of(field):position_at(own, at_y - node.sy))
+end
+--: is_function(drop_spot, { Input, Number, Number }, { Optional(tree.Node), Optional(fields.Field), Number })
+
+-- Something is held over what is here: shows where it would be inserted, if that is a text and it has a text. Returns as which type.
+function Input:hold(x, y, given)
+	--: is(x, Number); is(y, Number); is(given, selections.Given)
+	local as = selections.text_type(given.types)
+	local node, _, at = nil, nil, 0 --: is(node, Optional(tree.Node))
+	if as then node, _, at = drop_spot(self, x, y) end
+	local before = node_of(self, self.dropping)
+	if before and before ~= node then tree.show_drop(before, nil) end
+	self.dropping = node and node.path or nil
+	if not node then return nil end
+	tree.show_drop(node, at)
+	return as
+end
+--: is_function(Input.hold, { Input, Number, Number, selections.Given }, { Optional(String) })
+
+-- It isn't held here any more.
+function Input:let_go()
+	local before = node_of(self, self.dropping)
+	if before then tree.show_drop(before, nil) end
+	self.dropping = nil
+end
+
+-- Inserts what is dropped into the text there. What comes from the same text is moved.
+function Input:drop(x, y, given)
+	--: is(x, Number); is(y, Number); is(given, selections.Given)
+	local node, field, at = drop_spot(self, x, y)
+	local lifted = self.lifted
+	self.lifted = nil
+	self:let_go()
+	if not node or not field then return given.done() end
+	local paste = node.el.is and node.el.is.paste
+	self.ui:set_focus(node.path, false)
+	if lifted and lifted.path == node.path and field:is_at(lifted.version) then
+		field.on:move(at)
+		field:touched()
+		return given.done()
+	end
+	field.on:select(at, at)
+	field:touched()
+	selections.read_text(given, function(text)
+		given.done()
+		if text and paste then paste(text) end
+	end)
+end
+--: is_function(Input.drop, { Input, Number, Number, selections.Given }, {})
 
 -- How many items key moves by, if node is a view whose arrangement supports that key.
 -- active: nil for the item that was active when it was last drawn.

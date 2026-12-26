@@ -12,6 +12,9 @@ local C, HASH, XML, LISP, ML = { "/*", "*/" }, "#", { "<!--", "-->" }, ";", { "(
 -- opens, heads, closes: what blocks are written with, as in text.line_edits. Brackets need nothing of it.
 local M = {}
 
+-- Those that have an outline.scm of their own, or of the language that `outline` names. A page can't look for the files.
+M.outlined = " bash c cpp c-sharp css dart elisp elixir fish glsl go groovy haskell hcl hlsl ini java javascript julia kotlin lua make markdown nix ocaml odin perl php powershell python r ruby rust scala solidity sql swift toml tsx typescript typst vim zig "
+
 M.all = {
 	{ name = "ada", label = "Ada", endings = "adb ads ada", line = "--" },
 	{ name = "agda", label = "Agda", endings = "agda", line = "--", around = { "{-", "-}" } },

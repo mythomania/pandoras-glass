@@ -35,6 +35,7 @@ local outline = require("text.outline")
 local panes = require("windows.pane")
 local paint = require("text.paint")
 local passing = require("files.passing")
+local saving = require("files.saving")
 local passings = require("windows.passing")
 local path = require("path")
 local pictures = require("picture.picture")
@@ -260,6 +261,7 @@ return function(opts)
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
 		listen = network.listen,
 		wait = turns.wait,
+		saving = function() return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log }) end,
 		wake = turns.wake,
 		-- Nothing can listen there so far.
 		addresses = function() return {} end,

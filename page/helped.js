@@ -337,7 +337,8 @@ class HelpedField {
 			}
 			list.append(option);
 		});
-		el.replaceChildren(...said, ...described(popup.about), ...popup.items.length > 0 ? [list] : []);
+		// Fixes stand next to what they fix, however long the explanation is.
+		el.replaceChildren(...said, ...popup.items.length > 0 ? [list] : [], ...described(popup.about));
 		if (!el.matches(":popover-open")) el.showPopover();
 		this.#put();
 		const active = el.querySelector("[aria-selected=true]");

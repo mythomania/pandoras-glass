@@ -1,6 +1,6 @@
 -- Colors texts of other devices (everything.text_colors) with the colorer of this computer.
 --
---   coloring_texts(colorer, tools) -> a TextColors. tools: of results
+--   coloring_texts(colorer, outliner, tools) -> a TextColors. outliner: another colorer, for writing.outlines. tools: of results
 local colorers = require("writing.colorer")
 local results = require("results")
 local text_colors = require("everything.text_colors")
@@ -10,16 +10,16 @@ local MOST = 4
 -- After that it stays plain (ms); and when to ask again if there are too many (ms).
 local LONGEST_MS, AGAIN_MS = 10000, 1000
 
-return function(colorer, tools)
-	--: is(colorer, colorers.Colorer); is(tools, results.Tools)
+return function(colorer, outliner, tools)
+	--: is(colorer, colorers.Colorer); is(outliner, colorers.Colorer); is(tools, results.Tools)
 	local count = 0
-	local function read(what, told)
-		--: is(what, text_colors.What); is(told, results.Told(text_colors.Colors))
+	local function read(by, what, told)
+		--: is(by, colorers.Colorer); is(what, text_colors.What); is(told, results.Told(text_colors.Colors))
 		if count >= MOST then
 			local later = { is = "not now", why = "Too many texts are being colored.", again_in_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
 			return results.later(tools, told, later)
 		end
-		local colored = colorer.open(what.language, function() return what.text end, what.around)
+		local colored = by.open(what.language, function() return what.text end, what.around)
 		if not colored then
 			local unknown = results.failed("Nothing is known about this language.") --: is(unknown, results.Result(text_colors.Colors))
 			return results.later(tools, told, unknown)
@@ -59,6 +59,7 @@ return function(colorer, tools)
 		local running = { stop = function() finish({ is = "stopped" }) end } --: is(running, results.Running)
 		return running
 	end
-	local own = { read = read } --: is(own, text_colors.TextColors)
+	--: is_function(read, { colorers.Colorer, text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
+	local own = { read = function(what, told) return read(colorer, what, told) end, outline = function(what, told) return read(outliner, what, told) end } --: is(own, text_colors.TextColors)
 	return own
 end

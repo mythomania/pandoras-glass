@@ -42,7 +42,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})), collect_for = Optional(Function({ Number }, { Boolean })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -316,10 +316,21 @@ local function open_one(system, o, where, heard, uses)
 	local function dragged(e)
 		--: is(e, windows.Dragged)
 		if not passing or e.popup then return e.what == "drop" and e.given.done() end
-		if e.what == "leave" then return passing.over(false) end
-		local under = passing.under
-		if under then under(paths_at(e.x / win.scale, e.y / win.scale)) end
+		if e.what == "leave" then
+			input:let_go()
+			return passing.over(false)
+		end
+		local x, y, under = e.x / win.scale, e.y / win.scale, passing.under
+		if under then under(paths_at(x, y)) end
 		local as = passing.takes(e.given, true)
+		-- A text takes texts, but not files, even if those have a name as text.
+		local text = (not as or as == selections.text_type(e.given.types)) and input:hold(x, y, e.given) or nil
+		if text then
+			passing.over(false)
+			if e.what == "drop" then return input:drop(x, y, e.given) end
+			return e.given.take(text)
+		end
+		input:let_go()
 		if e.what == "drop" then
 			passing.over(false)
 			if as then return passing.take(e.given) end
@@ -568,8 +579,9 @@ end
 
 -- For how long the desktop may take to give a new window the focus. If it never does, the keys go where they went before.
 local HEIR_MS = 1000
--- Memory is given back after so long without events, or after LONGEST_MS if there is no such pause, for example while a film is playing.
-local PAUSE_MS, LONGEST_MS = 400, 10000
+-- Memory is given back after so long without events. If there is no such pause for LONGEST_MS, for example while a film is playing, it's given back in steps of
+-- at most STEP_MS between two frames instead.
+local PAUSE_MS, LONGEST_MS, STEP_MS = 400, 10000, 3
 -- How long after a window was closed its memory is given back once more.
 local CLOSED_MS = 2000
 
@@ -713,9 +725,18 @@ function Windows:run()
 		end
 		local before_waiting = self.system.before_waiting
 		if self.has_freed then self.has_freed, has_closed, is_clean = false, true, false end
+		local collect_for = self.system.collect_for
+		if collect_for and not is_clean and now - clean_ms >= LONGEST_MS and now - used_ms < PAUSE_MS and wait ~= 0 then
+			-- At most half of the time that is left, so that what comes next isn't late.
+			local before = now
+			local is_through = collect_for(wait < 0 and STEP_MS or min(STEP_MS, wait / 2))
+			now = self.system.now_ms()
+			if is_through then clean_ms = now end
+			if wait > 0 then wait = max(0, ceil(wait - (now - before))) end
+		end
 		-- That can take longer than a frame, so it's only done in a pause.
 		local clean_at = again_ms
-		if not is_clean then clean_at = min(used_ms + PAUSE_MS, clean_ms + LONGEST_MS) end
+		if not is_clean then clean_at = used_ms + PAUSE_MS end
 		if wait ~= 0 and before_waiting and clean_at then
 			local rest = max(0, ceil(clean_at - now))
 			if rest == 0 then

@@ -29,6 +29,8 @@ import * as text_colors_carried from "./text_colors_carried.js";
 import * as text_helping_carried from "./text_helping_carried.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
 import * as languages from "../writing/languages.js";
+import * as outlines from "../writing/outlines.js";
+import * as symbols from "./symbols.js";
 import files_there from "./files_there.js";
 import folder from "./ways/folder.js";
 import opening_pictures from "./opening_pictures.js";
@@ -319,7 +321,12 @@ const program = {
 	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { signs: shipped.signs, most: shipped.most_buttons, changes: shipped.changes, groups: shipped.groups }, first_slots: shipped.slots, layout: arounds.nothing,
 	doing,
 	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
-	open: ({ at }) => go(at), find, pick_folder: (from, got) => find(from, got), folders: () => [...windows.values()].filter((own) => own.folder()).length, asked: undefined, offer: handed.offer, take,
+	open: ({ at }) => go(at), find: (from) => find(from),
+	go_to_symbol(from) {
+		const field = from.text(), list = field && symbols.listed(field, (place) => field.show_place(place));
+		return list && (() => find(from, undefined, list));
+	},
+	pick_folder: (from, got) => find(from, got), folders: () => [...windows.values()].filter((own) => own.folder()).length, asked: undefined, offer: handed.offer, take,
 	takes: ({ types }) => !first.can_arrange ? undefined : types.has(handed.OWN) ? handed.OWN : types.has(FILES) ? FILES : selections.text_type(types),
 	gone(own) {
 		keep(own);
@@ -338,8 +345,9 @@ let finder;
 /**
  * @param {Own | undefined} from
  * @param {(at: string | undefined) => void} [got] a folder is wanted
+ * @param {Parameters<typeof finders.open>[0]["list"]} [list] only what is in it
  */
-function find(from, got) {
+function find(from, got, list) {
 	finder?.close();
 	/** @param {string} at */
 	const known = (at) => ({ at, name: name_of(at), is_folder: at === SHARED || window_at(at)[1]?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
@@ -390,7 +398,7 @@ function find(from, got) {
 		}, got ? "names" : reads_all ? "all" : "indexed");
 	}));
 	const [mine, why] = finders.open({
-		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched,
+		list, show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched,
 		open: go, picked: (at) => got?.(at), small: small_of,
 		seen: () => seen(undefined, undefined), blank, now_ms, takes: () => undefined, take() {}, closed: () => { if (finder === mine) finder = undefined; },
 	});
@@ -483,6 +491,25 @@ function color(what, told) {
 	colors.then(({ read }) => { if (!steps.is_stopped()) steps.now(read(what, told)); });
 	return steps.running;
 }
+/** For writing/outlines.js, which only asks for all of a text once. @type {NonNullable<Parameters<typeof text>[0]["outliner"]>} */
+const outliner = { open: (language, read) => {
+	const steps = results.steps();
+	return {
+		change() {},
+		ask(_from, _to, told) {
+			colors.then(({ outline }) => {
+				if (!steps.is_stopped()) steps.now(outline({ language, around: undefined, text: read(Infinity) ?? "" }, (result) => {
+					if (result.is !== "done") return "why" in result ? console.warn(result.why) : undefined;
+					const { names, places } = result.value, marks = [];
+					for (let i = 0; i + 2 < places.length; i += 3) marks.push({ from_byte: places[i] ?? 0, to_byte: places[i + 1] ?? 0, name: names[(places[i + 2] ?? 0) - 1] ?? "" });
+					told(marks, false);
+				}));
+			});
+		},
+		close: () => steps.running.stop(),
+	};
+} };
+const known_languages = languages.shipped("", "", ""), outlined = outlines.languages(known_languages);
 /** @type {Promise<TextHelping>} */
 const helping = new Promise((resolve) => begin("helping", text_helping_carried.TextHelping(carrying), (found) => { if (found.is === "done") resolve(found.value); }));
 /** @param {Around} around @param {Field} field */
@@ -505,7 +532,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ languages: languages.shipped("", "", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
+	}), text({ languages: known_languages, outliner, outlined: () => outlined, colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */
