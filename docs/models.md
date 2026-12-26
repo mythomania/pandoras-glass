@@ -369,9 +369,12 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    constant `first` of `gpu.solid`). An order has 3,000 vertices at first; after each, the number follows how long it took, toward 50 ms,
    at most doubled. A draw counts as 300 vertices more, so many small ones are limited too. A frame that isn't done after 10 s is given
    up, and the window says that the model takes too long to draw. That isn't a strict bound: a small order can be followed by one with
-   far more pixels drawn over each other; then the 4 s after which the card's process gives up on an order is what's left. With this,
-   models are drawn by the card that draws windows, and by the software driver if none does (`lua/linux/models.lua`; `MODELS_ON` in the
-   environment names another for trials).
+   far more pixels drawn over each other; then the 4 s after which the card's process gives up on an order is what's left. Because of
+   that, models are still drawn by the software driver whatever card draws windows (`lua/linux/models.lua`; `MODELS_ON` in the
+   environment names a card for trials). A strict limit, as discussed with the card agent: each draw gets a scissor, the box on the
+   screen of a cluster of its triangles, and an order is filled until the sum of triangles times pixels of their scissors reaches a
+   number measured once for the card. The scissor is the bound and the box only a hint, so a wrong box cuts the picture and never makes
+   an order long. Not built.
 
    Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:

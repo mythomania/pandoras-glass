@@ -170,11 +170,13 @@ function M.compose(translation, rotation, scale)
 		x, y, z, w = 0, 0, 0, 1
 	end
 	local sx, sy, sz = scale[1] or 1, scale[2] or 1, scale[3] or 1
+	-- Given as locals: with constants in it, LuaJIT makes the table from a template that takes 96 bytes more for each.
+	local zero, one = 0, 1
 	return {
-		(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, 0,
-		2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, 0,
-		2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
-		translation[1] or 0, translation[2] or 0, translation[3] or 0, 1,
+		(1 - 2 * (y * y + z * z)) * sx, 2 * (x * y + z * w) * sx, 2 * (x * z - y * w) * sx, zero,
+		2 * (x * y - z * w) * sy, (1 - 2 * (x * x + z * z)) * sy, 2 * (y * z + x * w) * sy, zero,
+		2 * (x * z + y * w) * sz, 2 * (y * z - x * w) * sz, (1 - 2 * (x * x + y * y)) * sz, zero,
+		translation[1] or 0, translation[2] or 0, translation[3] or 0, one,
 	}
 end
 --: is_function(M.compose, { List(Number), List(Number), List(Number) }, { List(Number) })

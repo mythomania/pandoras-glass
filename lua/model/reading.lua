@@ -27,10 +27,10 @@ local scenes = require("model.scene")
 -- For how long the process may calculate until it's ready, and to read the description (ms, all threads together).
 local START_MS, MOST_MS = 20000, 20000
 -- The addresses that the process may have (bytes): the file's JSON, what model.gltf makes of it, and the Scene. This ends
--- it long before the time does: 13 MB of JSON with 200,000 nodes took 2.1 s and more than 448 MiB.
+-- it long before the time does: 13 MB of JSON with 200,000 nodes took 2.1 s and more than 400 MiB.
 local MOST_MEMORY = 2 ^ 29
 -- The most bytes of "made" buffers, and of everything else that the process hands over. A Scene takes two to four times as
--- much memory in this program as its numbers and texts take on the way: 200,000 nodes with poses are 41 MB there.
+-- much memory in this program as its numbers and texts take on the way: 200,000 nodes with poses are 57 MB there.
 local MOST_MADE, MOST_DESCRIBED = 2 ^ 28, 2 ^ 26
 -- The most bytes of the sentence that says why there's no Scene.
 local MOST_REASON = 4096
