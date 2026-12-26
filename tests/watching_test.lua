@@ -24,7 +24,7 @@ function M.wrappers_are_what_the_interfaces_say()
 		eq(name, "a.b")
 		return "--: Thing = { do_it = Function({ results.Told(String) }, { results.Running }) }\n"
 	end)
-	assert(both:find("b_watched.kinds.Thing(watcher)", 1, true) and both:find("--: Call = OneOf(Own_find, b_watched.Call)", 1, true) and both:find("b = Optional(b_watched.Visitor)", 1, true), both)
+	assert(both:find("b_watched.kinds.Thing(watcher_of_b(watcher))", 1, true) and both:find("--: Call = OneOf(Own_find, b_watched.Call)", 1, true) and both:find("b = Optional(b_watched.Visitor)", 1, true), both)
 	local ok_, why = pcall(module.write, syntax.parse, "a.b", "--: Thing = { do_it = Function({ String }, {}) }\n")
 	eq(ok_, false)
 	assert(why:find("can't be watched yet", 1, true), why)

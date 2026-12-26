@@ -47,6 +47,42 @@ Whether a run was missed can't be asked of any program, as it's what is not ther
 `tasks.find_missed` compares: the same for all impls. Where nobody keeps the runs, `list_runs` is nil, and it fails instead of saying that all is well. A `Service` that
 dies and is started again all the time is "running" whenever one looks, so its state has `failures`.
 
+## Sound
+
+Four ways lead to a loudspeaker here: ALSA (the kernel itself), JACK, PipeWire's own way and PulseAudio's protocol. What they have was compared by what somebody wants from them:
+
+| | ALSA, no server | JACK | PipeWire | PulseAudio's protocol |
+|---|---|---|---|---|
+| several programs at once | no: whoever has the device has it alone | yes | yes | yes |
+| several sounds of one program, of any rate | no | no | one stream for each | one stream for each |
+| volumes | the card's own controls, if it has any | none | yes | yes |
+| who chooses the delay and the rate | whoever opens it | the server, for all | asked for, and the server decides | asked for, and the server decides |
+| connecting anything with anything | no | yes | yes | no: only moving a sound to a device |
+| can go away and come back | a card that is pulled out | the server | the server | the server |
+
+So these are four interfaces, and nobody has to know which way is behind them:
+
+- **`SoundOutput`** plays sounds: several at once, each of its own rate, from any place. It is what `lua/sound/output.lua` has promised all along and what the film player is handed; that file
+  is the impl for PulseAudio's protocol. Time goes on without a server, and a sound is heard again from the place where it is by then.
+- **`SoundLine`** is one stream of samples with a fixed rate, to a device or from it. ALSA, JACK and PipeWire give that. `mixed_output(line)` makes a `SoundOutput` of any of them: it adds
+  up the sounds and converts their rates. So that is written once, and none of the three impls knows of sounds, places or volumes. PulseAudio needs no mixer of ours.
+- **`SoundDevices`** is what there is and how loud, as before. JACK has no volumes and an ALSA card may have none, so a device has `levels` or nil, instead of functions that always fail.
+- **`Connections`** is what gives something, what takes it, and which are connected. JACK's ports and PipeWire's links are the same thing here. MIDI goes the same way in both, so a port has a
+  `kind`, "sound" or "midi", and only two of the same kind can be connected. ALSA and PulseAudio have nothing like it, so they don't have the interface.
+
+**What only some have** is on the line that has it, and nil otherwise: `choose_delay`, `follow_missed` for deadlines that were missed. Being the only one to use a device is not a wish but what a way does: ALSA's lines
+have `is_alone = true`, and opening one that is in use is "not now". The rate is told, not chosen, since only ALSA's belongs to the program.
+
+**Missed deadlines are told, not hidden.** A line goes on by itself after one. How many samples were lost is told if the way knows it.
+
+**A server that goes away** ends the line with a trouble. Coming back is not the line's matter: `mixed_output` opens another one, once a second, and time goes on meanwhile, as with PulseAudio. A recording has a gap then and says
+how long it was, as samples that nobody heard can't be made up.
+
+**Samples never wait for Lua.** A line has what is to be played some time ahead, as `docs/media.md` found that no pause of LuaJIT may be near a deadline. JACK calls from a thread that may not wait, so nothing of ours runs
+there: that thread only copies from a memory that both have.
+
+**Recording** is a line in the other direction. Whoever is handed one can listen in the room, and whoever isn't, can't. Whether the person is asked each time is open.
+
 ## What only seems to be the same
 
 - Notifications have two ends, and who has one needn't have the other: `Notifier` tells the person, `Notices` hears what programs want to tell.
