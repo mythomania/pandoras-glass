@@ -6,7 +6,7 @@
 --       what_is_lost(changes, told): what else will be gone then, without changing anything
 --   Table: name. columns: id: which one it is, and what conditions call it: its name, or with more to it if that is "" or there twice. name: as it's written there. letter: what formulas call it. reads: "number" or "moment": all its
 --     values are texts, but they are compared and looked for as that. is_fixed: it's calculated and can't be changed. holds: "text": it makes a text of each number. A row can have more values than there are columns
---     kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently. adds: where rows can be added: "at the end", "anywhere", or nil. removes: whether rows can be removed
+--     kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently. adds: where rows can be added: "at the end", "anywhere", or nil. removes: whether rows can be removed. are_keys_places: a key says where a row is, so another one is called so once something is put before it
 --     read_rows(asked, told): conditions: all of finding.property that a row has to meet, each column being a property (tables.properties). order: by which columns, the first one first, and rows that have nothing there come last, whichever way it goes; {}: as they are there. place: "first", "last"; "after",
 --       "before", "from" a row: that many next to it, or beginning with it, or next to where it would be if it doesn't meet the conditions; "about": near that part of all of them, 0 to 1. count: how many rows, or a few more or less. from_column, to_column: only these, nil: all
 --     count_rows(conditions, told): can take long where nothing but going through them tells
@@ -19,6 +19,10 @@
 --   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
 --   Shape: widths: of columns, in letters. merged: areas shown as one cell, that of their first row and column; rows by their number. rows_in_sight, columns_in_sight: so many of the first ones stay there. hidden: columns. left_out: what the file
 --     has besides that isn't told here
+--   Writes: what takes the changes that somebody makes in a table that they see (ui.grid); each call is one step to undo. nil and why, if it can't be
+--     set(what, puts, added): these cells, and these rows at the end. what: what the step is called, such as "typing". add(what, before, rows) -> their keys. before: nil: at the end. remove(what, rows, next_key): with all their columns; next_key: of the row behind them
+--     table(): as it is to be shown now. renew(row): the same row as it is now. called(key): what it's called now, after it was saved; nil: it isn't there any more
+--     Put: row, as the table told it. first: the column that its values begin with
 --   Changes: changed: cells: of which column, what it was and what it's to be; one that is to be what it was is only looked at, whether it still is. added: values, from the first column on, and the key of the row that they come before, nil: at the end. removed: with some cells as they were
 --   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes": size: how many there are if they weren't read, and `bytes` is "" then: nobody can write or copy such a value; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
 --     "2024-01-31T08:00:00", without a time zone; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
@@ -65,7 +69,7 @@ local M = {}
 --: Asked = { conditions = List(property.Condition), order = List(Order), place = Place, count = Number, from_column = Optional(Number), to_column = Optional(Number) }
 --: Merged = { from_number = Number, to_number = Number, from_column = Number, to_column = Number }
 --: Shape = { widths = Map(Number, Number), merged = List(Merged), rows_in_sight = Number, columns_in_sight = Number, hidden = Set(Number), left_out = List(String) }
---: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, read_rows = results.ReadOnly(Function({ Asked, results.Told(Rows) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.Told(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.Told(Shape) }, { Running }))),
+--: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, are_keys_places = Optional(Boolean), read_rows = results.ReadOnly(Function({ Asked, results.Told(Rows) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.Told(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.Told(Shape) }, { Running }))),
 --: 	is_first_row_names = Optional(Boolean), first_row_as_names = Optional(results.ReadOnly(Function({ Boolean, results.Told(Table) }, { Running }))), read_column_as = Optional(results.ReadOnly(Function({ String, Optional(Reads), results.Told(Table) }, { Running }))) }
 --: CellChange = { column = Number, was = Value, value = Value }
 --: ChangedRow = { key = String, cells = List(CellChange) }
@@ -73,6 +77,8 @@ local M = {}
 --: Changes = { table_name = String, changed = List(ChangedRow), added = List(AddedRow), removed = List(ChangedRow) }
 -- added: their keys. moved: rows whose key was a number of at least `from` are called `by` more now, by the last of these that holds. others: rows that are called otherwise
 -- for another reason, such as another value in what says which one it is.
+--: Put = { row = Row, first = Number, column = Number, value = Value }
+--: Writes = { set = Function({ String, List(Put), List(List(Value)) }, { Optional(Boolean), Optional(String) }), add = Function({ String, Optional(Row), List(List(Value)) }, { Optional(List(String)), Optional(String) }), remove = Function({ String, List(Row), Optional(String) }, { Optional(Boolean), Optional(String) }), table = Function({}, { Table }), renew = Function({ Row }, { Row }), called = Function({ String }, { Optional(String) }) }
 --: Moved = { from = Number, by = Number }
 --: Called = { added = List(String), moved = List(Moved), others = Map(String, String) }
 --: NewTable = { name = String, column_names = List(String) }

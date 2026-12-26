@@ -4,9 +4,8 @@
 --     is_seen(what): "cells": rows that were read have to be renewed; "rows": there are others, or they are called otherwise; "table": changed.table is another one; "said": anything else that is told here
 --   changed.table: the table with all of it: a tables.Table to be shown. A removed row stays there until it's saved, and says so; new ones stand before the row that they were put before, or at the end; those also if they don't meet the conditions
 --   changed:renew(row) -> the same row as it is now, for one that `table` has told
---   changed:set(what, puts), changed:add(what, before, rows) -> keys, changed:remove(what, rows): each is one step to undo. what: what it's called then, such as "typing". -> nil and why, if it can't be
---     Put: row, as `table` told it. column. value. rows of remove: with all their columns; next_key: of the row behind them, or nil: there's none
---   changed:can(is_forth), changed:step(is_forth), changed:last(is_forth) -> what the step is called
+--   changed:set(what, puts, added), changed:add(what, before, rows), changed:remove(what, rows, next_key); changed:writes() -> all this as tables.Writes, which says more
+--   changed:can(is_forth), changed:step(is_forth) -> key, column of the first cell or row that is another one now. changed:last(is_forth) -> what the step is called
 --   changed:count() -> in how many rows something isn't saved
 --   changed.lost: what else will be gone once it's saved (results.Loss), as far as that is known; is_lost_known: whether it is
 --   changed:save(told): all or nothing. Something that is lost and hasn't been told before is told first, by failing; then it's done when asked again. If somebody else has changed one of these rows, nothing is written: it's looked up what is there now, and changed.others counts the rows
@@ -36,7 +35,6 @@ local M = {}
 --: RowPart = { is = "row", key = String, values = List(Value), next_key = String, at = Number, is_added = Boolean }
 --: Part = OneOf(CellPart, RowPart)
 --: Step = { what = String, parts = List(Part) }
---: Put = { row = tables.Row, first = Number, column = Number, value = Value }
 
 -- What nobody will read as the key of a row: no impl has one with a space.
 local NEW, GONE = "new ", "gone "
@@ -173,6 +171,7 @@ local function read_rows(self, asked, told)
 	--: is(own, Optional(New)); is(group, Optional(Group))
 	if from then own, group = find_new(self, from) end
 	local instead = place --: is(instead, tables.Place)
+	if from and not own and is_new(from) then instead = { is = is_down and "last" or "first" } end
 	if own and group then
 		if not is_plain or group.before == "" then instead = { is = "last" } elseif is_down then instead = { is = "before", key = group.before } else instead = { is = "from", key = group.before } end
 	end
@@ -258,7 +257,7 @@ end
 local function use(self, source)
 	--: is(self, Changed); is(source, tables.Table)
 	self.source = source
-	local own = { name = source.name, columns = source.columns, kinds = source.kinds, adds = source.adds, removes = source.removes, is_first_row_names = source.is_first_row_names, read_shape = source.read_shape,
+	local own = { name = source.name, columns = source.columns, kinds = source.kinds, adds = source.adds, removes = source.removes, are_keys_places = source.are_keys_places, is_first_row_names = source.is_first_row_names, read_shape = source.read_shape,
 		read_rows = function(asked, told)
 			--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
 			return read_rows(self, asked, told)
@@ -458,8 +457,26 @@ function Changed:why_not()
 end
 --: is_function(Changed.why_not, { Changed }, { Optional(String) })
 
-function Changed:set(what, puts)
-	--: is(what, String); is(puts, List(Put))
+-- Adds to parts what makes these rows, and tells their keys.
+local function new_parts(self, before, rows, parts)
+	--: is(self, Changed); is(before, Optional(tables.Row)); is(rows, List(List(Value))); is(parts, List(Part))
+	local keys = {}
+	--: is(keys, List(String))
+	if not self.source.adds then return keys, "rows can't be added here" end
+	if before and self.source.adds ~= "anywhere" and not is_new(before.key) then before = nil end
+	for i, values in ipairs(rows) do
+		local problem = tables.problem_of(self.source.name, self.source.kinds, values)
+		if problem then return keys, problem end
+		self.last_new = self.last_new + 1
+		keys[i] = NEW .. ("%d"):format(self.last_new)
+		parts[#parts + 1] = { is = "row", key = keys[i] or "", values = values, next_key = before and before.key or "", at = before and before.at or 0, is_added = true }
+	end
+	return keys, nil
+end
+--: is_function(new_parts, { Changed, Optional(tables.Row), List(List(Value)), List(Part) }, { List(String), Optional(String) })
+
+function Changed:set(what, puts, added)
+	--: is(what, String); is(puts, List(tables.Put)); is(added, Optional(List(List(Value))))
 	local problem, parts = self:why_not(), {}
 	--: is(parts, List(Part))
 	if problem then return nil, problem end
@@ -480,25 +497,22 @@ function Changed:set(what, puts)
 			end
 		end
 	end
+	if added and #added > 0 then
+		local _, why = new_parts(self, nil, added, parts)
+		if why then return nil, why end
+	end
 	if #parts > 0 then do_now(self, what, parts) end
 	return true, nil
 end
---: is_function(Changed.set, { Changed, String, List(Put) }, { Optional(Boolean), Optional(String) })
+--: is_function(Changed.set, { Changed, String, List(tables.Put), Optional(List(List(Value))) }, { Optional(Boolean), Optional(String) })
 
 function Changed:add(what, before, rows)
 	--: is(what, String); is(before, Optional(tables.Row)); is(rows, List(List(Value)))
-	local problem, parts, keys = self:why_not(), {}, {}
-	--: is(parts, List(Part)); is(keys, List(String))
+	local problem, parts = self:why_not(), {}
+	--: is(parts, List(Part))
 	if problem then return nil, problem end
-	if not self.source.adds then return nil, "rows can't be added here" end
-	if before and self.source.adds ~= "anywhere" and not is_new(before.key) then before = nil end
-	for i, values in ipairs(rows) do
-		problem = tables.problem_of(self.source.name, self.source.kinds, values)
-		if problem then return nil, problem end
-		self.last_new = self.last_new + 1
-		keys[i] = NEW .. ("%d"):format(self.last_new)
-		parts[i] = { is = "row", key = keys[i] or "", values = values, next_key = before and before.key or "", at = before and before.at or 0, is_added = true }
-	end
+	local keys, why = new_parts(self, before, rows, parts)
+	if why then return nil, why end
 	if #parts > 0 then do_now(self, what, parts) end
 	return keys, nil
 end
@@ -534,14 +548,23 @@ end
 --: is_function(Changed.can, { Changed, Boolean }, { Boolean })
 function Changed:step(is_forth)
 	--: is(is_forth, Boolean)
-	if not self:can(is_forth) then return end
+	if not self:can(is_forth) then return nil, nil end
 	local from, to = is_forth and self.undone or self.done, is_forth and self.done or self.undone
 	local step = table.remove(from)
-	if not step then return end
+	if not step then return nil, nil end
 	to[#to + 1] = step
 	make(self, step, is_forth)
+	local part = step.parts[1]
+	if not part then return nil, nil end
+	if part.is == "cell" then return part.key, part.column else return part.key, 1 end
 end
---: is_function(Changed.step, { Changed, Boolean }, {})
+--: is_function(Changed.step, { Changed, Boolean }, { Optional(String), Optional(Number) })
+
+function Changed:writes()
+	return { set = function(what, puts, added) return self:set(what, puts, added) end, add = function(what, before, rows) return self:add(what, before, rows) end, remove = function(what, rows, next_key) return self:remove(what, rows, next_key) end,
+		table = function() return self.table end, renew = function(row) return self:renew(row) end, called = function(key) return self:called(key) end }
+end
+--: is_function(Changed.writes, { Changed }, { tables.Writes })
 
 function Changed:count()
 	local count = count_new(self)
@@ -552,13 +575,38 @@ end
 
 -- Saving ----------------------------------------------------------------------------------------------------------------------------
 
+-- told(the key of the only row that is as this one was, or nil)
+local function find_again(self, fresh, entry, steps, told)
+	--: is(self, Changed); is(fresh, tables.Table); is(entry, Entry); is(steps, results.Steps); is(told, Function({ Optional(String) }, {}))
+	local conditions = {}
+	--: is(conditions, List(property.Condition))
+	for _, column in ipairs(by_number(entry.was)) do
+		local was, own = tables.given(entry.was[column]), fresh.columns[column]
+		if type(was) == "string" and was ~= "" and #was < 1000 and own and #conditions < 3 then conditions[#conditions + 1] = { is = "text is", name = own.id, text = was } end
+	end
+	if #conditions == 0 then return told(nil) end
+	steps.now(fresh.read_rows({ conditions = conditions, order = {}, place = { is = "first" }, count = 50 }, function(heard)
+		--: is(heard, results.Result(tables.Rows))
+		if heard.is ~= "done" then return told(nil) end
+		local found, count = nil, 0
+		--: is(found, Optional(String))
+		for _, row in ipairs(heard.value.rows) do
+			local is_same = true
+			for column, was in pairs(entry.was) do is_same = is_same and tables.same(tables.given(row.values[column]), was) end
+			if is_same then found, count = row.key, count + 1 end
+		end
+		told(count == 1 and heard.value.is_last and found or nil)
+	end))
+end
+--: is_function(find_again, { Changed, tables.Table, Entry, results.Steps, Function({ Optional(String) }, {}) }, {})
+
 function Changed:check(told)
 	--: is(told, results.Told(Number))
 	local steps, keys = results.steps(), {}
 	--: is(keys, List(String))
 	for key in pairs(self.entries) do keys[#keys + 1] = key end
 	table.sort(keys)
-	steps.now(self.o.tables.open(self.source.name, function(opened)
+	local function heard_table(opened)
 		--: is(opened, results.Result(tables.Table))
 		if opened.is ~= "done" then return told(opened) end
 		local fresh = opened.value
@@ -578,11 +626,26 @@ function Changed:check(told)
 				local row, entry = heard.is == "done" and heard.value.rows[1] or nil, self.entries[key]
 				if entry then
 					entry.others, entry.is_gone = {}, not row or row.key ~= key
+					local has_same = false
 					if row and row.key == key then
 						for _, column in ipairs(by_number(entry.was)) do
 							local now = tables.given(row.values[column])
-							if not tables.same(now, entry.was[column]) then entry.others[column] = now end
+							local was = tables.given(entry.was[column])
+							if not tables.same(now, was) then entry.others[column] = now elseif tables.kind(was) ~= "nothing" then has_same = true end
 						end
+					end
+					if fresh.are_keys_places and (entry.is_gone or not has_same) and next(entry.was) ~= nil then
+						return find_again(self, fresh, entry, steps, function(found)
+							if found and (found == key or not self.entries[found]) then
+								entry.others, entry.is_gone = {}, false
+								if found ~= key then
+									self.entries[key], self.entries[found] = nil, entry
+									rename_steps(self, key, found)
+									for _, group in ipairs(self.groups) do if group.before == key then group.before = found end end
+								end
+							end
+							go(i + 1)
+						end)
 					end
 				end
 				go(i + 1)
@@ -590,6 +653,13 @@ function Changed:check(told)
 		end
 		--: is_function(go, { Number }, {})
 		go(1)
+	end
+	--: is(heard_table, results.Told(tables.Table))
+	-- What is opened is as it was when it was listed.
+	steps.now(self.o.tables.list(function(listed)
+		--: is(listed, results.Result(tables.Listing))
+		if listed.is ~= "done" then return told(listed) end
+		steps.now(self.o.tables.open(self.source.name, heard_table))
 	end))
 	return steps.running
 end

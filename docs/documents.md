@@ -108,12 +108,16 @@ Tables.change(changes, told)         -- all or nothing; tells how rows are calle
 ```
 
 - **If somebody else has changed the file or the database,** the rows that are still as they were seen don't mind. For those that aren't, nothing at all is written, both values are shown, and one chooses.
+  All that was seen of a row is compared, not only the cells that were changed. Where a key says only where a row is (CSV, sheets), the row is looked for by what was in it, so a line that somebody put before it isn't a conflict.
+- **What isn't saved is seen:** a bar beside the row, a corner in the cell, a line through a row that will be removed; it stays there until it's saved. The bar and the corner have another color where somebody else has written.
+- **A loss is known soon after the change that brings it,** and said from then on (`changed.lost`). If saving finds one that hasn't been said, it says it and writes nothing; done again, it writes.
+- **Who writes needn't be this.** The control gives what is typed to `tables.Writes`: these cells, these rows, each call one step to undo. `changed:writes()` is one; a file of JSON has its own.
 - **A database: the same.** All changes of all its tables are one transaction on Ctrl+S. Until then nothing is locked and nobody else sees anything of it. DB Browser for SQLite works that way for the person, too, but inside an open transaction
   ([R](https://github.com/sqlitebrowser/sqlitebrowser/wiki/Transactions)), which keeps other programs from writing [M]. Undo after Ctrl+S makes the opposite change, which again waits for Ctrl+S.
 - **What a cell can't hold is refused while typing,** with the reason beside it: a formula that other cells share, a calculated column, a value of another kind. What a database refuses by itself, such as a number that is there already, is only known on Ctrl+S.
 - **Rows of a sheet can't be removed or put in between,** as formulas would have to change with them; they can be emptied, and new ones go to the end. CSV and SQLite can.
 
-**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are marked as perhaps old: which ones depend on it isn't known without calculating.
+**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are pale and slanted, as they may be old: which ones depend on it isn't known without calculating.
 In the file they have to go. If they stay beside the request to calculate all again (`fullCalcOnLoad`), LibreOffice 26.8 shows the old ones as if they were right; without them it calculates. [T] So `xlsx` stays as it is there, and from the first change on
 it's said under the name: "Saving removes 214 results until Excel or LibreOffice has opened the file". A formula without a result is shown as its source, pale.
 
@@ -159,6 +163,9 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
+What is copied and pasted in the same table stays the kind that it was. *Not built:* HTML, and our own form for other windows; so between two windows what looks like a number is one.
+
+**Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
 
 **Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, value, whether it's a formula, chosen, or can't be changed. Cells aren't made for that. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`).
 

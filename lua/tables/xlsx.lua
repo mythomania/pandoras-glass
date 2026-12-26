@@ -644,7 +644,7 @@ local function table_of(tools, book, sheet, held, first_rows, has_names)
 		local number = tonumber(key)
 		return number and number - skipped or nil
 	end } })
-	local result = { name = sheet.name, columns = columns, kinds = KINDS, adds = "at the end", removes = false, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = function(told)
+	local result = { name = sheet.name, columns = columns, kinds = KINDS, adds = "at the end", removes = false, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = function(told)
 		--: is(told, results.Told(tables.Shape))
 		tools.wake(function()
 			held.ensure(function() return false end, function()
@@ -1028,8 +1028,10 @@ function M.tables(options)
 		--: is(all, List(tables.Changes)); is(told, results.Told(List(results.Loss)))
 		if #all == 0 then return results.later(tools, told, results.done({})) end
 		local steps, count = results.steps(), 0
-		tools.wake(function()
+		local function ask(is_again)
+			--: is(is_again, Boolean)
 			book_of(steps, told, function(book)
+				count = 0
 				local function go(i)
 					--: is(i, Number)
 					local sheet = book.sheets[i]
@@ -1040,7 +1042,12 @@ function M.tables(options)
 						return told(results.done(losses))
 					end
 					steps.now(book.archive.read(sheet.path, function(read)
-						if read.is ~= "done" then return told(read) end
+						if read.is ~= "done" then
+							-- Somebody has written the file since it was opened.
+							known = nil
+							if read.is == "stopped" or is_again then return told(read) end
+							return ask(true)
+						end
 						local _, found = read.value:gsub("<[%w_]*:?f[%s/>]", "")
 						count = count + found
 						go(i + 1)
@@ -1049,7 +1056,9 @@ function M.tables(options)
 				--: is_function(go, { Number }, {})
 				go(1)
 			end)
-		end, tools.now_ms())
+		end
+		--: is_function(ask, { Boolean }, {})
+		tools.wake(function() ask(false) end, tools.now_ms())
 		return steps.running
 	end, add_table = nil }
 end

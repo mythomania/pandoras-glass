@@ -316,7 +316,7 @@ local function make(tools, held, name, first, seen)
 		return make(tools, held, name, first, new)
 	end
 	--: is_function(again, { Seen }, { tables.Table })
-	local result = { name = name, columns = columns, kinds = KINDS, adds = "anywhere", removes = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = nil, is_first_row_names = seen.has_names,
+	local result = { name = name, columns = columns, kinds = KINDS, adds = "anywhere", removes = true, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = nil, is_first_row_names = seen.has_names,
 		first_row_as_names = function(are_names, told)
 			--: is(told, results.Told(tables.Table))
 			return results.later(tools, told, results.done(again({ has_names = are_names, reads = {} })))

@@ -403,12 +403,76 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Fig", NOTHING, "theirs" }) } }) })
 	local refused = world.ask(function(told) return changed:save(told) end)
 	if refused.is == "failed" and changed.others == 0 then refused = world.ask(function(told) return changed:save(told) end) end
-	eq(refused.is .. changed.others, "failed1", "nothing is written")
+	eq(refused.is .. changed.others, "failed1", "nothing is written: " .. (refused.why or ""))
 	eq(tables.text(row_with(all(), "Fig").unsaved.others[3]), "theirs", "what is there now")
 	eq(row_with(rows_of(world, table_of(world, own)), "Fig").values[3], "theirs", "it stays")
 	changed:settle(nil, true)
 	eq(world.ask(function(told) return changed:save(told) end).is, "done", "with both")
 	eq(shown(row_with(rows_of(world, table_of(world, own)), "Fig").values), shown(held(own, { "Fig", 5, "theirs" })), "what each has changed")
+end
+-- The same through the control, as somebody types.
+function CHECKS.in_the_control(world, own, eq)
+	local changed, grid = nil, nil
+	changed = require("tables.changed").new({ tools = world.tools, tables = own.tables, table = table_of(world, own), is_seen = function(what) grid:heard(what) end })
+	grid = require("ui.grid").new({ tools = world.tools, table = changed.table, writes = changed:writes() })
+	local function idle()
+		local quiet = 0
+		world.run(function()
+			quiet = grid.changing == 0 and not grid.is_busy and #grid.queue == 0 and quiet + 1 or 0
+			if quiet > 2 then return true end
+			world.tools.wake(function() end, world.tools.now_ms() + 1)
+			return false
+		end)
+	end
+	local function key(name, held) grid:key({ key = name, text = #name == 1 and name or nil, shift = held == "shift", ctrl = held == "ctrl", alt = false, super = false, again = false, time = 0 }) idle() end
+	local function now()
+		local out = {}
+		for i, row in ipairs(rows_of(world, changed.table)) do out[i] = shown(row.values) end
+		return table.concat(out, "\n")
+	end
+	local function go_to(name) grid:go_to(row_with(rows_of(world, changed.table), name).key, 2) idle() end
+	grid:room(10, 80)
+	idle()
+	go_to("Plum")
+	local first = now()
+	key("7") key("delete") grid:paste("x") idle()
+	eq(now() .. tostring(grid.typed) .. changed:count(), first .. "nil0", "nothing changes while one only looks")
+	assert(grid.hint:find("Edit"), "it says how")
+	grid:let_change(true)
+	key("7")
+	eq(grid.typed.text, "7", "it begins with what was typed")
+	grid:finish("75", "down") idle()
+	eq(shown(row_with(rows_of(world, changed.table), "Plum").values), shown(held(own, { "Plum", 75, "" })), "typed")
+	go_to("Plum") key("f2")
+	eq(grid.typed.text, "75", "what is in it")
+	grid:give_up()
+	key("delete")
+	eq(tables.text(row_with(rows_of(world, changed.table), "Plum").values[2]), "", "emptied")
+	eq(#changed.done, 2, "steps")
+	-- Larger than what is left of the table.
+	grid:go_to(rows_of(world, changed.table)[4].key, 1) idle()
+	local was = now()
+	grid:paste('one\t1\t"a\tb"\r\ntwo\t2\t"c\nd ""e"""\r\n') idle()
+	eq(shown(row_with(rows_of(world, changed.table), "two").values), shown(held(own, { "two", 2, 'c\nd "e"' })), "a new row at the end")
+	eq(shown(row_with(rows_of(world, changed.table), "one").values), shown(held(own, { "one", 1, "a\tb" })), "over another")
+	eq(#changed.done, 3, "one step")
+	-- Copied here and pasted here it's what it was.
+	go_to("two") key("home") key("end", "shift")
+	local text = grid:copied()
+	eq(text, 'two\t2\t"c\nd ""e"""\r\n', "copied")
+	key("insert")
+	grid:paste(text) idle()
+	eq(#rows_of(world, changed.table), 6, "the new row is filled")
+	grid:paste("a\tb\tc\td") idle()
+	assert(grid.hint:find("columns"), "too wide")
+	for _ = 1, 3 do changed:step(false) end
+	idle()
+	eq(now(), was, "taken back")
+	changed:step(true) idle()
+	eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved")
+	idle()
+	eq(now(), (function() local out = {} for i, row in ipairs(rows_of(world, table_of(world, own))) do out[i] = shown(row.values) end return table.concat(out, "\n") end)(), "it's in the file")
+	assert(grid.active, "one stays where one was")
 end
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
