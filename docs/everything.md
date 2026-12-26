@@ -176,7 +176,7 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 
 ## Status, December 27, 2026
 
-There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files (evening state). It
+There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
 updates itself: it runs from a copy of its files and offers "Restart to update". What it shows and edits: folders, images (crop, drawing
 tools, metadata, exact JPEG crops), texts and code, tables, JSON as a tree, films, 3D models (glTF), symlinks. Around that: the search
 as launcher (files, actions, calculator, units, applications, open windows, notes and their tasks), the clipboard history, a color
