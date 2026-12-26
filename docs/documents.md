@@ -168,7 +168,7 @@ What is copied and pasted in the same table stays the kind that it was. *Not bui
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
 
-**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, value, whether it's a formula, chosen, or can't be changed. Cells aren't made for that. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`).
+**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, text, whether it's chosen, and what isn't saved about it (`controls.Cells`). Cells aren't made for that; those that are here are asked for when a reader wants them. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`). *Not there:* whether a cell is a formula or can't be changed. *Not tried* with a real reader, only as AT-SPI answers.
 
 ### Between the tables of a file
 
@@ -183,7 +183,7 @@ What is copied and pasted in the same table stays the kind that it was. *Not bui
 Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
 A dark look keeps a cell's own color and picks letters that can be read on it.
 
-**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes; groups that fold; fractions as such. They stay in the
+**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes of letters; groups that fold; fractions as such. They stay in the
 file untouched. Also not there: adding, removing and moving columns, joining tables, sums by group in the window.
 
 ### Small, in a folder

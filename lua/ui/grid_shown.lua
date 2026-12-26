@@ -539,8 +539,8 @@ function M.new(grid, options)
 	--: is(laid, Laid)
 	local bar, across = bars.new(), bars.new()
 	local self = setmetatable({ grid = grid, options = options, measures = own, colors = options.colors(), is_rtl = options.person.rtl, bar = bar, across = across, searched = grid:search(), regions = {}, draws = {}, seen = nil, places = "", laid = laid, w = 0, h = 0, new_w = 0, new_h = 0, gutter = 0, grows = false, is = nil, make = nil, arrange = nil,
-		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, typed_place = "", typed_arrange = nil, padded = arranges.behind(own.gap, floor(own.pad + 0.5)) }, Shown)
-	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box)); is(self.typed_arrange, Optional(elements.Arrange))
+		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.behind(own.gap, floor(own.pad + 0.5)) }, Shown)
+	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box)); is(self.named, Optional(List(tables.Column))); is(self.typed_arrange, Optional(elements.Arrange))
 	--: is(self.regions, List(Region)); is(self.draws, List(elements.Draw)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid); is(self.is, Optional(controls.Is)); is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.arrange, Optional(elements.Arrange)); is(self.menu, Optional(Function({ controls.Press }, {})))
 	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing)); is(self.sizing, Optional(timers.Timer)); is(self.searched, searching.Searched)
 	grid.high = function(line) return high_of(self, line) end
@@ -880,9 +880,58 @@ local function point(self, p)
 end
 --: is_function(point, { Shown, controls.Pointing }, { Boolean })
 
+-- What it says of its cells to those who can't see them (controls.Cells).
+local function cells_of(self)
+	--: is(self, Shown)
+	local grid = self.grid
+	return { count_rows = function() return grid.count end, row = function(key)
+		local index = grid:index_called(key)
+		return index and grid:row_of(index) or nil
+	end, key_at = function(row)
+		local line = grid:line_of(row)
+		return line and line.row.key or nil
+	end, cell = function(key, column)
+		local index = grid:index_called(key)
+		local line = index and grid.lines[index]
+		if not line or not grid.table.columns[column] then return nil end
+		local _, _, text = value_at(line, column)
+		local unsaved, box = line.row.unsaved, nil
+		--: is(box, Optional(controls.Box))
+		if unsaved then
+			local other = unsaved.others[column]
+			if other ~= nil then text = text .. ", somebody else has written: " .. tables.text(other) elseif unsaved.is == "removed" then text = text .. ", this row will be removed" end
+		end
+		local seen, m = self.seen, self.measures
+		for _, region in ipairs(seen and self.regions or {}) do
+			if region.what == "cells" then
+				for _, row in ipairs(region.rows) do
+					for _, one in ipairs(row.line.row.key == key and region.columns or {}) do
+						if one.index == column then
+							local x, w = place_of(self, one, region)
+							x = region.x + x
+							box = { x = self.is_rtl and self.w - x - w or x, y = region.y + row.y * m.line - region.dy, w = w, h = row.h * m.line }
+						end
+					end
+				end
+			end
+		end
+		return { name = text, is_chosen = grid:is_chosen(line, column), box = box }
+	end, active = function()
+		local active = grid.active
+		if not active then return nil, nil end
+		return active.key, active.column
+	end, at = function(x, y)
+		local row, column = under(self, x, y)
+		local line = row > 0 and column > 0 and grid.lines[row] or nil
+		if not line then return nil, nil end
+		return line.row.key, column
+	end }
+end
+--: is_function(cells_of, { Shown }, { controls.Cells })
+
 local function is_of(self)
 	--: is(self, Shown)
-	return { role = "grid", name = self.options.name, focusable = true, keeps = function(e) return e.key == "space" or e.text == " " end, focused = function() self.grid.asks = false end, key = function(e)
+	return { role = "grid", cells = cells_of(self), name = self.options.name, focusable = true, keeps = function(e) return e.key == "space" or e.text == " " end, focused = function() self.grid.asks = false end, key = function(e)
 		if self.is_rtl and (e.key == "left" or e.key == "right") then e.key = e.key == "left" and "right" or "left" end
 		return self.grid:key(e)
 	end, point = function(p) return point(self, p) end, copy = function(cut)
@@ -949,6 +998,12 @@ local function make(self)
 	self.places = now
 	self.is, self.arrange = is, arrange
 	is.asks = grid.asks
+	if self.named ~= grid.table.columns then
+		local names = {}
+		--: is(names, List(String))
+		for i, one in ipairs(grid.table.columns) do names[i] = one.name ~= "" and one.name or one.letter or one.id end
+		self.named, is.columns = grid.table.columns, names
+	end
 	is.cursor = self.is_near_edge and "col_resize" or nil
 	local about = grid:about()
 	is.value = about.column ~= "" and about.column .. (about.number and " " .. about.number or "") .. ": " .. about.text or nil

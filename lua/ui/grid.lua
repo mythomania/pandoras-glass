@@ -1618,6 +1618,21 @@ function Grid:about()
 end
 --: is_function(Grid.about, { Grid }, { About })
 
+-- The number of a line that is here among all rows, from 1; and the line that has such a number.
+function Grid:row_of(index) return floor(self.from * (self.count or 0) + 0.5) + index end
+--: is_function(Grid.row_of, { Grid, Number }, { Number })
+function Grid:line_of(row) return self.lines[row - self:row_of(0)] end
+--: is_function(Grid.line_of, { Grid, Number }, { Optional(Line) })
+function Grid:index_called(key)
+	--: is(key, String)
+	local active = self.active
+	local index = active and active.key == key and index_of(self, active) or nil
+	if index then return index end
+	for i, line in ipairs(self.lines) do if line.row.key == key then return i end end
+	return nil
+end
+--: is_function(Grid.index_called, { Grid, String }, { Optional(Number) })
+
 -- The row and the column at a place in the room, as press() and drag() take them.
 function Grid:at(y, x)
 	--: is(y, Number); is(x, Number)
