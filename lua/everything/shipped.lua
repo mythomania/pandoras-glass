@@ -8,66 +8,118 @@ local M = {}
 -- What people do by hand, by the action's id: that of a function of an interface is its name, and the others are the program's and the Ways'. What isn't here is for programs, and nobody sees it.
 --   label: what it's called. begins_with: the field of the thing that a text to be typed begins as. asks: what it is that is to be typed. only_chosen: by a key it's only for what is
 --   chosen in something, and never for all of that. is_here: by a key it's about the window, whatever is chosen in it. of_interface: it's a function of the interfaces, as they have it
---: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean) }
+--   words: more words that the command palette finds it by, such as earlier labels. They aren't shown
+--: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
-	add_folder = { label = "New folder", asks = "Name of the new folder", is_here = true, of_interface = true },
+	add_folder = { label = "New folder", asks = "Folder name", is_here = true, of_interface = true },
 	remove = { label = "Move to trash", only_chosen = true },
 	copy = { label = "Copy" },
 	take = { label = "Cut", only_chosen = true },
 	put = { label = "Paste", is_here = true },
 	undo = { label = "Undo", is_here = true },
 	redo = { label = "Redo", is_here = true },
-	find = { label = "Find or do…", is_here = true },
-	quit = { label = "Quit, and open these windows again next time", is_here = true, is_last = true },
+	find = { label = "Search files and actions…", is_here = true },
+	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
-	show_path = { label = "Show path", is_here = true, asks = "Where it is" },
+	show_path = { label = "Show path", is_here = true, asks = "Path" },
 	edit = { label = "Edit", is_here = true },
 	apply = { label = "Done editing", is_here = true },
 	cancel = { label = "Cancel", is_here = true },
-	give_up_step = { label = "Leave as it is, and forget the step", is_here = true },
+	give_up_step = { label = "Skip step", is_here = true },
 	crop = { label = "Crop", is_here = true },
-	discard = { label = "Go back to what is in the file", is_here = true },
+	discard = { label = "Discard changes", is_here = true },
 	save = { label = "Save", is_here = true },
-	save_copy = { label = "Save as a new file", is_here = true },
+	copy_changes = { label = "Copy changes as JSON", is_here = true },
+	save_copy = { label = "Save a copy", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
-	as_structure = { label = "Show as structure", is_here = true },
-	change_value = { label = "Change the value", is_here = true },
-	change_name = { label = "Change the name", is_here = true },
-	add_entry = { label = "Add an entry", is_here = true },
-	remove_entry = { label = "Remove the entry", is_here = true },
-	entry_up = { label = "Move the entry up", is_here = true },
-	entry_down = { label = "Move the entry down", is_here = true },
-	make_text = { label = "Make the value a text", is_here = true },
-	make_number = { label = "Make the value a number", is_here = true },
-	copy_entry_path = { label = "Copy where the entry is", is_here = true },
-	find_entry = { label = "Find in this", is_here = true },
-	next_mistake = { label = "Next mistake", is_here = true },
-	keep_mine = { label = "Write mine into the file" },
-	take_theirs = { label = "Show what the file has" },
+	as_structure = { label = "Show as tree", is_here = true },
+	change_value = { label = "Edit value", is_here = true },
+	change_name = { label = "Rename", is_here = true },
+	add_entry = { label = "Add entry", is_here = true },
+	remove_entry = { label = "Delete entry", is_here = true },
+	entry_up = { label = "Move up", is_here = true },
+	entry_down = { label = "Move down", is_here = true },
+	make_text = { label = "Change to text", is_here = true },
+	make_number = { label = "Change to number", is_here = true },
+	copy_entry_path = { label = "Copy path to entry", is_here = true },
+	find_entry = { label = "Find", is_here = true },
+	next_mistake = { label = "Next error", is_here = true },
+	keep_mine = { label = "Overwrite with my version" },
+	take_theirs = { label = "Load the version on disk" },
 	reload = { label = "Reload", is_here = true },
-	more_clear = { label = "More see-through", is_here = true },
-	less_clear = { label = "Less see-through", is_here = true },
-	look_dark = { label = "Dark colors", is_here = true },
-	look_light = { label = "Light colors", is_here = true },
-	look_desktop = { label = "Dark or light, as the desktop is", is_here = true },
-	behind_nothing = { label = "See what is behind the picture", is_here = true },
-	behind_color = { label = "A color behind the picture", is_here = true },
-	behind_checkerboard = { label = "A checkerboard behind the picture", is_here = true },
-	look_for_type = { label = "Let all of this kind look like this one", is_here = true },
-	look_for_all = { label = "Let everything look like this one", is_here = true },
-	look_usual = { label = "Let this one look like the others", is_here = true },
-	edit_look = { label = "Change the look as a text", is_here = true },
+	more_clear = { label = "Make window more transparent", is_here = true },
+	all_clear = { label = "Make window fully transparent", is_here = true },
+	less_clear = { label = "Make window less transparent", is_here = true },
+	look_dark = { label = "Use dark theme", is_here = true },
+	look_light = { label = "Use light theme", is_here = true },
+	look_desktop = { label = "Use system theme", is_here = true },
+	behind_nothing = { label = "Show picture without background", is_here = true },
+	behind_color = { label = "Show picture on solid color", is_here = true },
+	behind_checkerboard = { label = "Show picture on checkerboard", is_here = true },
+	look_for_type = { label = "Apply this appearance to all windows of this type", is_here = true },
+	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
+	look_usual = { label = "Reset appearance of this window", is_here = true },
+	edit_look = { label = "Appearance settings…", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 }
 --: is(M.people, Map(String, Person))
 
+local WORDS = {
+	add_folder = "add create directory mkdir",
+	remove = "delete remove",
+	take = "take",
+	put = "put",
+	undo = "take back",
+	redo = "do again",
+	find = "find or do command palette",
+	quit = "exit and open these windows again next time",
+	copy_path = "address location",
+	show_path = "where it is location",
+	apply = "apply finish",
+	give_up_step = "leave as it is and forget the step",
+	discard = "go back to what is in the file revert",
+	save_copy = "save as a new file duplicate",
+	as_structure = "structure",
+	change_value = "change the value",
+	change_name = "change the name",
+	add_entry = "new insert",
+	remove_entry = "remove",
+	entry_up = "entry up",
+	entry_down = "entry down",
+	make_text = "make the value a text",
+	make_number = "make the value a number",
+	copy_entry_path = "copy where the entry is",
+	find_entry = "search in this",
+	next_mistake = "mistake problem",
+	keep_mine = "write mine into the file",
+	take_theirs = "show what the file has",
+	reload = "read again refresh",
+	more_clear = "see-through opacity transparency",
+	all_clear = "see-through opacity transparency",
+	less_clear = "see-through opacity transparency opaque",
+	look_dark = "colors mode",
+	look_light = "colors mode",
+	look_desktop = "dark or light as the desktop is follow colors mode",
+	behind_nothing = "see what is behind transparent",
+	behind_color = "a color behind",
+	behind_checkerboard = "a checkerboard behind",
+	look_for_type = "let all of this kind look like one",
+	look_for_all = "let everything look like one",
+	look_usual = "let look like the others",
+	edit_look = "change look as a text settings colors theme opacity transparency",
+}
+for id, words in pairs(WORDS) do
+	local person = M.people[id]
+	if person then person.words = words end
+end
+
 -- What only a window can do with a control beside a thing, for whoever points at the control.
-M.hands = { carry = "Pull: take it elsewhere", menu = "Click: what can be done", rename = "Click: rename", ["move window"] = "Pull: move the window" }
+M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
@@ -88,8 +140,8 @@ M.bindings = {
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
 	{ id = "any shape", scope = "resize", keys = { "shift" } },
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
-	{ id = "carry", scope = "thing", pointer = { "handle:drag", "thing:drag" } },
-	{ id = "move window", scope = "thing", pointer = { "name:drag" } },
+	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
+	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	{ id = "open", scope = "thing", keys = { "enter" } },
@@ -139,8 +191,8 @@ all.opacity = { window = 0.75, finder = 0.8, menu = 0.9 }
 all.contrast = { plain = 4.5, blurred = 3 }
 all.sizes = { letters = 1, round = 1, space = 1 }
 all.behind = "color"
-light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff626a78, line = 0xffc3c9d4, accent = 0xff2f6fde }
-dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xff9aa3b2, line = 0xff3a404b, accent = 0xff5b93f5 }
+light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
+dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
 picture.behind = "nothing"
 M.look = { as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)

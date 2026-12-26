@@ -1,12 +1,11 @@
--- Where a popup goes, for systems where the program says it itself; a Wayland compositor does it by the same rules (xdg_positioner).
+-- Computes the position of a popup, for systems where the program does that. A Wayland compositor uses the same rules (xdg_positioner).
 --
---   placing.place(place, rect, room) -> x, y, w, h: of the popup without its margin. rect: what it belongs to; room: where it may lie. All of them, and place's own
---     numbers, are pixels of the screen
+--   placing.place(place, rect, room) -> x, y, w, h: of the popup without its margin. rect: the anchor rectangle; room: the allowed area. These, and the numbers in place, are screen pixels
 local popups = require("window.popup")
 
 --: local Rect = popups.Rect
 --: local Place = popups.Place
--- One direction. at: which point of what it belongs to, and to: to which side of that it lies: -1, 0 or 1
+-- One axis. at: the anchor point on the rectangle; to: on which side of that point the popup lies: each -1, 0 or 1
 --: Line = { from = Number, size = Number, at = Number, to = Number, off = Number, own = Number, low = Number, high = Number }
 
 local M = {}
@@ -35,7 +34,7 @@ local function along(line, may)
 		local other = begins(line, -line.at, -line.to, -line.off)
 		if fits(other) then start = other end
 	end
-	-- The beginning counts if there isn't room for all of it.
+	-- If it doesn't fit, its start stays visible.
 	if may.slide then start = math.max(low, math.min(start, high - size)) end
 	if may.resize and not fits(start) then
 		local finish = math.min(start + size, high)

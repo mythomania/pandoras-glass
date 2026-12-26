@@ -229,12 +229,17 @@ Up to 500 KB a whole file costs about as much, 210 KB more at worst, and then no
 What a list shows of pictures and films is kept on disk (`lua/picture/looks.lua`), so that a folder isn't decoded again after each start. On Linux by freedesktop.org's **Thumbnail Managing Standard** (0.9.0, `lua/picture/thumbnails.lua`), so what the file managers of GNOME and KDE made is used, and they can use ours. *Proposed to the user, not settled.*
 On Windows the same takes a folder of our own, and keeps only looks of files on the disk that it's on itself. The store of Explorer (`IThumbnailCache`) would be another impl, which *isn't built*.
 
-- **A kept one is no step.** It fits into 128, 256, 512 or 1024 pixels and not into a power of 2 of the picture, another program may have made it, and its place may have another one later, which a step's never has. In a list it's what is shown; in front of a large picture it can only stand until the steps come. *That isn't built.* A page's small looks are the last step, and its browser keeps them.
+- **A kept one is no step.** It fits into 128, 256, 512 or 1024 pixels and not into a power of 2 of the picture, another program may have made it, and its place may have another one later, which a step's never has. In a list it's what is shown. A page's small looks are the last step, and its browser keeps them.
+- **In front of a large picture** it's what is seen until the first of its tiles is there (`larges.say_first`). One of 24 megapixels is only known once it's decoded, after 96 ms; so ours have its size, how many pictures it has and whether it has alpha noted in them (`X-Picture::Known`), and it's opened with that at once: something is seen after 28 to 33 ms, and the first tiles after 145 to 160 instead of 100 [T].
+  If the file turns out to be another picture, reading fails. Looks that others made have no such note, so they gain only a few ms there.
 - **What is taken:** the smallest with 3/4 of the pixels that are asked for, if its address, change time and size are the file's. It's decoded like every foreign picture, in the locked process. If that fails, it's made anew.
 - **What is made** is the smallest size with all pixels: 512 for lists of 320. What fits into that by itself isn't kept.
 - **What can't be read** is remembered as well, only for this program, until the file changes or we can read more kinds.
-- **Nothing is left behind** of what is only open or plugged in for now, so only what is on a disk that is built in, isn't encrypted, and isn't a file itself; or on the very one that has the kept looks, as it's as well protected there. The standard only says to delete looks of removable media later, and KDE keeps those of sticks, and of
-  encrypted disks if its own folder is encrypted. *Not recognized:* folders that ext4 or f2fs encrypt by themselves (fscrypt), next to the kept looks on the same file system.
+- **Nothing is left behind** of what is only open or plugged in for now: what is encrypted, a USB disk, an SD card, a file that is mounted, another computer's folder, or anything of which nobody knows. On the disk that has the kept looks themselves it's as well protected as they are. `linux.places` says that for whoever keeps something elsewhere, the index of
+  `finding.md` too. The standard only says to delete looks of removable media later, and KDE keeps those of sticks, and of encrypted disks if its own folder is encrypted.
+- **A disk that stays:** a person can say so of any (`lua/files/staying.lua`), such as a USB disk that is always plugged in. That is kept by the file system's own identifier, so it holds wherever it's plugged in. Taken back, the looks that came from it are removed, also if the program wasn't running then. What `/etc/fstab` mounts at each start stays, too. *It says nothing about encryption:*
+  an encrypted disk that stays still leaves nothing behind.
+- **Folders that encrypt themselves** (fscrypt of ext4 and f2fs): the kernel says so (`statx`, `STATX_ATTR_ENCRYPTED`), and they leave nothing, unless the kept looks are in such a folder as well. *Not tried*, as there is none here; and that both have the same key isn't known.
 - **At most so much of what we made** (`most_bytes`, asked each time), and then what nobody has looked at for the longest goes. A list of our own says what that is, with a line for each new one and one a day for what is looked at, so nobody goes through the folder. Before removing one, its `Software` is read: if another program has put its own there, it stays.
 - **`forget(path)`** when the file is gone for good. That removes others' as well, as the standard has it. In the trash they may stay.
 
@@ -407,7 +412,7 @@ The module has the whole C library until the process locks itself. So `sys` does
 
 ### What it may still do
 
-`lua/locked/lock.lua` does it with `seccomp` and Landlock, both without any rights from the system. `tests/locked/calls.lua` tries every number
+`lua/linux/lock.lua` does it with `seccomp` and Landlock, both without any rights from the system. `tests/locked/calls.lua` tries every number
 of a system call up to 1023 that isn't listed, the other kinds of `clone`, and executable memory: all fail, and a thread still starts.
 [T, Linux 7.3 on x86_64] In the trial before, FFmpeg decoded behind such a wall with four threads.
 
@@ -438,7 +443,7 @@ of a system call up to 1023 that isn't listed, the other kinds of `clone`, and e
   Anything else ends the process.
 - **We read the shared memory with `pread`** and never map it. So it doesn't matter who made it, or that the other side can cut it off: then
   there is less to read, and that is an error. That copies once more, 0.3 ms at 1920×1080. [C] It's filled with pixels and samples, where any bits are fine. Floats need a
-  look, though: some NaNs are dangerous in LuaJIT (`c.md`, section 6), and `lua/bind` has the check. If the
+  look, though: some NaNs are dangerous in LuaJIT (`c.md`, "Security"), and `lua/bind` has the check. If the
   compositor gets the shared memory itself later, for a film that is shown as it is, its size has to be sealed first (`F_SEAL_SHRINK`).
 - **Whoever takes too long is killed.** What counts is how long it calculates, as the kernel says (`/proc/<pid>/stat`): 20 seconds for a step, two minutes for a picture. A film on a
   slow disk may take longer, and whoever waits for it can close it. Only if a process neither calculates nor reads for 30 seconds is it killed as well.

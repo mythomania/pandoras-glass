@@ -6,6 +6,10 @@ local dbus = require("input.dbus")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
+local grids = require("ui.grid")
+local shown_grids = require("ui.grid_shown")
+local results = require("results")
+local tables = require("tables.table")
 local images = require("text.glyphs")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
@@ -407,6 +411,71 @@ function T.nothing_is_told_while_nobody_listens()
 	shown.trial:press("textbox", "Find")
 	shown.trial:type("ab")
 	eq(told(shown), "")
+end
+
+-- A table that draws its cells itself (ui.grid_shown).
+function T.cells_that_are_only_drawn()
+	local values = {}
+	--: is(values, List(List(tables.Value)))
+	for i = 1, 300 do values[i] = { "name " .. i, i } end
+	local columns = tables.columns({ "Name", "Count" }, false)
+	local ready = {}
+	--: is(ready, List(Function({}, {})))
+	local tools = { now_ms = function() return 0 end, wake = function(go) ready[#ready + 1] = go end }
+	--: is(tools, results.Tools)
+	local read_rows = function(asked, told)
+		--: is(asked, tables.Asked)
+		--: is(told, results.Told(tables.Rows))
+		local place, rows = asked.place, {}
+		--: is(rows, List(tables.Row))
+		local key = tonumber(place.key or "") or 1
+		local first = place.is == "last" and 300 - asked.count + 1 or place.is == "after" and key + 1 or place.is == "before" and key - asked.count or key
+		local last = math.min(300, place.is == "before" and key - 1 or first + asked.count - 1)
+		first = math.max(1, first)
+		for i = first, last do rows[#rows + 1] = { key = ("%d"):format(i), at = i, number = nil, values = values[i] or {} } end
+		local found = { rows = rows, from = (first - 1) / 300, to = last / 300, is_first = first == 1, is_last = last == 300 } --: is(found, tables.Rows)
+		told(results.done(found))
+		return results.steps().running
+	end
+	local count_rows = function(_, told)
+		--: is(told, results.Told(Number))
+		told(results.done(300))
+		return results.steps().running
+	end
+	local own = { name = "Fruit", columns = columns, kinds = {}, removes = false, read_rows = read_rows, count_rows = count_rows }
+	--: is(own, tables.Table)
+	local grid, kept = grids.new({ tools = tools, table = own }), keeping.new(nil)
+	local person = { rtl = false, style = function() return style end } --: is(person, elements.Person)
+	local part = shown_grids.new(grid, { person = person, kept = kept, name = "Fruit", colors = function() return { ink = 0xff000000, ground = 0xffffffff, solid = 0xffffffff, accent = 0xff0000ff } end })
+	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = function() return part:element("table") end, w = 400, h = 200, clock = { now = 0 } })
+	for _ = 1, 5 do trial:wait(20) end
+	trial:key("tab") trial:key("down") trial:key("end", "ctrl")
+	for _ = 1, 3 do trial:wait(20) end
+	local meaning = meanings.new(trial.ui)
+	local id = meaning:focus() or ""
+	local about = meaning:about(id)
+	local above, index = meaning:parent(id)
+	eq(about and about.is.name, "300", "the active cell")
+	eq(about and about.is.selected, true, "it's chosen")
+	eq(index, 600, "the last of all")
+	eq(meaning:child(above or "", 599), (id:gsub("##2#", "##1#")), "the one before it")
+	eq(meaning:child(above or "", 1), nil, "the first isn't here")
+	local box = about and about.box
+	eq(box and meaning:at(box.x + 2, box.y + 2), id, "what is there")
+	local l = loop()
+	local reader = atspi.new(l.conn, "Test")
+	reader:add(trial.ui, "Fruit")
+	local server = l.conn.server or error("nothing answers")
+	local path = BASE .. "1/" .. id:gsub("[^A-Za-z0-9]", function(c) return ("_%02x"):format(c:byte() or 0) end)
+	local function get(interface, name)
+		--: is(interface, String)
+		--: is(name, String)
+		local answer = server({ path = path, interface = "org.freedesktop.DBus.Properties", member = "Get", body = { v.text(SPI .. interface), v.text(name) }, sender = nil })
+		return plain(answer.body[1])
+	end
+	eq(get("TableCell", "Position") .. get("Accessible", "Name"), "[299 1]300", "what a client hears")
+	path = path:match("^(.*)_23_23") or ""
+	eq(get("Table", "NRows") .. " " .. get("Table", "NColumns"), "300 2", "how large it is")
 end
 
 return T

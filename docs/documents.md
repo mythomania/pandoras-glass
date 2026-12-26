@@ -79,11 +79,22 @@ Built: the interface and what is behind it; the control in a window for looking,
 
 | | the end | sorting and filtering |
 |---|---|---|
-| **SQLite** | without reading what is between: the last 200 by key take 2 ms, most of which is starting the program, and by `OFFSET` 11 [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere |
+| **SQLite** | without reading what is between: the last 40 by key of a million take 1 ms, and the first question 3 ms, with starting the process [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere. A million rows are sorted in 1.5 s, and searched for a text in all their columns in 7 [T] |
 | **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/walked.lua`) |
 | **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
 
 A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
+
+### A database of somebody else
+
+SQLite is C, and the file can come from anybody. So it's opened by the `librows.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
+
+- **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
+- **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
+- **Two lanes:** what somebody who moves through a table waits for, and what can go through all rows, such as counting and sorting. Each has a process, which ends 5 s after its last question. SQLite can't be told anything while it works, so stopping ends the process. [T]
+- **A write-ahead log** needs files beside the database even for reading. If another program has it open, they are there. If nobody has, it's read without them; if there's a log that a stopped program has left, with it. Nothing is written in either case. [T] If a program begins meanwhile, a new process is started, once, and then it's "not now".
+- **Not there:** tables of the modules FTS3, FTS4 and R*Tree, which our SQLite is built without; they say so when they are opened. The content of more than 16 KB of bytes: only their size is read, and such a cell can be replaced, but not copied. After a program was stopped in the middle of a change without a write-ahead log, only one that may write can take that back, so it's said, and not done by looking. Encrypted databases. On Windows nothing can lock a process in yet, so databases don't open there.
+- Foreign keys are kept while something is changed, as the database says so: a row that others belong to can't be removed, or they go with it.
 
 ### Changing: beside the table, until Ctrl+S
 
@@ -97,12 +108,16 @@ Tables.change(changes, told)         -- all or nothing; tells how rows are calle
 ```
 
 - **If somebody else has changed the file or the database,** the rows that are still as they were seen don't mind. For those that aren't, nothing at all is written, both values are shown, and one chooses.
+  All that was seen of a row is compared, not only the cells that were changed. Where a key says only where a row is (CSV, sheets), the row is looked for by what was in it, so a line that somebody put before it isn't a conflict.
+- **What isn't saved is seen:** a bar beside the row, a corner in the cell, a line through a row that will be removed; it stays there until it's saved. The bar and the corner have another color where somebody else has written.
+- **A loss is known soon after the change that brings it,** and said from then on (`changed.lost`). If saving finds one that hasn't been said, it says it and writes nothing; done again, it writes.
+- **Who writes needn't be this.** The control gives what is typed to `tables.Writes`: these cells, these rows, each call one step to undo. `changed:writes()` is one; a file of JSON has its own.
 - **A database: the same.** All changes of all its tables are one transaction on Ctrl+S. Until then nothing is locked and nobody else sees anything of it. DB Browser for SQLite works that way for the person, too, but inside an open transaction
   ([R](https://github.com/sqlitebrowser/sqlitebrowser/wiki/Transactions)), which keeps other programs from writing [M]. Undo after Ctrl+S makes the opposite change, which again waits for Ctrl+S.
 - **What a cell can't hold is refused while typing,** with the reason beside it: a formula that other cells share, a calculated column, a value of another kind. What a database refuses by itself, such as a number that is there already, is only known on Ctrl+S.
 - **Rows of a sheet can't be removed or put in between,** as formulas would have to change with them; they can be emptied, and new ones go to the end. CSV and SQLite can.
 
-**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are marked as perhaps old: which ones depend on it isn't known without calculating.
+**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are pale and slanted, as they may be old: which ones depend on it isn't known without calculating.
 In the file they have to go. If they stay beside the request to calculate all again (`fullCalcOnLoad`), LibreOffice 26.8 shows the old ones as if they were right; without them it calculates. [T] So `xlsx` stays as it is there, and from the first change on
 it's said under the name: "Saving removes 214 results until Excel or LibreOffice has opened the file". A formula without a result is shown as its source, pale.
 
@@ -121,9 +136,10 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 
 - **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
   ([R](https://github.com/glideapps/glide-data-grid)). In a page it's a `table` with the rows and columns around what is in sight.
-- **Scrolling** holds on to a row and a column. All rows have one height, a line of text. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
+- **Scrolling** holds on to a row and a column. Rows can differ in height (`rows.ht`, wrapped texts), and nobody goes through those before to know where one is: heights are only added up for the up to 800 rows that are here, and where these are in the whole is
+  a part of the whole, by rows, as the source says. So a jump is as quick as with one height, and the thumb is off by as much as the rows before differ. A wrapped text is as high as its lines in the width that its column has; that is only measured for rows that are here. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
   position beyond that write "it will never feel natural" ([R](https://deephaven.io/blog/2022/01/24/displaying-a-quadrillion-rows/)). So a page of more than 500,000 rows has a bar of ours. *Not tried.*
-- **Too long for its cell:** it goes on over empty cells beside it, as titles in sheets rely on that; else it's cut, and the active cell shows all of it.
+- **Too long for its cell:** a text goes on over empty cells beside it, as titles in sheets rely on that; else it's cut. A number or a date is never cut, as a part of it is another one: it shows as "####", or with fewer digits behind the point where a sheet doesn't say how it's to be written, as spreadsheets do. The active cell shows all of it.
 - **Widths** are those that the file says, or by the names and the first rows read, up to 40 letters. A column gets wider if what comes needs it, as a number that is cut is another number, and never narrower by itself. By hand at the edge of a column's name; a double click fits it to what is in sight. They belong to the window, not to the file.
 - **Staying in sight:** the names of the columns, and what the sheet says. "Keep in sight" does it for all above and before the active cell. If that takes more than half of the window, it scrolls along.
 - **Chosen** are areas, each from one row and column to another, so a million rows are as quick as one. Sorting or filtering leaves only the active cell chosen, as the same area would have other rows in it.
@@ -148,8 +164,11 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
+What is copied and pasted in the same table stays the kind that it was. *Not built:* HTML, and our own form for other windows; so between two windows what looks like a number is one.
 
-**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, value, whether it's a formula, chosen, or can't be changed. Cells aren't made for that. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`).
+**Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
+
+**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, text, whether it's chosen, and what isn't saved about it (`controls.Cells`). Cells aren't made for that; those that are here are asked for when a reader wants them. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`). *Not there:* whether a cell is a formula or can't be changed. *Not tried* with a real reader, only as AT-SPI answers.
 
 ### Between the tables of a file
 
@@ -164,7 +183,7 @@ chosen; what is larger than the table adds rows if it can, and else says so and 
 Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
 A dark look keeps a cell's own color and picks letters that can be read on it.
 
-**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes, heights of rows; groups that fold; fractions as such. They stay in the
+**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes of letters; groups that fold; fractions as such. They stay in the
 file untouched. Also not there: adding, removing and moving columns, joining tables, sums by group in the window.
 
 ### Small, in a folder
@@ -201,7 +220,7 @@ only told if no text that it is about has changed since. That of Lua says nothin
 
 ## Data files, and settings
 
-**JSON is built** (also with comments, and with one value on each line), up to 4 MB; YAML, TOML and all else here is designed. What differs from the design is said at the first step below. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the
+**Built, up to 4 MB: JSON** (also with comments, and with one value on each line), **YAML, TOML, INI, `.env`, `.desktop`,** units of systemd and `.properties`, **and the look as settings.** All else here is designed. What differs from the design is said at the steps below. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the
 source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
 That settings are data with a description of what is allowed, and so need no editor of their own, is an LLM's conclusion. The user hasn't confirmed it.
@@ -212,7 +231,7 @@ That settings are data with a description of what is allowed, and so need no edi
 where they are in the file, pale. A list of records is a table (`ui/grid.lua`). "Show as text" and "Show as structure" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
 
 **While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
-as that; "Make the value a text" and "a number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as JSON, YAML or TOML and written as this file writes it.
+as that; "Change to text" and "Change to number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as this file's language, else as JSON, YAML or TOML, and written as this file writes it; into INI and its like only what is written so.
 
 | key | |
 |---|---|
@@ -227,7 +246,7 @@ as that; "Make the value a text" and "a number" change the kind. Entries are add
 F2, Enter, Delete and copying are the tree's as long as it has the keys, and not the window's: Delete would otherwise put the file in the trash (`Input:uses`). While it's only looked at, they say so. Where one is, `services.web.ports[0]`, stands above and can be copied. A screen reader hears name, value, kind, level, which of how many, what is
 wrong and the explanation.
 
-**With a description,** what isn't set is there as well, pale, with what holds then; typing into it sets it. An explanation shows at the entry one is on. What is wrong or missing is marked at its place, and "Next problem" goes there.
+**With a description,** what isn't set is there as well, pale, with what holds then; typing into it sets it. An explanation shows at the entry one is on. What is wrong or missing is marked at its place, and "Next error" goes there.
 
 **Changing many:** "All like this one" at a value makes a path with a star, `services.*.image`. Conditions narrow it, such as `replicas` from 3 on. Then what to do: set, add beside, rename, replace a part of the text, remove. A list shows each place
 with what is there and what will be there; each can be left out. It's the same form and the same view as for all edits that aren't made yet, such as renaming in many files; who works on the text control designs it. Doing it is one step of undo. Conditions are those of finding (`finding.property`), each entry being a property by its path from the item, so there's no second way to look for
@@ -238,25 +257,18 @@ things. Typed, it's written as JSONPath (RFC 9535), as far as that says the same
 **The text is the only truth.** The structure is read from it, and what is done in the structure becomes an edit of the text, with several parts if need be (`text.edit`). So one undo, one Ctrl+S, what is kept over a new start, and what happens if
 somebody else has changed the file come from the text, and nothing here writes a file. It's also why all that isn't changed stays byte by byte: nothing ever writes the whole file from values.
 
-**A language** (`lua/data/json.lua`, `yaml.lua`, `toml.lua`) knows how it's written, and nothing else does:
-
-```lua
--- Entry: name, kind, where it, its name and its value are, its comments, how many are in it. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 are compared by their digits.
-list(at, from, count)        -- some of the entries in the one at this place
-around(byte)                 -- the path to what is there
-problems(from, to)           -- what can't be read, at its place
-write(changes)               -- the parts of an edit, and what is lost by it; or nil and why
-```
+**A language** (`data/language.lua` has the interface; `json.lua`, `yaml.lua`, `toml.lua`, `ini.lua`) knows how it's written, and nothing else does; `data/languages.lua` knows which one a file is in, by its name. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 stay as they are.
+JSON is read where it's looked at. The others are read whole, into a tree that `data/tree.lua` compares before and after each edit.
 
 - **A new or changed value is written as its neighbors are:** quotes, spaces, one line or several, a comma after the last. If there are none, as the rest of the file.
 - **The result is read again before it counts,** and has to say what was meant and leave all else as it was (as `documents.source` does). If it doesn't, nothing is done, and the reason is said.
-- **What can't be kept is said by the action, before:** "Remove `port` and the comment behind it". A value that stands for another (`*name`) asks: change it for all three that use it, or only here, which writes it out. TOML has no null: it's refused where
+- **What goes along is said by the action:** "Delete “port” and its comment". Typing into a value that stands for another (`*name`) says that it's replaced here only; the one that others use says in how many places, and can't be removed. TOML has no null: it's refused where
   it's typed or pasted.
 - **YAML is read as 1.2,** so `no` is a text. Readers of 1.1 take it for false and `22:22` for 1342 ([R](https://ruuda.nl/2023/the-yaml-document-from-hell)), and a file doesn't say who will read it. So a new text that either would take for something else
   gets quotes, and one that is there already is marked as a doubt.
 - **A mistake** takes only the entry that it's in, which shows its source and can be typed right there. All else can be used. A bracket or a quote that is missing can reach to the end of the file; then it's shown at the one that was never closed.
 
-**One reader of YAML instead of three.** `net/yaml.lua` gives values without places, and makes 1 of `1.0` and 1.2345678901234567e+19 of `12345678901234567890` [T]. `kernel/yaml.lua` joins the lines of a text after `|` into one, and of a key that is
+**One reader of YAML instead of three** (`data/yaml_read.lua`). Before, `net/yaml.lua` gave values without places, and makes 1 of `1.0` and 1.2345678901234567e+19 of `12345678901234567890` [T]. `kernel/yaml.lua` joins the lines of a text after `|` into one, and of a key that is
 there twice it takes the second [T]. `notes/front.lua` looks for lines by itself. The new one knows places and sources; it gives the first two their values and the third its places. `web/json.lua` stays: it's for what comes from strangers, and refuses on
 purpose.
 
@@ -288,14 +300,13 @@ beside the type, and the default is what ships.
 
 ### Settings
 
-**The program's own** are `look.json` with a description. "Change the look" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
+**The program's own** are `look.json` with a description (`everything/look_described.lua`). "Appearance settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
 
-- **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds. Today one unknown name makes the
-  whole file count for nothing.
-- **Written once,** on Ctrl+S. Actions such as "More see-through" change the same text by path. Today each writes the file, anew from its values, so a person's own order and lines are gone.
-- **What somebody else writes meanwhile isn't lost:** both sets of changes are joined by path. Only where both changed the same setting, both values are shown and one is chosen. It's the same for any data file; for other texts, `documents.joining` can do it by words and lines.
-- **If the file can't be written,** it says so before one begins, and where the file comes from. What is tried holds anyway, and "Copy what is changed" gives the lines to put in. A link that leads to a file that can be written is written there; today every link is
-  refused.
+- **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds.
+- **Written once,** on Ctrl+S or when the settings are closed. Actions such as "Make window more transparent" change the same text by path, which is written 3 seconds after the last one, or when the program ends. Until then it's kept with
+  the state that brings windows back.
+- **What somebody else writes meanwhile isn't lost:** both sets of changes are joined by path (`data/setting.lua`). Only where both changed the same setting, both values are shown and one version is chosen; if no window shows the file, what was changed here stays, and that is said. It's the same for any data file; for other texts, `documents.joining` can do it by words and lines.
+- **If the file can't be written,** it says so before one begins, and where the file comes from. What is tried holds anyway, and "Copy changes as JSON" gives the lines to put in. A link that leads to a file that can be written is written there.
 
 **Of other programs** (`settings.setting`: git, GSettings, sysctl) it's the same structure over another source: names and values, what is allowed, and for each where it comes from, what counts more, and when it takes effect. They can't be tried without
 writing them, as only their program can apply them. So changes wait for Ctrl+S, which shows what will be set where. Many settings of programs are just data files, and need nothing but a description. What NixOS, Ansible and OpenTofu make real
@@ -326,9 +337,9 @@ its name. *Not tried.*
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
    3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. *Missing:* which view comes first is the structure, and what was chosen is kept with the window; the setting for all, a type or a function of the file's size isn't there yet.
-2. **The look as settings:** its description, trying, writing once, joining, the file that can't be written.
-3. **YAML and TOML,** and the three readers become one.
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. Which view comes first is a function of the file's name and size, handed to `ways/data.lua`; it says the tree for all. *Missing:* the setting for it.
+2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
+3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
 4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
 5. **Changing many.** Then **large files,** with the tree of the text. Then **settings of other programs.** Then **the page.**
 
@@ -338,7 +349,7 @@ and one open text for each file; the part for step 1 is taken out of `ways/text.
 
 ### What depends on the user
 
-It would do what stands first. Only 1 to 3 matter before the second step is done.
+The first and the third are answered: as built, and by hand.
 
 1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
    when the program ends?
@@ -381,7 +392,7 @@ nesting depth of brackets. Finding line 40,000 takes 4 µs.
 **`text.edit`** has the tree as `on.content`, and `on:length()` and `on:between(from, to)`. `on:text()` joins all of it into one string, which is fine for a field of one line and 2 ms per edit for 4 MB. `ui.field` tells of a change with a function
 that returns the text, so it is only joined if somebody wants it.
 
-**An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. Typing with three cursors, moving a line and renaming are one undo step each. There is only one selection so far.
+**An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. Typing with three cursors, moving a line and renaming are one undo step each.
 
 *Not chosen:* a list of lines, which VS Code gave up for its memory: 600 MB for 35 MB ([R](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation)); and a piece table that points into the original file, as it only gets more
 fragmented with each edit.
@@ -400,7 +411,7 @@ viewports away is dropped again.
 **Bold and italic** come from the same marks as the colors, by name (`code_colors.emphasis`): emphasis and headings in Markdown, and in other markup whose grammar has such names. The faces are those of the font's own family; if it has none, HarfBuzz
 makes them bolder or slanted. Letters can get wider when their marks arrive, so a paragraph may wrap anew then; the first visible line stays where it is. Marks don't overlap, so bold within italic is shown as bold alone.
 
-Not built: long lines without wrapping, which would need the same horizontally; folded lines; line numbers (`all:line_number(at)` is there). A field of one line is still laid out as a whole.
+Not built: long lines without wrapping, which would need the same horizontally; and folded lines. A field of one line is still laid out as a whole.
 
 ### Several selections, and line commands
 
@@ -621,7 +632,7 @@ the system's fixed-width letters. These are settings by type, thing and spot, as
 
 Documents come from strangers, so LibreOffice and language servers only start as programs that are shut in (`program.is_shut_in`, linux.commands): no network, and only the files that they are given.
 Whoever needs more hands it in: a place in the `call` of a language server. What LibreOffice does with links to elsewhere depends on its version: 26.8 follows none when it converts, whether shut in or not. pandoc is always run with
-`--sandbox`, sqlite3 with `-safe`.
+`--sandbox`.
 
 ## Not built
 

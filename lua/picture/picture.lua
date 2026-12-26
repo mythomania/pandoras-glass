@@ -4,6 +4,8 @@
 --   pictures(opts) -> { open, read }; opts: { files, memory, socket, root, start, now_ms }: as film.film has them
 --   open(from, done): from: { path } or { bytes }. done(picture, why) gets the Picture, or nil and why. Whoever has one closes it: it
 --     has an open file, and it can have a process that keeps the picture decoded
+--     open(from, done, known): with what is known of it from an earlier time, a Known, done has it at once, and it's only decoded when something is read. If it turns out to be another one,
+--     reading fails. format, lengths, profile and problem are there after the first time that something was read
 --   read(from, options, done): opens it, reads it once and closes it. For many pictures at once, such as a list. options: as Picture:read's
 --
 -- Nothing here waits. `done` is called while the program waits for something else; and what asks gives back a request,
@@ -25,13 +27,12 @@
 --       is_stored: true for the colors as they are in the file, whatever they mean, and not multiplied by the alpha: for a program that
 --         changes the picture. An image like that isn't one to draw
 --     close(): what was asked for and isn't there yet never comes
---   Image: { px, w, h }, as draw.list's image takes them; and { number, length }; and { width, height }: the picture's
+--   Image: { px, w, h }, as draw.list's image takes them; and { number, length }; and { width, height }: the picture's; and of: a Known, for the next time that it's opened
 --
 -- An image has the colors of sRGB with 8 bits. More bits in the file are rounded.
 local colors = require("picture.colors")
 local files = require("files.on_disk")
 local finishing = require("picture.finish")
-local lock = require("locked.lock")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local processes = require("locked.process")
@@ -45,7 +46,7 @@ local floor, max, min = math.floor, math.max, math.min
 local START_MS, STEP_MS = 20000, 120000
 -- What a process may have: addresses, and shared memory. The largest pictures need 4 bytes for each pixel in one piece, and some for the file.
 local LIMITS = { memory = 2 ^ 32, file = 2 ^ 27 }
---: is(LIMITS, lock.Limits)
+--: is(LIMITS, processes.Limits)
 -- How many processes there are at a time. One that has nothing to do is ended for another one.
 local PROCESSES = 4
 -- The most pixels that a process gives at once, and that an image has.
@@ -58,7 +59,8 @@ local MOST_TEXT = 2 ^ 25
 --: Size = { width = Number, height = Number }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean) }
---: Image = { px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), width = Number, height = Number }
+--: Known = { width = Number, height = Number, count = Number, has_alpha = Boolean }
+--: Image = { px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), width = Number, height = Number, of = Optional(Known) }
 --: extends(Image, raster.Image)
 
 -- Of whoever asked for something. ends: what cancelling does besides, or nil.
@@ -123,8 +125,11 @@ local function read_about(self, all, profile)
 		local seconds = tonumber(length)
 		lengths[#lengths + 1] = seconds and seconds >= 0 and seconds < 2 ^ 32 and seconds or 0
 	end
+	local known = self.known
+	local wide, high = way > 4 and h or w, way > 4 and w or h
+	if known and (known.width ~= wide or known.height ~= high or known.count ~= max(1, #lengths) or known.has_alpha ~= (list[4] == "1")) then error("it's another picture than the one that was known", 0) end
 	self.stored_w, self.stored_h, self.way = w, h, way
-	self.width, self.height = way > 4 and h or w, way > 4 and w or h
+	self.width, self.height = wide, high
 	self.has_alpha, self.alpha_apart, self.format = list[4] == "1", list[5] == "1", list[6] or ""
 	self.count, self.lengths = max(1, #lengths), #lengths > 1 and lengths or nil
 	self.problem, self.profile = list[7] ~= "" and list[7] or nil, profile
@@ -354,7 +359,8 @@ local function read_with(self, process, options, request, done)
 
 	local function finish_all()
 		local number, lengths = options.number or 0, self.lengths
-		done({ px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, width = self.width, height = self.height })
+		done({ px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, width = self.width, height = self.height,
+			of = { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha } })
 	end
 	-- Goes through count rows, a few at a time.
 	local function rows(count, row, wide, after)
@@ -466,9 +472,9 @@ local function new(pool, from, is_once)
 	--: is(jobs, List(Job))
 	local self = setmetatable({ pool = pool, from = from, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false,
-		alpha_apart = false, profile = nil, change = nil, problem = nil }, Picture)
+		alpha_apart = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
 	--: is(self.running, Optional(Request)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
-	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String))
+	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))
 	return self
 end
 --: is_function(new, { Pool, source.From, Boolean }, { Picture })
@@ -477,11 +483,17 @@ return function(opts)
 	--: is(opts, Options)
 	local pool = { opts = opts, waiting = {}, working = {} }
 	--: is(pool, Pool)
-	local function open(from, done)
+	local function open(from, done, known)
 		--: is(from, source.From)
 		--: is(done, Opened)
+		--: is(known, Optional(Known))
 		local self, request = new(pool, from, false), new_request()
 		request.ends = function() self:close() end
+		if known then
+			self.known, self.width, self.height, self.count, self.has_alpha = known, known.width, known.height, known.count, known.has_alpha
+			opts.socket.wake(function() if not request.is_cancelled then done(self) end end, 0)
+			return request
+		end
 		add(self, { request = request, fit = nil, failed = function(why)
 			self:close()
 			done(nil, why)
@@ -491,7 +503,7 @@ return function(opts)
 		end })
 		return request
 	end
-	--: is_function(open, { source.From, Opened }, { Request })
+	--: is_function(open, { source.From, Opened, Optional(Known) }, { Request })
 	local function read_once(from, options, done)
 		--: is(from, source.From)
 		--: is(options, Wanted)

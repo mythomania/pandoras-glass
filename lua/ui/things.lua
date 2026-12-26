@@ -1,6 +1,5 @@
--- What a UI is described with, whether it is shown in a window (ui.shown) or as a page (ui.page): what there is and what can
--- be done with it. Not where it is nor what it looks like; `look` only says which rule holds. Each kind is one that HTML
--- has, too.
+-- The content of a UI as data, shown in a window (ui.shown) or as a page (ui.page): what there is and what can be done with it, not where it is or how it looks. `look` names the style
+-- rule. Every kind has an equivalent in HTML.
 local controls = require("ui.control")
 local fields = require("ui.field")
 local lists = require("ui.list")
@@ -9,28 +8,22 @@ local planes = require("ui.plane")
 
 local M = {}
 
--- key: who it is; no two things beside each other have the same one. A group whose key is "" is nobody: what is in it
--- stands beside what is around it, and it can't have a menu. Together with the keys of what it is in, it says what is kept: the focus, and where one has
--- scrolled to.
--- look: a rule that lies over that of its kind. states: words of the program's own that hold for it, for conditions of looks.
--- picture: the name of one, which the program hands over to ui.shown and ui.page.
+-- key: identity, unique among siblings. Combined with the keys of the enclosing groups, focus and scroll positions are stored under it. A group with the key "" is transparent: its
+-- children count as siblings of what surrounds it, and it can't have a menu.
+-- look: a rule applied over that of the kind. states: names defined by the program, for conditions in looks. picture: a name that the program resolves for ui.shown and ui.page.
 --: Heading = { kind = "heading", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String }
--- live: it says how something went, so who can't see it is told each time it is another text: "status", when they have a moment;
--- "alert", at once, for what went wrong. A status has to be there before it says something, with "" as long as there's nothing to say.
--- done: how far something is, from 0 to 1. Then it's a progress bar that is called label, and text is how that is written.
+-- live: announced to screen readers when it changes: "status" when convenient, "alert" immediately, for errors. A status must already exist, with the text "", before it has a message.
+-- done: progress from 0 to 1. The text is then a progress bar with the name `label` and the value `text`.
 --: Text = { kind = "text", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, live = Optional(String), label = Optional(String), done = Optional(Number) }
--- label: what is on it, for those who can't see it; "" if it says nothing that isn't said beside it.
+-- label: the alternative text; "" if it adds nothing to the surrounding text.
 --: Picture = { kind = "picture", key = String, look = Optional(looks.Rule), states = Optional(List(String)), picture = String, label = String }
--- to: an address, which starts with http:, https:, mailto:, /, # or ?. picture: before the text; with both, `lay` of the
--- rule arranges them, by the names "picture" and "text".
+-- to: an address starting with http:, https:, mailto:, /, # or ?. picture: shown before the text; `lay` in the rule can arrange them as "picture" and "text".
 --: Link = { kind = "link", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), to = String }
--- What can be chosen in a menu. checked: "true" or "false", for one that is on or off. line: a line above it. items: a menu of
--- its own. opens: as for buttons. keys: as for buttons, for an item of the menu of a page.
+-- An item of a menu. checked: "true" or "false" for toggles. line: a separator above it. items: a submenu. opens, keys: as for buttons; keys only work in the menu of a page.
 --: Item = { keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
--- label: what it is called, if that isn't what is written on it. off: it does nothing at the moment.
--- keys: such as "ctrl+shift+z"; they press it wherever the focus is, unless a text that is being typed has a use for them.
--- menu: it opens that instead of doing anything itself. opens, closes: the key of the dialog that `press` opens or closes, so
--- that a page can do it by itself; the dialog belongs to the first button that opens it, and gives the focus back to that.
+-- label: its name, if it isn't the text. off: disabled. keys: shortcuts such as "ctrl+shift+z" that work regardless of focus, unless a text field uses them.
+-- menu: opens a menu instead of calling press. opens, closes: the key of the dialog that `press` opens or closes, so that a page can do it without the program. The dialog belongs to the
+-- first button that opens it, and returns the focus there.
 --: Button = { kind = "button", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), press = Optional(Function({}, {})), off = Optional(Boolean), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })), opens = Optional(String), closes = Optional(String) }
 -- Its editor says whether it is of one line or several. done(how): "enter" (only of one line), "escape", or "left" when the
 -- focus goes elsewhere. letters: "fixed", or the name of a family of fonts, if it isn't written in those of everything else (ui.elements' Person);
@@ -38,50 +31,42 @@ local M = {}
 --: Field = { kind = "field", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, field = fields.Field, letters = Optional(String), tab = Optional(Number), hangs = Optional(Boolean), numbers = Optional(Boolean), colors = Optional(Map(String, Number)), search = Optional(Boolean), done = Optional(Function({ String }, {})) }
 -- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
 --: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
--- One of those in source. A list that opens, or if its rule has `spread`, all of them beside a button each, which then look
--- like checks whose box is in the state "one".
+-- One item of source: a dropdown list, or with `spread` in its rule, radio buttons, which are styled as checks in the state "one".
 --: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
--- Its text is always there; what is inside only while it is open.
+-- A collapsible section. The content only exists while it's open.
 --: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
--- menu: what can be done there; it can have the focus then, so that keys can ask for the menu, too.
+-- menu: a context menu. It makes the group focusable, so that it can be opened with the keyboard.
 --: Group = { kind = "group", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(Thing), menu = Optional(Function({}, { List(Item) })) }
 
--- What a table shows of one thing: a text, or anything else but another table. look: its name is the name of the place in the
--- arrangement of the row.
+-- A table cell: a text, or anything else but another table. look: its name is that of the cell's place in the arrangement of the row.
 --: Cell = { look = looks.Rule, states = Optional(List(String)), text = Optional(String), thing = Optional(Thing) }
 --: Column = { name = String }
--- Lines of the same columns, by key; any number. As the `main` of the page it is as high as there is room in a window; elsewhere it is as
--- high as its lines, up to most_h of its rule or else 20. row(key): the cells.
--- shows: what it shows at the moment, if that isn't always the same; where one has scrolled to is kept for each.
--- list: which are chosen, and what the keys do; without it, nothing can be chosen. keys: those that it has a use for beyond
--- those of every list. menu(): what can be done with what is chosen.
+-- Any number of rows, by key. As the page's `main` it uses the available height of a window; elsewhere it's as high as its rows, up to the rule's most_h, or 20.
+-- row(key): the cells. shows: identifies the current content if that can change; each has its own scroll position.
+-- list: selection and keyboard handling; without it nothing can be selected. keys: shortcuts beyond those of every list. menu(): actions for the selection.
 --: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
--- A surface that can be shown larger and smaller, and scrolled both ways where it is larger than its room. w, h: how large it is, in units of its
--- own, whole numbers; shown as large as it is, one of them is a logical pixel. picture: fills it, whatever its own size is. label: what the plane is
--- called. plane: from ui.kept: how large it is shown at the moment. A look can't say any room between its edge and what is on it.
--- marks: what stands on it, by key, each with a look of the kind "mark"; a later one lies over those before it. list: which of them are chosen; the same one as of
--- a table that has a row for each. They are only for the pointer: the table is what says them to those who can't see them, and what the keys
--- are for. The mark whose row is chosen is brought into sight, and so is the row of a mark.
--- What a person is drawing there (plane:give()) lies over them.
+-- A zoomable surface that scrolls both ways. w, h: its size in whole units, one of which is a logical pixel at 100 %. picture: stretched to fill it. plane: the zoom state, from ui.kept.
+-- Its look can't have padding.
+-- marks: items on the surface, by key, with looks of the kind "mark"; later ones are on top. list: which marks are selected. It must be the same list as that of a table with a row for each
+-- mark, because the marks themselves are only accessible with a pointer. Selecting a row scrolls its mark into view, and the other way round.
+-- What the user is drawing (plane:give()) is on top of the marks.
 --: Plane = { kind = "plane", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), plane = planes.Plane, marks = Optional(List(planes.Mark)), list = Optional(lists.ListBox) }
 --: extends(Plane, planes.On)
--- What somebody wrote elsewhere, such as a page of HTML or a text with headings, which looks as it says itself, so there is no look for it. It scrolls by itself. As the main of the page it
--- fills it; elsewhere it is as high as what is in it, up to 20.
--- document: the name of one, which the program hands over to ui.shown (pages.part) and ui.page (the address of a frame, pages.framed). label: what it is called.
+-- A document from elsewhere, such as HTML, with its own styles and scrolling. As the page's main it fills the page; elsewhere it's as high as its content, up to 20.
+-- document: a name that the program resolves for ui.shown (pages.part) and ui.page (a frame address, pages.framed).
 --: Document = { kind = "document", key = String, look = Optional(looks.Rule), states = Optional(List(String)), document = String, label = String }
 --: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table, Plane, Document)
 
--- Something that has to be answered before anything else can be used. close(): Escape.
+-- A modal dialog. close(): called for Escape.
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }
 
--- look: all rules, by name. top: stays in sight. main: what the page is about; if it is longer than the page, that scrolls. A
--- field of several lines, a plane or a document as main fills the page. side: stands beside such a main, or below it in a page that is narrower than 48 heights of the
--- text, and scrolls by itself. menu(): what can be done with all that it shows. The keys of its items work without it being opened; opening it is up to who shows the page, as
--- there can be more room beside it than in it.
+-- look: all rules, by name. top: always visible. main: scrolls if it's longer than the page; a multi-line field, a plane or a document fills the page. side: beside such a main, or below it
+-- if the page is narrower than 48 text heights; it scrolls separately. menu(): actions for the whole page. Their shortcuts always work. The program that shows the page decides how the menu
+-- is opened.
 --: Page = { menu = Optional(Function({}, { List(Item) })), title = String, look = looks.Sheet, top = List(Thing), main = Thing, side = Optional(Group), dialogs = Optional(List(Dialog)) }
 
 
--- What a page has beside its main, or nil.
+-- page.side, or nil. An error if main can't have one.
 function M.side_of(page)
 	--: is(page, Page)
 	local main, side = page.main, page.side
@@ -92,13 +77,13 @@ function M.side_of(page)
 end
 --: is_function(M.side_of, { Page }, { Optional(Group) })
 
--- Whether an address is one of those that a link can have. Others can run as a program in the page (javascript:).
+-- Whether a link may have this address. Others, such as javascript:, could run code in the page.
 function M.is_address(to)
 	--: is(to, String)
 	return to:find("^[Hh][Tt][Tt][Pp][Ss]?://") ~= nil or to:find("^[Mm][Aa][Ii][Ll][Tt][Oo]:") ~= nil or to:find("^[/?#]") ~= nil
 end
 
--- Whether all that can be chosen is seen at once.
+-- Whether all options are visible at once.
 function M.is_spread(el, sheet)
 	--: is(el, Choose)
 	--: is(sheet, looks.Sheet)

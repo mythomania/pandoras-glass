@@ -1,38 +1,38 @@
--- C's preprocessor: from a header to the tokens that a compiler sees, and the macros.
+-- C's preprocessor: converts a header to tokens and macros, as seen by a compiler.
 --
 -- preprocess(options) -> headers, or nil and a Trouble. options:
 --   read(path) -> the bytes of a file, or nil
 --   directories: where `#include <...>` looks, in this order. Each ends in "/"
---   main: the paths of the headers to include, as inside of <...>
---   defines: what the compiler and the build define: text by name, which may be empty
---   evaluate(tokens) -> the value of the expression of an #if as a Boolean, or nil and what is wrong with it
+--   main: the paths of the headers to include, as in <...>
+--   defines: macros of the compiler and the build: text by name, which may be empty
+--   evaluate(tokens) -> the value of the expression of an #if as a Boolean, or nil and an error
 --
--- What a header asks for and doesn't get is trouble, and never skipped: what depends on it could look like something
--- else. So are #error, and directives that this file doesn't know.
+-- A missing include, an #error or an unknown directive is trouble and never skipped, because later declarations could
+-- otherwise be misinterpreted.
 local tokens = require("bind.tokens")
 
 --: local Token = tokens.Token
 --: local Reader = tokens.Reader
 --: Macro = { name = String, params = Optional(List(String)), variadic = Boolean, body = List(Token),
 --:     file = Number, from = Number, is_busy = Boolean }
---   is_busy: it's being expanded, so its own name in its text stays
+--   is_busy: it's being expanded, so its own name isn't expanded again
 --: File = { path = String, text = String, directory = Number, reader = Optional(Reader), once = Boolean }
---   directory: the index of the one it was found in, or 0
+--   directory: the index of the one that contains it, or 0
 --: Trouble = { file = String, at = Number, message = String }
 --: Headers = { tokens = List(Token), macros = Map(String, Macro), files = List(File), packs = Map(Number, Number),
 --:     expand = Function({ String }, { List(Token) }) }
---   packs: the alignment that `#pragma pack` demands from the token with this index on; 0 for none
---   expand(name): what a macro without parameters stands for after all expansion
+--   packs: the alignment set by `#pragma pack` from the token with this index on; 0 for none
+--   expand(name): the tokens of a macro without parameters after full expansion
 --: Options = { read = Function({ String }, { Optional(String) }), directories = List(String), main = List(String),
 --:     defines = Map(String, String), evaluate = Function({ List(Token) }, { Optional(Boolean), Optional(String) }) }
 --: Frame = { items = List(Token), index = Number, macro = Optional(Macro) }
 --: Condition = { is_active = Boolean, was_active = Boolean, was_else = Boolean }
 
--- What asks for an extension of a compiler. The answer is no for all, so headers write what any compiler takes.
+-- Queries for compiler extensions. The answer is always no, so that headers use standard C.
 local QUESTIONS = { __has_attribute = true, __has_builtin = true, __has_feature = true, __has_extension = true,
 	__has_cpp_attribute = true, __has_c_attribute = true, __has_declspec_attribute = true, __has_warning = true }
 local DEEPEST = 200
--- How many tokens macros may stand for. A few lines can stand for more than there is memory for. HarfBuzz's need 16,000.
+-- The maximum number of tokens from macro expansion, because a few lines can expand to more than fits in memory. HarfBuzz's need 16,000.
 local MOST = 1000000
 
 local Preprocessor = {}
@@ -55,7 +55,7 @@ end
 
 -- Files --------------------------------------------------------------------------------------------------------------
 
--- first: the index of the directory to begin with
+-- first: the index of the first directory to search
 function Preprocessor:open(path, first)
 	for index = first, #self.options.directories do
 		local whole = (self.options.directories[index] or "") .. path
@@ -86,7 +86,7 @@ function Preprocessor:current()
 	return index and self.files[index]
 end
 
--- The next token without expansion, also over the ends of lines and included files.
+-- The next token without expansion, across lines and included files.
 function Preprocessor:raw()
 	while true do
 		local frame = self.frames[#self.frames]
@@ -132,7 +132,7 @@ end
 
 -- Macros -------------------------------------------------------------------------------------------------------------
 
--- The arguments of a call, whose "(" has been read: a list of tokens for each, or nil if it doesn't end.
+-- The arguments of a macro call, whose "(" has been read: a list of tokens for each, or nil if the ")" is missing.
 function Preprocessor:arguments()
 	local list, one, depth = {}, {}, 0
 	--: is(one, List(Token))
@@ -160,7 +160,7 @@ function Preprocessor:arguments()
 	end
 end
 
--- The tokens of an argument, expanded by themselves.
+-- Fully expands the tokens of an argument.
 function Preprocessor:expand_alone(items)
 	--: is(items, List(Token))
 	local frames, was_isolated = self.frames, self.is_isolated
@@ -198,7 +198,7 @@ local function paste(left, right)
 	return token
 end
 
--- The text of a macro with the arguments in place. call: the name in the program
+-- The body of a macro with its arguments substituted. call: the name token of the call
 function Preprocessor:substitute(macro, given, call)
 	--: is(macro, Macro); is(given, List(List(Token))); is(call, Token)
 	local places = {}
@@ -278,7 +278,7 @@ function Preprocessor:substitute(macro, given, call)
 				end
 				result[#result + 1] = one
 			end
-			-- With an empty argument, what stands left of it isn't the left side of a "##".
+			-- After an empty argument, the token before it isn't the left operand of a "##".
 			self.is_left_empty = #items == 0 and pastes and #result or -1
 			index = index + 1
 		else
@@ -292,7 +292,7 @@ function Preprocessor:substitute(macro, given, call)
 	return result
 end
 
--- The next token after all expansion, or nil at the end.
+-- The next token after full expansion, or nil at the end.
 function Preprocessor:next()
 	while true do
 		local token = self:raw()
@@ -338,7 +338,7 @@ function Preprocessor:next()
 				given = {}
 			end
 			if macro.variadic then
-				-- The last parameter is the rest, with its commas.
+				-- The variadic parameter receives the remaining arguments, including commas.
 				local rest = {}
 				--: is(rest, List(Token))
 				for index = count, #given do
@@ -428,7 +428,7 @@ function Preprocessor:define(name, items)
 	self.macros[name.text] = macro
 end
 
--- The value of an #if, with `defined` and __has_include answered before anything is expanded.
+-- Evaluates an #if. `defined` and __has_include are replaced before expansion.
 function Preprocessor:condition(items, directive)
 	--: is(items, List(Token)); is(directive, Token)
 	local plain = {}
@@ -480,7 +480,7 @@ function Preprocessor:condition(items, directive)
 	return value or false
 end
 
--- Passes what an #if excludes, up to the directive that ends it.
+-- Skips what an #if excludes, up to the directive that ends it.
 function Preprocessor:skip(reader)
 	--: is(reader, Reader)
 	local depth = 0
@@ -678,7 +678,7 @@ return function(options)
 	end
 	local headers = { tokens = result, macros = self.macros, files = self.files, packs = packs, expand = function(name)
 		local list = self:expand_alone({ { kind = "name", text = name, file = 1, at = 1, starts_line = false, after_space = false } })
-		-- Only a part of it, if it stood for too much.
+		-- Expansion was aborted at the limit, so the result would be incomplete.
 		return self.trouble and {} or list
 	end }
 	--: is(headers, Headers)

@@ -7,8 +7,11 @@ local ffi = require("ffi")
 return function(opts)
 	assert(jit.arch == "x64", "no native libraries for " .. jit.arch)
 	local platform = "windows-x86_64"
+	-- What each Windows has. As the libraries' own table of imports calls them, in lowercase.
+	local provided = {}
+	for name in ("advapi32 bcrypt crypt32 dwmapi gdi32 imm32 kernel32 msvcrt mswsock ntdll ole32 shell32 shlwapi user32 userenv ws2_32"):gmatch("%S+") do provided[name .. ".dll"] = true end
 	local bind = require("bind.bind")({
-		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = platform, provided = {},
+		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = platform, provided = provided,
 		read = function(path)
 			local file = io.open(path, "rb")
 			local bytes = file and file:read("*a")
@@ -22,6 +25,12 @@ return function(opts)
 		local library, problems = bind.all(libraries[name], opts.root .. "/native/" .. platform .. "/" .. name .. ".dll")
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
+	end
+	-- A process that is shut in (windows.locked_inside) can't load what needs windows.
+	if opts.only_c then
+		local own = {}
+		for _, name in ipairs(opts.libraries or {}) do own[name] = all(name) end
+		return { c = all("shut"), memory = bind.memory, libraries = own }
 	end
 	local given = { c = all("win"), memory = bind.memory }
 	if not opts.companion_of then given.hb = all("harfbuzz") end

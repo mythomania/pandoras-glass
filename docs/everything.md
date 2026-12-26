@@ -24,8 +24,11 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - Windows, web pages, the command line, HTTP and MCP are all frontends to the same functions. The user has built this twice, in
   ~/git/rhizone/server-less and ~/git/rhizone/fractal. Start from those.
 - One general rule instead of a list of cases. Special-casing each type drew "oh my fucking god monkeypatches".
-- "thin client", and "not fucking vnc": on a phone, the UI runs in the page and responds immediately, while data and work stay on the
+- "thin client", "for showing ui over tailscale", and "not fucking vnc": on a phone, the UI runs in the page and responds immediately, while data and work stay on the
   computer. "reloading refetching everything is bad": cache what was already loaded and fetch only changes.
+- "partly the webui should 'just' be another projection", and it isn't specific to phones. Asked how a device reaches the computer: "everything has to work no?". So the listening address and the way
+  in front of it (LAN, Tailscale, a reverse proxy) are configuration, not design. On what a browser can't do: "tbf we're supposed to be a compositor ish".
+- "high quality html/js output": the generated HTML is semantic (the element that exists for something, not a `div` with a role), and the JavaScript reads as if written by hand. "maybe not super mega high priority".
 - "if the user is allowed to see it/can see it it's not very private anymore right": a device may cache anything it's allowed to display. If
   it shouldn't have something, don't send it. Passwords are the only exception; they're never displayed or cached.
 
@@ -79,8 +82,10 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - "basic ui is still ui yes? how to make it fun is separate question". The user named ARIA for how standard controls behave.
 - "not ur place to design": where an established pattern exists (ARIA, platform guidelines), use it. Look and feel is
   decided with the user, using something they can try.
+- Undo "ideally should be obvious what is being undone". Everything is restored after a restart, including half-typed text.
+- "lots of ux issues just assume everything not very good but not ur place to design".
 - "dude i hope we dont manually virtualize": in a web page, leave long lists to the browser.
-- Searching the current view (Ctrl+F) is part of the UI framework and works everywhere.
+- Searching the current view (Ctrl+F) is part of the UI framework and has to work everywhere. So far it only works in documents.
 
 ### Settled by using it (December 26)
 
@@ -99,7 +104,9 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - "should preserve aspect ratio *unless* a modifier is held maybe?"
 - Anything replaceable is a function, and the default can be changed globally, per type, per item or per place: views, sort orders ("its just a type of
   sort"), image interpolation ("what about changing default/current interpolation mode"), file associations, the font for code ("not necessarily" fixed-width).
-- Don't target a single machine or version: "we should support this for all versions of hyprland, + the new wayland version right".
+- Don't target a single machine or version: "we should support this for all versions of hyprland, + the new wayland version right". The versions in current Debian
+  stable and Ubuntu LTS are the minimum that has to work, not a cutoff, and workarounds stay when a newer protocol replaces them: "cant, we should support old versions".
+- "ideally we work on any hardware someone could grab a hold of this thing". Don't rely on a GPU, a recent CPU or a lot of memory. Running it on old and ARM hardware "shall have to wait".
 - Data files (JSON, YAML, TOML) open as a tree: "yes OR depends on size BUT text means you can break syntax". The default view is chosen by a
   function of the file, including its size.
 - "super careful about repo size", and "it's kinda fair that we can't fit EVERYTHING in a git repo. just almost everything". Git keeps every version of a binary forever, so only
@@ -115,9 +122,10 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
   ~/git/rhizone/unshape has glTF, meshes and rigs.
 - "diff tool", and "previewing edits": the same view, comparing the current state with an earlier one or with a proposed one.
 - "lsp support eventually would be funny". ~/git/rhizone/normalize has its own language server and gets its grammars from arborium.
+- "would/could we be managing and wrapping tuis". "viewing markdown files, optionally webview fallback for css outside a subset we can handle natively".
 - "hw accel eventually i guess", for video.
 - A magnifier as "window we can drag", over "stuff on our own windows" for now; and "fisheye and/or glass effect, gravitational lensing etc". All of these are functions from a position in the lens to a
-  position in the content, so drawing and hit testing can use the same function. Comes after GPU rendering. On Wayland, a window doesn't know its own position; Hyprland's socket tells it.
+  position in the content, so drawing and hit testing can use the same function. Distorting clicks is optional: "some people would find distorting clicks annoying". Comes after GPU rendering. On Wayland, a window doesn't know its own position; Hyprland's socket tells it.
 - Rotating and scaling a whole window, momentum, controls dragged "to another monitor for funsies", transparent click-through windows "for art references", sounds "for arbitrary
   things", "file bundle".
 

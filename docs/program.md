@@ -61,20 +61,27 @@ Where it differs from ~/git/interact:
 ## How it looks
 
 **The look is data** (`everything/look.lua`): `shipped.look`, and over it the person's file, `$XDG_CONFIG_HOME/everything/look.json`. Nothing that draws has a color of its own; it asks the look while drawing, so all windows follow at once,
-also when another program writes the file. The file is made only when the person changes something. A mistake in it is said in a window, and what held before stays. A file that is a link, as Home Manager makes them, isn't written to.
+also when another program writes the file. The file is made only when the person changes something. What can't be used in it is named in a window, and the rest counts; the program changes only what it means to, so that stays. If it isn't JSON at all, what held before stays. A link to a file that can't be written, as Home Manager makes them, is said to be one. What is changed here is written after a pause (documents.md, "Settings").
 
     {
       "as": "dark",
-      "all": { "opacity": { "window": 0.6 }, "round": 0, "colors": { "accent": "#c04a00" } },
+      "all": { "opacity": 0.6, "round": 0, "colors": { "accent": "#c04a00" } },
       "types": { "picture": { "behind": "checkerboard" } }
     }
 
 All fields are in the header of `look.lua`. Without `as` it's dark or light as the desktop is (org.freedesktop.portal.Settings). Actions change it, too, with undo: "More see-through", "Dark colors", "A checkerboard behind the picture", "Let all of this kind look like this one".
 
-- **See-through is what lies behind letters and pictures,** never they themselves. `everything/seen.lua` computes how much can be seen through before a letter could no longer be read over black or white (`contrast`, as WCAG 2 measures it),
-  and stops there. Where the desktop blurs what is behind (ext-background-effect-v1, KDE's blur), less contrast is enough. Hyprland says it can blur also when its settings have blur off, so over a window with much in it that can be too little there: raise `contrast.blurred`.
+- **See-through is what lies behind letters and pictures,** never they themselves, and it goes down to 0: nothing is behind them then. What a person sets is what they get; nothing corrects it. One number holds for windows, finding and
+  menus, and each can have its own. "Fully see-through" goes there at once. `blur` is a value of its own.
+- **Letters with little behind them** get an edge of the opposite color. `everything/seen.lua` computes whether a letter could still be read over black or white without it (`contrast`, as WCAG 2 measures it). `outline` says how strong it
+  is, and 0 is none. What is chosen, the ring and the caret have it too.
+- **What is empty in a picture** isn't there for the pointer, touch or drops either, if nothing is set to be behind it: they go to what lies behind the window (`picture/solid.lua`, some pixels around what is there count as well). While
+  the controls are there, the window's edges can be had. While it's cropped, all of it counts. A folder or a text takes clicks everywhere, however see-through it is.
 - **How round** is one number, `round`, as a multiple of what ships; what lies inside is less round than what is around it. A picture with transparent pixels keeps its own shape.
 - **Corners of a window** are the program's own only if the desktop leaves the decoration to it (xdg-decoration), and the window touches nothing. Hyprland answers that it decorates, rounds by itself, and gets square windows. No edge is drawn there either.
+- **Hyprland** gets more than Wayland has words for, over its own socket (`wayland/hyprland.lua`), only about windows of this program, and its settings stay as they are. Tried with 0.57.2 and 0.49. It only lets a window be moved by a press
+  on the window itself, and nothing outside of it but popups gets the pointer, so the name beside it moves it over the socket. It says of every window that it's maximized, which isn't believed. A picture with a shape of its own has no border,
+  and one keeps its proportions also when Hyprland's own keys resize it. It ignores where a window takes the pointer, so a window has the property `no_focus` while the pointer is on an empty place of it.
 - **What is chosen and what has the keys** are told apart: the ring shows only once a key was used, as `:focus-visible` does. What an action has just brought about is chosen, and scrolled to.
 
 ## Putting something somewhere
@@ -82,7 +89,7 @@ All fields are in the header of `look.lua`. Without `as` it's dark or light as t
 Things go through the clipboard or by the hand (`everything/handed.lua`): in the program as themselves, to other programs as files. "Take" and "put" move, "copy" and "put" copy, pulling moves. Into a folder it goes there. Nowhere in particular it goes
 into `$XDG_DATA_HOME/everything/things` and is there as a window. From other programs it's always a copy.
 
-Nothing is written over: a name that is taken gets a number, and the system's own call makes sure of it. A file whose rights say it's only for reading isn't replaced. What is removed goes to the desktop's bin (freedesktop.org, Trash).
+Nothing is written over: a name that is taken gets a number, and the system's own call makes sure of it. A file whose rights say it's only for reading isn't replaced. What is removed goes to the trash of the desktop (`files/trash.lua`: freedesktop.org's on Linux, the Recycle Bin on Windows).
 
 ## Windows
 

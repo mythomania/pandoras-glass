@@ -1,17 +1,15 @@
--- The types of an interface as data: what its values are made of, and what its functions take and give. tools/carried/write.lua writes them from the annotations, such as
--- lua/folders/folder_types.lua. web.carried's JSON says what is there; with this one knows how to show it, and what to ask for before something is called.
+-- The types of an interface as data: its values, and what its functions take and return. tools/carried/write.lua generates them, such as lua/folders/folder_types.lua. A generic UI uses
+-- them to show the JSON of web.carried and to ask for arguments.
 --
---   Types: by their whole name, such as "folders.folder.Folder", also those of other interfaces that they use
---   Type: Record: fields in the order of the annotation. key: the field by which one is told from others beside it (results.Key). counts_as: what it can be given for, too.
---       A Record with functions is a thing, which has an address
---     Choice: one of these texts. Cases: one of these Records, told apart by the text that each has in `field`
---   Kind: of a field, or of what a function takes or gives. "just": always this text. "type": a Type, by its name. "part": of a list that can be long. holds: as results.Content and
---     Password mark it
---   Can: a function. does, destroys: as in web.carried. way: "called" tells what it gives once, "listed" tells a part of a list, "followed" tells each that it hears. is_optional: some
---     don't have it; which do says `can` in the JSON
+--   Types: by full name, such as "folders.folder.Folder", including types of other interfaces that they use
+--   Type: Record: fields in the order of the annotation. key: the field marked results.Key. counts_as: types that it extends. A Record with functions is an object with an address
+--     Choice: one of these strings. Cases: one of these Records, distinguished by the string in `field`
+--   Kind: the type of a field, argument or result. "just": always this string. "type": a Type, by name. "part": a part of a long list. holds: whether it's marked results.Content or Password
+--   Can: a function. does, destroys: as in web.carried. way: "called" returns one result, "listed" returns parts of a list, "followed" reports events. is_optional: some objects lack
+--     it; the object's `can` in the JSON says whether it's there
 --
---   described.with(own, others) -> Types: these and those
---   described.fits(types, name, wanted): whether a thing of that type can be given for a wanted one
+--   described.with(own, others) -> Types: merged; own takes precedence
+--   described.fits(types, name, wanted): whether an object of this type can be passed where `wanted` is expected
 local carried = require("web.carried")
 
 local M = {}

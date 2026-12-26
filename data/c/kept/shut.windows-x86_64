@@ -1,0 +1,220 @@
+Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
+version shut 1
+entry shut shut 1 windows-x86_64 shut.h ; data/c/shut/ data/c/LIBC/ ; data/c/claims/shut/looked-up.claims ; ;
+file 4890b2df3ca3d4ab
+input cb8b3587e607eed0 data/c/claims/shut/looked-up.claims
+input 2df40b4dceac5032 data/c/shut/shut.h
+input - data/c/shut/stddef.h
+input 72faca084c790765 data/c/windows/stddef.h
+input 940f87f70b494e3d lua/bind/cells.lua
+input ee49edfed0e3e55c lua/bind/checks.lua
+input 1fc73a5eb9a72820 lua/bind/claims.lua
+input 029f2c68b1063028 lua/bind/comments.lua
+input e48bb3a3091a198d lua/bind/core.lua
+input 77d8c3d72e703ad3 lua/bind/declarations.lua
+input 89c6daf24c7fe0fe lua/bind/derive.lua
+input 877cde0703faa24d lua/bind/deriving.lua
+input d85e8c4aa348e009 lua/bind/expressions.lua
+input 5943492878cd2735 lua/bind/fields.lua
+input cf3a659c92096446 lua/bind/ids.lua
+input d3c02bd645ba1295 lua/bind/integers.lua
+input fc76fe13e02abf6d lua/bind/kept.lua
+input 6b01aa1b44343666 lua/bind/library.lua
+input 3934be07e50dc199 lua/bind/passing.lua
+input f237474832e480e4 lua/bind/plan.lua
+input 62709c2d38336609 lua/bind/platforms.lua
+input 8fbf40f4f5045a40 lua/bind/preprocess.lua
+input 29520063ccc3957d lua/bind/raw.lua
+input 80c2e8f9335e35cd lua/bind/raw_linux.lua
+input af98d3c31b1cd5bf lua/bind/raw_windows.lua
+input d968475cf77694c1 lua/bind/records.lua
+input f0d10ed89497a2af lua/bind/tokens.lua
+input d5a1334477c76ded lua/bind/wrappers.lua
+input 41c28d4b020ae3a3 tools/claims/keep.lua
+needs Bytes	
+needs Doubles	
+needs Floats	
+needs Int16s	
+needs Int32s	
+needs Int64s	
+needs UInt16s	
+needs UInt32s	
+needs UInt64s	
+needs shut_film_read	declare shut_film_read;
+needs shut_film_rewind	declare shut_film_rewind;
+needs shut_hear	declare shut_hear;
+needs shut_lock	declare shut_lock;
+needs shut_now_ms	declare shut_now_ms;
+needs shut_place	declare shut_place;
+needs shut_say	declare shut_say;
+needs shut_version	declare shut_version;
+call shut_film_read	0 679
+call shut_film_rewind	680 361
+call shut_hear	1042 576
+call shut_lock	1619 347
+call shut_now_ms	1967 280
+call shut_place	2248 653
+call shut_say	2902 566
+call shut_version	3469 288
+declare shut_film_read	int32_t @shut_film_read(int64_t, void *, uint64_t) __asm__("shut_film_read");
+declare shut_film_rewind	int32_t @shut_film_rewind(void) __asm__("shut_film_rewind");
+declare shut_hear	int32_t @shut_hear(void *, uint64_t) __asm__("shut_hear");
+declare shut_lock	int32_t @shut_lock(void) __asm__("shut_lock");
+declare shut_now_ms	double @shut_now_ms(void) __asm__("shut_now_ms");
+declare shut_place	int32_t @shut_place(int64_t, void *, uint64_t) __asm__("shut_place");
+declare shut_say	int32_t @shut_say(void *, uint64_t) __asm__("shut_say");
+declare shut_version	const char * @shut_version(void) __asm__("shut_version");
+values 3758
+
+-- shut_film_read
+local core, library = ...
+local C = library.find("shut_film_read")
+
+return function(at, room)
+	core.whole("shut_film_read, at", at, -9007199254740991, 9007199254740991)
+	core.memory("shut_film_read, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	local size_size = room.length
+	core.whole("shut_film_read, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or room.store.leads_back then call = core.calling(library, C, core.list(room)) end
+	local result = call(at, room.p, size_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- shut_film_rewind
+local core, library = ...
+local C = library.find("shut_film_rewind")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- shut_hear
+local core, library = ...
+local C = library.find("shut_hear")
+
+return function(room)
+	core.memory("shut_hear, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	local size_size = room.length
+	core.whole("shut_hear, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or room.store.leads_back then call = core.calling(library, C, core.list(room)) end
+	local result = call(room.p, size_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- shut_lock
+local core, library = ...
+local C = library.find("shut_lock")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- shut_now_ms
+local core, library = ...
+local C = library.find("shut_now_ms")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- shut_place
+local core, library = ...
+local C = library.find("shut_place")
+
+return function(at, bytes)
+	core.whole("shut_place, at", at, -9007199254740991, 9007199254740991)
+	core.memory("shut_place, bytes", library.layouts.Bytes, bytes, 0)
+	local length_size = bytes.length
+	core.whole("shut_place, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or bytes.store.leads_back then call = core.calling(library, C, core.list(bytes)) end
+	local result = call(at, bytes.p, length_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- shut_say
+local core, library = ...
+local C = library.find("shut_say")
+
+return function(bytes)
+	core.memory("shut_say, bytes", library.layouts.Bytes, bytes, 0)
+	local length_size = bytes.length
+	core.whole("shut_say, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or bytes.store.leads_back then call = core.calling(library, C, core.list(bytes)) end
+	local result = call(bytes.p, length_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- shut_version
+local core, library = ...
+local C = library.find("shut_version")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = core.string_at(result)
+	core.raise()
+	return o1
+end
+
+
+constant SHUT_ALL	0
+constant SHUT_HAS_CHILDREN	6
+constant SHUT_HAS_CODE	4
+constant SHUT_HAS_NETWORK	2
+constant SHUT_HAS_WINDOWS	5
+constant SHUT_NO_CONTAINER	1
+constant SHUT_NO_JOB	3

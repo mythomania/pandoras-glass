@@ -463,7 +463,7 @@ local function settle_text(node, el, old)
 	--: is(old, Optional(elements.Element))
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
-	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors then node.list = nil end
+	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
 	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
 		node.list = nil
 		if el.editor and el.editor.on.multiline then unfit(node) end
@@ -1494,6 +1494,13 @@ local function status_of(hub, owner)
 	return status
 end
 
+local function draw_caret(list, el, x, y, h, color)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(x, Number); is(y, Number); is(h, Number); is(color, Number)
+	if el.halo then list:fill(x - 1, y - 1, CARET + 2, h + 2, el.halo.color) end
+	list:fill(x, y, CARET, h, color)
+end
+--: is_function(draw_caret, { display.DisplayList, elements.Text, Number, Number, Number, Number }, {})
+
 -- Only the lines from node.top to node.bottom, as a text can be as long as it likes.
 local function draw_lines(list, node, el, on)
 	--: is(list, display.DisplayList)
@@ -1509,13 +1516,13 @@ local function draw_lines(list, node, el, on)
 	local colors = wanted and on:colors(shown.first, shown.last, wanted) or nil
 	for i = shown.first, shown.last do
 		local line = layout.lines[i]
-		if line then list:text_line(layout, line, line.x + left, line.top, el.color, nil, colors and colors[i]) end
+		if line then list:text_line(layout, line, line.x + left, line.top, el.color, nil, colors and colors[i], el.halo) end
 	end
 	for _, r in ipairs(shown.underline) do list:fill(r.x + left, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x + left, r.y + r.h - 3, r.w, 2, el.color) end
 	local color = el.caret
 	if color and node.hub.active and node.hub.focus == node.path then
-		for _, one in ipairs(on:carets()) do list:fill(one.x + left, one.y, CARET, one.h, color) end
+		for _, one in ipairs(on:carets()) do draw_caret(list, el, one.x + left, one.y, one.h, color) end
 	end
 	local quiet, parts = el.numbers, on.parts
 	if not quiet or not parts then return end
@@ -1527,7 +1534,7 @@ local function draw_lines(list, node, el, on)
 			local is_own = number == own and node.hub.focus == node.path
 			local digits = number_layout(el.style, number)
 			local there = digits.lines[1]
-			list:text(digits, left - gap_of(el.style) - digits.width, line.top + line.ascent - (there and there.ascent or 0), is_own and el.color or quiet)
+			list:text(digits, left - gap_of(el.style) - digits.width, line.top + line.ascent - (there and there.ascent or 0), is_own and el.color or quiet, nil, el.halo)
 		end
 		local below = layout.lines[i + 1]
 		if below and not below.par.is_continued and line and below.par ~= line.par then number = number + 1 end
@@ -1540,7 +1547,7 @@ local function draw_text(list, node, el)
 	--: is(el, elements.Text)
 	local layout, on = text_layout(node, el), el.editor
 	if not on then
-		if #layout.lines > 0 then list:text(layout, 0, 0, el.color) end
+		if #layout.lines > 0 then list:text(layout, 0, 0, el.color, nil, el.halo) end
 		return
 	end
 	if on.on.multiline then return draw_lines(list, node, el, on) end
@@ -1557,11 +1564,11 @@ local function draw_text(list, node, el)
 	typing.slide = slide
 	local shown = on:visible(0, huge)
 	for _, r in ipairs(shown.selection) do list:fill(r.x - slide, r.y, r.w, r.h, el.selection or el.color) end
-	list:text(layout, -slide, 0, el.color)
+	list:text(layout, -slide, 0, el.color, nil, el.halo)
 	for _, r in ipairs(shown.underline) do list:fill(r.x - slide, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x - slide, r.y + r.h - 3, r.w, 2, el.color) end
 	if x and y and h and el.caret and node.hub.active and node.hub.focus == node.path then
-		list:fill(x - slide, y, CARET, h, el.caret)
+		draw_caret(list, el, x - slide, y, h, el.caret)
 	end
 end
 

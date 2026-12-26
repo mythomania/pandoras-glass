@@ -1,5 +1,5 @@
 -- This computer's side of the line between a page and the things it was handed: who reads what, what was asked and what
--- was changed, for any number of devices and pages. The messages are those of docs/javascript.md, section 4. It knows of
+-- was changed, for any number of devices and pages. The messages are those of docs/javascript.md, "Messages". It knows of
 -- no sockets; web.server has those.
 --
 --   line.new({ things, stamp, now_ms(), log(message), soon(), records }) -> line
@@ -36,7 +36,7 @@ local STILL_THERE, SILENT = 15000, 45000
 
 -- After so long without a word of how a change ended, its page goes on without that (ms).
 local LONGEST = 60000
-local NOBODY_KNOWS = "It took too long, so it isn't known whether this was done."
+local NOBODY_KNOWS = "The connection timed out. The change may or may not have been made."
 
 local WRONG, NOT_LET_IN, AGAIN, OTHER_STAMP, ENDS = 4000, 4001, 4002, 4003, 1001
 

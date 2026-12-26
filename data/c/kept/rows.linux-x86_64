@@ -1,38 +1,38 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
-version rows 3
-entry rows rows 3 linux-x86_64 rows.h ; data/c/rows/ data/c/LIBC/ ; data/c/claims/rows/looked-up.claims ; ;
-file 91140c4b4c7fc18a
-input 3b7fa7fbdb0ed8f6 data/c/claims/rows/looked-up.claims
+version rows 4
+entry rows rows 4 linux-x86_64 rows.h ; data/c/rows/ data/c/LIBC/ ; data/c/claims/rows/looked-up.claims ; ;
+file e4e3458103904a54
+input 02f9fe10c82120e0 data/c/claims/rows/looked-up.claims
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
 input - data/c/libc/x86_64/stddef.h
 input - data/c/rows/bits/alltypes.h
-input 7e86df1269800a31 data/c/rows/rows.h
+input 6c589ac53b14ac21 data/c/rows/rows.h
 input - data/c/rows/stddef.h
-input ca7551a123aba14e lua/bind/cells.lua
-input 37ad74b737b3d894 lua/bind/checks.lua
-input 3216aebfdd6122e0 lua/bind/claims.lua
-input 93f7547e5b80aa47 lua/bind/comments.lua
-input b44eaf99926a12b3 lua/bind/core.lua
-input 711e8372b5d2b004 lua/bind/declarations.lua
-input d10576cf3df54888 lua/bind/derive.lua
-input 4a703c36249aae90 lua/bind/deriving.lua
-input fc34258a6e1e3578 lua/bind/expressions.lua
-input b30c4eff3d4271e2 lua/bind/fields.lua
-input a89ce1a74fec04b3 lua/bind/ids.lua
-input 59ac98365de6e43c lua/bind/integers.lua
+input 940f87f70b494e3d lua/bind/cells.lua
+input ee49edfed0e3e55c lua/bind/checks.lua
+input 1fc73a5eb9a72820 lua/bind/claims.lua
+input 029f2c68b1063028 lua/bind/comments.lua
+input e48bb3a3091a198d lua/bind/core.lua
+input 77d8c3d72e703ad3 lua/bind/declarations.lua
+input 89c6daf24c7fe0fe lua/bind/derive.lua
+input 877cde0703faa24d lua/bind/deriving.lua
+input d85e8c4aa348e009 lua/bind/expressions.lua
+input 5943492878cd2735 lua/bind/fields.lua
+input cf3a659c92096446 lua/bind/ids.lua
+input d3c02bd645ba1295 lua/bind/integers.lua
 input fc76fe13e02abf6d lua/bind/kept.lua
-input 7e3c67b74c4e3c8e lua/bind/library.lua
-input c57ce773f892eca3 lua/bind/passing.lua
-input effe131cea756357 lua/bind/plan.lua
-input 2ad2a6726a494ad0 lua/bind/platforms.lua
-input bb770ef781b66f55 lua/bind/preprocess.lua
-input 24620106805daf7d lua/bind/raw.lua
-input a8eca12cc9cabc54 lua/bind/raw_linux.lua
-input 11e600d673f482fc lua/bind/raw_windows.lua
-input 22266a8a33757514 lua/bind/records.lua
-input 09b0ffd515bc94ba lua/bind/tokens.lua
-input 428c07a766569168 lua/bind/wrappers.lua
+input 6b01aa1b44343666 lua/bind/library.lua
+input 3934be07e50dc199 lua/bind/passing.lua
+input f237474832e480e4 lua/bind/plan.lua
+input 62709c2d38336609 lua/bind/platforms.lua
+input 8fbf40f4f5045a40 lua/bind/preprocess.lua
+input 29520063ccc3957d lua/bind/raw.lua
+input 80c2e8f9335e35cd lua/bind/raw_linux.lua
+input af98d3c31b1cd5bf lua/bind/raw_windows.lua
+input d968475cf77694c1 lua/bind/records.lua
+input f0d10ed89497a2af lua/bind/tokens.lua
+input d5a1334477c76ded lua/bind/wrappers.lua
 input 41c28d4b020ae3a3 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
@@ -50,6 +50,7 @@ needs rows_do	declare rows_do;kind rows_db;
 needs rows_end	declare rows_end;kind rows_query;
 needs rows_next	declare rows_next;kind rows_query;
 needs rows_open	declare release_rows_close;declare rows_open;kind rows_db;release rows_close;
+needs rows_open_to_read	declare release_rows_close;declare rows_open_to_read;kind rows_db;release rows_close;
 needs rows_prepare	declare release_rows_end;declare rows_prepare;kind rows_db;kind rows_query;release rows_end;
 needs rows_stop	declare rows_stop;kind rows_query;
 needs rows_version	declare rows_version;
@@ -61,10 +62,11 @@ call rows_do	1613 486
 call rows_end	2100 433
 call rows_next	2534 778
 call rows_open	3313 476
-call rows_prepare	3790 648
-call rows_stop	4439 340
-call rows_version	4780 288
-call rows_why	5069 674
+call rows_open_to_read	3790 495
+call rows_prepare	4286 648
+call rows_stop	4935 340
+call rows_version	5276 288
+call rows_why	5565 674
 declare release_rows_close	void @release_rows_close(void *) __asm__("rows_close");
 declare release_rows_end	void @release_rows_end(void *) __asm__("rows_end");
 declare rows_ask	int32_t @rows_ask(void *, void *, uint64_t) __asm__("rows_ask");
@@ -74,6 +76,7 @@ declare rows_do	int32_t @rows_do(void *, const char *) __asm__("rows_do");
 declare rows_end	void @rows_end(void *) __asm__("rows_end");
 declare rows_next	int32_t @rows_next(void *, void *, uint64_t) __asm__("rows_next");
 declare rows_open	void * @rows_open(const char *) __asm__("rows_open");
+declare rows_open_to_read	void * @rows_open_to_read(const char *) __asm__("rows_open_to_read");
 declare rows_prepare	void * @rows_prepare(void *, const char *) __asm__("rows_prepare");
 declare rows_stop	void @rows_stop(void *) __asm__("rows_stop");
 declare rows_version	const char * @rows_version(void) __asm__("rows_version");
@@ -82,7 +85,7 @@ kind rows_db	address
 kind rows_query	address
 release rows_close	release_rows_close
 release rows_end	release_rows_end
-values 5744
+values 6240
 
 -- rows_ask
 local core, library = ...
@@ -202,6 +205,25 @@ return function(path)
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
 	local result = call(path)
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.rows_db, result, library.endings.rows_close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- rows_open_to_read
+local core, library = ...
+local C = library.find("rows_open_to_read")
+
+return function(uri)
+	core.sweep()
+	core.text("rows_open_to_read, uri", uri)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(uri)) end
+	local result = call(uri)
 	if result == nil then
 		core.raise()
 		return nil

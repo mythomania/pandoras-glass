@@ -2,7 +2,7 @@
 -- nothing else here gives any.
 --
 --   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
--- What isn't there yet: sound; pictures, films and the colors of code, which are only read by a process that is shut in (locked.process); a bus of programs (bus is nil) and screen
+-- What isn't there yet: recording sound; the colors of code; a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -12,6 +12,7 @@ local desks = require("windows.desk")
 local dbus = require("input.dbus")
 local files_of = require("windows.files")
 local films = require("film.film")
+local folder = require("folders.folder")
 local folders = require("folders.on_disk")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -21,8 +22,11 @@ local harfbuzz = require("text.harfbuzz")
 local indexes = require("finding.indexes")
 local inflate = require("inflate")
 local keepers = require("things.keepers")
+local locked = require("locked.process")
+local lockeds = require("windows.locked")
 local languages = require("writing.languages")
 local memories = require("bind.memory")
+local mixed_output = require("sounds.mixed_output")
 local net_http = require("net.http")
 local networks = require("windows.network")
 local on_disk = require("files.on_disk")
@@ -36,11 +40,13 @@ local pictures = require("picture.picture")
 local players = require("film.player")
 local png = require("draw.png")
 local servers = require("web.server")
-local sockets = require("linux.sockets")
-local sound = require("sound.output")
+local sound_lines = require("windows.sound_lines")
 local system_fonts = require("text.system_fonts")
 local texts = require("windows.texts")
+local indexed = require("finding.indexed")
+local staying = require("files.staying")
 local thumbnails = require("picture.thumbnails")
+local trash = require("windows.trash")
 local turns_of = require("windows.turns")
 local waiting = require("waiting")
 local watching = require("windows.watching")
@@ -51,8 +57,8 @@ local windows = require("window.window")
 
 -- Bytes of glyph images kept, as on Linux.
 local GLYPH_BYTES = 32 * 1024 * 1024
-local NOT_YET = "that isn't there on Windows yet"
 
+--: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
@@ -80,18 +86,25 @@ return function(opts)
 	local start = companions.new({ c = c, memory = memory, turns = turns, root = opts.root, now_ms = now_ms, log = log })
 	local hb, unpacker = harfbuzz(opts.hb, memory), inflate(memory)
 	local images, outlines = png(memory, unpacker), outline(memory)
-	local images_of_glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES)
+	local images_of_glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES, memory)
 
-	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid: what stays on this computer. "state" and "cache" are one for Windows.
+	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid. Only settings go along to other computers.
+	local function own_path(which)
+		--: is(which, Which)
+		local base = files.about(which == "settings" and c.WIN_SHARED_DATA or c.WIN_LOCAL_DATA)
+		if not opts.name or not base then return nil, "this program has no directories of its own" end
+		local own = path.join(base, opts.name)
+		return which == "settings" and own or path.join(own, which)
+	end
+	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
 	local function own_directory(which)
-		--: is(which, OneOf("state", "cache"))
-		local local_data = files.about(c.WIN_LOCAL_DATA)
-		if not opts.name or not local_data then return nil, "this program has no directories of its own" end
-		local directory = path.join(path.join(local_data, opts.name), which)
+		--: is(which, Which)
+		local directory, trouble = own_path(which)
+		if not directory then return nil, trouble end
 		local ok, why = disk.make_private(directory)
 		return ok and directory or nil, why
 	end
-	--: is_function(own_directory, { OneOf("state", "cache") }, { Optional(String), Optional(String) })
+	--: is_function(own_directory, { Which }, { Optional(String), Optional(String) })
 	local function zone()
 		local rule = files.about(c.WIN_ZONE)
 		return rule and zone_file(rule) or nil
@@ -135,10 +148,9 @@ return function(opts)
 
 	local network = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
 	local socket = { wake = turns.wake, wait = turns.wait } --: is(socket, waiting.Waiting)
-	local function connect_sound() return nil, NOT_YET end
-	--: is_function(connect_sound, {}, { Optional(sockets.Socket), Optional(String) })
-	local output = sound.output({ connect = connect_sound, key = function() return nil end, watch = function() end, wake = turns.wake, now_ms = now_ms, memory = memory, log = log, name = opts.app_id, id = opts.app_id })
-	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms })
+	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), tools = { now_ms = now_ms, wake = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
+	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
+	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms })
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
@@ -168,15 +180,19 @@ return function(opts)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
-	-- On the same disk it's as well protected as what it's of, and gone with it.
-	local function may_keep(from, root)
-		--: is(from, String); is(root, String)
-		while not disk.kind(root) and path.dirname(root) ~= root do root = path.dirname(root) end
-		local real, own = disk.realpath(from), disk.realpath(root)
+	-- On the same disk it's as well protected as what it's of, and gone with it. TODO: what another disk is: BitLocker, a stick, a server
+	local function place_of(from, directory, _)
+		--: is(from, String); is(directory, String); is(_, Optional(staying.Staying))
+		local real, own = disk.realpath(from), disk.realpath(directory)
 		local one, other = real and disk.status(real), own and disk.status(own)
-		return one ~= nil and other ~= nil and one.device == other.device
+		local place = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk = nil } --: is(place, indexed.Place)
+		if not one or not other or one.device ~= other.device then return place end
+		place.is_removable, place.needs_password = false, false
+		local is_encrypted = disk.is_encrypted(from)
+		if is_encrypted ~= nil then place.is_encrypted = is_encrypted and not disk.is_encrypted(directory) end
+		return place
 	end
-	--: is_function(may_keep, { String, String }, { Boolean })
+	--: is(place_of, indexed.PlaceOf)
 
 	return {
 		now_ms = now_ms,
@@ -190,8 +206,16 @@ return function(opts)
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		place_of = place_of,
+		staying = function(at)
+			--: is(at, String)
+			return staying.new({ read = function() return (disk.read_file(at)) end, replace = function(text)
+				local ok, why = disk.replace_file(at, text)
+				return not ok and (why or "it can't be written") or nil
+			end })
+		end,
 		sound = output,
-		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms }),
+		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages"),
 		colorer = function(_) return { open = function(_, _, _) return nil end } end,
 		open_picture = picture.open,
@@ -204,13 +228,27 @@ return function(opts)
 		network = network,
 		files = disk,
 		own_directory = own_directory,
+		own_path = own_path,
+		home = files.about(c.WIN_HOME) or "/C:/",
+		trash = function(at)
+			--: is(at, Function({ String }, { folder.Folder }))
+			return trash({ at = at, c = c, memory = memory, turns = turns, files = disk })
+		end,
+		hear_shade = function(told)
+			--: is(told, Function({ Boolean }, {}))
+			local known = nil --: is(known, Optional(Number))
+			return turns.watch(function() return c.win_is_dark() ~= known end, function()
+				known = c.win_is_dark()
+				told(known == 1)
+			end)
+		end,
 		zone = zone,
-		small_looks = function(most_bytes)
-			--: is(most_bytes, Function({}, { Number }))
+		small_looks = function(o)
+			--: is(o, { staying = staying.Staying, most_bytes = Function({}, { Number }) })
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = disk, may_keep = may_keep, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
-				name = opts.app_id, most_bytes = most_bytes, log = log })
+			return thumbnails.new({ files = disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
+				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
 		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
 		only_one = function(name, asked)

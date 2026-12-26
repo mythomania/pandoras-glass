@@ -11,6 +11,7 @@ struct win_window {
 	HWND hwnd;
 	int number, looks, w, h, least_w, least_h;
 	RECT margin;
+	double shape;
 	HCURSOR pointer;
 	// The picture that is shown. Lua's thread writes it, so both hold the lock for it.
 	CRITICAL_SECTION lock;
@@ -19,6 +20,10 @@ struct win_window {
 	HGDIOBJ before;
 	unsigned int *pixels;
 	int picture_w, picture_h;
+	// As win_window_takes was told; under the lock, too.
+	double *taken;
+	size_t taken_count;
+	bool is_taken_partly;
 	bool is_shown, is_tracked, is_typing, is_bar, wants_frame;
 	int buttons;
 	HIMC typing;
@@ -42,6 +47,7 @@ extern HWND own_desk;
 #define OWN_ASK (WM_APP + 4) // to own_desk: wparam: what for, lparam: the format, and 1 << 16 if it's dragged
 #define OWN_DRAG (WM_APP + 5) // to own_desk: lparam: what to drag
 #define OWN_MENU (WM_APP + 6) // to a window: lparam: where, in it
+#define OWN_AGAIN (WM_APP + 7) // to a window: its picture is another one, but not by a drawing
 // Whether a message to own_desk was one of passing.c's.
 bool own_desk_passing(UINT message, WPARAM wparam, LPARAM lparam);
 extern IDropTargetVtbl own_target;

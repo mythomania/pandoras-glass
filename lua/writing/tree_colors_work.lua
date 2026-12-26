@@ -10,10 +10,10 @@
 --   "find" edits, size, from, to -> count, length. `size` bytes with this many edits are in the file (colors.h, colors_edit). Written: what stands between from and to after them, as colors_find gives it,
 --     and after that this many bytes, as colors_missing gives them: languages that parts of the text are in and that aren't there
 local c_colors = require("c.colors")
-local libc = require("c.libc")
+local child = require("locked.child")
 local memories = require("bind.memory")
 
---: System = { c = libc.Library, memory = memories.Memory, libraries = { colors = c_colors.Library } }
+--: System = { film = Optional(child.Film), place = child.Place, memory = memories.Memory, libraries = { colors = c_colors.Library } }
 --: Asked = { path = String, symbol = String, is_shipped = Boolean, first_wins = Number, names = String, colors = Number, inner = Number }
 
 -- The most stretches that are given at once.
@@ -22,23 +22,22 @@ local MOST_MISSING = 1024 -- COLORS_MISSING
 
 return function(sys)
 	--: is(sys, System)
-	local c, colors, memory = sys.c, sys.libraries.colors, sys.memory
+	local colors, memory = sys.libraries.colors, sys.memory
 
 	local function read(file, at, size)
-		--: is(file, libc.Descriptor); is(at, Number); is(size, Number)
+		--: is(file, child.Film); is(at, Number); is(size, Number)
 		local room, got = memory.Bytes(size), 0
 		while got < size do
-			local n, reason = c.pread(file, room:part(got, size - got), at + got)
-			if n == 0 or not n and reason ~= c.EINTR then error("something is missing", 0) end
-			got = got + (n or 0)
+			local n = file.read(at + got, room:part(got, size - got))
+			if not n or n == 0 then error("something is missing", 0) end
+			got = got + n
 		end
 		return room
 	end
-	--: is_function(read, { libc.Descriptor, Number, Number }, { memories.Bytes })
+	--: is_function(read, { child.Film, Number, Number }, { memories.Bytes })
 
-	return function(place)
-		--: is(place, libc.Descriptor)
-		local given = assert((c.dup(0)), "there are no languages")
+	return function()
+		local given = assert(sys.film, "there are no languages")
 		local all = colors.colors_new()
 		if not all then error("there isn't enough memory", 0) end
 		local head, size = "", 0
@@ -83,12 +82,7 @@ return function(sys)
 		end
 		local function write(bytes, where)
 			--: is(bytes, memories.Bytes); is(where, Number)
-			local sent = 0
-			while sent < bytes:size() do
-				local n, reason = c.pwrite(place, bytes:part(sent, bytes:size() - sent), where + sent)
-				if not n and reason ~= c.EINTR then error("cannot write", 0) end
-				sent = sent + (n or 0)
-			end
+			if not sys.place.write(where, bytes) then error("cannot write", 0) end
 		end
 		local found, missing = memory.Bytes(MOST * 12), memory.Bytes(MOST_MISSING)
 

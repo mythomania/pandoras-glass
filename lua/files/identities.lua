@@ -1,19 +1,19 @@
--- Which files are the same, for impls that know them only by a path or another name: a file keeps its identity when it's renamed here, and what comes to its old
--- place is another one. Only for what is done through the same `identities`; what others rename is another file.
+-- File identities for implementations that only have paths: a file keeps its identity when it's renamed, and a new file at its old path gets another one. Only knows of changes made
+-- through the same `identities`; a file renamed by others counts as another file.
 --
---   identities() -> { of(path) -> a String that only this file has, renamed(from, to), removed(path), joined(path, other) }: joined: that `path` is the same file as `other`, at one more place
---   A folder has all in it that begins with its path and "/"
+--   identities.new() -> { of(path) -> a String that is unique to this file, renamed(from, to), removed(path), joined(path, other) }: joined: `path` is another place of the file `other`
+--   A folder contains everything whose path begins with its own and "/"
 local M = {}
 
 --: Identities = { of = Function({ String }, { String }), renamed = Function({ String, String }, {}), removed = Function({ String }, {}), joined = Function({ String, String }, {}) }
 
 function M.new()
-	-- Only for paths where something else was before; the others are named by their folder's identity and their name.
+	-- Only for paths whose file has changed. Others are identified by their folder's identity and their name.
 	local known, count = {}, 0
 	--: is(known, Map(String, String))
 	local function fresh()
 		count = count + 1
-		-- No path has a zero byte.
+		-- Can't be a path, because of the zero byte.
 		return "\0" .. count
 	end
 	local function of(path)
@@ -25,7 +25,7 @@ function M.new()
 		return of(above) .. "/" .. name
 	end
 	--: is_function(of, { String }, { String })
-	-- What is known of a folder's files goes with it.
+	-- Removes and returns the identities of the path and everything below it.
 	local function take(path)
 		--: is(path, String)
 		local taken, below = {}, path .. "/"

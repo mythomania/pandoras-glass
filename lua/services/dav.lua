@@ -45,7 +45,7 @@ local M = {}
 --: Mkcol_takes = { href = String, ["if"] = Optional(String), mkcol = Optional(DAV_mkcol) }
 --: Mkcol_gives = { etag = Optional(String), dav = Optional(String), allow = Optional(String), length = Optional(String), ["content-type"] = Optional(String) }
 --: Delete_takes = { href = String, ["if-match"] = Optional(String), ["if"] = Optional(String) }
---: Move_takes = { href = String, destination = String, overwrite = Optional(OneOf("T", "F")), ["if"] = Optional(String) }
+--: Move_takes = { href = String, destination = String, overwrite = Optional(OneOf("T", "F")), ["if-match"] = Optional(String), ["if"] = Optional(String) }
 --: Sync_collection_sync_collection = { ["sync-token"] = String, ["sync-level"] = String, limit = Optional(Json), prop = List(Json) }
 --: Sync_collection_takes = { href = String, ["sync-collection"] = Sync_collection_sync_collection }
 --: Urn_ietf_params_xml_ns_caldav_mkcalendar = { set = DAV_set }
@@ -2006,8 +2006,10 @@ function M.move(connection, arguments, done, hearing)
 	own.destination = M.write_text(arguments.destination)
 	local v3 = arguments.overwrite
 	if v3 ~= nil then own.overwrite = M.write_text(v3) end
-	local v4 = arguments["if"]
-	if v4 ~= nil then own["if"] = M.write_text(v4) end
+	local v4 = arguments["if-match"]
+	if v4 ~= nil then own["if-match"] = M.write_text(v4) end
+	local v5 = arguments["if"]
+	if v5 ~= nil then own["if"] = M.write_text(v5) end
 	return connection.call("move", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })

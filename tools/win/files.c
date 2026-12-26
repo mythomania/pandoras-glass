@@ -351,9 +351,9 @@ GIVEN int win_about(int what, unsigned char *room, size_t size)
 	if (what == WIN_DIRECTORY || what == WIN_PROGRAM || what == WIN_TEMPORARY) {
 		DWORD length = what == WIN_DIRECTORY ? GetCurrentDirectoryW(32768, wide) : what == WIN_PROGRAM ? GetModuleFileNameW(NULL, wide, 32768) : GetTempPathW(32768, wide);
 		return length && length < 32768 ? own_give(own_path_back(wide), room, size) : own_failure();
-	} else if (what == WIN_LOCAL_DATA || what == WIN_HOME || what == WIN_FONTS) {
+	} else if (what == WIN_LOCAL_DATA || what == WIN_HOME || what == WIN_FONTS || what == WIN_SHARED_DATA) {
 		PWSTR found = NULL;
-		HRESULT result = SHGetKnownFolderPath(what == WIN_LOCAL_DATA ? &FOLDERID_LocalAppData : what == WIN_HOME ? &FOLDERID_Profile : &FOLDERID_Fonts, 0, NULL, &found);
+		HRESULT result = SHGetKnownFolderPath(what == WIN_LOCAL_DATA ? &FOLDERID_LocalAppData : what == WIN_HOME ? &FOLDERID_Profile : what == WIN_FONTS ? &FOLDERID_Fonts : &FOLDERID_RoamingAppData, 0, NULL, &found);
 		char *text = result == S_OK ? own_path_back(found) : own_nothing(ERROR_PATH_NOT_FOUND);
 		CoTaskMemFree(found);
 		return own_give(text, room, size);
@@ -396,6 +396,8 @@ GIVEN int win_only_one(const char *name)
 		HANDLE wait;
 		return own_get_port() && RegisterWaitForSingleObject(&wait, event, is_called, NULL, INFINITE, WT_EXECUTEDEFAULT) ? 1 : own_failure();
 	}
+	// Whoever was started just now may come to the front, and lets the other one do so instead.
+	AllowSetForegroundWindow(ASFW_ANY);
 	SetEvent(event);
 	CloseHandle(event);
 	return 0;
@@ -404,6 +406,35 @@ GIVEN int win_only_one(const char *name)
 GIVEN int win_was_called(void)
 {
 	return InterlockedExchange(&was_called, 0);
+}
+
+// https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-windows-themes asks a class of WinRT for a color; this is where that has it from.
+static HKEY colors;
+static HANDLE colors_changed;
+static LONG is_dark;
+
+static void CALLBACK look_at_colors(void *given, BOOLEAN timed_out)
+{
+	(void)given, (void)timed_out;
+	// First, so that nothing is missed in between.
+	RegNotifyChangeKeyValue(colors, FALSE, REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_THREAD_AGNOSTIC, colors_changed, TRUE);
+	DWORD is_light = 1, size = sizeof is_light;
+	RegGetValueW(colors, NULL, L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &is_light, &size);
+	if (InterlockedExchange(&is_dark, !is_light) != !is_light)
+		own_wake(NULL);
+}
+
+GIVEN int win_is_dark(void)
+{
+	HANDLE wait;
+	if (!colors_changed && own_get_port()) {
+		colors_changed = CreateEventW(NULL, FALSE, FALSE, NULL);
+		if (colors_changed && !RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", 0, KEY_READ, &colors)) {
+			look_at_colors(NULL, FALSE);
+			RegisterWaitForSingleObject(&wait, colors_changed, look_at_colors, NULL, INFINITE, WT_EXECUTEDEFAULT);
+		}
+	}
+	return InterlockedCompareExchange(&is_dark, 0, 0);
 }
 
 // Files ------------------------------------------------------------------------------------------
@@ -435,11 +466,42 @@ static win_file *file_of(HANDLE handle)
 	return file;
 }
 
+HANDLE own_handle_of(win_file *file)
+{
+	return file->handle;
+}
+
+GIVEN win_file *win_open_passing(void)
+{
+	wchar_t folder[MAX_PATH + 1], name[MAX_PATH + 1];
+	if (!GetTempPathW(MAX_PATH, folder) || !GetTempFileNameW(folder, L"own", 0, name))
+		return own_nothing(GetLastError());
+	// Written to the disk only if memory is short.
+	return file_of(CreateFileW(name, GENERIC_READ | GENERIC_WRITE | DELETE, ALL_SHARED, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL));
+}
+
 GIVEN win_file *win_open(const char *path, int how)
 {
 	wchar_t *wide = own_path(path);
 	if (!wide)
 		return NULL;
+	if ((how == WIN_HOLD || how == WIN_HOLD_TARGET) && !*wide) {
+		// All drives together, which are no folder to Windows.
+		free(wide);
+		win_file *file = calloc(1, sizeof *file);
+		if (!file)
+			return own_nothing(ERROR_NOT_ENOUGH_MEMORY);
+		file->handle = INVALID_HANDLE_VALUE;
+		return file;
+	}
+	if (how == WIN_HOLD || how == WIN_HOLD_TARGET) {
+		// Who only asks for attributes shares everything, so it asks to read. Nobody can rename a folder in which something is open.
+		HANDLE handle = CreateFileW(wide, FILE_READ_DATA | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | (how == WIN_HOLD ? FILE_FLAG_OPEN_REPARSE_POINT : 0), NULL);
+		DWORD code = GetLastError();
+		free(wide);
+		SetLastError(code);
+		return file_of(handle);
+	}
 	// Others may rename or remove it meanwhile, as on every other system.
 	HANDLE handle = how == WIN_CREATE ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, ALL_SHARED, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL)
 		: CreateFileW(wide, GENERIC_READ, ALL_SHARED, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -579,32 +641,17 @@ GIVEN int win_sync(win_file *file)
 	return FlushFileBuffers(file->handle) ? 0 : own_failure();
 }
 
-GIVEN int win_look(const char *path, int follows, double *about)
+static int look_at(HANDLE handle, double *about)
 {
-	wchar_t *wide = own_path(path);
-	if (!wide)
-		return own_failure();
 	memset(about, 0, WIN_ABOUT * sizeof *about);
-	if (!*wide) {
-		free(wide);
-		about[0] = WIN_FOLDER, about[8] = 1;
-		return 0;
-	}
-	HANDLE handle = open_to_look(wide, FILE_READ_ATTRIBUTES, follows != 0);
-	DWORD code = GetLastError();
-	free(wide);
-	SetLastError(code);
-	if (handle == INVALID_HANDLE_VALUE)
-		return own_failure();
 	BY_HANDLE_FILE_INFORMATION found;
 	FILE_ATTRIBUTE_TAG_INFO tag = { 0 };
 	FILE_BASIC_INFO basic = { 0 };
 	DWORD type = GetFileType(handle);
 	BOOL ok = GetFileInformationByHandle(handle, &found);
-	code = GetLastError();
+	DWORD code = GetLastError();
 	GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tag, sizeof tag);
 	GetFileInformationByHandleEx(handle, FileBasicInfo, &basic, sizeof basic);
-	CloseHandle(handle);
 	if (!ok && type != FILE_TYPE_DISK) {
 		about[0] = WIN_OTHER, about[8] = 1;
 		return 0;
@@ -630,7 +677,46 @@ GIVEN int win_look(const char *path, int follows, double *about)
 	seconds = changed / TICKS - (changed % TICKS < 0);
 	about[9] = (double)seconds;
 	about[10] = (double)((changed - seconds * TICKS) * 100);
+	long long made = basic.CreationTime.QuadPart > 0 ? basic.CreationTime.QuadPart - UNTIL_1970 * TICKS : 0;
+	seconds = made / TICKS - (made % TICKS < 0);
+	about[13] = (found.dwFileAttributes & FILE_ATTRIBUTE_ENCRYPTED) != 0;
+	about[11] = (double)seconds;
+	about[12] = (double)((made - seconds * TICKS) * 100);
 	return 0;
+}
+
+static int look_at_drives(double *about)
+{
+	memset(about, 0, WIN_ABOUT * sizeof *about);
+	about[0] = WIN_FOLDER, about[8] = 1;
+	return 0;
+}
+
+GIVEN int win_look_open(win_file *file, double *about)
+{
+	return file->handle == INVALID_HANDLE_VALUE ? look_at_drives(about) : look_at(file->handle, about);
+}
+
+GIVEN int win_look(const char *path, int follows, double *about)
+{
+	wchar_t *wide = own_path(path);
+	if (!wide)
+		return own_failure();
+	if (!*wide) {
+		free(wide);
+		return look_at_drives(about);
+	}
+	HANDLE handle = open_to_look(wide, FILE_READ_ATTRIBUTES, follows != 0);
+	DWORD code = GetLastError();
+	free(wide);
+	SetLastError(code);
+	if (handle == INVALID_HANDLE_VALUE)
+		return own_failure();
+	int result = look_at(handle, about);
+	code = GetLastError();
+	CloseHandle(handle);
+	SetLastError(code);
+	return result;
 }
 
 struct win_list {
@@ -814,6 +900,21 @@ typedef struct {
 	// A symbolic link has flags before the names, and a mount point doesn't.
 	WCHAR names[1];
 } link_data;
+
+GIVEN int win_can_write(const char *path)
+{
+	wchar_t *wide = own_path(path);
+	if (!wide)
+		return 0;
+	// FILE_WRITE_DATA is, of a folder, to add files to it.
+	HANDLE handle = CreateFileW(wide, FILE_WRITE_DATA, ALL_SHARED, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+	DWORD code = GetLastError();
+	free(wide);
+	if (handle == INVALID_HANDLE_VALUE)
+		return code == ERROR_SHARING_VIOLATION || code == ERROR_LOCK_VIOLATION;
+	CloseHandle(handle);
+	return 1;
+}
 
 GIVEN int win_read_link(const char *path, unsigned char *room, size_t size)
 {

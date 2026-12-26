@@ -1,4 +1,4 @@
--- Large contents and parts of things (docs/store.md, section 2), with a manga page: a picture, marks for who is on it, dialogue that a
+-- Large contents and parts of things (docs/store.md, "Parts and large contents"), with a manga page: a picture, marks for who is on it, dialogue that a
 -- program reads and a person corrects, and finding the page again by all of that.
 local support = ...
 local contents = require("things.contents")

@@ -1,5 +1,5 @@
 -- Readers of sources that programs can read, for the C library and HarfBuzz: each turns one notation into claims. They
--- run here while claims are developed, and what they write ships in data/c/claims. docs/c.md, section 5, has the rules.
+-- run here while claims are developed, and what they write ships in data/c/claims. docs/c.md, "Writing claims", has the rules.
 --
 -- reader(read, list, header, add): read(path) -> a file of the source; list(directory, ending) -> the names in it;
 --   header: of the library, from lua/bind; add(function, parameters, place, claims): claims as text

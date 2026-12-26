@@ -14,7 +14,7 @@
 #     llvm. ffmpeg also needs meson, nasm, patch and pkgconf.
 #   windows-x86_64: with a cross compiler of MinGW-w64 on any system, whose name
 #     begins with what CROSS says. Only the libraries that Lua uses there: win,
-#     harfbuzz, rows and tls. They need nothing but what Windows has.
+#     shut, harfbuzz, ffmpeg, rows and tls. They need nothing but what Windows has. ffmpeg needs the same as above.
 #
 # JOBS: how many programs make starts at once, for ffmpeg.
 set -eu
@@ -32,7 +32,7 @@ esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
 case "$target" in
-	windows-*) all="win harfbuzz rows tls" ;;
+	windows-*) all="win shut harfbuzz ffmpeg rows tls" ;;
 	*) all="zlib harfbuzz box2d box3d ffmpeg rows tls colors languages" ;;
 esac
 libs=${*:-$all}
@@ -144,14 +144,23 @@ build_box3d() {
 # calculation of bwdif is there, for comb.c. ffmpeg.patch says itself what it changes. Without --enable-gpl and
 # --enable-nonfree, so the LGPL applies.
 build_ffmpeg() {
-	arch=${target#linux-}
+	arch=${target#*-} system=${target%%-*}
 	for name in zlib dav1d ffmpeg; do eval "$name=\$(fetch $name \"\$work\")"; done
 	prefix=$work/prefix
 	mkdir -p "$prefix/include" "$prefix/lib"
 	cd "$zlib"
 	$cc -c -fPIC -O2 adler32.c crc32.c inffast.c inflate.c inftrees.c compress.c deflate.c trees.c uncompr.c zutil.c
-	ar=ar cross=
-	if [ "$target" != "$host" ]; then
+	ar=ar cross= ld= libs=
+	if [ "$system" = windows ]; then
+		ar=${CROSS:-x86_64-w64-mingw32-}ar
+		cross="--enable-cross-compile --target-os=mingw32 --cross-prefix=${CROSS:-x86_64-w64-mingw32-} --enable-w32threads"
+		# As shared does it. A compiler's own choice can need a library for threads that Windows doesn't have.
+		ld=-nodefaultlibs libs="-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -ladvapi32 -luser32 -lkernel32 -lbcrypt -Wl,--end-group"
+		{
+			printf "[binaries]\nc = '%s'\nar = '%s'\nstrip = '%s'\n" "$cc" "$ar" "$strip"
+			printf "[host_machine]\nsystem = 'windows'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n" "$arch" "$arch"
+		} >"$work/cross"
+	elif [ "$target" != "$host" ]; then
 		ar=llvm-ar
 		cross="--enable-cross-compile --target-os=linux --nm=llvm-nm --ranlib=llvm-ranlib"
 		{
@@ -171,7 +180,7 @@ build_ffmpeg() {
 	cd "$ffmpeg"
 	patch -p1 <"$here/ffmpeg.patch" >&2
 	PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig ./configure --cc="$cc" --ar=$ar --arch="$arch" $cross \
-		--pkg-config=pkg-config --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" \
+		--pkg-config=pkg-config --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib $ld" --extra-libs="$libs" \
 		--disable-autodetect --disable-programs --disable-doc --disable-debug --enable-pic \
 		--disable-avdevice --disable-filters --enable-filter=bwdif --disable-network --disable-encoders --disable-muxers --disable-hwaccels \
 		--disable-protocols --enable-protocol=fd --enable-libdav1d --enable-zlib >&2
@@ -179,8 +188,15 @@ build_ffmpeg() {
 	echo "{ global: av_*; avcodec_*; avformat_*; avio_*; avsubtitle_*; avutil_*; sws_*; swscale_*; swr_*; swresample_*;
 		comb_*;
 		local: *; };" >"$work/public"
+	exported="-Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script=$work/public"
+	if [ "$system" = windows ]; then
+		$cc -c -O2 -I. -I"$here/../data/c/ffmpeg" -o "$work/comb.o" "$here/comb.c"
+		{ echo EXPORTS; ${CROSS:-x86_64-w64-mingw32-}nm -g --defined-only "$work/comb.o" lib*/lib*.a 2>/dev/null | sed -nE 's/^[0-9a-f]+ ([TDRB]) ((av|avcodec|avformat|avio|avsubtitle|avutil|sws|swscale|swr|swresample|comb)_[a-zA-Z0-9_]*)$/\2 \1/p' \
+			| sed 's/ T$//; s/ [DRB]$/ DATA/' | sort -u; } >"$work/public.def"
+		exported=$work/public.def
+	fi
 	# -s: the names of what isn't exported are 2 MB.
-	shared libffmpeg.so -Wl,-s -Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script="$work/public" -Wl,--gc-sections \
+	shared libffmpeg.so -Wl,-s $exported -Wl,--gc-sections \
 		-I. -I"$here/../data/c/ffmpeg" "$here/comb.c" \
 		-Wl,--whole-archive libavformat/libavformat.a libavcodec/libavcodec.a libswscale/libswscale.a \
 		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive libavfilter/libavfilter.a \
@@ -255,6 +271,11 @@ build_win() {
 	set -- "$here"/win/*.c
 	shared libwin.so -std=gnu17 -I"$here/../data/c/win" "$@" -lmswsock -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -luserenv -lgdi32 -limm32 \
 		-ldwmapi -lntdll
+}
+
+# The inside of a process that is shut in on Windows. Nothing here may need user32.dll, which such a process can't load.
+build_shut() {
+	shared libshut.so -std=gnu17 -I"$here/../data/c/shut" "$here/shut.c"
 }
 
 for lib in $libs; do

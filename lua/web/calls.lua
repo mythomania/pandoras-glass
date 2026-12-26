@@ -1,5 +1,5 @@
 -- What one device asks for over HTTP, and what became of it: a change that breaks isn't done a second time, and the device can find out how it ended. An answer that
--- takes long doesn't keep its connection. docs/interfaces.md, "When the line breaks", has the reasons.
+-- takes long doesn't keep its connection. docs/interfaces.md, "When the connection breaks", has the reasons.
 --
 --   calls.new({ reached, now_ms(), random(count), began_ms, soon() }) -> Calls; reached: web.reaching's, of the device. began_ms: since when it's certain that a key that
 --     isn't known never came: the start of the program. soon(): turn has to be called in the next turn of the program
@@ -121,7 +121,7 @@ local function begin(self, key, question, is_patient, hear, start)
 	local count = 0
 	for _, one in pairs(self.all) do if not one.answer then count = count + 1 end end
 	if count >= MOST then
-		hear(not_now("Too much is under way."))
+		hear(not_now("Too many requests at once."))
 		return function() end
 	end
 	local call = { key = key, question = question, is_late = false, running = nil, answer = nil, hearers = {}, waiting = {}, forgets_at = nil }
@@ -181,7 +181,7 @@ function Calls:find(key, is_patient, hear)
 	if before then return listen(self, before, is_patient, hear) end
 	local now = self.now_ms()
 	-- It may still be on its way, and whoever hears of this takes it as not done.
-	self.all[key] = { key = key, question = nil, is_late = false, running = nil, answer = not_now("It came too late."), hearers = {}, waiting = {}, forgets_at = now + KNOWN_MS }
+	self.all[key] = { key = key, question = nil, is_late = false, running = nil, answer = not_now("The request arrived too late."), hearers = {}, waiting = {}, forgets_at = now + KNOWN_MS }
 	self.soon()
 	hear(said(404, '{"is":"unknown","knows_ms":' .. ("%d"):format(math.min(now - self.began_ms, KNOWN_MS)) .. "}"))
 	return function() end

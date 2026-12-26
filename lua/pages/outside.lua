@@ -200,7 +200,7 @@ function M.said(report)
 		end
 	end
 	local shown = math.min(3, #names)
-	return "Not shown as it is meant to be: " .. table.concat(names, ", ", 1, shown) .. (#names > shown and " and " .. #names - shown .. " more" or "")
+	return "Not fully supported on this page: " .. table.concat(names, ", ", 1, shown) .. (#names > shown and " and " .. #names - shown .. " more" or "")
 end
 --: is_function(M.said, { Report }, { Optional(String) })
 

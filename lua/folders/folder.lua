@@ -1,43 +1,45 @@
--- A place with files and folders in it, each with one name, wherever that is. What a file is by itself is lua/files/file.lua.
+-- Folders: named files and folders in a place. Files themselves are described in lua/files/file.lua.
 --
 --   Folder:
---     list(told): what is directly in it, in no particular order, and each name once
---     find_one(name, told): the Entry with this name, as it is now, or nil if there is none
---     add_file(file, told): fails if there is something with this name already
---     add_file_in_pieces(file, told): the same with a Writing, for what is too much to have at once. size_bytes: nil if it isn't known; some fail then, as they write it first
---     add_same_file(placed, told): a file that is here somewhere gets one more place, and stays the same file at both (a hard link)
---     add_folder(name, told): fails if the name is there already; it's empty then
---     add_link(link, told): leads_to: from this folder on, or from the outermost if it begins with "/". Nothing has to be there
---     follow_changes(follower): the name of what was added, changed or went directly in it. What it is now, list says. A change that is made in several
---       steps can be told several times. What is told as added can be a name that a Writing has until it's finished
---   What is in it is an Entry, by `is`. Each is as it was when it was told, and isn't changed by what happens later:
---     "file" and "folder": is_same_place(other): whether both are at the same place, whatever is there by now
---       rename(name, told), move_to(place, told): in one step: there is no time at which it's neither here nor there. Fails if something has that name already, or if
---         somebody else has changed the file since. move_to fails for a folder of another place, such as another server; move_by_copying is for that
---     "file": a PlacedFile. file: what is there. What was changed through this very `file`, or through what came of it, isn't somebody else's change: remove, rename and
---         move_to go on with it, and what they tell has the file as it is by then
---       remove(told): takes it out of this folder. The file is gone if it had no other place. Fails if somebody else has changed it since
---       count_places: how many it has, in this folder and in others; nil if nobody knows. If it has several, file.replace is nil, as it could only be replaced at one
---       make_separate(told): this place gets a copy, and so a file of its own
---     "folder": a Folder itself. remove_if_empty(told): fails if there is something in it. rename, move_to: with all that is in it. is_same_as(other): the same folder, also
---       after renaming it here, as with a File
---     "link": leads_to: as it's written, and nothing follows it
---     "other": what is none of that, such as a device
---   A name is bytes, without "/" and "\0", and isn't "", "." or "..". Some folders can't have every name: they fail, and say why.
+--     list(told): the direct entries, unordered, each name once
+--     find_one(name, told): the current Entry with this name, or nil
+--     add_file(file, told), add_folder(name, told): fail if the name exists
+--     add_file_in_pieces(file, told): the same with a Writing, for large content. size_bytes: nil if unknown, which some implementations refuse because they send it first
+--     add_same_file(placed, told): gives a file of this storage another place (a hard link)
+--     add_link(link, told): leads_to: relative to this folder, or to the outermost one if it starts with "/". The target needn't exist
+--     follow_changes(follower): the names of direct entries that were added, changed or removed. One change can be reported several times, and temporary names of a Writing can appear
+--   Entry, distinguished by `is`; a snapshot:
+--     Operations on an entry apply to exactly what was returned, and fail with "NAME was changed since" if something else has its name now. Files must also have the same content. This
+--       also holds for entries that were found, added or followed. Looking up the name again before an operation loses this protection
+--     told_by: distinguishes this entry from others that may take its place, for code that only has the values, such as a page. "": the server provides nothing to tell them apart, and
+--       operations apply to any entry of this kind and name. Implementations document the remaining race conditions
+--     "file" and "folder": is_same_place(other): whether both are at the same place, whatever is there now
+--       rename(name, told), move_to(place, told): atomic. Fail if the name exists, or if others have changed the file. move_to fails across storages; use move_by_copying there
+--     "file": a PlacedFile. file: the File. Changes made through this `file`, or through Files derived from it, don't count as changes by others: remove, rename and move_to still work and
+--         return the current file
+--       remove(told): removes it from this folder, and deletes the file if this was its only place
+--       count_places: the number of places, in any folder; nil if unknown. With several, file.replace is nil, because it could only replace one
+--       make_separate(told): gives this place its own copy
+--     "folder": also a Folder. remove_if_empty(told): fails if it isn't empty. rename, move_to: with its content. is_same_as(other): the same folder, also after it was renamed
+--     "link": leads_to: the target as stored. Links are never followed
+--     "other": anything else, such as a device
+--   A name is a byte string without "/" and "\0", and not "", "." or "..". Folders with further restrictions fail with a reason.
 --
--- What is made of these, for any folder. The Running of all that copies has progress:
---   folder.add_copy(file, place, told): a file with this content. Lost can be that it's a program, and its properties. When it was changed is always lost
---   folder.copy_folder(from, place, most_bytes, told): a folder with all that is in `from`. Lost can be links, also those that lead out of what is copied, what is neither
---     file, folder nor link, that several places had the same file, and what is lost with add_copy. most_bytes: it fails before there is more than that; nil: any amount. What
---     was copied until then stays
---   folder.move_by_copying(placed, place, told): copies, and then removes. It can stop between the two; then both are there, and it's "failed" or "unclear"
---   folder.find(folder, name, told): as find_one, for who needs it: "failed" if there is none
---   folder.remove_with_contents(subfolder, told): removes one after the other, and stops at the first that it can't. Those before are gone then
---   folder.leads_out(path, leads_to): whether a link in the folder `path` of something, "" or "a/b", leads out of it
--- For impls:
---   folder.problem_of_name(name) -> why nothing can be called that, or nil
---   An impl of `file` lets its PlacedFile know what each change has made of it.
---   folder.subfolder(name, folder, own) -> a Subfolder. own: what a Folder doesn't have
+-- For any folder. Functions that copy report progress:
+--   folder.add_copy(file, place, told): a new file with this content. Can lose properties and the executable flag, and always loses the modification time
+--   folder.copy_folder(from, place, most_bytes, told): copies recursively. Can lose links, including all that lead outside, special files, hard links between files, and what add_copy loses.
+--     most_bytes: fails before exceeding this; nil: no limit. After a failure, what was copied remains
+--   folder.move_by_copying(placed, place, told): copies, then removes. If it's interrupted in between, both exist, and the result is "failed" or "unclear"
+--   folder.find(folder, name, told): as find_one, but "failed" if there is none
+--   folder.remove_with_contents(subfolder, told): removes recursively, and stops at the first failure; what was already removed is gone. It removes the current content, so with a told_by of
+--     "" that can be the content of a different folder
+--   folder.find_seen(folder, name, seen, told): as find, but "failed" unless the entry's told_by equals seen. nil: any
+--   folder.remove_at(folder, name, seen, told): removes that entry, folders recursively
+--   folder.leads_out(path, leads_to): whether a link in the folder `path` ("" or "a/b") leads out of the whole
+-- For implementations:
+--   folder.problem_of_name(name) -> why a name isn't allowed, or nil
+--   The File of a PlacedFile must inform it of each change.
+--   folder.subfolder(name, folder, own) -> a Subfolder. own: the fields that a Folder doesn't have
 local files = require("files.file")
 local results = require("results")
 
@@ -51,15 +53,15 @@ local M = {}
 --: NewPlace = { folder = Folder, name = String }
 --: NewPlaceOfFile = { file = files.File, name = String }
 --: NewFileWriting = results.Writing(PlacedFile)
---: PlacedFile = { is = "file", name = results.Key(String), file = files.File, is_same_place = Function({ PlacedFile }, { Boolean }), count_places = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), rename = Optional(Function({ String, results.Told(PlacedFile) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(PlacedFile) }, { Running })), make_separate = Optional(results.Idempotent(Function({ results.Told(PlacedFile) }, { Running }))) }
+--: PlacedFile = { is = "file", told_by = String, name = results.Key(String), file = files.File, is_same_place = Function({ PlacedFile }, { Boolean }), count_places = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), rename = Optional(Function({ String, results.Told(PlacedFile) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(PlacedFile) }, { Running })), make_separate = Optional(results.Idempotent(Function({ results.Told(PlacedFile) }, { Running }))) }
 --: Folder = { list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.Told(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.Told(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.Told(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
---: Subfolder = { is = "folder", name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })), list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.Told(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.Told(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.Told(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
+--: Subfolder = { is = "folder", told_by = String, name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })), list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.Told(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.Told(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.Told(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
 --: extends(Subfolder, Folder)
---: Link = { is = "link", name = results.Key(String), leads_to = String, remove = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
---: Other = { is = "other", name = results.Key(String), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
+--: Link = { is = "link", told_by = String, name = results.Key(String), leads_to = String, remove = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
+--: Other = { is = "other", told_by = String, name = results.Key(String), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
 --: Entry = OneOf(PlacedFile, Subfolder, Link, Other)
--- What only a folder has that is in another.
---: InAnother = { is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })) }
+-- The fields that only a Subfolder has.
+--: InAnother = { told_by = String, is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })) }
 
 function M.problem_of_name(name)
 	--: is(name, String)
@@ -72,7 +74,7 @@ function M.subfolder(name, folder, own)
 	--: is(name, String)
 	--: is(folder, Folder)
 	--: is(own, InAnother)
-	return { is = "folder", name = name, is_same_as = own.is_same_as, is_same_place = own.is_same_place, remove_if_empty = own.remove_if_empty, rename = own.rename, move_to = own.move_to,
+	return { is = "folder", told_by = own.told_by, name = name, is_same_as = own.is_same_as, is_same_place = own.is_same_place, remove_if_empty = own.remove_if_empty, rename = own.rename, move_to = own.move_to,
 		list = folder.list, find_one = folder.find_one, add_file = folder.add_file, add_file_in_pieces = folder.add_file_in_pieces, add_same_file = folder.add_same_file, add_folder = folder.add_folder, add_link = folder.add_link,
 		follow_changes = folder.follow_changes }
 end
@@ -106,7 +108,7 @@ function M.find(folder, name, told)
 end
 --: is_function(M.find, { Folder, String, results.Told(Entry) }, { Running })
 
--- Gives the copy what was known about the file: next_(losses).
+-- Copies the metadata and properties; next_(losses).
 local function add_what_is_known(steps, from, to, next_)
 	--: is(steps, results.ProgressingSteps)
 	--: is(from, files.File)
@@ -173,12 +175,12 @@ function M.add_copy(file, place, told)
 		--: is(result, results.Result(PlacedFile))
 		if result.is ~= "done" then return told(result) end
 		add_what_is_known(steps, file, result.value.file, function(losses)
-			-- As it is with all that.
+			-- Read again, so that it includes the metadata.
 			steps.now(M.find(folder, name, function(found)
 				--: is(found, results.Result(Entry))
 				if found.is ~= "done" then return told(found) end
 				local copy = found.value
-				if copy.is ~= "file" then return told(results.failed(name .. " was changed since")) end
+				if copy.is ~= "file" or copy.file.size_bytes ~= result.value.file.size_bytes then return told(results.failed(name .. " was changed since")) end
 				told(results.with_losses(copy, losses))
 			end))
 		end)
@@ -233,7 +235,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 		--: is(what, String); is(why, String)
 		losses[#losses + 1] = { what = what, why = why }
 	end
-	-- Reads as the file does, but not more than is left: what an archive says of sizes needn't be so.
+	-- Limits reading to what remains of most_bytes, because sizes given by archives can be wrong.
 	local function limited(file)
 		--: is(file, files.File)
 		if not most_bytes then return file end
@@ -246,7 +248,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 				part_told(part)
 			end)
 		end
-		-- Without a size it's read in pieces.
+		-- Files of unknown size are read in pieces.
 		local own = { is_same_as = file.is_same_as, size_bytes = nil, is_program = file.is_program, loses_if_changed = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(own, files.File)
 		own.read = function(content_told) return files.read_whole(own, content_told) end
 		return own
@@ -347,5 +349,38 @@ function M.remove_with_contents(subfolder, told)
 	return steps.running
 end
 --: is_function(M.remove_with_contents, { Subfolder, results.Told(Nothing) }, { Running })
+
+function M.find_seen(folder, name, seen, told)
+	--: is(folder, Folder)
+	--: is(name, String)
+	--: is(seen, Optional(String))
+	--: is(told, results.Told(Entry))
+	return M.find(folder, name, function(found)
+		if found.is == "done" and seen and found.value.told_by ~= seen then return told(results.failed(name .. " was changed since")) end
+		told(found)
+	end)
+end
+--: is_function(M.find_seen, { Folder, String, Optional(String), results.Told(Entry) }, { Running })
+
+function M.remove_at(folder, name, seen, told)
+	--: is(folder, Folder)
+	--: is(name, String)
+	--: is(seen, Optional(String))
+	--: is(told, results.Told(Nothing))
+	local steps = results.steps()
+	steps.now(M.find_seen(folder, name, seen, function(found)
+		if found.is ~= "done" then return told(found) end
+		local entry, remove = found.value, nil
+		--: is(remove, Optional(Function({ results.Told(Nothing) }, { Running })))
+		if entry.is == "folder" then return steps.now(M.remove_with_contents(entry, told))
+		elseif entry.is == "file" then remove = entry.remove
+		elseif entry.is == "link" then remove = entry.remove
+		else remove = entry.remove end
+		if not remove then return told(results.failed("nothing can be removed there")) end
+		steps.now(remove(told))
+	end))
+	return steps.running
+end
+--: is_function(M.remove_at, { Folder, String, Optional(String), results.Told(Nothing) }, { Running })
 
 return M

@@ -69,7 +69,7 @@ function M.open(o)
 		end }
 	end
 	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
-	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Into which folder" or "Find or do", help = wants_folder and "A name, or a place such as ~/Documents" or "A name, words in a text, something to do, or a place such as ~/Documents", look = function() return o.seen().palette end, blank = o.blank, close = function()
+	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Choose a folder" or "Search files and actions", help = wants_folder and "Folder name, or a path such as ~/Documents" or "File name, text, action, or a path such as ~/Documents", look = function() return o.seen().palette end, blank = o.blank, close = function()
 		-- What was picked says so itself.
 		is_over = true
 		local window = opened
@@ -77,7 +77,7 @@ function M.open(o)
 			window.pass_on()
 			window.close()
 		end
-	end, nothing = function(words) return words == "" and "Nothing has been opened yet." or "Nothing here has “" .. words .. "”." end, ask = function(words, add)
+	end, nothing = function(words) return words == "" and "No recent items" or "No results for “" .. words .. "”" end, ask = function(words, add)
 		if words:find("^[~/]") then
 			o.complete(words, function(all)
 				local out = {} --: is(out, List(palettes.Item))
@@ -88,7 +88,7 @@ function M.open(o)
 		end
 		local out = {} --: is(out, List(palettes.Item))
 		local last = {} --: is(last, List(palettes.Item))
-		if not wants_folder then for _, one in ipairs(o.actions()) do if begins(one.label, words) then
+		if not wants_folder then for _, one in ipairs(o.actions()) do if begins(one.label .. " " .. (one.words or ""), words) then
 			if one.is_last and words == "" then last[#last + 1] = one
 			else
 				one.is_first = true
@@ -111,7 +111,7 @@ function M.open(o)
 		end, function()
 			if wants_folder then return end
 			local name = words:match("^%s*(.-)%s*$") or words
-			add({ { key = "new text", label = "New text “" .. name .. "”", note = "", hint = nil, small = nil, run = function() o.new_text(name) end } })
+			add({ { key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() o.new_text(name) end } })
 		end)
 		return running
 	end })
@@ -119,12 +119,13 @@ function M.open(o)
 	local commands = palette.commands()
 	commands.quit = bindings.does(o.quit)
 	commands["palette close"] = bindings.does(function() finish(nil) end)
-	local window, why = o.windows:open({ title = wants_folder and "Into which folder" or "Find or do", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
+	local window, why = o.windows:open({ title = wants_folder and "Choose a folder" or "Search files and actions", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
 		edge = edged(function()
 			local seen = o.seen()
 			return seen.line, seen.round.window
 		end), behind = function(can, is_free)
 			o.blurs(can)
+			if not o.seen().blurs.finder then return nil end
 			return is_free and o.seen().round.window or 0
 		end, frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = palette.page, pictures = palette.pictures }),
 		passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function() end, take = function(given)

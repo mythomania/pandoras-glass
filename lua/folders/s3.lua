@@ -1,13 +1,13 @@
--- A folder in a store that is compatible with S3 (net.smithy, data/net/s3.json).
+-- A folder in S3-compatible storage (net.smithy, data/net/s3.json).
 --
---   s3({ tools, connection, bucket, path }) -> a folder.Folder. path: what all names in it begin with, such as "photos/2026/", or "" for the whole bucket
+--   s3({ tools, connection, bucket, path }) -> a folder.Folder. path: the prefix of all names in it, such as "photos/2026/", or "" for the whole bucket
 --
--- S3 has no folders, only names with "/" in them. A folder here is an empty object called "NAME/", as most programs do it. Others don't make
--- one: their folder is there as long as something is in it, and gone when the last file is. What has a name that no folder can hold, such as in
--- "a//b", isn't listed. Changes are the store's own "only if", so none is overwritten unnoticed; but that a file and a folder have the same
--- name can only be looked for first.
--- There's no renaming, as the store has none: whoever needs it copies (folder.move_by_copying). Nor are there links, programs, or being told of changes.
--- Pieces that were written and neither finished nor given up, as when the program ends, stay in the store and cost money until somebody removes them.
+-- S3 has no folders, only names that contain "/". A folder here is an empty object called "NAME/", as in most programs. Folders of other programs may have no such object, and only exist while
+-- something is in them. Names that aren't possible in a folder, such as in "a//b", aren't listed. Changes use conditional requests, so nothing is overwritten unnoticed. Only a file and a
+-- folder with the same name can't be excluded, just checked beforehand. A folder is nothing but its name, so it can't be replaced by another. Tags can't be set conditionally, so they can be
+-- set for an object that has just replaced this one.
+-- S3 can't rename, so there is only folder.move_by_copying. Links, the executable flag and following changes aren't supported either.
+-- If the program is killed during an upload in pieces, the uploaded pieces remain and cost money until they are removed.
 local folders = require("folders.folder")
 local outcomes = require("services.outcomes")
 local places_of = require("folders.places")
@@ -29,7 +29,7 @@ return function(options)
 	local objects = s3_objects.new({ tools = tools, connection = connection, bucket = bucket, key_property = nil })
 	local places, there, trouble, write, beginning = objects.places, s3_objects.there, s3_objects.trouble, objects.write, objects.beginning
 
-	-- next_ is told whether any name begins with it, but for one that is `but` itself.
+	-- next_(whether any name begins with prefix, other than `but` itself)
 	local function is_any_below(steps, prefix, but, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(prefix, String)
@@ -48,14 +48,14 @@ return function(options)
 		--: is(key, String)
 		--: is(found, Found)
 		local latest = { found = found } --: is(latest, s3_objects.Latest)
-		return places.placed(key, { is = "file", name = found.name, file = objects.file(key, found, latest), is_same_place = places_of.never, count_places = 1, remove = function(told) return objects.delete(key, latest.found, told) end })
+		return places.placed(key, { is = "file", told_by = found.tag, name = found.name, file = objects.file(key, found, latest), is_same_place = places_of.never, count_places = 1, remove = function(told) return objects.delete(key, latest.found, told) end })
 	end
 	--: is_function(M.placed, { String, Found }, { folders.PlacedFile })
 
 	function M.subfolder(path, name)
 		--: is(path, String)
 		--: is(name, String)
-		return places.subfolder(path:sub(1, -2), folders.subfolder(name, M.folder(path), { is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
+		return places.subfolder(path:sub(1, -2), folders.subfolder(name, M.folder(path), { told_by = path, is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
 			local steps = results.steps()
 			is_any_below(steps, path, path, told, function(is_any)
 				if is_any then return told(results.failed(name .. " isn't empty")) end
@@ -98,7 +98,7 @@ return function(options)
 		end
 		--: is_function(placing, { String }, { Function({ Found }, { folders.PlacedFile }) })
 		return {
-			-- What begins with the name, and the shortest of these first. "NAME-other" can come between NAME and "NAME/".
+			-- Lists names with this prefix, shortest first. "NAME-other" can come between NAME and "NAME/".
 			find_one = function(name, told)
 				if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
 				local steps = results.steps()
@@ -142,7 +142,7 @@ return function(options)
 					if is_any then return told(there(name)) end
 					steps.now(s3.ListObjectsV2(connection, { Bucket = bucket, Prefix = path .. name, MaxKeys = 1 }, outcomes.expect(false, told, function(answer)
 						--: is(answer, s3.ListObjectsV2_gives)
-						-- The first is the shortest: names are sorted.
+						-- Names are sorted, so the exact name comes first.
 						local first = answer.Contents and answer.Contents[1]
 						if first and first.Key == path .. name then return told(there(name)) end
 						steps.now(s3.PutObject(connection, { Bucket = bucket, Key = own, Body = "", IfNoneMatch = "*" }, function(put, outcome)

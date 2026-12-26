@@ -13,8 +13,9 @@
 -- that can be executed.
 local bit = require("bit")
 local libc = require("c.libc")
+local processes = require("locked.process")
 
---: Limits = { memory = Number, file = Number }
+--: local Limits = processes.Limits
 -- on_true, on_false: names of places in the program, or "" for what follows
 --: Step = { code = Number, k = Number, on_true = String, on_false = String }
 

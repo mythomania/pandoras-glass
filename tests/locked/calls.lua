@@ -51,7 +51,7 @@ for name in ([[read write pread64 pwrite64 pwritev2 lseek fstat close brk munmap
 	may[c["SYS_" .. name]] = true
 end
 
-local helps, why = require("locked.lock")(c, sys.architecture, { memory = 2 ^ 30, file = 4096 })
+local helps, why = require("linux.lock")(c, sys.architecture, { memory = 2 ^ 30, file = 4096 })
 if helps == nil then error(why, 0) end
 
 local function whole(value) return ffi.new("long", value) end

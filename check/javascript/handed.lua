@@ -63,13 +63,13 @@ local function tag_of(records)
 			return name
 		end
 	end
-	return refuse("records in a OneOf that no field tells apart", "give each a field with a text of its own: is = \"here\"")
+	return refuse("the records in this OneOf have no field that distinguishes them", "add a field with a different string literal to each, such as is = \"here\"")
 end
 
 -- What is read and written has a function of its own, whose types are written down.
 local function named(one)
 	if one.is == "record" and not one.annotation then
-		refuse("a record without a name of its own, or in a OneOf without one", "declare the type: --: Name = ...")
+		refuse("a record type has no name of its own", "declare the record, or the OneOf that contains it, as a named type: --: Name = ...")
 	end
 	return one
 end
@@ -102,23 +102,23 @@ local function new_reader(module_name)
 	local function describe_table(type)
 		local shape = shapes.shape(type)
 		if shape == "class" or type.instances then
-			refuse("an object of a class", "a record with what is needed of it can cross")
+			refuse("it contains an instance of a class", "pass a record with the values that the page needs")
 		elseif shape == "list" and type.index then
 			local of = describe(own_type(type.index.value))
 			if of.is == "nil" or of.is == "one" and of.of[1].is == "nil" then
-				refuse("a list with nil in it")
+				refuse("a list can't contain nil", "leave the item out, or use a value such as \"\" or false")
 			end
 			return { is = "list", of = of, annotation = annotation_of("List", { of }) }
 		elseif shape == "set" then
 			local of = describe(own_type(type.index.key))
 			if of.is ~= "text" and of.is ~= "number" then
-				refuse("a set of something else than texts or numbers")
+				refuse("a set can only contain strings or numbers")
 			end
 			return { is = "set", of = of, annotation = annotation_of("Set", { of }) }
 		elseif shape == "map" then
 			local key, of = describe(own_type(type.index.key)), describe(own_type(type.index.value))
 			if key.is ~= "text" and key.is ~= "number" then
-				refuse("a map with other keys than texts or numbers")
+				refuse("map keys must be strings or numbers")
 			end
 			return { is = "map", key = key, of = of, annotation = annotation_of("Map", { key, of }) }
 		elseif shape == "record" then
@@ -126,7 +126,7 @@ local function new_reader(module_name)
 			known[type] = record
 			for _, name in ipairs(sorted_keys(type.fields)) do
 				if not name:find("^[%a_][%w_]*$") then
-					refuse("a field that isn't a name")
+					refuse("field names must be valid identifiers")
 				end
 				local one = named(describe(own_type(type.fields[name])))
 				record.fields[#record.fields + 1] = { name = name, type = one }
@@ -134,7 +134,7 @@ local function new_reader(module_name)
 			end
 			return record
 		end
-		return refuse("a table of fixed places, or one of which nothing is known", "a List, a Map, a Set or a record can cross")
+		return refuse("the kind of this table is unknown, or it's a tuple", "use a List, a Map, a Set or a record")
 	end
 
 	local function describe_one(type)
@@ -147,9 +147,9 @@ local function new_reader(module_name)
 		elseif type.kind == "table" then
 			return describe_table(type)
 		elseif type.kind == "function" then
-			return refuse("a function", "a thing's functions can only be called where they are")
+			return refuse("it contains a function", "put the function directly into the object that is handed to the page")
 		end
-		return refuse("a type of its own that JSON doesn't have")
+		return refuse("this type can't be represented in JSON")
 	end
 
 	function describe(type)
@@ -158,7 +158,7 @@ local function new_reader(module_name)
 		end
 		local list, any = shapes.members(type)
 		if any or #list == 0 then
-			refuse("something whose type isn't known")
+			refuse("the type is unknown", "declare it: --: is(name, String)")
 		end
 		local name = type.kind == "union" and name_of(type) or nil
 		if #list == 1 and not name then
@@ -190,8 +190,8 @@ local function new_reader(module_name)
 			end
 		end
 		if others > 1 or others == 1 and #records > 0 then
-			refuse("a OneOf with a list, set or map beside another table, which Lua can't tell apart",
-				"a record around it, with a text that tells which: { is = \"here\", ids = List(String) }")
+			refuse("Lua can't distinguish the list, set or map in this OneOf from the other table",
+				"wrap it in a record with a distinguishing string: { is = \"here\", ids = List(String) }")
 		end
 		if texts and texts.only then
 			table.sort(texts.only)
@@ -593,9 +593,9 @@ local function function_of(name, type, describe)
 		return pack.rest and not pack.rest.unstated
 	end
 	if has_more(type.params) or has_more(type.results) then
-		refuse("a function that takes or gives any number of values")
+		refuse("functions with a variable number of parameters or results aren't supported", "use a List")
 	elseif #type.params > #LETTERS then
-		refuse("a function that takes more than " .. #LETTERS .. " values", "one record can hold them")
+		refuse("a function can have at most " .. #LETTERS .. " parameters", "combine them in a record")
 	end
 	local then_type = #type.params > 0 and shapes.members(type.params[#type.params])[1]
 	then_type = then_type and then_type.kind == "function" and then_type or nil
@@ -604,9 +604,9 @@ local function function_of(name, type, describe)
 	end
 	if then_type then
 		if #type.results > 0 then
-			refuse("a function that gives something and also takes a function", "one that asks gives nothing")
+			refuse("a function with a callback can't also return a value", "pass the value to the callback")
 		elseif #then_type.params ~= 1 or has_more(then_type.params) or #then_type.results > 0 then
-			refuse("a question whose answer isn't exactly one value", "Function({ Answer }, {})")
+			refuse("the callback must take exactly one value and return nothing", "declare it as Function({ Answer }, {})")
 		end
 		local gives = named(describe(then_type.params[1]))
 		if is_end(gives) then
@@ -616,13 +616,13 @@ local function function_of(name, type, describe)
 	elseif #type.results == 0 then
 		return { name = name, kind = "change", takes = takes }
 	elseif #type.results > 1 then
-		refuse("a function that gives several values", "one record can hold them")
+		refuse("a function can only return one value", "combine them in a record")
 	end
 	local gives = describe(type.results[1])
 	local waiting = case_of(gives, "waiting")
 	if not waiting or #waiting.fields > 1 then
-		refuse("a function that gives something and hasn't the case { is = \"waiting\" }",
-			"what it gives comes later in a page, so whoever reads it has to deal with that: OneOf(..., { is = \"waiting\" })")
+		refuse("the return type has no case { is = \"waiting\" }",
+			"the value arrives later in a page, so the caller must handle that case: OneOf(..., { is = \"waiting\" })")
 	end
 	return { name = name, kind = "read", takes = takes, gives = gives, sent = without(gives, waiting) }
 end

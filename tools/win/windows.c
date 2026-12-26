@@ -119,6 +119,54 @@ static void paint(win_window *window)
 	LeaveCriticalSection(&window->lock);
 }
 
+// Windows sends the pointer to what is behind where the alpha of a layered window is 0, and only there. So what is a part of it gets one that nobody sees.
+static void mark_taken(win_window *window, RECT area, bool is_taken)
+{
+	for (int y = area.top; y < area.bottom; y++) {
+		unsigned int *row = window->pixels + (size_t)y * window->picture_w;
+		for (int x = area.left; x < area.right; x++)
+			if (!(row[x] & 0xFEFFFFFF))
+				row[x] = is_taken ? 0x01000000 : 0;
+	}
+}
+
+static void mark(win_window *window, RECT area)
+{
+	if (!(window->looks & WIN_CLEAR) || (window->looks & WIN_THROUGH))
+		return;
+	RECT own = { window->margin.left, window->margin.top, window->picture_w - window->margin.right, window->picture_h - window->margin.bottom };
+	mark_taken(window, area, false);
+	if (!window->is_taken_partly && IntersectRect(&own, &own, &area))
+		mark_taken(window, own, true);
+	for (size_t at = 0; window->is_taken_partly && at + 4 <= window->taken_count; at += 4) {
+		const double *one = window->taken + at;
+		RECT there = { (int)one[0], (int)one[1], (int)(one[0] + one[2]), (int)(one[1] + one[3]) }, both;
+		if (IntersectRect(&both, &there, &area))
+			mark_taken(window, both, true);
+	}
+}
+
+GIVEN int win_window_takes(win_window *window, const double *places, size_t count, int is_everywhere)
+{
+	double *own = malloc(count * sizeof *own + 1);
+	if (!own) {
+		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+		return own_failure();
+	}
+	memcpy(own, places, count * sizeof *own);
+	EnterCriticalSection(&window->lock);
+	free(window->taken);
+	window->taken = own, window->taken_count = count, window->is_taken_partly = !is_everywhere;
+	if (window->picture) {
+		GdiFlush();
+		mark(window, (RECT){ 0, 0, window->picture_w, window->picture_h });
+	}
+	LeaveCriticalSection(&window->lock);
+	if (window->hwnd)
+		PostMessageW(window->hwnd, OWN_AGAIN, 0, 0);
+	return 0;
+}
+
 GIVEN int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1)
 {
 	if (w < 1 || h < 1 || (size_t)w * (size_t)h != count || x0 < 0 || y0 < 0 || x1 > w || y1 > h) {
@@ -150,6 +198,7 @@ GIVEN int win_window_draw(win_window *window, const unsigned int *pixels, size_t
 	GdiFlush();
 	for (int y = y0; y < y1 && x0 < x1; y++)
 		memcpy(window->pixels + (size_t)y * w + x0, pixels + (size_t)y * w + x0, (size_t)(x1 - x0) * sizeof *pixels);
+	mark(window, (RECT){ x0, y0, x1, y1 });
 	LeaveCriticalSection(&window->lock);
 	return 0;
 }
@@ -433,6 +482,10 @@ static LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam,
 		if (!IsIconic(hwnd))
 			ReleaseSemaphore(wants_frames, 1, NULL);
 		return 0;
+	case OWN_AGAIN:
+		if (window->is_shown && (window->looks & WIN_CLEAR))
+			paint(window);
+		return 0;
 	case OWN_MENU: {
 		HMENU menu = GetSystemMenu(hwnd, FALSE);
 		POINT at = { GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam) };
@@ -458,6 +511,27 @@ static LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam,
 	case WM_MOVE:
 		own_say(WIN_WENT, window, NULL, NULL);
 		return 0;
+	case WM_SIZING: {
+		RECT *whole = (RECT *)lparam, frame = { 0 };
+		if (window->shape <= 0)
+			break;
+		with_frame(window, &frame);
+		int around_w = frame.right - frame.left, around_h = frame.bottom - frame.top, w = whole->right - whole->left - around_w, h = whole->bottom - whole->top - around_h;
+		bool is_side = wparam == WMSZ_LEFT || wparam == WMSZ_RIGHT, is_top = wparam == WMSZ_TOP || wparam == WMSZ_TOPLEFT || wparam == WMSZ_TOPRIGHT;
+		if (is_side || (wparam != WMSZ_TOP && wparam != WMSZ_BOTTOM && w < h * window->shape))
+			h = max(1, (int)(w / window->shape + 0.5));
+		else
+			w = max(1, (int)(h * window->shape + 0.5));
+		if (wparam == WMSZ_LEFT || wparam == WMSZ_TOPLEFT || wparam == WMSZ_BOTTOMLEFT)
+			whole->left = whole->right - w - around_w;
+		else
+			whole->right = whole->left + w + around_w;
+		if (is_top)
+			whole->top = whole->bottom - h - around_h;
+		else
+			whole->bottom = whole->top + h + around_h;
+		return TRUE;
+	}
 	case WM_GETMINMAXINFO: {
 		RECT rect = { 0, 0, window->least_w, window->least_h };
 		if (!window->least_w && !window->least_h)
@@ -798,6 +872,7 @@ GIVEN void win_window_close(win_window *window)
 		DeleteObject(window->bitmap);
 	}
 	DeleteCriticalSection(&window->lock);
+	free(window->taken);
 	free(window);
 }
 
@@ -848,6 +923,19 @@ GIVEN int win_window_least(win_window *window, int w, int h)
 	return own_there(least_there, &a);
 }
 
+static int shape_there(void *with)
+{
+	asked *a = with;
+	a->window->shape = *a->numbers;
+	return 0;
+}
+
+GIVEN int win_window_shape(win_window *window, double shape)
+{
+	asked a = { .window = window, .numbers = &shape };
+	return own_there(shape_there, &a);
+}
+
 static int margin_there(void *with)
 {
 	asked *a = with;
@@ -883,6 +971,8 @@ GIVEN int win_window_about(win_window *window, double *about)
 static int take_keyboard_there(void *with)
 {
 	win_window *window = with;
+	if (IsIconic(window->hwnd))
+		ShowWindow(window->hwnd, SW_RESTORE);
 	SetForegroundWindow(window->hwnd);
 	SetFocus(window->hwnd);
 	return 0;
