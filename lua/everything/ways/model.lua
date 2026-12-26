@@ -54,6 +54,8 @@ local RESTS_MS = 150
 -- How many of the last frames stay, as the painter may still be showing them.
 local KEPT = 3
 local LARGEST = 16384
+-- A small preview is made of files up to this size (bytes), with all that they name beside them.
+local MOST_SMALL = 64 * 2 ^ 20
 
 local function is_model(name)
 	--: is(name, String)
@@ -121,6 +123,60 @@ end
 
 return function(o)
 	--: is(o, Options)
+	-- What a drawer takes of this model, whose file is at own_path. is_closed(): nobody wants it anymore.
+	local function source_of(model, own_path, is_closed)
+		--: is(model, Model); is(own_path, String); is(is_closed, Function({}, { Boolean }))
+		local scene = model.scene
+		local source = { fill = function(index, into, done)
+			local buffer = scene.buffers[index]
+			local names, bytes = buffer and buffer.name, buffer and buffer.bytes
+			if not buffer then return done("there is no such buffer") end
+			if buffer.from == "file" then
+				return done(not model.read(buffer.at, into) and "the file ends before it" or nil)
+			elseif buffer.from == "beside" and names then
+				return o.beside(own_path, names, into, done)
+			elseif buffer.from == "made" and bytes and #bytes == into:size() then
+				into:put(0, bytes)
+				return done(nil)
+			end
+			done("it can't be read")
+		end, picture = function(index, done)
+			local image = scene.images[index]
+			local buffer = image and image.buffer and scene.buffers[image.buffer]
+			local function decoded(got)
+				--: is(got, Optional(raster.Image))
+				done(got and not is_closed() and plain(o.memory, got) or nil)
+			end
+			--: is_function(decoded, { Optional(raster.Image) }, {})
+			if not image then return done(nil) end
+			local names = image.file
+			if names then
+				local beside = o.path_beside(own_path, names)
+				if not beside then return done(nil) end
+				return o.picture({ path = beside, bytes = nil }, decoded)
+			end
+			if not buffer or image.size < 1 or image.at + image.size > buffer.size then return done(nil) end
+			local stored, bytes, names_beside = o.memory.Bytes(image.size), buffer.bytes, buffer.name
+			if buffer.from == "file" then
+				if not model.read(buffer.at + image.at, stored) then return done(nil) end
+			elseif buffer.from == "made" and bytes then
+				stored:put(0, bytes:sub(image.at + 1, image.at + image.size))
+			elseif buffer.from == "beside" and names_beside then
+				local whole = o.memory.Bytes(buffer.size)
+				return o.beside(own_path, names_beside, whole, function(why)
+					if why then return done(nil) end
+					o.picture({ path = nil, bytes = whole:text(image.at, image.size) }, decoded)
+				end)
+			else
+				return done(nil)
+			end
+			o.picture({ path = nil, bytes = stored:text(0, image.size) }, decoded)
+		end }
+		--: is(source, drawing.Source)
+		return source
+	end
+	--: is_function(source_of, { Model, String, Function({}, { Boolean }) }, { drawing.Source })
+
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -338,52 +394,7 @@ return function(o)
 			end
 			--: is_function(action, { String, Function({}, {}) }, { invoking.Action })
 
-			local source = { fill = function(index, into, done)
-				local buffer = scene.buffers[index]
-				local names, bytes = buffer and buffer.name, buffer and buffer.bytes
-				if not buffer then return done("there is no such buffer") end
-				if buffer.from == "file" then
-					return done(not model.read(buffer.at, into) and "the file ends before it" or nil)
-				elseif buffer.from == "beside" and names then
-					return o.beside(own_path, names, into, done)
-				elseif buffer.from == "made" and bytes and #bytes == into:size() then
-					into:put(0, bytes)
-					return done(nil)
-				end
-				done("it can't be read")
-			end, picture = function(index, done)
-				local image = scene.images[index]
-				local buffer = image and image.buffer and scene.buffers[image.buffer]
-				local function decoded(got)
-					--: is(got, Optional(raster.Image))
-					done(got and not is_closed and plain(o.memory, got) or nil)
-				end
-				--: is_function(decoded, { Optional(raster.Image) }, {})
-				if not image then return done(nil) end
-				local names = image.file
-				if names then
-					local beside = o.path_beside(own_path, names)
-					if not beside then return done(nil) end
-					return o.picture({ path = beside, bytes = nil }, decoded)
-				end
-				if not buffer or image.size < 1 or image.at + image.size > buffer.size then return done(nil) end
-				local stored, bytes, names_beside = o.memory.Bytes(image.size), buffer.bytes, buffer.name
-				if buffer.from == "file" then
-					if not model.read(buffer.at + image.at, stored) then return done(nil) end
-				elseif buffer.from == "made" and bytes then
-					stored:put(0, bytes:sub(image.at + 1, image.at + image.size))
-				elseif buffer.from == "beside" and names_beside then
-					local whole = o.memory.Bytes(buffer.size)
-					return o.beside(own_path, names_beside, whole, function(why)
-						if why then return done(nil) end
-						o.picture({ path = nil, bytes = whole:text(image.at, image.size) }, decoded)
-					end)
-				else
-					return done(nil)
-				end
-				o.picture({ path = nil, bytes = stored:text(0, image.size) }, decoded)
-			end }
-			--: is(source, drawing.Source)
+			local source = source_of(model, own_path, function() return is_closed end)
 			o.drawer.show(scene, source, function(now, why)
 				if is_closed then
 					if now then now.close() end
@@ -435,6 +446,40 @@ return function(o)
 			end })
 		end)
 	end
-	local own = { id = "model", shows = "files.file.File", open = open, small = nil } --: is(own, way.Way)
+	local function small(_, _, side, told, of)
+		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		local path, size = is_model(of.name) and o.path_of(of.at) or nil, of.part.value.size_bytes
+		if not path or type(size) ~= "number" or size > MOST_SMALL then return told(nil) end
+		local own_path = path
+		o.read(own_path, function(model)
+			if not model then return told(nil) end
+			local bytes, is_done = 0, false
+			for _, buffer in ipairs(model.scene.buffers) do bytes = bytes + buffer.size end
+			if bytes > MOST_SMALL then
+				model.close()
+				return told(nil)
+			end
+			o.drawer.show(model.scene, source_of(model, own_path, function() return is_done end), function(now)
+				if not now then
+					model.close()
+					return told(nil)
+				end
+				local across = max(1, floor(side))
+				local function draw()
+					if is_done or not now.is_whole() then return end
+					is_done = true
+					local view = cameras.frame(now.least, now.most)
+					now.draw(cameras.project(view, across, across, now.least, now.most), across, across, function(image)
+						now.close()
+						model.close()
+						told(image and { picture = image, is_shaped = true } or nil)
+					end)
+				end
+				now.changed(draw)
+				draw()
+			end)
+		end)
+	end
+	local own = { id = "model", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
 	return own
 end

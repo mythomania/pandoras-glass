@@ -61,7 +61,7 @@ function M.new(o)
 			last = place
 			empty(place)
 			local file = path.join(at(place), M.name_for(name))
-			local ok, why = files.replace_file(file, bytes)
+			local ok, why = files.replace_file(file, bytes, true)
 			if not ok then return nil, why end
 			return file
 		end, tidy = function()

@@ -1,4 +1,5 @@
 // Loops have a fixed number of rounds, which gpu/loops.lua demands.
+// It's compiled twice: with PLAIN only for what gpu.interface calls plain, which is most of a window. The card is faster with a small shader.
 // The same as draw/cover.lua, draw/paint.lua, draw/raster.lua and draw/blend.lua, for one pixel. Changes there belong here, too.
 layout(location = 0) flat in uint item;
 layout(location = 0) out vec4 result;
@@ -104,10 +105,15 @@ float stroke(uint at, vec2 middle) {
 
 float cover(uint kind, uint at, vec2 middle) {
 	if (kind == COVER_BOX) return box(at, middle);
+#ifdef PLAIN
+	if (kind == COVER_MASK) return mask(at, middle);
+	return 1.0;
+#else
 	if (kind == COVER_SOFT) return soft(at, middle);
 	if (kind == COVER_MASK) return mask(at, middle);
 	if (kind == COVER_STROKE) return stroke(at, middle);
 	return 1.0;
+#endif
 }
 
 // The color at a place along a gradient's way.
@@ -274,6 +280,7 @@ vec4 painted(uint kind, uint at, vec2 middle) {
 		vec4 c = unpack(records[item + ITEM_COLOR]);
 		return vec4(c.rgb * c.a, c.a);
 	}
+#ifndef PLAIN
 	if (kind == PAINT_LINEAR) return along(at, real(at + 6u) + real(at + 7u) * middle.x + real(at + 8u) * middle.y, records[at + 9u] != 0u);
 	if (kind == PAINT_RADIAL) return along(at, length(mapped(at + 6u, middle)), records[at + 12u] != 0u);
 	if (kind == PAINT_CONIC) {
@@ -286,6 +293,7 @@ vec4 painted(uint kind, uint at, vec2 middle) {
 	if (kind == PAINT_SCALED) return scaled(at, middle);
 	if (kind == PAINT_BENT) return bent(at, middle);
 	if (kind == PAINT_FILTERED) return filtered(at, middle);
+#endif
 	if (kind == PAINT_FRAME) return frame(at, middle);
 	return layer(at, middle);
 }
@@ -358,5 +366,11 @@ void main() {
 	}
 	k *= uintBitsToFloat(records[item + ITEM_SOLID]);
 	uint kind = records[item + ITEM_PAINT], at = records[item + ITEM_PAINT_AT];
-	result = kind == PAINT_BLENDED ? blended(at, floor(middle), k) : painted(kind, at, middle) * k;
+#ifndef PLAIN
+	if (kind == PAINT_BLENDED) {
+		result = blended(at, floor(middle), k);
+		return;
+	}
+#endif
+	result = painted(kind, at, middle) * k;
 }

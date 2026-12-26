@@ -77,30 +77,15 @@ local described, hash = require("web.described"), require("web.hash")
 local around, days, looking, on_disk, shipped, zones = require("everything.around"), require("times.days"), require("everything.looking"), require("everything.disk"), require("everything.shipped"), require("times.zones")
 -- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
 local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
+-- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
+local saving, MOST_WAITING = sys.saving(), 8 * 2 ^ 20
 local journal = require("everything.journal").new({
-	read = function(name) return (sys.files.read_file(state .. "/" .. name)) end,
-	replace = function(name, bytes)
-		local ok, why = sys.replace_file(state .. "/" .. name, bytes)
-		return ok == true, why
-	end,
-	begin = function(name)
-		local path = state .. "/" .. name
-		if sys.files.status(path) then sys.files.remove(path) end
-		local file, why = sys.files.create(path)
-		if not file then return nil, why end
-		return { add = function(text)
-			local ok, trouble = file:write(sys.memory.view(text))
-			return ok == true, trouble
-		end, close = function() file:close() end }
-	end,
-	remove = function(name) sys.files.remove(state .. "/" .. name) end,
-	part = function(name, from, count)
-		local file = sys.files.open(state .. "/" .. name)
-		if not file then return nil end
-		local bytes = file:bytes(from, count)
-		file:close()
-		return bytes and bytes:text(0, bytes:size())
-	end,
+	read = function(name) return saving.read(state .. "/" .. name) end,
+	replace = function(name, bytes, done) saving.replace(state .. "/" .. name, bytes, done) end,
+	begin = function(name, failed) return saving.begin(state .. "/" .. name, failed) end,
+	remove = function(name) saving.remove(state .. "/" .. name) end,
+	part = function(name, from, count) return saving.part(state .. "/" .. name, from, count) end,
+	is_behind = function() return saving.waiting() > MOST_WAITING end,
 	freed = function() if windows then windows:freed() end end,
 	list = function()
 		local names = {}
@@ -179,7 +164,8 @@ end
 local function file_with(name, content)
 	local place = given and made(given .. "/" .. hash.hex(hash.sha256(content)):sub(1, 24))
 	local path = place and place .. "/" .. name:gsub("/", " ")
-	if not path or not (sys.files.kind(path) or sys.replace_file(path, content)) then return nil end
+	local there = path and sys.files.status(path)
+	if not path or not (there and there.size == #content or sys.replace_file(path, content, true)) then return nil end
 	return path
 end
 local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, now_ms = sys.now_ms, wake = sys.wake })
@@ -259,14 +245,27 @@ local function look_target()
 	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
 	return nil, "look.json is a link to " .. tostring(target or sys.files.read_link(look_path)) .. ", which is read-only. Changes apply here, but can't be saved."
 end
-local function write_look(bytes)
+local function write_look(bytes, done)
 	local target = look_target()
-	if not target then return false, "Can't save look.json: it's a link to a read-only file. Your changes still apply." end
+	if not target then return done(false, "Can't save look.json: it's a link to a read-only file. Your changes still apply.") end
+	local there, why = sys.files.make_private(settings)
+	if not there then return done(false, "Can't create " .. settings .. ": " .. tostring(why)) end
+	saving.replace(target, bytes, function(ok, trouble) done(ok, trouble and "Can't save look.json: " .. trouble or "") end)
+end
+-- Saves another settings file. A failure is reported later.
+local function write_settings(path, name, bytes)
 	local there, why = sys.files.make_private(settings)
 	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
-	local ok, trouble = sys.replace_file(target, bytes)
-	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
+	-- A link stays one.
+	saving.replace(sys.files.realpath(path) or path, bytes, function(ok, trouble)
+		if ok then return end
+		local text = "Can't save " .. name .. ", so the change is lost when the app closes: " .. trouble
+		log(text)
+		if program then program.say(text) end
+	end)
+	return true, ""
 end
+local function read_settings(path) return saving.read(sys.files.realpath(path) or path) end
 local card_ids = {}
 for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
 look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "model", "data", "text", "unknown" }, problem = function()
@@ -274,7 +273,7 @@ look = require("everything.look").new({ first = shipped.look, cards = card_ids, 
 	return why
 end, usual_font = function(is_code)
 	return is_code and "monospace" or sys.fonts.family(shipped_face)
-end, now_ms = sys.now_ms, wake = sys.wake, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
+end, now_ms = sys.now_ms, wake = sys.wake, read = function() return read_settings(look_path) end, write = write_look, told = function(why)
 	log(why)
 	if program then program.say(why) end
 end })
@@ -322,8 +321,9 @@ end
 local function look_file()
 	look.flush()
 	if not sys.files.kind(look_path) then
-		local ok, why = write_look("{}\n")
-		if not ok then return nil, why end
+		local ok, why = sys.files.make_private(settings)
+		if ok then ok, why = sys.replace_file(look_path, "{}\n", true) end
+		if not ok then return nil, "Can't save look.json: " .. tostring(why) end
 		look.again()
 	end
 	-- What is opened is never a link.
@@ -339,7 +339,7 @@ local function watch_desktop()
 	if desktop then copies.watch(desktop) end
 end
 local function read_rules()
-	local text = sys.files.read_file(clipboard_path)
+	local text = read_settings(clipboard_path)
 	if not text then own_rules = first_rules return end
 	local new, why = clipboard_rules.read(json.read_any(text), first_rules)
 	if new then
@@ -354,7 +354,7 @@ read_rules()
 local function clipboard_file()
 	if not sys.files.kind(clipboard_path) then
 		local ok, why = sys.files.make_private(settings)
-		if ok then ok, why = sys.replace_file(clipboard_path, shipped.clipboard) end
+		if ok then ok, why = sys.replace_file(clipboard_path, shipped.clipboard, true) end
 		if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
 	end
 	return sys.files.realpath(clipboard_path) or clipboard_path
@@ -366,12 +366,12 @@ end
 local function change_clipboard(change, is_right)
 	local path = clipboard_file()
 	if not path then return false end
-	local new = change(sys.files.read_file(path) or "")
+	local new = change(saving.read(path) or "")
 	if not new then return program.say("The rule in clipboard.json was changed by hand, so please change it there") end
 	local read, why = clipboard_rules.read(json.read_any(new), first_rules)
 	if read and not is_right(read) then why = "clipboard.json has an unexpected structure" end
 	local ok = not why
-	if ok then ok, why = sys.replace_file(path, new) end
+	if ok then ok, why = write_settings(path, "clipboard.json", new) end
 	if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
 	read_rules()
 	return true
@@ -460,11 +460,11 @@ local function listed_schemas()
 	end
 	return schema_list
 end
-local function read_kept_schema(address) return (sys.files.read_file(kept_schema(address))) end
+local function read_kept_schema(address) return saving.read(kept_schema(address)) end
 local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
 	local ok, why = sys.files.make_private(schemas_kept)
-	if ok then ok, why = sys.replace_file(kept_schema(address), text) end
-	return not ok and "Can't keep the schema: " .. tostring(why) or nil
+	if not ok then return "Can't keep the schema: " .. tostring(why) end
+	saving.replace(kept_schema(address), text, function(_, trouble) if trouble then log("Can't keep the schema: " .. trouble) end end)
 end })
 local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = look.allow_site, choose = function(path, address) return look.set_schema(schema_files.pattern_of(path), address) end, is_chosen = function(path)
 	for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
@@ -578,39 +578,29 @@ local function serve(now, bases, devices, keep)
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
 	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
-		look = function() return (sys.files.read_file(look_path)) end })
+		look = function() return read_settings(look_path) end })
 end
 local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
-local function write_sharing(text)
-	local there, why = sys.files.make_private(settings)
-	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
-	-- A link stays one.
-	local ok, trouble = sys.replace_file(sys.files.realpath(sharing_path) or sharing_path, text)
-	return ok == true, trouble and "Can't save sharing.json: " .. trouble or ""
-end
-sharing = sharings.new({ read = function() return (sys.files.read_file(sharing_path)) end, write = write_sharing, read_devices = function() return (sys.files.read_file(devices_path)) end, write_devices = function(text)
-	local ok, trouble = sys.replace_file(devices_path, text)
-	if not ok then log("Can't save which devices are connected: " .. tostring(trouble)) end
+sharing = sharings.new({ read = function() return read_settings(sharing_path) end, write = function(text) return write_settings(sharing_path, "sharing.json", text) end, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
+	saving.replace(devices_path, text, function(ok, trouble)
+		if not ok then log("Can't save which devices are connected: " .. trouble) end
+	end)
 end, prepare = prepare, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
--- The file is there, so that it can be opened.
-local function keep_sharing()
-	if sys.files.kind(sharing_path) then return true, "" end
-	return write_sharing(sharings.written(sharing.settings()))
+-- Creates a settings file so that it can be opened.
+local function settings_file(path, content)
+	if sys.files.kind(path) then return true, "" end
+	local ok, why = sys.files.make_private(settings)
+	if ok then ok, why = sys.replace_file(path, content, true) end
+	return ok == true, "Can't create " .. path .. ": " .. tostring(why)
 end
 
 local indexing_path, indexes_at = settings .. "/indexing.json", (sys.own_path("cache") or state) .. "/indexes"
-local function write_indexing(text)
-	local there, why = sys.files.make_private(settings)
-	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
-	local ok, trouble = sys.replace_file(sys.files.realpath(indexing_path) or indexing_path, text)
-	return ok == true, trouble and "Can't save indexing.json: " .. trouble or ""
-end
 -- Its process has low priority, and is only there once a folder is indexed.
 local slow_disk
 do
 	local text_files, open_text = require("everything.text_files"), require("everything.open_text")
 	local limit = sys.most_followed()
-	indexes = require("everything.indexed_folders").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return (sys.files.read_file(indexing_path)) end, write = write_indexing,
+	indexes = require("everything.indexed_folders").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return read_settings(indexing_path) end, write = function(text) return write_settings(indexing_path, "indexing.json", text) end,
 		folder_at = function(path)
 			slow_disk = slow_disk or sys.disk_folders(true)
 			return slow_disk.at(path)
@@ -683,13 +673,13 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		return require("everything.indexed_window").open({ folders = indexes, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = function()
 			-- The file is there, so that it can be opened.
 			local ok, why = true, nil
-			if not sys.files.kind(indexing_path) then ok, why = write_indexing(indexes.written()) end
+			ok, why = settings_file(indexing_path, indexes.written())
 			if ok then program.asked({ sys.files.realpath(indexing_path) or indexing_path }) else program.say(why) end
 		end, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
 	end },
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = function()
-			local ok, why = keep_sharing()
+			local ok, why = settings_file(sharing_path, sharings.written(sharing.settings()))
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
@@ -769,6 +759,9 @@ repeat
 	end
 until is_over
 program.finish()
+saving.finish()
+-- What failed until now is part of the session: a setting that couldn't be saved, for example.
+program.finish()
 if desktop then desktop.close() end
 if keeper then keeper.close() end
 sharing.stop()
@@ -776,5 +769,6 @@ indexes.close()
 if slow_disk then slow_disk.close() end
 if page then page:stop() end
 disk.close()
+saving.finish()
 free()
 if not ok and was_shown ~= INTERRUPTED then error(was_shown, 0) end

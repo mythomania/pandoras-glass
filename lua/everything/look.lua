@@ -2,7 +2,7 @@
 -- the window with the settings is saved or closed. Only the affected parts of the file's text are edited. The format is described in everything.look_layers.
 --
 --   look.new({ first, ids, cards, read, write, problem, told, now_ms, wake }) -> Looks
---     first: a Layers with a value for everything. ids: the ids of the Ways. cards: the PCI ids of the graphics cards. read() -> the file's bytes, or nil. write(bytes) -> whether it worked, and why not
+--     first: a Layers with a value for everything. ids: the ids of the Ways. cards: the PCI ids of the graphics cards. read() -> the file's bytes, or nil. write(bytes, done): done(ok, why); from then on, read() gives these bytes, unless it failed. Before: not
 --     usual_font(is_code) -> the name of the font that text has without a setting
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous look stays, or it contains invalid values, which are ignored
 --   Looks:
@@ -19,7 +19,7 @@
 --     view(format): how files of that format (data.languages) should open: "tree", "text", or nil: not set
 --     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. allow_site(host). Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
 --     applied: for the window that shows the file (everything.way)
---     flush(): writes pending changes. -> whether everything is written
+--     flush(): writes pending changes
 --     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
 --   Step: a change that was made. back(), forth(): undo and redo. kept(text): serializes it, with a label. again_from(kept): restores it after a restart; nil: it isn't one
 local effects = require("backdrop.effects")
@@ -43,7 +43,7 @@ local M = {}
 --: local Json = json.Json
 --: local Partial = layered.Partial
 --: local Layers = layered.Layers
---: Options = { first = Layers, ids = List(String), cards = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
+--: Options = { first = Layers, ids = List(String), cards = List(String), read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
 -- back, forth: return why it couldn't be written, or nil.
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
 
@@ -214,7 +214,7 @@ end
 
 -- Looks ------------------------------------------------------------------------------------------------------
 
---: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 --: Place = { which = String, name = String }
 
 function M.new(o)
@@ -249,7 +249,7 @@ function M.new(o)
 	end
 	local function tell() if changed then changed() end end
 	-- base: the last readable content of the file, so that pending changes survive a syntax error in it.
-	local base, is_said = "", false
+	local base, is_said, is_writing = "", false, false
 	local function again()
 		local text = o.read() or ""
 		if text == given then return end
@@ -267,24 +267,34 @@ function M.new(o)
 		end
 		apply(not shown)
 	end
-	-- Returns whether everything is written.
-	local function flush()
-		if not held or shown then return true end
+	local function not_saved(why)
+		--: is(why, String)
+		if not is_said then o.told(why) end
+		is_said = true
+		tell()
+	end
+	local flush
+	function flush()
+		if not held or shown or is_writing then return end
 		again()
 		local text = held
-		if not text then return true end
-		local ok, why = false, "Can't read look.json, so your changes aren't saved."
-		if is_readable(given or "") then ok, why = o.write(text) end
-		if ok then given, base, held, is_said = text, text, nil, false
-		elseif not is_said then
-			is_said = true
-			o.told(why)
-		end
+		if not text then return end
+		if not is_readable(given or "") then return not_saved("Can't read look.json, so your changes aren't saved.") end
+		is_writing, given, base, held = true, text, text, nil
+		o.write(text, function(ok, why)
+			is_writing = false
+			if ok then
+				is_said = false
+				if held then o.wake(flush, o.now_ms() + SAVE_MS) end
+				return tell()
+			end
+			given = o.read() or ""
+			base, held = given, held or text
+			not_saved(why)
+		end)
 		tell()
-		return ok
 	end
-	--: is_function(flush, {}, { Boolean })
-	local function flush_later() flush() end
+	--: is_function(flush, {}, {})
 	local function hold(text)
 		--: is(text, String)
 		local window = shown
@@ -292,7 +302,7 @@ function M.new(o)
 		held = text ~= given and text or nil
 		apply(false)
 		tell()
-		o.wake(flush_later, o.now_ms() + SAVE_MS)
+		o.wake(flush, o.now_ms() + SAVE_MS)
 	end
 	--: is_function(hold, { String }, {})
 	-- Applies a change. Returns why it couldn't, or nil.
@@ -487,14 +497,15 @@ function M.new(o)
 		local before = held
 		shown, held = window, nil
 		tell()
-		return { held = before, changed = function() if shown == window then apply(false) end end, save = function(text)
-			--: is(text, String)
-			local ok, why = o.write(text)
-			if ok then
-				given = text
-				if is_readable(text) then base = text end
-			end
-			return ok, why
+		return { held = before, changed = function() if shown == window then apply(false) end end, save = function(text, done)
+			--: is(text, String); is(done, Function({ Boolean, String }, {}))
+			o.write(text, function(ok, why)
+				if ok then
+					given = text
+					if is_readable(text) then base = text end
+				end
+				done(ok, why)
+			end)
 		end, close = function(is_handed)
 			--: is(is_handed, Boolean)
 			if shown ~= window then return false end
@@ -562,7 +573,7 @@ function M.new(o)
 			return true
 		end)
 		again()
-		if held then o.wake(flush_later, o.now_ms() + SAVE_MS) end
+		if held then o.wake(flush, o.now_ms() + SAVE_MS) end
 	end, clearer = clearer, set_editor = set_editor, again_from = function(kept)
 		return (attempt(function()
 			local f = values.fields(kept)

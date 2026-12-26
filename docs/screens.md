@@ -873,15 +873,15 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `tools/card/chosen.lua` names the few calls, members and values that can be used
 at all.
 
-**Vulkan checks nothing itself.** For the calls used here there are 2,775 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
+**Vulkan checks nothing itself.** For the calls used here there are 2,936 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
 
 | Rules | What holds them |
 |---|---|
-| 1,779 | they're about what can't be said here, such as extensions, or about what is always the same |
-| 512 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
-| 294 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
-| 112 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
-| 65 | numbers that `card.lua` compares before the call |
+| 1,773 | they're about what can't be said here, such as extensions, or about what is always the same |
+| 618 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
+| 309 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
+| 151 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
+| 72 | numbers that `card.lua` compares before the call |
 | 12 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
 | 1 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
 
@@ -933,17 +933,33 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 - **Cards are listed from `/sys/class/drm`** (`lua/gpu/cards.lua`), as drivers open every card they know to list them. The process of the card can only open the files of the chosen one in `/dev/dri`, and only loads Vulkan drivers that fit the kernel's.
 - **`DRAWS_ON` in the environment** overrides the setting, with the same values. `DRAWS_ON=software` uses a Vulkan driver that calculates on the processor.
 
-**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all. Pixels that are written again, such as those of a film, are noted in `draw/rewritten.lua`, so that the card gets them again.
+**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all, and a frame of a film four times: into the memory shared with the decoder, from there into ours, and these two. Pixels that are written again, such as those of a film, are noted in `draw/rewritten.lua`, so that the card gets them again.
 
 Measured on the built-in graphics, in a private sway on the same card, 1920×1080, with 4 cores while other programs used the computer (2026-12):
 
 | | graphics card | processor |
 |---|---|---|
 | zooming into a JPEG of 11 megapixels: from the input to the first new picture, median and 90 % | 9 ms, 15 ms | 81 ms, 106 ms |
-| scrolling a long text, the same | 12 ms, 21 ms | 9 ms, 17 ms |
-| a film of 3840×2160 at 60 per second, shown at 1728×972: pictures per second, with those of the controls | 58 | 63 |
+| scrolling a long text in a transparent window without blur, the same | 8 ms, 19 ms | 9 ms, 17 ms |
+| scrolling a long text over a blurred backdrop, the same | 12 ms, 20 ms | 18 ms, 26 ms |
+| a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second, with those of the controls | 65 | 66 |
+| the same: processor time per second, of all processes | 1.36 s, 1.05 of them for decoding | 1.21 s, 1.04 of them for decoding |
+| the same on a 3840×2160 screen | 48, 2.23 s | 47, 1.58 s |
 
-For scrolling and films, the card adds a wait of 3 to 5 ms per picture until it's done. Longer pauses came from the program itself: collecting garbage took 0.1 s during scrolling and films, and now waits for a pause of 0.4 s, or at most 10 s (`lua/ui/window.lua`).
+**What makes scrolling fast on the card:**
+
+- **The program doesn't wait for the card.** The kernel lets the compositor wait: the card's process attaches a sync file for the order to the picture (`VK_KHR_external_semaphore_fd`, `DMA_BUF_IOCTL_IMPORT_SYNC_FILE`, since Linux 6.0), and answers at once. Without that, or if pixels are read back, it answers when the order is finished. The next order only begins after that, so a card that hangs is still noticed.
+- **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
+- **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
+
+**Films cost more with the card than without.** The decoder is a program for the processor, so its pictures begin in the processor's memory, and on the card they're copied twice more. At 3840×2160, copying 33 MB takes 3.7 ms. What would change that:
+
+1. **Decoding on the graphics card,** if it's allowed: the picture is on the card already, and nothing is copied.
+2. **Sending the decoder's own planes** (4:2:0, 1.5 bytes per pixel instead of 4) to the card, which then converts colors and scales. The decoder is spared that work, and two copies are spared if the card's process reads the decoder's memory itself. The shader for it is also needed for 1.
+
+**Collecting garbage** took 0.1 s at a time. In a pause of 0.4 s it still happens at once. If there's no pause for 10 s, as during a film, it goes on in steps of at most 3 ms between two frames (`lua/ui/window.lua`, `sys.collect_for`). The longest single step during a film of 40 s took 2.3 ms.
+
+**Saving the program's own files** never holds up a frame: `lua/files/saving.lua` does it in a helper process, as `fsync` can take most of a second.
 
 **Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
 

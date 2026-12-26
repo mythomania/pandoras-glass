@@ -3,6 +3,7 @@
 --
 --   open(opts) -> sys, as linux.system describes both; windows.system gives the same, and what a system doesn't have is nil there
 --     sys.before_waiting(has_closed): for whoever is about to wait for a person: gives back memory. has_closed: something was closed, so much of what was needed until now may not be any more
+--     sys.collect_for(ms) -> whether everything was looked at once: gives back memory in small steps for about so long, for whoever has no pause that is long enough for before_waiting
 
 -- So many KB of garbage are kept. LuaJIT only collects while it allocates, so a program that waits would keep what a closed text or a saved copy has left, which can be hundreds of MB.
 local KEPT = 32768
@@ -33,5 +34,13 @@ end
 return function(opts)
 	local sys = dofile(opts.root .. (jit.os == "Windows" and "/lua/windows.lua" or "/lua/linux.lua"))(opts)
 	sys.before_waiting = before_waiting
+	function sys.collect_for(ms)
+		local until_ms = sys.now_ms() + ms
+		repeat
+			-- LuaJIT's own smallest step, some microseconds. Only the end of the marking can't be divided.
+			if collectgarbage("step", 0) then return true end
+		until sys.now_ms() >= until_ms
+		return false
+	end
 	return sys
 end
