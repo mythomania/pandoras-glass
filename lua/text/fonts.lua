@@ -249,6 +249,10 @@ local function weight_distance(rec, want)
 	return math.abs(rec.weight - want)
 end
 
+local BOLD = 700
+-- In ems; a slant of 0.2 is about 11 degrees, as in most italics.
+local SYNTHETIC_BOLD, SYNTHETIC_SLANT = 0.03, 0.2
+
 -- An order of faces that nothing else tells apart.
 local function comes_first(a, b)
 	local x, y = describe.family_key(a.families[1] or ""), describe.family_key(b.families[1] or "")
@@ -327,6 +331,9 @@ local function suits(self, face, cluster, langs)
 	end
 	return true
 end
+
+function FontList:emphasized(kind) return self:emphasis(kind) end
+--: is_function(FontList.emphasized, { FontList, String }, { FontList })
 
 -- The faces of cps, as stretches of code points with the same one: { first,
 -- last, face }. scripts[k] is the script of code point k (ISO 15924, nil when unresolved), gb[k] true when a
@@ -473,17 +480,19 @@ return function(opts)
 	-- color (whether it has color glyphs), has and ink (what is
 	-- known of its glyphs, by code point and glyph) }. Returns nil plus a
 	-- message when the file can't be used.
-	function M.face(file, index, variations)
+	-- synthetic: made bolder or slanted (text.harfbuzz).
+	function M.face(file, index, variations, synthetic)
+		--: is(synthetic, Optional(harfbuzz.Synthetic))
 		--: is(file, String)
 		--: is(index, Optional(Number))
 		local at = index or 0
-		local key = file .. "\0" .. at .. "\0" .. variations_key(variations)
+		local key = file .. "\0" .. at .. "\0" .. variations_key(variations) .. (synthetic and "\0" .. synthetic.bold .. "\0" .. synthetic.slant or "")
 		local f = faces[key]
 		if f then return f end
 		local hbface, why = open_face(file, at)
 		if not hbface then return nil, why end
 		if hbface.glyph_count == 0 then return nil, file .. " has no glyphs (not a font file HarfBuzz reads)" end
-		local font = opts.hb.font(hbface, hbface.upem, variations)
+		local font = opts.hb.font(hbface, hbface.upem, variations, synthetic)
 		local metrics = font:extents("ltr")
 		next_id = next_id + 1
 		f = {
@@ -499,7 +508,8 @@ return function(opts)
 	-- The loaded face (as face gives it) of a system face record
 	-- (text.system_fonts) at weight (default 400) when it varies in
 	-- weight.
-	function M.system_face(rec, weight)
+	function M.system_face(rec, weight, synthetic)
+		--: is(synthetic, Optional(harfbuzz.Synthetic))
 		--: is(rec, Record)
 		--: is(weight, Optional(Number))
 		local want = weight or 400
@@ -509,10 +519,41 @@ return function(opts)
 				variations = { wght = math.max(axis.min, math.min(axis.max, want)) }
 			end
 		end
-		local f = M.face(rec.file, rec.index, variations)
+		local f = M.face(rec.file, rec.index, variations, synthetic)
 		if f then f.langs = rec.langs end
 		return f
 	end
+
+	-- The bold or italic face of the family that a face is from; made from the nearest one if the family has none.
+	local function emphasized_face(face, is_bold, is_italic)
+		--: is(face, Face)
+		--: is(is_bold, Boolean)
+		--: is(is_italic, Boolean)
+		local system, family = opts.system, nil
+		--: is(family, Optional(String))
+		if system then
+			for _, rec in ipairs(system.database().faces) do
+				if rec.file == face.file and rec.index == face.index then
+					family = rec.families[1]
+					break
+				end
+			end
+		end
+		local weight = is_bold and BOLD or 400
+		if system and family then
+			local best = least(system.database().by_family[describe.family_key(family)] or {}, function(rec)
+				return math.abs(rec.width - 100) * 100000 + (rec.italic ~= is_italic and 10000 or 0) + weight_distance(rec, weight)
+			end)[1]
+			if best then
+				local bold = is_bold and weight_distance(best, weight) > 100 and SYNTHETIC_BOLD or 0
+				local slant = is_italic and not best.italic and SYNTHETIC_SLANT or 0
+				local made = M.system_face(best, weight, (bold > 0 or slant > 0) and { bold = bold, slant = slant } or nil)
+				if made then return made end
+			end
+		end
+		return M.face(face.file, face.index, face.variations, { bold = is_bold and SYNTHETIC_BOLD or 0, slant = is_italic and SYNTHETIC_SLANT or 0 }) or face
+	end
+	--: is_function(emphasized_face, { Face, Boolean, Boolean }, { Face })
 
 	-- The upright face of a family of the system's nearest to regular weight,
 	-- or nil when there is no such family.
@@ -550,14 +591,32 @@ return function(opts)
 	--   weight: the weight system faces are wanted at (default 400)
 	-- Text is drawn with the list's faces in order where they suit it,
 	-- falling back to the system's faces that suit it best, then to last.
+	-- all:emphasized(kind) -> the list for "bold", "italic" or "bold italic" text of the same families.
 	--: More = { system = Optional(Boolean), last = Optional(Face), weight = Optional(Number) }
 	function M.list(list, more)
 		--: is(list, List(Face))
 		--: is(more, Optional(More))
 		local primary = assert(list[1], "a font list needs a face")
 		more = more or { system = false, last = nil, weight = nil }
-		local system = more.system and opts.system
+		local system, uses_system = more.system and opts.system, more.system
+		local by_kind = {}
+		--: is(by_kind, Map(String, FontList))
 		return setmetatable({
+			emphasis = function(own, kind)
+				--: is(own, FontList)
+				--: is(kind, String)
+				local found = by_kind[kind]
+				if found then return found end
+				local is_bold, is_italic = kind:find("bold", 1, true) ~= nil, kind:find("italic", 1, true) ~= nil
+				local emphasized = {}
+				--: is(emphasized, List(Face))
+				for i, face in ipairs(own.faces) do emphasized[i] = emphasized_face(face, is_bold, is_italic) end
+				local as_here = { system = uses_system, last = own.last, weight = is_bold and BOLD or own.weight }
+				--: is(as_here, More)
+				found = M.list(emphasized, as_here)
+				by_kind[kind] = found
+				return found
+			end,
 			faces = list, primary = primary, last = more.last, weight = more.weight or 400, locale = opts.locale, system_face = M.system_face,
 			database = system and system.database or no_system, preferred = system and system.preferred or no_preference,
 			covering = {}, near = {}, ranked = {}, languages = {}, declared = declared,

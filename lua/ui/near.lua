@@ -100,7 +100,7 @@ function Near:event(e)
 	elseif e.type == "pointer_button" then
 		if told(e.down and "press" or "release", e.x, e.y) then return true end
 		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTONS[e.button]
-		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time } --: is(how, inputs.How)
+		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time } --: is(how, inputs.How)
 		if name and e.down then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
 	else return true end
 	return true

@@ -1,22 +1,28 @@
 -- A folder is the things in it, each as it looks itself, and not a table of what they're called.
 --
---   folder({ blank }) -> a Way. blank: a picture with nothing on it
+--   folder({ blank, tools }) -> a Way. blank: a picture with nothing on it
 local changes = require("things.changes")
 local controls = require("ui.control")
+local grid_shown = require("ui.grid_shown")
+local grids = require("ui.grid")
 local json = require("web.json")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local paints = require("draw.paint")
+local results = require("results")
+local seens = require("everything.seen")
+local shown = require("ui.shown")
 local thing = require("everything.thing")
 local things = require("ui.things")
 local tree = require("ui.tree")
 local way = require("everything.way")
 
 --: local Thing = thing.Thing
---: Options = { blank = paints.Image }
+--: extends(grid_shown.Shown, shown.Shown)
+--: Options = { blank = paints.Image, tools = results.Tools }
 
 -- Logical pixels.
-local WIDE, HIGH = 760, 540
+local WIDE, HIGH, CELLS = 760, 540, 8.5
 local NONE = {} --: is(NONE, looks.Rule)
 
 local function is_before(a, b)
@@ -84,6 +90,19 @@ return function(o)
 			return around.seen("folder", around.thing).folder(scale)[name] or NONE
 		end
 		--: is_function(rule, { String }, { looks.Rule })
+		-- The grids of small tables, by name; one that shows another table by now is made anew.
+		local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = grid_shown.Shown }))
+		local function cells_of(key, small)
+			--: is(key, String); is(small, way.Small)
+			local known, first = drawn[key], small.table
+			if known and known.small == small and known.size == scale then return known.shown end
+			if not first then return nil end
+			local grid = grids.new({ tools = o.tools, table = first, is_small = true })
+			local new = grid_shown.new(grid, { person = around.person, kept = kept, name = key, small = { size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, round = around.seen("folder", around.thing).round.control * 0.5 }, colors = function() return around.seen("table", around.thing).cells end })
+			drawn[key] = { small = small, size = scale, shown = new }
+			return new
+		end
+		--: is_function(cells_of, { String, way.Small }, { Optional(grid_shown.Shown) })
 		local function row(key)
 			--: is(key, String)
 			noted:read("entry " .. key)
@@ -95,6 +114,7 @@ return function(o)
 				local own = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or rule("seen")
 				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule("middle"), children = { { kind = "picture", key = "picture", look = own, picture = key, label = "" } } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
+			elseif small and small.table then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
 			elseif small and small.text then seen = { look = rule("words"), text = small.text }
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
 			return { seen, { look = rule("title"), text = key } }
@@ -131,6 +151,7 @@ return function(o)
 			--: is(all, Map(String, Thing))
 			local before = by_name
 			by_name, order = all, {}
+			for name in pairs(drawn) do if not all[name] then drawn[name] = nil end end
 			for name, one in pairs(all) do
 				order[#order + 1] = name
 				local old = before[name]
@@ -156,6 +177,14 @@ return function(o)
 				local one = by_name[name]
 				local small = one and around.small(one)
 				return small and small.picture or o.blank
+			end, documents = function(name)
+				local one = by_name[name]
+				local small = one and around.small(one)
+				local cells = small and cells_of(name, small)
+				if cells then return cells end
+				local known = drawn[name]
+				if not known then error("there is no table " .. name, 0) end
+				return known.shown
 			end, zoom = function(by)
 				scale = math.max(0.5, math.min(4, scale * by))
 				noted:wrote("page")
