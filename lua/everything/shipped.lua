@@ -7,7 +7,7 @@ local M = {}
 
 -- What people do by hand, by the action's id: that of a function of an interface is its name, and the others are the program's and the Ways'. What isn't here is for programs, and nobody sees it.
 --   label: what it's called. begins_with: the field of the thing that a text to be typed begins as. asks: what it is that is to be typed. only_chosen: by a key it's only for what is
---   chosen in something, and never for all of that. is_here: by a key it's about the window, whatever is chosen in it. of_interface: it's a function of the interfaces, as they have it
+--   chosen in something, and never for all of that. is_here: by a key or the wheel it's about the window, whatever is chosen in it. of_interface: it's a function of the interfaces, as they have it
 --   words: more words that the command palette finds it by, such as earlier labels. They aren't shown
 --: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), words = Optional(String) }
 M.people = {

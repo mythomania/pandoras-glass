@@ -634,10 +634,10 @@ function M.open(program, first, saved, told)
 		--: is(event, bindings.Event)
 		--: is(id, Optional(String))
 		local x, y, now_inside = event.x, event.y, inside
-		if event.on then return { mine } end
+		local person = id and people[id]
+		if event.on or person and person.is_here then return { mine } end
 		if x and y and now_inside then return what_at(now_inside.at(x, y)) end
-		local all, person = chosen(), id and people[id]
-		if person and person.is_here then return { mine } end
+		local all = chosen()
 		if #all > 0 then return all end
 		if view and view.things and person and person.only_chosen then return {} end
 		return { mine }
