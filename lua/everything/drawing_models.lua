@@ -25,7 +25,8 @@ local LARGEST, MOST_PIXELS, MOST_SIDE = 8192, 2 ^ 24, 1024
 -- next: what waits for the picture that is being drawn. hears: those who wait for the textures.
 --: Kept = { id = String, opened = model_opening.Opened, shown = Optional(model_drawing.Shown), used_ms = Number, is_drawing = Boolean, next = Optional({ run = Function({}, {}), stop = Function({}, {}) }), hears = List(Function({}, {})) }
 --: All = { count = Number, list = List(Kept), is_waiting = Boolean }
---: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All }
+--: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
+--:     set_of = Function({ String }, { Map(String, Number) }), opens = Function({ Map(String, Number) }, { cameras.How }) }
 
 function M.kept() return { count = 0, list = {}, is_waiting = false } end
 --: is_function(M.kept, {}, { All })
@@ -180,7 +181,8 @@ function M.new(o)
 	end, small = function(wanted, told)
 		local path, side, steps = o.path_of(wanted.file), wanted.side, results.steps()
 		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.later(tools, told, results.failed("There is no preview.")) end
-		o.opening.small(path, side, o.is_alone, function(image)
+		-- With this computer's settings: what a browser changed for itself isn't known here.
+		o.opening.small(path, side, o.is_alone, o.opens(o.set_of(path)), function(image)
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if not image then return told(results.failed("There is no preview.")) end
 			steps.now(o.written.write(image, told, true))

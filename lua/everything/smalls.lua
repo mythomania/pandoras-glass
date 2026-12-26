@@ -19,7 +19,9 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }) }
+--: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }),
+--:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
+-- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 -- stop: stops watching; only for folders.
 --: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})), ask = Optional(Function({}, {})) }
 --: Smalls = { of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
@@ -100,17 +102,24 @@ return function(o)
 			ask()
 		end)
 	end
+	o.follow_look(function() noted:wrote("looked") end)
 	-- Changed content needs a new preview.
 	local function key_of(one)
 		--: is(one, thing.Thing)
 		local own = thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder")
 		if not own then return nil end
 		local told_by = thing.told_by(one)
-		if told_by then return one.at .. " " .. told_by end
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		local key = one.at --: is(key, String)
-		if type(changed) == "number" then key = key .. " " .. changed end
-		if type(size) == "number" then key = key .. " " .. size .. " B" end
+		if told_by then key = key .. " " .. told_by else
+			if type(changed) == "number" then key = key .. " " .. changed end
+			if type(size) == "number" then key = key .. " " .. size .. " B" end
+		end
+		local looked = o.looked(one)
+		if looked ~= "" then
+			noted:read("looked")
+			key = key .. " " .. looked
+		end
 		return key
 	end
 	--: is_function(key_of, { thing.Thing }, { Optional(String) })

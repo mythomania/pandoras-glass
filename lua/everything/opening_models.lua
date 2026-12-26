@@ -20,7 +20,8 @@ local LARGEST = 16384
 -- A preview is only made of files up to this size (bytes).
 local MOST_SMALL = 64 * 1024 * 1024
 
---: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening }
+-- set_of(path): what look.json says of the model at this path ("model").
+--: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening, set_of = Function({ String }, { Map(String, Number) }) }
 
 local Document = {}
 Document.__index = Document
@@ -102,7 +103,7 @@ return function(o)
 	end, small = function(side, told, of)
 		local path, size = o.path_of(of.at), of.part.value.size_bytes
 		if not path or type(size) ~= "number" or size > MOST_SMALL then return told(nil) end
-		o.opening.small(path, side, false, function(image) told(image and { picture = image, is_shaped = true } or nil) end)
+		o.opening.small(path, side, false, model_way.opens(o.set_of(path)), function(image) told(image and { picture = image, is_shaped = true } or nil) end)
 	end } --: is(opener, model_way.Opener)
 	return opener
 end
