@@ -839,15 +839,17 @@ return function(vk, memory, shaders)
 			vk.vkCmdDraw(commands, count, 1, 0)
 		end
 		if empty then
-			-- at, clears, first.
+			-- at, clears, first, textured.
 			constants:set(1, 1)
 			constants:set(2, 0)
+			constants:set(3, 0)
 			draw(card.solid_clears, empty, 3)
 		end
 		for index, one in ipairs(step.draws) do
 			for place, value in ipairs(one.constants) do constants:set(place - 1, value % 2 ^ 32) end
-			-- Whoever gives the constants can't make a draw empty the picture.
+			-- Whoever gives the constants can't make a draw empty the picture, or read a picture that it hasn't.
 			constants:set(1, 0)
+			constants:set(3, one.picture and 1 or 0)
 			local set = sets[index]
 			if set then draw(one.blends and card.solid_blends or card.solid_covers, set, one.count) end
 		end

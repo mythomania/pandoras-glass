@@ -17,12 +17,12 @@ local M = {}
 -- base: four floats, the color that all is multiplied with, not premultiplied
 -- alpha: one of `alphas`; cutoff: a float, below which a pixel is left out if alpha is "mask"
 -- sides: 2 if both sides are seen. unlit: 1 if the color is shown without light
--- texture: 1 if the draw's picture is its color; then its width, height, how it goes on beyond its edges across and
---   down (one of `wraps`), and six floats a to f that are applied to the uv first
+-- texture: 1 if a picture is its color, while the draw has one (the constant `textured`); then how it goes on beyond
+--   its edges across and down (one of `wraps`), and six floats a to f that are applied to the uv first
 M.draw = { "matrix", "mode", "turned", "indices", "indices_stride", "indices_kind", "indices_parts", "indices_normalized", "position", "position_stride", "position_kind",
 	"position_parts", "position_normalized", "normal", "normal_stride", "normal_kind", "normal_parts", "normal_normalized", "uv", "uv_stride", "uv_kind", "uv_parts",
 	"uv_normalized", "color", "color_stride", "color_kind", "color_parts", "color_normalized", "base", "base_g", "base_b", "base_a", "alpha", "cutoff", "sides", "unlit",
-	"texture", "texture_w", "texture_h", "wrap_across", "wrap_down", "uv_a", "uv_b", "uv_c", "uv_d", "uv_e", "uv_f" }
+	"texture", "wrap_across", "wrap_down", "uv_a", "uv_b", "uv_c", "uv_d", "uv_e", "uv_f" }
 M.DRAW = #M.draw
 -- place, stride, kind, parts, normalized
 M.VIEW = 5
@@ -39,8 +39,9 @@ M.bindings = { "records", "masks", "picture", "behind" }
 --: is(M.bindings, List(String))
 -- 32 bits each, whole numbers. at: the word of the draw's table. clears: 1 if the draw only empties the picture and
 -- its depth, and reads nothing. first: the number of the draw's first vertex, a multiple of 3, so that a draw can be
--- made in pieces
-M.constants = { "at", "clears", "first" }
+-- made in pieces. textured: 1 if the draw has a picture, which the card says itself, so that the records needn't
+-- change when a picture arrives
+M.constants = { "at", "clears", "first", "textured" }
 --: is(M.constants, List(String))
 -- Floats. to_screen: from the scene's coordinates to Vulkan's clip space, 16 floats column by column. eye: where the
 -- viewer is. light: the direction to the light, of length 1; light_much: how strong it is; around: how strong the light

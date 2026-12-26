@@ -73,13 +73,14 @@ return function(o)
 		--: is(has, on_card.Has)
 
 		-- What the card's process has: its writer, and the numbers there of the records, the picture that is drawn into
-		-- and the textures (pictures[...].id), 0 for none. is_sent: it has the records as they are now.
-		local process, is_sent, records, picture, picture_w, picture_h = nil, false, 0, 0, 0, 0
+		-- and the textures (pictures[...].id), 0 for none. is_sent: it has the records. is_pictured: and every texture that
+		-- is here.
+		local process, is_sent, is_pictured, records, picture, picture_w, picture_h = nil, false, false, 0, 0, 0, 0
 		--: is(process, Optional(writers.Writer))
 		local pictures, textures, draws, hears = {}, {}, {}, {}
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, raster.Image)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
 		local function rewrite()
-			draws = on_card.write(scene, layout, words, has, function(image) return pictures[image] end)
+			draws = on_card.write(scene, layout, words, has)
 			is_sent = false
 		end
 
@@ -90,6 +91,10 @@ return function(o)
 			records = own:new_id()
 			orders.code.records(own.steps, records, own:give(words), layout.words)
 			o.card.send(nil, function() end)
+		end
+		--: is_function(send_all, { writers.Writer }, {})
+		local function send_pictures(own)
+			--: is(own, writers.Writer)
 			for image, pixels in pairs(textures) do
 				local known = pictures[image]
 				if known and known.id == 0 then
@@ -100,7 +105,7 @@ return function(o)
 				end
 			end
 		end
-		--: is_function(send_all, { writers.Writer }, {})
+		--: is_function(send_pictures, { writers.Writer }, {})
 
 		-- vertices: how many an order has now, for pictures of at most vertices_for pixels.
 		local vertices, vertices_for = FIRST, 0
@@ -115,11 +120,15 @@ return function(o)
 			end
 			if own ~= process then
 				for _, known in pairs(pictures) do known.id = 0 end
-				process, is_sent, records, picture = own, false, 0, 0
+				process, is_sent, is_pictured, records, picture = own, false, false, 0, 0
 			end
 			if not is_sent then
 				send_all(own)
 				is_sent = true
+			end
+			if not is_pictured then
+				send_pictures(own)
+				is_pictured = true
 			end
 			if picture == 0 or w ~= picture_w or h ~= picture_h then
 				if picture ~= 0 then orders.code.gone(own.steps, picture) end
@@ -154,7 +163,8 @@ return function(o)
 					local known = one.image and pictures[one.image]
 					local count = min(one.count - from, left)
 					list[at + 1], list[at + 2], list[at + 3], list[at + 4] = records, known and known.id or 0, one.blends and 1 or 0, count
-					list[at + 5], list[at + 6], list[at + 7] = one.at, 0, from
+					-- at, clears, first, textured.
+					list[at + 5], list[at + 6], list[at + 7], list[at + 8] = one.at, 0, from, 0
 					for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 5 + i] = constants:get(i) end
 					at, left, from = at + 4 + solid.CONSTANTS, left - count - DRAW, from + count
 					if from >= one.count then next, from = next + 1, 0 end
@@ -209,21 +219,19 @@ return function(o)
 			end
 			local missing = {}
 			--: is(missing, List(String))
-			-- The records go to the card again when the tables change, so that is once, after the last picture.
 			awaited = count
 			for image in pairs(wanted) do
 				source.picture(image, function(pixels)
 					awaited = awaited - 1
 					if is_closed then return end
 					if pixels then
-						textures[image], pictures[image] = pixels, { id = 0, w = pixels.w, h = pixels.h }
+						textures[image], pictures[image], is_pictured = pixels, { id = 0, w = pixels.w, h = pixels.h }, false
 					else
 						local of = scene.images[image]
 						missing[#missing + 1] = of and of.name ~= "" and of.name or "picture " .. image
 					end
 					if awaited > 0 then return end
 					lack("texture", #missing == 1 and "One picture on it can't be read, so its plain color is shown." or #missing .. " pictures on it can't be read, so their plain colors are shown.", missing)
-					rewrite()
 					for _, hear in ipairs(hears) do hear() end
 				end)
 			end
