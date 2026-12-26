@@ -1604,6 +1604,31 @@ local function draw_row(list, node, el, row, left)
 end
 --: is_function(draw_row, { display.DisplayList, Node, elements.Text, editor.ShownRow, Number }, {})
 
+-- The kinds of problems differ in the line below them and not only in color: a wave for a mistake, dashes for a doubt, dots for a hint.
+local function draw_problem(list, kind, x, y, w, color)
+	--: is(list, display.DisplayList); is(kind, String); is(x, Number); is(y, Number); is(w, Number); is(color, Number)
+	-- Something without a width, such as the end of a line, is still seen.
+	w = max(w, 6)
+	local at = 0
+	if kind == "mistake" then
+		local points = {} --: is(points, List(Number))
+		local is_up = false
+		while at < w do
+			points[#points + 1], points[#points + 2] = x + at, y + (is_up and 0 or 2.5)
+			at, is_up = at + 2.5, not is_up
+		end
+		points[#points + 1], points[#points + 2] = x + w, y + (is_up and 0 or 2.5)
+		return list:stroke(points, 1.25, color)
+	end
+	local long, step = 5, 8
+	if kind == "hint" then long, step = 2, 5 end
+	while at < w do
+		list:fill(x + at, y, min(long, w - at), 2, color)
+		at = at + step
+	end
+end
+--: is_function(draw_problem, { display.DisplayList, String, Number, Number, Number, Number }, {})
+
 -- What is folded, and, while the pointer is over the text, what can be.
 local function draw_folds(list, node, el, on, first, last, left)
 	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number); is(left, Number)
@@ -1668,6 +1693,13 @@ local function draw_lines(list, node, el, on)
 		for _, r in ipairs(changes.added) do list:text(plus, sign_x(el, plus, left), r.y, el.color, nil, el.halo) end
 	end
 	draw_folds(list, node, el, on, shown.first, shown.last, left)
+	if on.help then
+		local by_kind = code_colors.problems(el.color)
+		for _, one in ipairs(on:problem_marks(shown.first, shown.last)) do
+			for _, r in ipairs(one.rects) do draw_problem(list, one.kind, r.x + left, r.y + r.h - 3, r.w, by_kind[one.kind] or el.color) end
+		end
+		for _, one in ipairs(on:folded_problems(shown.first, shown.last)) do draw_problem(list, one.kind, one.mark.x + left, one.mark.y + one.mark.h - 3, one.mark.w, by_kind[one.kind] or el.color) end
+	end
 	local quiet, parts = el.numbers, on.parts
 	if not quiet or not parts then return end
 	local first, own = layout.lines[shown.first], parts:line_number(on.on.caret)

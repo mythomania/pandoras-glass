@@ -15,6 +15,7 @@ local desktop_palette = require("everything.desktop_palette")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
 local filled = require("draw.filled")
+local help_popups = require("ui.help_popup")
 local json = require("web.json")
 local keeping = require("ui.kept")
 local lists = require("draw.list")
@@ -468,6 +469,7 @@ local function open_window(o, options)
 			win:takes(rects)
 		end
 		--: is_function(take_pointer, {}, {})
+		local helps = help_popups.new({ person = person, colors = function() return options.seen().marking end, scale = function() return win.scale end, open = open_near })
 		local size = ""
 		local function key_event(e)
 			--: is(e, windows.Key)
@@ -496,7 +498,9 @@ local function open_window(o, options)
 				if not near:key(key) and name then options.press(name, true, event) end
 				return true
 			end
-			if not given.input:field() and given.input:uses(key) then return false end
+			local typed_in = given.input:field()
+			if typed_in and typing.claims(typed_in, key) then return false end
+			if not typed_in and given.input:uses(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:hide() end
 			local is_in_text = given.input:field() ~= nil
@@ -578,6 +582,7 @@ local function open_window(o, options)
 				if near.gone then marks:close() end
 				return true
 			end
+			if helps:event(e) then return true end
 			local open_panel = panel
 			if open_panel and open_panel:event(e) then
 				if open_panel.gone then open_chooser(nil) end
@@ -596,13 +601,15 @@ local function open_window(o, options)
 			shown_now:show()
 			show_tip()
 			show_panel()
+			local field, x, y = given.input:field()
+			helps:show(field, x, y, win.w / win.scale, win.h / win.scale)
 			take_pointer()
 		end, is_drawn = function()
 			local near = marks.near
-			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and shown_now:is_drawn()
+			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
 		end, next_ms = function()
 			local least = nil --: is(least, Optional(Number))
-			for _, one in ipairs({ marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
+			for _, one in ipairs({ marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
 				if one < (least or math.huge) then least = one end
 			end
 			return least
@@ -610,6 +617,7 @@ local function open_window(o, options)
 			marks:close()
 			if panel then panel:close() end
 			if tip then tip:close() end
+			helps:close()
 			shown_now:close()
 		end, field = function()
 			local near = panel or control("typed") and shown_now:near("typed")

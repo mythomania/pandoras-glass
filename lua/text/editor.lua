@@ -29,6 +29,7 @@
 --   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
+--   ed.help: marks(from, to) gives the problems to mark (ui.field_help), or nil. ed:problem_marks(first, last) -> what to mark in these lines: kind, rects. ed:folded_problems(first, last) -> the FoldMarks whose hidden lines have problems, and their kinds
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
 --     where the layout's origin is at device pixel (x, y).
 --
@@ -36,6 +37,7 @@
 --   ed:press(x, y, unit, extend, adds), then ed:drag(x, y) as the pointer moves:
 --     selects by unit "char", "word" or "paragraph"; extend keeps the anchor; adds keeps the other selections, and takes one away where one is.
 --   ed:position_at(x, y) -> position and affinity
+--   ed:byte_under(x, y) -> the position of the character there, or nil where there is none. ed:place_of(at) -> x, y, height of a caret at this position, or nil if it's folded
 --
 --   Moving the carets of all selections, with extend the anchors staying where they are:
 --   ed:move_left(extend), ed:move_right(extend): by a grapheme cluster on the
@@ -65,6 +67,7 @@ local colorings = require("writing.coloring")
 local difference = require("text.difference")
 local edits = require("text.edit")
 local foldings = require("text.folding")
+local helped = require("writing.helped")
 local layout = require("text.layout")
 local long = require("text.long")
 local pieces = require("text.pieces")
@@ -78,6 +81,8 @@ local one_line = edits.one_line
 
 -- About how many bytes of text around the caret the input method is given.
 local SURROUNDING = 4000
+
+--: Marking = { marks = Method({ Number, Number }, { List(helped.Found) }) }
 
 -- Where the text shows, in positions in the text itself: a layout, or what
 -- hides a password behind one.
@@ -256,7 +261,8 @@ function M.new(on, style)
 	local comparison, removed, compared = nil, {}, -1
 	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
 	local base_chosen, folding = nil, nil --: is(base_chosen, Optional(BaseChosen)); is(folding, Optional(foldings.Folding))
-	local self = setmetatable({ on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local help = nil --: is(help, Optional(Marking))
+	local self = setmetatable({ help = help, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -825,6 +831,52 @@ function Editor:visible(top, bottom)
 	return { first = first, last = last, selection = selection, underline = underline, highlight = highlight, pair = self:pair(first, last), changes = self:changes(top, bottom, first, last) }
 end
 
+--: MarkBox = { x = Number, y = Number, w = Number, h = Number }
+--: Marked = { kind = String, rects = List(MarkBox) }
+function Editor:problem_marks(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, help, lines = {}, self.help, self.layout.lines --: is(out, List(Marked))
+	local start, finish = lines[first], lines[last]
+	if not help or not start or not finish or self.preedit then return out end
+	for _, one in ipairs(help:marks(start.start, finish.finish)) do
+		-- What is folded has its mark on the line that stays.
+		if one.mark_to >= start.start and (not self.parts or self.parts:is_seen(one.from_byte)) then
+			local rects = {} --: is(rects, List(MarkBox))
+			for i, r in ipairs(self.tl:selection_rects(one.from_byte, max(one.mark_to, one.from_byte), first, last)) do rects[i] = { x = r.x, y = r.y, w = r.w, h = r.h } end
+			if one.mark_to <= one.from_byte then
+				local x, y, _, h = self.tl:caret_rect(one.from_byte, "down")
+				rects[1] = { x = x, y = y, w = 0, h = h }
+			end
+			out[#out + 1] = { kind = one.problem.kind, rects = rects }
+		end
+	end
+	return out
+end
+--: is_function(Editor.problem_marks, { Editor, Number, Number }, { List(Marked) })
+
+--: FoldedProblem = { mark = FoldMark, kind = String }
+function Editor:folded_problems(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, help, folding = {}, self.help, self.folding --: is(out, List(FoldedProblem))
+	if not help or not folding or #folding.folded == 0 or self.comparison then return out end
+	local folds = folding:folds()
+	for _, mark in ipairs(self:fold_marks(first, last)) do
+		if not mark.is_folded then continue end
+		for _, fold in ipairs(folds) do
+			if fold.from <= mark.at then continue end
+			local worst = nil --: is(worst, Optional(String))
+			for _, one in ipairs(help:marks(fold.from, fold.to - 1)) do
+				local kind = one.problem.kind
+				if kind == "mistake" or not worst or worst == "hint" then worst = kind end
+			end
+			if worst then out[#out + 1] = { mark = mark, kind = worst } end
+			break
+		end
+	end
+	return out
+end
+--: is_function(Editor.folded_problems, { Editor, Number, Number }, { List(FoldedProblem) })
+
 -- How far away the other bracket is looked for each time the caret moves.
 local NEAR = 65536
 
@@ -932,6 +984,26 @@ function Editor:position_at(x, y)
 	if pe and pos > self.on.caret then pos = max(self.on.caret, pos - #pe.text) end
 	return pos, affinity
 end
+
+function Editor:byte_under(x, y)
+	--: is(x, Number); is(y, Number)
+	if y < 0 or y > self:height() then return nil end
+	local size = 0
+	local line = self.tl:line_at_y(y)
+	if self.parts then size = self.parts.style.size end
+	if x < line.x - size / 2 or x > line.x + line.width + size / 2 then return nil end
+	return (self:position_at(x, y))
+end
+--: is_function(Editor.byte_under, { Editor, Number, Number }, { Optional(Number) })
+
+function Editor:place_of(at)
+	--: is(at, Number)
+	local parts = self.parts
+	if parts and not parts:is_seen(at) then return nil, nil, nil end
+	local x, y, _, h = self.tl:caret_rect(at, "down")
+	return x, y, h
+end
+--: is_function(Editor.place_of, { Editor, Number }, { Optional(Number), Optional(Number), Optional(Number) })
 
 local function unit_at(self, pos, unit)
 	--: is(self, Editor)

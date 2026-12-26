@@ -24,6 +24,8 @@ local ceil, max = math.ceil, math.max
 
 -- Larger than any content, for measuring its preferred size (logical pixels).
 local ROOM = 4000
+-- What a step of a wheel scrolls, in logical pixels.
+local STEP = 60
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
@@ -103,6 +105,7 @@ function Near:event(e)
 		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTONS[e.button]
 		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time } --: is(how, inputs.How)
 		if name and e.down then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
+	elseif e.type == "scroll" then input:wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, 0, false)
 	else return true end
 	return true
 end
