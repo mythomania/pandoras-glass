@@ -1,5 +1,6 @@
 -- A text as a tree of pieces (text.pieces), against the same edits on a string.
 local pieces = require("text.pieces")
+local brackets = require("data.brackets")
 local support = ...
 
 local eq = support.eq
@@ -53,5 +54,36 @@ local function edited(text)
 end
 function T.edits_give_what_they_give_on_a_string() edited("") end
 function T.edits_of_a_long_string() edited(("é one line\r\nand 👩 another\n"):rep(20000)) end
+
+-- A long string has the same parts and brackets as the same text in short pieces, also after edits.
+function T.parts_of_a_long_string()
+	local text = "[" .. ('{"id": 1, "of": ["é", [2, 3]]},\n'):rep(9000) .. "4]"
+	local long, short = pieces.of(text), pieces.of("")
+	for at = 0, #text - 1, 30000 do short = pieces.replaced(short, at, at, text:sub(at + 1, at + 30000)) end
+	for i = 1, 6 do
+		local out = {}
+		local function go(one)
+			local left, right = pieces.halves(one)
+			if left then
+				go(left)
+				return go(right)
+			end
+			local from, first, last = pieces.bytes_of(one)
+			assert(last - first < 8192, "parts are small")
+			out[#out + 1] = from:sub(first, last)
+		end
+		go(long)
+		assert(table.concat(out) == text, "the parts are the text")
+		for _, at in ipairs({ 1, 2, 150000, #text - 3000 }) do
+			local a, b = brackets.close(long, at, false), brackets.close(short, at, false)
+			eq({ a.at or 0, a.count, a.is_plain }, { b.at or 0, b.count, b.is_plain })
+			eq(brackets.comma(long, at, 200, false), brackets.comma(short, at, 200, false))
+		end
+		eq(brackets.close(long, 1, false).count, 9000 + i)
+		local at = i * 33 * 1200 + 1
+		text = text:sub(1, at) .. "5," .. text:sub(at + 1)
+		long, short = pieces.replaced(long, at, at, "5,"), pieces.replaced(short, at, at, "5,")
+	end
+end
 
 return T
