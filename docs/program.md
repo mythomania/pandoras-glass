@@ -59,6 +59,7 @@ The look is data (`everything/look.lua`): `shipped.look`, overridden by the user
 
 The header of `look.lua` lists all fields. Without `as`, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Appearance settings…" change it too, with undo.
 
+- **Fonts** can be chosen for text and for code, with an own fallback order: see [fonts.md](fonts.md).
 - **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved. Invalid values are reported and ignored; if the file isn't valid JSON, the previous look stays. If it's a read-only symlink, as Home Manager creates, the program says so.
 - **Opacity applies to the background,** never to letters and pictures, and can be 0. The user's value is never corrected. It can differ for windows, search and menus.
 - **Letters get an outline** in the opposite color if the contrast could be too low over black or white (`contrast`, calculated as in WCAG 2, in `everything/seen.lua`). `outline` sets its strength; 0 turns it off.

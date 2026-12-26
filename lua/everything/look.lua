@@ -3,8 +3,10 @@
 --
 --   look.new({ first, ids, read, write, problem, told, now_ms, wake }) -> Looks
 --     first: a Layers with a value for everything. ids: the ids of the Ways. read() -> the file's bytes, or nil. write(bytes) -> whether it worked, and why not
+--     usual_font(is_code) -> the name of the font that text has without a setting
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous look stays, or it contains invalid values, which are ignored
 --   Looks:
+--     own(): the user's settings
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --     again(): the file may have changed. blurs(whether), by_desktop(is_dark): the desktop's capabilities and theme. redress(): something else that the looks depend on has changed, such as the setting `still`
 --     is_dark() -> whether the dark colors are used. by(which): "dark", "light", or nil for the desktop's theme. said(): the current setting
@@ -27,6 +29,7 @@ local parts = require("data.parts")
 local selections = require("window.selections")
 local settings = require("data.setting")
 local schema_settings = require("data.schema_settings")
+local choices = require("text.font_choice")
 local json = require("web.json")
 local looks = require("ui.looks")
 local seens = require("everything.seen")
@@ -38,7 +41,7 @@ local M = {}
 --: local Json = json.Json
 --: local Partial = layered.Partial
 --: local Layers = layered.Layers
---: Options = { first = Layers, ids = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Options = { first = Layers, ids = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
 -- back, forth: return why it couldn't be written, or nil.
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
 
@@ -55,6 +58,26 @@ end
 
 -- Reading and writing -------------------------------------------------------------------------------------
 
+local function font_json(one)
+	--: is(one, Optional(choices.Choice))
+	if not one then return nil end
+	local fields = {} --: is(fields, Map(String, Json))
+	fields.family, fields.size, fields.weight = one.family, one.size, one.weight
+	local fallback = one.fallback
+	if fallback then
+		local items = {} --: is(items, List(Json))
+		for i, name in ipairs(fallback) do items[i] = name end
+		fields.fallback = { is = "list", items = items }
+	end
+	for name, all in pairs({ features = one.features, axes = one.axes }) do
+		local own = {} --: is(own, Map(String, Json))
+		for tag, value in pairs(all) do own[tag] = value end
+		if next(own) then fields[name] = object(own) end
+	end
+	return object(fields)
+end
+--: is_function(font_json, { Optional(choices.Choice) }, { Optional(Json) })
+
 local function partial_json(one)
 	--: is(one, Partial)
 	local fields, colors = {}, {} --: is(fields, Map(String, Json)); is(colors, Map(String, Json))
@@ -70,6 +93,7 @@ local function partial_json(one)
 	if clear.window and clear.window == clear.finder and clear.window == clear.menu and not clear.marking and not clear.small and not clear.line then fields.opacity = clear.window else put("opacity", clear) end
 	put("contrast", one.contrast)
 	for name, number in pairs(one.sizes) do fields[name] = number end
+	for name, font in pairs({ font = one.font, code_font = one.code_font }) do fields[name] = font_json(font) end
 	fields.behind, fields.blur, fields.through = one.behind, one.blur, one.through
 	for name, words in pairs({ sort = one.sort, filter = one.filter, layout = one.layout }) do
 		local all = {} --: is(all, Map(String, Json))
@@ -166,7 +190,7 @@ local function changes_between(before, after, names, out)
 		local from = type(one) == "table" and one.is == "object" and one.fields or nil
 		local to = type(other) == "table" and other.is == "object" and other.fields or nil
 		if from and (to or other == nil) then changes_between(from, to or {}, own, out)
-		elseif one ~= other then out[#out + 1] = { names = own, value = other } end
+		elseif one ~= other and not (type(one) == "table" and type(other) == "table" and json.write(one) == json.write(other)) then out[#out + 1] = { names = own, value = other } end
 	end
 end
 --: is_function(changes_between, { Map(String, Json), Map(String, Json), List(String), List(Change) }, {})
@@ -181,7 +205,7 @@ end
 
 -- Looks ------------------------------------------------------------------------------------------------------
 
---: Looks = { schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 --: Place = { which = String, name = String }
 
 function M.new(o)
@@ -389,6 +413,15 @@ function M.new(o)
 			local color = all.colors[part]
 			return color and ("#%06x"):format(color % 2 ^ 24)
 		elseif key == "behind" then return all.behind or "color"
+		elseif key == "font" or key == "code_font" then
+			local font, tag = key == "font" and all.font or key == "code_font" and all.code_font or nil, names[at_ + 2]
+			if part == "size" then return ("%g"):format(font and font.size or 1)
+			elseif part == "weight" then return ("%g"):format(font and font.weight or 400)
+			elseif part == "family" then return font and font.family or o.usual_font and o.usual_font(key == "code_font") or nil
+			elseif part == "fallback" then return nil end
+			local tagged = font and (part == "features" and font.features or part == "axes" and font.axes) or nil
+			local value = tagged and tag and tagged[tag]
+			return value and ("%g"):format(value) or nil
 		elseif key == "through" then return tostring(all.through == true)
 		elseif key == "sort" then return all.sort and all.sort[part or ""] or nil
 		elseif key == "filter" then return all.filter and all.filter[part or ""] or nil
@@ -471,7 +504,7 @@ function M.new(o)
 		--: is(f, Function({}, {}))
 		followers[f] = true
 		return function() followers[f] = nil end
-	end, view = function(format) return look.own().views[format] end, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
+	end, view = function(format) return look.own().views[format] end, own = look.own, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
 		return held and object({ held = held, base = base }) or nil
 	end, restore = function(kept)
 		attempt(function()

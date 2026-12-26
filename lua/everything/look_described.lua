@@ -32,7 +32,22 @@ return function(ids)
 	for i, one in ipairs(arranging.orders) do orders[i] = one.id end
 	local parts = {} --: is(parts, List(String))
 	for i, one in ipairs(arranging.parts) do parts[i] = one.id end
+	local function font(format)
+		--: is(format, String)
+		local one = { is = "text", format = format } --: is(one, Type)
+		return record({
+			field("family", one, "Name of an installed font, or the path of a font file."),
+			field("fallback", { is = "list", of = one }, "Fonts for characters that the font doesn't have, in this order. The system's order comes after them."),
+			field("size", number(0.5, 4), "Size of this font, relative to normal, for fonts that look small or large."),
+			field("weight", number(1, 1000), "400: regular, 700: bold."),
+			field("features", { is = "record", fields = {}, others = number(0, 65535) }, "OpenType features by their four letters, such as ss01 or liga. 1: on, 0: off."),
+			field("axes", { is = "record", fields = {}, others = number(-32768, 32767) }, "Axes of variable fonts by their four letters, such as opsz."),
+		})
+	end
+	--: is_function(font, { String }, { Type })
 	local partial = record({
+		field("font", font("font"), "Font of text."),
+		field("code_font", font("code font"), "Font of code. It doesn't have to be fixed-width."),
 		field("letters", number(0.5, 4), "Text size, relative to normal."),
 		field("space", size, "Spacing, relative to normal."),
 		field("round", size, "Roundness of corners, relative to normal. 0: square."),
@@ -84,6 +99,7 @@ return function(ids)
 	})
 	local of_types = {} --: is(of_types, List(types.Field))
 	for i, id in ipairs(ids) do of_types[i] = field(id, partial, nil) end
+	of_types[#of_types + 1] = field("interface", partial, "Search, menus and dialogs. Toolbars only take the fonts.")
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end

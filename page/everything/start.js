@@ -71,7 +71,8 @@ const blank = { address: address_of('<svg xmlns="http://www.w3.org/2000/svg" wid
 /** @type {Map<string, Picture>} */
 const checkers = new Map();
 
-const person = { rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size }) };
+/** Texts are as large as the fonts of the settings make them; the browser has the rest. @param {() => Seen} seen */
+const person_of = (seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) });
 
 const carrying = side();
 /** @param {Thing} part */
@@ -183,7 +184,7 @@ const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0,
 
 /** @typedef {import("./look_layers.js").Partial} Partial */
 /** @type {() => Partial} */
-const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, blur: undefined, through: undefined, sort: undefined, filter: undefined, layout: undefined, help: new Map() });
+const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, blur: undefined, through: undefined, sort: undefined, filter: undefined, layout: undefined, help: new Map(), font: undefined, code_font: undefined });
 // How folders are sorted, filtered and laid out is only changed for this tab: the computer's look.json stays as it is.
 /**
  * @param {string} at
@@ -273,7 +274,7 @@ const program = {
 		told(undefined, cannot);
 		return { stop() {} };
 	}, remove: (_, told) => told(undefined, cannot), add: (_, _content, _to, told) => told(undefined, cannot, ""), put_in_trash: (_, _bytes, told) => told(cannot), again: () => undefined },
-	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
+	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
 	open: ({ at }) => go(at), open_as: ({ at }) => go(at), find, pick_folder: (_, got) => got(undefined), folders: () => 0, asked: undefined, offer: handed.offer, takes: () => undefined, take() {},
 	gone(own, _, out) {
 		for (const [at, one] of windows) if (one === own) {

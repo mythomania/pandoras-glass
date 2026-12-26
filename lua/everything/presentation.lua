@@ -25,6 +25,7 @@
 local bindings = require("ui.bindings")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
+local elements = require("ui.elements")
 local fields = require("ui.field")
 local json = require("web.json")
 local keeping = require("ui.kept")
@@ -44,10 +45,12 @@ local M = {}
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
 --: Control = { toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
---: Tool = { id = String, run = Function({}, {}) }
+-- at: where it was asked for; nil: where the pointer is
+--: Tool = { id = String, run = Function({ Optional(Point) }, {}) }
+--: Point = { x = Number, y = Number }
 -- What is dragged and dropped, as ui.window's Passing.
 --: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
---: Options = { title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
+--: Options = { person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
 --:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
 --: Window = { open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), clipboard = Function({}, { Optional(selections.Given) }),
 --:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }

@@ -20,7 +20,10 @@
 --   "sort", "filter", "layout": how folders are sorted, what they show at first, and whether as tiles or as a list (everything.arranging)
 --   "help": { "problems", "completion", "explanations" }: true or false: what is shown by itself while typing (ui.field_help)
 --   "behind": "nothing", "color" or "checkerboard"
+--   "font", "code_font": { "family": a name or a path, "fallback": [the same, …], "size": 0.5 to 4, "weight": 1 to 1000, "features": { "ss01": 1 }, "axes": { "opsz": 20 } }. docs/fonts.md
+-- What doesn't belong to a thing, such as search and menus, has the type "interface".
 local changes = require("things.changes")
+local choices = require("text.font_choice")
 local json = require("web.json")
 local looks = require("ui.looks")
 local schema_settings = require("data.schema_settings")
@@ -29,7 +32,7 @@ local seens = require("everything.seen")
 local M = {}
 
 --: local Json = json.Json
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean) }
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
@@ -45,7 +48,7 @@ local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHI
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {} } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -117,6 +120,40 @@ local function read_partial(value, where, faults)
 	end
 	--: is_function(words, { String }, { Optional(Map(String, String)) })
 	out.sort, out.filter, out.layout = words("sort"), words("filter"), words("layout")
+	-- Tags of OpenType: four characters each.
+	local function tagged(of, name, given, least, most)
+		--: is(of, String); is(name, String); is(given, Optional(Json)); is(least, Number); is(most, Number)
+		local all = {} --: is(all, Map(String, Number))
+		if given == nil then return all end
+		for tag, one in pairs(fields_of(given, where .. ": " .. name .. " of " .. of, faults)) do
+			if not tag:find("^[ -~][ -~][ -~][ -~]$") then wrong(("%s: %s of %s: “%s” must have four letters"):format(where, name, of, tag))
+			elseif type(one) == "boolean" and name == "features" then all[tag] = one and 1 or 0
+			else all[tag] = number(one, tag, least, most) end
+		end
+		return all
+	end
+	--: is_function(tagged, { String, String, Optional(Json), Number, Number }, { Map(String, Number) })
+	local function font(of)
+		--: is(of, String)
+		local given = fields[of]
+		if given == nil then return nil end
+		local out_ = choices.none()
+		local own = fields_of(given, where .. ": " .. of, faults)
+		local family, fallback = own.family, own.fallback
+		if type(family) == "string" and family ~= "" then out_.family = family elseif family ~= nil then wrong(("%s: family of %s must be the name of a font or the path of its file"):format(where, of)) end
+		if type(fallback) == "table" and fallback.is == "list" then
+			local all = {} --: is(all, List(String))
+			for _, one in ipairs(fallback.items) do if type(one) == "string" and one ~= "" then all[#all + 1] = one else wrong(("%s: fallback of %s must be a list of names or paths"):format(where, of)) end end
+			out_.fallback = all
+		elseif fallback ~= nil then wrong(("%s: fallback of %s must be a list of names or paths"):format(where, of)) end
+		if own.size ~= nil then out_.size = number(own.size, "size of " .. of, 0.5, 4) end
+		if own.weight ~= nil then out_.weight = number(own.weight, "weight of " .. of, 1, 1000) end
+		out_.features, out_.axes = tagged(of, "features", own.features, 0, 65535), tagged(of, "axes", own.axes, -32768, 32767)
+		for name in pairs(own) do if name ~= "family" and name ~= "fallback" and name ~= "size" and name ~= "weight" and name ~= "features" and name ~= "axes" then wrong(("%s: unknown name in %s: “%s”"):format(where, of, name)) end end
+		return not choices.is_none(out_) and out_ or nil
+	end
+	--: is_function(font, { String }, { Optional(choices.Choice) })
+	out.font, out.code_font = font("font"), font("code_font")
 	local help = fields.help
 	if help ~= nil then
 		for key, one in pairs(fields_of(help, where .. ": help", faults)) do
@@ -129,7 +166,7 @@ local function read_partial(value, where, faults)
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -191,6 +228,7 @@ local function lay(under, over)
 	if over.blur ~= nil then under.blur = over.blur end
 	if over.through ~= nil then under.through = over.through end
 	under.sort, under.filter, under.layout = over.sort or under.sort, over.filter or under.filter, over.layout or under.layout
+	under.font, under.code_font = choices.over(under.font, over.font), choices.over(under.code_font, over.code_font)
 end
 --: is_function(lay, { Partial, Optional(Partial) }, {})
 
@@ -225,10 +263,10 @@ function M.new(first)
 		for _, layers in ipairs({ first, own }) do
 			lay(all, layers.all)
 			lay(all, shade and layers.dark or layers.light)
-			lay(all, layers.types[type_name or ""])
+			lay(all, layers.types[type_name or "interface"])
 			lay(all, layers.things[key or ""])
 		end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font }, is_blurred)
 		known[at] = new
 		return new
 	end

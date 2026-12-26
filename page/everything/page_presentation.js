@@ -4,6 +4,7 @@
 // What is said about a thing, its menu and its other controls are in a bar at the top of its window, as there is no room beside it, and a finger points at nothing without pressing it.
 import * as bindings from "../ui/bindings.js";
 import * as looks from "../ui/looks.js";
+import { put_fonts } from "./fonts.js";
 import * as selections from "../window/selections.js";
 import * as stacks from "../window/stack.js";
 import { key_of, show } from "../show.js";
@@ -300,6 +301,7 @@ export function presentation(shared) {
 			root, prefix, signal, kept, page,
 			wear(page) {
 				const seen = options.seen();
+				put_fonts(root.style, seen);
 				root.style.setProperty("--edge", looks.hex(seen.line));
 				root.style.setProperty("--round", `${seen.round.window}px`);
 				return put_on(page);
@@ -429,6 +431,7 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 	show({
 		root, prefix: "palette:", signal, kept, page, pictures,
 		wear(page) {
+			put_fonts(dialog.style, seen());
 			dialog.style.setProperty("--edge", looks.hex(seen().line));
 			dialog.style.setProperty("--round", `${seen().round.window}px`);
 			return put_on(page);

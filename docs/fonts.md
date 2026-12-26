@@ -1,0 +1,47 @@
+# Fonts
+
+`lua/text/fonts.lua` decides which font draws a character, `lua/text/system_fonts.lua` knows the installed fonts and fontconfig's rules, and `lua/everything/look*.lua` have the user's settings.
+
+## Which font draws a character
+
+For each grapheme cluster, the first that has glyphs for it:
+
+1. `family` of the settings. Without one: the font of the program (M PLUS 1p), or for code fontconfig's monospace font.
+2. The fonts of `fallback`, in their order.
+3. The system's fonts, by: whether colors (emoji) are wanted, the families that fontconfig prefers strongly for the user's families and the language, the languages that a font declares, the families that it prefers weakly, how much of the following text the font covers, weight and width.
+4. The font of the program. If that doesn't have it either, the missing glyph of the first font.
+
+What the user has chosen counts more than the language of the text. A font that the program chose is skipped for a script where it's made for another language, such as a Japanese font for Chinese text.
+
+Without settings, there are only the program's font and the system's order. With `family`, fontconfig is asked for the user's families, so its aliases apply, also for a family that isn't installed: its replacement is used, such as a font with the same widths for Helvetica.
+
+## Settings
+
+In every part of `look.json` (`all`, `light`, `dark`, `types`, `things`), later ones override earlier ones:
+
+```json
+{
+  "all": { "font": { "family": "Inter", "fallback": ["Noto Sans JP"], "features": { "ss01": 1 } } },
+  "types": { "text": { "code_font": { "family": "~/fonts/Iosevka.ttc", "size": 1.1 } }, "interface": { "font": { "weight": 500 } } }
+}
+```
+
+- `font` is for everything, and `code_font` for code and other text that is fixed-width by default. It doesn't have to be fixed-width.
+- `family`, and each entry of `fallback`: the name of an installed family, or the path of a font file (from `/` or `~/`; `#2` at the end is the third font in a collection).
+- `size` is a factor from 0.5 to 4, because fonts of the same size look differently large. The size of all text is `letters`, and zooming multiplies both.
+- `weight`: 1 to 1000. The nearest one that the family has, or exactly that for variable fonts. Bold text is 700, or 200 more than the weight.
+- `features`: OpenType features by their four letters; 0 turns one off. `axes`: variation axes by their four letters. They belong to one font, so a layer that sets another `family` starts without those of the layers below.
+- `types.interface` applies to what belongs to no file: toolbars, menus, names beside windows, search.
+- A family that isn't installed, or a file that can't be read, is reported once and skipped.
+
+While editing, the settings window offers the installed families, each written in itself; for `code_font`, fixed-width ones come first. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/person.lua`), so a change shows at once.
+
+**Costs:** the installed fonts are read once per start, from a cache. A changed setting only opens the fonts that it names. Whether a font has a character is kept, so for each further font in `fallback` a character costs one more lookup in a table.
+
+## Which font was it?
+
+"Show font" (command palette and menu) says for the character under the pointer, in any window of the program: the character, the font and its file, and why it was chosen: own list and position, font of the program, or the system, with the rule that decided.
+
+## In a page
+
+The page gets the settings of the computer that shares. The browser gets family, fallback, size, weight, features and axes as CSS. It can't use font files by path, only knows fonts that are installed on the device showing the page, chooses the fallback after the user's list by itself, and doesn't tell which font it drew a character with.

@@ -37,7 +37,7 @@ local windows = require("window.window")
 --: extends(presentations.Size, ui_windows.Size)
 --: extends(presentations.Passing, ui_windows.Passing)
 --: extends(ui_windows.Box, presentations.Box)
---: Tool = { id = String, run = Function({ ui_windows.Inside }, {}) }
+--: Tool = { id = String, run = Function({ ui_windows.Inside, Optional(presentations.Point) }, {}) }
 --: Options = { windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List({ id = String, side = String }), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
@@ -664,12 +664,12 @@ local function open_window(o, options)
 			if not view.is_paper or seen.window >= 1 or not seen.blurs.window then return nil end
 			return is_free and seen.round.window or 0
 		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
-		root = shown.new({ person = person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents }),
+		root = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents }),
 		passing = options.passing, closed = function(lost) options.closed(lost ~= nil) end })
 	if not window then return nil, why end
 	opened = window
 	local tools = {} --: is(tools, List(presentations.Tool))
-	for i, tool in ipairs(o.tools) do tools[i] = { id = tool.id, run = function() if inside then tool.run(inside) end end } end
+	for i, tool in ipairs(o.tools) do tools[i] = { id = tool.id, run = function(at) if inside then tool.run(inside, at) end end } end
 	return { close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
 		clipboard = function() return inside and inside.win:given("clipboard") end, at = function(x, y) return inside and inside.at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
 		open_menu = function(x, y, is_held, items, _, chosen)

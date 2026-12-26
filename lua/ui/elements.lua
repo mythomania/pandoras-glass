@@ -12,8 +12,9 @@ local M = {}
 -- The user's preferences.
 --   style(size, weight): a text style, scaled by the user's text size. weight: 400 if nil; any other is an error unless has_weights is true.
 --   lettered(size, letters): the same in another font: "fixed" for monospace, or a family name. nil if unavailable.
+--   em: the length that looks are measured in: the height of normal text without the factor of the user's fonts. nil: that of style(16).
 --   rtl: right-to-left. dark: prefers dark colors. still: prefers reduced motion. no_hover: no pointer that can hover. Nothing detects these last three yet.
---: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), lettered = Optional(Function({ Number, String }, { Optional(layouts.Wanted) })), has_weights = Optional(Boolean), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
+--: Person = { em = Optional(Number), style = Function({ Number, Optional(Number) }, { layouts.Wanted }), lettered = Optional(Function({ Number, String }, { Optional(layouts.Wanted) })), has_weights = Optional(Boolean), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
 
 -- An arrangement asks children for their widths, measures them in the available room and places them.
 -- over, under: how far a view can scroll beyond its first and last item. x: the horizontal position (place.At); horizontally scrolling arrangements store it there, others get nil.
