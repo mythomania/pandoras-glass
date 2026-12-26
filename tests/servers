@@ -59,4 +59,10 @@ asar ASAR=bin/asar
 _7zz SEVENZIP=bin/7zz
 zstd^bin ZSTD=bin/zstd
 libarchive^lib LIBARCHIVE=lib/libarchive.so.13
+joplin-cli JOPLIN=lib/packages/app-cli/build/main.js
+emacs-nox EMACS=bin/emacs
+nodejs_22 NODE=bin/node
+python3 PYTHON=bin/python3
+anki ANKI=bin/anki
+ankiAddons.anki-connect ANKI_CONNECT=share/anki/addons/anki-connect
 END
