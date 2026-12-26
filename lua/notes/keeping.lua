@@ -5,7 +5,7 @@
 --     write(change, told): the key it has then, "" if it's gone, and the content, if that isn't kept exactly as it was given. before: nil: there is none yet; key is what it should be called, or nil if whoever keeps it finds one.
 --       after: nil: it goes. new_key: it's to be there then. Fails if it isn't as `before` says, and if there is something at the new key. Never leaves half of it
 --     write_all(changes, told): several in one step: all or none. nil: there is no such thing
---     add_file(file, told): its key. follow(tell, told): tell() whenever something may be another; told only if that can't go on
+--     add_file(file, told): its key. follow(tell, told): tell() whenever something may be another; told only if that can't go on. is_heard_late: it only asks now and then
 --   Notation: how they're written. It reads and writes texts, and touches nothing
 --     read(key, content): what a note says, or nil and why it can't be read. A content that can't be read stays as it is, and isn't a note
 --     names_of(key, read): what a link can call it, folded with M.folded
@@ -35,7 +35,7 @@ local M = {}
 --: Listed = { key = String, is_note = Boolean, version = String, name = Optional(String), read = Function({ results.Told(String) }, { Running }) }
 --: Write = { key = Optional(String), before = Optional(String), after = Optional(String), new_key = Optional(String) }
 --: Wrote = { key = String, content = Optional(String) }
---: Keeping = { list = Function({ results.Told(List(Listed)) }, { Running }), write = Function({ Write, results.Told(Wrote) }, { Running }), write_all = Optional(Function({ List(Write), results.Told(List(Wrote)) }, { Running })), add_file = Optional(Function({ notebooks.NewFile, results.Told(String) }, { Running })), follow = Optional(Function({ Function({}, {}), Function({ results.Trouble }, {}) }, { Running })) }
+--: Keeping = { list = Function({ results.Told(List(Listed)) }, { Running }), write = Function({ Write, results.Told(Wrote) }, { Running }), write_all = Optional(Function({ List(Write), results.Told(List(Wrote)) }, { Running })), is_heard_late = Optional(Boolean), add_file = Optional(Function({ notebooks.NewFile, results.Told(String) }, { Running })), follow = Optional(Function({ Function({}, {}), Function({ results.Trouble }, {}) }, { Running })) }
 --: RawLink = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, address = String, from_source = Number, to_source = Number }
 -- block: nil: the note itself is the task. from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
 --: RawTask = { block = Optional(documents.Block), title = String, due = Optional(tasks.Due), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }

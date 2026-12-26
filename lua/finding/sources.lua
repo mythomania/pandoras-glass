@@ -5,12 +5,13 @@
 --     find_several(keys, told): those that there are now. What isn't in `there` isn't there any more, but for those in `losses`, of which nobody knows. stamp: "" if finding one doesn't tell it
 --     ask_for(steps, thing, fail, next_): what is known of it, as finding.by_asking takes it
 --     follow(tell, fail): tell(keys, false): these may be others now, or gone; tell(nil, was_gap): anything may be. was_gap: because something couldn't be heard, and not only as it's time to ask again. fail(trouble): from now on nothing is told. nil: nobody can say, so it's asked again every again_ms
+--     is_heard(): whether whoever follows it is told of each change as it happens. Else something can have changed since it was asked last
 --     is_tree: what is in a thing has its key, "/" and more as the key
 --     version: another one once the same thing would be read or understood in another way: then all is filed again
 --
 --   sources.listed({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> a Source for what can only list all: list(told): parts. find_one: nil if finding one takes as long as listing all
 --   sources.one_by_one(find_one) -> a find_several. find_one(key, told): a Changed(T), or nil
---   sources.following(follow_changes, key_of) -> a follow. follow_changes(follower), as calendars and notebooks have it. key_of(happening)
+--   sources.following(follow_changes, key_of) -> a follow, and its is_heard. follow_changes(follower), as calendars and notebooks have it. key_of(happening)
 local changes = require("finding.changes")
 local finding = require("finding.finding")
 local keys_of = require("finding.keys")
@@ -26,9 +27,9 @@ local M = {}
 --: Follow = Function({ Tell, Function({ results.Trouble }, {}) }, { Running })
 --: function FindSeveral(T) return Function({ List(String), results.Told(Found(T)) }, { Running }) end
 --: function AskFor(T) return Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) end
---: function Source(T) return { list_changes = Function({ changes.Known, results.Told(changes.Changes(T)) }, { Running }), find_several = FindSeveral(T), ask_for = AskFor(T), follow = Optional(Follow), again_ms = Number, is_tree = Boolean, version = String } end
+--: function Source(T) return { list_changes = Function({ changes.Known, results.Told(changes.Changes(T)) }, { Running }), find_several = FindSeveral(T), ask_for = AskFor(T), follow = Optional(Follow), is_heard = Function({}, { Boolean }), again_ms = Number, is_tree = Boolean, version = String } end
 --: function Listed(T) return { tools = results.Tools, list = Function({ results.Told(results.Part(T)) }, { Running }), key_of = Function({ T }, { String }), find_one = Optional(Function({ String, results.Told(Optional(T)) }, { Running })),
---:     properties_of = Function({ T }, { List(property.Property) }), follow = Optional(Follow), again_ms = Number } end
+--:     properties_of = Function({ T }, { List(property.Property) }), follow = Optional(Follow), is_heard = Optional(Function({}, { Boolean })), again_ms = Number } end
 
 -- For what tells nothing by itself: often enough that what is new is found the same day, and seldom enough that nobody notices.
 M.AGAIN_MS = 15 * 60 * 1000
@@ -82,15 +83,17 @@ end
 
 function M.following(follow_changes, key_of)
 	--: is(follow_changes, Function({ results.Follower(T) }, { Running })); is(key_of, Function({ T }, { String }))
+	local is_hearing = false
 	return function(tell)
 		local is_first = true
 		return follow_changes({ started = function(gap)
+			is_hearing = true
 			if not is_first or gap.can_have_missed_some then tell(nil, true) end
 			is_first = false
-		end, heard = function(happening) tell({ key_of(happening) }, false) end, interrupted = function() end })
-	end
+		end, heard = function(happening) tell({ key_of(happening) }, false) end, interrupted = function() is_hearing = false end })
+	end, function() return is_hearing end
 end
---: is_function(M.following, { Function({ results.Follower(T) }, { Running }), Function({ T }, { String }) }, { Follow })
+--: is_function(M.following, { Function({ results.Follower(T) }, { Running }), Function({ T }, { String }) }, { Follow, Function({}, { Boolean }) })
 
 function M.listed(options)
 	--: is(options, Listed(T))
@@ -142,7 +145,7 @@ function M.listed(options)
 			end))
 		end))
 		return steps.running
-	end, find_several = several or by_listing, ask_for = ask_for, follow = options.follow, again_ms = options.again_ms, is_tree = false, version = "1" }
+	end, find_several = several or by_listing, ask_for = ask_for, follow = options.follow, is_heard = options.is_heard or function() return false end, again_ms = options.again_ms, is_tree = false, version = "1" }
 end
 --: is_function(M.listed, { Listed(T) }, { Source(T) })
 
