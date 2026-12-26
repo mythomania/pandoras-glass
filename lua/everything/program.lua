@@ -102,6 +102,7 @@ local M = {}
 --: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}) }
 --: Options = { file_system_of = Function({ String }, { Optional(Number) }), versions = Optional(Versions), stands = Function({}, { Optional(stands.Stands) }), origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })), target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
+--: extends(thing_windows.Own, deleting.From)
 --: Program = { dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}), stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
 
@@ -455,7 +456,8 @@ function M.new(o)
 	--: is_function(put_next_to, { Own, Own }, {})
 	local function through_of(saved)
 		--: is(saved, Json)
-		return attempt(function() return values.text(values.fields(saved).through) end)
+		local path = attempt(function() return values.text(values.fields(saved).through) end)
+		return path
 	end
 	--: is_function(through_of, { Json }, { Optional(String) })
 	-- spot: where a new window should be.
@@ -504,7 +506,7 @@ function M.new(o)
 			opening = opening - 1
 			loaded()
 			if own then
-				own.through = through or was and through_of(was)
+				if through then own.through = through elseif was then own.through = through_of(was) end
 				all[#all + 1] = own
 				opened_count = opened_count + 1
 				for i, one in ipairs(not_shown) do if one == was then table.remove(not_shown, i) break end end
@@ -1028,7 +1030,7 @@ function M.new(o)
 		--: is(path, String); is(outer, String)
 		return path == outer or path:sub(1, #outer + 1) == outer .. "/"
 	end
-	deletes = deleting.new({ folder = o.folder, trash = o.trash, file_system_of = o.file_system_of, confirm = confirm, shown = o.shown, count_unsaved = function(path)
+	deletes = deleting.new({ folder = o.folder, trash = o.trash, file_system_of = o.file_system_of, confirm = confirm, shown = function(path) return short(o.shown(path)) end, count_unsaved = function(path)
 		local found, count = {}, 0 --: is(found, Set(String))
 		for _, key in ipairs(done_in.unsaved()) do if is_below(key, path) then found[key] = true end end
 		for _, one in ipairs(all) do

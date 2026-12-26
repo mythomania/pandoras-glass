@@ -618,11 +618,13 @@ function M.open(program, first, saved, told, as, spot)
 		if can_move then
 			add("take", now(function() offer("take") end))
 			add("remove", function(context) program.doing.remove(what, after(context)) end)
-			local delete = program.delete
-			if delete and own and #paths == #what then
-				local by = own
-				add("delete_permanently", now(function() delete(what, by) end))
-			end
+		end
+		local delete, can_delete = program.delete, #what > 0 and #paths == #what
+		-- Links can't be moved yet, but they can be deleted.
+		for _, one in ipairs(what) do can_delete = can_delete and (one.can.move_to == true or one.type == thing.LINK) and thing.place_of(one.at) ~= nil end
+		if delete and own and can_delete then
+			local by = own
+			add("delete_permanently", now(function() delete(what, by) end))
 		end
 		local given, here = clipboard(), place_among(what)
 		if given and own and (is_self or here) then

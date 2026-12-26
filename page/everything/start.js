@@ -314,9 +314,10 @@ function take(given, folder, from) {
 		pasted.add(`Text ${stamp}.txt`, text, folder_at, from, undefined, undefined, undefined);
 	});
 }
-/** @param {{ question: string, about?: string, yes: string, run: () => void }} asked */
+/** @param {Parameters<NonNullable<Program["confirm"]>>[0]} asked */
 function ask_first({ question, about, yes, run }) {
-	if (confirm([question, ...about ? [about] : [], `“OK” means “${yes}”.`].join("\n\n"))) run();
+	const text = typeof about === "string" ? about : about();
+	if (confirm([question, ...text ? [text] : [], `“OK” means “${yes}”.`].join("\n\n"))) run();
 }
 /** @type {Program} */
 const program = {
@@ -332,7 +333,7 @@ const program = {
 	},
 	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { signs: shipped.signs, most: shipped.most_buttons, changes: shipped.changes, offers: shipped.offers, groups: shipped.groups, keeps_more: true }, first_slots: shipped.slots, layout: arounds.nothing,
 	doing,
-	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
+	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ is_apart: (id) => people.get(id)?.is_apart === true, count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
 	open: ({ at }) => go(at), find: (from) => find(from),
 	go_to_symbol(from) {
 		const field = from.text(), list = field && symbols.listed(field, (place) => field.show_place(place));

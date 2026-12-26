@@ -19,7 +19,7 @@ local words = require("everything.words")
 
 local M = {}
 
---: Item = { path = String, told_by = String, through = Optional(String) }
+--: Item = { path = String, told_by = Optional(String), through = Optional(String) }
 -- The window that asked.
 --: From = { say = Function({ String }, {}) }
 --: Options = { folder = Function({ String }, { folders.Folder }), trash = trashes.Trash, file_system_of = Function({ String }, { Optional(Number) }), confirm = Function({ confirms.Asked }, {}), shown = Function({ String }, { String }), count_unsaved = Function({ String }, { Number }), deleted = Function({ List(String) }, {}), busy = Function({ Number }, {}), cancel_key = Function({}, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
@@ -36,6 +36,13 @@ local function split(path)
 	return parent == "" and "/" or parent, name
 end
 --: is_function(split, { String }, { Optional(String), Optional(String) })
+
+-- nil: any item, where the server has nothing to tell them apart by.
+local function seen_of(item)
+	--: is(item, Item)
+	return item.told_by ~= "" and item.told_by or nil
+end
+--: is_function(seen_of, { Item }, { Optional(String) })
 
 local function number_of(count, one, several)
 	--: is(count, Number); is(one, String); is(several, String)
@@ -62,7 +69,8 @@ function M.new(o)
 				left[#left + 1] = { path = path, folder = entry, on = own }
 			else
 				sum.files = sum.files + 1
-				if entry.is == "file" then sum.bytes = sum.bytes + (entry.file.size_bytes or 0) end
+				local file = entry.is == "file" and entry or nil
+				if file then sum.bytes = sum.bytes + (file.file.size_bytes or 0) end
 			end
 			return nil
 		end
@@ -86,7 +94,7 @@ function M.new(o)
 			if not item then return look() end
 			local parent, name = split(item.path)
 			if not parent or not name then return counted("The outermost folder can't be deleted.") end
-			steps.now(folders.find_seen(o.folder(parent), name, item.told_by ~= "" and item.told_by or nil, function(found)
+			steps.now(folders.find_seen(o.folder(parent), name, seen_of(item), function(found)
 				if found.is == "stopped" then return end
 				if found.is ~= "done" then return counted(results.why(found)) end
 				local entry = found.value
@@ -128,14 +136,14 @@ function M.new(o)
 			if not item then return over(nil, false) end
 			if steps.is_stopped() then return over(nil, true) end
 			local parent, name = split(item.path)
-			local seen = item.told_by ~= "" and item.told_by or nil
+			local seen = seen_of(item)
 			local function told(why)
 				--: is(why, Optional(String))
 				if why then return over(why, steps.is_stopped()) end
 				gone[#gone + 1] = item.path
 				next_(i + 1)
 			end
-			--: is_function(told, { Optional(String) }, {})
+			--: is(told, trashes.Told)
 			if o.trash.is_in(item.path) then steps.now(o.trash.delete(item.path, seen, told))
 			else
 				steps.now(folders.remove_at(o.folder(parent or "/"), name or "", seen, function(removed)

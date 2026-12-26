@@ -15,17 +15,21 @@ local M = {}
 --: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
 --: Asked = { is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, about = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
 
-local WIDE, HIGH = 440, 250
+local WIDE, HIGH = 460, 290
 
 function M.open(o, asked)
 	--: is(o, Options); is(asked, Asked)
 	local opened, is_over = nil, false --: is(opened, Optional(ui_windows.Opened))
-	local function finish()
-		if opened and not is_over then opened.close() end
+	-- Once, however it ends: by a button, a key, or from outside.
+	local function over(is_agreed)
+		--: is(is_agreed, Boolean)
+		if is_over then return end
 		is_over = true
+		if opened then opened.close() end
+		if is_agreed then asked.run() end
+		if asked.closed then asked.closed() end
 	end
-	--: is_function(finish, {}, {})
-	local function tell_closed() if asked.closed then asked.closed() end end
+	local function finish() over(false) end
 	local kept = keeping.new(nil)
 	local window, why = o.windows:open({ title = asked.question, person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 280, min_h = 120,
 		edge = edged(function()
@@ -39,8 +43,7 @@ function M.open(o, asked)
 				{ kind = "group", key = "buttons", look = { lay = { kind = "across", gap = 0.5 } }, children = {
 					{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
 					{ kind = "button", key = "yes", text = asked.yes, off = is_ready ~= nil and not is_ready(), press = function()
-						finish()
-						asked.run()
+						over(true)
 					end },
 				} },
 			} } }
@@ -51,12 +54,9 @@ function M.open(o, asked)
 				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time })
 				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.does(finish) }, "palette", name, true, { x = nil, y = nil, is_held = false, on = nil })
 			end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }
-		end, closed = function()
-			is_over = true
-			tell_closed()
-		end })
+		end, closed = finish })
 	if not window then
-		tell_closed()
+		finish()
 		return why or "there is no window"
 	end
 	opened = window
