@@ -24,7 +24,7 @@ local writers = require("model.card_writer")
 --: extends(on_card.Draw, pieces.Drawn)
 --: Card = { writer = Function({}, { Optional(writers.Writer) }), send = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
 --: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
---:     longest_ms = Function({}, { Number }) }
+--:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }) }
 
 -- How long checking goes on before others get their turn (ms), and how many indices and vertices are checked between
 -- two looks at the clock.
@@ -46,6 +46,31 @@ local BOXES = 8192
 local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.15
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
+
+-- A picture at half the width and height: each pixel the mean of four, colors weighted by their alpha as they aren't
+-- multiplied with it.
+local function halve(memory, image)
+	--: is(memory, memories.Memory); is(image, raster.Image)
+	local w, h = max(1, floor(image.w / 2)), max(1, floor(image.h / 2))
+	local out = memory.UInt32s(w * h)
+	local from, to = image.px:bytes(), out:bytes()
+	local right, below = image.w > 1 and 4 or 0, image.h > 1 and 4 * image.w or 0
+	for y = 0, h - 1 do
+		for x = 0, w - 1 do
+			local at, into = 4 * (2 * y * image.w + 2 * x), 4 * (y * w + x)
+			local a1, a2, a3, a4 = from:get(at + 3), from:get(at + right + 3), from:get(at + below + 3), from:get(at + below + right + 3)
+			local alpha = a1 + a2 + a3 + a4
+			for part = 0, 2 do
+				local sum = alpha == 0 and from:get(at + part) + from:get(at + right + part) + from:get(at + below + part) + from:get(at + below + right + part)
+					or (from:get(at + part) * a1 + from:get(at + right + part) * a2 + from:get(at + below + part) * a3 + from:get(at + below + right + part) * a4) * 4 / alpha
+				to:set(into + part, floor(sum / 4 + 0.5))
+			end
+			to:set(into + 3, floor(alpha / 4 + 0.5))
+		end
+	end
+	return { px = out, w = w, h = h }
+end
+--: is_function(halve, { memories.Memory, raster.Image }, { raster.Image })
 
 local function megabytes(bytes)
 	--: is(bytes, Number)
@@ -226,34 +251,64 @@ return function(o)
 		end
 
 		local awaited = 0
+		-- One after the other, so that those that are held and the one that arrives are all the memory they take.
 		local function ask_pictures()
-			local wanted, count = {}, 0
-			--: is(wanted, Set(Number))
+			local wanted, is_wanted = {}, {}
+			--: is(wanted, List(Number)); is(is_wanted, Set(Number))
 			for at, mesh in ipairs(scene.meshes) do
 				for number, primitive in ipairs(mesh.primitives) do
 					local material = has(at, number) and primitive.material and scene.materials[primitive.material]
 					local texture = material and material.base_color_texture
-					if texture and not wanted[texture.image] then wanted[texture.image], count = true, count + 1 end
+					if texture and not is_wanted[texture.image] then wanted[#wanted + 1], is_wanted[texture.image] = texture.image, true end
 				end
 			end
-			local missing = {}
-			--: is(missing, List(String))
-			awaited = count
-			for image in pairs(wanted) do
+			table.sort(wanted)
+			local missing, lessened, held, most = {}, {}, 0, o.most_textures()
+			--: is(missing, List(String)); is(lessened, Set(Number))
+			local function name_of(image)
+				local of = scene.images[image]
+				return of and of.name ~= "" and of.name or "picture " .. image
+			end
+			--: is_function(name_of, { Number }, { String })
+			awaited = #wanted
+			local function ask()
+				local image = wanted[#wanted - awaited + 1]
+				if not image then return end
 				source.picture(image, function(pixels)
 					awaited = awaited - 1
 					if is_closed then return end
 					if pixels and pixels.w * pixels.h <= MOST_PIXELS then
-						textures[image], pictures[image], is_pictured = pixels, { id = 0, w = pixels.w, h = pixels.h }, false
+						textures[image], pictures[image], is_pictured, held = pixels, { id = 0, w = pixels.w, h = pixels.h }, false, held + 4 * pixels.w * pixels.h
+						while held > most do
+							local largest, size = 0, 1
+							for at, one in pairs(textures) do
+								local pixels = one.w * one.h
+								if pixels > size or pixels == size and largest ~= 0 and at < largest then largest, size = at, pixels end
+							end
+							local before = textures[largest]
+							if not before then break end
+							local half = halve(o.memory, before)
+							textures[largest], lessened[largest], held = half, true, held - 4 * size + 4 * half.w * half.h
+							local known, own = pictures[largest], o.card.writer()
+							if known and known.id ~= 0 and own and own == process then orders.code.gone(own.steps, known.id) end
+							pictures[largest], is_pictured = { id = 0, w = half.w, h = half.h }, false
+						end
 					else
-						local of = scene.images[image]
-						missing[#missing + 1] = of and of.name ~= "" and of.name or "picture " .. image
+						missing[#missing + 1] = name_of(image)
 					end
-					if awaited > 0 then return end
+					if awaited > 0 then return ask() end
 					lack("texture", #missing == 1 and "One picture on it can't be read or is too large, so its plain color is shown." or #missing .. " pictures on it can't be read or are too large, so their plain colors are shown.", missing)
+					local smaller = {}
+					--: is(smaller, List(String))
+					for _, at in ipairs(wanted) do if lessened[at] then smaller[#smaller + 1] = name_of(at) end end
+					if #smaller > 0 then
+						lacks[#lacks + 1] = { kind = "texture size", text = (#smaller == 1 and "One picture on it is shown less sharp" or #smaller .. " pictures on it are shown less sharp") .. (", as the pictures of a model may take %d MB together."):format(floor(most / 2 ^ 20)), count = #smaller, is_minor = false, details = smaller }
+					end
 					for _, hear in ipairs(hears) do hear() end
 				end)
 			end
+			--: is_function(ask, {}, {})
+			ask()
 		end
 
 		local function finish()

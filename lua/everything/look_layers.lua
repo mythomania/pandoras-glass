@@ -7,7 +7,7 @@
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
---   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take; "texture_side": the most pixels along the longer side of a picture on a model; "textures_mb": the most that all pictures on a model take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
@@ -44,7 +44,7 @@ local M = {}
 -- The most that preview_drops_mb can be: this much is held in memory while something is dragged.
 local MOST_PREVIEW_MB = 512
 -- The least and the most that each of model_limits can be.
-local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
+local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 }, texture_side = { 1, 8192 }, textures_mb = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
 
 --: local Json = json.Json
 -- model: file_camera is 1 or 0 here.

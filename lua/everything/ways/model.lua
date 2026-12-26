@@ -349,6 +349,8 @@ function M.new(o)
 					all[#all + 1] = action(id, function()
 						local new = (around.seen("model", around.thing).model[name] or usual) + by
 						if turns then new = (new - least) % (most - least) + least else new = max(least, min(most, new)) end
+						-- The file says 19.377, not 19.377467707849391.
+						new = floor(new * 1000 + 0.5) / 1000
 						set_model(name, new)
 						local seen = view
 						if name == "field" and seen and not seen.pose and not seen.half then

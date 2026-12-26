@@ -126,8 +126,8 @@ settings:
 |---|---|---|
 | memory and CPU time of the reader's process | 512 MiB, 20 s | "Can't read this model: its description is too large." |
 | geometry on the card | 256 MiB | the model isn't loaded. The window says how large it is and offers "Show anyway" |
-| a texture's longer side | 2048 pixels | decoded smaller (`read_picture`'s `size`) |
-| all textures of a model | 256 MiB | the largest are halved until it fits, and the window says so |
+| a texture's longer side | 2048 pixels | decoded smaller (`read_picture`'s `fit`) |
+| all textures of a model | 256 MiB | the largest is halved until it fits, and the window says so. Textures are decoded one after the other, so what is held never exceeds this by more than one texture |
 | a file for a small preview | 64 MiB, as for all previews today [R] | no preview |
 
 **Other files** that a `.gltf` names:

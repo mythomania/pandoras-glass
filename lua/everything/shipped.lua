@@ -390,6 +390,18 @@ M.bindings = {
 	{ id = "turn_right", scope = "thing", keys = { "right" } },
 	{ id = "turn_up", scope = "thing", keys = { "up" } },
 	{ id = "turn_down", scope = "thing", keys = { "down" } },
+	-- Without keys, so that the user's own keys find them.
+	{ id = "model_light_stronger", scope = "thing" },
+	{ id = "model_light_weaker", scope = "thing" },
+	{ id = "model_around_stronger", scope = "thing" },
+	{ id = "model_around_weaker", scope = "thing" },
+	{ id = "model_light_left", scope = "thing" },
+	{ id = "model_light_right", scope = "thing" },
+	{ id = "model_light_higher", scope = "thing" },
+	{ id = "model_light_lower", scope = "thing" },
+	{ id = "model_wider", scope = "thing" },
+	{ id = "model_narrower", scope = "thing" },
+	{ id = "model_file_camera", scope = "thing" },
 	{ id = "reset_view", scope = "thing", keys = { "home" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
