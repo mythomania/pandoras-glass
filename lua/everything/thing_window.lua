@@ -1287,7 +1287,7 @@ function M.open(program, first, saved, told)
 			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
-			end, key = function(id) return bindings.shown(program.bindings, id) end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
+			end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)

@@ -56,6 +56,7 @@ return function(ids)
 	for i, id in ipairs(ids) do of_types[i] = field(id, partial, nil) end
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
+	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	return record({
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),

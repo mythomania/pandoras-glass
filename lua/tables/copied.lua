@@ -19,6 +19,8 @@ local function to_json(value)
 	if type(value) == "string" then return { is = "object", fields = { text = value } }
 	elseif type(value) == "number" or type(value) == "boolean" then return value
 	elseif value.is == "nothing" then return { is = "null" }
+	elseif value.is == "null" then return { is = "object", fields = { null = true } }
+	elseif value.is == "nested" then return { is = "object", fields = { nested = value.text } }
 	elseif value.is == "bytes" then
 		local size = value.size
 		return { is = "object", fields = { bytes = value.bytes:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end), size = size or { is = "null" } } }
@@ -34,7 +36,10 @@ local function from_json(value)
 	local all = {} --: is(all, Map(String, Json))
 	if type(value) == "table" then if value.is == "object" then all = value.fields else all = {} end end
 	local text, bytes, integer, moment, formula, size = all.text, all.bytes, all.integer, all.moment, all.formula, all.size
+	local nested = all.nested
 	if type(text) == "string" then return text
+	elseif all.null == true then return { is = "null" }
+	elseif type(nested) == "string" then return { is = "nested", text = nested }
 	elseif type(bytes) == "string" then return { is = "bytes", bytes = bytes:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end), size = type(size) == "number" and size or nil }
 	elseif type(integer) == "string" then return { is = "integer", digits = integer }
 	elseif type(moment) == "string" then return { is = "moment", text = moment }

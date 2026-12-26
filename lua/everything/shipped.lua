@@ -39,6 +39,7 @@ M.people = {
 	save_copy = { label = "Save a copy", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
+	as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
 	change_name = { label = "Rename", is_here = true },
 	add_entry = { label = "Add entry", is_here = true },
@@ -105,6 +106,7 @@ local WORDS = {
 	discard = "go back to what is in the file revert",
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
+	as_table = "grid rows columns",
 	change_value = "change the value",
 	change_name = "change the name",
 	add_entry = "new insert",
@@ -153,6 +155,7 @@ M.bindings = {
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
@@ -206,7 +209,7 @@ M.slots = {
 	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
 	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	data = { "add_entry", "change_name", "save", "as_text", "edit", "remove_entry", "undo", "find" },
-	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "undo", "find" },
+	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
