@@ -56,6 +56,8 @@ local PAGE, SMALL = 1024, 128
 -- How many pages of one kind there are at most before all are given up, and how
 -- many orders a large picture stays that isn't used.
 local PAGES, STAYS = 8, 60
+-- What a source covers is made into masks so many rows at a time.
+local BAND = 16
 local COVERS, PAINTS, ITEM = interface.covers, interface.paints, interface.ITEM
 -- Seven numbers for each draw in orders.code.draw.
 local FIELDS = 7
@@ -73,7 +75,7 @@ Words.__index = Words
 local function new_words(memory, size)
 	--: is(memory, memories.Memory)
 	local own = memory.UInt32s(size)
-	return setmetatable({ memory = memory, own = own, floats = own:floats(), count = 0 }, Words)
+	return setmetatable({ memory = memory, own = own, floats = own:floats(), bytes = own:bytes(), count = 0 }, Words)
 end
 
 -- Room for so many more; returns where it begins.
@@ -84,7 +86,7 @@ function Words:room(count)
 	if self.count > self.own:size() then
 		local larger = self.memory.UInt32s(max(2 * self.own:size(), self.count))
 		larger:copy(0, self.own, 0, at)
-		self.own, self.floats = larger, larger:floats()
+		self.own, self.floats, self.bytes = larger, larger:floats(), larger:bytes()
 	end
 	return at
 end
@@ -181,7 +183,7 @@ function Cards:put_mask(alpha, w, h, is_kept)
 	if known then return known end
 	local place = self:find_place("mask", w, h)
 	local at = self.words:room(ceil(w * h / 4))
-	self.words.own:bytes():copy(4 * at, alpha, 0, w * h)
+	self.words.bytes:copy(4 * at, alpha, 0, w * h)
 	orders.code.upload(self.before, place.page.id, at, place.x, place.y, w, h)
 	if is_kept then self.masks[alpha] = place end
 	return place
@@ -435,30 +437,13 @@ function Cards:mask_at(place, x, y)
 end
 --: is_function(Cards.mask_at, { Cards, Place, Number, Number }, { Kind })
 
--- What a source covers of the clip, as a mask, and its page; nil if that's nothing.
-function Target:rows(source, x0, y0, x1, y1)
+-- A source without a hole that the card calculates by itself; nil for others.
+function Cards:covered(source)
 	--: is(source, covers.Source)
-	x0, y0, x1, y1 = max(x0, self.x0), max(y0, self.y0), min(x1, self.x1), min(y1, self.y1)
-	if x0 >= x1 or y0 >= y1 then return nil, 0 end
-	local cards, w, h = self.cards, x1 - x0, y1 - y0
-	local alpha, out = cards.memory.Bytes(w * h), cards.memory.Doubles(self.w)
-	for y = y0, y1 - 1 do
-		local a, b, m0, m1, v = source:row(y, out, x0, x1)
-		local row = (y - y0) * w - x0
-		for x = a, b - 1 do alpha:set(row + x, floor((x >= m0 and x < m1 and v or out:get(x)) * 255 + 0.5)) end
-	end
-	local place = cards:put_mask(alpha, w, h, false)
-	return cards:mask_at(place, x0, y0), place.page.id
-end
---: is_function(Target.rows, { Target, covers.Source, Number, Number, Number, Number }, { Optional(Kind), Number })
-
--- A source without a hole: how the card gets it, and the page of its mask or 0; nil if nothing of it is seen.
-function Target:covered(source)
-	--: is(source, covers.Source)
-	local is, cards = source.is, self.cards
+	local is = source.is
 	if is.kind == "box" then
 		local b, r = is.at, is.r
-		return { kind = COVERS.box, at = cards:write_floats({ b.x0, b.y0, b.x1, b.y1, r.tlx, r.tly, r.trx, r.try, r.brx, r.bry, r.blx, r.bly }) }, 0
+		return { kind = COVERS.box, at = self:write_floats({ b.x0, b.y0, b.x1, b.y1, r.tlx, r.tly, r.trx, r.try, r.brx, r.bry, r.blx, r.bly }) }
 	elseif is.kind == "soft" and #is.slices <= interface.MOST_SLICES then
 		local list = { #is.slices, is.s }
 		--: is(list, List(Number))
@@ -466,13 +451,11 @@ function Target:covered(source)
 			local n = #list
 			list[n + 1], list[n + 2], list[n + 3], list[n + 4] = slice.top, slice.bottom, slice.x0, slice.x1
 		end
-		return { kind = COVERS.soft, at = cards:write(list, { true }) }, 0
-	elseif is.kind == "hole" then
-		return self:rows(source, self.x0, self.y0, self.x1, self.y1)
+		return { kind = COVERS.soft, at = self:write(list, { true }) }
 	end
-	return self:rows(source, is.at.x0, is.at.y0, is.at.x1, is.at.y1)
+	return nil
 end
---: is_function(Target.covered, { Target, covers.Source }, { Optional(Kind), Number })
+--: is_function(Cards.covered, { Cards, covers.Source }, { Optional(Kind) })
 
 -- The whole pixels that something of a source is in.
 local function extent(source)
@@ -483,31 +466,79 @@ local function extent(source)
 end
 --: is_function(extent, { covers.Source }, { Number, Number, Number, Number })
 
+-- Paints what a source covers of whole pixels x0 to y1, within the clip, with masks. Only its edges get one: most of what is large is covered evenly.
+function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
+	--: is(source, covers.Source)
+	--: is(paint, Kind)
+	--: is(solid, Number); is(picture, Number); is(behind, Number)
+	local cards = self.cards
+	local out, across = cards.memory.Doubles(self.w), x1 - x0
+	local alpha = cards.memory.Bytes(BAND * across)
+	local froms, tos = {}, {}
+	--: is(froms, List(Number)); is(tos, List(Number))
+	-- What lies in columns a to b of the band, whose rows have something in froms to tos.
+	local function put(top, rows, a, b)
+		--: is(top, Number); is(rows, Number); is(a, Number); is(b, Number)
+		if a >= b then return end
+		local own = cards.memory.Bytes(rows * (b - a))
+		for row = 0, rows - 1 do
+			local from, to = max(a, froms[row + 1] or b), min(b, tos[row + 1] or a)
+			if from < to then own:copy(row * (b - a) + from - a, alpha, row * across + from - x0, to - from) end
+		end
+		local place = cards:put_mask(own, b - a, rows, false)
+		self:item(a, top, b, top + rows, cards:mask_at(place, a, top), NOTHING, false, paint, color, solid, place.page.id, picture, behind)
+	end
+	for top = y0, y1 - 1, BAND do
+		local rows = min(BAND, y1 - top)
+		-- From left to right something is in columns first to last, and middle to after are the same in all rows.
+		local first, last, middle, after, value = x1, x0, x0, x1, nil
+		--: is(value, Optional(Number))
+		for row = 0, rows - 1 do
+			local a, b, m0, m1, v = source:row(top + row, out, x0, x1)
+			a, b = max(a, x0), min(b, x1)
+			froms[row + 1], tos[row + 1] = a, b
+			first, last = min(first, a), max(last, b)
+			if a >= b then m0, m1, v = x0, x1, 0 end
+			middle, after = max(middle, m0), min(after, m1)
+			if value and value ~= v then after = middle end
+			value = v
+			local at = row * across - x0
+			for x = a, min(b, m0) - 1 do alpha:set(at + x, floor(out:get(x) * 255 + 0.5)) end
+			for x = max(a, m1), b - 1 do alpha:set(at + x, floor(out:get(x) * 255 + 0.5)) end
+			local even_from, even_to = max(a, m0), min(b, m1)
+			if even_from < even_to then alpha:fill(at + even_from, even_to - even_from, floor(v * 255 + 0.5)) end
+		end
+		if first < last then
+			middle, after = max(first, middle), min(last, after)
+			if value and after - middle >= BAND then
+				put(top, rows, first, middle)
+				if value > 0 then self:item(middle, top, after, top + rows, NOTHING, NOTHING, false, paint, color, solid * value, 0, picture, behind) end
+				put(top, rows, after, last)
+			else
+				put(top, rows, first, last)
+			end
+		end
+	end
+end
+
 -- Paints what a source covers.
 function Target:through(source, paint, color, solid, picture, behind)
 	--: is(source, covers.Source)
 	--: is(paint, Kind)
 	--: is(color, Number); is(solid, Number); is(picture, Number); is(behind, Number)
-	local x0, y0, x1, y1 = extent(source)
-	if max(x0, self.x0) >= min(x1, self.x1) or max(y0, self.y0) >= min(y1, self.y1) then return end
-	local is = source.is
-	local cover, page, hole, nested = nil, 0, NOTHING, false
-	--: is(cover, Optional(Kind))
+	local a, b, c, d = extent(source)
+	local x0, y0, x1, y1 = max(a, self.x0), max(b, self.y0), min(c, self.x1), min(d, self.y1)
+	if x0 >= x1 or y0 >= y1 then return end
+	local is, cards = source.is, self.cards
 	if is.kind == "hole" then
-		local own, first = self:covered(is.source)
-		local out, second = self:covered(is.hole)
-		if own and out and (first == 0 or second == 0 or first == second) then
-			cover, page, hole, nested = own, max(first, second), out, is.nested
-		elseif own and not out then
-			cover, page = own, first
-		else
-			-- Both are masks, on different pages.
-			cover, page = self:rows(source, x0, y0, x1, y1)
-		end
+		local cover = cards:covered(is.source)
+		local hole = cover and cards:covered(is.hole)
+		if cover and hole then return self:item(x0, y0, x1, y1, cover, hole, is.nested, paint, color, solid, 0, picture, behind) end
 	else
-		cover, page = self:covered(source)
+		local cover = cards:covered(source)
+		if cover then return self:item(x0, y0, x1, y1, cover, NOTHING, false, paint, color, solid, 0, picture, behind) end
 	end
-	if cover then self:item(x0, y0, x1, y1, cover, hole, nested, paint, color, solid, page, picture, behind) end
+	self:masked(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
 end
 
 local PLAIN = { kind = PAINTS.color, at = 0 }
