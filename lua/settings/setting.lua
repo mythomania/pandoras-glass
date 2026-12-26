@@ -23,6 +23,7 @@
 --   settings.find(list, name, told) -> a Running: the Setting of that name, or it fails
 --   settings.problem_of(value, allowed) -> why that isn't allowed, or nil. For impls
 --   settings.same(a, b) -> whether two values are the same
+--   settings.changed(takes_effect, is_overruled) -> a Done. For impls
 --   settings.as_yes_or_no(setting), as_number, as_text, as_texts -> the setting for code that knows what it is: change takes a Boolean and so on, and
 --     find_value tells it: what is in effect, or else what is set. nil if the setting is of another kind
 local results = require("results")
@@ -63,6 +64,14 @@ function M.same(a, b)
 	return true
 end
 --: is_function(M.same, { Value, Value }, { Boolean })
+
+function M.changed(takes_effect, is_overruled)
+	--: is(takes_effect, Moment)
+	--: is(is_overruled, Boolean)
+	local changed = { takes_effect = takes_effect, is_overruled = is_overruled } --: is(changed, Changed)
+	return results.done(changed)
+end
+--: is_function(M.changed, { Moment, Boolean }, { results.Done(Changed) })
 
 local function has(list, text)
 	--: is(list, List(String))
