@@ -38,8 +38,9 @@ M.wraps = { ["repeat"] = 0, mirror = 1, clamp = 2 }
 M.bindings = { "records", "masks", "picture", "behind" }
 --: is(M.bindings, List(String))
 -- 32 bits each, whole numbers. at: the word of the draw's table. clears: 1 if the draw only empties the picture and
--- its depth, and reads nothing
-M.constants = { "at", "clears" }
+-- its depth, and reads nothing. first: the number of the draw's first vertex, a multiple of 3, so that a draw can be
+-- made in pieces
+M.constants = { "at", "clears", "first" }
 --: is(M.constants, List(String))
 -- Floats. to_screen: from the scene's coordinates to Vulkan's clip space, 16 floats column by column. eye: where the
 -- viewer is. light: the direction to the light, of length 1; light_much: how strong it is; around: how strong the light
