@@ -28,7 +28,7 @@ local wrappers = require("bind.wrappers")
 --: local File = make_core.File
 --: Opened = { file = Optional(File), digest = String, kept = Map(String, String) }
 
-local TOO_LATE = "libraries have to be loaded before the first call of C, which may change files that are trusted"
+local TOO_LATE = "libraries must be loaded before the first call into C, because C code could change trusted files"
 
 -- Also passed to core.lua.
 --: local Address = checks.Address
@@ -88,7 +88,7 @@ return function(outside)
 			if path then
 				file = core.open(path, entry.name)
 				if not file then
-					return nil, problem(path, "the library isn't there")
+					return nil, problem(path, "the library wasn't found")
 				end
 			end
 			local new = { file = file, digest = file and file.digest or core.libc_build(), kept = {} }

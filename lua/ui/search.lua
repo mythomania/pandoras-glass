@@ -1,16 +1,16 @@
--- Searching what is shown, with Ctrl+F: the bar for it, as things of a page (ui.things), and what its keys do. What is shown answers for its own content (Searched), so all of it is
--- searched, seen or not. It is neither filtering, which leaves something out, nor asking a store for things.
+-- Searching within the displayed content, with Ctrl+F: the search bar, as things of a page (ui.things), and its keyboard behavior. The content implements the search itself (Searched), so all of it is
+-- searched, whether visible or not. This is different from filtering, which hides items, and from searching a store.
 --
---   search.new(kept) -> Search. ui.shown has one for each window, for the documents in it
---   search:open(name, searched): beside what is called that; again: the text that was looked for is chosen, so that another can be typed. search:close(): the focus goes back to where it was
+--   search.new(kept) -> Search. ui.shown has one per window, for the documents in it
+--   search:open(name, searched): shows the bar next to the thing with this name. If it's already open, selects the text in it. search:close(): returns the focus to where it was
 --   search.searched: what is being searched, or nil. search:bar() -> the bar, or nil
---   What the bar's keys do is what browsers and editors have in common: Enter and F3 go on, Shift+F3 back, also Ctrl+G and Ctrl+Shift+G, and Escape closes it
+--   Keys, as in most browsers and editors: Enter, F3 and Ctrl+G go to the next match, Shift+F3 and Ctrl+Shift+G to the previous one, and Escape closes the bar
 --
---   Searched: find(text): marks all that has it, and goes to the first from where one was before the first letter; "": nothing is marked any more. go(by): so many further, or back; round the end
---     state() -> State: count; at: which of them one is at, nil if it's none of them; is_done: whether that is all; said: what is written there, for who can't see it
---   Whoever calls state() inside changes.reading is told when it's another. After the content has changed it is about what is there now, and nobody is moved anywhere
+--   Searched: find(text): marks all matches, and goes to the first one after the position where the search started; "": removes the marks. go(by): moves by this many matches, wrapping around
+--     state() -> State: count; at: the index of the current match, nil if none is current; is_done: whether the search is complete; said: the text of the current match, for screen readers
+--   Callers of state() inside changes.reading are notified when it changes. After the content changes, it describes the new content, without moving to another match
 --
--- In a web page there is none of this: all of a document's text is in its frame, so the browser's own search finds it.
+-- Web pages don't use this: a document's complete text is in its frame, so the browser's search finds it.
 local changes = require("things.changes")
 local fields = require("ui.field")
 local keeping = require("ui.kept")

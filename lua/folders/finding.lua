@@ -31,7 +31,7 @@ local M = {}
 --: Left = { folder_names = List(String), list = Optional(List_), known = List(Found), at = Number, below = Optional(Left) }
 
 -- The `what` of the loss for a folder that can't be listed. content: its path.
-M.LOST_FOLDER = "what is in a folder"
+M.LOST_FOLDER = "the content of a folder"
 
 -- Files are read one at a time, so small parts give results early.
 local PIECE = 8

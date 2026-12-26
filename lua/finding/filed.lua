@@ -1,17 +1,17 @@
--- What is known about the things of one source, filed so that those that fit are found without going through the others. docs/finding.md has how, and how it grows. It's the inside of the process that
--- files (finding.filing): for whoever looks for something, there is finding.indexed.
+-- The index file for the things of one source, for finding matches without checking all of them. docs/finding.md explains the design and how it scales. This runs inside the indexing process
+-- (finding.filing); to search, use finding.indexed.
 --
---   filed.open({ library, memory, path, now_ms }) -> a File, or nil and why. library: c.rows. Whoever has the file can read what is in it, so only its user may
---     file:begin_pass() -> what the source said last (token), and whether it was ever gone through as a whole. From here on it's noted what is still there
---     file:stamps(keys) -> for each its stamp, "" if there is none
---     file:put(list): each a Thing. properties: nil: it's there, but nothing that anybody could find here. unread: the names of its texts that aren't read yet
---     file:keep(keys), file:keep_below(starts): they are still there; keep_below: all whose key begins so
---     file:take_out(keys, is_tree): is_tree: and what is in them: whose key goes on with "/"
---     file:end_pass(token, is_all, looked_at): looked_at: when it began (unix seconds). is_all: what was neither put nor kept is taken out
---     file:unread() -> for each name how many texts aren't read yet, and how many couldn't be. file:list_unread(count) -> keys of things with unread texts
---     file:give_up(key): its unread texts can't be read
---     file:search(conditions) -> a Search: go_on(count, ms) -> { { key, stamp } }, and whether that was all. In no order that means something
---     file:tidy(): what was deleted goes from the log, too. file:close()
+--   filed.open({ library, memory, path, now_ms }) -> a File, or nil and why. library: c.rows. Anyone who can read the file can read its content, so only the user may have access
+--     file:begin_pass() -> the last token of the source, and whether there has been a complete pass. From here on, it records what still exists
+--     file:stamps(keys) -> the stamp of each, "" if it isn't indexed
+--     file:put(list): Things. properties: nil: it exists, but isn't of the type that this index is for. unread: the names of its texts that haven't been read yet
+--     file:keep(keys), file:keep_below(starts): marks them as still existing; keep_below: everything with these key prefixes
+--     file:take_out(keys, is_tree): is_tree: also removes their descendants, whose keys continue with "/"
+--     file:end_pass(token, is_all, looked_at): looked_at: when the pass began (unix seconds). is_all: removes everything that was neither put nor kept
+--     file:unread() -> for each property name, how many texts are unread, and how many failed. file:list_unread(count) -> keys of things with unread texts
+--     file:give_up(key): marks its unread texts as failed
+--     file:search(conditions) -> a Search: go_on(count, ms) -> { { key, stamp } }, and whether that was all. The order is arbitrary
+--     file:tidy(): also removes deleted data from the write-ahead log. file:close()
 local by_value = require("finding.by_value")
 local c_rows = require("c.rows")
 local memories = require("bind.memory")
@@ -26,7 +26,7 @@ local M = {}
 --: Search = { go_on = Function({ Number, Number }, { List(Found), Boolean }) }
 --: Options = { library = c_rows.Library, memory = memories.Memory, path = String, now_ms = Function({}, { Number }) }
 
--- A file of another version is made anew: whatever is in it can be read from its source again.
+-- Files of other versions are created again, since the content can always be read from the source.
 local VERSION = 2
 
 local TABLES = [[
@@ -36,7 +36,7 @@ create table names (n integer primary key, name blob not null unique);
 create table unread (name, thing, failed, primary key (name, thing)) without rowid;
 create index left on unread (failed, thing);
 ]]
--- What is only for this pass isn't written to the disk.
+-- Data that is only needed during a pass is kept in memory.
 local OPENING = [[
 pragma synchronous = normal;
 pragma secure_delete = on;
@@ -70,14 +70,14 @@ local SQL = {
 }
 --: is(SQL, Map(String, String))
 
--- The first text behind all that begin so.
+-- The upper bound for a range of all texts with this prefix.
 local function behind(start)
 	--: is(start, String)
 	return start:sub(1, -2) .. string.char(math.min(255, (start:byte(-1) or 0) + 1))
 end
 --: is_function(behind, { String }, { String })
 
--- f() for each row.
+-- Calls f() for each row.
 local function through(query, values, f)
 	--: is(query, rows.Query); is(values, List(rows.Value)); is(f, Function({}, {}))
 	query:each(values, function()
@@ -117,7 +117,7 @@ function M.open(options)
 		has:one({})
 		local is_there = has:number(1) == 1
 		if is_there and self:said("version") ~= tostring(VERSION) then
-			-- The index of words takes its own tables with it.
+			-- Dropping the fts5 table also drops the tables that belong to it.
 			local own, names = database:query("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'postings_%'"), {}
 			--: is(names, List(String))
 			through(own, {}, function() names[#names + 1] = own:text(1) end)
@@ -129,7 +129,7 @@ function M.open(options)
 			if not database:change(function() if has:one({}) and has:number(1) == 0 then database:run(TABLES .. by_value.TABLES .. "insert into about values ('version', " .. VERSION .. ")") end end) then error("somebody else is making it", 0) end
 		end
 		database:run(OPENING)
-		-- While somebody else writes there, nothing else is to be done here.
+		-- Waiting for another writer is fine, because this process has nothing else to do.
 		database:wait(2000)
 		return true
 	end)
@@ -165,7 +165,7 @@ function File:change(f)
 end
 --: is_function(File.change, { File, Function({}, {}) }, {})
 
--- Its number, or nil if there is none and it isn't to be made.
+-- The number of a name. If there is none, creates one if is_new, or else returns nil.
 function File:name(name, is_new)
 	--: is(name, String); is(is_new, Boolean)
 	local known = self:query("name")
@@ -239,7 +239,7 @@ function File:keep(keys)
 end
 --: is_function(File.keep, { File, List(String) }, {})
 
--- f(some of the numbers) for all whose key begins so.
+-- Calls f(numbers) with batches of all things whose key has this prefix.
 function File:each_below(start, f)
 	--: is(start, String); is(f, Function({ List(Number) }, {}))
 	local after, own = "", self:query("below")

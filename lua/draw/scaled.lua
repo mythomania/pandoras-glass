@@ -1,19 +1,19 @@
--- Pictures at another size or angle than their own, by a way that the list
--- says (draw.scaling), and such that are there in steps and tiles
+-- Pictures that are drawn at a different size or angle than their own, resampled
+-- as the list requests (draw.scaling), including pictures in steps and tiles
 -- (picture.stepped). For draw.paint.
 --
 --   scaled.new(memory) -> Scaler
---   scaler:plan(paint, by, where) -> which pixels of which pictures make those
---     of the screen, for who calculates it in another way; nil for nothing.
---     by: from device pixels to the paint's coordinates
+--   scaler:plan(paint, by, where) -> which source pixels make up the pixels of the
+--     screen, for callers that do the calculation themselves; nil if nothing is
+--     visible. by: from device pixels to the paint's coordinates
 --   scaler:rows(paint, by, where) -> rows, as draw.paint's Source
 --
---   Where: x0 to y1: the clip, in device pixels; left to bottom: all of the
---     target that can be seen. is_going_on: it's moving; is_bending: its size or
---     angle is changing. later: what takes longer goes there, and something else is
---     seen until it was made and x0 to y1 are drawn again; nil: it's made at once
+--   Where: x0 to y1: the clip, in device pixels; left to bottom: the visible part
+--     of the target. is_going_on: it's moving; is_bending: its size or
+--     angle is changing. later: receives slow work as Laters. Until make was called and
+--     x0 to y1 are redrawn, a faster approximation is shown; nil: everything is done immediately
 --
--- What the processor calculated at rest stays, in squares (Cell) of CELL pixels.
+-- Results that the processor calculates at rest are cached, in squares (Cell) of CELL pixels.
 local bit = require("bit")
 local affines = require("draw.affine")
 local changes = require("things.changes")
@@ -32,20 +32,20 @@ local PHASES = scalings.PHASES
 --: local Taps = scalings.Taps
 --: Image = { px = Pixels, w = Number, h = Number }
 --: Part = { tile = steps.Tile, image = Image, at = steps.Place, box = steps.Box }
--- A picture in steps, as picture.stepped's Viewer and Stepped have it.
+-- A picture in steps, as implemented by picture.stepped's Viewer and Stepped.
 --: Steps = { width = Number, height = Number, last = Number, changes = changes.Changes, look = Function({ steps.Box, Number, Number, Boolean }, { List(Part), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
--- x to h: where all of it lies. seen: the part of it that can be seen wherever it lies, in its own pixels. number: which picture of several
+-- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
 --: Stepped = { kind = "steps", of = Steps, number = Number, x = Number, y = Number, w = Number, h = Number, seen = Optional(steps.Box), scaling = Optional(Scaling) }
 --: Whole = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
--- What cells are kept for: the image, or what there is in steps.
+-- What cells are cached for: an image or a picture in steps.
 --: Key = {}
 --: extends(Image, Key); extends(Steps, Key)
 --: Later = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, make = Function({}, {}) }
 --: Where = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, left = Number, top = Number, right = Number, bottom = Number, is_going_on = Boolean, is_bending = Boolean, later = Optional(List(Later)) }
--- The box is where in the original this one is seen, without its ends; x, y: where its image begins there, and size: how many
--- of the original's pixels one of that is wide. a to d: the box in device pixels, and a little more
+-- x0 to y1: the half-open box in the original that this piece shows; x, y: where its image starts in the original; size: original
+-- pixels per pixel of the image. a to d: the box in device pixels, with a small margin
 --: Piece = { image = Image, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, size = Number, across = Taps, down = Taps, a = Number, b = Number, c = Number, d = Number }
--- by: from device pixels to the original's. stands_in: it's not what the list says, only for now
+-- by: from device pixels to the original's. stands_in: it's a temporary approximation of what the list requests
 --: Plan = { kind = "scaled", by = Affine, pieces = List(Piece), scaling = Scaling, stands_in = Boolean }
 
 local M = {}
@@ -53,17 +53,17 @@ local M = {}
 local Scaler = {}
 Scaler.__index = Scaler
 
--- A tile's pixels and what lies around them. has: which of the eight neighbors were there
+-- A tile's pixels with a margin. has: a bit mask of the neighbors that were available
 --: Edged = { image = Image, edge = Number, has = Number }
--- images: the numbers of those that it's made of
+-- images: the numbers of the images it was calculated from
 --: Cell = { px = Pixels, images = List(Number), used = Number }
--- What was calculated of one picture with the same map, but for whole pixels.
+-- The cached cells of one picture. They're shared by maps that only differ by a translation in whole pixels.
 --: Grid = { by = Affine, scaling = Scaling, cells = Map(Number, Cell) }
 
 local CELL = 128
--- So many are kept, 64 MB.
+-- The maximum number of cached cells: 64 MB.
 local CELLS = 1024
--- The number of a cell is its row times this, and its column.
+-- The key of a cell is its row times this, plus its column.
 local ROW = 2 ^ 20
 
 function M.new(memory)
@@ -76,7 +76,7 @@ function M.new(memory)
 	return setmetatable({ memory = memory, halves = halves, edged = edged, grids = grids, numbers = numbers, last = 0, count = 0, clock = 0 }, Scaler)
 end
 
--- A cell may not hold the image itself, or that would never be let go of.
+-- Cells refer to images by number, because a reference would keep the image from being collected.
 function Scaler:number(image)
 	--: is(image, Image)
 	local known = self.numbers[image]
@@ -89,7 +89,7 @@ end
 
 -- The images -----------------------------------------------------------------------------------------------------------
 
--- Half as large; each pixel is the mean of four, or of those that there are.
+-- The image at half its size. Each pixel is the mean of up to four.
 function Scaler:half(image)
 	--: is(image, Image)
 	local known = self.halves[image]
@@ -113,7 +113,7 @@ function Scaler:half(image)
 end
 --: is_function(Scaler.half, { Scaler, Image }, { Image })
 
--- The tile with `edge` more pixels on each side, from its neighbors, or its own last ones where there are none.
+-- The tile with a margin of `edge` pixels, copied from its neighbors, or repeating its own outermost pixels where there are none.
 function Scaler:with_edges(of, part, edge)
 	--: is(of, Steps)
 	--: is(part, Part)
@@ -133,7 +133,7 @@ function Scaler:with_edges(of, part, edge)
 	local w, h = image.w, image.h
 	local wide, high = w + 2 * edge, h + 2 * edge
 	local px = self.memory.UInt32s(wide * high)
-	-- Where a place beyond an end is in what lies there; nil if nothing does.
+	-- Converts a coordinate outside of the tile to one in the neighbor; nil if the neighbor doesn't have it.
 	local function there(at, size, length)
 		--: is(at, Number); is(size, Number); is(length, Number)
 		if at < 0 then return steps.TILE + at end
@@ -188,9 +188,9 @@ function Scaler:plan(paint, by, where)
 	if not forth then return nil end
 	local scaling, stands_in = paint.scaling or scalings.linear, false
 	local other = scaling.moving
-	-- The card calculates each frame anew, the processor keeps what is at rest.
+	-- The card recalculates every frame, while the processor has cached results for pictures at rest.
 	if other and where.is_bending then scaling, stands_in = other, true end
-	-- How many of its pixels one of the screen's is wide and high.
+	-- The width and height of a screen pixel, in pixels of the picture.
 	local wide, high = sqrt(map.a * map.a + map.c * map.c), sqrt(map.b * map.b + map.d * map.d)
 	local least, finer = min(wide, high), 2 ^ scaling.finer
 	local pieces = {}
@@ -201,7 +201,7 @@ function Scaler:plan(paint, by, where)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(size, Number)
 		local a, b, c, d = affines.around(forth, x0, y0, x1, y1)
 		a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
-		-- At its own edges it goes on, for pixels that are only covered in part.
+		-- Extends the picture beyond its own edges, for pixels that are only partly covered.
 		local is_first, is_top, is_last, is_bottom = x0 <= 0, y0 <= 0, x1 >= width, y1 >= height
 		if is_first then x0 = -huge end
 		if is_top then y0 = -huge end
@@ -221,7 +221,7 @@ function Scaler:plan(paint, by, where)
 		pieces[#pieces + 1] = { image = one, x0 = x0, y0 = y0, x1 = x1, y1 = y1, x = x, y = y, size = size, across = scalings.taps(self.memory, scaling, wide / size),
 			down = scalings.taps(self.memory, scaling, high / size), a = a, b = b, c = c, d = d }
 	end
-	-- Made smaller until it has only as many pixels as needed.
+	-- Halves the image until it has no more pixels than needed.
 	local function halved(one, size)
 		--: is(one, Image)
 		--: is(size, Number)
@@ -255,17 +255,17 @@ end
 
 local function byte(v) return v <= 0 and 0 or v >= 255 and 255 or floor(v + 0.5) end
 
--- Premultiplied, so no color is more than its alpha.
+-- Premultiplied, so no component may exceed the alpha.
 local function pack(r, g, b, a)
 	a = byte(a)
 	return bor(lshift(a, 24), lshift(min(a, byte(r)), 16), lshift(min(a, byte(g)), 8), min(a, byte(b)))
 end
 
--- One piece of a plan whose sides lie along the screen's, in the columns from `left` on. rows: rows of its image that are
--- calculated across already, each in its slot; has: which one is there
+-- A piece of a plan that is parallel to the screen's axes, for the columns from `left` on. rows: rows of its image that are already
+-- resampled horizontally, one per slot; has: the row that is in each slot
 --: Upright = { piece = Piece, from = Number, to = Number, index = memories.Int32s, phase = memories.Int32s, rows = memories.Floats, has = Map(Number, Number) }
 
--- Where p lies among the pixels of an image: the pixel before it, and how far beyond its middle.
+-- The last pixel of an image whose center is at or before p, and the distance from its center, in PHASES.
 local function find(p, start, size)
 	local u = (p - start) / size - 0.5
 	local i = floor(u)
@@ -294,7 +294,7 @@ local function new_upright(memory, by, piece, x0, x1)
 end
 --: is_function(new_upright, { memories.Memory, Affine, Piece, Number, Number }, { Optional(Upright) })
 
--- Row `row` of the image, calculated across; returns where it lies in rows.
+-- Resamples row `row` of the image horizontally; returns its position in rows.
 local function across(one, row, left, w)
 	--: is(one, Upright)
 	--: is(row, Number); is(left, Number); is(w, Number)
@@ -320,7 +320,7 @@ local function across(one, row, left, w)
 end
 --: is_function(across, { Upright, Number, Number, Number }, { Number })
 
--- The pixels of a plan in the columns x0 to x1, row by row.
+-- Calculates the pixels of a plan in the columns x0 to x1, row by row.
 local Lines = {}
 Lines.__index = Lines
 
@@ -340,7 +340,7 @@ local function new_lines(memory, by, pieces, x0, x1)
 	return setmetatable({ by = by, pieces = pieces, x0 = x0, x1 = x1, is_upright = is_upright, upright = upright, sums = memory.Floats(4 * (x1 - x0)) }, Lines)
 end
 
--- Writes [from, to) of row y; the column x to out[at + x].
+-- Writes [from, to) of row y; column x goes to out[at + x].
 function Lines:write(y, out, at, from, to)
 	--: is(out, Pixels)
 	--: is(y, Number); is(at, Number); is(from, Number); is(to, Number)
@@ -410,7 +410,7 @@ function Moving:row(y, out, x0, x1)
 	self.lines:write(y, out, 0, x0, x1)
 end
 
--- Rows that are put together from cells. x, y: which device pixel is the grid's first.
+-- Rows that are assembled from cells. x, y: the device pixel at the origin of the grid.
 local Cells = {}
 Cells.__index = Cells
 
@@ -441,7 +441,7 @@ function Scaler:grid(source, by, scaling)
 end
 --: is_function(Scaler.grid, { Scaler, Key, Affine, Scaling }, { Grid, Number, Number })
 
--- Forgets those that weren't used for the longest.
+-- Drops the least recently used quarter of the cells if there are too many.
 function Scaler:make_room()
 	local all = {}
 	--: is(all, List(Number))
@@ -467,7 +467,7 @@ function Scaler:make_room()
 	end
 end
 
--- The cell of the grid in this column and row, or nil if it isn't there, and then what makes it.
+-- The cell of the grid in this column and row. If it isn't cached: nil, and a function that creates it.
 function Cells:find(column, row)
 	--: is(column, Number); is(row, Number)
 	local scaler, grid, images, pieces = self.scaler, self.grid, {}, {}

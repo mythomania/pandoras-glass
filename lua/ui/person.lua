@@ -1,13 +1,13 @@
--- What the person who uses the UI asked for (ui.elements' Person).
+-- The user's preferences for the UI (ui.elements' Person).
 local elements = require("ui.elements")
 local fonts = require("text.fonts")
 local layouts = require("text.layout")
 
 local M = {}
 
--- list: from text.fonts; scale: how much larger than usual the person wants text. weighted(weight): the same fonts for text of
--- another weight than 400 (100 to 900). Without it a look can't ask for one, as it would be seen in a page only.
--- lettered(letters): fonts in which text is "fixed", or those of a family; nil if there are none.
+-- list: from text.fonts; scale: the user's text scale. weighted(weight): the same fonts in a
+-- weight other than 400 (100 to 900). Without it, looks can't use weights, because they would only be visible in a page.
+-- lettered(letters): the fonts for "fixed" (monospace) or for the name of a family; nil if there are none.
 function M.new(list, scale, rtl, weighted, lettered)
 	--: is(list, layouts.Fonts)
 	--: is(scale, Number)
@@ -42,7 +42,7 @@ function M.new(list, scale, rtl, weighted, lettered)
 			if not weighted then error(("there are no fonts for text of weight %d"):format(wanted), 0) end
 			fonts = weighted(wanted)
 		end
-		-- One for each size, as a text with another style object is laid out anew.
+		-- Cached by size, because text is laid out again if it gets another style object.
 		local style = { fonts = fonts, size = size * scale }
 		--: is(style, layouts.Wanted)
 		by[size] = style

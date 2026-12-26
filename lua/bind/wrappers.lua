@@ -369,7 +369,7 @@ local function write_layout(layout)
 		local field = make.field(check.path, "")
 		field.outer, field.outer_count = check.outer, check.outer_count
 		add_checked(field, "core.right(core.has_worked(" .. name .. "(" .. loaded(head, asked, check.type, "p[i]" .. place_of(field)) .. ")), label .. "
-			.. quoted(shown_path(field)) .. ", " .. quoted(name:gsub("^ask_", "") .. " says that it's no good") .. ")")
+			.. quoted(shown_path(field)) .. ", " .. quoted(name:gsub("^ask_", "") .. " rejects it") .. ")")
 	end
 	for _, field in ipairs(layout.fields) do
 		local how = field.how
@@ -437,12 +437,12 @@ local function write_layout(layout)
 		elseif field.is_limited and how == "id" then
 			add_checked(field, "core.right(core.has_id(" .. id_kind_of(field.kind) .. ", p[i]" .. place_of(field) .. ", "
 				.. tostring(field.nullable) .. "), label .. " .. quoted(shown_path(field)) .. ", "
-				.. quoted("the " .. field.kind .. " is gone, or there's none") .. ")")
+				.. quoted("the " .. field.kind .. " doesn't exist") .. ")")
 		elseif field.is_limited then
 			local value = field.float > 0 and of_float("read_float", "p", field, "") or "tonumber(p[i]" .. place_of(field) .. ")"
 			if field.float > 0 and field.lo == -math.huge and field.hi == math.huge then
 				add_checked(field, "core.right(" .. of_float("is_float", "p", field, "") .. ", label .. " .. quoted(shown_path(field)) .. ", "
-					.. quoted("its bits aren't those of a number") .. ")")
+					.. quoted("it isn't a number, but a NaN with extra bits") .. ")")
 				continue
 			end
 			local line = number_check(head, how, "", value, "read_" .. field.name, field.lo, field.hi, field.masks, 0, field.values,

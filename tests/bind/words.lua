@@ -63,7 +63,7 @@ local function through_with(claim)
 	for _, one in ipairs(list) do
 		-- What is wrong with the claim itself stays wrong.
 		if one.question:find("isn't understood", 1, true) or one.question:find("can't be about", 1, true)
-			or one.question:find("isn't built", 1, true) then
+			or one.question:find("isn't supported", 1, true) then
 			return
 		end
 	end

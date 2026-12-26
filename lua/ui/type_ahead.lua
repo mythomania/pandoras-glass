@@ -1,16 +1,16 @@
--- Going to an item by typing how its name begins, in lists, menus and selects.
+-- Type-ahead: moves to an item when the user types the start of its name, in lists, menus and selects.
 --
 --   type_ahead.new() -> ahead
---   ahead:add(text, time) -> what the name has to begin with, all that was typed without a pause; and whether the active item
---     comes last, as one letter again and again goes from one to the next. Both are for `next` of ui.asking.
---   ahead:going(time) -> whether somebody is typing a name, so that a space belongs to it
---   time: when the key was pressed, as events say it
+--   ahead:add(text, time) -> the prefix to search for, which is everything typed without a pause; and whether the active item
+--     should be tried last, since typing the same letter repeatedly cycles through matches. Both are for `next` of ui.asking.
+--   ahead:going(time) -> whether the user is typing a name, so that a space is part of it
+--   time: when the key was pressed, as in events
 local controls = require("ui.control")
 local texts = require("unicode.texts")
 
 local M = {}
 
--- After such a pause a letter begins a new name; as in Chromium's lists.
+-- After a pause of this length, a letter starts a new name, as in Chromium's lists.
 local PAUSE_MS = 1000
 
 local Ahead = {}
@@ -31,12 +31,12 @@ function Ahead:add(text, time)
 	self.typed, self.at = typed, time
 	if before == "" then return typed, true end
 	if texts.repeats(typed, letters) then return letters, true end
-	-- With more letters the active item may still be the one.
+	-- With a longer prefix, the active item may still match.
 	return typed, false
 end
 --: is_function(Ahead.add, { Ahead, String, Number }, { String, Boolean })
 
--- What a key types, if anything.
+-- The text that a key types, or nil.
 function M.typed(e)
 	--: is(e, controls.Key)
 	local text = e.text

@@ -1,18 +1,18 @@
--- Finds things of a source without going through all of them: what is known about them is filed once, and again when they change. docs/finding.md has why and how.
+-- Searches a source with an index: the properties of its things are indexed once, and updated when they change. docs/finding.md explains the design.
 --
 --   indexed.new({ tools, filed, source, place, is_wanted, log }) -> { findable, look_again, take_out, give_up, close }, or nil and why
---     place: what the things are on, a Place: is_encrypted, is_removable, needs_password: nil: nobody knows. If any of these is so or isn't known, there is only an index if the person has said that they want it for
---       this source, is_wanted: with it, what is in the things can be read from this computer's own disk
---       disk: what files.staying knows it by; if the person takes back that it stays, whoever has this index gives it up. nil: nobody knows, or it's on none
---     filed: the file for this source (finding.indexes). source: a finding.sources Source(T). log(line): never what is in a thing
---     findable: finds the same things as if each were looked at (finding.by_asking). Each that it tells was asked for again just now, and fits. Until all is filed, the losses say what isn't
---     close(): nothing is filed any more. What was goes on being there for the next time
+--     place: a Place, for where the things are stored: is_encrypted, is_removable, needs_password: nil if unknown. If any of these is true or unknown, an index is only created if the user has allowed it for
+--       this source (is_wanted), because the content could then be read from this computer's own disk
+--       disk: its id in files.staying. If the user revokes that the disk is permanent, the owner of this index has to call give_up. nil: unknown, or not on a disk
+--     filed: the index file for this source (finding.indexes). source: a finding.sources Source(T). log(line): never contains content of things
+--     findable: returns the same as checking each thing (finding.by_asking). Each result was just fetched from the source again, and still matches. Until everything is indexed, the losses say what is missing
+--     close(): stops indexing. The index is kept for the next time
 --
---       If something can have changed since the source was asked last, there is a loss with that time (since_unix_seconds)
---     look_again(told): what "Reload" does: done once it has been asked again for all that has changed
---     take_out(keys, told): what was just deleted for good. It's done once nothing of it can be read in the file any more. give_up(told): closes it, and deletes the file
+--       If there may be changes since the source was last checked, there is a loss with that time (since_unix_seconds)
+--     look_again(told): for "Reload": done once the source has been checked for all changes
+--     take_out(keys, told): for things that were just permanently deleted. Done once their data can't be read from the file any more. give_up(told): closes the index and deletes its file
 --
--- It begins at once, and in pieces: first which things there are, then, one after the other, the texts that have to be read. Whoever looks for something meanwhile comes first.
+-- Indexing starts immediately and is done in small steps: first the list of things, then the texts that have to be read, one by one. Searches take precedence.
 local changes = require("finding.changes")
 local filed_things = require("finding.filed")
 local filing = require("finding.filing")
@@ -27,8 +27,8 @@ local M = {}
 --: local Running = results.Running
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.Tools)
--- What is so of the path that isn't of the directory, where something that is known about it would be kept. So a whole disk that is encrypted or can be taken away, with both on it, is like one that isn't.
--- With a Staying, a disk that stays can't be taken away.
+-- Compares the disk of the path with the disk of the directory where the index would be stored. If both are on the same encrypted or removable disk, neither counts as encrypted or removable.
+-- With a Staying, disks that are marked as permanent don't count as removable.
 --: PlaceOf = Function({ String, String, Optional(staying.Staying) }, { Place })
 --: Place = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
 --: function Options(T) return { tools = Tools, place = Place, is_wanted = Boolean, filed = filing.Filed, source = sources.Source(T), log = Function({ String }, {}) } end
@@ -45,9 +45,9 @@ local function why_not(place)
 end
 --: is_function(why_not, { Place }, { Optional(String) })
 
--- So many things are filed at once, or fewer if they have more than so many bytes of texts.
+-- The maximum number of things per batch, and of bytes of text.
 local PIECE, BYTES = 32, 2 ^ 20
--- After something went wrong, and nobody knows when it's better.
+-- The delay before retrying after an error, if the source doesn't specify one.
 local AGAIN_MS = 60 * 1000
 
 function M.new(options)
@@ -55,14 +55,14 @@ function M.new(options)
 	local reason = why_not(options.place)
 	if reason and not options.is_wanted then return nil, reason .. ", and what is in it isn't kept anywhere else unless you want that" end
 	local tools, filed, source = options.tools, options.filed, options.source
-	-- What has changed isn't known before everything was listed once since the start, and since a gap in what is heard.
+	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
 	local is_known = false
 	local is_closed, is_busy, is_pass_wanted, are_texts_wanted, steps, last_why, following = false, false, true, true, results.steps(), nil, nil
 	--: is(is_closed, Boolean); is(is_busy, Boolean); is(is_pass_wanted, Boolean); is(are_texts_wanted, Boolean); is(last_why, Optional(String)); is(following, Optional(Running))
-	-- Which things may be others now, each once, in their order.
+	-- The things that may have changed, in order and without duplicates.
 	local queue, is_queued, listing_losses = {}, {}, {}
 	--: is(queue, List(String)); is(is_queued, Set(String)); is(listing_losses, List(results.Loss))
-	-- Who waits for the next pass to end, and those for whom the one that runs now has begun early enough.
+	-- waiting: callbacks for the end of the next pass. served: callbacks for the end of the current pass, which were there before it started.
 	local waiting, served = {}, {}
 	--: is(waiting, List(results.Told(results.Nothing))); is(served, List(results.Told(results.Nothing)))
 	local work
@@ -83,7 +83,7 @@ function M.new(options)
 	end
 	--: is_function(put_in_queue, { List(String) }, {})
 
-	-- How it's written in the file: so what another version has read is another one.
+	-- The prefix of stamps in the file. A new version of the source therefore changes all stamps.
 	local begin = source.version .. "\0"
 	local function without(text)
 		--: is(text, String)
@@ -118,7 +118,7 @@ function M.new(options)
 	end
 	--: is_function(filed_or_fail, { Function({}, {}) }, { results.Told(results.Nothing) })
 
-	-- What is known of each, without the texts that have to be read.
+	-- Indexes the properties of each, without the texts that have to be read.
 	local function file(changed, next_)
 		--: is(changed, List(changes.Changed(T))); is(next_, Function({}, {}))
 		local at = 0
@@ -133,7 +133,7 @@ function M.new(options)
 			local function next_thing()
 				at = at + 1
 				local one = changed[at]
-				-- It's looked at again anyway, and may have been taken out since it was listed.
+				-- It will be processed from the queue anyway, and may have been removed since it was listed.
 				if one and is_queued[one.key] then return next_thing() end
 				if not one or #some >= PIECE or size > BYTES then
 					at = at - 1
@@ -327,7 +327,7 @@ function M.new(options)
 				--: is(losses, List(results.Loss)); is(all, List(T)); is(keys, List(String))
 				if is_first then for i, one in ipairs(listing_losses) do losses[i] = one end end
 				for i, one in ipairs(own.found) do keys[i] = one.key end
-				-- A piece without anything tells nobody anything.
+				-- Skips empty parts.
 				if #keys + #losses == 0 and go_on then return asking.now(go_on(hear(asking, tell, false))) end
 				if not go_on then
 					local since = own.looked_at_unix_seconds
@@ -437,7 +437,7 @@ function M.new(options)
 			end
 		end }
 	end, take_out = function(keys, told)
-		-- What is being filed right now may still have it, so it's looked at once more.
+		-- They may be in the batch that is being indexed right now, so they are checked again afterwards.
 		put_in_queue(keys)
 		return filed.take_out(keys, source.is_tree, told)
 	end, give_up = function(told)

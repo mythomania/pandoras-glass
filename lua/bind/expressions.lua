@@ -110,7 +110,7 @@ local function read_number(cursor, text)
 		local digits = is_hex and lower:gsub("[fl]$", "") or lower:gsub("[flq]+%d*x?$", "")
 		local number = tonumber(digits)
 		if not number then
-			return fail(cursor, text .. " is no number")
+			return fail(cursor, text .. " isn't a number")
 		end
 		return float(number)
 	end
@@ -128,7 +128,7 @@ local function read_number(cursor, text)
 	for index = 1, #digits do
 		local digit = tonumber(digits:sub(index, index), 16)
 		if not digit or digit >= base then
-			return fail(cursor, text .. " is no number")
+			return fail(cursor, text .. " isn't a number")
 		end
 		hi, lo = integers.multiply(hi, lo, 0, base)
 		hi, lo = integers.add(hi, lo, 0, digit)
@@ -239,7 +239,7 @@ local function binary_float(cursor, operator, a, b)
 	elseif operator == "!=" then
 		return boolean(a ~= b)
 	end
-	return fail(cursor, "'" .. operator .. "' isn't for fractions")
+	return fail(cursor, "'" .. operator .. "' doesn't work with fractions")
 end
 
 local function binary(cursor, operator, left, right)
@@ -251,7 +251,7 @@ local function binary(cursor, operator, left, right)
 	elseif operator == "<<" or operator == ">>" then
 		-- For shifts, the type only depends on the left operand.
 		if right.hi ~= 0 or right.lo >= left.bits then
-			return fail(cursor, "a shift by more bits than there are")
+			return fail(cursor, "a shift by more bits than the number has")
 		elseif operator == "<<" then
 			local hi, lo = integers.shift_left(left.hi, left.lo, right.lo)
 			return integer(hi, lo, left.bits, left.unsigned)
@@ -411,7 +411,7 @@ local function read_operand(cursor, types, depth)
 		elseif value.kind == "float" and text ~= "~" then
 			return float(text == "-" and -value.number or value.number)
 		elseif value.kind ~= "integer" then
-			return fail(cursor, "'" .. text .. "' of something that is no integer")
+			return fail(cursor, "'" .. text .. "' of something that isn't an integer")
 		elseif text == "+" then
 			return value
 		end

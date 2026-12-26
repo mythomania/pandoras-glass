@@ -114,7 +114,7 @@ return function(tools)
 		steps.now(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
 			if got.is ~= "done" then return fail(got) end
 			local head = pe_of(got.value)
-			if head == "" then return fail(results.failed("it isn't a program of Windows")) end
+			if head == "" then return fail(results.failed("it isn't a Windows program")) end
 			local listing = { parts = {}, problems = {}, loses_if_changed = {} } --: is(listing, parts.Listing)
 			local function take(from_byte, count_bytes, properties)
 				--: is(from_byte, Number); is(count_bytes, Number)
@@ -141,7 +141,7 @@ return function(tools)
 			local signed_at, signed_bytes = tables_count > 4 and number(head, tables + 32, 4) or 0, tables_count > 4 and number(head, tables + 36, 4) or 0
 			if signed_at > 0 and signed_bytes > 0 then
 				take(signed_at, signed_bytes, { text_property("kind", "signature") })
-				listing.loses_if_changed[1] = { what = "its signature", why = "it's about all that is in it now" }
+				listing.loses_if_changed[1] = { what = "its signature", why = "it only applies to the current content" }
 			end
 			local appended_to = signed_bytes > 0 and signed_at >= ends_at and signed_at or size
 			if appended_to > ends_at then take(ends_at, appended_to - ends_at, { text_property("kind", "appended") }) end

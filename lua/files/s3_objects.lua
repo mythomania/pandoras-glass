@@ -40,7 +40,7 @@ local S = {}
 
 local function there(name)
 	--: is(name, String)
-	return results.failed("there is something called " .. name .. " already")
+	return results.failed(name .. " already exists")
 end
 S.there = there
 -- The result of a conditional request that failed. or_else: if the condition wasn't met
@@ -84,7 +84,7 @@ function S.new(options)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ About }, {}))
 		steps.now(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(head, outcome)
-			local changed = results.failed(found.name .. " was changed since")
+			local changed = results.failed(found.name .. " has changed since it was loaded")
 			-- Responses to HEAD have no body, so there is no error code beyond the status.
 			if not head then return fail(outcome.is == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed or outcomes.trouble(outcome, false)) end
 			if head.ETag ~= found.tag then return fail(changed) end
@@ -123,13 +123,13 @@ function S.new(options)
 			local new, why = named_texts.write(one)
 			if not new then return nil, why end
 			local name, text = new.name, new.text
-			if seen[name] then return nil, "files there can have " .. name .. " only once" end
+			if seen[name] then return nil, "files there can only have one property called " .. name end
 			seen[name] = true
 			if name == key_property then key = text
 			elseif name == CONTENT_TYPE then about.content_type = text
 			elseif name:sub(1, #METADATA) == METADATA then
 				local own = name:sub(#METADATA + 1)
-				if own == "" or own:find("[^a-z0-9._-]") or text:find("[^\32-\126]") then return nil, "this store can't have " .. name .. ": it's to be small letters of ASCII, and what it says ASCII" end
+				if own == "" or own:find("[^a-z0-9._-]") or text:find("[^\32-\126]") then return nil, "this store can't save " .. name .. ": names can only contain a-z, 0-9, \".\", \"_\" and \"-\", and values only ASCII" end
 				about.metadata[own] = text
 			else about.tags[#about.tags + 1] = { Key = name, Value = text } end
 		end
@@ -188,7 +188,7 @@ function S.new(options)
 		if before and not about then return look_up(steps, key, before, told, function(now) M.write(steps, key, name, content, before, now, make, told) end) end
 		local known = headers(about)
 		steps.now(s3.PutObject(connection, { Bucket = bucket, Key = key, Body = content, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type, IfMatch = before and before.tag, IfNoneMatch = not before and "*" or nil }, function(answer, outcome)
-			if not answer then return told(trouble(outcome, before and results.failed(name .. " was changed since") or there(name))) end
+			if not answer then return told(trouble(outcome, before and results.failed(name .. " has changed since it was loaded") or there(name))) end
 			told(results.done(make({ name = name, size = #content, changed_at = nil, tag = answer.ETag or "" })))
 		end))
 	end
@@ -201,7 +201,7 @@ function S.new(options)
 		--: is(before, Optional(Found))
 		--: is(about, Optional(About))
 		--: is(make, Function({ Found }, { T }))
-		local or_else = before and results.failed(name .. " was changed since") or there(name)
+		local or_else = before and results.failed(name .. " has changed since it was loaded") or there(name)
 		return function(told)
 			local waiting, waiting_bytes, size, parts, upload = {}, 0, 0, {}, nil
 			--: is(waiting, List(String)); is(parts, List(s3.CompletedPart)); is(upload, Optional(String))
@@ -222,7 +222,7 @@ function S.new(options)
 					return steps.now(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key, Tagging = known.tagging, Metadata = known.metadata, ContentType = known.content_type }, outcomes.expect(false, fail, function(answer)
 						--: is(answer, s3.CreateMultipartUpload_gives)
 						local id = answer.UploadId
-						if not id then return fail(results.failed("the store doesn't take pieces")) end
+						if not id then return fail(results.failed("the store doesn't support uploads in parts")) end
 						upload = id
 						send(steps, fail, next_)
 					end)))
@@ -283,7 +283,7 @@ function S.new(options)
 		--: is(found, Found)
 		--: is(told, results.Told(Nothing))
 		return s3.DeleteObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag }, function(answer, outcome)
-			if not answer then return told(trouble(outcome, results.failed(found.name .. " was changed since"))) end
+			if not answer then return told(trouble(outcome, results.failed(found.name .. " has changed since it was loaded"))) end
 			places.removed(key)
 			told(results.nothing)
 		end)
@@ -301,7 +301,7 @@ function S.new(options)
 					for _, one in ipairs(properties_of(key, about)) do is_there = is_there or named_texts.is_same(one, this_property) end
 					local is_removing = how == "remove"
 					if is_there ~= is_removing and (is_removing or is_fixed(this_property.name)) then return tell(results.nothing) end
-					if is_fixed(this_property.name) then return tell(results.failed(this_property.name .. " can't be changed in this store without writing the file anew")) end
+					if is_fixed(this_property.name) then return tell(results.failed(this_property.name .. " can't be changed in this store without uploading the file again")) end
 					local wanted, why = named_texts.change(named(about.tags), how, this_property)
 					if not wanted then return tell(results.failed(why or "")) end
 					if #wanted.put + #wanted.take == 0 then return tell(results.nothing) end
@@ -344,7 +344,7 @@ function S.new(options)
 				-- S3 refuses empty ranges.
 				if count <= 0 then return results.later(tools, told, results.done("")) end
 				return s3.GetObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag, Range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, function(answer, outcome)
-					local changed = results.failed(found.name .. " was changed since")
+					local changed = results.failed(found.name .. " has changed since it was loaded")
 					if not answer then return told(outcome.is == "refused" and trouble(outcome, changed) or outcomes.trouble(outcome, false)) end
 					local content = answer.Body or ""
 					if #content ~= count then return told(changed) end

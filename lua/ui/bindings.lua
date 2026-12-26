@@ -1,16 +1,16 @@
--- What the keys and the pointer do, as data: which presses run which command. Neither whoever has a command nor whoever shows one names a press. After ~/git/interact, packages/keybinds, with
--- what a window needs of it so far: no releases, holds, sequences or gamepads.
+-- Key and pointer bindings, as data: which inputs run which command. Neither the code that defines a command nor the code that displays one refers to specific keys. Based on ~/git/interact, packages/keybinds, with
+-- the features that windows need so far: no key releases, holds, sequences or gamepads.
 --
---   Binding: id: of the command. scope: where it holds, a word of whoever asks. keys: such as "ctrl+shift+z", with the modifiers in this order: ctrl, alt, shift, super; the names are those of
---     window.window's keys. pointer: words of whoever asks, such as "right:down" or "handle:drag", with a colon, as no key has one. in_text: also while a text is being typed, before the text gets the key
---   Command: run(event) -> whether it took the press; false leaves it to others. when(): whether it can be done now
---   Event: where the pointer is in the window, in logical pixels, and whether its button is still down; nil for both: it was a key. on: which control it was
+--   Binding: id: of the command. scope: where it applies, defined by the caller. keys: such as "ctrl+shift+z", with the modifiers in this order: ctrl, alt, shift, super; key names are those of
+--     window.window. pointer: inputs named by the caller, such as "right:down" or "handle:drag"; they contain a colon, which no key does. in_text: also applies while typing in a text, and takes precedence over the text
+--   Command: run(event) -> whether it handled the input; if false, others get it. when(): whether it's currently available
+--   Event: the position of the pointer in the window, in logical pixels, and whether its button is still down; both are nil for keys. on: the control
 --
---   bindings.of_key(key) -> how that key is written here, or nil
---   bindings.bind(list, own) -> bound, in which a press is looked up. own: a person's, by id: the keys that hold instead
---   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command took it. press: a key as written, or a word for the pointer
---   bindings.has(bound, id, scope, press): whether that press is one of that command's
---   bindings.shown(bound, id) -> how to call the command by a key, for people, or nil
+--   bindings.of_key(key) -> the key in this notation, or nil
+--   bindings.bind(list, own) -> bound, for lookups. own: the user's bindings, by id: keys that replace the defaults
+--   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
+--   bindings.has(bound, id, scope, press): whether this input is bound to this command
+--   bindings.shown(bound, id) -> the key of the command as shown to users, or nil
 local controls = require("ui.control")
 
 local M = {}
@@ -19,10 +19,10 @@ local M = {}
 --: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String) }
 --: Command = { run = Function({ Event }, { Boolean }), when = Optional(Function({}, { Boolean })) }
 --: Commands = Map(String, Command)
--- by_press: by scope and press, in the order of the list. by_id: the keys of each.
+-- by_press: by scope and input, in the order of the list. by_id: the keys of each command.
 --: Bound = { by_press = Map(String, List(Binding)), by_id = Map(String, String) }
 
--- For one that always takes it.
+-- A command that always handles its input.
 function M.does(run)
 	--: is(run, Function({}, {}))
 	return { run = function()
@@ -86,7 +86,7 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 end
 --: is_function(M.run, { Bound, Commands, String, String, Boolean, Event }, { Boolean })
 
--- As keyboards have them.
+-- As labeled on keyboards.
 local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→" }
 --: is(NAMES, Map(String, String))
 

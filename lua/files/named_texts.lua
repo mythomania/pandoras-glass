@@ -25,8 +25,8 @@ end
 
 function M.write(this_property)
 	--: is(this_property, property.Property)
-	if this_property.is ~= "text" then return nil, this_property.name .. " is a " .. this_property.is .. ", and only texts can be kept about files there" end
-	if this_property.text == "" then return nil, "an empty text can't be told from none there" end
+	if this_property.is ~= "text" then return nil, this_property.name .. " is a " .. this_property.is .. ", but files there can only have text properties" end
+	if this_property.text == "" then return nil, "empty properties can't be saved there" end
 	if this_property.name == TAG then return { name = this_property.text, text = "" } end
 	return { name = this_property.name, text = this_property.text }
 end
@@ -60,7 +60,7 @@ function M.change(all, how, this_property)
 	for _, one in ipairs(all) do
 		local known = M.read(one)
 		if M.is_same(known, this_property) then put = {}
-		elseif one.name == new.name and (known.name ~= this_property.name or how ~= "set") then return nil, "files there can have " .. one.name .. " only once"
+		elseif one.name == new.name and (known.name ~= this_property.name or how ~= "set") then return nil, "files there can only have one property called " .. one.name
 		elseif how == "set" and known.name == this_property.name and one.name ~= new.name then take[#take + 1] = one.name end
 	end
 	return { put = put, take = take }, nil

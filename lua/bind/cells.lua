@@ -231,10 +231,10 @@ return function(outside)
 		--: is(other_writes, Boolean)
 		if one and other then
 			if one == other then
-				error(label .. ": the same object twice in one call, which no claim is about", 3)
+				error(label .. ": the same object twice in one call, which no claim allows", 3)
 			elseif reaches(one, other) and (other_writes or not is_static(other))
 				or reaches(other, one) and (one_writes or not is_static(one)) then
-				error(label .. ": one argument needs the other, which no claim is about", 3)
+				error(label .. ": one argument needs the other, which no claim allows", 3)
 			end
 		end
 	end
@@ -283,7 +283,7 @@ return function(outside)
 		if not cell then
 			error(label .. ": the " .. kind.name .. " is closed", 3)
 		elseif cell.is_unknown then
-			error(label .. ": nothing says what this " .. kind.name .. " is, so nothing may be called on it", 3)
+			error(label .. ": no claim says what this " .. kind.name .. " is, so it can't be used", 3)
 		elseif cell.blocked ~= 0 or freeing > 0 then
 			error(label .. ": the " .. kind.name .. " is in use by a call that is still running", 3)
 		end
@@ -293,9 +293,9 @@ return function(outside)
 	function cells.keepable(label, cell, refers)
 		--: is(label, String); is(cell, Cell); is(refers, Boolean)
 		if cell.is_shown and not refers then
-			error(label .. ": it ends with the callback, and nothing says that a reference is taken: takes_reference(it)", 3)
+			error(label .. ": it's only valid during the callback, and no claim says that C takes a reference: takes_reference(it)", 3)
 		elseif cell.pointer and not cell.kind then
-			error(label .. ": this memory is C's, which may change it. Keep a copy", 3)
+			error(label .. ": this memory belongs to C, which may change it. Keep a copy", 3)
 		end
 	end
 
@@ -303,16 +303,16 @@ return function(outside)
 	function cells.attach(label, keeper, kept)
 		--: is(label, String); is(keeper, Cell); is(kept, Cell)
 		if reaches(kept, keeper) or kept == keeper then
-			error(label .. ": this can't be kept by what it needs itself, as neither would ever end", 3)
+			error(label .. ": this can't be kept by what it needs itself, because neither would ever be released", 3)
 		elseif keeper.is_shown or keeper.is_loose then
-			error(label .. ": what keeps it was only shown to a callback, and nothing says how long it lives", 3)
+			error(label .. ": what keeps it was only passed to a callback, and no claim says how long it's valid", 3)
 		elseif keeper.ending then
 			if not keeper.is_new then
-				error(label .. ": what keeps it may be somebody else's as well, unless something says is_new(it)", 3)
+				error(label .. ": what keeps it may have other owners, unless a claim says is_new(it)", 3)
 			end
 			keep(keeper, kept)
 		elseif #keeper.owners == 0 then
-			error(label .. ": nothing says when what keeps it ends", 3)
+			error(label .. ": no claim says when what keeps it is released", 3)
 		else
 			for _, owner in ipairs(keeper.owners) do
 				cells.attach(label, owner, kept)
@@ -337,7 +337,7 @@ return function(outside)
 		local cell = kind.registry[key]
 		if cell and cell.kind ~= kind then
 			local other = cell.kind
-			error("C gave a " .. kind.name .. " where a " .. (other and other.name or "") .. " is", 4)
+			error("C returned a " .. kind.name .. " with the address or number of a " .. (other and other.name or ""), 4)
 		end
 		return cell
 	end
@@ -368,11 +368,11 @@ return function(outside)
 		if not ending then
 			for _, owner in ipairs(owners) do
 				if owner.is_shown then
-					error("this " .. kind.name .. " belongs to something that only a callback was shown", 3)
+					error("this " .. kind.name .. " belongs to something that was only passed to a callback", 3)
 				end
 			end
 			if cell and cell.is_loose and not cell.ending then
-				error("this " .. kind.name .. " was only shown to a callback, and what keeps it can't show it again", 3)
+				error("this " .. kind.name .. " was only passed to a callback, so it can't be reached through its owner", 3)
 			end
 		end
 		if not cell then
@@ -413,11 +413,11 @@ return function(outside)
 		end
 		local ending = cell.ending
 		if ending and ending.symbol ~= symbol then
-			error(label .. ": this is ended by " .. ending.symbol, 3)
+			error(label .. ": this is released by " .. ending.symbol, 3)
 		elseif not is_plain and not ending then
-			error(label .. ": this isn't ours to end", 3)
+			error(label .. ": this isn't owned by Lua, so it can't be released", 3)
 		elseif not is_plain and cell.count > 1 then
-			error(label .. ": something that is still there needs it", 3)
+			error(label .. ": something that still exists needs it", 3)
 		end
 		empty(handle, cell)
 		if not ending or cell.count > 1 then

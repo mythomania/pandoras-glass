@@ -1,7 +1,7 @@
--- Whether somebody has their desktop dark, from the portal that GNOME, KDE, Hyprland and others have for it (org.freedesktop.portal.Settings, namespace org.freedesktop.appearance, key color-scheme:
--- 1 is dark, 2 light, 0 doesn't say).
+-- Whether the desktop uses a dark theme, from the portal that GNOME, KDE, Hyprland and others provide (org.freedesktop.portal.Settings, namespace org.freedesktop.appearance, key color-scheme:
+-- 1 is dark, 2 is light, 0 is no preference).
 --
---   desktop_shade(service, told) -> stop. service: "org.freedesktop.portal.Desktop" on the bus of the session. told(is_dark): once it's known, and whenever it's changed. Where nobody knows, nothing is told
+--   desktop_shade(service, told) -> stop. service: "org.freedesktop.portal.Desktop" on the session bus. told(is_dark): called once it's known, and after each change. Never called if the portal is missing; no preference counts as light
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
@@ -10,7 +10,7 @@ local values = require("dbus.values")
 local PATH, NAMESPACE, KEY, DARK = "/org/freedesktop/portal/desktop", "org.freedesktop.appearance", "color-scheme", 1
 local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
 
--- Before version 2 of the portal the value was in one variant more.
+-- Before version 2 of the portal, the value was wrapped in an additional variant.
 local function number_in(value)
 	--: is(value, values.Value)
 	if value.type == "variant" then return number_in(value.value) end

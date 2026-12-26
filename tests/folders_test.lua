@@ -567,7 +567,7 @@ function CHECKS.copying(world, own, eq)
 	local whole = world.value(function(told) return folders.copy_folder(inner, { folder = folder, name = "whole" }, nil, told) end)
 	if folder.add_link then
 		eq(#whole.losses, 2)
-		for _, loss in ipairs(whole.losses) do eq(loss.what:match("out$") and loss.why, "it leads out of what is copied") end
+		for _, loss in ipairs(whole.losses) do eq(loss.what:match("out$") and loss.why, "it points outside of the copied folder") end
 		eq(names(world, whole.value), "folder deep, link to b")
 	else
 		eq(#whole.losses, 4)

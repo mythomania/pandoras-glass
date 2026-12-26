@@ -126,7 +126,7 @@ function M.new(o)
 			if ok then ok, why = files.rename(new, o.own .. "/made") end
 			if ok then list = file else file:close() end
 		end
-		if not list then o.log("cannot note which small looks are ours: " .. tostring(why)) end
+		if not list then o.log("can't save the list of our thumbnails: " .. tostring(why)) end
 		return out
 	end
 	--: is_function(all, {}, { Map(String, Own) })
@@ -224,7 +224,7 @@ function M.new(o)
 			if ok then ok, why = files.rename(new, root .. "/" .. folder .. "/" .. name) end
 			if not ok then files.remove(new) end
 		end
-		if not file or not ok then return o.log("cannot keep a small look: " .. tostring(why)) end
+		if not file or not ok then return o.log("can't save a thumbnail: " .. tostring(why)) end
 		note(folder .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time(), disk = disk })
 		make_room(folder .. "/" .. name)
 	end
