@@ -80,7 +80,7 @@ function M.new(o)
 		end
 		local function put_new(inside, level)
 			--: is(inside, language.Inside); is(level, Number)
-			local entry = { key = NEW, kind = "nothing", name = draft and draft.name, name_from = 0, name_to = 0, value_from = 0, value_to = 0, from = 0, to = 0, first = 0, last = 0, index = 0, count = 0, comma = nil, has_above = false, behind = nil, why = nil } --: is(entry, Entry)
+			local entry = { key = NEW, kind = "nothing", name = draft and draft.name, name_from = 0, name_to = 0, value_from = 0, value_to = 0, from = 0, to = 0, first = 0, last = 0, index = 0, count = 0, comma = nil, has_above = false, behind = nil, why = nil, note = nil } --: is(entry, Entry)
 			put({ entry = entry, level = level, count = #inside.entries + 1, is_open = nil, in_at = inside.at, in_key = inside.key })
 		end
 		local function all_in(inside, level)
@@ -284,7 +284,7 @@ function M.new(o)
 		if holds_others(one) then return toggle(line, not line.is_open) end
 		if one.kind == "yes or no" then
 			local said = o.language.typed_of(doc.text, one)
-			local edit, why = doc.set(one, said == "true" and "false" or "true")
+			local edit, why = doc.set(one, said:lower() == "true" and "false" or "true")
 			apply(edit, why, "editing " .. title(one), nil)
 			return
 		end

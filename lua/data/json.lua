@@ -174,7 +174,7 @@ local function read_inside(text, at, key, o)
 				if attached == 1 then attached = 2 end
 			else
 				if i >= attached then first = min(first, one.from) end
-				items[#items + 1] = { key = key .. "/~c" .. (#items + 1), kind = "comment", name = nil, name_from = one.from - 1, name_to = one.from - 1, value_from = one.from - 1, value_to = one.to, from = one.from - 1, to = one.to, first = one.from - 1, last = one.to, index = 0, count = 0, comma = nil, has_above = false, behind = nil, why = nil }
+				items[#items + 1] = { key = key .. "/~c" .. (#items + 1), kind = "comment", name = nil, name_from = one.from - 1, name_to = one.from - 1, value_from = one.from - 1, value_to = one.to, from = one.from - 1, to = one.to, first = one.from - 1, last = one.to, index = 0, count = 0, comma = nil, has_above = false, behind = nil, why = nil, note = nil }
 			end
 		end
 		if not c or closes and kind ~= "file" then
@@ -256,7 +256,7 @@ local function read_inside(text, at, key, o)
 				end
 			end
 		end
-		local entry = { key = own_key, kind = is, name = name, name_from = start - 1, name_to = name_to, value_from = value_from - 1, value_to = value_to, from = start - 1, to = to, first = first - 1, last = comma and comma + 1 or to, index = index, count = count, comma = comma, has_above = first < start, behind = nil, why = why }
+		local entry = { key = own_key, kind = is, name = name, name_from = start - 1, name_to = name_to, value_from = value_from - 1, value_to = value_to, from = start - 1, to = to, first = first - 1, last = comma and comma + 1 or to, index = index, count = count, comma = comma, has_above = first < start, behind = nil, why = why, note = nil }
 		--: is(entry, Entry)
 		entries[index], items[#items + 1], before = entry, entry, entry
 		p = entry.last + 1
@@ -528,19 +528,19 @@ return function(o)
 		return said, false
 	end, source_of = function(typed, kind)
 		--: is(typed, String); is(kind, String)
-		if kind == "text" then return quoted(typed), nil end
+		if kind == "text" then return quoted(typed), "text" end
 		local bare = typed:match("^%s*(.-)%s*$") or typed
 		if kind == "number" then
-			if is_number(bare) then return bare, nil end
+			if is_number(bare) then return bare, "number" end
 			return nil, "“" .. typed .. "” isn't a valid JSON number."
 		end
 		local found, wrong = whole_of(bare)
 		local one = found.entries[1]
-		if one and #found.entries == 1 and wrong == 0 and #found.items == 1 and one.why == nil then return bare, nil end
-		if kind == "mistake" and bare:find('[%[%]{}",:]') then return bare, nil end
+		if one and #found.entries == 1 and wrong == 0 and #found.items == 1 and one.why == nil then return bare, one.kind end
+		if kind == "mistake" and bare:find('[%[%]{}",:]') then return bare, "mistake" end
 		-- What looks like more than a word was meant as more.
 		if OPENS[byte(bare) or 0] or byte(bare) == QUOTE then return nil, one and one.why or "Invalid JSON." end
-		return quoted(typed), nil
+		return quoted(typed), "text"
 	end, copied = function(text, all)
 		--: is(text, String); is(all, List(Entry))
 		local step, lines, have_names = step_in(text), {}, #all > 0

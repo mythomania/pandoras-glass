@@ -107,7 +107,8 @@ return function()
 				local source = begin_of(structure.source(one), LONG)
 				if one.kind ~= "text" then return source end
 				local said, is_source = structure.typed_of(one)
-				if is_source or said == "" or said:find("^%s") or said:find("%s$") or spoken.source_of(said, "") == said then return source end
+				local _, would_be = spoken.source_of(said, "")
+				if is_source or said == "" or said:find("^%s") or said:find("%s$") or would_be ~= "text" then return source end
 				return begin_of(said, LONG)
 			end
 			--: is_function(value_text, { Entry }, { String })
@@ -139,11 +140,12 @@ return function()
 					out[2] = { look = seen_as("value", rule("much")), text = much }
 				elseif one.kind == "yes or no" and structure.can_change() then
 					local said = structure.source(one)
-					out[2] = { look = look, thing = { kind = "check", key = "yes", text = said, checked = said == "true" and "true" or "false", set = function() structure.press(key) end } }
+					out[2] = { look = look, thing = { kind = "check", key = "yes", text = said, checked = said:lower() == "true" and "true" or "false", set = function() structure.press(key) end } }
 				elseif one.kind == "nothing" or one.kind == "yes or no" or one.kind == "number" then out[2] = { look = look, text = structure.source(one) }
 				else out[2] = { look = look, text = value_text(one) } end
-				local why, behind = one.why, one.behind
-				if why or behind then out[3] = { look = why and seen_as("note", rule("wrong")) or rule("note"), text = why or behind or "" } end
+				local why, note = one.why, one.behind
+				if one.note then note = one.note .. (note and "  " .. note or "") end
+				if why or note then out[3] = { look = why and seen_as("note", rule("wrong")) or rule("note"), text = why or note or "" } end
 				return out
 			end
 			--: is_function(row, { String }, { List(things.Cell) })
@@ -240,7 +242,7 @@ return function()
 				for i = 1, math.min(source.count(), 40) do
 					local key = source.key_at(i)
 					local line = key and structure.line(key)
-					lines = lines + (line and (line.entry.why or line.entry.behind) and 1.75 or 1)
+					lines = lines + (line and (line.entry.why or line.entry.behind or line.entry.note) and 1.75 or 1)
 				end
 				if structure.mistakes() ~= 0 then lines = lines + 2 end
 				local high = lines * around.person.style(16).size * 1.75 + AROUND
