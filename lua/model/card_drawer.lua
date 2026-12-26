@@ -147,13 +147,9 @@ return function(o)
 			local reals = constants:floats()
 			local start = #solid.constants - 1
 			for i = 1, 16 do reals:set(start + i, projection.to_screen[i] or 0) end
-			for i = 1, 3 do
-				reals:set(start + 16 + i, projection.eye[i] or 0)
-				reals:set(start + 19 + i, LIGHT[i] or 0)
-			end
-			reals:set(start + 23, LIGHT_MUCH)
-			reals:set(start + 24, ABOVE)
-			reals:set(start + 25, BELOW)
+			local light = projection.light or { LIGHT[1] or 0, LIGHT[2] or 0, LIGHT[3] or 0, LIGHT_MUCH, ABOVE, BELOW }
+			for i = 1, 3 do reals:set(start + 16 + i, projection.eye[i] or 0) end
+			for i = 1, 6 do reals:set(start + 19 + i, light[i] or 0) end
 			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, w, h), true, o.now_ms()
 			local function cost(count, pixels) return solid.cost(own.costs, count, pixels) end
 			--: is(cost, pieces.Cost)

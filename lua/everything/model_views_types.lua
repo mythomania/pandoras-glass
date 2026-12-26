@@ -40,6 +40,7 @@ local own = {
 			{ name = "id", kind = { is = "text", holds = "nothing private" } },
 			{ name = "to_screen", kind = { is = "list", of = { is = "number" } } },
 			{ name = "eye", kind = { is = "list", of = { is = "number" } } },
+			{ name = "light", kind = { is = "list", of = { is = "number" } } },
 			{ name = "width", kind = { is = "number" } },
 			{ name = "height", kind = { is = "number" } },
 			{ name = "is_exact", kind = { is = "yes or no" } },
