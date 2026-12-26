@@ -20,6 +20,8 @@ import { sheets } from "../sheets.js";
 
 /** Logical pixels: how far outside a window it's still resized; how far a pointer moves before it is a drag (as in planes.js); the size of new windows. */
 const EDGE = 10, SLOP = 4, FIRST_W = 640, FIRST_H = 480;
+/** Of what is behind a window or the command palette. */
+const BLUR = "blur(16px)";
 
 const OWN = new CSSStyleSheet();
 OWN.replaceSync(`
@@ -43,7 +45,7 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 		position: absolute;
 		min-height: 0;
 		overflow: auto;
-		backdrop-filter: blur(16px);
+		backdrop-filter: var(--backdrop, none);
 		border: 1px solid var(--edge);
 		border-radius: var(--round);
 		box-shadow: 0 2px 8px rgb(0 0 0 / .25);
@@ -62,7 +64,7 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 	border-radius: var(--round);
 	background: none;
 	color: inherit;
-	backdrop-filter: blur(16px);
+	backdrop-filter: var(--backdrop, none);
 	box-shadow: 0 8px 32px rgb(0 0 0 / .45);
 
 	> article { max-height: min(440px, 100dvh - 16px); overflow: auto; }
@@ -329,6 +331,7 @@ export function presentation(shared) {
 				const seen = options.seen();
 				put_fonts(root.style, seen);
 				root.style.setProperty("--edge", looks.hex(seen.line));
+				root.style.setProperty("--backdrop", seen.window < 1 && seen.blurs.window ? BLUR : "none");
 				root.style.setProperty("--round", `${seen.round.window}px`);
 				return put_on(page);
 			},
@@ -530,6 +533,7 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 		wear(page) {
 			put_fonts(dialog.style, seen());
 			dialog.style.setProperty("--edge", looks.hex(seen().line));
+			dialog.style.setProperty("--backdrop", seen().blurs.finder ? BLUR : "none");
 			dialog.style.setProperty("--round", `${seen().round.window}px`);
 			return put_on(page);
 		},

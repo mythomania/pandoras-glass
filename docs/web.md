@@ -121,7 +121,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 - **`page/show.js` shows a page in any element.** `prefix` begins the IDs of each window, `page/port.js` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
   Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
-- **Transparency:** what is behind a window shows through it, blurred with `backdrop-filter`. Clicking through the transparent parts of a picture isn't there yet.
+- **Transparency:** what is behind a window shows through it. It's blurred with `backdrop-filter` under the same conditions as on the desktop: not if `blur` is `false`, nor, without that setting, if the background is fully transparent. Clicking through the transparent parts of a picture isn't there yet.
 
 ### HTML
 
