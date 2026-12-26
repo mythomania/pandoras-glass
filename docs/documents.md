@@ -237,7 +237,7 @@ That settings are data with a description of what is allowed, and so need no edi
 ### What one sees and does
 
 **A data file opens as what is in it:** a line for each entry, its name on the left and its value on the right, further in for each level. Lists and records open and close; a closed one shows how it begins and how many are in it. Comments stand
-where they are in the file, pale. A list of records can be shown as a table ("Show as table"). "Show as text" and "Show as tree" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
+where they are in the file, pale. A list of records can be shown as a table ("Show as table"). "Show as text" and "Show as tree" (Ctrl+T) change to the other in the same window, at the same entry. A ComfyUI workflow can also be shown as a graph (docs/metadata.md). Both can also be open side by side.
 
 **While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
 as that; "Change to text" and "Change to number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as this file's language, else as JSON, YAML or TOML, and written as this file writes it; into INI and its like only what is written so.

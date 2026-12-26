@@ -172,6 +172,8 @@ function M.new(look, is_blurred)
 			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil, across = 0.25 },
 			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
 			table = { when = { { active = true, ring = looks.NONE } } },
+			-- Of a graph: the nodes that are selected.
+			plane = { when = { { active = true, ring = looks.NONE } } }, mark = { round = 0.5, when = { { chosen = true, ring = accented } } },
 			row = { lay = { kind = "places", columns = { { kind = "share", of = 2 }, { kind = "share", of = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, across = 0.5, down = 0.1875, round = 0.375 * round,
 				when = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { active = true, ring = accented } } },
 			["in"] = { lay = { kind = "places", gap = 0.375, columns = { { kind = "fixed", size = 0.625 }, { kind = "share", of = 1 } }, lines = { { "mark", "said" } } } },

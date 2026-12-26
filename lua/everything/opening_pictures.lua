@@ -1,12 +1,16 @@
 -- Opens pictures for everything.ways.picture by decoding the file. Web pages have their own implementation, which loads tiles.
 --
---   opening_pictures({ open, read, png, reading }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
-local cropping = require("picture.metadata.cropping")
+--   opening_pictures({ open, read, png, reading, cropping }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
+--     cropping: picture.crop_file's
+local crop_files = require("picture.crop_file")
 local croppeds = require("picture.cropped")
+local finishing = require("picture.finish")
+local in_png = require("picture.metadata.in_png")
 local larges = require("picture.large")
 local pictures = require("picture.picture")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
+local planes = require("ui.plane")
 local readings = require("picture.metadata.reading")
 local recognizing = require("media.recognizing")
 local removing = require("picture.metadata.removing")
@@ -17,25 +21,22 @@ local sources = require("film.source")
 local views = require("everything.ways.picture")
 local way = require("everything.way")
 
---: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading }
+--: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping }
+--: extends(finishing.Step, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
 --: extends(croppeds.Cropped, larges.Source)
+--: extends(crop_files.New, views.New)
 
--- The chunks (PNG, third edition, 5) that can be written again without loss, including those that metadata.cropping writes. tIME is dropped, because the file has been modified.
-local KEPT = { IHDR = true, PLTE = true, tRNS = true, IDAT = true, IEND = true, sRGB = true, pHYs = true, tEXt = true, zTXt = true, iTXt = true, eXIf = true, tIME = true } --: is(KEPT, Set(String))
-local function can_be_exact(bytes)
+-- An animation (PNG, third edition, 5.6) would lose all images but the first.
+local function is_still_png(bytes)
 	--: is(bytes, String)
-	if bytes:sub(1, 8) ~= "\137PNG\r\n\26\n" or (bytes:byte(25) or 16) > 8 then return false end
-	local at = 9
-	while at < #bytes do
-		local a, b, c, d = bytes:byte(at, at + 3)
-		if not a or not b or not c or not d or not KEPT[bytes:sub(at + 4, at + 7)] then return false end
-		at = at + 12 + ((a * 256 + b) * 256 + c) * 256 + d
-	end
-	return true
+	return bytes:sub(1, 8) == in_png.BEGINS and not attempt(function()
+		for _, one in ipairs((in_png.chunks(bytes, 9, function() end))) do if one.kind == "acTL" then return true end end
+		return false
+	end)
 end
---: is_function(can_be_exact, { String }, { Boolean })
+--: is_function(is_still_png, { String }, { Boolean })
 
 -- Alpha (of 255) below which a pixel counts as transparent, so that antialiased edges alone don't.
 local CLEAR = 128
@@ -49,7 +50,7 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local without = removing({ reading = o.reading, open = o.open, png = o.png })
+	local without = removing({ reading = o.reading, open = o.open, png = o.png, cropping = o.cropping })
 	-- open: as of_content.
 	local function opened_of(picture, bytes, open)
 		--: is(picture, pictures.Picture); is(bytes, String); is(open, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}))
@@ -98,19 +99,16 @@ return function(o)
 				end)
 			end)
 		end
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, exact = can_be_exact(bytes) and bytes or nil, show = show, again = again,
-			png = function(part, give)
-				-- `exact` files are already sRGB. Reading the stored values avoids the rounding errors of premultiplied alpha.
-				local is_exact = can_be_exact(bytes)
-				local wanted = { part = part, size = { width = part.width, height = part.height }, is_stored = is_exact } --: is(wanted, pictures.Wanted)
-				picture:read(wanted, function(image)
-					if not image then return give(nil, nil) end
-					o.reading.read(bytes, function(read)
-						local chunks, said = cropping.kept(bytes, read, part.width, part.height)
-						give(o.png(image, nil, nil, { chunks = chunks, is_straight = is_exact, has_color = nil }), said)
-					end)
-				end)
-			end, without = function(part, give) without(bytes, part, function(new, is_png, said) give(new, is_png, said) end) end, close = function() picture:close() end }
+		local jpeg, is_png, grid = o.cropping.look(bytes), is_still_png(bytes), nil --: is(grid, Optional(planes.Grid))
+		if jpeg then
+			local x, y = o.cropping.grid(picture, jpeg)
+			grid = { x = x, y = y }
+		end
+		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function(part)
+			return is_png or jpeg ~= nil and o.cropping.is_whole(picture, jpeg, part)
+		end, show = show, again = again, crop = function(part, is_png_wanted, give)
+			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = not is_png_wanted and jpeg or nil, part = part, is_bare = false }, function(made) give(made) end)
+		end, without = function(part, give) without(bytes, part, function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new
 	end
