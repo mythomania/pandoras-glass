@@ -49,4 +49,6 @@ tree-sitter-grammars.tree-sitter-lua TREE_SITTER_LUA=parser
 tree-sitter-grammars.tree-sitter-python TREE_SITTER_PYTHON=parser
 lua-language-server LUA_LANGUAGE_SERVER=bin/lua-language-server
 harper HARPER_LS=bin/harper-ls
+stix-two STIX_TWO_MATH=share/fonts/opentype/STIXTwoMath-Regular.otf
+libertinus LIBERTINUS_MATH=share/fonts/opentype/LibertinusMath-Regular.otf
 END
