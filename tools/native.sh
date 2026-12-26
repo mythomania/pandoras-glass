@@ -12,6 +12,9 @@
 #     against an Alpine sysroot that apk installs into the work directory.
 #     Needs: build-base, curl; for a cross build also clang, lld,
 #     llvm. ffmpeg also needs meson, nasm, patch and pkgconf.
+#   windows-x86_64: with a cross compiler of MinGW-w64 on any system, whose name
+#     begins with what CROSS says. Only the libraries that Lua uses there: win,
+#     harfbuzz, rows and tls. They need nothing but what Windows has.
 #
 # JOBS: how many programs make starts at once, for ffmpeg.
 set -eu
@@ -28,7 +31,11 @@ case "$host" in
 esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
-libs=${*:-zlib harfbuzz box2d box3d ffmpeg rows tls}
+case "$target" in
+	windows-*) all="win harfbuzz rows tls" ;;
+	*) all="zlib harfbuzz box2d box3d ffmpeg rows tls" ;;
+esac
+libs=${*:-$all}
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -55,6 +62,10 @@ case "$target" in
 			cc="clang $clang" cxx="clang++ $clang -static-libstdc++" strip=llvm-strip
 		fi
 		;;
+	windows-x86_64)
+		cross=${CROSS:-x86_64-w64-mingw32-}
+		cc=${cross}gcc cxx=${cross}g++ strip=${cross}strip
+		;;
 	*)
 		echo "native.sh: unsupported target $target" >&2
 		exit 1
@@ -67,6 +78,22 @@ shared() {
 	[ "$1" = -c++ ] && { compiler=$cxx; shift; }
 	name=$1
 	shift
+	case "$target" in windows-*)
+		name=${name#lib}
+		# Without the names of what isn't exported, and with the C library of Windows alone.
+		for given; do
+			shift
+			case "$given" in
+				-lm | -Wl,-z,* | -DHAVE_PTHREAD | -fvisibility*) ;;
+				-DHB_EXTERN=*) set -- "$@" "-DHB_EXTERN=__declspec(dllexport) extern" ;;
+				*) set -- "$@" "$given" ;;
+			esac
+		done
+		$compiler -shared -O2 -o "$out/${name%.so}.dll" "$@" -nodefaultlibs -Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -ladvapi32 -luser32 \
+			-lkernel32 -lbcrypt -lws2_32 -lcrypt32 -Wl,--end-group
+		return
+		;;
+	esac
 	$compiler -shared -fPIC -O2 -Wl,-soname,"$name" -o "$out/$name" "$@"
 }
 
@@ -180,8 +207,17 @@ build_rows() {
 		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" "$here/rows.c" -lm
 }
 
+# What Lua needs of Windows, tools/win.
+build_win() {
+	set -- "$here"/win/*.c
+	shared libwin.so -std=gnu17 -I"$here/../data/c/win" "$@" -lmswsock -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -luserenv -lgdi32 -limm32 \
+		-ldwmapi -lntdll
+}
+
 for lib in $libs; do
 	echo "building $lib" >&2
 	( "build_$lib" )
 done
-for f in "$out"/*.so; do $strip -S "$f"; done
+for f in "$out"/*.so "$out"/*.dll; do
+	[ ! -e "$f" ] || case "$f" in *.dll) $strip "$f" ;; *) $strip -S "$f" ;; esac
+done

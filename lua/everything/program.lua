@@ -4,7 +4,7 @@
 --   program.new(options) -> Program_; options:
 --     reach; ways: the first that can show something does; windows: ui.window's; person; smalls: everything.smalls
 --     shipped: what holds until the person has it otherwise: people, bindings, slots, layout. look: everything.look's. look_file(): where its file is, which is there then, or nil and why
---     bin, date_text: as everything.doing has them. is_in_bin(path). shown(path): how people of this system write it. file_with(name, content): the path of a file with it for another program, or nil home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
+--     trash: files.trash' Trash. date_text(): now, here: "2026-12-26T21:15:00". shown(path): how people of this system write it. file_with(name, content): the path of a file with it for another program, or nil home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
 --     is_file(path), read_file(path): of the disk, for what other programs hand over by its path
 --     find: makes an everything.looking for some roots. folder(path): the folder there
 --     journal: what is to be there again. unix_time, now_ms, wake: as linux.system has them. log(message)
@@ -40,6 +40,7 @@ local taking = require("loose.taking")
 local thing = require("everything.thing")
 local thing_windows = require("everything.thing_window")
 local ui_windows = require("ui.window")
+local trashes = require("files.trash")
 local usages = require("actions.usage")
 local values = require("web.values")
 local way = require("everything.way")
@@ -51,7 +52,7 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), windows = ui_windows.Windows, person = elements.Person, bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), is_in_bin = Function({ String }, { Boolean }), shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), find = Function({}, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -218,7 +219,7 @@ function M.new(o)
 	local work = doing.new({ reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
 		return person ~= nil and person.of_interface == true
-	end, bin = o.bin, path_of = disk.path_of, date_text = o.date_text, moved = function(from_at, to_at)
+	end, trash = o.trash, path_of = disk.path_of, folder_at = function(path) return disk.folder_at(reach, path) end, moved = function(from_at, to_at)
 		local from, to = disk.path_of(from_at), disk.path_of(to_at)
 		if not from or not to then return end
 		for _, one in ipairs(all) do
@@ -572,7 +573,7 @@ function M.new(o)
 			return path and o.shown(path)
 		end, says_of = function(at)
 			local path = disk.path_of(at)
-			return path and o.is_in_bin(path) and "In the trash." or nil
+			return path and o.trash.is_in(path) and "In the trash." or nil
 		end, file_with = function(name, content)
 			local path = o.file_with(name, content)
 			return path and handing.address_of(path)

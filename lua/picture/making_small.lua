@@ -1,9 +1,11 @@
 -- Makes the small pictures of picture.small.
 --
+-- It writes them a few ms at a time, as windows would stand still for it.
+--
 -- Those that it made last are kept, so that one that is asked for again, such as by a page that wants to know whether it's still the same, isn't made again.
 --
---   making_small.new({ tools, read_picture (linux.system's), write_jpeg, write_png }) -> a Smalls. write_jpeg, write_png: a picture's bytes, such as what picture.jpeg_file and
---     draw.png_file make; only what is opaque gets to write_jpeg
+--   making_small.new({ tools, read_picture (linux.system's), write_jpeg, write_png }) -> a Smalls. write_jpeg, write_png: a picture's bytes, as
+--     picture.jpeg_file and draw.png_file make them; only what is opaque gets to write_jpeg
 local files = require("files.file")
 local picture = require("picture.picture")
 local raster = require("draw.raster")
@@ -15,10 +17,13 @@ local M = {}
 
 -- Of all that are kept (bytes): some thousands.
 local MOST = 64 * 1024 * 1024
+-- For how long it writes until the program can do something else (ms).
+local SLICE = 4
 
 --: local Smalls = small.Smalls
 --: Made = { file = files.File, bytes = String }
---: Tools = { tools = results.Tools, read_picture = Function({ source.From, picture.Wanted, picture.Shown }, { picture.Request }), write_jpeg = Function({ raster.Image }, { String }), write_png = Function({ raster.Image }, { String }) }
+--: Write = Function({ raster.Image, Optional(Function({}, {})) }, { String })
+--: Tools = { tools = results.Tools, read_picture = Function({ source.From, picture.Wanted, picture.Shown }, { picture.Request }), write_jpeg = Write, write_png = Write }
 
 function M.new(o)
 	--: is(o, Tools)
@@ -56,17 +61,31 @@ function M.new(o)
 			local is_over = false
 			local request = o.read_picture({ bytes = got.value }, { fit = { width = wanted.width, height = wanted.height } }, function(image, why)
 				if is_over then return end
-				is_over = true
-				if not image then return told(results.failed(why or "It can't be read.")) end
-				local is_opaque = true
-				for i = 0, image.w * image.h - 1 do is_opaque = is_opaque and image.px:get(i) % 2 ^ 32 >= 0xFF000000 end
-				local bytes = (is_opaque and o.write_jpeg or o.write_png)(image)
-				if name then
-					now[name] = nil
-					local own = { file = file, bytes = bytes } --: is(own, Made)
-					keep(name, own)
+				if not image then
+					is_over = true
+					return told(results.failed(why or "It can't be read."))
 				end
-				told(results.done(bytes))
+				local bytes = ""
+				local go_on = in_pieces(function(pause)
+					local is_opaque = true
+					for i = 0, image.w * image.h - 1 do is_opaque = is_opaque and image.px:get(i) % 2 ^ 32 >= 0xFF000000 end
+					bytes = (is_opaque and o.write_jpeg or o.write_png)(image, pause)
+				end)
+				local function some()
+					if is_over then return end
+					local until_ = o.tools.now_ms() + SLICE
+					while not go_on() do
+						if o.tools.now_ms() >= until_ then return o.tools.wake(some, 0) end
+					end
+					is_over = true
+					if name then
+						now[name] = nil
+						local own = { file = file, bytes = bytes } --: is(own, Made)
+						keep(name, own)
+					end
+					told(results.done(bytes))
+				end
+				some()
 			end)
 			steps.now({ stop = function()
 				if is_over then return end

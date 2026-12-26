@@ -86,7 +86,8 @@ export function match(node, piece) {
 		if (node.textContent !== first.text) node.textContent = first.text;
 	} else {
 		if (before?.children[0]?.kind === "words") node.replaceChildren();
-		// The lines of a table are those of rows.js.
+		// The lines of a table are those of rows.js, and the tiles of a picture those of tiles.js.
+		if (piece.tag === "picture") return;
 		const is_table = piece.from?.is === "thing" && piece.from.thing.kind === "table";
 		match_all(node, is_table ? piece.children.slice(0, 1) : piece.children, is_table ? node.children[1] : null);
 	}

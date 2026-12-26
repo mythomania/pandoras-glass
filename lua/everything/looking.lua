@@ -53,7 +53,7 @@ end
 --: is_function(without, { results.Told(results.Part(folders.Entry)) }, { results.Told(results.Part(folders.Entry)) })
 local function visible(folder)
 	--: is(folder, folders.Folder)
-	return { list = function(told) return folder.list(without(told)) end }
+	return { list = function(told) return folder.list(without(told)) end, find_one = folder.find_one }
 end
 --: is_function(visible, { folders.Folder }, { folders.Folder })
 seen = visible

@@ -3,10 +3,12 @@
 import * as changes from "./things/changes.js";
 import { plane_style } from "./ui/markup.js";
 import { origin } from "./match.js";
+import { Tiles } from "./tiles.js";
 /** @import { Key, Press } from "./ui/control.js" */
 /** @import { At } from "./ui/place.js" */
 /** @import { Kept } from "./ui/kept.js" */
 /** @import { Plane } from "./ui/things.js" */
+/** @import { Stepped } from "./picture/stepped.js" */
 
 /**
  * The plane that something is on, and its element.
@@ -35,27 +37,36 @@ export function has_way(node, key) {
 	}
 }
 
+/**
+ * stepped: those that are there in tiles, by the names that pages have for them. share: as picture/stepped.js has it; when something that it read has changed, it's drawn again.
+ * @typedef {{ stepped: ((name: string) => Stepped<string> | undefined) | undefined, share: () => number }} Pictures
+ */
+
 export class Planes {
 	#kept;
 	#soon;
 	// at: where it was when it was as wide as that.
-	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number }>} */
+	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number, tiles: Tiles | undefined }>} */
 	#all = new Map();
 	#sizes;
+	#pictures;
 
 	/**
 	 * @param {Kept} kept
 	 * @param {() => void} soon to be called when update() has something to do
+	 * @param {Pictures} pictures
 	 */
-	constructor(kept, soon) {
+	constructor(kept, soon, pictures) {
 		this.#kept = kept;
 		this.#soon = soon;
+		this.#pictures = pictures;
 		this.#sizes = new ResizeObserver((entries) => {
 			for (const { target } of entries) if (target instanceof HTMLElement && target.isConnected) this.#put(target, true);
 		});
 		document.addEventListener("scroll", ({ target }) => {
 			const known = target instanceof HTMLElement ? this.#all.get(target) : undefined, on = known && target instanceof HTMLElement ? target.firstElementChild : null;
 			if (known && on && target instanceof HTMLElement && Math.abs(on.getBoundingClientRect().width - known.wide) < 0.5) known.at = place_of(target, on);
+			if (known && target instanceof HTMLElement) known.tiles?.draw(target);
 		}, { capture: true, passive: true });
 	}
 
@@ -63,6 +74,7 @@ export class Planes {
 	update() {
 		for (const [node] of this.#all) {
 			if (node.isConnected) continue;
+			this.#all.get(node)?.tiles?.stop();
 			this.#all.delete(node);
 			this.#sizes.unobserve(node);
 		}
@@ -84,10 +96,15 @@ export class Planes {
 		let known = this.#all.get(node);
 		/** @type {At | undefined} */
 		const before = known ? is_resized ? known.at : undefined : this.#kept.place(node.id);
-		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0 });
+		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0, tiles: undefined });
 		const { x = 0, offset: y } = before ?? place_of(node, on);
 		const { plane } = el, style = plane_style(el);
-		changes.reading(known.reader, () => (plane.changes.read("wanted"), plane.follow(el), true));
+		const { stepped, share } = this.#pictures, of = el.picture === undefined ? undefined : stepped?.(el.picture);
+		if (known.tiles?.of !== of) {
+			known.tiles?.stop();
+			known.tiles = of && new Tiles(of, share);
+		}
+		changes.reading(known.reader, () => (plane.changes.read("wanted"), plane.follow(el), of?.changes.read(""), of && share(), true));
 		if (known.style !== style) node.style.cssText = known.style = style;
 		// Its bars take up room, and are there as long as it is so large.
 		const { width, height } = node.getBoundingClientRect(), { offsetWidth, offsetHeight, clientWidth, clientHeight } = node;
@@ -99,6 +116,7 @@ export class Planes {
 		stand(node, el);
 		known.at = place_of(node, on);
 		known.wide = on.getBoundingClientRect().width;
+		known.tiles?.draw(node);
 		if (plane.asks) {
 			plane.asks = false;
 			node.focus({ preventScroll: true });

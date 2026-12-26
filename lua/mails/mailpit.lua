@@ -114,15 +114,13 @@ function M.mailbox(options)
 	end
 	--: is_function(changed, { String, mailpit.MessageSummary, Boolean, List(String) }, { Function({ results.Told(Mail) }, { results.Running }) })
 
-	-- Which each is that was given out.
-	local known = weak_map() --: is(known, Map(Mail, String))
 	mail = function(id, about, is_read, labels)
 		--: is(id, String)
 		--: is(about, mailpit.MessageSummary)
 		--: is(is_read, Boolean)
 		--: is(labels, List(String))
 		local message_id = about.MessageID or ""
-		local made = { key = id, is_same_as = function(other) return known[other] == id end, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
+		local made = { key = id, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
 			reference = message_id ~= "" and { message_id = "<" .. message_id .. ">", earlier_message_ids = {} } or nil, arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
 			labels = labels, set_labels = function(wanted, told) return set_labels(id, about, is_read, wanted, told) end,
 			read = function(told)
@@ -138,7 +136,6 @@ function M.mailbox(options)
 					if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
 				end)
 			end } --: is(made, Mail)
-		known[made] = id
 		return made
 	end
 	--: is_function(mail, { String, mailpit.MessageSummary, Boolean, List(String) }, { Mail })
@@ -206,7 +203,33 @@ function M.mailbox(options)
 	end
 	--: is_function(list, { Optional(String), Number, Set(String), Optional(Number), results.Told(results.Part(Mail)) }, { results.Running })
 
-	return { name = "Mailpit", is_for = "inbox", list_mails = function(told) return list(nil, 0, {}, nil, told) end, find = function(conditions, told) return finding.find(false, function(narrowed, hear)
+	-- All with this one are few: it's copies of one mail.
+	local function look_for(steps, message_id, is_it, told)
+		--: is(steps, results.Steps); is(message_id, String); is(is_it, Function({ mailpit.MessageSummary }, { Boolean })); is(told, results.Told(Optional(Mail)))
+		local own = message_id:match("^%s*<([^<>%s\"]+)>%s*$")
+		if not own then return told(results.done(nil)) end
+		ask(steps, '"message-id:' .. own .. '"', 0, PART, told, function(found)
+			for _, one in ipairs(found) do if is_it(one) then return told(results.done(told_mail(one))) end end
+			told(results.done(nil))
+		end)
+	end
+	return { name = "Mailpit", is_for = "inbox", list_mails = function(told) return list(nil, 0, {}, nil, told) end, find_one = function(key, told)
+		local steps = results.steps()
+		-- What it tells of a mail by its id alone marks it as read, so it's looked for by a header.
+		steps.now(mailpit.GetHeadersParams(connection, { ID = key }, function(answer, outcome)
+			if not answer then return told(outcome.is == "refused" and outcome.code == "404" and results.done(nil) or outcomes.trouble(outcome, false)) end
+			for name, all in pairs(answer) do
+				local message_id = name:lower() == "message-id" and all[1]
+				if message_id then return look_for(steps, message_id, function(one) return one.ID == key end, told) end
+			end
+			told(results.failed("Mailpit can't look for a mail without a Message-ID"))
+		end))
+		return steps.running
+	end, find_one_by_message_id = function(message_id, told)
+		local steps = results.steps()
+		tools.wake(function() look_for(steps, message_id, function(one) return "<" .. (one.MessageID or "") .. ">" == message_id end, told) end, tools.now_ms())
+		return steps.running
+	end, find = function(conditions, told) return finding.find(false, function(narrowed, hear)
 		--: is(narrowed, finding.Narrowed)
 		--: is(hear, results.Told(results.Part(Mail)))
 		local query = {} --: is(query, List(String))

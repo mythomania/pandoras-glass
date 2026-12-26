@@ -23,7 +23,7 @@ local mail_watched = require("mails.mail_watched")
 --: Answered_accept = { does = "invitations.Answered.accept", on = Answered, result = Optional(results.Result(calendar_watched.Event)) }
 --: Invitations_read = { does = "invitations.Invitations.read", on = invitations.Invitations, given = mail_watched.MailContent, result = Optional(results.Result(watching.SeenWithLosses(List(Invitation)))) }
 --: Invitations_invite = { does = "invitations.Invitations.invite", on = invitations.Invitations, given = calendar_watched.Event, result = Optional(results.Result(List(mail.Unreached))) }
---: Call = OneOf(Invited_answer, Canceled_accept, Answered_accept, Invitations_read, Invitations_invite, calendar_watched.Series_change_all, calendar_watched.Series_change_from_here, calendar_watched.Series_repeat_differently, calendar_watched.Series_remove_all, calendar_watched.Series_remove_from_here, calendar_watched.Series_answer_all, calendar_watched.Event_change, calendar_watched.Event_remove, calendar_watched.Event_answer, calendar_watched.Calendar_list_events, calendar_watched.Calendar_add_event, calendar_watched.Calendar_follow_changes, calendar_watched.Calendar_remove_with_all_events, calendar_watched.CalendarAccount_list_calendars, calendar_watched.CalendarAccount_add_calendar, property_watched.Call, mail_watched.Attachment_read, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail)
+--: Call = OneOf(Invited_answer, Canceled_accept, Answered_accept, Invitations_read, Invitations_invite, calendar_watched.Series_change_all, calendar_watched.Series_change_from_here, calendar_watched.Series_repeat_differently, calendar_watched.Series_remove_all, calendar_watched.Series_remove_from_here, calendar_watched.Series_answer_all, calendar_watched.Event_change, calendar_watched.Event_remove, calendar_watched.Event_answer, calendar_watched.Calendar_list_events, calendar_watched.Calendar_find_one, calendar_watched.Calendar_add_event, calendar_watched.Calendar_follow_changes, calendar_watched.Calendar_remove_with_all_events, calendar_watched.CalendarAccount_list_calendars, calendar_watched.CalendarAccount_add_calendar, property_watched.Call, mail_watched.Attachment_read, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_find_one, mail_watched.Mailbox_find_one_by_message_id, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Invited = Optional(Function({ Invited }, {})), Canceled = Optional(Function({ Canceled }, {})), Answered = Optional(Function({ Answered }, {})), Invitations = Optional(Function({ invitations.Invitations }, {})), Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ calendar_watched.Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Attachment = Optional(Function({ mail.Attachment }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
 
@@ -418,6 +418,8 @@ function M.visit(call, visitor)
 		calendar_watched.visit(call, calendar_visitor(visitor))
 	elseif call.does == "calendar.Calendar.list_events" then
 		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Calendar.find_one" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
 	elseif call.does == "calendar.Calendar.add_event" then
 		calendar_watched.visit(call, calendar_visitor(visitor))
 	elseif call.does == "calendar.Calendar.follow_changes" then
@@ -455,6 +457,10 @@ function M.visit(call, visitor)
 	elseif call.does == "mail.Draft.replace" then
 		mail_watched.visit(call, mail_visitor(visitor))
 	elseif call.does == "mail.Mailbox.list_mails" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.find_one" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.find_one_by_message_id" then
 		mail_watched.visit(call, mail_visitor(visitor))
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
 		mail_watched.visit(call, mail_visitor(visitor))
@@ -515,6 +521,8 @@ function M.to_text(call)
 		return calendar_watched.to_text(call)
 	elseif call.does == "calendar.Calendar.list_events" then
 		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Calendar.find_one" then
+		return calendar_watched.to_text(call)
 	elseif call.does == "calendar.Calendar.add_event" then
 		return calendar_watched.to_text(call)
 	elseif call.does == "calendar.Calendar.follow_changes" then
@@ -552,6 +560,10 @@ function M.to_text(call)
 	elseif call.does == "mail.Draft.replace" then
 		return mail_watched.to_text(call)
 	elseif call.does == "mail.Mailbox.list_mails" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.find_one" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.find_one_by_message_id" then
 		return mail_watched.to_text(call)
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
 		return mail_watched.to_text(call)

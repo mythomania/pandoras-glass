@@ -26,7 +26,7 @@ local notebook_watched = require("notes.notebook_watched")
 --: Deck_find = { does = "deck.Deck.find", on = deck.Deck, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.SomeOf(Card))) }
 --: Deck_list_due = { does = "deck.Deck.list_due", on = deck.Deck, result = Optional(results.Result(List(Card))) }
 --: Deck_add_card = { does = "deck.Deck.add_card", on = deck.Deck, given = NewCard, result = Optional(results.Result(Card)) }
---: Call = OneOf(Card_grade, Card_change, Card_remove, Card_read_note, Deck_find, Deck_list_due, Deck_add_card, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, board_watched.Call, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list, notebook_watched.AttachedFile_read, notebook_watched.Note_read, notebook_watched.Note_list_links_here, notebook_watched.ToNote_open, notebook_watched.Changed_undo, notebook_watched.Notebook_find, notebook_watched.Notebook_change, notebook_watched.Notebook_foresee, notebook_watched.Notebook_write_down, notebook_watched.Notebook_note_of_day, notebook_watched.Notebook_add_file, notebook_watched.Notebook_follow_changes)
+--: Call = OneOf(Card_grade, Card_change, Card_remove, Card_read_note, Deck_find, Deck_list_due, Deck_add_card, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, board_watched.Call, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_find_one, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list, notebook_watched.AttachedFile_read, notebook_watched.Note_read, notebook_watched.Note_list_links_here, notebook_watched.ToNote_open, notebook_watched.Changed_undo, notebook_watched.Notebook_find_one, notebook_watched.Notebook_find, notebook_watched.Notebook_change, notebook_watched.Notebook_foresee, notebook_watched.Notebook_write_down, notebook_watched.Notebook_note_of_day, notebook_watched.Notebook_add_file, notebook_watched.Notebook_follow_changes)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Card = Optional(Function({ Card }, {})), Deck = Optional(Function({ deck.Deck }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.Reader }, {})), Writer = Optional(Function({ document.Writer }, {})), Board = Optional(Function({ board_watched.Board }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})), AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ notebook_watched.Note }, {})), ToNote = Optional(Function({ notebook_watched.ToNote }, {})), Changed = Optional(Function({ notebook_watched.Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})) }
 
@@ -342,6 +342,8 @@ function M.visit(call, visitor)
 		task_watched.visit(call, task_visitor(visitor))
 	elseif call.does == "task.TaskList.list_tasks" then
 		task_watched.visit(call, task_visitor(visitor))
+	elseif call.does == "task.TaskList.find_one" then
+		task_watched.visit(call, task_visitor(visitor))
 	elseif call.does == "task.TaskList.add_task" then
 		task_watched.visit(call, task_visitor(visitor))
 	elseif call.does == "task.TaskList.follow_changes" then
@@ -361,6 +363,8 @@ function M.visit(call, visitor)
 	elseif call.does == "notebook.ToNote.open" then
 		notebook_watched.visit(call, notebook_visitor(visitor))
 	elseif call.does == "notebook.Changed.undo" then
+		notebook_watched.visit(call, notebook_visitor(visitor))
+	elseif call.does == "notebook.Notebook.find_one" then
 		notebook_watched.visit(call, notebook_visitor(visitor))
 	elseif call.does == "notebook.Notebook.find" then
 		notebook_watched.visit(call, notebook_visitor(visitor))
@@ -429,6 +433,8 @@ function M.to_text(call)
 		return task_watched.to_text(call)
 	elseif call.does == "task.TaskList.list_tasks" then
 		return task_watched.to_text(call)
+	elseif call.does == "task.TaskList.find_one" then
+		return task_watched.to_text(call)
 	elseif call.does == "task.TaskList.add_task" then
 		return task_watched.to_text(call)
 	elseif call.does == "task.TaskList.follow_changes" then
@@ -448,6 +454,8 @@ function M.to_text(call)
 	elseif call.does == "notebook.ToNote.open" then
 		return notebook_watched.to_text(call)
 	elseif call.does == "notebook.Changed.undo" then
+		return notebook_watched.to_text(call)
+	elseif call.does == "notebook.Notebook.find_one" then
 		return notebook_watched.to_text(call)
 	elseif call.does == "notebook.Notebook.find" then
 		return notebook_watched.to_text(call)

@@ -8,6 +8,7 @@ local feeds = require("feeds.feed")
 local formats_of = require("net.feeds")
 local html = require("pages.html")
 local http = require("net.http")
+local keys = require("finding.keys")
 local json = require("web.json")
 local results = require("results")
 local saving = require("downloads.saving")
@@ -18,7 +19,7 @@ local xml = require("net.xml")
 
 --: local Json = json.Json
 --: Options = { tools = results.Tools, visitor = visiting.Visitor, formats = formats_of.Formats, address = String, read_html = Function({ String }, { xml.Element }), every_ms = Number }
---: Read = { about = feeds.About, entries = List(feeds.Entry), ids = Map(feeds.Entry, String) }
+--: Read = { about = feeds.About, entries = List(feeds.Entry) }
 
 local MOST_BYTES = 32 * 1024 * 1024
 local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
@@ -95,7 +96,8 @@ return function(options)
 		--: is(base, addresses.Address)
 		local all = schema.fields(value) or {}
 		--: is(all, schema.Fields)
-		local made = { about = { title = "", text = "", page_address = "" }, entries = {}, ids = {} } --: is(made, Read)
+		local made = { about = { title = "", text = "", page_address = "" }, entries = {} } --: is(made, Read)
+		local distinct = keys.new()
 		local function whole(text)
 			--: is(text, String)
 			local address = text ~= "" and addresses.inside(base, text)
@@ -111,9 +113,8 @@ return function(options)
 			--: is(tags, List(String))
 			--: is(published, String)
 			--: is(media, List(feeds.Medium))
-			local entry = { title = title, text = text, page_address = whole(page), authors = authors, tags = tags, published_at_unix_seconds = seconds(published), list_media = function(told) return results.later(tools, told, results.done(media)) end } --: is(entry, feeds.Entry)
+			local entry = { key = distinct(id ~= "" and id or page ~= "" and page or keys.of_content({ title, published })), title = title, text = text, page_address = whole(page), authors = authors, tags = tags, published_at_unix_seconds = seconds(published), list_media = function(told) return results.later(tools, told, results.done(media)) end } --: is(entry, feeds.Entry)
 			made.entries[#made.entries + 1] = entry
-			made.ids[entry] = id ~= "" and id or page ~= "" and page or title .. "\n" .. published
 		end
 		--: is_function(add, { String, String, String, String, List(String), List(String), String, List(feeds.Medium) }, {})
 		local function texts(list, name)
@@ -229,16 +230,13 @@ return function(options)
 		end })
 	end
 	--: is_function(ask, { results.Told(Read) }, { results.Running })
+	local function entries(told)
+		return ask(function(result) if result.is == "done" then told(results.done(result.value.entries)) else told(result) end end)
+	end
+	--: is_function(entries, { results.Told(List(feeds.Entry)) }, { results.Running })
 	return { read_about = function(told)
 		return ask(function(result) if result.is == "done" then told(results.done(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
 		return ask(function(result) if result.is == "done" then told(results.part(result.value.entries, nil)) else told(result) end end)
-	end, follow_new_entries = function(follower)
-		return feeds.following(tools, function(told)
-			return ask(function(result) if result.is == "done" then told(results.done(result.value.entries)) else told(result) end end)
-		end, function(entry)
-			local own = last
-			return own and own.ids[entry] or entry.page_address
-		end, options.every_ms, follower)
-	end }
+	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

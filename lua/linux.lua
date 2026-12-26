@@ -11,7 +11,7 @@
 --     native/ (bind.libraries) which the program uses itself, or nil; "rows" for sys.open_store;
 --     sys.libraries has them by their names. opts.only_c: sys only has c,
 --     memory, architecture and libraries, for a process that needs no more
---     (locked/start.lua)
+--     (locked/start.lua). opts.companion_of: sys is an Inside of companions.lua, with libraries, or nil
 local ffi = require("ffi")
 
 return function(opts)
@@ -34,7 +34,7 @@ return function(opts)
 		return library
 	end
 	local given = { c = all(libraries.libc), memory = bind.memory, getenv = os.getenv, architecture = arch }
-	if not opts.only_c then
+	if not opts.only_c and not opts.companion_of then
 		given.hb = all(libraries.harfbuzz, opts.root .. "/native/linux-" .. arch .. "/libharfbuzz.so")
 	end
 	local own = {}
@@ -42,6 +42,11 @@ return function(opts)
 		own[name] = all(libraries[name], opts.root .. "/native/linux-" .. arch .. "/lib" .. name .. ".so")
 	end
 	if opts.only_c then return { c = given.c, memory = given.memory, architecture = arch, libraries = own } end
+	if opts.companion_of then
+		local inside = require("linux.companions").inside(given.c, given.memory, tonumber(opts.companion_of))
+		if inside then inside.libraries = own end
+		return inside
+	end
 	for key, value in pairs(opts) do given[key] = value end
 	given.rows, given.tls = own.rows, own.tls
 	local sys = require("linux.system")(given)

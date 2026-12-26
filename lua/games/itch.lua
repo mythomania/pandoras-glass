@@ -92,7 +92,7 @@ return function(options)
 		about.played_seconds = stats and stats.secondsRun
 		about.last_played_unix_seconds = last and times.seconds(last) or nil
 		about.size_bytes = info and info.installedSize
-		return { about = about, game = { launch = function(told) return launch(id, told) end, list_plays = function(told)
+		return { key = id, about = about, game = { launch = function(told) return launch(id, told) end, list_plays = function(told)
 			local some = {}
 			--: is(some, List(games.Play))
 			for i, one in ipairs(plays[id] or {}) do some[i] = one end
@@ -122,5 +122,10 @@ return function(options)
 		--: is_function(ask, { Optional(String) }, {})
 		ask(nil)
 		return steps.running
+	end, find_one = function(key, told)
+		return butlerd.Fetch_Cave(connection, { caveId = key, profileId = nil }, outcomes.expect(false, told, function(answer)
+			--: is(answer, butlerd.Fetch_Cave_gives)
+			told(results.done(answer.cave and entry_of(answer.cave)))
+		end))
 	end }
 end

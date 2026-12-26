@@ -501,5 +501,24 @@ return function(options)
 	end
 	--: is_function(list, { Optional(String), Map(String, Event), results.Told(results.Part(Message)) }, { results.Running })
 	chat.list_messages = function(told) return list(nil, {}, told) end
+	chat.find_one = function(key, told)
+		local steps = results.steps()
+		check(steps, told, function()
+			fetch(steps, key, told, function(event)
+				if not event or event.type ~= "m.room.message" or replaced_by(event) then return told(results.done(nil)) end
+				-- The newest first.
+				steps.now(matrix.getRelatingEventsWithRelType(connection, { roomId = room, eventId = key, relType = "m.replace", from = nil, to = nil, limit = PART, dir = nil, recurse = nil }, outcomes.expect(false, told, function(answer)
+					--: is(answer, matrix.GetRelatingEventsWithRelType_gives)
+					local new = nil
+					--: is(new, Optional(Map(String, Json)))
+					for _, one in ipairs(answer.chunk) do
+						if not new and one.sender == event.sender then new = schema.fields(one.content["m.new_content"]) end
+					end
+					said(steps, event, new or event.content, told, function(message) told(results.done(message)) end)
+				end)))
+			end)
+		end)
+		return steps.running
+	end
 	return chat
 end

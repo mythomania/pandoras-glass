@@ -6,7 +6,7 @@ local days = require("times.days")
 local days_watched = require("times.days_watched")
 
 --: Place = OneOf("NewTask.notes", "NewTask.title", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title")
---: Task = { title = watching.Content, notes = watching.Content, due = Optional(task.Due), priority = Optional(task.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, parts = List(Task), finish = Optional(Function({ results.Told(task.Task) }, { results.Running })), reopen = Optional(Function({ results.Told(task.Task) }, { results.Running })), change = Optional(Function({ task.TaskChanges, results.Told(task.Task) }, { results.Running })), add_part = Optional(Function({ task.NewTask, results.Told(task.Task) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: Task = { key = String, title = watching.Content, notes = watching.Content, due = Optional(task.Due), priority = Optional(task.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, parts = List(Task), finish = Optional(Function({ results.Told(task.Task) }, { results.Running })), reopen = Optional(Function({ results.Told(task.Task) }, { results.Running })), change = Optional(Function({ task.TaskChanges, results.Told(task.Task) }, { results.Running })), add_part = Optional(Function({ task.NewTask, results.Told(task.Task) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
 --: TaskChanges = { title = Optional(watching.Content), notes = Optional(watching.Content), due = Optional(task.Due), is_without_due = Optional(Boolean), priority = Optional(task.Priority), is_without_priority = Optional(Boolean), labels = Optional(List(String)) }
 --: NewTask = { title = watching.Content, notes = watching.Content, due = Optional(task.Due), priority = Optional(task.Priority), labels = List(String), comes_back_after = Optional(task.ComesBack) }
 --: TaskAdded = { is = "added", task = Task }
@@ -19,12 +19,13 @@ local days_watched = require("times.days_watched")
 --: Task_add_part = { does = "task.Task.add_part", on = Task, given = NewTask, result = Optional(results.Result(Task)) }
 --: Task_remove = { does = "task.Task.remove", on = Task, result = Optional(results.Result(results.Nothing)) }
 --: TaskList_list_tasks = { does = "task.TaskList.list_tasks", on = task.TaskList, result = Optional(results.Result(watching.SeenWithLosses(List(Task)))) }
+--: TaskList_find_one = { does = "task.TaskList.find_one", on = task.TaskList, given = String, result = Optional(results.Result(Optional(Task))) }
 --: TaskList_add_task = { does = "task.TaskList.add_task", on = task.TaskList, given = NewTask, result = Optional(results.Result(Task)) }
 --: TaskList_follow_changes = { does = "task.TaskList.follow_changes", on = task.TaskList, heard = Optional(watching.Heard(TaskHappening)) }
 --: TaskList_remove_with_all_tasks = { does = "task.TaskList.remove_with_all_tasks", on = task.TaskList, result = Optional(results.Result(results.Nothing)) }
 --: TaskAccount_list_task_lists = { does = "task.TaskAccount.list_task_lists", on = task.TaskAccount, result = Optional(results.Result(List(task.TaskList))) }
 --: TaskAccount_add_task_list = { does = "task.TaskAccount.add_task_list", on = task.TaskAccount, given = String, result = Optional(results.Result(task.TaskList)) }
---: Call = OneOf(Task_finish, Task_reopen, Task_change, Task_add_part, Task_remove, TaskList_list_tasks, TaskList_add_task, TaskList_follow_changes, TaskList_remove_with_all_tasks, TaskAccount_list_task_lists, TaskAccount_add_task_list)
+--: Call = OneOf(Task_finish, Task_reopen, Task_change, Task_add_part, Task_remove, TaskList_list_tasks, TaskList_find_one, TaskList_add_task, TaskList_follow_changes, TaskList_remove_with_all_tasks, TaskAccount_list_task_lists, TaskAccount_add_task_list)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Task = Optional(Function({ Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
@@ -93,7 +94,7 @@ function kinds.Task(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, task.Task)
-		local own = { title = watching.content(keeps(watcher, "Task.title")).note(value.title), notes = watching.content(keeps(watcher, "Task.notes")).note(value.notes), due = value.due, priority = value.priority, labels = value.labels, is_done = value.is_done, done_at_unix_seconds = value.done_at_unix_seconds, comes_back = value.comes_back, parts = watching.list(kinds.Task(watcher)).note(value.parts), finish = value.finish, reopen = value.reopen, change = value.change, add_part = value.add_part, remove = value.remove } --: is(own, Task)
+		local own = { key = value.key, title = watching.content(keeps(watcher, "Task.title")).note(value.title), notes = watching.content(keeps(watcher, "Task.notes")).note(value.notes), due = value.due, priority = value.priority, labels = value.labels, is_done = value.is_done, done_at_unix_seconds = value.done_at_unix_seconds, comes_back = value.comes_back, parts = watching.list(kinds.Task(watcher)).note(value.parts), finish = value.finish, reopen = value.reopen, change = value.change, add_part = value.add_part, remove = value.remove } --: is(own, Task)
 		if keeps(watcher, "Task.notes") and keeps(watcher, "Task.title") then Task_whole[own] = value end
 		return own
 	end
@@ -113,6 +114,7 @@ function kinds.Task(watcher)
 		local kept = {} --: is(kept, List(task.Task))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
+			key = value.key,
 			title = value.title,
 			notes = value.notes,
 			due = value.due,
@@ -159,7 +161,7 @@ end
 --: is_function(kinds.Task, { Watcher }, { watching.Kind(task.Task, Task) })
 function texts.Task(value)
 	--: is(value, Task)
-	return watching.fields("Task", watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_done", watching.boolean_text(value.is_done)) .. watching.field("done_at_unix_seconds", watching.optional_text(watching.number_text)(value.done_at_unix_seconds)) .. watching.field("comes_back", watching.boolean_text(value.comes_back)) .. watching.field("parts", watching.list_text(texts.Task)(value.parts)))
+	return watching.fields("Task", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("due", watching.optional_text(texts.Due)(value.due)) .. watching.field("priority", watching.optional_text(texts.Priority)(value.priority)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_done", watching.boolean_text(value.is_done)) .. watching.field("done_at_unix_seconds", watching.optional_text(watching.number_text)(value.done_at_unix_seconds)) .. watching.field("comes_back", watching.boolean_text(value.comes_back)) .. watching.field("parts", watching.list_text(texts.Task)(value.parts)))
 end
 function walks.Task(value, visitor)
 	--: is(value, Task)
@@ -368,6 +370,7 @@ function kinds.TaskList(watcher)
 	local function wrap(value)
 		--: is(value, task.TaskList)
 		local own_list_tasks = value.list_tasks
+		local own_find_one = value.find_one
 		local own_add_task = value.add_task
 		local own_follow_changes = value.follow_changes
 		local own_remove_with_all_tasks = value.remove_with_all_tasks
@@ -379,6 +382,13 @@ function kinds.TaskList(watcher)
 				local call = { does = "task.TaskList.list_tasks", on = on(), result = result } --: is(call, TaskList_list_tasks)
 				return call
 			end),
+			find_one = function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Task(watcher)), watcher.began, function(result)
+				local call = { does = "task.TaskList.find_one", on = on(), given = given_noted, result = result } --: is(call, TaskList_find_one)
+				return call
+			end)(told)
+		end,
 			add_task = own_add_task and function(given, told)
 			local given_noted = kinds.NewTask(watcher).note(given)
 			return watching.called(function(own_told) return own_add_task(kinds.NewTask(watcher).unwrap(given), own_told) end, kinds.Task(watcher), watcher.began, function(result)
@@ -506,6 +516,9 @@ function M.visit(call, visitor)
 	elseif call.does == "task.TaskList.list_tasks" then
 		walks.TaskList(call.on, visitor)
 		watching.walk_result(watching.walk_losses(watching.walk_list(walks.Task)))(call.result, visitor)
+	elseif call.does == "task.TaskList.find_one" then
+		walks.TaskList(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Task))(call.result, visitor)
 	elseif call.does == "task.TaskList.add_task" then
 		walks.TaskList(call.on, visitor)
 		watching.walk_result(walks.Task)(call.result, visitor)
@@ -537,6 +550,8 @@ function M.to_text(call)
 		return texts.Task(call.on) .. ": remove()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "task.TaskList.list_tasks" then
 		return texts.TaskList(call.on) .. ": list_tasks()" .. watching.result_text(watching.losses_text(watching.list_text(texts.Task)))(call.result)
+	elseif call.does == "task.TaskList.find_one" then
+		return texts.TaskList(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Task))(call.result)
 	elseif call.does == "task.TaskList.add_task" then
 		return texts.TaskList(call.on) .. ": add_task(" .. texts.NewTask(call.given) .. ")" .. watching.result_text(texts.Task)(call.result)
 	elseif call.does == "task.TaskList.follow_changes" then

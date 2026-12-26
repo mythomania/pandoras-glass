@@ -2,6 +2,7 @@
 --
 --   Folder:
 --     list(told): what is directly in it, in no particular order, and each name once
+--     find_one(name, told): the Entry with this name, as it is now, or nil if there is none
 --     add_file(file, told): fails if there is something with this name already
 --     add_file_in_pieces(file, told): the same with a Writing, for what is too much to have at once. size_bytes: nil if it isn't known; some fail then, as they write it first
 --     add_same_file(placed, told): a file that is here somewhere gets one more place, and stays the same file at both (a hard link)
@@ -30,8 +31,9 @@
 --     file, folder nor link, that several places had the same file, and what is lost with add_copy. most_bytes: it fails before there is more than that; nil: any amount. What
 --     was copied until then stays
 --   folder.move_by_copying(placed, place, told): copies, and then removes. It can stop between the two; then both are there, and it's "failed" or "unclear"
---   folder.find(folder, name, told): the Entry with this name, as it is now. "failed" if there is none
+--   folder.find(folder, name, told): as find_one, for who needs it: "failed" if there is none
 --   folder.remove_with_contents(subfolder, told): removes one after the other, and stops at the first that it can't. Those before are gone then
+--   folder.remove_at(folder, name, told): the same for whatever has that name there, a folder with all that is in it
 --   folder.leads_out(path, leads_to): whether a link in the folder `path` of something, "" or "a/b", leads out of it
 -- For impls:
 --   folder.problem_of_name(name) -> why nothing can be called that, or nil
@@ -51,8 +53,8 @@ local M = {}
 --: NewPlaceOfFile = { file = files.File, name = String }
 --: NewFileWriting = results.Writing(PlacedFile)
 --: PlacedFile = { is = "file", name = results.Key(String), file = files.File, is_same_place = Function({ PlacedFile }, { Boolean }), count_places = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), rename = Optional(Function({ String, results.Told(PlacedFile) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(PlacedFile) }, { Running })), make_separate = Optional(results.Idempotent(Function({ results.Told(PlacedFile) }, { Running }))) }
---: Folder = { list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.Told(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.Told(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.Told(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
---: Subfolder = { is = "folder", name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })), list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.Told(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.Told(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.Told(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
+--: Folder = { list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.Told(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.Told(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.Told(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
+--: Subfolder = { is = "folder", name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), rename = Optional(Function({ String, results.Told(Subfolder) }, { Running })), move_to = Optional(Function({ NewPlace, results.Told(Subfolder) }, { Running })), list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.Told(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.Told(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.Told(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.Told(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
 --: extends(Subfolder, Folder)
 --: Link = { is = "link", name = results.Key(String), leads_to = String, remove = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
 --: Other = { is = "other", name = results.Key(String), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
@@ -72,7 +74,7 @@ function M.subfolder(name, folder, own)
 	--: is(folder, Folder)
 	--: is(own, InAnother)
 	return { is = "folder", name = name, is_same_as = own.is_same_as, is_same_place = own.is_same_place, remove_if_empty = own.remove_if_empty, rename = own.rename, move_to = own.move_to,
-		list = folder.list, add_file = folder.add_file, add_file_in_pieces = folder.add_file_in_pieces, add_same_file = folder.add_same_file, add_folder = folder.add_folder, add_link = folder.add_link,
+		list = folder.list, find_one = folder.find_one, add_file = folder.add_file, add_file_in_pieces = folder.add_file_in_pieces, add_same_file = folder.add_same_file, add_folder = folder.add_folder, add_link = folder.add_link,
 		follow_changes = folder.follow_changes }
 end
 --: is_function(M.subfolder, { String, Folder, InAnother }, { Subfolder })
@@ -97,11 +99,10 @@ function M.find(folder, name, told)
 	--: is(folder, Folder)
 	--: is(name, String)
 	--: is(told, results.Told(Entry))
-	return results.list_all(folder.list, function(listed)
-		--: is(listed, results.Result(List(Entry)))
-		if listed.is ~= "done" then return told(listed) end
-		for _, one in ipairs(listed.value) do if one.name == name then return told(results.done(one)) end end
-		told(results.failed("there is nothing called " .. name))
+	return folder.find_one(name, function(found)
+		if found.is ~= "done" then return told(found) end
+		local one = found.value
+		told(one and results.done(one) or results.failed("there is nothing called " .. name))
 	end)
 end
 --: is_function(M.find, { Folder, String, results.Told(Entry) }, { Running })
@@ -347,5 +348,25 @@ function M.remove_with_contents(subfolder, told)
 	return steps.running
 end
 --: is_function(M.remove_with_contents, { Subfolder, results.Told(Nothing) }, { Running })
+
+function M.remove_at(folder, name, told)
+	--: is(folder, Folder)
+	--: is(name, String)
+	--: is(told, results.Told(Nothing))
+	local steps = results.steps()
+	steps.now(M.find(folder, name, function(found)
+		if found.is ~= "done" then return told(found) end
+		local entry, remove = found.value, nil
+		--: is(remove, Optional(Function({ results.Told(Nothing) }, { Running })))
+		if entry.is == "folder" then return steps.now(M.remove_with_contents(entry, told))
+		elseif entry.is == "file" then remove = entry.remove
+		elseif entry.is == "link" then remove = entry.remove
+		else remove = entry.remove end
+		if not remove then return told(results.failed("nothing can be removed there")) end
+		steps.now(remove(told))
+	end))
+	return steps.running
+end
+--: is_function(M.remove_at, { Folder, String, results.Told(Nothing) }, { Running })
 
 return M

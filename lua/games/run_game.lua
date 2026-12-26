@@ -95,12 +95,51 @@ return function(options)
 			if path and options.folder_at then saves = options.folder_at(path) end
 		end
 		local runner, key = options.runner, place.path
-		return { about = about, game = { launch = function(told) return runner.launch({ key = key, path = options.path, words = { key }, directory = place }, told) end,
+		return { key = name, about = about, game = { launch = function(told) return runner.launch({ key = key, path = options.path, words = { key }, directory = place }, told) end,
 			list_plays = function(told) return results.later(tools, told, results.done(runner.plays(key))) end }, install = nil, uninstall = nil, saves = saves, list_mods = nil, language = language, ways = ways }
 	end
 	--: is_function(entry_of, { places.Place, String, schema.Fields }, { games.Entry })
 
-	return { name = "run-game", list_games = function(told)
+	-- next_(nil): it's no folder of a game's place.
+	local function look_at(steps, one, fail, next_)
+		--: is(steps, results.Steps); is(one, folders.Entry); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(games.Entry) }, {}))
+		local place = one.is == "folder" and options.place:child(one.name)
+		if one.is ~= "folder" or not place then return next_(nil) end
+		steps.now(ask(place, nil, function(result)
+			if result.is ~= "done" then return fail(result) end
+			local entry = entry_of(place, one.name, result.value)
+			local engine = text_in(schema.fields(result.value.engine), "id") or ""
+			if engine ~= "rpgmv" and engine ~= "rpgmz" then return next_(entry) end
+			-- MV puts the game into "www" when it's handed on.
+			local function look(folder, is_inner)
+				--: is(folder, folders.Folder)
+				--: is(is_inner, Boolean)
+				steps.now(folder.find_one("js", function(js)
+					if js.is == "done" and js.value and js.value.is == "folder" then
+						entry.list_mods = mods.rpg_maker(js.value)
+						return next_(entry)
+					end
+					if is_inner then return next_(entry) end
+					steps.now(folder.find_one("www", function(www)
+						if www.is == "done" and www.value and www.value.is == "folder" then return look(www.value, true) end
+						next_(entry)
+					end))
+				end))
+			end
+			--: is_function(look, { folders.Folder, Boolean }, {})
+			look(one, false)
+		end))
+	end
+	return { name = "run-game", find_one = function(key, told)
+		local steps = results.steps()
+		steps.now(options.folder.find_one(key, function(found)
+			if found.is ~= "done" then return told(found) end
+			local one = found.value
+			if not one then return told(results.done(nil)) end
+			look_at(steps, one, told, function(entry) told(results.done(entry)) end)
+		end))
+		return steps.running
+	end, list_games = function(told)
 		--: is(told, results.Told(results.WithLosses(List(games.Entry))))
 		local steps, all, losses = results.steps(), {}, {}
 		--: is(all, List(games.Entry)); is(losses, List(results.Loss))
@@ -112,36 +151,13 @@ return function(options)
 				at = at + 1
 				local one = listed.value[at]
 				if not one then return told(results.with_losses(all, losses)) end
-				local place = one.is == "folder" and options.place:child(one.name)
-				if not place then return next_one() end
-				steps.now(ask(place, nil, function(result)
-					if result.is ~= "done" then
-						losses[#losses + 1] = { what = one.name, why = results.why(result) }
-						return next_one()
-					end
-					local entry = entry_of(place, one.name, result.value)
+				look_at(steps, one, function(result)
+					losses[#losses + 1] = { what = one.name, why = results.why(result) }
+					next_one()
+				end, function(entry)
 					all[#all + 1] = entry
-					local engine = text_in(schema.fields(result.value.engine), "id") or ""
-					if engine ~= "rpgmv" and engine ~= "rpgmz" then return next_one() end
-					-- MV puts the game into "www" when it's handed on.
-					local function look(folder, is_inner)
-						--: is(folder, folders.Folder)
-						--: is(is_inner, Boolean)
-						steps.now(results.list_all(folder.list, function(inside)
-							--: is(inside, results.Result(List(folders.Entry)))
-							if inside.is ~= "done" then return next_one() end
-							for _, each in ipairs(inside.value) do
-								if each.is == "folder" and each.name == "js" then
-									entry.list_mods = mods.rpg_maker(each)
-									return next_one()
-								elseif each.is == "folder" and each.name == "www" and not is_inner then return look(each, true) end
-							end
-							next_one()
-						end))
-					end
-					--: is_function(look, { folders.Folder, Boolean }, {})
-					if one.is == "folder" then look(one, false) else next_one() end
-				end))
+					next_one()
+				end)
 			end
 			--: is_function(next_one, {}, {})
 			next_one()

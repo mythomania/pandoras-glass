@@ -335,7 +335,7 @@ return function(options)
 		end
 		--: is_function(follow, { Function({ results.Follower(String) }, { Running }), results.Follower(sessions.Happening) }, { Running })
 
-		local session = { about = about, is_same_as = known.is_session(id), list_entries = function(told) return list(new_state(), nil, told) end, find_usage = find_usage, follow = folder_changes and function(follower)
+		local session = { key = id, about = about, list_entries = function(told) return list(new_state(), nil, told) end, find_usage = find_usage, follow = folder_changes and function(follower)
 			return follow(folder_changes, follower)
 		end } --: is(session, sessions.Session)
 		known.session(id, session)
@@ -375,7 +375,19 @@ return function(options)
 	end
 	--: is_function(find_about, { listing.Found, results.Told(listing.Made(sessions.Session)) }, { Running })
 
-	return { list_sessions = function(told)
+	return { find_one = function(key, told)
+		--: is(key, String); is(told, results.Told(Optional(sessions.Session)))
+		if not key:find("^%x+%-%x+%-%x+%-%x+%-%x+$") then return results.later(tools, told, results.done(nil)) end
+		local steps = results.steps()
+		-- The name begins with a time that the key doesn't say. So all are listed, but only this one is read.
+		steps.now(listing.newest_first(folder, "^rollout%-.*" .. key:gsub("%-", "%%-") .. "%.jsonl$", 3, function(result)
+			if result.is ~= "done" then return told(result) end
+			local one, loss = result.value.value[1], result.value.losses[1]
+			if not one then return told(loss and results.failed("it isn't in what could be read: " .. loss.why) or results.done(nil)) end
+			steps.now(find_about(one, function(made) if made.is == "done" then told(results.done(made.value.item)) else told(made) end end))
+		end))
+		return steps.running
+	end, list_sessions = function(told)
 		--: is(told, results.Told(results.Part(sessions.Session)))
 		local steps = results.steps()
 		steps.now(listing.newest_first(folder, "^rollout%-.*%.jsonl$", 3, function(result)
