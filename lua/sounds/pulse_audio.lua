@@ -14,7 +14,6 @@ local words = require("commands.words")
 --: local Steps = results.Steps
 --: local Fields = schema.Fields
 -- What pactl calls one kind of thing, in a list and in what is done with one.
---: Levels = { find_level = Function({ results.Told(sound_devices.Level) }, { results.Running }), change_volume = Function({ Number, results.Told(results.Nothing) }, { results.Running }), change_is_muted = Function({ Boolean, results.Told(results.Nothing) }, { results.Running }) }
 --: Words = { list = String, one = String }
 
 local OUTPUT, INPUT, STREAM = { list = "sinks", one = "sink" }, { list = "sources", one = "source" }, { list = "sink-inputs", one = "sink-input" }
@@ -125,10 +124,10 @@ return function(runner)
 			--: is(told, results.Told(results.Nothing))
 			return doing({ "set-" .. of.one .. "-mute", tostring(number), whether and "1" or "0" })(told)
 		end }
-		--: is(own, Levels)
+		--: is(own, sound_devices.Levels)
 		return own
 	end
-	--: is_function(levels_of, { Words, Number }, { Levels })
+	--: is_function(levels_of, { Words, Number }, { sound_devices.Levels })
 
 	-- Which number the Devices that were given out have, for move_to.
 	local numbers = weak_map() --: is(numbers, Map(sound_devices.SoundDevice, Number))
@@ -158,7 +157,7 @@ return function(runner)
 									plugs[#plugs + 1] = { name = schema.text(fields.description) or own, is_plugged_in = is_in, is_used = own == active, choose = doing({ "set-" .. of.one .. "-port", tostring(number), own }) }
 								end
 							end
-							local device = { name = schema.text(one.description) or name, is_usual = name == usual, plugs = plugs, find_level = levels.find_level, change_volume = levels.change_volume, change_is_muted = levels.change_is_muted,
+							local device = { name = schema.text(one.description) or name, is_usual = name == usual, plugs = plugs, levels = levels,
 								make_usual = doing({ "set-default-" .. of.one, name }) }
 							--: is(device, sound_devices.SoundDevice)
 							if of == OUTPUT then numbers[device] = number end
@@ -182,8 +181,7 @@ return function(runner)
 				local number, properties = schema.number(one.index), schema.fields(one.properties) or NONE
 				if number then
 					local levels = levels_of(STREAM, number)
-					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]), about = schema.text(properties["media.name"]), find_level = levels.find_level, change_volume = levels.change_volume,
-						change_is_muted = levels.change_is_muted, move_to = function(device, done)
+					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]), about = schema.text(properties["media.name"]), levels = levels, move_to = function(device, done)
 							local to = numbers[device]
 							if not to then return results.later(tools, done, results.failed("this isn't an output of the same server")) end
 							return doing({ "move-sink-input", tostring(number), tostring(to) })(done)

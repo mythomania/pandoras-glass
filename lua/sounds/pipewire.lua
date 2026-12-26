@@ -18,7 +18,6 @@ local wpctl = require("commands.made.wpctl")
 --: local Steps = results.Steps
 --: local Fields = schema.Fields
 --: Options = { wpctl = running.Runner, cli = running.Runner, dump = running.Runner, metadata = running.Runner }
---: Levels = { find_level = Function({ results.Told(sound_devices.Level) }, { results.Running }), change_volume = Function({ Number, results.Told(results.Nothing) }, { results.Running }), change_is_muted = Function({ Boolean, results.Told(results.Nothing) }, { results.Running }) }
 -- serial: which one it is, for good. number: how the programs call it for now.
 --: Node = { number = Number, serial = Number, class = String, properties = Fields, params = Fields }
 --: Route = { index = Number, name = String, is_plugged_in = Optional(Boolean), direction = String }
@@ -137,10 +136,10 @@ return function(options)
 			--: is(told, results.Told(results.Nothing))
 			return doing(serial, function(number) return wpctl.set_mute.call({ wpctl.set_mute.raw(number), wpctl.set_mute.raw(whether and "1" or "0") }) end)(told)
 		end }
-		--: is(own, Levels)
+		--: is(own, sound_devices.Levels)
 		return own
 	end
-	--: is_function(levels_of, { Number }, { Levels })
+	--: is_function(levels_of, { Number }, { sound_devices.Levels })
 
 	-- A device has routes for all of its nodes; those of a node have its direction and its number in the device's profile.
 	local function plugs_of(node, state)
@@ -182,9 +181,9 @@ return function(options)
 				local devices = {} --: is(devices, List(sound_devices.SoundDevice))
 				for _, node in ipairs(state.nodes) do
 					if classes[node.class] then
-						local name, levels = schema.text(node.properties["node.name"]) or "", levels_of(node.serial)
-						local device = { name = schema.text(node.properties["node.description"]) or name, is_usual = state.usual[key] == name, plugs = plugs_of(node, state), find_level = levels.find_level, change_volume = levels.change_volume,
-							change_is_muted = levels.change_is_muted, make_usual = doing(node.serial, function(number) return wpctl.set_default.call({ wpctl.set_default.raw(number) }) end) }
+						local name = schema.text(node.properties["node.name"]) or ""
+						local device = { name = schema.text(node.properties["node.description"]) or name, is_usual = state.usual[key] == name, plugs = plugs_of(node, state), levels = levels_of(node.serial),
+							make_usual = doing(node.serial, function(number) return wpctl.set_default.call({ wpctl.set_default.raw(number) }) end) }
 						--: is(device, sound_devices.SoundDevice)
 						if classes == OUTPUTS then serials[device] = node.serial end
 						devices[#devices + 1] = device
@@ -204,9 +203,9 @@ return function(options)
 			local playing = {} --: is(playing, List(sound_devices.Playing))
 			for _, node in ipairs(state.nodes) do
 				if node.class == STREAM then
-					local levels, properties = levels_of(node.serial), node.properties
-					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), about = schema.text(properties["media.name"]), find_level = levels.find_level,
-						change_volume = levels.change_volume, change_is_muted = levels.change_is_muted, move_to = function(device, done)
+					local properties = node.properties
+					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), about = schema.text(properties["media.name"]), levels = levels_of(node.serial),
+						move_to = function(device, done)
 							local to = serials[device]
 							if not to then return results.later(tools, done, results.failed("this isn't an output of the same server")) end
 							local own = results.steps()
