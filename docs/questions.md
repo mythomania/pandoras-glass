@@ -8,7 +8,6 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **An exact crop of a JPEG is usually saved as a PNG copy beside it,** because nothing is lost then. "Save" in place is only possible if the crop begins at one of the JPEG's blocks, or with Ctrl. The other way would be a JPEG of the same name that is encoded again, a little worse each time. Taken: PNG.
 - **Edit begins with the crop tool.** Taken: yes, and the crop shows nothing until something is dragged.
 
-- **Undoing "Save" of a crop in the web page** works while the computer still has the original in memory (256 MB per device, always the last two). Later it's only in the trash. Taken: yes.
 
 ## Windows
 - **☰ stays in the web page when "Hide action buttons" is on,** as a phone has no other way to the actions. Taken: yes.

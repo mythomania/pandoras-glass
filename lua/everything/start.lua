@@ -536,13 +536,15 @@ local function begin_shared(now, gives, device, is_private)
 	histories[device] = histories[device] or shared_folder.history()
 	local change = nil
 	if sharings.may_change(now, gives, is_private) then
-		change = { only_saves = false, trash = trash, at = disk.at, copy = disk.copy, keep = now.keeps_versions and trash.add or nil }
+		change = { only_saves = false, trash = trash, at = disk.at, copy = disk.copy, keep = now.keeps_versions and function(path, content, told)
+			trash.add(path, content, function(new_path, why) told(not new_path and why or nil) end)
+		end or nil }
 	end
 	local editing = require("everything.editing_pictures")
 	made_pictures[device] = made_pictures[device] or editing.made()
 	local function edits_of(shared)
-		local put_over = shared.put_over
-		return put_over and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], put_over = put_over,
+		local originals = shared.originals
+		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], originals = originals,
 			without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
 	end
 	local function limited(folder, path, only_saves)

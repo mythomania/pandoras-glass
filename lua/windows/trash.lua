@@ -77,10 +77,10 @@ local function trash(o)
 			free = (stem or path) .. " " .. number .. (ending or "")
 		end
 		local ok, why = files.replace_file(free, content)
-		if not ok then return told(why or "it can't be written") end
+		if not ok then return told(nil, why or "it can't be written") end
 		put_there(free, function(there, trouble)
 			if not there then files.remove(free) end
-			told(not there and trouble or nil)
+			told(there, trouble)
 		end)
 	end, delete = function(path, seen, told)
 		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
