@@ -517,6 +517,49 @@ return function(c, memory)
 	end
 	--: is_function(M.set_rights, { String, Number }, { Optional(Boolean), Optional(String) })
 
+	-- Only where all that is written goes to the disk at once later: sync_file_system.
+	function M.make_unsynced_dir(p)
+		--: is(p, String)
+		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
+		if ok then return true end
+		return nil, message("cannot create directory", p, reason)
+	end
+	--: is_function(M.make_unsynced_dir, { String }, { Optional(Boolean), Optional(String) })
+	function M.make_unsynced_link(leads_to, p)
+		--: is(leads_to, String); is(p, String)
+		local ok, reason = c.symlink(leads_to, named(p))
+		if ok then return true end
+		return nil, message("cannot create the link", p, reason)
+	end
+	--: is_function(M.make_unsynced_link, { String, String }, { Optional(Boolean), Optional(String) })
+	-- Waits until everything that was written so far to the file system of p is on the disk.
+	function M.sync_file_system(p)
+		--: is(p, String)
+		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
+		if not fd then return nil, message("cannot store", p, reason) end
+		local ok, why = c.syncfs(fd)
+		c.close(fd)
+		if ok then return true end
+		return nil, message("cannot store", p, why)
+	end
+	--: is_function(M.sync_file_system, { String }, { Optional(Boolean), Optional(String) })
+
+	-- When it was last changed.
+	function M.set_changed(p, seconds, ns)
+		--: is(p, String); is(seconds, Number); is(ns, Number)
+		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_CLOEXEC)
+		if not fd then return nil, message("cannot change the time of", p, reason) end
+		local times = c.new.timespec(2)
+		times:set_tv_nsec(0, c.UTIME_OMIT)
+		times:set_tv_sec(1, seconds)
+		times:set_tv_nsec(1, ns)
+		local ok, why = c.futimens(fd, times)
+		c.close(fd)
+		if ok then return true end
+		return nil, message("cannot change the time of", p, why)
+	end
+	--: is_function(M.set_changed, { String, Number, Number }, { Optional(Boolean), Optional(String) })
+
 	-- One directory, in one that is there. It fails if there is something called that.
 	function M.make_dir(p)
 		--: is(p, String)
@@ -600,7 +643,7 @@ return function(c, memory)
 	--: extends(File, on_disk.File)
 	-- These, as files.on_disk has them.
 	function M.on_disk()
-		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
+		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
 	end
 	--: is_function(M.on_disk, {}, { on_disk.Files })
 

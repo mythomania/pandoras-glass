@@ -2,7 +2,7 @@
 --
 --   doing.new(options) -> Doing. options:
 --     is_wanted(name): whether this function of an interface is offered to users
---     folder(path): the folder on disk. trash: files.trash' Trash. path_of(at): the path on disk, or nil. folder_at(path): the address of a folder
+--     folder(path): the folder on disk. copy(entry, place, told): of folders.on_disk. trash: files.trash' Trash. path_of(at): the path on disk, or nil. folder_at(path): the address of a folder
 --     moved(from, to, name): a thing has a new address. changed(folder_at): the content of a folder has changed. another(at): the thing there isn't the one that was displayed, so views have to check again
 --   Doing: each function calls told once: told(change), or told(nil, why). If only some of several things could be changed, told(change, why) gets the change for those
 --     actions_of(things, told) -> the actions that support all of these. told(change, why) is called after each action. The parameters of a function become the needs of its action, except those that are fields of the thing
@@ -35,7 +35,7 @@ local M = {}
 --: local Told = trashes.Told
 --: Done = Function({ Optional(Change), String }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
---: Options = { folder = Function({ String }, { folders.Folder }), reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), trash = trashes.Trash, path_of = Function({ String }, { Optional(String) }), folder_at = Function({ String }, { String }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}) }
+--: Options = { copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), trash = trashes.Trash, path_of = Function({ String }, { Optional(String) }), folder_at = Function({ String }, { String }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}) }
 --: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added, Optional(List(property.Text)) }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
@@ -451,7 +451,6 @@ function M.new(o)
 			free_name(thing.place(folder_at), one.name, entry.is == "folder", function(free, why)
 				if not free then return told(why, nil) end
 				local place = { folder = o.folder(to), name = free } --: is(place, folders.NewPlace)
-				local running = nil --: is(running, Optional(results.Running))
 				local function ended(is, why_not_all, losses)
 					--: is(is, Boolean); is(why_not_all, String); is(losses, List(results.Loss))
 					if is and #losses == 0 then return told(nil, free) end
@@ -460,14 +459,12 @@ function M.new(o)
 						return told((#losses == 1 and "1 thing" or #losses .. " things") .. " couldn't be copied: " .. (first and first.what .. " (" .. first.why .. ")" or ""), free)
 					end
 					-- What of it is there, so that it can be undone.
-					look(thing.in_folder(reach, thing.place(folder_at), free), function(there) told(why_not_all, there and entry.is == "folder" and free or nil) end)
+					local unfinished = free .. ".part"
+					look(thing.in_folder(reach, thing.place(folder_at), unfinished), function(there) told(why_not_all, there and entry.is == "folder" and unfinished or nil) end)
 				end
 				--: is_function(ended, { Boolean, String, List(results.Loss) }, {})
-				if entry.is == "file" then
-					running = folders.add_copy(entry.file, place, function(copied) ended(copied.is == "done", copied.is ~= "done" and results.why(copied) or "", copied.is == "done" and copied.value.losses or {}) end)
-				else
-					running = folders.copy_folder(entry, place, nil, function(copied) ended(copied.is == "done", copied.is ~= "done" and results.why(copied) or "", copied.is == "done" and copied.value.losses or {}) end)
-				end
+				local running = o.copy(entry, place, function(copied) ended(copied.is == "done", copied.is ~= "done" and results.why(copied) or "", copied.is == "done" and copied.value.losses or {}) end)
+				if not running then return told("Can't be copied.", nil) end
 				local follow = running.follow_progress
 				if follow then follow(steps.tell_progress) end
 				steps.now(running)
