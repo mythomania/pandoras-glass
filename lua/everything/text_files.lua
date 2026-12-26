@@ -1,10 +1,10 @@
--- What a text file has in it besides its text, and what of a file is a text. In a page, page/everything/text_files.js replaces this file, as texts have no bytes there.
+-- Reads and writes text files. Web pages use page/everything/text_files.js instead, because strings there don't consist of bytes.
 --
---   text_files.is_text(bytes): UTF-8 without control characters that no text has. text_files.whole_letters(begins, most): the first `most` bytes of a file, or all if it has fewer, without a
---     character that is cut off at the end
---   text_files.read(bytes) -> its text with "\n" at the ends of lines, and its Form. text_files.read_as(bytes, form) -> its text, if it's known already how it's written. text_files.write(text, form) -> bytes
---     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end so, else "\n"
---   text_files.digest(text) -> a hash, to know the same text again
+--   text_files.is_text(bytes): whether it's UTF-8 without control characters that don't occur in texts. text_files.whole_letters(begins, most): the first `most` bytes of a file, or all if it has fewer, without
+--     an incomplete character at the end
+--   text_files.read(bytes) -> its text with "\n" as line endings, and its Form. text_files.read_as(bytes, form) -> its text for a known Form. text_files.write(text, form) -> bytes
+--     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end with it, otherwise "\n"
+--   text_files.digest(text) -> a hash, to recognize the same text
 local hash = require("web.hash")
 local json = require("web.json")
 
@@ -52,7 +52,7 @@ end
 
 local digested, digest_of_it = "", nil
 --: is(digest_of_it, Optional(String))
--- The same text is asked for again and again.
+-- Cached, because it's often called for the same text.
 function M.digest(text)
 	--: is(text, String)
 	local known = digest_of_it

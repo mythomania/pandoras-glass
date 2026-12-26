@@ -1,15 +1,15 @@
--- What was done in things and isn't in them, or was in them before: by the thing, so that it's there again when that is opened, also when its window was closed. The things' own files only change when a person
--- says so.
+-- Keeps the edited texts of each thing, including unsaved changes and undo steps, so that they're restored when the thing is opened again, even after its window was closed. The things' own files are only changed by "Save".
 --
---   written.new({ journal, saved, unix_time, now_ms, wake, changed, trouble }) -> Written_. saved: what out() gave some time, or nil. changed(): out() is something else now. trouble(why): it can't be written down
---     key: which thing, by where it is. What nobody has looked at for DAYS is forgotten, unless there is something in it that isn't in the thing
---     texts(key) -> the texts typed there, by their field, with what can be undone
---     heard(key, name, how, edit, field): as ui.kept tells it. A step is written down when another begins, or after LATEST_MS, also when it still goes on
---     adopt(key, name, saved): such a text from elsewhere
---     before(key) -> how the thing was shown when it was closed, as JSON; nil: nothing
---     closed(key, how, is_unsaved, is_wanted): it was closed, and how it was shown. is_wanted: whether that is to be known the next time also if nothing was typed there
---     settle(): writes down what isn't yet
---     moved(after): after(key) -> the thing's place by now, or nil if it's where it was
+--   written.new({ journal, saved, unix_time, now_ms, wake, changed, trouble }) -> Written_
+--     saved: an earlier out(), or nil. changed(): out() has changed. trouble(why): writing failed
+--     In all functions, key is the location of the thing. Things that weren't opened for DAYS are forgotten, unless they have unsaved changes
+--     texts(key) -> its texts, by field, with their undo steps
+--     heard(key, name, how, edit, field): an edit, as reported by ui.kept. It's written when the next step begins, or after LATEST_MS
+--     adopt(key, name, saved): adds a text from elsewhere
+--     before(key) -> the view's state from when the window was closed, as JSON, or nil
+--     closed(key, how, is_unsaved, is_wanted): the window was closed. how: the view's state. is_wanted: keep that state even if there are no texts
+--     settle(): writes pending edits
+--     moved(after): after(key) -> the thing's new location, or nil if it hasn't moved
 --     out() -> JSON
 local edits = require("text.edit")
 local fields = require("ui.field")
@@ -22,13 +22,13 @@ local M = {}
 --: local Json = json.Json
 --: extends(edits.Saved, fields.Saved)
 --: Entry = { texts = Map(String, Number), how = Optional(Json), is_unsaved = Boolean, seen = Number }
--- A text that was typed in since the program started. waiting: what isn't written down yet of its last step. since: when that began.
+-- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
 --: Written_ = { texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
--- What is lost at most when the program or the computer ends by itself (ms).
+-- The most that can be lost if the program or computer crashes (ms).
 local LATEST_MS = 1000
 
 local function object(fields_)
@@ -66,7 +66,7 @@ function M.new(o)
 	for _, one in ipairs(journal:others(known)) do
 		local entry = entry_of(one.of)
 		local before = entry.texts[one.name]
-		-- The later one began with all that the earlier had.
+		-- The later one started with everything from the earlier one.
 		if before and before > one.number then journal:forget(one.number)
 		else
 			if before then journal:forget(before) end
@@ -158,7 +158,7 @@ function M.new(o)
 				local saved = field.on:out()
 				if not saved then return end
 				if how == "new" then
-					-- As it was before, since this step is only beginning.
+					-- Save the state from before this step.
 					table.remove(saved.done)
 					saved.text = edits.taken_back(saved.text, edit)
 					local before = edit.before[#edit.before]
@@ -170,7 +170,7 @@ function M.new(o)
 				settle_one(one)
 				wait(one, { is = "new", edit = edit })
 			elseif how == "more" then
-				-- Both have the whole step.
+				-- Both contain the complete step.
 				local waiting = one.waiting
 				if not waiting then wait(one, { is = "more", edit = edit })
 				elseif waiting.is == "new" then one.waiting = { is = "new", edit = edit }

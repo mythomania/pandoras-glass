@@ -1,8 +1,8 @@
--- The program as a web page: the browser runs the same views, and gets from here only what they ask for. It's off until somebody turns it on.
+-- Serves the program as a web page: the browser runs the same views and only requests the data they need. It's off until the user turns it on.
 --
 --   web_page.serve({ web, at, begin, name, tiles, script, look }) -> web.server's Handing, or nil and why
---     web: linux.system's. at, begin: the address of what the page begins with, and what writes it, as web.reaching has it. A device reaches what can be got from there, and can only read it. name: what it's called
---     tiles: picture.tiles'. script: page/everything/start.js with all that it imports (page/build). look() -> the person's look.json, or nil
+--     web: linux.system's. at, begin: the address of the page's first thing, and the function that writes it (web.reaching). Devices can reach everything from there, but only read it. name: its display name
+--     tiles: picture.tiles'. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
 local carried = require("web.carried")
 local files_of = require("web.files")
 local json = require("web.json")
@@ -16,7 +16,7 @@ local M = {}
 
 --: Options = { web = servers.Server, name = String, at = String, begin = Function({ carried.Side }, { String }), tiles = tiles_of.Tiles, script = String, look = Function({}, { Optional(String) }) }
 
--- The look without what it says of single things: these are paths, also of what the device can't reach.
+-- Removes the settings for single things, because these contain paths, also of things that the device can't access.
 local function look_for_page(text)
 	--: is(text, String)
 	local value = json.read(text)
