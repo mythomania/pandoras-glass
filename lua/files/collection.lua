@@ -22,7 +22,7 @@ local M = {}
 
 --: local Running = results.Running
 --: NewFile = { content = results.Content(String), details = List(property.Property) }
---: Collection = { find = Function({ property.Wanted, results.Told(results.Part(files.File)) }, { Running }), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_detail_names = Optional(Function({ results.Told(List(String)) }, { Running })) }
+--: Collection = { find = results.ReadOnly(Function({ property.Wanted, results.Told(results.Part(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_detail_names = Optional(results.ReadOnly(Function({ results.Told(List(String)) }, { Running }))) }
 --: extends(Collection, finding.Findable(files.File))
 
 -- take(file, details) for each, one after the other; then next_()

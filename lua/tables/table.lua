@@ -37,12 +37,12 @@ local M = {}
 --: Value = OneOf(results.Content(String), Number, Boolean, Special)
 --: Kind = OneOf("text", "number", "boolean", "nothing", "bytes", "integer", "moment", "formula")
 --: Column = { name = String }
---: Row = { values = List(Value), change = Optional(Function({ List(Value), results.Told(Row) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
+--: Row = { values = List(Value), change = Optional(results.Idempotent(Function({ List(Value), results.Told(Row) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running })))) }
 --: Comparison = OneOf("is", "is not", "below", "above", "contains")
 --: Condition = { column = Number, how = Comparison, value = Value }
---: Table = { name = String, columns = List(Column), kinds = List(Kind), list_rows = Function({ results.Told(results.Part(Row)) }, { Running }), find_rows = Optional(Function({ List(Condition), results.Told(results.Part(Row)) }, { Running })), add_rows = Optional(Function({ List(List(Value)), results.Told(results.Nothing) }, { Running })) }
+--: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), list_rows = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })), find_rows = Optional(results.ReadOnly(Function({ List(Condition), results.Told(results.Part(Row)) }, { Running }))), add_rows = Optional(Function({ List(List(Value)), results.Told(results.Nothing) }, { Running })) }
 --: NewTable = { name = String, column_names = List(String) }
---: Tables = { list = Function({ results.Told(List(Table)) }, { Running }), add_table = Optional(Function({ NewTable, results.Told(Table) }, { Running })) }
+--: Tables = { list = results.ReadOnly(Function({ results.Told(List(Table)) }, { Running })), add_table = Optional(Function({ NewTable, results.Told(Table) }, { Running })) }
 --: Summary = { count_of_numbers = Number, sum = Number, lowest = Optional(Number), highest = Optional(Number) }
 --: Group = { value = Value, count_of_rows = Number, columns = List(Summary) }
 

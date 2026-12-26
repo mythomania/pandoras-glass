@@ -14,7 +14,7 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Running
---: function Findable(T) return { find = Function({ property.Wanted, results.Told(results.Part(T)) }, { Running }) } end
+--: function Findable(T) return { find = results.ReadOnly(Function({ property.Wanted, results.Told(results.Part(T)) }, { Running })) } end
 --: function Source(T) return { name = String, findable = Findable(T) } end
 --: function Found(T) return { is = "found", source_name = String, thing = T } end
 --: SourceTrouble = { is = "trouble", source_name = String, result = results.Trouble }

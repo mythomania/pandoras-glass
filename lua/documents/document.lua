@@ -87,11 +87,11 @@ local M = {}
 --: Rejection = { is = "rejection", block = TextBlock, mark = Mark }
 --: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
 --: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
---: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running })), suggest = Optional(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running })), read_picture = Optional(Function({ Picture, results.Told(results.Content(String)) }, { results.Running })), find_in_source = Optional(Function({ Passage, results.Told(Span) }, { results.Running })) }
+--: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(results.ReadOnly(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running }))), suggest = Optional(results.ReadOnly(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running }))), read_picture = Optional(results.ReadOnly(Function({ Picture, results.Told(results.Content(String)) }, { results.Running }))), find_in_source = Optional(results.ReadOnly(Function({ Passage, results.Told(Span) }, { results.Running }))) }
 --: Original = { content = results.Content(String), format = Format }
---: Reader = { formats = List(Format), read = Function({ Original, results.Told(results.WithLosses(Document)) }, { results.Running }) }
+--: Reader = { formats = List(Format), read = results.ReadOnly(Function({ Original, results.Told(results.WithLosses(Document)) }, { results.Running })) }
 --: New = { format = Format, title = Optional(results.Content(String)), blocks = List(Block) }
---: Writer = { formats = List(Format), write = Function({ New, results.Told(results.WithLosses(results.Content(String))) }, { results.Running }) }
+--: Writer = { formats = List(Format), write = results.ReadOnly(Function({ New, results.Told(results.WithLosses(results.Content(String))) }, { results.Running })) }
 
 function M.text_block(block)
 	--: is(block, Block)

@@ -21,6 +21,24 @@ end
 -- A type with a parameter that is written out, as each use of it is a thing of its own.
 local WRITING = "{ write = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), finish = Function({ results.Told(T) }, { results.Running }), give_up = Function({ results.Told(results.Nothing) }, { results.Running }) }"
 
+local MARKS = { ReadOnly = true, Idempotent = true, Destructive = true, Key = true }
+-- The same type without what results.ReadOnly and the others say, which is in `marks` of what they were around: { ReadOnly = true }
+local function unmarked(node)
+	if node.type == "Table" then for _, item in ipairs(node.items) do item.value = unmarked(item.value) end
+	elseif node.type == "Call" then
+		for i, one in ipairs(node.args) do node.args[i] = unmarked(one) end
+		local callee = node.callee
+		if callee.type == "Index" and callee.object.name == "results" and MARKS[callee.key.value] then
+			local inner = node.args[1]
+			inner.marks = inner.marks or {}
+			inner.marks[callee.key.value] = true
+			if inner.marks.ReadOnly and inner.marks.Destructive then error("both ReadOnly and Destructive", 0) end
+			return inner
+		end
+	end
+	return node
+end
+
 -- What an interface declares, and that of the interfaces it uses in `others`, by the local that has them.
 local function declared(parse, name, read, seen)
 	if seen[name] then return seen[name] end
@@ -41,7 +59,7 @@ local function declared(parse, name, read, seen)
 				if value.type == "Call" and value.callee.type == "Index" and value.callee.object.name == "results" and value.callee.key.value == "Writing" then
 					value = assert(parse("--: W = " .. WRITING:gsub("%(T%)", function() return "(" .. source:sub(value.args[1].from, value.args[1].to) .. ")" end) .. "\n")).body[1].statements[1].values[1]
 				end
-				types[one.targets[1].name] = value
+				types[one.targets[1].name] = unmarked(value)
 				order[#order + 1] = one.targets[1].name
 			elseif one.type == "CallStatement" and one.call.callee.name == "extends" and one.call.args[1].type == "Name" and one.call.args[2].type == "Name" then
 				local own = one.call.args[1].name

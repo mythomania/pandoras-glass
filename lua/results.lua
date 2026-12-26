@@ -12,6 +12,12 @@
 --   WithLosses: a value that isn't all that was asked for: what is lost, and why. No losses: nothing is. content: which one of these, in the words of whoever wrote it: they are never in what or why
 --   Content(String), Password(String): a String, and what it is, for who watches what is done (lua/watching.lua): content, which is what somebody wrote or made, only
 --     if that was asked for, and a password never. Names aren't content
+--   What a function of an interface does, for who reads the annotation, such as tools/watched: the type is the same. The words are those of fractal and server-less.
+--     ReadOnly(F): it changes nothing that anybody could see later. So it's Idempotent, too, and never Destructive
+--     Idempotent(F): doing it again with the same leaves everything as doing it once did, also if it fails the second time
+--     Destructive(F): something is gone that nothing in the interface brings back
+--     Without one of them nobody knows, and it counts as neither
+--   Key(String): which one this is, among those that the same thing gives: it has the same key each time, and no other has it
 --   Login: what something needs that tells "needs login"
 --   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last
 --   Follower: started(gap): from now on it hears: told once at first, and again after each interruption. heard(value): one more. interrupted(why):
@@ -41,6 +47,10 @@ local M = {}
 --: function WithLosses(T) return { value = T, losses = List(Loss) } end
 --: function Content(T) return T end
 --: function Password(T) return T end
+--: function ReadOnly(F) return F end
+--: function Idempotent(F) return F end
+--: function Destructive(F) return F end
+--: function Key(T) return T end
 --: Login = { user_name = String, password = Password(String) }
 --: function Part(T) return { items = List(T), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
 --: function Writing(T) return { write = Function({ Content(String), Told(Nothing) }, { Running }), finish = Function({ Told(T) }, { Running }), give_up = Function({ Told(Nothing) }, { Running }) } end
