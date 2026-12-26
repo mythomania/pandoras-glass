@@ -945,6 +945,8 @@ function Window:pointer_event(seat, opcode, m)
 			--: is(on, Target)
 			self.on = on
 		end
+		-- Buttons keep the pointer where they were pressed, so with an enter none is held. Dragging something out of the window takes it away while one is, and nobody tells of the release.
+		self.holds = 0
 		self.cursor:entered(read_u32(m, 0))
 		self:pointer_moved(m, 8, nil)
 	elseif opcode == 1 then
