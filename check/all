@@ -4,9 +4,17 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-printf 'check_names.lua\ncheck.lua --all\nto_js.lua --page --check\n' | xargs -P 3 -I{} sh -c '
+# A run takes up to 4 GB of memory, so at most two run at a time on a computer, whichever checkouts they are in. The others wait.
+if command -v flock > /dev/null; then
+	lock=/tmp/everything-check-$(id -u)
+	exec 8> "$lock-1" 9> "$lock-2"
+	flock -n 8 || flock -n 9 || flock 8
+fi
+
+printf 'check.lua --all\ncheck_names.lua\nto_js.lua --page --check\n' | xargs -P 3 -I{} sh -c '
 	set -- {}
 	result=0
 	printed=$(find . -name .git -prune -o \( -name "*.lua" -o -path "./page/*.js" \) -printf "%P\0" | LC_ALL=C sort -z | check/run "$@" 2>&1) || result=$?
 	printf "%s\n" "$printed"
-	exit "$result"'
+	if [ "$result" -gt 128 ]; then printf "%s was killed by signal %d, perhaps for want of memory: nothing is known about its part\n" "$1" "$((result - 128))"; fi
+	[ "$result" -eq 0 ]'
