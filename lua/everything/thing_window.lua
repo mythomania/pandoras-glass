@@ -529,6 +529,10 @@ function M.open(program, first, saved, told, as)
 			--: is(verb, String)
 			local now_open = opened
 			if not now_open then return end
+			-- As the keys do: what is selected in the text comes before the file.
+			local field = is_self and own and own.text()
+			local text = field and field:lift(verb == "take")
+			if text then return now_open.copy(selections.text(text)) end
 			local offered = offered_of(what, verb)
 			if verb == "take" then
 				local ended = program.cut.begin(what)

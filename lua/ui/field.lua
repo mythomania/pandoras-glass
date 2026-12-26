@@ -146,6 +146,19 @@ local function by_lines(from, old, new)
 end
 --: is_function(by_lines, { Number, String, String }, { Optional(List(edits.Part)) })
 
+-- What is selected, for the clipboard; cut: it's removed from the text if it can be changed.
+function Field:lift(cut)
+	--: is(cut, Boolean)
+	local on = self.on
+	local text = on:selected_text()
+	if text and cut and on.can_change then
+		on:put({ "" }, "delete")
+		self:touched()
+	end
+	return text
+end
+--: is_function(Field.lift, { Field, Boolean }, { Optional(String) })
+
 function Field:replace_with(text)
 	--: is(text, String)
 	self:become(pieces.of(text))

@@ -154,6 +154,18 @@ export class Field {
 		return this.kept ?? [0, 0];
 	}
 
+	/** What is selected, for the clipboard; cut: it's removed from the text if it can be changed. @param {boolean} cut */
+	lift(cut) {
+		const [anchor, caret] = this.selection(), from = Math.min(anchor, caret), to = Math.max(anchor, caret);
+		if (from === to) return undefined;
+		const bytes = new TextEncoder().encode(this.on.text), decoder = new TextDecoder(), text = decoder.decode(bytes.slice(from, to));
+		if (cut && this.#can_change) {
+			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
+			this.select(from, from);
+		}
+		return text;
+	}
+
 	/** @param {string} text */
 	replace_with(text) {
 		if (text === this.on.text) return;
