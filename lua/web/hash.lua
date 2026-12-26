@@ -104,11 +104,22 @@ end
 
 local LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
+-- The two letters for each 12 bits, as pictures are large.
+local TWO = {}
+--: is(TWO, Map(Number, String))
+for i = 0, 4095 do TWO[i] = LETTERS:sub(floor(i / 64) + 1, floor(i / 64) + 1) .. LETTERS:sub(i % 64 + 1, i % 64 + 1) end
+
 function M.base64(s)
 	--: is(s, String)
-	local out = {}
+	local out, whole = {}, #s - #s % 3
 	--: is(out, List(String))
-	for at = 1, #s, 3 do
+	for at = 1, whole, 3 do
+		local a, b, c = byte(s, at, at + 2)
+		local n = (a or 0) * 65536 + (b or 0) * 256 + (c or 0)
+		out[#out + 1] = TWO[floor(n / 4096)] or ""
+		out[#out + 1] = TWO[n % 4096] or ""
+	end
+	for at = whole + 1, #s, 3 do
 		local a, b, c = byte(s, at) or 0, byte(s, at + 1), byte(s, at + 2)
 		local n = a * 65536 + (b or 0) * 256 + (c or 0)
 		for k = 3, 0, -1 do
@@ -121,15 +132,27 @@ end
 
 local NUMBERS = {}
 --: is(NUMBERS, Map(Number, Number))
+for i = 0, 255 do NUMBERS[i] = 0 end
 for i = 1, #LETTERS do NUMBERS[byte(LETTERS, i) or 0] = i - 1 end
 
 -- The bytes that a text in Base64 stands for. What isn't one of its letters is passed over, and the end is where "=" is.
 function M.from_base64(s)
 	--: is(s, String)
-	s = s:gsub("[^%w+/=]", ""):gsub("=.*", "")
-	local out = {}
+	if s:find("[^%w+/=]") then s = s:gsub("[^%w+/=]", "") end
+	s = s:sub(1, (s:find("=", 1, true) or #s + 1) - 1)
+	local out, whole = {}, #s - #s % 16
 	--: is(out, List(String))
-	for at = 1, #s, 4 do
+	local function three(a, b, c, d)
+		--: is(a, Optional(Number)); is(b, Optional(Number)); is(c, Optional(Number)); is(d, Optional(Number))
+		return (NUMBERS[a or 0] or 0) * 262144 + (NUMBERS[b or 0] or 0) * 4096 + (NUMBERS[c or 0] or 0) * 64 + (NUMBERS[d or 0] or 0)
+	end
+	for at = 1, whole, 16 do
+		local a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p = byte(s, at, at + 15)
+		local w, x, y, z = three(a, b, c, d), three(e, f, g, h), three(i, j, k, l), three(m, n, o, p)
+		out[#out + 1] = string.char(floor(w / 65536), floor(w / 256) % 256, w % 256, floor(x / 65536), floor(x / 256) % 256, x % 256, floor(y / 65536), floor(y / 256) % 256, y % 256,
+			floor(z / 65536), floor(z / 256) % 256, z % 256)
+	end
+	for at = whole + 1, #s, 4 do
 		local b, c, d = byte(s, at + 1), byte(s, at + 2), byte(s, at + 3)
 		if not b then break end
 		local n = (NUMBERS[byte(s, at) or 0] or 0) * 262144 + (NUMBERS[b] or 0) * 4096 + (NUMBERS[c or 0] or 0) * 64 + (NUMBERS[d or 0] or 0)

@@ -46,6 +46,16 @@ function T.hashes()
 	eq(hash.hex(hash.sha1(("a"):rep(1000))), "291e9a6c66994949b57ba5e650361e98fc36b1ba")
 	-- RFC 6455, section 1.3
 	eq(hash.base64(hash.sha1("dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11")), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+	-- From RFC 4648, and then of every length, as many bytes are done at once.
+	eq(hash.base64("foobar"), "Zm9vYmFy") eq(hash.base64("fooba"), "Zm9vYmE=") eq(hash.base64("foob"), "Zm9vYg==") eq(hash.base64(""), "")
+	eq(hash.from_base64("Zm9v\r\nYm Fy"), "foobar") eq(hash.from_base64("Zm9vYg"), "foob") eq(hash.from_base64("Zm9vYg==Zm9v"), "foob")
+	local all = {}
+	for i = 0, 60 do
+		local text = table.concat(all)
+		eq(hash.from_base64(hash.base64(text)), text)
+		eq(#hash.base64(text), math.ceil(i / 3) * 4)
+		all[#all + 1] = string.char(i * 97 % 256)
+	end
 	eq(hash.base64("a") .. hash.base64("ab") .. hash.base64("abc"), "YQ==YWI=YWJj")
 end
 
