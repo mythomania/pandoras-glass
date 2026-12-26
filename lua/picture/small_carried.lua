@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "ee9620f9"
+local VERSION = "d98157ab"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Smalls_of = weak.create() --: is(Smalls_of, weak.Weak(carried.Entry, small.Smalls))
@@ -46,7 +46,7 @@ function M.Smalls(side)
 			local own_given = M.Wanted(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, carried.content, own_way, hear)
 		end }
-		local entry = side.add(way, carried.join({  }), calls)
+		local entry = side.add(way, "picture.small.Smalls", carried.join({  }), calls)
 		Smalls_of.set(entry, value)
 		return entry.text
 	end

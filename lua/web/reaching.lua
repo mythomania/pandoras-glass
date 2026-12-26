@@ -1,10 +1,18 @@
 -- What a device reaches of what it was given, at addresses that are the way there: "home/list/Pictures/list/sea.jpg/file" is what `list` of `home` gives, in it the
--- one that has the key "Pictures", and so on. docs/interfaces.md, "From elsewhere", has the reasons. Only what reads can be asked for yet.
+-- one that has the key "Pictures", and so on. docs/interfaces.md, "From elsewhere", has the reasons.
 --
---   reaching.new({ begins, log(message) }) -> Reached, for one device; begins: by name, what writes it: function(side) folder_carried.Folder(side).write(home, "home") end
+--   reaching.new({ begins, log(message), change_key }) -> Reached, for one device; begins: by name, what writes it: function(side) folder_carried.Folder(side).write(home, "home") end
+--     change_key() -> another one each time, also after a new start; nil: nothing can be changed from there, and what is there only says what reads
 --   reached:get(at, name, query, hear) -> a Running. at: an address; name: of the function that is called, or "": the thing itself. query: "with=", what it takes as
 --     JSON, if it takes something. All else in it only makes the address another one for a browser
 --   Answer: status, type and body as HTTP has them; holds: what is in it, by what results.Content and Password mark; again_in_seconds: only for a 503
+--   For whoever shows things in this very program:
+--   reached:find(at, told): the Entry of what is there. reached:call(at, name, given, hear) -> a Running: any function; given: what it takes, or nil. What comes of one that changes something is at
+--     "calls/…", which is there as long as it's kept, and the way to it is never gone again, as that would change something again
+--   reached:follow(at, name, hear) -> a Running
+--   reached:change(key, at, name, given, hear): as call, but hear gets an Answer, and what comes of it is at "calls/{key}/…"
+--   reached:close(): every results.Writing that such a call gave, and that is neither finished nor given up, is given up. Until then it's there, however much else was given out
+--   reached:way_of(at, name, given) -> the address of what a function that reads gives
 --
 -- A thing that was given out is kept for a while. If it's no longer there, the way is gone again from where something is, by calling what reads. An address ends in "#" and a
 -- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
@@ -18,13 +26,15 @@ local M = {}
 
 -- After so many things, those that weren't used since the last time this many came are forgotten.
 local MOST = 20000
+-- What results.Writing has: it holds something until one of the last two.
+local WRITING = { "write", "finish", "give_up" }
 -- Of the hash (hex digits).
 local DIGITS = 12
 
 --: local Json = json.Json
 --: Beginnings = Map(String, Function({ carried.Side }, { String }))
 --: Answer = { status = Number, type = String, body = String, holds = carried.Holds, again_in_seconds = Optional(Number) }
---: Options = { begins = Beginnings, log = Function({ String }, {}) }
+--: Options = { begins = Beginnings, log = Function({ String }, {}), change_key = Optional(Function({}, { String })) }
 --: Given = { entry = carried.Entry, hash = String }
 
 local Reached = {}
@@ -51,7 +61,7 @@ local function look(self, way)
 	--: is(way, String)
 	local given = self.now[way]
 	if given then return given end
-	given = self.before[way]
+	given = self.before[way] or self.writing[way]
 	if given then self.now[way] = given end
 	return given
 end
@@ -62,10 +72,12 @@ function M.new(o)
 	local now, before = {}, {}
 	--: is(now, Map(String, Given))
 	--: is(before, Map(String, Given))
-	local self = setmetatable({ begins = o.begins, log = o.log, now = now, before = before, count = 0, kept = 0, side = nil }, Reached)
+	local self = setmetatable({ begins = o.begins, log = o.log, now = now, before = before, count = 0, kept = 0, side = nil, writing = {}, change_key = o.change_key }, Reached)
 	--: is(self.side, Optional(carried.Side))
+	self.writing = {}
+	--: is(self.writing, Map(String, Given))
 	self.side = {
-		add = function(way, values, calls)
+		add = function(way, type_, values, calls)
 			local mark, can = "", {}
 			--: is(can, List(String))
 			if values ~= "" then mark = hash.hex(hash.sha256(values)):sub(1, DIGITS)
@@ -74,12 +86,16 @@ function M.new(o)
 				self.count = self.count + 1
 				mark = ("n%d"):format(self.count)
 			end
-			for name, one in pairs(calls) do if one.does == "reads" then can[#can + 1] = json.any_text(name) end end
+			for name, one in pairs(calls) do if one.does == "reads" and not (one.follow and not self.change_key) or self.change_key then can[#can + 1] = json.any_text(name) end end
 			table.sort(can)
 			local at = mark == "" and way or way .. "#" .. mark
 			local text = "{" .. carried.join({ carried.field("at", json.any_text(at)), '"can":[' .. table.concat(can, ",") .. "]", values }) .. "}"
-			local entry = { at = at, text = text, calls = calls, holds = carried.holds() } --: is(entry, carried.Entry)
-			self.now[way] = { entry = entry, hash = mark }
+			local entry = { at = at, type = type_, text = text, calls = calls, holds = carried.holds() } --: is(entry, carried.Entry)
+			local given = { entry = entry, hash = mark } --: is(given, Given)
+			self.now[way] = given
+			local is_writing = way:find("^calls/") ~= nil
+			for _, name in ipairs(WRITING) do is_writing = is_writing and calls[name] ~= nil end
+			if is_writing then self.writing[way] = given end
 			self.kept = self.kept + 1
 			if self.kept >= MOST then self.before, self.now, self.kept = self.now, {}, 0 end
 			return entry
@@ -193,12 +209,80 @@ local function answer(told)
 end
 --: is_function(answer, { carried.Told }, { Answer })
 
+local function way_of(at, name, given)
+	--: is(at, String)
+	--: is(name, String)
+	--: is(given, Optional(Json))
+	return (at:match("^[^#]*") or "") .. (name == "list_more" and "" or "/" .. name .. (given ~= nil and "=" .. escaped(json.write_any(given)) or ""))
+end
+--: is_function(way_of, { String, String, Optional(Json) }, { String })
+
+-- Goes to an address and to those of all things in what is given there, and then: act(entry).
+local function go_to_all(self, at, given, steps, fail, act)
+	--: is(self, Reached)
+	--: is(at, String)
+	--: is(given, Optional(Json))
+	--: is(steps, results.Steps)
+	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(act, Function({ carried.Entry }, {}))
+	local needed = {}
+	--: is(needed, List(String))
+	if given ~= nil then addresses(given, needed) end
+	local function next_one(i)
+		--: is(i, Number)
+		go(self, needed[i] or at, steps, function(found)
+			if found.is ~= "done" then return fail(found) end
+			if needed[i] then return next_one(i + 1) end
+			act(found.value)
+		end)
+	end
+	next_one(1)
+end
+
+-- change_way: where what comes of a change is; nil: it can't change anything.
+local function ask(self, at, name, given, change_way, hear)
+	--: is(self, Reached)
+	--: is(at, String)
+	--: is(name, String)
+	--: is(given, Optional(Json))
+	--: is(change_way, Optional(String))
+	--: is(hear, Function({ carried.Told }, {}))
+	local steps = results.steps_with_progress()
+	go_to_all(self, at, given, steps, hear, function(entry)
+		if name == "" then return hear({ is = "done", value = entry.text, holds = entry.holds }) end
+		local call = entry.calls[name]
+		if not call then return hear(results.failed("It can't do this.")) end
+		local way = way_of(entry.at, name, given)
+		if call.does ~= "reads" then
+			if not change_way then return hear(results.failed("This can't be done from another device yet.")) end
+			way = change_way
+		end
+		local ok, why = attempt(function()
+			local thing = entry.at:match("^[^#]*") or ""
+			local running = call.call(given, way, function(told)
+				local is_over = told.is == "done" and (name == "finish" or name == "give_up")
+				if is_over then self.writing[thing] = nil end
+				hear(told)
+			end)
+			local follow = running.follow_progress
+			if follow then follow(steps.tell_progress) end
+			steps.now(running)
+			return true
+		end)
+		if not ok then
+			self.log("something that was asked for failed: " .. (why or "no reason given"))
+			hear(results.failed("This isn't something that can be asked for."))
+		end
+	end)
+	return steps.running
+end
+--: is_function(ask, { Reached, String, String, Optional(Json), Optional(String), Function({ carried.Told }, {}) }, { results.Running })
+
 function Reached:get(at, name, query, hear)
 	--: is(at, String)
 	--: is(name, String)
 	--: is(query, String)
 	--: is(hear, Function({ Answer }, {}))
-	local steps = results.steps()
 	local function tell(told)
 		--: is(told, carried.Told)
 		hear(answer(told))
@@ -209,36 +293,62 @@ function Reached:get(at, name, query, hear)
 	if text then with, wrong = json.read_any(http.decoded(text)) end
 	if wrong then
 		tell(results.failed("This isn't something that can be asked for."))
-		return steps.running
+		return { stop = function() end }
 	end
-	local needed = {}
-	--: is(needed, List(String))
-	if with ~= nil then addresses(with, needed) end
-	local function next_one(i)
-		--: is(i, Number)
-		go(self, needed[i] or at, steps, function(found)
-			if found.is ~= "done" then return tell(found) end
-			if needed[i] then return next_one(i + 1) end
-			local entry = found.value
-			if name == "" then return tell({ is = "done", value = entry.text, holds = entry.holds }) end
-			local call = entry.calls[name]
-			if not call then return tell(results.failed("It can't do this.")) end
-			if call.does ~= "reads" then return tell(results.failed("This can't be done from another device yet.")) end
-			local way = (entry.at:match("^[^#]*") or "") .. (name == "list_more" and "" or "/" .. name .. (text and "=" .. escaped(http.decoded(text)) or ""))
-			local ok, why = attempt(function()
-				steps.now(call.call(with, way, tell))
-				return true
-			end)
-			if not ok then
-				self.log("something asked for by a page failed: " .. (why or "no reason given"))
-				tell(results.failed("This isn't something that can be asked for."))
-			end
-		end)
-	end
-	next_one(1)
-	return steps.running
+	return ask(self, at, name, with, nil, tell)
 end
 --: is_function(Reached.get, { Reached, String, String, String, Function({ Answer }, {}) }, { results.Running })
+
+function Reached:find(at, told)
+	--: is(at, String)
+	--: is(told, results.Told(carried.Entry))
+	local steps = results.steps()
+	go(self, at, steps, told)
+	return steps.running
+end
+--: is_function(Reached.find, { Reached, String, results.Told(carried.Entry) }, { results.Running })
+
+function Reached:call(at, name, given, hear)
+	local change_key = self.change_key
+	return ask(self, at, name, given, change_key and "calls/" .. change_key(), hear)
+end
+--: is_function(Reached.call, { Reached, String, String, Optional(Json), Function({ carried.Told }, {}) }, { results.Running })
+
+function Reached:change(key, at, name, given, hear)
+	--: is(key, String)
+	--: is(hear, Function({ Answer }, {}))
+	return ask(self, at, name, given, "calls/" .. key, function(told) hear(answer(told)) end)
+end
+--: is_function(Reached.change, { Reached, String, String, String, Optional(Json), Function({ Answer }, {}) }, { results.Running })
+
+function Reached:close()
+	local all = self.writing
+	self.writing = {}
+	for _, given in pairs(all) do
+		local call = given.entry.calls.give_up
+		if call then call.call(nil, "", function() end) end
+	end
+end
+
+function Reached:follow(at, name, hear)
+	--: is(at, String)
+	--: is(name, String)
+	--: is(hear, Function({ carried.Followed }, {}))
+	local steps = results.steps()
+	go(self, at, steps, function(found)
+		if found.is == "stopped" then return end
+		if found.is ~= "done" then return hear({ is = "interrupted", why = found.why }) end
+		local call = found.value.calls[name]
+		local follow = call and call.follow
+		if not follow then return hear({ is = "interrupted", why = "It can't be followed." }) end
+		steps.now(follow(way_of(found.value.at, name, nil), hear))
+	end)
+	return steps.running
+end
+--: is_function(Reached.follow, { Reached, String, String, Function({ carried.Followed }, {}) }, { results.Running })
+
+function Reached:way_of(at, name, given) return way_of(at, name, given) end
+--: is_function(Reached.way_of, { Reached, String, String, Optional(Json) }, { String })
 
 M.Reached = Reached
 

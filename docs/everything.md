@@ -27,6 +27,8 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - One rule instead of a list of cases. A special case for each kind of thing drew "oh my fucking god monkeypatches".
 - "thin client", and "not fucking vnc": on a phone the UI runs in the page and reacts at once, while data and work stay on the
   computer. "reloading refetching everything is bad": what was seen is kept there, and only what changed is fetched.
+- "if the user is allowed to see it/can see it it's not very private anymore right": what a device may see, it may keep, whoever's it is. Whoever
+  shouldn't have something isn't handed it. Only a password is never kept, as it isn't there to be shown.
 
 ## Interfaces
 

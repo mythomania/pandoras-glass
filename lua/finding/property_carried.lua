@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "49b4f890"
+local VERSION = "63529038"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local UnreadText_of = weak.create() --: is(UnreadText_of, weak.Weak(carried.Entry, property.UnreadText))
@@ -43,7 +43,7 @@ function M.UnreadText(side)
 		calls["read"] = { does = "changes", call = function(_, own_way, hear)
 			return carried.give(own_read, carried.optional(carried.content), own_way, hear)
 		end }
-		local entry = side.add(way, carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.add(way, "finding.property.UnreadText", carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		UnreadText_of.set(entry, value)
 		return entry.text
 	end

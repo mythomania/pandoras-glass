@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "0a9403c6"
+local VERSION = "0a6bf742"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Writing_of = weak.create() --: is(Writing_of, weak.Weak(carried.Entry, file.Writing))
@@ -74,7 +74,7 @@ function M.Writing(side)
 		calls["give_up"] = { does = "changes", call = function(_, own_way, hear)
 			return carried.give(own_give_up, carried.nothing, own_way, hear)
 		end }
-		local entry = side.add(way, carried.join({  }), calls)
+		local entry = side.add(way, "files.file.Writing", carried.join({  }), calls)
 		Writing_of.set(entry, value)
 		return entry.text
 	end
@@ -121,7 +121,7 @@ function M.File(side)
 		end }
 		local own_replace = value.replace
 		if own_replace then
-			calls["replace"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["replace"] = { does = "can repeat", destroys = true, call = function(given, own_way, hear)
 				local own_given = carried.content.read(given)
 				return carried.give(function(told) return own_replace(own_given, told) end, M.File(side), own_way, hear)
 			end }
@@ -142,7 +142,7 @@ function M.File(side)
 		end
 		local own_delete_everywhere = value.delete_everywhere
 		if own_delete_everywhere then
-			calls["delete_everywhere"] = { does = "can repeat", call = function(_, own_way, hear)
+			calls["delete_everywhere"] = { does = "can repeat", destroys = true, call = function(_, own_way, hear)
 				return carried.give(own_delete_everywhere, carried.nothing, own_way, hear)
 			end }
 		end
@@ -168,12 +168,12 @@ function M.File(side)
 		end
 		local own_remove_property = value.remove_property
 		if own_remove_property then
-			calls["remove_property"] = { does = "can repeat", call = function(given, own_way, hear)
+			calls["remove_property"] = { does = "can repeat", destroys = true, call = function(given, own_way, hear)
 				local own_given = property_carried.Property(side).read(given)
 				return carried.give(function(told) return own_remove_property(own_given, told) end, carried.nothing, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.loses_if_changed, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
+		local entry = side.add(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.loses_if_changed, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
 		File_of.set(entry, value)
 		return entry.text
 	end

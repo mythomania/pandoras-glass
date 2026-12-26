@@ -3,14 +3,33 @@
 //   side(): a Side of web.carried, for the addresses beside the page
 //   begin(name, kind, told): what the device begins at, such as "home". kind: from its interface, such as folder_carried.Folder(side)
 import { ask } from "./carried.js";
-import { text_of } from "./bytes.js";
+import { bytes_of, text_of } from "./bytes.js";
 import { is_old_wanted } from "./kept.js";
+import { follow, wait_for } from "./told.js";
 /** @import { Asked, Carried, Heard, Side } from "./carried.js" */
-/** @import { Result, Running } from "../results.js" */
+/** @import { Progress, Result, Running } from "../results.js" */
 
 const NO_CONNECTION = "The computer can't be reached.", AGAIN_MS = 1000;
 /** What a server takes at most is 16 KB, with the headers. */
 const MOST = 8000;
+/** What it takes at once with a change (bytes). */
+const MOST_SENT = 32 * 1024 * 1024;
+/** For so long it's asked how a change ended, when nobody answers, and by so much both clocks can differ. */
+const LONGEST_MS = 60000, CLOCKS_MS = 5000;
+
+/** @param {number} ms */
+const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What says that an answer comes later doesn't keep its connection (RFC 7240). */
+const LATER = { Prefer: "respond-async" };
+
+/** Something is under way, by this key. */
+class Later {
+	/** @param {string} call */
+	constructor(call) {
+		this.call = call;
+	}
+}
 
 /** @returns {never} */
 function only_there() {
@@ -37,15 +56,82 @@ function heard_of(answer) {
 /**
  * @param {string} address
  * @param {RequestInit} how
- * @returns {Promise<Heard>}
  */
-async function get(address, how) {
-	const answer = await fetch(address, how);
+const get = async (address, how) => heard_in(await fetch(address, how));
+
+/**
+ * @param {Response} answer
+ * @returns {Promise<Heard | Later>}
+ */
+async function heard_in(answer) {
 	const type = answer.headers.get("Content-Type");
+	if (answer.status === 202) {
+		/** @type {unknown} */
+		const said = await answer.json();
+		if (typeof said === "object" && said !== null && "call" in said && typeof said.call === "string") return new Later(said.call);
+	}
 	if (type === "application/json") return heard_of(await answer.json());
 	if (type === "application/octet-stream") return { is: "done", value: text_of(await answer.bytes()) };
 	if (answer.status === 403) return { is: "failed", why: "This device isn't connected any more. Open a new link from the computer." };
 	return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
+}
+
+/** Names one change, for the computer to know it by when it comes again. */
+const new_key = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/**
+ * What became of a change whose answer didn't come, or comes later.
+ * @param {string} key
+ * @param {(progress: Progress) => void} progress
+ * @param {number} sent when (Date.now)
+ * @returns {Promise<Heard>}
+ */
+async function ending_of(key, progress, sent) {
+	let until = performance.now() + LONGEST_MS;
+	for (let wait = AGAIN_MS; performance.now() < until; wait = Math.min(2 * wait, 10 * AGAIN_MS)) {
+		try {
+			const answer = await fetch(`calls/${key}`, { headers: LATER });
+			if (answer.status !== 404) {
+				const heard = await heard_in(answer);
+				if (!(heard instanceof Later)) return heard;
+				await wait_for(key, progress);
+				until = performance.now() + LONGEST_MS;
+				continue;
+			}
+			/** @type {unknown} */
+			const said = await answer.json();
+			const knows_ms = typeof said === "object" && said !== null && "knows_ms" in said && typeof said.knows_ms === "number" ? said.knows_ms : 0;
+			if (Date.now() - sent + CLOCKS_MS < knows_ms) return { is: "not now", why: "It didn't reach the computer.", again_in_ms: undefined };
+			break;
+		} catch {
+			await after(wait);
+		}
+	}
+	return { is: "unclear", why: "The connection broke, so it isn't known whether this was done." };
+}
+
+/**
+ * @param {string} address
+ * @param {string | undefined} given
+ * @param {string} key
+ * @param {(progress: Progress) => void} progress
+ * @returns {Promise<Heard>}
+ */
+async function change(address, given, key, progress) {
+	/** @type {unknown} */
+	const value = given === undefined ? undefined : JSON.parse(given);
+	// A text that is all of it goes as its bytes, like one that comes.
+	const body = typeof value === "string" ? bytes_of(value) : given ?? "";
+	if (body.length > MOST_SENT) return { is: "failed", why: "This is too much to be sent at once." };
+	if (!navigator.onLine) return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
+	const sent = Date.now();
+	try {
+		const heard = await heard_in(await fetch(address, { method: "POST", body,
+			headers: { ...LATER, "Idempotency-Key": key, "Content-Type": typeof value === "string" ? "application/octet-stream" : "application/json" } }));
+		if (!(heard instanceof Later)) return heard;
+		await wait_for(key, progress);
+	} catch {}
+	return ending_of(key, progress, sent);
 }
 
 /**
@@ -54,39 +140,62 @@ async function get(address, how) {
  * @returns {Running}
  */
 function ask_there({ at, name, does, given, version }, hear) {
+	const thing = `to/${encodeURIComponent(at)}${name && `/${name}`}`;
+	/** @type {((progress: Progress) => void)[]} */
+	const hearing = [];
+	/** @param {Progress} progress */
+	const tell_progress = (progress) => hearing.forEach((one) => one(progress));
+	/** @param {(progress: Progress) => void} one */
+	const follow_progress = (one) => void hearing.push(one);
+	/** @param {string} key */
+	const stop = (key) => void fetch(`calls/${key}/stop`, { method: "POST" }).catch(() => {});
+	if (does !== "reads") {
+		const key = new_key();
+		change(thing, given, key, tell_progress).then(hear).catch(reportError);
+		// Hanging up doesn't mean it, as a phone does that when it loses its network.
+		return { stop: () => stop(key), follow_progress };
+	}
 	const is_old = is_old_wanted(), aborting = new AbortController(), { signal } = aborting;
 	const query = [version && `as=${version}`, given === undefined ? "" : `with=${encodeURIComponent(given)}`].filter(Boolean).join("&");
-	const address = `to/${encodeURIComponent(at)}${name && `/${name}`}${query && `?${query}`}`;
+	const address = thing + (query && `?${query}`);
 	const run = async () => {
-		if (does !== "reads") return hear({ is: "failed", why: "This can't be done from another device yet." });
-		if (address.length > MOST) return hear({ is: "failed", why: "This is too long to be asked from another device." });
+		if (address.length > MOST) return hear(await change(thing, given, new_key(), tell_progress));
 		/** @type {Heard} */
 		let heard = { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
 		if (is_old) {
 			const old = await get(address, { cache: "only-if-cached", mode: "same-origin", signal }).catch(() => null);
-			if (old?.is === "done") hear(old);
+			if (old && !(old instanceof Later) && old.is === "done") hear(old);
 			return;
 		}
 		// Reading can be asked for again.
 		for (let i = 0; i < 2; i++) {
 			try {
-				heard = await get(address, { cache: "no-cache", signal });
-				break;
+				const got = await get(address, { cache: "no-cache", signal, headers: LATER });
+				if (!(got instanceof Later)) {
+					heard = got;
+					break;
+				}
+				const leave = () => stop(got.call);
+				signal.addEventListener("abort", leave, { once: true });
+				await wait_for(got.call, tell_progress, signal);
+				signal.removeEventListener("abort", leave);
+				// The same question has its answer now.
+				i--;
 			} catch {
 				if (signal.aborted) return hear({ is: "stopped" });
-				if (!i) await new Promise((resolve) => setTimeout(resolve, AGAIN_MS));
+				if (!i) await after(AGAIN_MS);
 			}
 		}
 		hear(signal.aborted ? { is: "stopped" } : heard);
 	};
 	// An error of who hears it isn't one of the connection.
 	run().catch(reportError);
-	return { stop: () => aborting.abort(), follow_progress: undefined };
+	return { stop: () => aborting.abort(), follow_progress };
 }
 
 /** @returns {Side} */
 export function side() {
-	return { add: only_there, find: () => undefined, step: () => "", ask: ask_there };
+	return { add: only_there, find: () => undefined, step: () => "", ask: ask_there, follow };
 }
 
 /**

@@ -2,10 +2,12 @@
 --
 --   bin/luajit tools/carried/write.lua [folders.folder ...]
 --
+-- And beside it what its types are as data (lua/web/described.lua): lua/folders/folder_types.lua.
 -- Without a name, all that are there already.
 local ROOT = arg[0]:match("^(.*)/tools/carried/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
 local module = modules.load(ROOT .. "/tools/carried/module.lua")()
+local types = modules.load(ROOT .. "/tools/carried/types.lua")()
 local watched = modules.load(ROOT .. "/tools/watched/module.lua")()
 local hash = modules.load(ROOT .. "/lua/web/hash.lua")()
 local syntax = modules.load(ROOT .. "/check/syntax.lua")()
@@ -20,10 +22,13 @@ local function read(name)
 	file:close()
 	return text
 end
-for _, name in ipairs(names) do
-	local path = ROOT .. "/lua/" .. name:gsub("%.", "/")
-	local text = module.write(watched, syntax.parse, name, read, function(text) return hash.hex(hash.sha256(text)):sub(1, 8) end)
-	local file = assert(io.open(path .. "_carried.lua", "wb"))
+local function put(path, text)
+	local file = assert(io.open(path, "wb"))
 	file:write(text)
 	file:close()
+end
+for _, name in ipairs(names) do
+	local path = ROOT .. "/lua/" .. name:gsub("%.", "/")
+	put(path .. "_carried.lua", module.write(watched, syntax.parse, name, read, function(text) return hash.hex(hash.sha256(text)):sub(1, 8) end))
+	put(path .. "_types.lua", types.write(watched, syntax.parse, name, read))
 end

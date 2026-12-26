@@ -10,13 +10,15 @@
 --   version: another one if the types are others
 --
 --   Side: what is different on the two sides, handed to the modules
---     add(way, values, calls) -> the Entry of a thing that is given out; only on the computer. values: its fields as JSON, `"name":"a","size_bytes":3`
+--     add(way, type, values, calls) -> the Entry of a thing that is given out; only on the computer. type: what it is, such as "folders.folder.Folder". values: its fields as JSON, `"name":"a","size_bytes":3`
 --     find(at) -> the Entry that has this address, or nil; only on the computer
 --     step(way, key, number) -> the way of one in a list; only on the computer. key: nil: only its number is known
 --     ask(asked, hear) -> a Running; only in the page. Asked: given: JSON, or nil; version: of the answer's type, or "" for what can't change
---   Entry: at: its address; text: the whole thing as JSON; calls: what can be called there; holds: what is in the text
---   Callable: does: as the interface marks it. call(given, way, hear): way: that of what it tells
+--     follow(at, name, hear) -> a Running; only in the page. nil: it can't follow anything yet
+--   Entry: at: its address; type: as it was added; text: the whole thing as JSON; calls: what can be called there; holds: what is in the text
+--   Callable: does: as the interface marks it. destroys: that it's marked Destructive, too. follow(way, hear): for one that is followed; call only says so then. call(given, way, hear): way: that of what it tells
 --   Told, Heard: a Result whose value is JSON. "bytes": it's done, with these. holds: what is in it, by what results.Content and Password mark
+--   Followed: what a Follower hears, whose value is JSON
 --   M.holds() -> what was written since M.begin()
 local json = require("web.json")
 local results = require("results")
@@ -30,12 +32,18 @@ local M = {}
 --: Written = { is = "done", value = String, holds = Holds }
 --: Bytes = { is = "bytes", bytes = String, holds = Holds }
 --: Told = OneOf(Written, Bytes, results.Failed, results.NotNow, results.Unclear, results.Stopped)
---: Callable = { does = Does, call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Running }) }
---: Entry = { at = String, text = String, holds = Holds, calls = Map(String, Callable) }
+--: HeardOne = { is = "heard", value = String, holds = Holds }
+--: Started = { is = "started", can_have_missed_some = Boolean }
+--: Interrupted = { is = "interrupted", why = String }
+--: Followed = OneOf(HeardOne, Started, Interrupted)
+--: Callable = { does = Does, destroys = Optional(Boolean), call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Running }), follow = Optional(Function({ String, Function({ Followed }, {}) }, { results.Running })) }
+--: Entry = { at = String, type = String, text = String, holds = Holds, calls = Map(String, Callable) }
 --: Asked = { at = String, name = String, does = Does, given = Optional(String), version = String }
 --: HeardDone = { is = "done", value = Json }
 --: Heard = OneOf(HeardDone, results.Failed, results.NotNow, results.Unclear, results.Stopped)
---: Side = { add = Function({ String, String, Map(String, Callable) }, { Entry }), find = Function({ String }, { Optional(Entry) }), step = Function({ String, Optional(String), Number }, { String }), ask = Function({ Asked, Function({ Heard }, {}) }, { results.Running }) }
+--: HeardValue = { is = "heard", value = Json }
+--: HeardFollowed = OneOf(HeardValue, Started, Interrupted)
+--: Side = { add = Function({ String, String, String, Map(String, Callable) }, { Entry }), find = Function({ String }, { Optional(Entry) }), step = Function({ String, Optional(String), Number }, { String }), ask = Function({ Asked, Function({ Heard }, {}) }, { results.Running }), follow = Optional(Function({ String, String, Function({ HeardFollowed }, {}) }, { results.Running })) }
 --: function Carried(T) return { write = Function({ T, String }, { String }), read = Function({ Optional(Json) }, { T }), key = Function({ T }, { Optional(String) }), version = String, bytes = Optional(Function({ T }, { String })) } end
 
 -- Writing one answer never waits for anything, so this belongs to one at a time.
@@ -180,6 +188,52 @@ function M.give(call, kind, way, hear)
 end
 --: is_function(M.give, { Function({ results.Told(T) }, { results.Running }), Carried(T), String, Function({ Told }, {}) }, { results.Running })
 
+-- What is followed can't be called.
+function M.only_followed(_, _, hear)
+	hear(results.failed("This can only be followed."))
+	return { stop = function() end }
+end
+--: is_function(M.only_followed, { Optional(Json), String, Function({ Told }, {}) }, { results.Running })
+
+-- On the computer: somebody far away follows.
+function M.give_followed(follow, kind, way, hear)
+	--: is(follow, Function({ results.Follower(T) }, { results.Running }))
+	--: is(kind, Carried(T))
+	--: is(way, String)
+	--: is(hear, Function({ Followed }, {}))
+	return follow({ started = function(gap) hear({ is = "started", can_have_missed_some = gap.can_have_missed_some }) end, interrupted = function(why) hear({ is = "interrupted", why = why }) end,
+		heard = function(value)
+			M.begin()
+			local text = kind.write(value, way)
+			hear({ is = "heard", value = text, holds = M.holds() })
+		end })
+end
+--: is_function(M.give_followed, { Function({ results.Follower(T) }, { results.Running }), Carried(T), String, Function({ Followed }, {}) }, { results.Running })
+
+-- In the page: follows what is there.
+function M.follow(side, at, name, kind, follower)
+	--: is(side, Side)
+	--: is(at, String)
+	--: is(name, String)
+	--: is(kind, Carried(T))
+	--: is(follower, results.Follower(T))
+	local follow = side.follow
+	if not follow then
+		follower.interrupted("This can't be followed from here yet.")
+		return { stop = function() end }
+	end
+	return follow(at, name, function(heard)
+		if heard.is == "started" then return follower.started({ can_have_missed_some = heard.can_have_missed_some }) end
+		if heard.is == "interrupted" then return follower.interrupted(heard.why) end
+		local ok = attempt(function()
+			follower.heard(kind.read(heard.value))
+			return true
+		end)
+		if not ok then follower.interrupted("The computer said something that this page doesn't know.") end
+	end)
+end
+--: is_function(M.follow, { Side, String, String, Carried(T), results.Follower(T) }, { results.Running })
+
 -- In the page: calls what is there. given: JSON, or nil.
 function M.ask(side, at, name, does, given, kind, told)
 	--: is(side, Side)
@@ -210,7 +264,7 @@ function M.part(kind, side)
 		local more, text = value.list_more, '{"items":' .. list.write(value.items, way)
 		if #value.losses > 0 then text = text .. ',"losses":' .. losses.write(value.losses, way) end
 		if not more then return text .. "}" end
-		local entry = side.add(way .. "+", "", { list_more = { does = "reads", call = function(_, _, hear) return M.give(more, M.part(kind, side), way .. "+", hear) end } })
+		local entry = side.add(way .. "+", "", "", { list_more = { does = "reads", call = function(_, _, hear) return M.give(more, M.part(kind, side), way .. "+", hear) end } })
 		return text .. ',"more":' .. json.any_text(entry.at) .. "}"
 	end, read = function(value)
 		local f = values.fields(value)

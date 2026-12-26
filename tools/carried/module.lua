@@ -4,12 +4,11 @@
 --     In it is, for each type of the interface, File(side) -> a Carried(file.File). An error if the interface has something that can't be carried
 --     hash(text) -> 8 characters: what is written says by one what the annotations of the interface and of all that it uses were
 --
--- What is asked for from afar can't be there at once. So a function that gives something at once is only possible if it compares (results.Key says how), and a follower
--- isn't possible yet: it's left out where it's Optional.
+-- What is asked for from afar can't be there at once. So a function that gives something at once is only possible if it compares (results.Key says how).
 local M = {}
 
 -- Another one whenever something is written as JSON in another way, as pages keep what they got.
-local FORMAT = "1"
+local FORMAT = "2"
 
 local GIVEN = { String = "carried.text", Number = "carried.number", Boolean = "carried.boolean" }
 local OF_RESULTS = { Nothing = "carried.nothing", Login = "carried.login", Loss = "carried.loss", Content = "carried.content", Password = "carried.password" }
@@ -57,7 +56,14 @@ function M.write(watched, parse, name, read, hash)
 				local call = own.by_field[own_name][field]
 				if call.way == "compared" then reads[#reads + 1] = ("%s = function(other) return carried.is_same(at, %s_at.get(other)) end"):format(field, call.takes.name)
 				elseif call.way == "followed" then
-					if not is_optional then fail(value, "a follower that is always there") end
+					local gives, how, tabs = kind(call.gives), does(called.marks), is_optional and "\t\t\t" or "\t\t"
+					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
+					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
+					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_%s, %s, own_way, hear) end }'):format(tabs, field, how, field, gives)
+					if is_optional then lines[#lines + 1] = "\t\tend" end
+					calls[#calls + 1] = table.concat(lines, "\n")
+					local followed = ('function(follower) return carried.follow(side, at, "%s", %s, follower) end'):format(field, gives)
+					reads[#reads + 1] = is_optional and ('%s = can["%s"] and side.follow and %s or nil'):format(field, field, followed) or ("%s = %s"):format(field, followed)
 				elseif call.way == "answered" or call.way == "begun" then fail(value, "a function that can't say how it went")
 				else
 					local gives, how = kind(call.gives), does(called.marks)
@@ -65,7 +71,7 @@ function M.write(watched, parse, name, read, hash)
 					local tabs = is_optional and "\t\t\t" or "\t\t"
 					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
 					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
-					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s", call = function(%s, own_way, hear)'):format(tabs, field, how, call.given and "given" or "_")
+					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s",%s call = function(%s, own_way, hear)'):format(tabs, field, how, called.marks and called.marks.Destructive and " destroys = true," or "", call.given and "given" or "_")
 					if call.given then
 						lines[#lines + 1] = ("%s\tlocal own_given = %s.read(given)"):format(tabs, kind(call.given))
 						lines[#lines + 1] = ("%s\treturn carried.give(function(told) return own_%s(own_given, told) end, %s, own_way, hear)"):format(tabs, field, gives)
@@ -100,7 +106,7 @@ function M.write(watched, parse, name, read, hash)
 			add("\t\tif at then return carried.reference(at, { %s }) end", table.concat(literals, ", "))
 			add("\t\tlocal calls = {} --: is(calls, Map(String, carried.Callable))")
 			for _, one in ipairs(calls) do add("%s", one) end
-			add("\t\tlocal entry = side.add(way, carried.join({ %s }), calls)", table.concat(written, ", "))
+			add("\t\tlocal entry = side.add(way, \"%s\", carried.join({ %s }), calls)", name .. "." .. own_name, table.concat(written, ", "))
 			for _, one in ipairs({ own_name, unpack(own.declared.extended[own_name] or {}) }) do add("\t\t%s_of.set(entry, value)", one) end
 			add("\t\treturn entry.text")
 		else add('\t\treturn "{" .. carried.join({ %s }) .. "}"', table.concat(written, ", ")) end

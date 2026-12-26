@@ -1201,6 +1201,12 @@ function Reader:add(ui, title)
 	end
 end
 
+function Reader:set_title(ui, title)
+	--: is(ui, tree.UI)
+	--: is(title, String)
+	for _, window in ipairs(self.order) do if window.ui == ui then window.title = title end end
+end
+
 function Reader:remove(ui)
 	--: is(ui, tree.UI)
 	for i, window in ipairs(self.order) do

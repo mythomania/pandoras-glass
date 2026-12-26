@@ -186,22 +186,22 @@ choose from, as far as the printer says that it has them.
 
 ## From elsewhere: HTTP, a command line, MCP
 
-*Built: all that only reads, over HTTP and in a page. Not yet: changes, followers, progress, and answers that take long; a page is told so by a `failed`, and `can` leaves the changes out.* An interface is written once, and each way to reach it is made from its annotations. The basis is [server-less](https://github.com/rhi-zone/server-less) and [fractal](https://docs.rhi.zone/fractal/), which do this for functions in Rust and
+*Built, over HTTP and in a page. Not yet: server-sent events for others than our page, and the service worker.* An interface is written once, and each way to reach it is made from its annotations. The basis is [server-less](https://github.com/rhi-zone/server-less) and [fractal](https://docs.rhi.zone/fractal/), which do this for functions in Rust and
 TypeScript. The page is a client of the HTTP one like any other.
 
 **One rule: values are copied, and a function becomes something one can call.** Over HTTP that is an address. A function that is missing has none.
 
 | the interface | HTTP | as in fractal and server-less? |
 |---|---|---|
-| a function | `POST {thing}/{function}`, what it takes as JSON in the body | yes: POST is a call |
+| a function | `POST {thing}/{function}`, what it takes as JSON in the body; up to 32 MB, more only in pieces | yes: POST is a call |
 | one that only reads | `GET`, what it takes in the query. Above 8 KB: `POST` | yes |
 | what it tells | the answer: the Result as JSON. `done` is 200, `failed` 422, `stopped` 409, `not now` 503 with `Retry-After`, `unclear` 502. A page reads only the Result | yes: errors have a kind, the status follows from it |
-| a text that is all of the answer | the bytes as they are | |
+| a text that is all of the answer, or all of what is taken | the bytes as they are, `application/octet-stream` | |
 | a thing in an answer | its values, `at`: its address, `can`: the functions it has | **new,** below |
 | a thing that is given back, as in `move_to` | its `at` | **new** |
 | `list_more` | the address of the next part | their `cursor`, but whole |
 | a follower | `follow` and `leave` over the page's one WebSocket. For others the same address as server-sent events | theirs is one stream for each call; `web.md`, section 5, has why a page can't: six connections |
-| `follow_progress` | over the same WebSocket | theirs is in the answer |
+| `follow_progress` | over the same WebSocket, from when something takes longer than 5 s | theirs is in the answer |
 | `stop` | a GET is hung up. Else `POST calls/{key}/stop`, as a phone that loses its network doesn't mean "stop" | theirs always hangs up |
 
 Only `Told`, `Follower` and `Running` get a treatment of their own, since HTTP has no way to call back. They are in `lua/results.lua`, once, and today no function of an interface takes any other function. One that does is refused when it's made.
@@ -222,6 +222,8 @@ As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **wha
 |---|---|
 | `tools/carried/write.lua folders.folder` | writes `lua/folders/folder_carried.lua` from the annotations. Our checker checks it, and both sides use it, the page as JavaScript. So an interface that's written tomorrow needs this one command |
 | `lua/web/carried.lua` | what those modules are made of |
+| `lua/web/calls.lua` | what one device asks for, by its keys, and what became of it |
+| `lua/web/telling.lua`, `page/web/told.js` | the one WebSocket |
 | `lua/web/reaching.lua` | the computer's side: addresses, and going the way again |
 | `lua/web/server.lua`, `reached` | what a device begins at, and the answers with their `ETag` |
 | `page/web/asking.js` | the page's side |
@@ -244,15 +246,18 @@ copied link, gives nothing away. *Not chosen:* a random address for each thing. 
 
 ### When the line breaks
 
-Each call that isn't a GET has an `Idempotency-Key`, made by the page. The computer notes the key before it begins and the result after it, as the line does now with its numbers. A call that comes again gets the result that is there.
+Each call that isn't a GET has an `Idempotency-Key`, made by the page. The computer keeps what became of it for an hour, in its memory. A call that comes again gets the result that is there. If the page asks for a key that isn't there, the answer says for how long the computer would know of it, which is since the program started and at most
+that hour. So the page knows whether its call never came or may have been forgotten, and nothing has to be written to a disk. A key that was asked for and wasn't there isn't done any more when it comes late.
 
 | | |
 |---|---|
-| no connection to begin with | `not now` |
+| the browser is offline | `not now` |
 | a GET breaks | asked again, then `not now` |
-| a change breaks | the page asks `GET calls/{key}`. The result, if there is one. `not now`, if the key never came. `unclear`, if it was begun and the program ended in between, or if nobody answers for a minute |
-| it takes longer than 5 s | 202, and the result comes over the WebSocket, so that long ones don't use up the six connections |
+| a change breaks | the page asks `GET calls/{key}`. The result, if there is one. `not now`, if the key never came. `unclear`, if the program was started again since, or if nobody answers for a minute |
+| it takes longer than 5 s, also a GET | 202, if the page asks for that with `Prefer: respond-async` (RFC 7240), so that long ones don't use up the six connections. The WebSocket says when it's there and how far it is until then, and the page asks again. So what is long comes over HTTP, too, packed, and kept like all else |
 | a follower | `interrupted`; then the page follows again by itself: `started`, with `can_have_missed_some` |
+
+The WebSocket is only open while a page follows something or waits for something. Each side hears from the other at least every 25 s, or counts the connection as broken after a minute.
 
 Requests have no order among each other. The interfaces don't need one, as the next step begins when the last has told.
 
@@ -265,8 +270,7 @@ asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safar
 - **What changed** is only the computer's business: it makes the answer anew and compares. No interface needs times, `MODSEQ` or sync tokens for that; those save something between the computer and a server.
 - **Pictures come in the size they're shown** from a function that takes a File and a size, read only, on the computer. So the page gives back an address and gets a small picture, which is kept like all else.
 - **Another version of our types** has another address, by a hash of the answer's type in the query, so nothing old is read wrongly. Bytes have none and stay.
-- **What is kept is what somebody looked at.** It lies in the browser's cache, no better protected than the device. What has a `results.Password` in it is `no-store`. **Whether what `results.Content` marks is kept** is one choice for each device, `devices:set_keeps_content`, and *the user hasn't decided yet what holds
-  without it:* until then it's `no-store`, and so are pictures, also the small ones. What counts is what is in the answer, not what its type could have.
+- **What is kept is what somebody looked at.** It lies in the browser's cache, no better protected than the device. What has a `results.Password` in it is `no-store`. All else is kept, as whoever may see something may keep it (`everything.md`).
 - **If the browser throws it away,** which it may do at any time, it's fetched again.
 - **A device that isn't let in any more** gets `Clear-Site-Data` with the refusal. That doesn't help if it never connects again.
 - **Without any connection** the page itself has to come from somewhere: a service worker with the page and its program, and nothing else. It needs HTTPS or `localhost`. At home without a certificate, a page that is open goes on showing what it has, but can't be opened.
@@ -279,7 +283,7 @@ asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safar
 | asked again, nothing changed | 110 + 44 | 641 + 174 |
 | a change | 154 + 97 | 724 + 148 |
 
-*One folder with 12 pictures of 350 KB each, shown at 320 by 240, in Chromium* [T], if content may be kept: 87.5 KB when it's first opened, with all pictures; 2.7 KB after a reload, all of it there at once from the cache; 11.5 KB after one picture changed. If it may not, the pictures come again each time. Each time the computer reads and makes the small
+*One folder with 12 pictures of 350 KB each, shown at 320 by 240, in Chromium* [T]: 87.5 KB when it's first opened, with all pictures; 2.7 KB after a reload, all of it there at once from the cache; 11.5 KB after one picture changed. Each time the computer reads and makes the small
 pictures anew, only to find that they are the same.
 
 A folder with 200 photos (made-up names, sizes and times) is 4.9 KB packed. Opened again: 0.2 KB. After one file changed: 4.9 KB again, as the list is another one; while it's open, `follow_changes` says the name, and that entry alone is about 0.4 KB. With 1,000 in one part it would be 23 KB, so a part has 200. A line of our own would save less than 0.2 KB for each call, and we'd have to build the cache, the comparing, resuming and the bytes beside it. That's why there is none.
