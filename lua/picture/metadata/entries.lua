@@ -4,6 +4,7 @@
 --   value(name, text) -> the same as `source` if the text is a JSON object or array, otherwise the same as `text`
 --   json_of(text) -> the text if it's valid JSON, or nil. ComfyUI writes Python's NaN, which becomes null
 --   exact(json) -> the same with integers of 16 digits or more as texts, as a Number would lose their last digits. ComfyUI's seeds have up to 20
+--   text_of(entries, name) -> the text of the first entry with that name, or nil
 --   add(entries, name, value): adds a text unless the value is nil or empty
 --   write(entries) -> JSON. A name that is there twice gets a number
 local bytes = require("picture.metadata.bytes")
@@ -79,6 +80,16 @@ function M.value(name, text)
 	return source and M.source(name, source) or M.text(name, text)
 end
 --: is_function(M.value, { String, String }, { Entry })
+
+function M.text_of(entries, name)
+	--: is(entries, List(Entry)); is(name, String)
+	for _, one in ipairs(entries) do
+		local own = one.name == name and one.source and json.read(one.source)
+		if type(own) == "string" then return own end
+	end
+	return nil
+end
+--: is_function(M.text_of, { List(Entry), String }, { Optional(String) })
 
 function M.add(entries, name, value)
 	--: is(entries, List(Entry)); is(name, String); is(value, Optional(String))
