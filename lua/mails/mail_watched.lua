@@ -19,8 +19,8 @@ local watching = require("watching")
 --: Mail_move_to = { does = "mail.Mail.move_to", on = Mail, given = mail.Mailbox, result = Optional(results.Result(results.Nothing)) }
 --: Mail_move_to_trash = { does = "mail.Mail.move_to_trash", on = Mail, result = Optional(results.Result(results.Nothing)) }
 --: Mail_remove_for_good = { does = "mail.Mail.remove_for_good", on = Mail, result = Optional(results.Result(results.Nothing)) }
---: Draft_read = { does = "mail.Draft.read", on = mail.Draft, result = Optional(results.Result(results.WithLosses(NewMail))) }
---: Draft_replace = { does = "mail.Draft.replace", on = mail.Draft, given = NewMail, result = Optional(results.Result(results.WithLosses(Mail))) }
+--: Draft_read = { does = "mail.Draft.read", on = mail.Draft, result = Optional(results.Result(watching.SeenWithLosses(NewMail))) }
+--: Draft_replace = { does = "mail.Draft.replace", on = mail.Draft, given = NewMail, result = Optional(results.Result(watching.SeenWithLosses(Mail))) }
 --: Mailbox_list_mails = { does = "mail.Mailbox.list_mails", on = mail.Mailbox, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
 --: Mailbox_follow_new_mails = { does = "mail.Mailbox.follow_new_mails", on = mail.Mailbox, heard = Optional(watching.Heard(Mail)) }
 --: Mailbox_search = { does = "mail.Mailbox.search", on = mail.Mailbox, given = Search, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }

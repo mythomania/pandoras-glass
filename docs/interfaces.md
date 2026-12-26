@@ -37,7 +37,7 @@ now. It goes on by itself, and tells `started` again then, with whether somethin
 said on the way, there is none.
 
 **Done, but something was lost.** That isn't an outcome of its own, as most functions can't lose anything, and who asks them shouldn't have to
-think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it.
+think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it. Which one it is, in the words of whoever wrote it, is the `content` of a loss and nowhere else, so that a log can leave it out.
 
 **Something has to be asked in between.** Nothing asks by itself. The function tells what it needs as its value, with a function to go on: a merge tells
 `conflicted`, with the conflicts and `finish`; sending versions tells `needs login`, with `go_on(login, told)`. So its type says that it can ask, the

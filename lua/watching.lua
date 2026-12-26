@@ -92,12 +92,24 @@ function M.optional(kind)
 end
 --: is_function(M.optional, { Kind(T, N) }, { Kind(Optional(T), Optional(N)) })
 
+--: SeenLoss = { what = String, content = Optional(Content), why = String }
+--: function SeenWithLosses(T) return { value = T, losses = List(SeenLoss) } end
+-- What was lost in somebody's words is content, which nobody can ask for, as losses have no place of their own in an interface.
 function M.with_losses(kind)
 	--: is(kind, Kind(T, N))
 	return { wrap = function(value) return { value = kind.wrap(value.value), losses = value.losses } end, unwrap = function(value) return { value = kind.unwrap(value.value), losses = value.losses } end,
-		note = function(value) return { value = kind.note(value.value), losses = value.losses } end }
+		note = function(value)
+			local losses = {} --: is(losses, List(SeenLoss))
+			for i, loss in ipairs(value.losses) do
+				local content = loss.content
+				local seen = nil --: is(seen, Optional(Content))
+				if content then seen = { is = "left out", size_bytes = #content } end
+				losses[i] = { what = loss.what, content = seen, why = loss.why }
+			end
+			return { value = kind.note(value.value), losses = losses }
+		end }
 end
---: is_function(M.with_losses, { Kind(T, N) }, { Kind(results.WithLosses(T), results.WithLosses(N)) })
+--: is_function(M.with_losses, { Kind(T, N) }, { Kind(results.WithLosses(T), SeenWithLosses(N)) })
 
 -- make(result): the Call, with that
 function M.called(call, kind, began, make)
@@ -189,7 +201,7 @@ function M.walk_list(walk) return function(value, visitor) for _, one in ipairs(
 function M.walk_optional(walk) return function(value, visitor) if value ~= nil then walk(value, visitor) end end end
 --: is_function(M.walk_optional, { Function({ N, V }, {}) }, { Function({ Optional(N), V }, {}) })
 function M.walk_losses(walk) return function(value, visitor) walk(value.value, visitor) end end
---: is_function(M.walk_losses, { Function({ N, V }, {}) }, { Function({ results.WithLosses(N), V }, {}) })
+--: is_function(M.walk_losses, { Function({ N, V }, {}) }, { Function({ SeenWithLosses(N), V }, {}) })
 function M.walk_some(walk) return function(value, visitor) for _, one in ipairs(value.items) do walk(one, visitor) end end end
 --: is_function(M.walk_some, { Function({ N, V }, {}) }, { Function({ SomeOf(N), V }, {}) })
 function M.walk_result(walk) return function(value, visitor)
@@ -258,10 +270,13 @@ end end
 --: is_function(M.optional_text, { Function({ N }, { String }) }, { Function({ Optional(N) }, { String }) })
 function M.losses_text(to_text) return function(value)
 	local all = { to_text(value.value) } --: is(all, List(String))
-	for _, loss in ipairs(value.losses) do all[#all + 1] = "lost " .. loss.what .. ": " .. loss.why end
+	for _, loss in ipairs(value.losses) do
+		local content = loss.content
+		all[#all + 1] = "lost " .. loss.what .. (content and " (" .. M.content_text(content) .. ")" or "") .. ": " .. loss.why
+	end
 	return table.concat(all, "; ")
 end end
---: is_function(M.losses_text, { Function({ N }, { String }) }, { Function({ results.WithLosses(N) }, { String }) })
+--: is_function(M.losses_text, { Function({ N }, { String }) }, { Function({ SeenWithLosses(N) }, { String }) })
 function M.some_text(to_text) return function(value) return M.list_text(to_text)(value.items) .. (value.has_more and " and more" or "") end end
 --: is_function(M.some_text, { Function({ N }, { String }) }, { Function({ SomeOf(N) }, { String }) })
 function M.result_text(to_text) return function(value)

@@ -4,6 +4,7 @@
 --     tools: as linux.network has them. to(port) -> a Reach on this machine. program(path, arguments, environment): a Reach that starts it
 --     breakable(reach) -> a Reach, a function that breaks it and one that mends it
 --     commands: linux.commands', whose programs get no more of the environment than HOME, a directory of the world, and what is said there
+--     shut_in_commands(): the same, but its programs are shut in by bubblewrap (BWRAP): they get no network, and of the files only what they are given and where programs are. Its places are its own
 --     directory(): a new one: support.directory's
 --     finally(f): what close() calls, too, the last one first
 --     folder(path) -> a folder.Folder
@@ -97,7 +98,8 @@ function M.new(support)
 	end
 	local home = world.directory()
 	world.home = home.path
-	world.commands = require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" } })
+	local function commands(wall) return require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" }, shut_in = wall }) end
+	world.commands = commands(nil)
 	local watching = require("linux.watching")({ c = c, memory = memory, socket = sockets })
 	local disk = require("linux.folders")({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets, now_ms = processes.now_ms, watch = watching.file })
 	world.folder = disk.at
@@ -109,6 +111,11 @@ function M.new(support)
 		local path = support.program(variable, name)
 		if not path then support.skip("there is no " .. name .. " (" .. variable .. ")") end
 		return assert(support.files.realpath(path)):match("^.*/") .. name
+	end
+	local shut_in = nil
+	function world.shut_in_commands()
+		shut_in = shut_in or commands({ path = world.need("bwrap", "BWRAP"), reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } })
+		return shut_in
 	end
 	-- A server of S3 with an empty bucket "things" -> its port, and connect(reach) -> a connection for it
 	function world.s3()

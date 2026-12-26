@@ -2,8 +2,9 @@
 # Says where the servers and programs are against which the interfaces are tested (tests/neighbors.lua), from nixpkgs:
 #
 #   eval "$(tests/servers)"       with those that are on this machine already. tests/all does it by itself
-#   eval "$(tests/servers get)"   fetches the others, about 1 GB
+#   eval "$(tests/servers get)"   fetches the others, about 5 GB, LibreOffice being most of it
 #
+# A package with "^" says which output is meant, else it's "out".
 # What a variable of the environment says already stays. Whoever has no Nix sets them, or has the programs in PATH.
 set -eu
 # Without "get" nothing is built either.
@@ -55,6 +56,20 @@ asar ASAR=bin/asar
 _7zz SEVENZIP=bin/7zz
 zstd^bin ZSTD=bin/zstd
 libarchive^lib LIBARCHIVE=lib/libarchive.so.13
+bubblewrap BWRAP=bin/bwrap
+pandoc PANDOC=bin/pandoc
+typst TYPST=bin/typst
+libreoffice SOFFICE=bin/soffice
+poppler-utils PDFTOTEXT=bin/pdftotext PDFTOPPM=bin/pdftoppm
+tesseract TESSERACT=bin/tesseract
+sqlite^bin SQLITE3=bin/sqlite3
+hunspell^bin HUNSPELL=bin/hunspell
+hunspellDicts.en-us-large HUNSPELL_DICTIONARY=share/hunspell/en_US.aff
+tree-sitter TREE_SITTER=bin/tree-sitter
+tree-sitter-grammars.tree-sitter-lua TREE_SITTER_LUA=parser
+tree-sitter-grammars.tree-sitter-python TREE_SITTER_PYTHON=parser
+lua-language-server LUA_LANGUAGE_SERVER=bin/lua-language-server
+harper HARPER_LS=bin/harper-ls
 END
 # A language model of 1 MB that tells children's stories, by Andrej Karpathy (MIT license): enough to see that a server of models is asked rightly.
 if [ -z "${LLAMA_MODEL:-}" ]; then
