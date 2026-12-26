@@ -120,7 +120,7 @@ function M.write(parse, name, source)
 			local called, args = call_of(node, aliases)
 			local all = {}
 			for i, one in ipairs(args) do all[i] = noted(one) end
-			return called .. "(" .. table.concat(all, ", ") .. ")"
+			return (called == "results.WithLosses" and "watching.SeenWithLosses" or called) .. "(" .. table.concat(all, ", ") .. ")"
 		end
 		return full(node)
 	end
