@@ -89,7 +89,9 @@ async function run(seed) {
 	const disturbed = pick(3) * 4;
 	for (let i = 0; i < disturbed; i++) at(pick(100_000), () => disturbances[pick(3)]());
 
-	await until(260_000);
+	await until(100_000);
+	// Each "late" is given up after a minute (LONGEST in web.line), and those after it wait so long: one after the other, all of them have to end.
+	await until(260_000 + 61_000 * renames.filter(({ to }) => to === "late").length);
 	await tell("dump");
 	program.end();
 	totals.connections += world.connections;
