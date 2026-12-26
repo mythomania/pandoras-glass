@@ -15,16 +15,6 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
--- A start without anything to open and without the right to come to the front only calls up finding. If the program runs already, that's done with
--- the C library alone (linux.calling), about 10 ms instead of 70. The name is the one that only_one gets below, for the folder that the system has for the state.
-if #arg == 0 and jit.os == "Linux" and (os.getenv("XDG_ACTIVATION_TOKEN") or "") == "" then
-	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
-	local state_home = os.getenv("XDG_STATE_HOME") or ""
-	if state_home == "" then state_home = require("path").join(os.getenv("HOME") or "/", ".local/state") end
-	if require("linux.calling")(few.c, few.memory, "everything " .. require("path").join(state_home, "everything")) then os.exit(0) end
-end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
-local home = sys.home
 local state, on_web, on_web_changes
 local named, is_path = {}, false
 for _, one in ipairs(arg) do
@@ -39,6 +29,31 @@ for _, one in ipairs(arg) do
 		os.exit(1)
 	else named[#named + 1] = one end
 end
+-- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
+-- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
+local is_passed = false
+if jit.os == "Linux" and not state and not on_web then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local files = require("linux.files")(few.c, few.memory)
+	local on_disk, join = files.on_disk(), require("path").join
+	local state_home, token = os.getenv("XDG_STATE_HOME") or "", os.getenv("XDG_ACTIVATION_TOKEN")
+	if state_home == "" then state_home = join(os.getenv("HOME") or "/", ".local/state") end
+	if token == "" then token = nil end
+	local directory = join(state_home, "everything")
+	local asks = require("everything.asked")
+	local wanted, not_there = asks.files_in(named, on_disk)
+	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
+		if #wanted > 0 or token then
+			is_passed = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put(wanted, token) == true
+		end
+		if (is_passed or #wanted == 0 and not token) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+			for _, one in ipairs(not_there) do log(one) end
+			os.exit(#not_there == 0 and 0 or 1)
+		end
+	end
+end
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
+local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
 	assert(sys.files.make_private(state))
@@ -51,7 +66,7 @@ for _, one in ipairs(not_there) do log(one) end
 if #named > 0 and #wanted == 0 then os.exit(1) end
 -- Before it's known which instance opens them, so that none is lost when several are started at once.
 local token = sys.launch_token()
-if #wanted > 0 or token then
+if (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
