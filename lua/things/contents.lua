@@ -1,5 +1,5 @@
 -- Large contents of a store: pictures, films, books. Each is a file that is written once, named by the SHA-256 of its bytes.
--- docs/store.md, section 2, says why. What refers to them is in things.kept; who may read them, things.store says.
+-- docs/store.md, "Parts and large contents", says why. What refers to them is in things.kept; who may read them, things.store says.
 --
 --   contents.open({ files, memory, directory, random, clock }) -> contents. files: linux.files; directory: made when it's first needed;
 --     random, clock: as things.kept has them. Hashes are their 32 bytes

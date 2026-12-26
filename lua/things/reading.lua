@@ -1,5 +1,5 @@
 -- What a program reads on a picture, again and again, as parts of the thing that has the picture: lines of dialogue, faces, panels. It finds
--- its own parts again by where they are, so what a person said about one stays with it. docs/store.md, section 2, has the rules.
+-- its own parts again by where they are, so what a person said about one stays with it. docs/store.md, "Parts and large contents", has the rules.
 --
 --   reading.put(store, whole, field, kind, areas, say): only inside of a change
 --     store: as the program was handed it, and whole: a thing of it. field: the one with the picture; kind: of the parts
