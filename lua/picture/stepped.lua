@@ -197,9 +197,8 @@ end
 
 function M.viewer(o)
 	--: is(o, Seen(I))
-	local of, who, now, shown = o.of, {}, nil, nil
+	local of, who, shown = o.of, {}, nil
 	--: is(who, Who)
-	--: is(now, Optional(Number))
 	--: is(shown, Optional(Number))
 	local w, h, last = of.width, of.height, of.last
 	local function in_sight(step, seen, number) return steps.in_sight(w, h, step, seen, number) end
@@ -257,11 +256,12 @@ function M.viewer(o)
 		--: is(scale, Number)
 		--: is(number, Number)
 		local share = o.share()
-		local step, before = steps.enough(last, scale, share), now
-		if before and before > step and share < 1 and steps.enough(last, scale, share * KEEPS) >= before and has_all(in_sight(before, seen, number)) then return before end
-		-- What is finer and there already costs nothing.
-		if o.is_far and step > 0 and has_all(in_sight(step - 1, seen, number)) then return step - 1 end
-		return step
+		local step = steps.enough(last, scale, share)
+		if not o.is_far or has_all(in_sight(step, seen, number)) then return step end
+		-- What is there already costs nothing.
+		if step > 0 and has_all(in_sight(step - 1, seen, number)) then return step - 1 end
+		local coarser = share < 1 and steps.enough(last, scale, share * KEEPS) or step
+		return coarser > step and has_all(in_sight(coarser, seen, number)) and coarser or step
 	end
 	--: is_function(step_for, { Box, Number, Number }, { Number })
 
@@ -271,7 +271,6 @@ function M.viewer(o)
 		--: is(number, Number)
 		--: is(is_moving, Boolean)
 		local step = step_for(seen, scale, number)
-		now = step
 		local tiles, wanted = in_sight(step, seen, number), {}
 		--: is(wanted, List(Tile))
 		local is_all = has_all(tiles)

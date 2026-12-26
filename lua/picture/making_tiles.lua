@@ -13,9 +13,8 @@ local M = {}
 
 -- What every browser shows, as FFmpeg calls it.
 local SHOWN = { mjpeg = true, png = true, apng = true, gif = true, webp = true, webp_anim = true, bmp = true, av1 = true } --: is(SHOWN, Map(String, Boolean))
--- Up to so many bytes, a file is shown itself: opening a photograph or a screenshot in a window of 1200x800 and zooming in once takes about that much in tiles. And
--- up to so many pixels, as a browser decodes all of it.
-local SMALL, SMALL_PIXELS = 500000, 2 ^ 25
+-- Up to so many pixels, a file of steps.SMALL is shown itself, as a browser decodes all of it.
+local SMALL_PIXELS = 2 ^ 25
 -- A small look is taken where it has less than this part of the bytes of the file.
 local CLEARLY = 0.8
 -- For how long a picture stays open for its next tile (ms), and how many do. Each can have one of the four processes that the windows also need.
@@ -124,7 +123,7 @@ function M.new(o)
 		--: is(size, Number)
 		if not SHOWN[opened.format] then return false end
 		-- A browser plays what moves, and a tile of each of its pictures would be far more.
-		return opened.count > 1 or size <= SMALL and opened.width * opened.height <= SMALL_PIXELS
+		return opened.count > 1 or size <= steps.SMALL and opened.width * opened.height <= SMALL_PIXELS
 	end
 	--: is_function(is_shown, { picture.Picture, Number }, { Boolean })
 

@@ -164,8 +164,7 @@ function ask_there({ at, name, does, given, version }, hear) {
 		let heard = { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
 		if (is_old) {
 			const old = await get(address, { cache: "only-if-cached", mode: "same-origin", signal }).catch(() => null);
-			if (old && !(old instanceof Later) && old.is === "done") hear(old);
-			return;
+			return hear(old && !(old instanceof Later) ? old : heard);
 		}
 		// Reading can be asked for again. Whether the browser has to ask at all if it has it is in the answer's Cache-Control.
 		for (let i = 0; i < 2; i++) {

@@ -13,6 +13,7 @@ import { hold_still, uncover } from "./still.js";
 /** @import { Is, Key } from "./ui/control.js" */
 /** @import { Kept } from "./ui/kept.js" */
 /** @import { Field } from "./ui/field.js" */
+/** @import { Pictures } from "./planes.js" */
 /** @import { Sheet } from "./ui/looks.js" */
 /** @import { Item, Page, Table, Thing } from "./ui/things.js" */
 
@@ -63,17 +64,17 @@ function is_typing(key, has_lines) {
  */
 
 /**
- * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. styles: the style sheet of each look. noted: called when something may have changed that is
+ * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. stepped, share: as Pictures in planes.js. styles: the style sheet of each look. noted: called when something may have changed that is
  * worth keeping. What is given back puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
  * what is selected in fields. What was kept before is there again at the start.
- * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], noted?: () => void }} options
+ * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void }} options
  * @returns {() => void}
  */
-export function show({ kept, page, styles, pictures, documents, noted = () => {} }) {
+export function show({ kept, page, styles, pictures, documents, stepped, share = () => 1, noted = () => {} }) {
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
-	const options = { pictures, documents, rows: () => [1, 0] };
+	const options = { pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, rows: () => [1, 0] };
 	/** @type {Map<string, Shown>} */
 	const tables = new Map();
 	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */
@@ -90,7 +91,7 @@ export function show({ kept, page, styles, pictures, documents, noted = () => {}
 		queueMicrotask(update);
 	}
 	const reader = changes.reader(soon);
-	const planes = new Planes(kept, soon);
+	const planes = new Planes(kept, soon, { stepped, share });
 
 	function update() {
 		is_due = false;

@@ -183,88 +183,99 @@ What it costs, with times that contain starting the process [T]:
 
 ### Pictures in steps
 
-*A design: nothing of it is built.* It's for windows, pages and the graphics card alike. Now a window reads all of a picture in the size it's shown, and once somebody zooms, the part in sight again for each zoom (`picture.large`). A page asks `picture.small` for any width
-and height, so the same photo in a window that is 10 pixels wider is fetched again, and a part can't be asked for at all.
+For windows and pages, and later for the graphics card. A window fetches only the part in sight, and nothing again on zooming back. A page does the same over a line, where each byte can cost something.
 
-**What a step and a tile are**
+**What a step and a tile are** (`lua/picture/steps.lua`, plain arithmetic, compiled for the page as well)
 
 - **Step** `s` is the picture made smaller by 2^s, so step 0 is the original. It has ceil(width / 2^s) × ceil(height / 2^s) pixels. The last step is the first that fits into one tile.
 - **Tile** `{ step, column, row }`, counted from 0 at the upper left: 512×512 pixels of that step, less at the right and at the bottom. No tile has pixels of its neighbors.
-- **A pixel of step `s` covers 2^s pixels of the original in each direction,** also the last one in a row or column, which then goes beyond the edge, and is the mean of only what is there. So everybody places tiles by 2^s, and not by dividing the widths, or steps are shifted against each other.
-  Our reader stretches the whole to the rounded size instead, so tiles at the edge need a small change in `picture/work.lua`.
+- **A pixel of step `s` stands for 2^s pixels of the original in each direction,** also the last one in a row or column, which then goes beyond the edge. So everybody places tiles by 2^s.
+- **Each pixel is the mean of those that it covers** (`is_mean`), of the values as they're stored and times their alpha. FFmpeg's bicubic, which other sizes are still made with, overshoots at edges and needs neighbors that a tile doesn't have. *Two things aren't exact:* JPEG is made smaller by up to 8 while it's decoded, which is close to a mean: 33 and 167 at an edge
+  where it would be 40 and 160 [T]. And the last tile of a row or column in other formats is stretched by less than one of its pixels.
 
-**Which step is shown.** In a window the coarsest that has at least a pixel for each place on the screen, so it's only made smaller. Over a line one is enough that has 3/4 of that, and a screen with more than 2 device pixels for a logical one counts as if it had 2. Beyond step 0, and while something better is on its way, it's enlarged.
+**Small files go whole.** A file that every browser shows, with no more than **500 KB** (`steps.SMALL`) and 33 megapixels, is the picture itself, at any size: no steps, no tiles, and no request on zooming. What moves goes whole, however large, as the browser plays it. Where the limit comes from, in KB: opened in a window of 1200×800, and then zoomed in once, a pixel for a pixel [T]:
+
+| | the file | its steps |
+|---|---|---|
+| photographs, 1024 to 1600 wide (12) | 70 to 426 | 72 to 551 |
+| 2048 wide | 248, 334, 540, 684 | 188, 302, 496, 619 |
+| 2560 wide | 374, 491, 827, 1055 | 239, 393, 698, 757 |
+| 3200 wide | 578, 711, 1244, 1576 | 302, 493, 856, 617 |
+| PNG of a text, 1366, 1920 and 2560 wide | 208, 391, 538 | 290, 575, 544 |
+| PNG of code, the same | 180, 261, 372 | 210, 221, 163 |
+
+Up to 500 KB a whole file costs about as much, 210 KB more at worst, and then nothing for any further zoom. Above that, the difference grows.
+
+**Which step is shown.**
+
+- In a window the coarsest that has at least a pixel for each place on the screen, so it's only made smaller.
+- **Over a line, one with 3/4 of that is enough** (`share`), and what is there already is enough with 4/5 of *that*, so 0.6. A screen with more than 2 device pixels for a logical one counts as if it had 2. `share` is one value that can be changed while it runs; 1 is always sharp. *Which one the user wants isn't settled.*
+- **Why not only 3/4:** a picture is often opened and then made larger. With a fixed 3/4, two of the four photographs then missed by a little (0.66 and 0.69) and fetched all of it again, four times as large. Never enlarging was cheaper for them only as it had paid for that at once. Over window sizes from 360 to 2600 [C], in KB, opened and then made larger by so much:
+
+| | not | 1.25 | 1.5 | 2 | pixels for each place: mean, least |
+|---|---|---|---|---|---|
+| never enlarged | 545 | 1011 | 1337 | 1782 | 1, 1 |
+| fixed 3/4 | 320 | 531 | 886 | 1429 | 0.95, 0.75 |
+| **3/4 to fetch, 0.6 to keep** | 320 | **320** | **472** | **1025** | 0.95 at first, 0.84 after; 0.6 |
 
 **What is asked for, in which order**
 
-1. What is there already is drawn at once, from the finest step that has that place, however coarse. Opened from a list, that is the small picture of the list.
-2. Then the tiles in sight, the middle first. What is no longer in sight is no longer wanted, and what has come stays.
-3. In a window also those half as far again on each side, and once nothing else is wanted the next finer step around the middle. **Over a line nothing that isn't in sight.** While somebody is still zooming, nothing is asked there until it has rested for 100 ms, so that the steps in between aren't paid for.
-
-**That is why it still feels immediate:** a window never waits for the size it needs, as something is always there to draw, and the usual next step is ready. Reading a photo of 16 megapixels takes 13 ms for step 2, 30 ms for step 1 and 2 to 9 ms for one tile, once its process has opened and decoded it. That takes 130 to 180 ms, and as much again for the first reading [T], and only then is what stands in seen.
+1. What is there already is drawn at once: the tile, or the four finer ones, or a part of the finest coarser one. Opened from a list, that is the small picture of the list, which is the last step.
+2. The last step, if it isn't there; then the tiles in sight, the middle first. What is no longer in sight is no longer wanted, and what has come stays.
+3. In a window also those half as far again on each side, and then the next finer step around the middle. **Over a line nothing that isn't in sight.** While somebody is still zooming, nothing is asked there until it has rested for 100 ms.
 
 #### The two interfaces
 
-What shows pictures knows one thing, wherever the tiles are from. The design for drawing on the graphics card needs it like that, too: the display list has one paint for the whole picture and names no step, as zooming doesn't make a new list there.
+What shows pictures knows one thing, wherever the tiles are from: `lua/picture/stepped.lua`. The graphics card needs it like that, too: its list has one paint for the whole picture and names no step.
 
 ```lua
--- lua/picture/stepped.lua. A paint's image is { px, w, h } as now, or this.
---: Tile = { step = Number, column = Number, row = Number, number = Number }     -- number: which picture, of several
---: Stepped = { width = Number, height = Number, steps = Number, count = Number, has_alpha = Boolean,
---:   tile = Method({ Tile }, { Optional(raster.Image) }),       -- never waits. The same table as long as it's there, and never changed
---:   want = Method({ List(Tile) }, {}),                         -- instead of what was wanted before, the most urgent first
---:   changes = changes.Changes }                                -- which tiles have come
+--: function Stepped(I) return { width = Number, height = Number, last = Number, count = Number, has_alpha = Boolean,
+--:   tile = Function({ Tile }, { Optional(I) }),                -- never waits. The same one as long as it's there, and never changed
+--:   want = Function({ Who, List(Tile) }, {}),                  -- instead of what this one wanted before, the most urgent first
+--:   changes = changes.Changes, why = Function({}, { Optional(String) }), stop = Function({}, {}) } end
 ```
 
-It's made from something that gets one tile: in a window `Picture:read`, in a page the browser. Which step, which tiles and what stands in is one module of plain arithmetic, compiled for the page like the rest. `picture.large` becomes a user of that, and a cropped picture is a part of the same tiles instead of reading its own.
+It's made from something that gets one tile: `Picture:read` in a window, the browser in a page, where `I` is an address and the browser decodes. A `viewer` of it says what to draw at one place. `picture.large` is a user of that. All that show a picture share its tiles, and so does a cropped one, as it's a part of the same.
 
-```lua
--- lua/picture/tiles.lua, over a line. It takes the place of picture.small.
---: About = { width = Number, height = Number, count = Number, has_alpha = Boolean, original = Boolean }
---: Tiles = { look = Lasting(Function({ File, Told(About) }, { Running })),
---:   read_small = Lasting(Function({ File, Told(Content(String)) }, { Running })),              -- the last step, which is one tile. For lists
---:   read_tile = Lasting(Function({ { file = File, tile = Tile }, Told(Content(String)) }, { Running })) }
-```
+Over a line it's `lua/picture/tiles.lua`: `look`, `read_small` and `read_tile`.
 
-- **`read_small` needs nothing to be known before,** so a list asks once for each picture. Its longer side has 257 to 512 pixels, or fewer if the picture is smaller. Opening one asks for `look`, and then for tiles.
-- **`original`: take the file itself.** It's true if the browser can show the format and the file has no more than 50 KB for each tile of step 0. Then what is needed at step 0 or 1 is the file, which is also exact. An animation is always taken as it is, as the browser plays it.
-- **A tile is a JPEG, or a PNG if something in it can be seen through,** as now, and what writes it is handed in. *Not measured:* pictures of text, for which JPEG is bad and PNG often smaller.
+- **`read_small` needs nothing to be known before,** so a list asks once for each picture. It's the last step, whose longer side has 257 to 512 pixels, or fewer if the picture is smaller. **It's the file itself** unless the step has less than 4/5 of its bytes; and a page that has a small file already asks for nothing.
+- **A tile is a JPEG, or a PNG if something in it can be seen through.** For text, PNG would be up to a quarter smaller [T], but nearly all pictures of text are below the limit.
+- **JPEG and PNG are written a few ms at a time** (`in_pieces`), so windows don't stand still for it: 27 ms for a tile as a JPEG and 100 as a PNG, and at most 6 at once [T]. Not in the process that decodes: LuaJIT's compiler is off there, and without it a tile takes 2.2 s [T]. FFmpeg could write them, but ours has only what reads.
 
 #### The address, and who keeps what
 
 **The address is the function with what it's given:** `to/tiles/read_tile?with={"file":"home/list/Pictures/list/sea.jpg/file#3fa9…","tile":{"step":2,"column":1,"row":0,"number":0}}`. After `#` is the hash of the file's size and time, so another content has another address.
 
-So it can be kept for good, and nobody has to ask again. That's a word more in `results.lua`: **`Lasting(F)`: it only reads, and what it gives depends on nothing but what it's given.** Then the server says `private, max-age=31536000, immutable` (RFC 8246) instead of `no-cache`, and the page doesn't ask for what it has.
-It only does so if every thing that was given has such a hash, with a time in it. Else it's asked again as now. The mark says what a function does, so it's no case for pictures: an old version in a repository can have it, too. A file that is moved or renamed has another address, and its tiles are fetched again.
+So it can be kept for good, and nobody has to ask again: **`results.Lasting(F)`: it only reads, and what it gives depends on nothing but what it's given and what it belongs to.** Then the server says `private, max-age=31536000, immutable` (RFC 8246) instead of `no-cache`, if each thing that it's about has such a hash with the time of its last change in it.
+The page needs to know nothing of that. The mark is no case for pictures: reading a file has it, too. A file that is moved or renamed has another address, and is fetched again.
 
 | Who | What | How long |
 |---|---|---|
 | the browser's cache | what came, packed | until the browser needs the room, a year at most |
-| a page | decoded tiles, 1 MB each: at most 96 | the longest unused goes first, but none in sight and no last step. It comes back from the cache |
-| a window | the same, at most 256 MB for all pictures | the same |
-| the computer, for pages | written tiles, 64 MB in memory, as `making_small` does now | the same; gone when the program ends, and written again when asked |
+| a page | 96 tiles; the browser decodes them again when it has to | the longest unused goes first, but none in sight and no last step |
+| a window | decoded tiles, 256 MB for all pictures | the same |
+| the computer, for pages | written tiles, 64 MB in memory | the same; gone when the program ends, and written again when asked |
 | the computer | the process that has a picture decoded | in a window as long as it's open; for a page 10 s after its last tile, at most two of the four |
-
-**JPEG and PNG are written a few ms at a time** (`in_pieces`), so windows don't stand still for it: 27 ms for a tile as a JPEG and 100 as a PNG, and at most 6 at once [T]. Not in the process that decodes: LuaJIT's compiler is off there, and without it a tile takes 2.2 s [T]. FFmpeg could write them, but ours has only what reads.
 
 #### What it costs over a line
 
-Four public photographs from Wikimedia Commons of 12 to 18 megapixels, read and written with what we have, in KB, without what HTTP adds: 0.15 KB for each tile with HTTP/2, 0.8 without [T]. A window of 1200×800 on a screen of 1920×1080 that isn't a dense one: *opened*; *made as large as the screen*; *zoomed in to the lower right corner*, a pixel for a pixel.
+Four public photographs from Wikimedia Commons, KB as they came over the line in a headless Chromium, with HTTP/1.1 and all requests for them [T]. A window of 1200×800 that isn't dense: *opened*; *made larger, to 1920×1080*; *zoomed in to the lower right corner*, a pixel for a pixel.
 
-| The file | now: opened + larger + corner (**) | steps, 3/4 is enough | steps, never enlarged |
-|---|---|---|---|
-| 4608×3456, 9208 KB, much detail | 184 + 348 + 3083 = 3615 | 224 + 0 + 910 = **1134** | 224 + 929 + 910 = 2063 |
-| 5184×3456, 8968 KB, fog | 93 + 163 + 1628 = 1884 | 111 + 0 + 264 = **375** | 111 + 406 + 264 = 781 |
-| 4288×2848, 4440 KB | 135 + 228 + 993 = 1356 | 115 + 383 + 335 = **833** | 383 + 0 + 335 = 718 |
-| 4452×2968, 7703 KB | 190 + 346 + 2310 = 2846 | 168 + 677 + 871 = **1716** | 677 + 0 + 871 = 1548 |
+| The file | before (**) | steps |
+|---|---|---|
+| 4608×3456, 9208 KB, much detail | 184 + 348 + 3083 = 3615 | 252 + 0 + 914 = **1166** |
+| 5184×3456, 8968 KB, fog | 93 + 163 + 1628 = 1884 | 125 + 0 + 269 = **393** |
+| 4288×2848, 4440 KB | 135 + 228 + 993 = 1356 | 130 + 0 + 339 = **469** |
+| 4452×2968, 7703 KB | 190 + 346 + 2310 = 2846 | 189 + 0 + 875 = **1064** |
+| PNG of a text, 1920×1080, 391 KB | | 392 + 0 + 0 = **392** |
 
-(**) A page can't zoom into a picture yet. With what there is, it would have to get all of it in full size.
+(**) Calculated, without HTTP. A page couldn't zoom into a picture, so it would have had to get all of it in full size.
 
-- **Again, or back to the whole:** nothing, and no question either. Now it's a question for each size, and for one more pixel all of it.
-- **Steps alone aren't cheaper for the whole picture.** One that is just missed costs four times the pixels: the last photo needs 1200 and step 2 has 1113, so without the 3/4 it's 677 KB instead of 168. With them, opening costs from 15% less to 22% more than the exact size.
-- **In a list, shown at 320×240,** a photo is 12 KB on average, and 14 now.
-- **On a phone, 1080 pixels wide with 2.6 for a logical one,** opening is 224, 32, 115 and 168 KB; now 190, 77, 113 and 151.
-- **Tiles of 256** add 4 to 13% and four times the requests. **Tiles of 1024** save 1 to 2%, but bring more that isn't in sight. 512 adds 1 to 4%.
+- **Back to the whole, or after a reload:** nothing, and no question either.
+- **Opening has 10 to 16 KB for the last step in it,** which is there first. Opened from a list it's there already.
+- **Always sharp** costs 681 KB more for the last photograph when it's made larger.
+- **Zoomed in by the wheel, in 24 steps:** 2 requests, 158 KB: only what was needed where it ended.
 
 #### What others do
 

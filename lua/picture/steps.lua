@@ -4,6 +4,9 @@
 --   each direction, also the last one in a row or column, which then goes beyond the edge.
 --   Tile: step; column, row: from 0 at the upper left; number: which picture, of several
 --
+--   steps.SMALL: a file with no more bytes is shown itself, if a browser can: opening a photograph or a screenshot in a window of 1200x800 and zooming in once takes about
+--     that much in tiles
+--
 --   steps.last(width, height) -> the last step
 --   steps.size(length, step) -> how many pixels a side of the original has in that step
 --   steps.enough(last, scale, share) -> the coarsest step that is enough. scale: how many places on the screen a pixel of the original gets. share: how many pixels a
@@ -15,6 +18,7 @@ local M = {}
 
 local TILE = 512
 M.TILE = TILE
+M.SMALL = 500000
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
