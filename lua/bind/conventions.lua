@@ -13,6 +13,7 @@ local derive = require("bind.derive")
 
 --: local Type = expressions.Type
 --: local Param = expressions.Param
+--: local Record = expressions.Record
 --: local Claim = claims.Claim
 --: local Header = declarations.Header
 --: local Derived = derive.Derived
@@ -78,6 +79,12 @@ local function inner_kind(type, name)
 	return ""
 end
 
+local function is_number(type)
+	--: is(type, Type)
+	local to = pointee(type)
+	return to ~= nil and (to.kind == "integer" or to.kind == "float" or to.kind == "boolean" or to.kind == "enum")
+end
+
 local function is_const(type)
 	--: is(type, Type)
 	local to = resolve(type).to
@@ -95,10 +102,27 @@ local function object_of(type)
 end
 --: is_function(object_of, { Type }, { Optional(String) })
 
+-- `typedef void CURL;` and `typedef void *cmsHPROFILE;` name objects as much as `struct x;` does. derive.lua only knows objects that are structs, so
+-- each becomes one that nothing is known of. C sees an address either way.
+local function name_objects(header)
+	--: is(header, Header)
+	for name, type in pairs(header.typedefs) do
+		local to = type.kind == "pointer" and type.to or type
+		if to.kind == "void" and not header.records["struct " .. name] then
+			local record = { tag = "struct " .. name, is_union = false, is_complete = false, fields = {}, size = 0, align = 1, pack = 0, is_packed = false,
+				demanded = 0, at = 0, is_enum = false, constants = {} }
+			--: is(record, Record)
+			to.kind, to.record = "record", record
+		end
+	end
+end
+
 return function(library)
 	--: is(library, Library)
 	local header = library.header
-	local functions, names = {}, {}
+	name_objects(header)
+	local functions, names, said = {}, {}, {}
+	--: is(said, Set(String))
 	--: is(functions, Map(String, Function_)); is(names, List(String))
 	for name, fn in pairs(header.functions) do
 		local result = fn.type.to
@@ -111,20 +135,28 @@ return function(library)
 	end
 	table.sort(names)
 
-	-- Which function ends an object of that type.
-	local function releaser(type)
-		--: is(type, Type)
+	-- Which function ends an object of that type. maker: what made it, or "": of several, the one is taken whose name begins most like that.
+	local function releaser(type, maker)
+		--: is(type, Type); is(maker, Optional(String))
 		local object = object_of(type)
 		if not object then return nil end
 		for _, ending in ipairs(ENDINGS) do
+			local best, most = nil, -1
+			--: is(best, Optional(String))
 			for _, name in ipairs(names) do
 				local fn = functions[name]
 				local only = fn and #fn.params == 1 and fn.params[1]
-				if only and object_of(only.type) == object and name:sub(-#ending) == ending then return name end
+				if only and object_of(only.type) == object and name:sub(-#ending) == ending then
+					local same = 0
+					while maker and same < #name and name:byte(same + 1) == maker:byte(same + 1) do same = same + 1 end
+					if same > most then best, most = name, same end
+				end
 			end
+			if best then return best end
 		end
 		return nil
 	end
+	--: is_function(releaser, { Type, Optional(String) }, { Optional(String) })
 
 	-- What ends a text that the library made: its own function for any memory, or free.
 	local function text_releaser()
@@ -135,6 +167,19 @@ return function(library)
 			if to and to.kind == "void" and only and not object_of(only.type) and name:find("[_%l][fF]ree$") then return name end
 		end
 		return functions["free"] and "free" or nil
+	end
+
+	-- Whether a function ends its only object: some libraries have several for one type, such as archive_read_free and archive_free. One called
+	-- "close" doesn't, if there's one called "free".
+	local function ends(fn)
+		--: is(fn, Function_)
+		local param = fn.params[1]
+		local usual = param and #fn.params == 1 and object_of(param.type) and releaser(param.type)
+		if not usual then return false end
+		for _, ending in ipairs(ENDINGS) do
+			if usual:sub(-#ending) == ending then return fn.name:sub(-#ending) == ending or fn.name:find(ending .. "_v%d+$") ~= nil end
+		end
+		return false
 	end
 
 	local function first_object(fn, except)
@@ -150,6 +195,8 @@ return function(library)
 		--: is(fn, Function_); is(index, Number)
 		local next_ = fn.params[index + 1]
 		if not next_ or resolve(next_.type).kind ~= "integer" then return nil end
+		local own, its = fn.params[index], next_.name ?? ""
+		if own and is_text(own.type) and is_const(own.type) and ((own.name ?? ""):lower():find("name") or (own.name ?? ""):lower():find("path") or fn.name:lower():find("file")) or its:find("block") then return nil end
 		-- A size_t behind a pointer is one, whatever it's called.
 		local name = next_.name
 		return (not name or has_word(name, LENGTHS) or next_.type.name == "size_t" or name:find("len$") or name:find("size$") or name:find("^n")) and index + 1 or nil
@@ -158,12 +205,27 @@ return function(library)
 	-- What a place for an object, a result or an out parameter, holds.
 	local function owner(fn, subject, type, index)
 		--: is(fn, Function_); is(subject, String); is(type, Type); is(index, Number)
-		local by = releaser(type)
+		local by = releaser(type, fn.name)
 		local from = first_object(fn, index)
 		if by and (has_word(fn.name, MAKING) or not from) then return "is_released_by(" .. subject .. ", " .. by .. ")", "a function that makes something gives it away" end
 		if from then return "points_into(" .. subject .. ", p" .. from .. ")", "what a function finds in an object belongs to that" end
 		return "is_static(" .. subject .. ")", "what nobody can end stays"
 	end
+
+	-- The callback whose data a `void *` is: the one before it, or else the first.
+	local function called_with(fn, index)
+		--: is(fn, Function_); is(index, Number)
+		local param = fn.params[index]
+		local to = param and pointee(param.type)
+		if not param or not to or to.kind ~= "void" or object_of(param.type) then return nil end
+		local found = nil
+		for other, one in ipairs(fn.params) do
+			local called = pointee(one.type)
+			if called and called.kind == "function" and (not found or other < index) then found = other end
+		end
+		return found
+	end
+	--: is_function(called_with, { Function_, Number }, { Optional(Number) })
 
 	-- The types that the library itself ends are objects, also if the header shows what is in them.
 	local function handle(subject, type)
@@ -188,9 +250,9 @@ return function(library)
 			return "is_new(result)", "a function that makes something gives it away"
 		elseif question:find("what the result points to", 1, true) then
 			if is_text(fn.result) then return "is_string(result)", "char * is a text" end
-			local own = handle("result", fn.result)
-			if own then return own, "what a library ends is an object" end
-			return pointee(fn.result) and object_of(fn.result) and "is_one(result)" or nil, "a struct * is one struct"
+			local name = object_of(fn.result)
+			return name and "is_handle(result, " .. name .. ")" or pointee(fn.result) and is_number(fn.result) and "is_one(result)" or nil,
+				"a pointer to a struct that a library gives is an object"
 		elseif question:find("how long the result is valid", 1, true) or question:find("who ends", 1, true) and subject == "result" then
 			return owner(fn, "result", fn.result, 0)
 		elseif question:find("has to end", 1, true) or question:find("nothing says that it ends", 1, true) then
@@ -203,6 +265,7 @@ return function(library)
 		if general and general:find(".", 1, true) and not general:find("^p%d+%.") then return "may_be_null(" .. general .. ")", "an address in a struct can be left out" end
 		if inner ~= "" then
 			-- About a parameter of a callback.
+			if question:find("how long", 1, true) and inner_kind(param.type, inner) == "void" then return "is_data_for(" .. subject .. ", p" .. index .. ")", "the void * of a callback is its data" end
 			if question:find("how long", 1, true) then return "is_valid_during(" .. subject .. ", p" .. index .. ")", "what a callback gets is there until it returns" end
 			if question:find("points to", 1, true) then
 				local place = inner_kind(param.type, inner)
@@ -212,6 +275,8 @@ return function(library)
 			return nil
 		end
 		local to = pointee(param.type)
+		local called = called_with(fn, index)
+		if called then return "is_data_for(" .. subject .. ", p" .. called .. ")", "void * beside a callback is its data" end
 		if question:find("which numbers are safe", 1, true) then return "takes_any(" .. subject .. ")", "a library looks at the numbers it's given"
 		elseif question:find("whether any content", 1, true) then return "takes_any(" .. subject .. ")", "a library looks at what it's given"
 		elseif question:find("how long C calls", 1, true) then
@@ -226,7 +291,7 @@ return function(library)
 		elseif question:find("who ends", 1, true) and to then
 			return owner(fn, subject, to, index)
 		elseif question:find("keeps or ends", 1, true) or question:find("whether C keeps", 1, true) then
-			if object_of(param.type) and releaser(param.type) == fn.name then return "releases(" .. subject .. ")", "a function called free ends its object" end
+			if ends(fn) then return "releases(" .. subject .. ")", "a function called free ends its object" end
 			local made = object_of(fn.result) and releaser(fn.result) and has_word(fn.name, MAKING)
 			if made and not is_text(param.type) then return "is_kept_by(" .. subject .. ", result)", "what is made of something may go on using it" end
 			local object = first_object(fn, index)
@@ -238,25 +303,22 @@ return function(library)
 		elseif question:find("points to", 1, true) and to then
 			local own = handle(subject, param.type)
 			if own then return own, "what a library ends is an object" end
-			if to.kind == "void" and not length_of(fn, index) then
-				for other, one in ipairs(fn.params) do
-					local called = pointee(one.type)
-					if called and called.kind == "function" then return "is_data_for(" .. subject .. ", p" .. other .. ")", "void * beside a callback is its data" end
-				end
-			end
 			-- A place for an object, or for a text that the function makes.
 			local inside = to.kind == "pointer" and to.to and resolve(to.to) or nil
-			if inside and inside.kind == "integer" and inside.size == 1 and not (to.to and to.to.const) and not inside.const then
+			if inside and inside.kind == "integer" and inside.size == 1 and not (resolve(param.type).to ?? to).const then
 				return "is_string_at(" .. subject .. ")", "char ** is a place for a text"
 			end
-			if inside and handle(subject, to) and not to.const then return handle(subject, to), "what a library ends is an object" end
+			if inside and object_of(to) and not to.const then
+				local own = "is_handle(" .. subject .. ", " .. (object_of(to) or "") .. ")"
+				return said[fn.name .. " " .. own] and "is_one(" .. subject .. ")" or own, "a place for a pointer to a struct gets an object"
+			end
 			local length = length_of(fn, index)
 			if length and not (is_text(param.type) and is_const(param.type) and not (fn.params[length] or param).type.name) then
 				return (to.kind == "void" and "is_size_of(p" or "is_length_of(p") .. length .. ", " .. subject .. ")", "a length stands behind its memory"
 			elseif is_text(param.type) and is_const(param.type) then return "is_string(" .. subject .. ")", "const char * is a text"
 			elseif to.kind == "void" then return nil end
 			return "is_one(" .. subject .. ")", "a pointer without a length leads to one value"
-		elseif question:find("wants to find", 1, true) or question:find("whether C writes", 1, true) then
+		elseif missing.answers:find("^only_writes") or question:find("wants to find", 1, true) or question:find("whether C writes", 1, true) then
 			return "only_writes(" .. subject .. ")", "a pointer that isn't const is for a result"
 		elseif question:find("doesn't write to", 1, true) then return "only_reads(" .. subject .. ")", "a text isn't changed" end
 		return nil
@@ -278,18 +340,17 @@ return function(library)
 	end
 
 	local known = #library.claims
-	local said = {}
-	--: is(said, Set(String))
 	local general, by_function = {}, {}
 	--: is(general, List(String)); is(by_function, Map(String, List(String)))
 	local open = names
 	-- An answer can lead to further questions, never in circles: each can only be given once.
-	for _ = 1, 12 do
-		local fresh, asked, is_general_new = {}, {}, false
+	for _ = 1, 200 do
+		local fresh, asked = {}, {}
 		--: is(fresh, List(String)); is(asked, Set(String))
 		for _, missing in ipairs(library:derive(open).missing) do
 			local fn = functions[missing.name]
 			if fn then
+				asked[fn.name] = true
 				local subject, index, inner = subject_of(fn, missing.subject)
 				local claim, why = nil, nil
 				--: is(claim, Optional(String)); is(why, Optional(String))
@@ -297,11 +358,14 @@ return function(library)
 				local is_general = claim and (claim:find("^needs_no_start") or claim:find("^takes_any_order") or claim:find("^[%w_]+%([^p][%w_]*%.") or claim:find("^[%w_]+%(p%D[%w_]*%.")) ~= nil
 				local key = is_general and claim or fn.name .. " " .. (claim or "")
 				if claim and not said[key] then
-					said[key], asked[fn.name] = true, true
+					said[key] = true
 					local line = "--:   from(\"convention\", \"" .. (why or "") .. "\")\n--:   " .. claim
+					-- Nobody else has it, so it can keep things.
+					local place = fn.params[index]
+					local made = place and pointee(place.type) or subject == "result" and fn.result or nil
+					if claim:find("^is_released_by") and made and object_of(made) and inner == "" then line = line .. "\n--:   is_new(" .. (subject or "") .. ")" end
 					if is_general then
 						general[#general + 1] = line
-						is_general_new = true
 						fresh[#fresh + 1] = line
 					else
 						local own = by_function[fn.name] ?? {}
@@ -318,13 +382,10 @@ return function(library)
 		local read, trouble = claims.read("conventions", table.concat(fresh, "\n"))
 		if not read then error("a convention can't be read: " .. (trouble and trouble.message or ""), 0) end
 		for _, claim in ipairs(read) do library.claims[#library.claims + 1] = claim end
-		-- What is said of a type or the library can matter for all.
-		if not is_general_new then
-			local rest = {}
-			for name in pairs(asked) do rest[#rest + 1] = name end
-			table.sort(rest)
-			open = rest
-		end
+		local rest = {}
+		for name in pairs(asked) do rest[#rest + 1] = name end
+		table.sort(rest)
+		open = rest
 	end
 	while #library.claims > known do table.remove(library.claims) end
 
