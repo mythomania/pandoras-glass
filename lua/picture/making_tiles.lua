@@ -85,7 +85,7 @@ function M.new(o)
 			if got.is ~= "done" then return tell(got) end
 			new.content = got.value
 			o.open_picture({ bytes = got.value }, function(opened, why)
-				if not opened then return tell(results.failed(why or "It can't be read.")) end
+				if not opened then return tell(results.failed(why or "The picture can't be read.")) end
 				new.picture = opened
 				tell(results.done(new))
 			end)
@@ -153,13 +153,13 @@ function M.new(o)
 			local is_there = step >= 0 and step <= steps.last(w, h) and step % 1 == 0 and one.number >= 0 and one.number < opened.count and one.number % 1 == 0
 				and one.column >= 0 and one.row >= 0 and one.column % 1 == 0 and one.row % 1 == 0
 				and one.column * steps.TILE < steps.size(w, step) and one.row * steps.TILE < steps.size(h, step)
-			if not is_there then return tell(results.failed("There is no such tile.")) end
+			if not is_there then return tell(results.failed("This tile doesn't exist.")) end
 			local at, is_over = steps.place(w, h, one), false
 			local request = opened:read({ number = one.number, part = { x = at.x, y = at.y, width = math.min(at.w, w - at.x), height = math.min(at.h, h - at.y) },
 				size = { width = at.across, height = at.down }, is_mean = true }, function(image, why)
 				if is_over then return end
 				is_over = true
-				if not image then return tell(results.failed(why or "It can't be read.")) end
+				if not image then return tell(results.failed(why or "The picture can't be read.")) end
 				own.now(written.write(image, function(made)
 					if made.is == "done" then
 						local bytes = made.value

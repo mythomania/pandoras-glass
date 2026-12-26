@@ -20,7 +20,7 @@ function checks.whole(label, value, lo, hi, never)
 	if type(value) ~= "number" or not (value >= lo and value <= hi and value % 1 == 0) then
 		refuse(label, ("a whole number from %.17g to %.17g"):format(lo, hi), value)
 	elseif never and never[value] then
-		refuse(label, "a number that it allows", value)
+		refuse(label, "an allowed number", value)
 	end
 end
 
@@ -37,7 +37,7 @@ end
 function checks.choice(label, value, values)
 	--: is(label, String); is(values, Map(Number, Boolean))
 	if type(value) ~= "number" or not values[value] then
-		refuse(label, "one of the values it allows", value)
+		refuse(label, "one of the allowed values", value)
 	end
 end
 
@@ -57,9 +57,9 @@ function checks.flags(label, value, masks, required, values)
 		end
 	end
 	if not values[bit.band(value, bit.bnot(seen))] then
-		refuse(label, "only the flags that it allows", value)
+		refuse(label, "only allowed flags", value)
 	elseif bit.band(value, required) ~= bit.tobit(required) then
-		refuse(label, "flags that belong to it", value)
+		refuse(label, "all required flags", value)
 	end
 end
 
@@ -83,7 +83,7 @@ function checks.text(label, value)
 	if type(value) ~= "string" then
 		refuse(label, "a String", value)
 	elseif value:find("\0", 1, true) then
-		error(label .. ": a String without zero bytes expected, as C would take the first for its end", 3)
+		error(label .. ": a String without zero bytes expected, because C would treat the first one as its end", 3)
 	end
 end
 

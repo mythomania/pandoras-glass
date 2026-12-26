@@ -159,7 +159,7 @@ function passing.pieces(platform_name)
 		local leaves = {}
 		--: is(leaves, List(Leaf))
 		if not add_leaves(leaves, type, 0) then
-			return nil, "nothing says how it's passed", ""
+			return nil, "it isn't known how it's passed", ""
 		end
 		-- Windows: "Structs or unions of size 8, 16, 32, or 64 bits ... are passed as if they were integers of the same size. Structs or unions of other sizes
 		-- are passed as a pointer to memory allocated by the caller."
@@ -169,7 +169,7 @@ function passing.pieces(platform_name)
 			if not type then
 				return {}, "", "copy"
 			elseif general > most then
-				return nil, "a struct for a callback that isn't in registers isn't built", ""
+				return nil, "a struct for a callback that isn't in registers isn't supported", ""
 			end
 			local list = { { type = type, offset = 0 } }
 			--: is(list, List(Piece))
@@ -179,7 +179,7 @@ function passing.pieces(platform_name)
 		-- memory allocated by the caller", and the address is passed, unless it's a Homogeneous Floating-point Aggregate.
 		if record.size > 16 and architecture == "x86_64" then
 			local on_stack = in_words(record.size)
-			return on_stack, on_stack and "" or "a struct of " .. record.size .. " bytes for a callback isn't built", "stack"
+			return on_stack, on_stack and "" or "a struct of " .. record.size .. " bytes for a callback isn't supported", "stack"
 		elseif record.size > 16 and architecture == "aarch64" and not is_homogeneous(leaves) then
 			general = general + 1
 			return {}, "", "copy"
@@ -191,7 +191,7 @@ function passing.pieces(platform_name)
 				and on_aarch64(leaves, record.size) or nil
 		end
 		if not list then
-			return nil, "a struct of " .. record.size .. " bytes for a callback isn't built", ""
+			return nil, "a struct of " .. record.size .. " bytes for a callback isn't supported", ""
 		end
 		for _, piece in ipairs(list) do
 			if piece.type == "float" or piece.type == "double" then
@@ -202,7 +202,7 @@ function passing.pieces(platform_name)
 		end
 		if general > most or floating > 8 then
 			-- There aren't enough registers, so the whole struct is on the stack.
-			return nil, "a struct for a callback that isn't in registers isn't built", ""
+			return nil, "a struct for a callback that isn't in registers isn't supported", ""
 		end
 		return list, "", ""
 	end, function()

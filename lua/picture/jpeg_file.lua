@@ -95,7 +95,7 @@ return function(memory)
 		--: is(image, raster.Image)
 		--: is(pause, Optional(Function({}, {})))
 		local px, w, h = image.px, image.w, image.h
-		if w < 1 or h < 1 or w > 65535 or h > 65535 then error("no size for a JPEG file", 0) end
+		if w < 1 or h < 1 or w > 65535 or h > 65535 then error("JPEG files can't have this size", 0) end
 		-- The colors have half the size, so 16 by 16 pixels are 6 blocks.
 		local across, down = floor((w + 15) / 16), floor((h + 15) / 16)
 		local wide, high = across * 16, down * 16

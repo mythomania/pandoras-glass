@@ -164,6 +164,8 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
+**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* files that aren't UTF-8, in either view, and as text those above 4 MB.
+
 What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. *Not built:* pasting HTML, so from other programs what looks like a number is one.
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
@@ -339,7 +341,7 @@ its name. *Not tried.*
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
    3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. Which view comes first is a function of the file's name and size, handed to `ways/data.lua`; it says the tree for all. *Missing:* the setting for it.
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: 1 MB of JSON, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
 3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
 4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
@@ -355,7 +357,7 @@ The first and the third are answered: as built, and by hand.
 
 1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
    when the program ends?
-2. **From what size on does a data file open as text?** It opens as structure, which they agreed to, "or depends on size". Now it never opens as text by itself.
+2. **From what size on does a data file open as text?** Answered: as structure, or by size, as text means that one can break the syntax. Built as said at the first step.
 3. **Is their `look.json` made by Home Manager?** Then the lines to put in could be Nix as well. JSON until they say.
 4. **May SchemaStore's list ship with the program?** It says which description belongs to which name of a file, so `package.json` has one without being told. The descriptions themselves would still only be fetched after a yes. It doesn't ship until they say so.
 5. **What else is "etc"?** After these three: `.env`, INI and `.desktop`. Or XML or others first?
@@ -589,7 +591,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds, syntax colors in removed lines. Screen readers don't get removed lines or folds yet.
+**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 

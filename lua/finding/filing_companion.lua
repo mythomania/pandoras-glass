@@ -1,6 +1,6 @@
--- The inside of the process that files what is known about things (finding.filing). finding.indexes is the other side.
+-- The entry point of the indexing process (finding.filing). finding.indexes is the program's side.
 --
---   filing_companion({ sys, library }): returns when the process that started it is gone, or needs it no more; sys: companions.lua's Inside
+--   filing_companion({ sys, library }): returns when the parent process is gone or no longer needs it; sys: companions.lua's Inside
 local c_rows = require("c.rows")
 local companions = require("companions")
 local filing = require("finding.filing")
@@ -17,7 +17,7 @@ return function(opts)
 	local link = streams.link(sys.parent, { got = function(data) for _, message in ipairs(read(data)) do heard[#heard + 1] = message end end, ended = function() is_gone = true end })
 	filing.serve({ library = opts.library, memory = sys.memory, now_ms = sys.now_ms, wait = function(ms)
 		local until_ms = sys.now_ms() + ms
-		-- A part of a question isn't one yet.
+		-- An incomplete question isn't returned, so keep reading.
 		while #heard == 0 and not is_gone do
 			local left = ms < 0 and -1 or math.ceil(until_ms - sys.now_ms())
 			if ms >= 0 and left <= 0 then break end

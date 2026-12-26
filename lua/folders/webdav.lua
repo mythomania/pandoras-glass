@@ -87,7 +87,7 @@ return function(options)
 
 	local function there(name)
 		--: is(name, String)
-		return results.failed("there is something called " .. name .. " already")
+		return results.failed(name .. " already exists")
 	end
 
 	-- before: the file to replace, or nil if the name must be free. make: creates the result.
@@ -109,7 +109,7 @@ return function(options)
 			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, {}))
 			look(steps, path, fail, function(now)
-				if before and (not now or now.is_folder or now.tag ~= before.tag) then return fail(results.failed(name .. " was changed since")) end
+				if before and (not now or now.is_folder or now.tag ~= before.tag) then return fail(results.failed(name .. " has changed since it was loaded")) end
 				if not before and now then return fail(there(name)) end
 				next_()
 			end)
@@ -122,7 +122,7 @@ return function(options)
 					return give_up(outcomes.trouble(outcome, true))
 				end
 				look(steps, path, function() told({ is = "unclear", why = "it was written, but can't be found" }) end, function(now)
-					if now then told(results.done(make(now))) else told({ is = "unclear", why = "it was written, but isn't there" }) end
+					if now then told(results.done(make(now))) else told({ is = "unclear", why = "it was written, but doesn't exist" }) end
 				end)
 			end))
 		end
@@ -135,7 +135,7 @@ return function(options)
 
 	local function changed(name)
 		--: is(name, String)
-		return results.failed(name .. " was changed since")
+		return results.failed(name .. " has changed since it was loaded")
 	end
 	-- Compares everything that the server provides.
 	local function is_still(now, before)
@@ -177,12 +177,12 @@ return function(options)
 						-- 412 doesn't say whether If-Match or `overwrite` failed.
 						return look(steps, to, told, function(since) told(since and there(to_name) or changed(name)) end)
 					end
-					look(steps, target, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, function(moved)
-						if not moved then return told({ is = "unclear", why = "it was done, but it isn't there" }) end
+					look(steps, target, function() told({ is = "unclear", why = "it was done, but the result can't be found" }) end, function(moved)
+						if not moved then return told({ is = "unclear", why = "it was done, but the result doesn't exist" }) end
 						-- The ETag isn't compared, because it may change with a rename.
 						if moved.is_folder ~= before.is_folder or moved.size ~= before.size and not moved.is_folder then
 							return steps.now(dav.move(connection, { href = href(target), destination = href(path), overwrite = "F" }, function(_, back)
-								told(results.failed(name .. " was changed since" .. (back.is == "answer" and "" or ". What had that name is called " .. to_name .. " now")))
+								told(results.failed(name .. " has changed since it was loaded" .. (back.is == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. to_name)))
 							end))
 						end
 						places.renamed((path:gsub("/$", "")), to)
@@ -224,7 +224,7 @@ return function(options)
 			read_part = function(range, told)
 				local steps = results.steps()
 				look(steps, path, told, function(now)
-					if not now or now.is_folder or now.tag ~= found.tag then return told(results.failed(name .. " was changed since")) end
+					if not now or now.is_folder or now.tag ~= found.tag then return told(results.failed(name .. " has changed since it was loaded")) end
 					local from = range.from_byte
 					local count = math.min(range.count_bytes, found.size - from)
 					if count <= 0 then return told(results.done("")) end
@@ -233,7 +233,7 @@ return function(options)
 						local content = answer.content or ""
 						-- RFC 9110, section 14.2: a server may ignore `range` and return the whole content.
 						if #content == found.size then content = content:sub(from + 1, from + count) end
-						if #content ~= count then return told(results.failed(name .. " was changed since")) end
+						if #content ~= count then return told(results.failed(name .. " has changed since it was loaded")) end
 						told(results.done(content))
 					end)))
 				end)
@@ -344,7 +344,7 @@ return function(options)
 			local function give_back(trouble)
 				--: is(trouble, results.Trouble)
 				steps.now(dav.move(connection, { href = href(aside), destination = href(path), overwrite = "F" }, function(_, outcome)
-					told(outcome.is == "answer" and trouble or results.failed(results.why(trouble) .. ". It's called " .. part .. " now"))
+					told(outcome.is == "answer" and trouble or results.failed(results.why(trouble) .. ". It's now called " .. part))
 				end))
 			end
 			empty(path, told, function()

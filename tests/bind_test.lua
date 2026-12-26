@@ -182,8 +182,8 @@ T["an address of a socket is bytes, and as long as they are"] = function()
 	refused("Descriptor expected", c.connect, 3, view("\1\0/nowhere\0"))
 	assert(c.close(fd))
 	-- Bluetooth, and UDP.
-	refused("one of the values", c.socket, 31, K.SOCK_STREAM, 0)
-	refused("only the flags", c.socket, 2, 2, 0)
+	refused("one of the allowed values", c.socket, 31, K.SOCK_STREAM, 0)
+	refused("only allowed flags", c.socket, 2, 2, 0)
 end
 
 T["a socket that listens: no address of the other side, two options, and room for an address"] = function()
@@ -195,7 +195,7 @@ T["a socket that listens: no address of the other side, two options, and room fo
 		eq(set(fd, level, view("\1\0\0\0")), 0)
 		eq(select(2, set(fd, level, view("\1"))), K.EINVAL)
 		-- The same number means something else there.
-		refused("one of the values", set, fd, other, view("\1\0\0\0"))
+		refused("one of the allowed values", set, fd, other, view("\1\0\0\0"))
 	end
 	-- Others aren't there: the value of SO_ATTACH_FILTER has an address in it.
 	local ok, why = pcall(load, libraries.libc, "setsockopt")
@@ -207,7 +207,7 @@ T["a socket that listens: no address of the other side, two options, and room fo
 	eq(room:text(4, 4), "\127\0\0\1")
 	-- C says how long the address is, also if it wrote less.
 	refused("more than there was room for", s.getsockname, fd, new.Bytes(8))
-	refused("only the flags", s.accept4, fd, 1)
+	refused("only allowed flags", s.accept4, fd, 1)
 	assert(c.close(fd))
 	local file = c.open(support.root .. "/lua/path.lua", K.O_RDONLY)
 	eq(select(2, s.accept4(file, L.SOCK_CLOEXEC)), L.ENOTSOCK)
@@ -239,15 +239,15 @@ end
 T["files: only new ones are written"] = function()
 	local path = "/tmp/bind_test." .. c.getpid()
 	local create = K.O_CREAT + K.O_EXCL + K.O_WRONLY + K.O_CLOEXEC
-	refused("only the flags", c.open, path, K.O_CREAT + K.O_WRONLY)
-	refused("only the flags", c.open, "/tmp", K.O_TMPFILE)
-	refused("only the flags", c.open, "/proc/self/mem", K.O_WRONLY)
-	refused("only the flags", c.open, "/proc/self/mem", K.O_RDWR)
-	refused("only the flags", c.open, "/tmp", 2 ^ 26)
-	refused("flags that belong to it expected", c.open_O_CREAT, path, K.O_CREAT + K.O_WRONLY, 384)
-	refused("only the flags", c.open_O_CREAT, path, create + K.O_TRUNC, 384)
-	refused("only the flags", c.open_O_CREAT, path, create, 3583)
-	refused("only the flags", c.mkdir, path, 2559)
+	refused("only allowed flags", c.open, path, K.O_CREAT + K.O_WRONLY)
+	refused("only allowed flags", c.open, "/tmp", K.O_TMPFILE)
+	refused("only allowed flags", c.open, "/proc/self/mem", K.O_WRONLY)
+	refused("only allowed flags", c.open, "/proc/self/mem", K.O_RDWR)
+	refused("only allowed flags", c.open, "/tmp", 2 ^ 26)
+	refused("all required flags expected", c.open_O_CREAT, path, K.O_CREAT + K.O_WRONLY, 384)
+	refused("only allowed flags", c.open_O_CREAT, path, create + K.O_TRUNC, 384)
+	refused("only allowed flags", c.open_O_CREAT, path, create, 3583)
+	refused("only allowed flags", c.mkdir, path, 2559)
 	refused("zero", c.open, "a\0b", K.O_RDONLY)
 	refused("a whole number", c.open, path, 0.5)
 	local fd = assert(c.open_O_CREAT(path, create, 384))
@@ -265,7 +265,7 @@ T["files: only new ones are written"] = function()
 	eq(c.unlink(path), true)
 	file, reason = c.open(path, K.O_RDONLY)
 	eq(reason, K.ENOENT)
-	refused("only the flags", c.fcntl_F_SETFL, fd, K.O_DIRECT)
+	refused("only allowed flags", c.fcntl_F_SETFL, fd, K.O_DIRECT)
 end
 
 T["files: a closed Descriptor can't be used, and its number is given away once"] = function()
@@ -490,14 +490,14 @@ T["what C keeps can't be changed, and stays"] = function()
 	local bytes = new.Bytes(8)
 	bytes:put(0, "abcdefgh")
 	local blob = h.hb_blob_create_HB_MEMORY_MODE_READONLY(bytes)
-	refused("as C uses it", bytes.set, bytes, 0, 1)
-	refused("as C uses it", bytes.put, bytes, 0, "x")
+	refused("C is using it", bytes.set, bytes, 0, 1)
+	refused("C is using it", bytes.put, bytes, 0, "x")
 	refused("Keep a copy", h.hb_blob_create_HB_MEMORY_MODE_READONLY, h.hb_blob_get_data(blob))
 	refused("can only be read", c.read, assert(c.open("/dev/zero", 0)), bytes)
 	eq(bytes:get(0), 97)
 	local seen = h.hb_blob_get_data(blob)
 	h.hb_blob_destroy(blob)
-	refused("as C uses it", bytes.set, bytes, 0, 1)
+	refused("C is using it", bytes.set, bytes, 0, 1)
 	seen = seen:text(0, 8)
 	clean()
 	bytes:set(0, 65)
@@ -555,7 +555,7 @@ T["callbacks: a font that C made for the call"] = function()
 	h.hb_paint_funcs_set_push_clip_glyph_func(functions, function(_, _, one)
 		h.hb_font_set_scale(one, 1, 1)
 	end)
-	refused("nothing says what this hb_font_t is", paint, font, functions, 3)
+	refused("no claim says what this hb_font_t is", paint, font, functions, 3)
 end
 
 T["callbacks: an image that is kept outlives its font"] = function()
@@ -782,7 +782,7 @@ T["what doesn't return can't be called"] = function()
 	bind.core.state.is_in_use = false
 	local functions, problems = bind.load(libraries.libc, { "abort" })
 	eq(functions, nil)
-	eq(problems[1].message, "`abort` can't be used: the header says that it doesn't return once")
+	eq(problems[1].message, "`abort` can't be used: the header says that it doesn't return exactly once")
 end
 
 T["an order that nobody has looked at is a missing fact"] = function()
@@ -796,8 +796,8 @@ T["an order that nobody has looked at is a missing fact"] = function()
 	local derived = support.library("bind.derive")({ header = library.header, claims = list, version = "musl 1.2.6",
 		names = { "readdir" } })
 	eq(#derived.missing, 2)
-	eq(derived.missing[1].question, "nothing says whether the library has to be started first")
-	eq(derived.missing[2].question, "nothing says whether `dir` can be used in any state")
+	eq(derived.missing[1].question, "no claim says whether the library has to be started first")
+	eq(derived.missing[2].question, "no claim says whether `dir` can be used in any state")
 end
 
 T["starting a program: lists of texts, objects in our own memory, and numbers that are errors"] = function()
@@ -815,7 +815,7 @@ T["starting a program: lists of texts, objects in our own memory, and numbers th
 	end
 	local pid = p.posix_spawn("/bin/sh", actions, nil, { "sh", "-c", 'echo $# "$3" "$NAME"', "sh", unpack(texts) }, { "NAME=a value" })
 	eq(select(2, p.waitpid(pid, 0)), 0)
-	refused("something that is still there needs it", p.close, to)
+	refused("something that still exists needs it", p.close, to)
 	local bytes = new.Bytes(100)
 	eq(bytes:text(0, p.read(from, bytes)), "300 text 3 a value\n")
 	p.close(from)
@@ -826,7 +826,7 @@ T["starting a program: lists of texts, objects in our own memory, and numbers th
 	refused("a List(String) expected", p.posix_spawn, "/bin/true", nil, nil, "x", {})
 	refused("a String expected, not 1", p.posix_spawn, "/bin/true", nil, nil, { "x", 1 }, {})
 	refused("without zero bytes", p.posix_spawn, "/bin/true", nil, nil, { "x\0y" }, {})
-	refused("one of the values", p.posix_spawn_file_actions_addopen, actions, 1, "/dev/null", 1, 0)
+	refused("one of the allowed values", p.posix_spawn_file_actions_addopen, actions, 1, "/dev/null", 1, 0)
 	p.posix_spawn_file_actions_destroy(actions)
 	eq(actions:is_open(), false)
 	p.close(to)
@@ -865,8 +865,8 @@ T["a filter of system calls has no answer that says that all went well"] = funct
 	local filter = made.sock_filter(1)
 	filter:set_code(0, 6)
 	filter:set_k(0, P.SECCOMP_RET_ERRNO + 1)
-	refused("a number that it allows expected", filter.set_k, filter, 0, P.SECCOMP_RET_ERRNO)
-	refused("one of the values", filter.set_code, filter, 0, 0x16)
+	refused("an allowed number expected", filter.set_k, filter, 0, P.SECCOMP_RET_ERRNO)
+	refused("one of the allowed values", filter.set_code, filter, 0, 0x16)
 end
 
 T["claims: each says one thing, and is heard"] = function()
@@ -917,15 +917,15 @@ int f(const unsigned char *a, unsigned n, const row_t *r, int k);
 	for _, claim in ipairs(GOOD) do
 		eq(missing(claim, nil) ~= "", claim ~= "may_be_null(row_t.p)" and claim ~= "f: is_flags(k, 1, 2)")
 	end
-	expect("nothing says whether any content of `a` is safe", "f: takes_any(a)")
-	expect("nothing says what `k` is apart from its flags", "f: is_one_of(k, 0)")
-	expect("is_static(a) is about something that goes in", nil, "f: is_static(a)")
-	expect("nothing says whether C keeps or ends `a`", "f: keeps_nothing(a)", "f: is_static(a)")
+	expect("no claim says whether any content of `a` is safe", "f: takes_any(a)")
+	expect("no claim says what `k` is apart from its flags", "f: is_one_of(k, 0)")
+	expect("is_static(a) is about something that is passed to C", nil, "f: is_static(a)")
+	expect("no claim says whether C keeps or releases `a`", "f: keeps_nothing(a)", "f: is_static(a)")
 	expect("nothing keeps `a`, but a reference is taken", nil, "f: takes_reference(a)")
 	expect("no rule uses the claim", nil, "f: is_same(result, a)")
 	expect("the claims contradict each other about `a`", nil, "f: is_kept_by(a, r)")
 	expect("the claims contradict each other about `a`", "f: keeps_nothing(r)", "f: releases(a)")
-	expect("nobody knows what it means", nil, "f: keep_nothing(a)")
+	expect("there's no claim with this name", nil, "f: keep_nothing(a)")
 	expect("there's no parameter b", nil, "f: keeps_nothing(b)")
 	expect("it takes 1 arguments", nil, "f: keeps_nothing(a, n)")
 	expect("the claims allow different numbers for `k`", nil, "f: takes_any(k)")
@@ -974,8 +974,8 @@ int h(outer_t *o);
 	local TEXT, WHEN = "is_string(outer_t.u.text)", "is_only_for(outer_t.u.text, outer_t.kind, 1)"
 	-- A number is one, whatever it is. An address isn't.
 	expect("", "u.number")
-	expect("nothing says when `text`", "u.text")
-	expect("nothing says when `text`", "u.text", TEXT)
+	expect("no claim says when `text`", "u.text")
+	expect("no claim says when `text`", "u.text", TEXT)
 	expect("", "u.text", TEXT, WHEN)
 	expect("", "u.text", TEXT, "is_never_for(outer_t.u.text, outer_t.kind, 0, 2)")
 	expect("", "u.text", TEXT, "is_only_for(outer_t.u.text, outer_t.side.kind, 1)")
@@ -985,12 +985,12 @@ int h(outer_t *o);
 	expect("strange: is_only_for", "u.text", TEXT, "is_only_for(outer_t.u.text, outer_t.nothing, 1)")
 	-- What the inner struct says of itself doesn't say that it's there.
 	local INNER = { "is_string(inner_t.text)", "is_only_for(inner_t.text, inner_t.kind, 1)" }
-	expect("nothing says when `text`", "u.inner.text", INNER[1], INNER[2])
-	expect("nothing says when `text`", "u.inner.text", INNER[1], "is_only_for(outer_t.u.inner, outer_t.kind, 3)")
+	expect("no claim says when `text`", "u.inner.text", INNER[1], INNER[2])
+	expect("no claim says when `text`", "u.inner.text", INNER[1], "is_only_for(outer_t.u.inner, outer_t.kind, 3)")
 	expect("", "u.inner.text", INNER[1], INNER[2], "is_only_for(outer_t.u.inner, outer_t.kind, 3)")
 	expect("", "u.inner.text", INNER[1], "is_only_for(outer_t.u.inner.text, outer_t.kind, 3)")
 	-- Writing: not over what may be an address, and not what decides.
-	expect("nothing says when `number`", "u.set_number")
+	expect("no claim says when `number`", "u.set_number")
 	expect("", "u.set_number", "is_only_for(outer_t.u.number, outer_t.kind, 0)")
 	expect("", "set_kind")
 	expect("decides what else is in the struct", "set_kind", WHEN)
@@ -1000,14 +1000,14 @@ int h(outer_t *o);
 		"is_only_for(outer_t.u.text, outer_t.u.number, 3)")
 	-- One element of an array of addresses, and what is multiplied for its length.
 	local BYTES = "has_length_times(outer_t.bytes.0, outer_t.line.0, outer_t.kind, 0)"
-	expect("nothing says what", "bytes.0")
+	expect("no claim says what", "bytes.0")
 	expect("", "bytes.0", BYTES)
-	expect("nothing says what", "bytes.1", BYTES)
-	expect("nothing says what", "bytes", BYTES)
+	expect("no claim says what", "bytes.1", BYTES)
+	expect("no claim says what", "bytes", BYTES)
 	expect("", "bytes.1", "has_length(outer_t.bytes.1, 16)")
-	expect("nothing says what", "bytes.0", "has_length(outer_t.bytes.1, 16)")
+	expect("no claim says what", "bytes.0", "has_length(outer_t.bytes.1, 16)")
 	expect("strange: has_length", "bytes.1", "has_length(outer_t.bytes.2, 16)")
-	expect("isn't a number that says", "bytes.0", "has_length_times(outer_t.bytes.0, outer_t.wide, outer_t.kind, 0)")
+	expect("isn't a number that can be the length", "bytes.0", "has_length_times(outer_t.bytes.0, outer_t.wide, outer_t.kind, 0)")
 	expect("", "line.set_0")
 	expect("`line.0` is a length", "line.set_0", BYTES)
 	expect("", "line.set_1", BYTES)
@@ -1050,12 +1050,12 @@ T["headers that no compiler would like"] = function()
 			end, "linux-x86_64")
 		return library and library:derive({ name }).missing[1].question or trouble.message
 	end
-	eq(question("typedef struct x { int a; struct x b[2]; } x_t;\n", "x_t"), "it can't be given to Lua: the size of b isn't known")
+	eq(question("typedef struct x { int a; struct x b[2]; } x_t;\n", "x_t"), "it can't be passed to Lua: the size of b isn't known")
 	local lines = { "#define A0 1 1" }
 	for index = 1, 30 do
 		lines[#lines + 1] = ("#define A%d A%d A%d"):format(index, index - 1, index - 1)
 	end
-	eq(question(table.concat(lines, "\n") .. "\nint x[A30];\n", "x"), "its macros stand for too much")
+	eq(question(table.concat(lines, "\n") .. "\nint x[A30];\n", "x"), "its macros expand to too much text")
 end
 
 -- tests/bind/mistakes takes long and seldom runs, so a changed line would be noticed late.
@@ -1074,7 +1074,7 @@ T["nothing is read any more once C was called"] = function()
 	load(libraries.libc, "getpid").getpid()
 	bind.core.state.is_in_use = true
 	eq(bind.load(libraries.libc, { "getpid", "fcntl.F_GETFL", "O_CREAT" }) ~= nil, true)
-	local TOO_LATE = "libraries have to be loaded before the first call of C, which may change files that are trusted"
+	local TOO_LATE = "libraries must be loaded before the first call into C, because C code could change trusted files"
 	local functions, problems = bind.load(libraries.libc, { "mprotect" })
 	eq(functions, nil)
 	eq(problems[1].message, TOO_LATE)
@@ -1093,10 +1093,10 @@ T["a missing fact is an error with places"] = function()
 	eq(#problems, 4)
 	eq(problems[1].file, "a.lua")
 	eq(problems[1].from, 7)
-	eq(problems[1].message:match("^`mprotect` can't be used: `addr` can.t be given to Lua: nothing says whether there are addresses in what it points to, and 3 more facts are missing") ~= nil, true)
+	eq(problems[1].message:match("^`mprotect` can't be used: `addr` can.t be passed to Lua: no claim says whether there are addresses in what it points to, and 3 more facts are missing") ~= nil, true)
 	eq(problems[1].places[1].file:match("[^/]*$"), "mman.h")
 	eq(problems[2].message, "`nothing` can't be used: the header doesn't have it")
-	eq(problems[3].message:match("doesn't return once") ~= nil, true)
+	eq(problems[3].message:match("doesn't return exactly once") ~= nil, true)
 	eq(problems[4].message:match("it's a macro") ~= nil, true)
 end
 
@@ -1112,8 +1112,8 @@ T["another file than the library is refused"] = function()
 		.. support.architecture)
 	eq(try(support.root .. "/native/linux-" .. support.architecture .. "/libz.so"),
 		"it doesn't have hb_version_string, which the header declares")
-	eq(try(support.root .. "/lua/linux.lua"), "it's no library for a machine with 64 bits")
-	eq(try(support.root .. "/nothing"), "the library isn't there")
+	eq(try(support.root .. "/lua/linux.lua"), "it isn't a library for a 64-bit machine")
+	eq(try(support.root .. "/nothing"), "the library wasn't found")
 end
 
 -- Inflating ------------------------------------------------------------------------------------------------------------

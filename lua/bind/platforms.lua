@@ -48,7 +48,7 @@ local KNOWN = { ["linux-x86_64"] = linux("x86_64"), ["linux-aarch64"] = linux("a
 
 function platforms.find(name)
 	--: is(name, String)
-	return KNOWN[name] or error("nothing is known about the platform " .. name)
+	return KNOWN[name] or error("unknown platform " .. name)
 end
 --: is_function(platforms.find, { String }, { Platform })
 

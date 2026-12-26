@@ -1,4 +1,4 @@
--- Arrangements: ordinary functions. Whoever needs another one writes it; nothing else has to know.
+-- Layouts, as ordinary functions. Programs can write their own; nothing has to be registered.
 local controls = require("ui.control")
 local bars = require("ui.bar")
 local elements = require("ui.elements")
@@ -10,9 +10,9 @@ local M = {}
 
 local ceil, floor, max, min, huge = math.ceil, math.floor, math.max, math.min, math.huge
 
--- shares: how much of the room that is left over each child gets, by number; those without one get what they need.
+-- shares: by child number, its fraction of the remaining space; children without one get the size they need.
 
--- Children one below the other.
+-- Children below each other.
 function M.column(gap, shares)
 	--: is(gap, Number)
 	--: is(shares, Optional(List(Number)))
@@ -52,7 +52,7 @@ function M.column(gap, shares)
 end
 --: is_function(M.column, { Number, Optional(List(Number)) }, { elements.Arrange })
 
--- What is always there; what fills the rest; and what is beside that, `wide`, or below it if there is less than `least`. All of them have a height then.
+-- Three children: one that is always visible; one that fills the rest; and one beside that, with width `wide`, or below it if there is less space than `least`. All of them have a fixed height then.
 function M.beside_main(wide, least)
 	--: is(wide, Number)
 	--: is(least, Number)
@@ -83,8 +83,8 @@ function M.beside_main(wide, least)
 end
 --: is_function(M.beside_main, { Number, Number }, { elements.Arrange })
 
--- Children side by side, from where the person starts to read, centered on each other. What doesn't fit gets narrower,
--- each in proportion to how much it can.
+-- Children side by side in reading direction, vertically centered. If there isn't enough space, they get narrower,
+-- each in proportion to how much it can shrink.
 function M.row(gap, shares)
 	--: is(gap, Number)
 	--: is(shares, Optional(List(Number)))
@@ -131,7 +131,7 @@ function M.row(gap, shares)
 end
 --: is_function(M.row, { Number, Optional(List(Number)) }, { elements.Arrange })
 
--- The last child decides the size, with a margin around it; the others lie behind it and fill that.
+-- The last child determines the size, with a margin around it; the others are behind it and fill that size.
 function M.behind(across, down)
 	--: is(across, Number)
 	--: is(down, Number)
@@ -159,11 +159,11 @@ function M.behind(across, down)
 end
 --: is_function(M.behind, { Number, Number }, { elements.Arrange })
 
--- For a view: items one below the other. It starts at an item whose place is known and goes both ways until the view is
--- full, so it never needs the height of an item that isn't seen, and nothing seen moves when such a height turns out
--- different. Only what is scrolled past counts, and of that no more than one view: whoever goes further than that sees
--- nothing that was there before, so the rest is taken to be as high as those were on average.
--- lead, tail: room before the first and after the last one, which is scrolled away with them.
+-- For a view: items below each other. Starts at an item whose position is known and continues in both directions until the view is
+-- full. So it doesn't need the heights of invisible items, and visible items don't move when such a height turns out to be
+-- different. While scrolling, it measures at most one view height of the skipped items. The rest is assumed to have their average
+-- height, because nothing that was visible before remains visible anyway.
+-- lead, tail: space before the first and after the last item, which scrolls with them.
 local function lines(items, room, index, offset, lead, tail)
 	--: is(items, elements.Items)
 	--: is(room, elements.Room)
@@ -196,7 +196,7 @@ local function lines(items, room, index, offset, lead, tail)
 		while index <= count and y < height do
 			local child = items.at(index)
 			local w, h = child:measure(room.w, nil)
-			-- One that is narrower begins where the person begins to read.
+			-- Narrower items are aligned to the side where reading starts.
 			child:put(room.rtl and room.w - w or 0, y)
 			y, index, past, passed = y + h, index + 1, past + h, passed + 1
 			if past >= height and y < 0 then
@@ -207,13 +207,13 @@ local function lines(items, room, index, offset, lead, tail)
 		end
 		if index > count then y = y + tail + (room.under or 0) end
 		if y >= height or first == 1 and first_offset >= lead then return first, first_offset end
-		-- The end is above the bottom of the view, and there is more above.
+		-- The content ends above the bottom of the view although there is more above.
 		index, offset = first, first_offset + height - y
 	end
 end
 --: is_function(lines, { elements.Items, elements.Room, Number, Number, Number, Number }, { Number, Number })
 
--- columns(room) -> how many are side by side.
+-- columns(room) -> the number of columns.
 local function by_columns(columns)
 	--: is(columns, Function({ elements.Room }, { Number }))
 	return function(key, room, seen, index, count)
@@ -222,7 +222,7 @@ local function by_columns(columns)
 end
 --: is_function(by_columns, { Function({ elements.Room }, { Number }) }, { Function({ String, elements.Room, Number, Number, Number }, { Optional(Number) }) })
 
--- Several items side by side, as an item for lines(). below: room below it.
+-- Several items side by side, as an item for lines(). below: the space below it.
 local Line = {}
 Line.__index = Line
 
@@ -250,7 +250,7 @@ function Line:put(_, y)
 	--: is(y, Number)
 	for i = self.first, self.last do
 		local column = i - self.first
-		-- One that is narrower than its column begins where the person begins to read.
+		-- Items narrower than the column are aligned to the side where reading starts.
 		local child = self.items.at(i)
 		local w = child:measure(self.w, self.high)
 		child:put((self.rtl and self.n - 1 - column or column) * (self.w + self.gap) + (self.rtl and self.w - w or 0), y)
@@ -262,9 +262,9 @@ function Line:content() return nil end
 local function as_child(line) return line end
 --: is_function(as_child, { Line }, { elements.Child })
 
--- For a view: items side by side in as many equal columns of at least `least` as there is room for, each line of them as high as
--- its highest; without `least`, one below the other. What ui.lays.tiles and ui.lays.down are for a few.
--- lead, tail: room above and below all of them.
+-- For a view: items in as many equal columns of at least `least` as fit, each row as high as
+-- its highest item; without `least`, a single column. ui.lays.tiles and ui.lays.down do the same for few items.
+-- lead, tail: space above and below all of them.
 function M.grid(least, gap, lead, tail)
 	--: is(least, Optional(Number))
 	--: is(gap, Number)
@@ -295,7 +295,7 @@ function M.grid(least, gap, lead, tail)
 end
 --: is_function(M.grid, { Optional(Number), Number, Optional(Number), Optional(Number) }, { elements.Fill })
 
--- For a view of one thing that can be larger than the view, such as a text: at least as high as the view.
+-- For a view with a single item that can be larger than the view, such as a text: at least as high as the view.
 M.whole = { fill = function(items, room, _, offset)
 	if items.count == 0 then return 1, 0 end
 	local child, height = items.at(1), room.h or 0
@@ -306,8 +306,8 @@ M.whole = { fill = function(items, room, _, offset)
 end, by = function() return nil end }
 --: is(M.whole, elements.Fill)
 
--- For the view of a plane, whose only item is as large as the plane is shown. w, h: in the units of the plane; across: the bar from side to
--- side; path: of the view; on(): what is on it.
+-- For the view of a plane, whose only item is as large as the scaled plane. w, h: in the plane's units; across: the horizontal
+-- scroll bar; path: of the view; on(): the marks on the plane.
 function M.plane(plane, w, h, across, path, on)
 	--: is(plane, planes.Plane)
 	--: is(w, Number)
@@ -334,7 +334,7 @@ function M.plane(plane, w, h, across, path, on)
 end
 --: is_function(M.plane, { planes.Plane, Number, Number, bars.Bar, String, Function({}, { planes.On }) }, { elements.Fill })
 
--- What is on a plane: its picture under all the others, which are at those places on it. w, h: of the plane.
+-- The content of a plane: its picture below all others, which are placed at these positions. w, h: of the plane.
 function M.places_on(places, w, h)
 	--: is(places, List(planes.Area))
 	--: is(w, Number)
@@ -367,7 +367,7 @@ M.lines = { fill = function(items, room, index, offset) return lines(items, room
 end }
 --: is(M.lines, elements.Fill)
 
--- For groups above the others: where they go. Too large for the UI, they get as much of it as there is.
+-- Positions a group above the others, limited to the bounds of the UI.
 
 local function put_at(child, w, h, x, y, room)
 	--: is(child, elements.Child)
@@ -391,7 +391,7 @@ local function size(child, least, room)
 end
 --: is_function(size, { elements.Child, Number, elements.Room }, { Number, Number })
 
--- Below, or above if there is only room there; at least as wide as what it belongs to.
+-- Below the element it belongs to, or above if there's only space there; at least as wide as that element.
 function M.below(child, around, room)
 	--: is(child, elements.Child)
 	--: is(around, controls.Box)
@@ -402,7 +402,7 @@ function M.below(child, around, room)
 	put_at(child, w, h, room.rtl and around.x + around.w - w or around.x, y, room)
 end
 
--- After it, in the direction of reading, or before it if there is only room there: for submenus.
+-- After the element in reading direction, or before it if there's only space there: for submenus.
 function M.beside(child, around, room)
 	--: is(child, elements.Child)
 	--: is(around, controls.Box)
@@ -414,7 +414,7 @@ function M.beside(child, around, room)
 	put_at(child, w, h, x, around.y, room)
 end
 
--- With its corner at a place in what it belongs to: for menus that were asked for there.
+-- With its corner at a point in the element: for context menus.
 function M.at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)

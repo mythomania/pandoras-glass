@@ -1,12 +1,12 @@
--- The process that files what is known about things (finding.filed), and looks for them there, so that no window stands still meanwhile; and how it's asked.
+-- The process that maintains the indexes (finding.filed) and searches them, so that it doesn't block windows; and the interface to it.
 --
---   filing.serve({ library, memory, now_ms, wait, say, remove }): returns when nobody needs it any more
---     wait(ms) -> the questions since, each a packed list (finding.telling), or nil once nobody is there; ms: at most so long, -1 for any time. say(text): the answer; one for each question, in their order
---     remove(path): of a file that can't be read
---   filing.file(ask, path) -> a Filed: the file with this path, as the program sees it: the functions of finding.filed's File, each with a Told
---     take_out: at once, before what else waits, and what was in it is overwritten. delete(told): the whole file
---     ask(question, is_urgent, told): is_urgent: somebody waits for it. The process may be another one by now, so whatever it had open can be gone: then it's "not now"
---     search(conditions, told): looked_at_unix_seconds: when all things were gone through last, nil if they never were. go_on: nil after the last
+--   filing.serve({ library, memory, now_ms, wait, say, remove }): returns when it's no longer needed
+--     wait(ms) -> the questions since the last call, each a packed list (finding.telling), or nil when the program is gone; ms: the longest time to wait, -1 for no limit. say(text): sends an answer: one per question, in the same order
+--     remove(path): deletes a file that is corrupt
+--   filing.file(ask, path) -> a Filed: the program's interface to the file with this path: the functions of finding.filed's File, each with a Told
+--     take_out: runs immediately, before other waiting questions, and overwrites the deleted data. delete(told): deletes the whole file
+--     ask(question, is_urgent, told): is_urgent: someone is waiting for the answer. The process may have been restarted, which closes everything it had open; the result is then "not now"
+--     search(conditions, told): looked_at_unix_seconds: when the last complete pass was, nil if there was none. go_on: nil after the last part
 local c_rows = require("c.rows")
 local filed = require("finding.filed")
 local memories = require("bind.memory")
@@ -27,11 +27,11 @@ local M = {}
 --:     end_pass = Function({ String, Boolean, Number, results.Told(Nothing) }, { Running }), list_unread = Function({ Number, results.Told(List(String)) }, { Running }), give_up = Function({ String, results.Told(Nothing) }, { Running }),
 --:     search = Function({ List(property.Condition), results.Told(Answer) }, { Running }), close = Function({}, {}), delete = Function({ results.Told(Nothing) }, { Running }) }
 
--- So much of an answer is told at once: as many things, and after so long whatever there is by then.
+-- An answer is sent once it has this many things, or after this time with whatever has been found.
 local COUNT, MS = 16, 30
--- When nothing was asked for so long, what was deleted goes from the log.
+-- After this long without questions, deleted data is removed from the log.
 local REST_MS = 1000
--- Searches that nobody ended, as the window was closed in between.
+-- The maximum number of open searches. Some are never finished, for example because the window was closed.
 local SEARCHES = 200
 local AGAIN = "it isn't open here any more"
 
@@ -119,7 +119,7 @@ function M.serve(options)
 			local first = table.remove(rest, 1) or ""
 			if what == "take out" then
 				file:take_out(rest, first == "tree")
-				-- What was deleted isn't to be read here any more, and the log still has it.
+				-- The write-ahead log still contains the deleted data, which must not remain readable.
 				file:tidy()
 			elseif what == "end" then file:end_pass(first, rest[1] == "all", tonumber(rest[2]) or 0)
 			elseif what == "give up" then file:give_up(first)
@@ -172,7 +172,7 @@ function M.file(ask, path)
 		return send(what, rest, false, function(answer) if answer.is == "done" then told(results.nothing) else told(answer) end end)
 	end
 	--: is_function(nothing, { String, List(String), results.Told(Nothing) }, { Running })
-	-- The keys behind the first text of an answer.
+	-- The keys in an answer, after its first text.
 	local function list(told)
 		--: is(told, results.Told(List(String)))
 		return function(answer)

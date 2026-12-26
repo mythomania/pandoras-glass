@@ -1,13 +1,13 @@
--- Something that belongs to a window and stands beside it or over it, also beyond its edge: a popup of its own, as large as what is in it. It takes no keys by itself, as the window has them;
--- whoever has it hands on those that are for it.
+-- Something that belongs to a window and is shown beside or over it, possibly outside of its bounds: a separate popup that is as large as its content. It doesn't receive keys from the system, because the window has the keyboard focus;
+-- the caller passes on the keys that are meant for it.
 --
---   near.open(options) -> near, or nil and why there is none. options:
---     root: what is in it. kept: its own. place: where, as window.window's open_popup takes it, without a size
---     pointer(what, x, y, e) -> whether that is all: told of what the pointer does there, before what is in it is: "enter", "move", "leave", "press", "release". x, y: from the window's corner, in
---       logical pixels. cursor(shape): which one the pointer has over it from now on
---   near:event(e) -> whether it was for it. near:key(e) -> whether somebody in it took it. near:ime(e). near:field() -> the field in it that has the focus, as input has it
---   near:put(place): elsewhere. near:show(): draws if there is something to draw. near:is_drawn(). near:next_ms(). near:close()
---   near.gone: the compositor has closed it
+--   near.open(options) -> near, or nil and an error. options:
+--     root: the content. kept: its ui.kept. place: the position, as for open_popup in window.window, without a size
+--     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
+--       logical pixels. cursor(shape): called when the pointer's shape changes
+--   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
+--   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
+--   near.gone: whether the compositor has closed it
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
@@ -21,7 +21,7 @@ local M = {}
 
 local ceil, max = math.ceil, math.max
 
--- More than anything there needs, to find out how large it would like to be (logical pixels).
+-- Larger than any content, for measuring its preferred size (logical pixels).
 local ROOM = 4000
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
@@ -43,7 +43,7 @@ function M.open(o)
 	--: is(o, Options)
 	local win = o.win
 	local wants = { w = 1, h = 1 }
-	-- As large as what is in it wants to be, whatever room there is; how large that is, is the popup's size.
+	-- Gives the content its preferred size regardless of the available space, and saves that size for the popup.
 	local arrange = { widths = function(children)
 		local child = children.at(1)
 		return child:widths()
@@ -71,7 +71,7 @@ function Near:event(e)
 	--: is(e, windows.Event)
 	local popup, input, tell = self.popup, self.input, self.o.pointer
 	if self.gone or e.type == "key" or e.type == "ime" or e.type == "close" or e.type == "focus" or e.type == "decoration" then return false end
-	-- What is dragged over it is for whoever takes things, wherever that is.
+	-- Drags and touches are handled elsewhere, wherever they are.
 	if e.type == "drag" or e.type == "touch_down" or e.type == "touch_move" or e.type == "touch_up" or e.type == "touch_cancel" then return false end
 	if e.popup ~= popup then return false end
 	local left, top = popup:position()

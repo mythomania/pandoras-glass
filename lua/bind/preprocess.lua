@@ -210,7 +210,7 @@ function Preprocessor:substitute(macro, given, call)
 	local body = macro.body
 	self.spent = self.spent + #body
 	if self.spent > MOST then
-		self:fail(call, "its macros stand for too much")
+		self:fail(call, "its macros expand to too much text")
 		return result
 	end
 	local index = 1
@@ -250,7 +250,7 @@ function Preprocessor:substitute(macro, given, call)
 			elseif left and right and self.is_left_empty ~= #result then
 				local both = paste(left, right)
 				if not both then
-					self:fail(call, "'##' in " .. macro.name .. " makes no token of " .. left.text .. " and " .. right.text)
+					self:fail(call, "'##' in " .. macro.name .. " can't join " .. left.text .. " and " .. right.text .. " into a token")
 					return result
 				end
 				result[#result] = both
@@ -633,7 +633,7 @@ function Preprocessor:directive(reader, mark)
 	elseif text == "include" or text == "include_next" or text == "import" then
 		self:include(line_of(reader), name, text == "include_next")
 	elseif text == "error" then
-		self:fail(name, "the header refuses: " .. as_text(line_of(reader)))
+		self:fail(name, "#error in the header: " .. as_text(line_of(reader)))
 	elseif text == "pragma" then
 		self:pragma(line_of(reader))
 	elseif text == "warning" or text == "line" or text == "ident" or name.kind == "number" then

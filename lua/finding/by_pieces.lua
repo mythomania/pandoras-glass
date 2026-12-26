@@ -1,9 +1,9 @@
--- Texts in memory, found by any part of them without looking at the others: each is filed under every three bytes in a row that it has, and what has the rarest of those that are
--- asked for is looked at.
+-- An in-memory substring index: each text is indexed by all sequences of three bytes in it, and a search only checks the texts
+-- that contain the rarest sequence of the search.
 --
 --   by_pieces.new() -> { add(what, texts), find(parts) }
---     find: each, in the order they were added, of which every part is somewhere in one of its texts. All compared as unicode.folding has them. A part of one or two bytes doesn't
---     help to find anything: if there are no others, all texts are looked at
+--     find: the items for which each part occurs in one of their texts, in the order they were added. Compared with unicode.folding. Parts of one or two bytes
+--     can't use the index: if there are only such parts, all texts are checked
 local fold = require("unicode.folding")
 
 local LENGTH = 3

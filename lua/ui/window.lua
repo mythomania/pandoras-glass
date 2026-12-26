@@ -67,9 +67,9 @@ local M = {}
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
 --   wanted_cursor(): the pointer's, as this window would have it. send(e): as if the event had come from the desktop; what needs a press of the desktop's, such as moving the window, doesn't work with it
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
--- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
+-- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { uses_pointer = Boolean, cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
@@ -138,8 +138,8 @@ end
 -- inside: what somebody adds to it from outside has of it. show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
 --: Shown = { inside = Optional(Inside), ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
--- size(), forget(), go_to(): as window.window's own_size, forget and go_to. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
---: Opened = { close = Function({}, {}), go_to = Function({}, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
+-- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
+--: Opened = { close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
 
 local function open_one(system, o, where)
 	--: is(system, System)
@@ -148,6 +148,8 @@ local function open_one(system, o, where)
 	local first_w, first_h = 720, 640
 	--: is(first_w, Number)
 	--: is(first_h, Number)
+	-- What size() was last told that there's room for.
+	local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
 	local size = o.size
 	-- The side that is pulled here, "" for a corner and for what the desktop does by itself.
 	local pulled = ""
@@ -163,6 +165,7 @@ local function open_one(system, o, where)
 	local opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
 		size = size and function(w, h)
 			first_w, first_h = size(w, h)
+			room_w, room_h = w, h
 			local first = o.first
 			if first then return first.w, first.h end
 			return first_w, first_h
@@ -243,8 +246,11 @@ local function open_one(system, o, where)
 	local wanted_w, wanted_h = first_w, first_h
 	local function resize()
 		if not size then return end
-		local w, h = size(win:room())
+		-- Only what is in it changes the size, not that it's on another screen.
+		local w, h = size(room_w, room_h)
 		if w == wanted_w and h == wanted_h then return end
+		room_w, room_h = win:room()
+		w, h = size(room_w, room_h)
 		-- Tiled, it stays as it is.
 		if win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
 		wanted_w, wanted_h = w, h
@@ -337,6 +343,9 @@ local function open_one(system, o, where)
 			if not left then return show_cursor() end
 			e = left
 		end
+		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
+		local is_typed = e.type == "key" or e.type == "ime"
+		if is_typed then ui:update() end
 		if e.type == "pointer_button" then
 			if e.down and not e.popup then input:by_pointer() end
 		else
@@ -377,7 +386,8 @@ local function open_one(system, o, where)
 			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)
 			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.again then open_menu(win.w / 2, win.h / 2) end
-			if not is_taken and with then with.after(e) end
+			local above = overlay
+			if not is_taken and not (above and above.after(e)) and with then with.after(e) end
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then
@@ -512,7 +522,7 @@ function Windows:open(o, where)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return { close = shown.close, go_to = function() shown.win:go_to() end, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, come_forward = function()
+	return { close = shown.close, go_to = function() shown.win:go_to() end, reshape = function(within, cannot) shown.win:reshape(within, cannot) end, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, come_forward = function()
 		local from = self.used or shown.win
 		local token = self.passed
 		if not token and from ~= shown.win then token = from:ask_to_show() end
@@ -523,6 +533,12 @@ function Windows:open(o, where)
 	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
 end
 --: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
+
+-- What comes forward now, before anything else is waited for, does so in the name of whoever got this token from the desktop, such as the program that started this one, and not in that of the window used last.
+function Windows:in_name_of(token)
+	--: is(token, String)
+	self.passed = token
+end
 
 function Windows:copy(text)
 	--: is(text, String)

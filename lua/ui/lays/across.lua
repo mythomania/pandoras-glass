@@ -1,11 +1,11 @@
--- Side by side, each as wide as it would like to be but never wider than the room, centered on each other; on another line if
+-- Side by side, vertically centered, each at its preferred width but at most the available width. Wraps to another line if
 -- they don't fit.
 local types = require("ui.lays.types")
 
 local max, min = math.max, math.min
 
 --: Across = { kind = "across", gap = Optional(Number) }
--- What stands on one line: from first to last.
+-- The children on one line: from first to last.
 --: Line = { first = Number, last = Number, high = Number }
 
 return function(o)

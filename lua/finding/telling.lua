@@ -1,9 +1,9 @@
--- How the program and the process that files things (finding.filed) say to each other what is known and what is wanted: lists of texts. A record in the file is one of these, too.
+-- The protocol between the program and the indexing process (finding.filed): lists of texts. Records in the index file use the same format.
 --
---   telling.packed(list) -> all of them as one text. telling.unpacked(text) -> the list
---   telling.reader() -> read(bytes) -> the texts that `packed` was given and that are whole now, however the bytes were cut
---   telling.put_properties(out, properties), telling.put_conditions(out, conditions): behind what is in the list `out`
---   telling.taker(list, from) -> { text(), number(), properties(), conditions() }: what comes next. An error if it isn't there
+--   telling.packed(list) -> the list as one text. telling.unpacked(text) -> the list
+--   telling.reader() -> read(bytes) -> the packed texts that are now complete, regardless of how the bytes were split
+--   telling.put_properties(out, properties), telling.put_conditions(out, conditions): append to the list `out`
+--   telling.taker(list, from) -> { text(), number(), properties(), conditions() }: read the next value. Throws an error if it's missing
 local property = require("finding.property")
 
 local M = {}
@@ -19,7 +19,7 @@ function M.packed(list)
 end
 --: is_function(M.packed, { List(String) }, { String })
 
--- The texts from `at` on, and where the first one begins that isn't whole.
+-- The complete texts from `at` on, and the position of the first incomplete one.
 local function whole(text, at)
 	--: is(text, String); is(at, Number)
 	local list = {}
@@ -42,7 +42,7 @@ end
 --: is_function(M.unpacked, { String }, { List(String) })
 
 function M.reader()
-	-- needed: how many bytes it takes at least until something is whole, so that a large one isn't put together again for each piece of it.
+	-- needed: the minimum number of bytes until something is complete, so that a large text isn't concatenated again for each chunk.
 	local parts, size, needed = {}, 0, 0
 	--: is(parts, List(String))
 	return function(bytes)
@@ -76,7 +76,7 @@ function M.put_properties(out, properties)
 end
 --: is_function(M.put_properties, { List(String), List(property.Property) }, {})
 
--- The name of a condition can be missing, and so can a limit: "" then, or what is there behind "=".
+-- Condition names and limits can be missing: "" stands for that, and values have the prefix "=".
 local function put_optional(out, value)
 	--: is(out, List(String)); is(value, Optional(String))
 	out[#out + 1] = value and "=" .. value or ""

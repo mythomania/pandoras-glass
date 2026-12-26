@@ -1,6 +1,7 @@
 -- A file with data is what is in it: a tree of entries, or its text, which are two views of one open text (everything.open_text), so that both have one undo and one Save.
 --
---   data(coloring, view_of) -> a Way. coloring: as open_text.open has it. view_of(name, size_bytes): whether a file opens as the "tree" or as "text"; what was chosen for a file is remembered with its window
+--   data(coloring, view_of) -> a Way. coloring: as open_text.open has it. view_of(format): whether the person wants files of that format as a "tree" or as "text"; nil: as a tree, unless it's too large to be changed quickly there. What was chosen for
+--     a file is remembered with its window
 local changes = require("things.changes")
 local controls = require("ui.control")
 local descriptions = require("data.description")
@@ -67,12 +68,13 @@ end
 --: is_function(at_level, { String, Number, Optional(looks.Color) }, { looks.Rule })
 
 return function(coloring, view_of)
-	--: is(coloring, open_text.Coloring); is(view_of, Function({ String, Number }, { String }))
+	--: is(coloring, open_text.Coloring); is(view_of, Function({ String }, { Optional(String) }))
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
-		local spoken = languages.of(around.thing.name)
-		if not spoken then return told(nil) end
+		local format = languages.of(around.thing.name)
+		if not format then return told(nil) end
+		local spoken = format.language
 		local function join(base, mine, theirs)
 			--: is(base, String); is(mine, String); is(theirs, String)
 			local both, twice = settings.join(spoken, base, mine, theirs)
@@ -84,7 +86,12 @@ return function(coloring, view_of)
 		--: is(join, open_text.Join)
 		open_text.open(around, coloring, join, function(text)
 			if not text then return told(nil) end
-			local noted, saved, scale, is_text = changes.new(), text.saved, 1, (text.saved.as or view_of(around.thing.name, #text.field:text())) == "text"
+			local noted, saved, scale = changes.new(), text.saved, 1
+			local chosen = nil --: is(chosen, Optional(String))
+			for _, one in ipairs({ "text", "tree" }) do if saved.as == one then chosen = one end end
+			local wanted = chosen or view_of(format.id)
+			local is_large = wanted == nil and #text.begun > format.most_bytes
+			local is_text = wanted == "text" or is_large
 			if type(saved.scale) == "number" then scale = saved.scale end
 			local opened = nil --: is(opened, Optional(List(String)))
 			local kept_open = saved.open
@@ -242,11 +249,12 @@ return function(coloring, view_of)
 				local now = view
 				if as_text then
 					around.edited(false)
+					opened = structure.out()
 					structure.to_text()
 					searched = nil
 					text.field:ask()
 				end
-				is_text = as_text
+				is_text, is_large, chosen = as_text, false, as_text and "text" or "tree"
 				if now then now.tools = not as_text and tools or nil end
 				if not as_text then structure.from_text() end
 				noted:wrote("page")
@@ -272,7 +280,8 @@ return function(coloring, view_of)
 			local made = { page = function()
 				noted:read("page")
 				if not is_text then return structure_page() end
-				return text.page(around.seen("text", around.thing).text(scale))
+				local sheet = around.seen("text", around.thing).text(scale)
+				return text.page(sheet, is_large and { { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }, { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show(false) end } } or {})
 			end, size = function()
 				local lines, source = 1, list.o.source
 				for i = 1, math.min(source.count(), 40) do
@@ -286,8 +295,9 @@ return function(coloring, view_of)
 			end, close = text.close, closing = text.closing, unsaved = text.unsaved, out = function()
 				if not is_text then structure.to_text() end
 				local open_now = {} --: is(open_now, List(json.Json))
-				for i, key in ipairs(structure.out()) do open_now[i] = key end
-				return text.out({ scale = scale, as = is_text and "text" or "tree", open = { is = "list", items = open_now } })
+				-- As text it isn't read, only to say this.
+				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
+				return text.out({ scale = scale, as = chosen, open = { is = "list", items = open_now } })
 			end, actions = function()
 				local out = text.actions()
 				local function add(id, run)
@@ -323,7 +333,7 @@ return function(coloring, view_of)
 				add("entry_down", function() structure.move(1) end)
 				return out
 			end, label = function(id) return id == "remove_entry" and structure.removing() or nil end, tools = not is_text and tools or nil, history = history, zoom = function(by)
-				scale = math.max(0.5, math.min(4, scale * by))
+				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("page")
 				around.keep()
 			end, is_paper = true, looked = text.looked, reload = text.reload } --: is(made, way.View)

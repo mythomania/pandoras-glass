@@ -248,9 +248,9 @@ return function(library, wanted)
 		--: is(fn, Function_); is(subject, String); is(type, Type); is(index, Number)
 		local by = releaser(type, fn.name)
 		local from = first_object(fn, index)
-		if by and (index > 0 or has_word(fn.name, MAKING) or not from) then return "is_released_by(" .. subject .. ", " .. by .. ")", "a function that makes something gives it away" end
-		if from then return "points_into(" .. subject .. ", p" .. from .. ")", "what a function finds in an object belongs to that" end
-		return "is_static(" .. subject .. ")", "what nobody can end stays"
+		if by and (index > 0 or has_word(fn.name, MAKING) or not from) then return "is_released_by(" .. subject .. ", " .. by .. ")", "the caller owns what a function creates" end
+		if from then return "points_into(" .. subject .. ", p" .. from .. ")", "a pointer from inside an object belongs to that object" end
+		return "is_static(" .. subject .. ")", "something without a release function is static"
 	end
 
 	-- The callback that a `void *` belongs to: the closest one before it, or the first after it.
@@ -278,101 +278,101 @@ return function(library, wanted)
 	local function answer(fn, missing, subject, index, inner)
 		--: is(fn, Function_); is(missing, Missing); is(subject, String); is(index, Number); is(inner, String)
 		local question, param = missing.question, fn.params[index]
-		if question:find("has to be started first", 1, true) then return "needs_no_start()", "a library is ready when it's loaded" end
+		if question:find("has to be started first", 1, true) then return "needs_no_start()", "a library needs no initialization" end
 		if question:find("can be used in any state", 1, true) then
 			local name = missing.answers:match("takes_any_order%(([%w_]+)%)")
-			return name and "takes_any_order(" .. name .. ")" or nil, "an object is ready once there is one"
+			return name and "takes_any_order(" .. name .. ")" or nil, "an object is usable as soon as it exists"
 		elseif question:find("which result means failure", 1, true) then
 			local result = resolve(fn.result)
-			if result.kind == "pointer" then return "is_failure(NULL)", "NULL is no object" end
-			if result.kind == "integer" and not result.unsigned then return "is_failure_below(0)", "numbers below 0 are failures" end
-			return "never_fails()", "a result that has no room for a failure is none"
-		elseif question:find("that nobody else has the result", 1, true) then
-			return "is_new(result)", "a function that makes something gives it away"
+			if result.kind == "pointer" then return "is_failure(NULL)", "NULL means failure" end
+			if result.kind == "integer" and not result.unsigned then return "is_failure_below(0)", "negative numbers mean failure" end
+			return "never_fails()", "a result type without negative numbers or NULL means no failure"
+		elseif question:find("that the caller is the only owner of the result", 1, true) then
+			return "is_new(result)", "the caller owns what a function creates"
 		elseif question:find("what the result points to", 1, true) then
-			if is_text(fn.result) then return "is_string(result)", "char * is a text" end
+			if is_text(fn.result) then return "is_string(result)", "char * is a string" end
 			local name, target = object_of(fn.result), pointee(fn.result)
-			if target and target.record and is_plain(target) and is_const(fn.result) and not releaser(fn.result) then return "is_one(result)", "a struct without addresses is a value" end
+			if target and target.record and is_plain(target) and is_const(fn.result) and not releaser(fn.result) then return "is_one(result)", "a const struct without addresses is a value" end
 			return name and "is_handle(result, " .. name .. ")" or pointee(fn.result) and is_number(fn.result) and "is_one(result)" or nil,
-				"a pointer to a struct that a library gives is an object"
-		elseif question:find("how long the result is valid", 1, true) or question:find("who ends", 1, true) and subject == "result" then
+				"a returned pointer to a struct is an object"
+		elseif question:find("how long the result is valid", 1, true) or question:find("who releases", 1, true) and subject == "result" then
 			return owner(fn, "result", fn.result, 0)
-		elseif question:find("has to end", 1, true) or question:find("nothing says that it ends", 1, true) then
-			return "releases(p1)", "a function called free ends its object"
+		elseif question:find("has to end", 1, true) or question:find("no claim says that it releases", 1, true) then
+			return "releases(p1)", "a function called free releases its object"
 		end
-		if subject == "result" and question:find("which numbers are safe", 1, true) then return "takes_any(result)", "a number that a library gives is any" end
+		if subject == "result" and question:find("which numbers are safe", 1, true) then return "takes_any(result)", "any returned number is allowed" end
 		if not param then return nil end
-		local general = question:match("nothing says which values of `([%w_.]+)` are safe")
-		if general and general:find(".", 1, true) and not general:find("^p%d+%.") then return "takes_any(" .. general .. ")", "a library looks at the numbers it's given" end
-		general = question:match("nothing is known about the address `([%w_.]+)`")
-		if general and general:find(".", 1, true) and not general:find("^p%d+%.") then return "may_be_null(" .. general .. ")", "an address in a struct can be left out" end
+		local general = question:match("no claim says which values of `([%w_.]+)` are safe")
+		if general and general:find(".", 1, true) and not general:find("^p%d+%.") then return "takes_any(" .. general .. ")", "libraries validate numbers" end
+		general = question:match("no claim describes the address `([%w_.]+)`")
+		if general and general:find(".", 1, true) and not general:find("^p%d+%.") then return "may_be_null(" .. general .. ")", "an address in a struct can be NULL" end
 		if inner ~= "" then
 			-- About a parameter of a callback.
-			if question:find("how long", 1, true) and inner_kind(param.type, inner) == "void" then return "is_data_for(" .. subject .. ", p" .. index .. ")", "the void * of a callback is its data" end
-			if question:find("how long", 1, true) then return "is_valid_during(" .. subject .. ", p" .. index .. ")", "what a callback gets is there until it returns" end
+			if question:find("how long", 1, true) and inner_kind(param.type, inner) == "void" then return "is_data_for(" .. subject .. ", p" .. index .. ")", "the void * parameter of a callback is its data" end
+			if question:find("how long", 1, true) then return "is_valid_during(" .. subject .. ", p" .. index .. ")", "arguments of a callback are valid until it returns" end
 			if question:find("points to", 1, true) then
 				local place = inner_kind(param.type, inner)
-				if place == "void" then return "is_data_for(" .. subject .. ", p" .. index .. ")", "the void * of a callback is its data" end
-				return place == "text" and "is_string(" .. subject .. ")" or nil, "char * is a text"
+				if place == "void" then return "is_data_for(" .. subject .. ", p" .. index .. ")", "the void * parameter of a callback is its data" end
+				return place == "text" and "is_string(" .. subject .. ")" or nil, "char * is a string"
 			end
 			return nil
 		end
 		local to = pointee(param.type)
 		local called = called_with(fn, index)
-		if called then return "is_data_for(" .. subject .. ", p" .. called .. ")", "void * beside a callback is its data" end
-		if question:find("which numbers are safe", 1, true) then return "takes_any(" .. subject .. ")", "a library looks at the numbers it's given"
-		elseif question:find("whether any content", 1, true) then return "takes_any(" .. subject .. ")", "a library looks at what it's given"
+		if called then return "is_data_for(" .. subject .. ", p" .. called .. ")", "void * next to a callback is its data" end
+		if question:find("which numbers are safe", 1, true) then return "takes_any(" .. subject .. ")", "libraries validate numbers"
+		elseif question:find("whether any content", 1, true) then return "takes_any(" .. subject .. ")", "libraries validate their input"
 		elseif question:find("how long C calls", 1, true) then
 			local object = first_object(fn, index)
-			if object and has_word(fn.name, KEEPING) then return "is_called_until(" .. subject .. ", p" .. object .. ")", "a callback that is set stays with its object" end
-			return "is_called_during(" .. subject .. ")", "a callback is only called by the function that gets it"
-		elseif question:find("any answer of", 1, true) then return "takes_any_answer(" .. subject .. ")", "a library looks at an answer"
-		elseif question:find("fails", 1, true) then return "is_answer_after_error(" .. subject .. ", -1)", "a callback says -1 for a failure"
-		elseif question:find("who ends the text", 1, true) then
+			if object and has_word(fn.name, KEEPING) then return "is_called_until(" .. subject .. ", p" .. object .. ")", "a callback that is set is kept by its object" end
+			return "is_called_during(" .. subject .. ")", "a callback is only called during the call that it's passed to"
+		elseif question:find("any answer of", 1, true) then return "takes_any_answer(" .. subject .. ")", "libraries validate the results of callbacks"
+		elseif question:find("fails", 1, true) then return "is_answer_after_error(" .. subject .. ", -1)", "a callback returns -1 for a failure"
+		elseif question:find("who releases the string", 1, true) then
 			local free = text_releaser()
 			local place = pointee(param.type)
 			local text = place and place.to
-			if text and (text.const or resolve(text).const) then return "is_static(" .. subject .. ")", "a const text stays the library's" end
-			return free and "is_released_by(" .. subject .. ", " .. free .. ")" or nil, "a text that a function made is ended by the library's free, or else by C's"
-		elseif question:find("who ends", 1, true) and to then
+			if text and (text.const or resolve(text).const) then return "is_static(" .. subject .. ")", "a const string belongs to the library" end
+			return free and "is_released_by(" .. subject .. ", " .. free .. ")" or nil, "a returned string is released with the library's free function, or else with C's"
+		elseif question:find("who releases", 1, true) and to then
 			return owner(fn, subject, to, index)
-		elseif question:find("keeps or ends", 1, true) or question:find("whether C keeps", 1, true) then
-			if ends(fn) then return "releases(" .. subject .. ")", "a function called free ends its object" end
+		elseif question:find("keeps or releases", 1, true) or question:find("whether C keeps", 1, true) then
+			if ends(fn) then return "releases(" .. subject .. ")", "a function called free releases its object" end
 			local made = object_of(fn.result) and releaser(fn.result) and has_word(fn.name, MAKING)
 			-- A complete struct that contains addresses is usually a list of settings, which is read immediately.
 			local is_settings = to and to.record and to.record.is_complete and not is_plain(to) and not releaser(param.type)
 			-- `int *error` is an out parameter, which the created object doesn't keep.
 			local is_place = is_number(param.type) and not is_const(param.type)
-			if made and not is_text(param.type) and not is_settings and not is_place then return "is_kept_by(" .. subject .. ", result)", "what is made of something may go on using it" end
+			if made and not is_text(param.type) and not is_settings and not is_place then return "is_kept_by(" .. subject .. ", result)", "a new object may keep using what it was created from" end
 			local object = first_object(fn, index)
 			if object and object < index and not is_text(param.type) and not object_of(param.type) and is_const(param.type) and has_word(fn.name, KEEPING) then
-				return "is_kept_by(" .. subject .. ", p" .. object .. ")", "what is set in something may stay in use"
+				return "is_kept_by(" .. subject .. ", p" .. object .. ")", "what is set on an object may be kept by it"
 			end
-			return "keeps_nothing(" .. subject .. ")", "what a function is given is only used until it returns"
-		elseif question:find("addresses in what", 1, true) then return "is_plain(" .. subject .. ")", "void * is data"
+			return "keeps_nothing(" .. subject .. ")", "arguments are only used during the call"
+		elseif question:find("addresses in what", 1, true) then return "is_plain(" .. subject .. ")", "void * points to plain data"
 		elseif question:find("points to", 1, true) and to then
 			local own = handle(subject, param.type)
-			if own then return own, "what a library ends is an object" end
+			if own then return own, "what a library can release is an object" end
 			-- An out parameter for an object or a text. After a count, it's a list of objects, which isn't supported.
 			local before = fn.params[index - 1]
 			if to.kind == "pointer" and before and resolve(before.type).kind == "integer" and has_word(before.name ?? "", { "count", "n", "num", "len" }) then return nil end
 			local inside = to.kind == "pointer" and to.to and resolve(to.to) or nil
 			if inside and inside.kind == "integer" and inside.size == 1 and not (resolve(param.type).to ?? to).const then
-				return "is_string_at(" .. subject .. ")", "char ** is a place for a text"
+				return "is_string_at(" .. subject .. ")", "char ** receives a string"
 			end
 			if inside and object_of(to) and not to.const then
 				local own = "is_handle(" .. subject .. ", " .. (object_of(to) or "") .. ")"
-				return said[fn.name .. " " .. own] and "is_one(" .. subject .. ")" or own, "a place for a pointer to a struct gets an object"
+				return said[fn.name .. " " .. own] and "is_one(" .. subject .. ")" or own, "a pointer to a pointer to a struct receives an object"
 			end
 			local length = length_of(fn, index)
 			if length then
-				return (to.kind == "void" and "is_size_of(p" or "is_length_of(p") .. length .. ", " .. subject .. ")", "a length stands behind its memory"
-			elseif is_text(param.type) and is_const(param.type) then return "is_string(" .. subject .. ")", "const char * is a text"
+				return (to.kind == "void" and "is_size_of(p" or "is_length_of(p") .. length .. ", " .. subject .. ")", "a length follows its memory"
+			elseif is_text(param.type) and is_const(param.type) then return "is_string(" .. subject .. ")", "const char * is a string"
 			elseif to.kind == "void" then return nil end
-			return "is_one(" .. subject .. ")", "a pointer without a length leads to one value"
-		elseif missing.answers:find("^only_writes") or question:find("wants to find", 1, true) or question:find("whether C writes", 1, true) then
-			return "only_writes(" .. subject .. ")", "a pointer that isn't const is for a result"
-		elseif question:find("doesn't write to", 1, true) then return "only_reads(" .. subject .. ")", "a text isn't changed" end
+			return "is_one(" .. subject .. ")", "a pointer without a length points to one value"
+		elseif missing.answers:find("^only_writes") or question:find("what C expects", 1, true) or question:find("whether C writes", 1, true) then
+			return "only_writes(" .. subject .. ")", "a pointer that isn't const receives a result"
+		elseif question:find("doesn't write to", 1, true) then return "only_reads(" .. subject .. ")", "strings aren't changed" end
 		return nil
 	end
 	--: is_function(answer, { Function_, Missing, String, Number, String }, { Optional(String), Optional(String) })
@@ -432,21 +432,21 @@ return function(library, wanted)
 			if fn and (index > 1 or object_of(fn.result)) and (index ~= first_object(fn, 0) or has_word(fn.name, MAKING) and releaser(fn.result) ~= nil) and to and (to.kind == "record" and object_of(param.type) or is_text(param.type) and is_const(param.type) and not length_of(fn, index))
 				and not looked_up[name] then
 				local own = by_function[name] ?? {}
-				own[#own + 1] = "--:   from(\"convention\", \"what comes after the object can be left out\")\n--:   may_be_null(p" .. index .. ")"
+				own[#own + 1] = "--:   from(\"convention\", \"parameters after the object can be NULL\")\n--:   may_be_null(p" .. index .. ")"
 				by_function[name] = own
 			end
 			-- A program's arguments from main: `char ***argv`.
 			local second = to and to.kind == "pointer" and to.to and resolve(to.to) or nil
 			if fn and second and second.kind == "pointer" and second.to and resolve(second.to).size == 1 and not looked_up[name] then
 				local own = by_function[name] ?? {}
-				own[#own + 1] = "--:   from(\"convention\", \"a program's arguments can be left out\")\n--:   may_be_null(p" .. index .. ")\n--:   is_one_of(p" .. index .. ", NULL)"
+				own[#own + 1] = "--:   from(\"convention\", \"a program's arguments can be NULL\")\n--:   may_be_null(p" .. index .. ")\n--:   is_one_of(p" .. index .. ", NULL)"
 				by_function[name] = own
 			end
 			-- git_index_write_tree(git_oid *out, git_index *index): an out parameter for a value is the first one, or has a typical name.
 			if fn and to and to.kind == "record" and is_plain(to) and not is_const(param.type) and not releaser(param.type) and not looked_up[name]
 				and (index == 1 and first_object(fn, 1) or has_word(param.name ?? "", { "out", "ret", "result" })) then
 				local own = by_function[name] ?? {}
-				own[#own + 1] = "--:   from(\"convention\", \"a value to fill in comes first\")\n--:   is_one(p" .. index .. ")\n--:   only_writes(p" .. index .. ")"
+				own[#own + 1] = "--:   from(\"convention\", \"an output value comes first\")\n--:   is_one(p" .. index .. ")\n--:   only_writes(p" .. index .. ")"
 				by_function[name] = own
 			end
 		end
@@ -456,7 +456,7 @@ return function(library, wanted)
 		local tag, by = place and object_of(place.type), place and releaser(place.type)
 		if fn and place and target and target.record and target.record.is_complete and tag and by and not is_const(place.type) and not given[tag]
 			and first_object(fn, 1) and not looked_up[name] then
-			by_function[name] = { "--:   from(\"convention\", \"an object to fill in comes first\")\n--:   is_handle(p1, " .. tag .. ")\n--:   is_released_by(p1, " .. by .. ")\n--:   only_writes(p1)\n--:   is_new(p1)" }
+			by_function[name] = { "--:   from(\"convention\", \"an object to initialize comes first\")\n--:   is_handle(p1, " .. tag .. ")\n--:   is_released_by(p1, " .. by .. ")\n--:   only_writes(p1)\n--:   is_new(p1)" }
 		end
 		local own = by_function[name]
 		if own then learn({ block(name, own) }) end
@@ -544,7 +544,7 @@ return function(library, wanted)
 			end
 			if claim and not said[claim] then
 				said[claim] = true
-				local line = "--:   from(\"convention\", \"what an object shows can be read\")\n--:   " .. claim
+				local line = "--:   from(\"convention\", \"the fields of an object can be read\")\n--:   " .. claim
 				general[#general + 1] = line
 				fresh[#fresh + 1] = line
 			end
