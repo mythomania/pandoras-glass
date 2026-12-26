@@ -167,6 +167,7 @@ function M.new(look, is_blurred)
 		rules.search_button = { of = "button", fill = pressed.fill, line = pressed.line, across = 0.5, down = 0.125, round = 0.375 * round, when = { { hovered = true, fill = soft }, { off = true, color = palest } } }
 		rules.search_check = { of = "check", size = 0.875, down = 0.125 }
 		rules.search_note = { of = "text", size = 0.875, down = 0.1875 }
+		rules.both = rules.both or { lay = { kind = "across", gap = 0.375 } }
 		rules.box = rules.box or { line = lined, round = 0.1875 * round }
 		return rules
 	end
