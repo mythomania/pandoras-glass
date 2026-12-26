@@ -19,6 +19,8 @@
 --     count: how many pictures it has, one after the other; lengths: how long each is seen (seconds), or nil if there's only one
 --     has_alpha: whether it can have transparent pixels
 --     profile: the ICC profile, a String, or nil
+--     bits: per color, as it's stored, 32 for numbers with a point; is_gray: it has no other colors
+--     numbers: its colors by the numbers of ITU-T H.273, "primaries curve", if they aren't sRGB and no profile says what they are; or nil
 --     problem: that a part of it may be broken, of the first one if there are several, or why its colors aren't exact; or nil
 --     read(options, done): done(image, why). options, all optional:
 --       number: which of its pictures, from 0
@@ -27,10 +29,11 @@
 --       is_mean: true: where it gets smaller, each pixel is the mean of those that it covers, and nothing beside the part is needed for it
 --       is_stored: true for the colors as they are in the file, whatever they mean, and not multiplied by the alpha: for a program that
 --         changes the picture. An image like that isn't one to draw
+--       is_deep: true: as is_stored, but with 16 bits per color, in `deep` of the image: red, green, blue and alpha of each pixel. Its `px` is empty. The size can't be a different one
 --     close(): what was asked for and isn't there yet never comes
 --   Image: { px, w, h }, as draw.list's image takes them; and { number, length, lengths }; and { width, height }: the picture's; and of: a Known, for the next time that it's opened
 --
--- An image has the colors of sRGB with 8 bits. More bits in the file are rounded.
+-- An image has the colors of sRGB with 8 bits. More bits in the file are rounded, unless `is_deep` is asked for.
 local colors = require("picture.colors")
 local files = require("files.on_disk")
 local finishing = require("picture.finish")
@@ -61,9 +64,10 @@ local MOST_TEXT = 2 ^ 25
 --: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
 --: Size = { width = Number, height = Number }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
---: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean) }
+--: extends(Part, finishing.Area)
+--: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean), is_deep = Optional(Boolean) }
 --: Known = { width = Number, height = Number, count = Number, has_alpha = Boolean }
---: Image = { px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, of = Optional(Known) }
+--: Image = { deep = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, of = Optional(Known) }
 --: extends(Image, raster.Image)
 
 -- Of whoever asked for something. ends: what cancelling does besides, or nil.
@@ -119,7 +123,7 @@ local function read_about(self, all, profile)
 	for text in all:gmatch("(%Z*)%z") do list[#list + 1] = text end
 	local w, h, way = tonumber(list[1]), tonumber(list[2]), tonumber(list[3])
 	if not w or not h or not way or not (w >= 1 and h >= 1 and w <= 2 ^ 24 and h <= 2 ^ 24 and w % 1 == 0 and h % 1 == 0 and w * h <= 2 ^ 32)
-		or not (way >= 1 and way <= 8 and way % 1 == 0) or #list ~= 8 then
+		or not (way >= 1 and way <= 8 and way % 1 == 0) or #list ~= 11 then
 		error("the decoder returned invalid data", 0)
 	end
 	local lengths = {}
@@ -136,6 +140,7 @@ local function read_about(self, all, profile)
 	self.has_alpha, self.alpha_apart, self.format = list[4] == "1", list[5] == "1", list[6] or ""
 	self.count, self.lengths = max(1, #lengths), #lengths > 1 and lengths or nil
 	self.problem, self.profile = list[7] ~= "" and list[7] or nil, profile
+	self.bits, self.is_gray, self.numbers = tonumber(list[9]) or 8, list[10] == "1", not profile and (list[11] or ""):match("^%d+ %d+$") or nil
 	self.change = nil
 	if profile then
 		local change, why = colors.colors(profile, self.pool.opts.memory)
@@ -334,6 +339,33 @@ local function wanted(self, options)
 end
 --: is_function(wanted, { Picture, Wanted }, { Part, Number, Number })
 
+-- As get_rows and finish, for 16 bits per color: puts the rows into deep, turned. first: where the first pixel goes. done(nil), or done(why).
+local function get_deep(self, process, from, count, wide, deep, first, right, down, done)
+	--: is(self, Picture); is(process, processes.Process); is(from, Number); is(count, Number); is(wide, Number); is(deep, memories.UInt16s); is(first, Number); is(right, Number); is(down, Number); is(done, Function({ Optional(String) }, {}))
+	local memory = self.pool.opts.memory
+	process:ask({ from, count, 0 }, "rows", STEP_MS, function(answer, why)
+		if not answer then return done(why or "the picture can't be read") end
+		local values = memory.UInt16s(wide * count * 4)
+		if not process:read(0, values:bytes()) then return done("the picture can't be read") end
+		for y = 0, count - 1 do
+			for x = 0, wide - 1 do
+				local at, to = (y * wide + x) * 4, (first + y * down + x * right) * 4
+				deep:set(to, values:get(at)) deep:set(to + 1, values:get(at + 1)) deep:set(to + 2, values:get(at + 2)) deep:set(to + 3, values:get(at + 3))
+			end
+		end
+		if not self.alpha_apart then return done(nil) end
+		process:ask({ from, count, 1 }, "rows", STEP_MS, function(its, trouble)
+			local alpha = memory.UInt16s(wide * count)
+			if not its then return done(trouble or "the picture can't be read") end
+			if not process:read(0, alpha:bytes()) then return done("the picture can't be read") end
+			for y = 0, count - 1 do
+				for x = 0, wide - 1 do deep:set((first + y * down + x * right) * 4 + 3, alpha:get(y * wide + x)) end
+			end
+			done(nil)
+		end)
+	end)
+end
+
 -- Asks for some rows of the piece. done(pixels, alpha, why).
 local function get_rows(self, process, from, count, wide, done)
 	--: is(self, Picture)
@@ -367,22 +399,14 @@ function read_with(self, process, options, request, done)
 	local opts = self.pool.opts
 	local memory, now_ms, wake = opts.memory, opts.now_ms, opts.socket.wake
 	local part, w, h = wanted(self, options)
-	local way, change = self.way, not options.is_stored and self.change or nil
+	local way, change, is_deep = self.way, not options.is_stored and self.change or nil, options.is_deep == true
+	if is_deep and (w ~= part.width or h ~= part.height) then error("an image with 16 bits per color can't have a different size", 0) end
+	local deep = is_deep and memory.UInt16s(w * h * 4) or nil
 	-- From here on as it's stored: turned the other way.
 	local to_w, to_h, part_w, part_h = w, h, part.width, part.height
 	if way > 4 then to_w, to_h, part_w, part_h = h, w, part_h, part_w end
-	local first, right, down = finishing.spread(way, self.stored_w, self.stored_h)
-	-- The corner of the part that is stored first: where its upper left and lower right pixels are, as numbers of pixels as seen.
-	local a_x, a_y, b_x, b_y = part.x, part.y, part.x + part.width - 1, part.y + part.height - 1
-	local function stored(x, y)
-		local swaps = way > 4
-		local along, across = swaps and y or x, swaps and x or y
-		return right > 0 and along or self.stored_w - 1 - along, down > 0 and across or self.stored_h - 1 - across
-	end
-	--: is_function(stored, { Number, Number }, { Number, Number })
-	local x1, y1 = stored(a_x, a_y)
-	local x2, y2 = stored(b_x, b_y)
-	first, right, down = finishing.spread(way, to_w, to_h)
+	local place = finishing.as_stored(way, self.stored_w, self.stored_h, part)
+	local first, right, down = finishing.spread(way, to_w, to_h)
 
 	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
 	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.
@@ -390,13 +414,13 @@ function read_with(self, process, options, request, done)
 	local reduces = gets_smaller and (self.is_mixed or self.alpha_apart or not options.is_mean)
 	local is_tried = gets_smaller and not reduces
 	local ask_w, ask_h = reduces and part_w or to_w, reduces and part_h or to_h
-	local px = memory.UInt32s(w * h)
+	local px = memory.UInt32s(is_deep and 0 or w * h)
 	local reducer = reduces and finishing.reducer(memory, part_w, part_h, to_w, to_h) or nil
 	local band = max(1, floor(BAND / ask_w))
 
 	local function finish_all()
 		local number, lengths = options.number or 0, self.lengths
-		done({ px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = self.width, height = self.height,
+		done({ deep = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = self.width, height = self.height,
 			of = { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha } })
 	end
 	-- Goes through count rows, a few at a time.
@@ -426,6 +450,12 @@ function read_with(self, process, options, request, done)
 			return rows(to_h, function(y) finishing.finish(reducer.px:part(y * to_w, to_w), nil, to_w, change, px, first + y * down, right, options.is_stored) end, to_w, finish_all)
 		end
 		local count = min(band, ask_h - from)
+		if deep then
+			return get_deep(self, process, from, count, ask_w, deep, first + from * down, right, down, function(why)
+				if why then return done(nil, why) end
+				wake(function() get(from + count) end, 0)
+			end)
+		end
 		get_rows(self, process, from, count, ask_w, function(pixels, alpha, why)
 			if not pixels then return done(nil, why) end
 			if is_tried and finishing.is_mixed(pixels, count * ask_w) then
@@ -442,7 +472,7 @@ function read_with(self, process, options, request, done)
 			end, ask_w, function() get(from + count) end)
 		end)
 	end
-	process:ask({ options.number or 0, min(x1, x2), min(y1, y2), part_w, part_h, ask_w, ask_h, (options.is_stored and 1 or 0) + (options.is_mean and 2 or 0) }, "piece", STEP_MS,
+	process:ask({ options.number or 0, place.x, place.y, part_w, part_h, ask_w, ask_h, ((options.is_stored or is_deep) and 1 or 0) + (options.is_mean and 2 or 0) + (is_deep and 4 or 0) }, "piece", STEP_MS,
 		function(answer, why)
 			if not answer then return done(nil, why) end
 			get(0)
@@ -512,9 +542,10 @@ local function new(pool, from, is_once)
 	local jobs = {}
 	--: is(jobs, List(Job))
 	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
-		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false,
+		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false, bits = 8, is_gray = false, numbers = nil,
 		alpha_apart = false, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
 	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
+	--: is(self.numbers, Optional(String))
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))
 	return self
 end

@@ -288,18 +288,18 @@ function Input:hover()
 	return true
 end
 
-local function drag(node, x, y, start, device, ends)
+local function drag(node, x, y, start, how, ends)
+	--: is(how, How)
 	--: is(node, Optional(tree.Node))
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(start, Boolean)
-	--: is(device, String)
 	--: is(ends, Optional(Boolean))
 	local is = is_of(node)
 	local to = is and is.drag
 	if not node or not to then return end
 	x, y = tree.place_in(node, x, y)
-	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, ends = ends or false, device = device })
+	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, ends = ends or false, ctrl = how.ctrl, device = how.device })
 end
 
 -- Several events can arrive between two frames. Each has to see the UI as updated by the previous one.
@@ -443,7 +443,7 @@ function Input:down(x, y, button, how)
 		count = self.last_count, was = before, at = nil, is_loose = false }
 	--: is(gesture, Gesture)
 	self.gesture = gesture
-	if gesture.dragging then drag(node, x, y, true, how.device) end
+	if gesture.dragging then drag(node, x, y, true, how) end
 	catch_up(self)
 	local now = node_of(self, path)
 	gesture.at = now and tree.laid(now)
@@ -488,7 +488,7 @@ local function claim(self, gesture, x, y)
 	--: is(what, Dragged)
 	if is and is.drag and not is.disabled and not (can and not can()) then
 		gesture.dragging = path
-		drag(node_of(self, path), gesture.x, gesture.y, true, gesture.how.device)
+		drag(node_of(self, path), gesture.x, gesture.y, true, gesture.how)
 	elseif dragged and not touch and dragged(what) then
 		self.gesture = nil
 	end
@@ -536,7 +536,7 @@ function Input:move(x, y)
 		if not self.gesture then return self:leave() end
 	end
 	if gesture.dragging then
-		drag(node_of(self, gesture.dragging), x, y, false, gesture.how.device)
+		drag(node_of(self, gesture.dragging), x, y, false, gesture.how)
 		self:hover()
 		return
 	end
@@ -572,7 +572,7 @@ function Input:up(x, y, button)
 	if button and button ~= "left" then return end
 	local gesture = self.gesture
 	self.gesture = nil
-	if gesture and gesture.dragging and not gesture.over then drag(node_of(self, gesture.dragging), x, y, false, gesture.how.device, true) end
+	if gesture and gesture.dragging and not gesture.over then drag(node_of(self, gesture.dragging), x, y, false, gesture.how, true) end
 	if not gesture or gesture.over or gesture.scrolling or gesture.dragging then
 		self:hover()
 		return

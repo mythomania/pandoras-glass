@@ -1328,7 +1328,11 @@ function M.new(o)
 		local about = children[2]
 		if about and about.kind == "group" then about.begins = true else end
 		local side = things.side_of(page)
-		if side then
+		local only = side and #side.children == 1 and not side.look and side.children[1] or nil
+		if only and only.kind == "table" then
+			children[3] = { kind = "group", key = "side", arrange = ALONE, clip = { border = 0, round = 0 }, children = { table_of(dress, p.around, only, true) } }
+		else end
+		if side and not children[3] then
 			children[3] = { kind = "group", key = "side", arrange = MAIN, clip = { border = 0, round = 0 }, children = {
 				{ kind = "view", key = "all", source = ONE, item = side_of, fill = arrange.lines, bar = side_bar, holds = dress.sheet },
 				thumb_of(side.label or page.title, side_bar, ink, "side"),
