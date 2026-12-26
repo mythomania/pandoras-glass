@@ -22,7 +22,7 @@ local M = {}
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: local Type = types.Type
---: Read = { about = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = routes.Failure }
+--: Read = { about = services.Service, routes = routes.Routes, signs_as = Optional(String), failure = Function({ http.Head, String }, { Optional(services.Outcome) }) }
 
 local fields_of, items_of, text_of, sorted = schema.fields, schema.items, schema.text, schema.sorted
 local NONE = {}

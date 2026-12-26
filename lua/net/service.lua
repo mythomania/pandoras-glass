@@ -50,13 +50,12 @@ local M = {}
 --: Outcome = OneOf(Answer, Refused, NotNow, Unclear, Broken, Wrong, Stopped)
 --: Hearing = { ended = Function({ Outcome }, {}), part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
 -- follow_progress: never there, as `progress` of Hearing tells it. So that a Call is a Running.
---: Call = { stop = Function({}, {}), follow_progress = Optional(Function({ results.HearProgress }, {})) }
+--: Call = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ results.Progress }, {}) }, {})) }
 --: There = { is = "there" }
 --: Away = { is = "away", why = String, again_ms = Optional(Number) }
 --: Changed = { is = "changed", what = String, value = Json }
 --: Happening = OneOf(There, Away, Changed)
---: Follow = Function({ Function({ Happening }, {}) }, { Function({}, {}) })
---: Connection = { about = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Follow), close = Optional(Function({}, {})) }
+--: Connection = { about = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Function({ Function({ Happening }, {}) }, { Function({}, {}) })), close = Optional(Function({}, {})) }
 
 function M.operation(service, name)
 	--: is(service, Service)

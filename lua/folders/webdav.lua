@@ -20,7 +20,6 @@ local services = require("net.service")
 --: Options = { tools = Tools, connection = services.Connection, path = String }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
---: Fail = Function({ results.Trouble }, {})
 -- tag: differs once the content does.
 --: Found = { path = String, is_folder = Boolean, size = Number, changed_at = Optional(Number), tag = String }
 
@@ -65,7 +64,7 @@ return function(options)
 	local function look(steps, path, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Optional(Found) }, {}))
 		steps.now(dav.propfind(connection, { href = href(path), depth = "0", propfind = PROPERTIES }, function(answer, outcome)
 			if outcome.is == "refused" and outcome.code == "404" then return next_(nil) end
@@ -98,7 +97,7 @@ return function(options)
 			told(trouble)
 		end
 		local function check(fail, next_)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, {}))
 			look(steps, path, fail, function(now)
 				if before and (not now or now.is_folder or now.tag ~= before.tag) then return fail(results.failed(name .. " was changed since")) end
@@ -106,7 +105,7 @@ return function(options)
 				next_()
 			end)
 		end
-		--: is_function(check, { Fail, Function({}, {}) }, {})
+		--: is_function(check, { Function({ results.Trouble }, {}), Function({}, {}) }, {})
 		local function move()
 			steps.now(dav.move(connection, { href = href(part), destination = href(path), overwrite = before and "T" or "F" }, function(answer, outcome)
 				if not answer then
@@ -141,7 +140,7 @@ return function(options)
 		--: is(before, Optional(Found))
 		--: is(to, String)
 		--: is(to_name, String)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Found }, {}))
 		local problem = folders.problem_of_name(to_name)
 		if problem then
@@ -169,17 +168,17 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(rename, { String, String, Optional(Found), String, String, Fail, Function({ Found }, {}) }, { Running })
+	--: is_function(rename, { String, String, Optional(Found), String, String, Function({ results.Trouble }, {}), Function({ Found }, {}) }, { Running })
 	-- nil, and `told`, if it's of another server
 	local function into(place, told)
 		--: is(place, folders.NewPlace)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		local own = places[place.folder]
 		if own then return own .. place.name end
 		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
 		return nil
 	end
-	--: is_function(into, { folders.NewPlace, Fail }, { Optional(String) })
+	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}) }, { Optional(String) })
 
 	function M.file(name, found)
 		--: is(name, String)

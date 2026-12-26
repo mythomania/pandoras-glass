@@ -470,7 +470,7 @@ function M.a_disk_whose_process_ends()
 	local world = neighbors.new(support)
 	local folder, eq = world.folder(world.directory().path), support.eq
 	local function kill()
-		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if tr '\0' ' ' < $p/cmdline 2>/dev/null | grep -q "disk_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
+		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if { tr '\0' ' ' < $p/cmdline; } 2>/dev/null | grep -q "disk_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
 		assert(ok and printed == "killed", printed)
 	end
 	add(world, folder, "a", "1")

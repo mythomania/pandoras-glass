@@ -36,8 +36,7 @@ local M = {}
 --: Paging = { given = String, found = String }
 --: Routes = Map(String, Route)
 --: Sign = Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) })
---: Failure = Function({ http.Head, String }, { Optional(services.Outcome) })
---: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Failure), silent_ms = Optional(Number) }
+--: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Function({ http.Head, String }, { Optional(services.Outcome) })), silent_ms = Optional(Number) }
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
 --: extends(Tools, http.Tools)
 

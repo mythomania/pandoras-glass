@@ -19,7 +19,6 @@ local M = {}
 
 --: Runner = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), is_busy = Function({ String }, { Boolean }), waiting = List(Function({}, {})), is_running = Boolean }
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), is_busy = Function({ String }, { Boolean }) }
---: Fail = Function({ results.Trouble }, {})
 
 function M.new(options)
 	--: is(options, Options)
@@ -33,7 +32,7 @@ function M.ask(runner, steps, call, how, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(call, words.Call)
 	--: is(how, How)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ String, String }, {}))
 	local output, said, input, environment = {}, {}, how.input, {}
 	--: is(output, List(String)); is(said, List(String)); is(environment, List(String))
@@ -65,12 +64,12 @@ function M.ask(runner, steps, call, how, fail, next_)
 		if refusal == "not_now" then fail({ is = "not now", why = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.tools.now_ms())
 end
---: is_function(M.ask, { Runner, results.Steps, words.Call, How, Fail, Function({ String, String }, {}) }, {})
+--: is_function(M.ask, { Runner, results.Steps, words.Call, How, Function({ results.Trouble }, {}), Function({ String, String }, {}) }, {})
 
 function M.run(runner, steps, call, fail, next_) M.ask(runner, steps, call, { is_change = true }, fail, function(output) next_(output) end) end
---: is_function(M.run, { Runner, results.Steps, words.Call, Fail, Function({ String }, {}) }, {})
+--: is_function(M.run, { Runner, results.Steps, words.Call, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 function M.look(runner, steps, call, fail, next_) M.ask(runner, steps, call, { is_change = false }, fail, function(output) next_(output) end) end
---: is_function(M.look, { Runner, results.Steps, words.Call, Fail, Function({ String }, {}) }, {})
+--: is_function(M.look, { Runner, results.Steps, words.Call, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 function M.queued(runner, start, told)
 	--: is(runner, Runner)
@@ -108,7 +107,7 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 	--: is(tracked, Set(String))
 	--: is(wanted, List(String))
 	--: is(steps, results.Steps)
-	--: is(fail, Fail)
+	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Optional(String) }, {}))
 	-- Only the folders on the way to a path that isn't tracked yet are looked into, and what is where a file is to be.
 	local places_to_be, on_the_way, is_any = {}, {}, false

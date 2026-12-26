@@ -35,7 +35,7 @@ local SETTLED_AFTER, SAID_AFTER, LARGE_AFTER, AGAIN_AFTER = 1000, 1000, 300, 500
 -- since: when it was begun. done: how far it says it is
 --: Progress = { is_going = Boolean, done = Number }
 --: Waits = { since = Number, done = Optional(Number), who = Optional(String) }
---: Ended = Function({ Optional(String) }, {})
+--: local Ended = things.Ended
 --: Fields = Map(String, things.Plain)
 --: Put = { thing = things.Thing, fields = Fields, of = Optional(things.Thing) }
 --: Options = { keeper = things.Keeper, name = String, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}),

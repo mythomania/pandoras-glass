@@ -22,7 +22,6 @@ local sftp = require("services.sftp")
 --: Names = { oldpath = String, newpath = String }
 --: extends(Names, sftp.Rename_takes)
 --: extends(Names, sftp.Rename_over_takes)
---: Fail = Function({ results.Trouble }, {})
 
 -- Bytes that wait in memory at once.
 local PIECE = 8 * 2 ^ 20
@@ -61,7 +60,7 @@ return function(options)
 	local function look(steps, path, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
 		steps.now(sftp.lstat(connection, { path = path }, outcomes.expect(false, fail, next_)))
 	end
@@ -72,7 +71,7 @@ return function(options)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Optional(Attributes))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		if attributes then
 			return look(steps, path, fail, function(now)
@@ -84,13 +83,13 @@ return function(options)
 			if trouble.is == "failed" then next_() else fail(trouble) end
 		end, function() fail(results.failed("there is something called " .. name .. " already")) end)
 	end
-	--: is_function(check, { results.Steps, String, String, Optional(Attributes), Fail, Function({}, {}) }, {})
+	--: is_function(check, { results.Steps, String, String, Optional(Attributes), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	-- Of something that has got a new name just now.
 	local function found(steps, path, told, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
 		look(steps, path, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, next_)
 	end
@@ -151,7 +150,7 @@ return function(options)
 		--: is(attributes, Optional(Attributes))
 		--: is(to, String)
 		--: is(to_name, String)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
 		local problem = folders.problem_of_name(to_name)
 		if problem then
@@ -168,17 +167,17 @@ return function(options)
 		if attributes then check(steps, path, name, attributes, told, go_on) else go_on() end
 		return steps.running
 	end
-	--: is_function(rename, { String, String, Optional(Attributes), String, String, Fail, Function({ Attributes }, {}) }, { Running })
+	--: is_function(rename, { String, String, Optional(Attributes), String, String, Function({ results.Trouble }, {}), Function({ Attributes }, {}) }, { Running })
 	-- place: nil and nothing done if it's of another server
 	local function into(place, told)
 		--: is(place, folders.NewPlace)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		local own = places[place.folder]
 		if own then return own .. "/" .. place.name end
 		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
 		return nil
 	end
-	--: is_function(into, { folders.NewPlace, Fail }, { Optional(String) })
+	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}) }, { Optional(String) })
 
 	local function remove(path, told)
 		--: is(path, String)

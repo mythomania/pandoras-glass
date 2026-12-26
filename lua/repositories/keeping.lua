@@ -33,27 +33,21 @@ local running = require("repositories.running")
 --: local Version = repositories.Version
 --: local Nothing = results.Nothing
 --: local Steps = results.Steps
---: Fail = Function({ results.Trouble }, {})
---: Next = Function({}, {})
---: First = Function({ Steps, Fail, Function({ Optional(String) }, {}) }, {})
 --: Found = { id = String, description = String, author_name = String, saved_at_unix_seconds = Number }
 --: Differing = { path = String, was_there = Boolean, is_there = Boolean }
---: NextDiffering = Function({ List(Differing) }, {})
 --: Part = { path = String, content = Optional(String) }
 --: Became = OneOf("nothing new", "merged", "conflicted")
---: NextBecame = Function({ Became }, {})
 --: FoundName = { name = String, found = Found }
---: Names = { list = Function({ Steps, Fail, Function({ List(FoundName) }, {}) }, {}), add = Function({ Steps, String, String, Fail, Next }, {}), remove = Function({ Steps, String, Fail, Next }, {}) }
+--: Names = { list = Function({ Steps, Function({ results.Trouble }, {}), Function({ List(FoundName) }, {}) }, {}), add = Function({ Steps, String, String, Function({ results.Trouble }, {}), Function({}, {}) }, {}), remove = Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {}) }
 --: FoundBranch = { name = String, newest = Optional(String), is_current = Boolean, is_own = Boolean }
 --: Side = { id = Optional(String), path = String }
 --: OpenConflict = { path = String, before = Optional(Side), ours = Optional(Side), theirs = Optional(Side) }
 --: OpenMerge = { conflicts = List(OpenConflict), can_give_up = Boolean }
---: Branches = { list = Function({ Steps, Fail, Function({ List(FoundBranch) }, {}) }, {}), add = Function({ Steps, String, Fail, Next }, {}), switch = Function({ Steps, String, Fail, Next }, {}), remove = Function({ Steps, String, Fail, Next }, {}), merge = Function({ Steps, FoundBranch, String, Fail, NextBecame }, {}) }
---: Merges = { open = Function({ Steps, Fail, Function({ Optional(OpenMerge) }, {}) }, {}), settle = Function({ Steps, String, Optional(String), Fail, Next }, {}), finish = Function({ Steps, String, Fail, Next }, {}), give_up = Function({ Steps, Fail, Next }, {}) }
+--: Branches = { list = Function({ Steps, Function({ results.Trouble }, {}), Function({ List(FoundBranch) }, {}) }, {}), add = Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {}), switch = Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {}), remove = Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {}), merge = Function({ Steps, FoundBranch, String, Function({ results.Trouble }, {}), Function({ Became }, {}) }, {}) }
+--: Merges = { open = Function({ Steps, Function({ results.Trouble }, {}), Function({ Optional(OpenMerge) }, {}) }, {}), settle = Function({ Steps, String, Optional(String), Function({ results.Trouble }, {}), Function({}, {}) }, {}), finish = Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {}), give_up = Function({ Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {}) }
 --: local Address = repositories.NewSource
---: Ask = Function({ Steps, Address, Optional(results.Login), Fail, Function({ Optional(String) }, {}) }, {})
---: Sources = { list = Function({ Steps, Fail, Function({ List(Address) }, {}) }, {}), add = Optional(Function({ Steps, Address, Fail, Function({ Address }, {}) }, {})), remove = Optional(Function({ Steps, String, Fail, Next }, {})), get = Ask, send = Ask }
---: Program = { log = Function({ Steps, Optional(String), Number, Fail, Function({ List(Found) }, {}) }, {}), unsaved = Function({ Steps, Fail, NextDiffering }, {}), files = Function({ Steps, String, Fail, Function({ List(String) }, {}) }, {}), content = Function({ Steps, String, String, Fail, Function({ String }, {}) }, {}), differing = Function({ Steps, String, String, Fail, NextDiffering }, {}), check = Optional(Function({ Steps, String, Fail, Next }, {})), restore = Function({ Steps, String, Fail, Next }, {}), save = Function({ Steps, String, Optional(List(String)), Fail, Next }, {}), save_parts = Optional(Function({ Steps, String, List(Part), Fail, Next }, {})), has_lines = Optional(Function({ String }, { Boolean })), lines = Optional(Function({ Steps, String, String, Fail, Function({ List(repositories.Line) }, {}) }, {})), take_in = Optional(Function({ Steps, Fail, NextBecame }, {})), undo = Optional(Function({ Steps, Fail, Next }, {})), names = Optional(Names), branches = Optional(Branches), merges = Optional(Merges), sources = Optional(Sources) }
+--: Sources = { list = Function({ Steps, Function({ results.Trouble }, {}), Function({ List(Address) }, {}) }, {}), add = Optional(Function({ Steps, Address, Function({ results.Trouble }, {}), Function({ Address }, {}) }, {})), remove = Optional(Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})), get = Function({ Steps, Address, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}), send = Function({ Steps, Address, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}) }
+--: Program = { log = Function({ Steps, Optional(String), Number, Function({ results.Trouble }, {}), Function({ List(Found) }, {}) }, {}), unsaved = Function({ Steps, Function({ results.Trouble }, {}), Function({ List(Differing) }, {}) }, {}), files = Function({ Steps, String, Function({ results.Trouble }, {}), Function({ List(String) }, {}) }, {}), content = Function({ Steps, String, String, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}), differing = Function({ Steps, String, String, Function({ results.Trouble }, {}), Function({ List(Differing) }, {}) }, {}), check = Optional(Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})), restore = Function({ Steps, String, Function({ results.Trouble }, {}), Function({}, {}) }, {}), save = Function({ Steps, String, Optional(List(String)), Function({ results.Trouble }, {}), Function({}, {}) }, {}), save_parts = Optional(Function({ Steps, String, List(Part), Function({ results.Trouble }, {}), Function({}, {}) }, {})), has_lines = Optional(Function({ String }, { Boolean })), lines = Optional(Function({ Steps, String, String, Function({ results.Trouble }, {}), Function({ List(repositories.Line) }, {}) }, {})), take_in = Optional(Function({ Steps, Function({ results.Trouble }, {}), Function({ Became }, {}) }, {})), undo = Optional(Function({ Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})), names = Optional(Names), branches = Optional(Branches), merges = Optional(Merges), sources = Optional(Sources) }
 --: Options = { runner = running.Runner, folder = folders.Folder, is_seen_by_others = Boolean }
 
 -- How many versions are told at a time.
@@ -79,23 +73,23 @@ return function(options, program)
 	end
 	local function needs_words(description, tell, next_)
 		--: is(description, String)
-		--: is(tell, Fail)
-		--: is(next_, Next)
+		--: is(tell, Function({ results.Trouble }, {}))
+		--: is(next_, Function({}, {}))
 		if description:find("%z") or not description:find("%S") then return tell(results.failed("it needs a description")) end
 		next_()
 	end
 	-- What nobody can take for an option, or for a part of a path, of any of the programs.
 	local function needs_name(name, tell, next_)
 		--: is(name, String)
-		--: is(tell, Fail)
-		--: is(next_, Next)
+		--: is(tell, Function({ results.Trouble }, {}))
+		--: is(next_, Function({}, {}))
 		if name == "" or name:find("[%c%s\"'\\~^:?*%[%]{}@]") or name:find("^[-./]") or name:find("[./]$") or name:find("..", 1, true) or name:find("//", 1, true) then return tell(results.failed(("nothing can be called %q here"):format(name))) end
 		next_()
 	end
 	local function unless_open(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Fail)
-		--: is(next_, Next)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({}, {}))
 		local merges = program.merges
 		if not merges then return next_() end
 		merges.open(steps, fail, function(open)
@@ -104,8 +98,8 @@ return function(options, program)
 	end
 	local function unless_unsaved(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Fail)
-		--: is(next_, Next)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({}, {}))
 		unless_open(steps, fail, function() program.unsaved(steps, fail, function(differing)
 			if #differing > 0 then fail(results.failed("something isn't saved")) else next_() end
 		end) end)
@@ -113,7 +107,7 @@ return function(options, program)
 	-- The id of the newest version, or "" if there is none.
 	local function current_id(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
 		program.log(steps, nil, 1, fail, function(found)
 			local first = found[1]
@@ -124,8 +118,8 @@ return function(options, program)
 	local function unless_in_the_way(steps, id, fail, next_)
 		--: is(steps, Steps)
 		--: is(id, String)
-		--: is(fail, Fail)
-		--: is(next_, Next)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({}, {}))
 		current_id(steps, fail, function(current)
 			local function clash(now)
 				--: is(now, List(String))
@@ -143,7 +137,7 @@ return function(options, program)
 	end
 	-- For all that has no more to say than whether it was done.
 	local function plain(start, told)
-		--: is(start, Function({ Steps, Fail, Next }, {}))
+		--: is(start, Function({ Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {}))
 		--: is(told, results.Told(Nothing))
 		return running.queued(runner, function(steps, tell)
 			--: is(steps, Steps)
@@ -151,7 +145,7 @@ return function(options, program)
 			start(steps, tell, function() tell(results.nothing) end)
 		end, told)
 	end
-	--: is_function(plain, { Function({ Steps, Fail, Next }, {}), results.Told(Nothing) }, { results.Running })
+	--: is_function(plain, { Function({ Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {}), results.Told(Nothing) }, { results.Running })
 
 	-- id: nil for the file as it is in the folder.
 	function M.file(id, path)
@@ -255,7 +249,7 @@ return function(options, program)
 
 	-- first(steps, fail, next): next(the version that it begins with, or nil for the newest). after: the last that was told, which is where it goes on.
 	local function list(first, after, told)
-		--: is(first, First)
+		--: is(first, Function({ Steps, Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}))
 		--: is(after, Optional(String))
 		--: is(told, results.Told(results.Part(Version)))
 		return running.queued(runner, function(steps, tell)
@@ -274,12 +268,12 @@ return function(options, program)
 			if after then from(after) else first(steps, tell, from) end
 		end, told)
 	end
-	--: is_function(list, { First, Optional(String), results.Told(results.Part(Version)) }, { results.Running })
+	--: is_function(list, { Function({ Steps, Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}), Optional(String), results.Told(results.Part(Version)) }, { results.Running })
 
 	-- save(steps, paths of what isn't saved, fail, next), after all that has to be so for it.
 	local function saving(description, save, told)
 		--: is(description, String)
-		--: is(save, Function({ Steps, Set(String), Fail, Next }, {}))
+		--: is(save, Function({ Steps, Set(String), Function({ results.Trouble }, {}), Function({}, {}) }, {}))
 		--: is(told, results.Told(Version))
 		return running.queued(runner, function(steps, tell)
 			--: is(steps, Steps)
@@ -293,13 +287,13 @@ return function(options, program)
 			end) end) end)
 		end, told)
 	end
-	--: is_function(saving, { String, Function({ Steps, Set(String), Fail, Next }, {}), results.Told(Version) }, { results.Running })
+	--: is_function(saving, { String, Function({ Steps, Set(String), Function({ results.Trouble }, {}), Function({}, {}) }, {}), results.Told(Version) }, { results.Running })
 	-- The path of a change that can be saved now; or nil, after fail.
 	local function chosen_path(change, unsaved, seen, fail)
 		--: is(change, repositories.Change)
 		--: is(unsaved, Set(String))
 		--: is(seen, Set(String))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		local file = change.after or change.before
 		local path = file and unsaved_paths[file]
 		if not path then
@@ -313,7 +307,7 @@ return function(options, program)
 		seen[path] = true
 		return path
 	end
-	--: is_function(chosen_path, { repositories.Change, Set(String), Set(String), Fail }, { Optional(String) })
+	--: is_function(chosen_path, { repositories.Change, Set(String), Set(String), Function({ results.Trouble }, {}) }, { Optional(String) })
 
 	-- What became of a merge, for whoever asked for it.
 	local function became(steps, how, tell)
@@ -348,7 +342,7 @@ return function(options, program)
 		-- next_(the merge as it is now). Fails if it's another one by now, or none.
 		local function still(steps, fail, next_)
 			--: is(steps, Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ OpenMerge }, {}))
 			merges.open(steps, fail, function(now)
 				if not now then return fail(results.failed("this merge isn't open any more")) end
@@ -395,7 +389,7 @@ return function(options, program)
 		-- next_(its newest version now, and the branch as it is)
 		local function now(steps, fail, next_)
 			--: is(steps, Steps)
-			--: is(fail, Fail)
+			--: is(fail, Function({ results.Trouble }, {}))
 			--: is(next_, Function({ String, FoundBranch }, {}))
 			branches.list(steps, fail, function(all)
 				for _, one in ipairs(all) do
@@ -461,7 +455,7 @@ return function(options, program)
 		--: is(address, Address)
 		local remove = sources.remove
 		local function asking(ask, login)
-			--: is(ask, Ask)
+			--: is(ask, Function({ Steps, Address, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}))
 			--: is(login, Optional(results.Login))
 			return function(told)
 				--: is(told, results.Told(repositories.Got))
@@ -477,7 +471,7 @@ return function(options, program)
 				end, told)
 			end
 		end
-		--: is_function(asking, { Ask, Optional(results.Login) }, { Function({ results.Told(repositories.Got) }, { results.Running }) })
+		--: is_function(asking, { Function({ Steps, Address, Optional(results.Login), Function({ results.Trouble }, {}), Function({ Optional(String) }, {}) }, {}), Optional(results.Login) }, { Function({ results.Told(repositories.Got) }, { results.Running }) })
 		return { name = address.name, address = address.address, get_versions = asking(sources.get, nil), send_versions = asking(sources.send, nil), remove = remove and function(told)
 			return plain(function(_, fail, next_) remove(results.steps(), address.name, fail, next_) end, told)
 		end or nil }

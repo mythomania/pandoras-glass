@@ -47,8 +47,7 @@ local LONGEST_LINE = 16384
 --: local Got = messages.Got
 --: local Writer = wire.Writer
 --: Options = { sockets = sockets.M, now_ms = Function({}, { Number }), uid = Number, close = Function({ Descriptor }, {}), memory = memories.Memory, log = Function({ String }, {}) }
---: Write = Function({ Writer }, {})
---: Request = { to = String, path = String, interface = String, member = String, signature = String, write = Write, within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
+--: Request = { to = String, path = String, interface = String, member = String, signature = String, write = Function({ Writer }, {}), within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
 --: Done = Function({ Optional(Got), Optional(Problem) }, {})
 --: Rule = { from = Optional(String), path = Optional(String), below = Optional(String), interface = Optional(String), member = Optional(String), first = Optional(String) }
 --: Listening = { rule = Rule, heard = Done, text = String }
@@ -57,9 +56,8 @@ local LONGEST_LINE = 16384
 --: Waiting = { done = Done, expire = Optional(Function({}, {})) }
 --: Sending = { bytes = String, fds = List(Descriptor) }
 -- answer(signature, write) or refuse(name, text), once, now or later. Neither does anything if the caller wants no answer.
---: Call = { message = Message, body = wire.Reader, answer = Function({ String, Write }, {}), refuse = Function({ String, String }, {}) }
+--: Call = { message = Message, body = wire.Reader, answer = Function({ String, Function({ Writer }, {}) }, {}), refuse = Function({ String, String }, {}) }
 --: Serve = Function({ Call }, {})
---: Tell = Function({ String, Optional(String) }, {})
 
 return function(opts)
 	--: is(opts, Options)
@@ -155,7 +153,7 @@ return function(opts)
 	local function send(self, head, write)
 		--: is(self, Connection)
 		--: is(head, Message)
-		--: is(write, Write)
+		--: is(write, Function({ Writer }, {}))
 		local body = wire.writer(memory)
 		local serial = self.serial + 1
 		local bytes, why = attempt(function()
@@ -174,7 +172,7 @@ return function(opts)
 		flush(self)
 		return serial
 	end
-	--: is_function(send, { Connection, Message, Write }, { Optional(Number), Optional(String) })
+	--: is_function(send, { Connection, Message, Function({ Writer }, {}) }, { Optional(Number), Optional(String) })
 
 	function Connection:call(request, done)
 		--: is(request, Request)
@@ -229,7 +227,7 @@ return function(opts)
 		--: is(self, Connection)
 		--: is(member, String)
 		--: is(signature, String)
-		--: is(write, Write)
+		--: is(write, Function({ Writer }, {}))
 		--: is(done, Done)
 		local request = { to = BUS, path = BUS_PATH, interface = BUS, member = member, signature = signature, write = write }
 		--: is(request, Request)
@@ -242,7 +240,7 @@ return function(opts)
 		--: is(interface, String)
 		--: is(member, String)
 		--: is(signature, String)
-		--: is(write, Write)
+		--: is(write, Function({ Writer }, {}))
 		if self.phase == "lost" then return self.why end
 		local _, why = send(self, { kind = SIGNAL, flags = SILENT, path = path, interface = interface, member = member, signature = signature }, write)
 		return why
@@ -413,7 +411,7 @@ return function(opts)
 	--: is_function(Connection.listen, { Connection, Rule, Done }, { Function({}, {}) })
 
 	function Connection:state(tell)
-		--: is(tell, Tell)
+		--: is(tell, Function({ String, Optional(String) }, {}))
 		local is_stopped = false
 		local function hear(what, why)
 			--: is(why, Optional(String))
@@ -442,7 +440,7 @@ return function(opts)
 		local function reply(kind, name, signature, write)
 			--: is(name, Optional(String))
 			--: is(signature, String)
-			--: is(write, Write)
+			--: is(write, Function({ Writer }, {}))
 			if is_answered or self.phase == "lost" then return end
 			is_answered = true
 			local flags = SILENT
@@ -621,7 +619,7 @@ return function(opts)
 		--: is(waiting, Map(Number, Waiting))
 		--: is(listening, Map(String, List(Listening)))
 		--: is(owners, Map(String, Owner))
-		--: is(states, List(Tell))
+		--: is(states, List(Function({ String, Optional(String) }, {})))
 		--: is(later, List(Function({}, {})))
 		local sending, fds, parts = {}, {}, {}
 		--: is(sending, List(Sending))

@@ -25,6 +25,7 @@ local RUNS = {
 	"local function f() error('attempt to', 2) end f()", "attempt(function() error('attempt to index') end)",
 	"local x = ('a'):find('[')", "local x = string.char(300)", "table.sort({ 1, nil, 2 })", "while true do end",
 	"local function f() return f() + 1 end f()", "local t = {} t[0 / 0] = 1", "local x = ('a'):gsub('a', '%2')",
+	"local function f(n) attempt(function() return f(n + 1) end) return f(n + 1) end f(1)",
 	"local x = nil --: is(x, Optional(Number))", "local x = 0 / 0 --: is(x, Number)", "local x = {} --: is(x, List(String))",
 	"--: T = { a = Optional(Number) }\nlocal x = {} --: is(x, T)", "local x = 'b' --: is(x, OneOf(\"a\", \"b\"))",
 }

@@ -67,7 +67,7 @@ return function(random)
 			local node, other = pick(expressions), pick(expressions)
 			return put(node, what <= 2 and text(other) or pick(OTHERS))
 		elseif what == 5 and #types > 0 then
-			return put(pick(types), text(pick(types)))
+			return put(pick(types), random(4) == 1 and "Undeclared" or text(pick(types)))
 		elseif #statements == 0 then
 			return source
 		end

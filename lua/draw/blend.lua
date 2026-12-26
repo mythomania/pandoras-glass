@@ -17,12 +17,13 @@ local function hard_light(cb, cs)
 	local s = 2 * cs - 1
 	return cb + s - cb * s
 end
+--: is(hard_light, Separable)
 M.separable = {
 	multiply = function(cb, cs) return cb * cs end,
 	screen = function(cb, cs) return cb + cs - cb * cs end,
 	overlay = function(cb, cs) return hard_light(cs, cb) end,
-	darken = min,
-	lighten = max,
+	darken = function(cb, cs) return min(cb, cs) end,
+	lighten = function(cb, cs) return max(cb, cs) end,
 	color_dodge = function(cb, cs)
 		if cb == 0 then return 0 end
 		if cs >= 1 then return 1 end
