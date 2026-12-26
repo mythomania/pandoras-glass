@@ -1030,6 +1030,9 @@ return function(o)
 					noted:read("page")
 					local one = current
 					return one and not is_text and one.choosers() or {}
+				end, text = function()
+					local own_text = text
+					return is_text and own_text and own_text.field or nil
 				end, label = label, tools = can_write and not is_text and { tool } or nil, history = history, zoom = function(by)
 					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 					each(function(one) one.shown:resize(LETTERS * scale) end)
