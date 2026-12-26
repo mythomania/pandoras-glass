@@ -9,7 +9,7 @@
 --   open(opts) -> sys, as linux.system describes both, but opts without c,
 --     hb, memory, getenv and architecture. opts.libraries: names of others in
 --     native/ (bind.libraries) which the program uses itself, or nil; "rows" for sys.open_store;
---     sys.libraries has them by their names. opts.only_c: sys only has c,
+--     sys.libraries has them by their names. NAME=PATH: with this file, and not the one in native/. opts.only_c: sys only has c,
 --     memory, architecture and libraries, for a process that needs no more
 --     (locked/start.lua). opts.companion_of: sys is an Inside of companions.lua, with libraries, or nil
 local ffi = require("ffi")
@@ -38,8 +38,10 @@ return function(opts)
 		given.hb = all(libraries.harfbuzz, opts.root .. "/native/linux-" .. arch .. "/libharfbuzz.so")
 	end
 	local own = {}
-	for _, name in ipairs(opts.libraries or {}) do
-		own[name] = all(libraries[name], opts.root .. "/native/linux-" .. arch .. "/lib" .. name .. ".so")
+	for _, one in ipairs(opts.libraries or {}) do
+		local name, path = one:match("^([^=]*)=(.*)$")
+		name = name or one
+		own[name] = all(libraries[name], path or opts.root .. "/native/linux-" .. arch .. "/lib" .. name .. ".so")
 	end
 	if opts.only_c then return { c = given.c, memory = given.memory, architecture = arch, libraries = own } end
 	if opts.companion_of then

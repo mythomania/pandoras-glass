@@ -1,5 +1,5 @@
--- The inside of the process that waits for a disk instead of the program (files.disks): does one thing after the other until the program is gone. If that happens while it does
--- something, what is half done is a file that hasn't got its name yet.
+-- Runs in the process that waits for a disk on behalf of the program (files.disks): handles one request at a time until the program exits. If that happens during a write, a temporary
+-- file remains, and the target is unchanged.
 --
 --   companion(sys): companions.lua's Inside
 local apart_values = require("apart.values")

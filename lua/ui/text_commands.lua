@@ -1,0 +1,224 @@
+-- What can be done in a text that is being edited, as commands with an id: everything a key does there but typing itself. ui.typing runs them by their keys, and a program offers those with a label
+-- in its menus and its palette (typing.actions).
+--
+--   text_commands.list: Command: id. label: for people; without it, only a key makes sense for it. keys: as in ui.bindings. changes: whether it needs a text that can be changed. lines: whether it needs
+--     one of several lines. code: whether only texts with a ui.field Code have it. compares: whether only while it is compared with another version. run(ed, field, e): whether it did something; if not, the key goes to whoever is around the text. e: nil unless a key ran it
+--   text_commands.bindings: the keys, for bindings.bind; their scope is "text"
+local bindings = require("ui.bindings")
+local brackets = require("text.brackets")
+local controls = require("ui.control")
+local editor = require("text.editor")
+local field = require("ui.field")
+local line_edits = require("text.line_edits")
+
+local M = {}
+
+--: Run = Function({ editor.Editor, field.Field, Optional(controls.Key) }, { Boolean })
+--: Command = { id = String, label = Optional(String), keys = List(String), changes = Boolean, lines = Boolean, code = Boolean, compares = Boolean, run = Run }
+--: Needs = { changes = Optional(Boolean), lines = Optional(Boolean), code = Optional(Boolean), compares = Optional(Boolean) }
+
+local list, keys_of = {}, {}
+--: is(list, List(Command))
+--: is(keys_of, List(bindings.Binding))
+
+local function add(id, label, keys, needs, run)
+	--: is(id, String); is(label, Optional(String)); is(keys, List(String)); is(needs, Needs); is(run, Run)
+	list[#list + 1] = { id = id, label = label, keys = keys, changes = needs.changes == true, lines = needs.lines == true, code = needs.code == true, compares = needs.compares == true, run = run }
+	keys_of[#keys_of + 1] = { id = id, scope = "text", keys = keys, pointer = nil, in_text = true }
+end
+--: is_function(add, { String, Optional(String), List(String), Needs, Run }, {})
+
+-- Moving the carets --------------------------------------------------------------------------
+
+--: Move = Function({ editor.Editor, Boolean, Optional(controls.Key) }, { Boolean })
+local function moves(name, key, move)
+	--: is(name, String); is(key, String); is(move, Move)
+	local extended = key:gsub("([^+]+)$", "shift+%1")
+	add("move_" .. name, nil, { key }, {}, function(ed, _, e) return move(ed, false, e) end)
+	add("select_" .. name, nil, { extended }, {}, function(ed, _, e) return move(ed, true, e) end)
+end
+--: is_function(moves, { String, String, Move }, {})
+
+local function always(run)
+	--: is(run, Function({ editor.Editor, Boolean }, {}))
+	return function(ed, extend)
+		run(ed, extend)
+		return true
+	end
+end
+--: is_function(always, { Function({ editor.Editor, Boolean }, {}) }, { Move })
+
+moves("left", "left", always(function(ed, extend) ed:move_left(extend) end))
+moves("right", "right", always(function(ed, extend) ed:move_right(extend) end))
+moves("word_left", "ctrl+left", always(function(ed, extend) ed:move_word_left(extend) end))
+moves("word_right", "ctrl+right", always(function(ed, extend) ed:move_word_right(extend) end))
+moves("line_start", "home", always(function(ed, extend) ed:move_line_start(extend) end))
+moves("line_end", "end", always(function(ed, extend) ed:move_line_end(extend) end))
+moves("start", "ctrl+home", always(function(ed, extend) ed:move_start(extend) end))
+moves("end", "ctrl+end", always(function(ed, extend) ed:move_end(extend) end))
+-- e.by: how many lines, which only the view around it knows for a page.
+local function by_lines(ed, extend, e)
+	--: is(ed, editor.Editor); is(extend, Boolean); is(e, Optional(controls.Key))
+	local by = e and e.by
+	if not by or not ed.on.multiline then return false end
+	ed:move_lines(by, extend)
+	return true
+end
+--: is(by_lines, Move)
+for _, one in ipairs({ "up", "down", "page_up", "page_down" }) do moves(one, one, by_lines) end
+
+-- Selecting ----------------------------------------------------------------------------------
+
+add("select_text", nil, { "ctrl+a" }, {}, function(ed)
+	ed.on:select_all()
+	return true
+end)
+add("select_match", "Select next match", { "ctrl+d" }, { lines = true }, function(ed)
+	ed:select_same()
+	return true
+end)
+add("select_matches", "Select all matches", { "ctrl+shift+l" }, { lines = true }, function(ed)
+	ed:select_all_same()
+	return true
+end)
+add("cursor_above", "Add cursor above", { "ctrl+alt+up" }, { lines = true }, function(ed)
+	ed:add_caret(-1)
+	return true
+end)
+add("cursor_below", "Add cursor below", { "ctrl+alt+down" }, { lines = true }, function(ed)
+	ed:add_caret(1)
+	return true
+end)
+add("one_cursor", nil, { "escape" }, { lines = true }, function(ed)
+	local on = ed.on
+	if #on.selected < 2 then return false end
+	on:select(on.anchor, on.caret, on.affinity)
+	return true
+end)
+
+-- How far away the other bracket is looked for.
+local FAR = 4194304
+add("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { code = true }, function(ed, one)
+	local content, caret = ed.on.content, ed.on.caret
+	local at = brackets.beside(content, caret)
+	local other = at and brackets.partner(content, at, one.coloring, FAR)
+	-- On the same side of it, so that doing it twice leads back.
+	if at and other then ed.on:select(other + caret - at, other + caret - at) end
+	return true
+end)
+
+-- Comparing ----------------------------------------------------------------------------------
+
+local function to_change(ed, one, dir)
+	--: is(ed, editor.Editor); is(one, field.Field); is(dir, Number)
+	local comparison, on = one.comparison, ed.on
+	-- After the last one comes the first, and the other way around.
+	local found = comparison and (comparison:next(on.caret, dir) or comparison:next(dir > 0 and -1 or on:length() + 1, dir))
+	if found then on:select(found.from_after, found.from_after) end
+end
+--: is_function(to_change, { editor.Editor, field.Field, Number }, {})
+
+add("next_change", "Next change", { "f7" }, { compares = true }, function(ed, one)
+	to_change(ed, one, 1)
+	return true
+end)
+add("previous_change", "Previous change", { "shift+f7" }, { compares = true }, function(ed, one)
+	to_change(ed, one, -1)
+	return true
+end)
+add("revert_change", "Revert change", { "ctrl+alt+z" }, { compares = true, changes = true }, function(ed, one)
+	local comparison, at = one.comparison, ed.on.caret
+	local region = comparison and comparison.regions[comparison:first(at)]
+	if comparison and region and region.from_after <= at then comparison:revert(region) end
+	return true
+end)
+
+-- Changing -----------------------------------------------------------------------------------
+
+add("undo_edit", nil, { "ctrl+z" }, { changes = true }, function(ed)
+	-- With nothing left, it's about what is around the field.
+	if #ed.on.done == 0 then return false end
+	ed.on:undo()
+	return true
+end)
+add("redo_edit", nil, { "ctrl+shift+z", "ctrl+y" }, { changes = true }, function(ed)
+	if #ed.on.undone == 0 then return false end
+	ed.on:redo()
+	return true
+end)
+local function deletes(id, keys, direction, unit)
+	--: is(id, String); is(keys, List(String)); is(direction, Number); is(unit, String)
+	add(id, nil, keys, { changes = true }, function(ed)
+		ed:delete(direction, unit)
+		return true
+	end)
+end
+--: is_function(deletes, { String, List(String), Number, String }, {})
+deletes("delete_before", { "backspace", "shift+backspace" }, -1, "char")
+deletes("delete_after", { "delete" }, 1, "char")
+deletes("delete_word_before", { "ctrl+backspace" }, -1, "word")
+deletes("delete_word_after", { "ctrl+delete" }, 1, "word")
+
+add("new_line", nil, { "enter", "shift+enter" }, { changes = true, lines = true }, function(ed, one)
+	if one.code then line_edits.break_line(ed.on) else ed.on:type("\n") end
+	return true
+end)
+
+local function on_lines(id, label, keys, needs, run)
+	--: is(id, String); is(label, String); is(keys, List(String)); is(needs, Needs); is(run, Function({ editor.Editor, field.Field }, {}))
+	needs.changes, needs.lines = true, true
+	add(id, label, keys, needs, function(ed, one)
+		ed:drop_preedit()
+		run(ed, one)
+		return true
+	end)
+end
+--: is_function(on_lines, { String, String, List(String), Needs, Function({ editor.Editor, field.Field }, {}) }, {})
+
+on_lines("move_lines_up", "Move lines up", { "alt+up" }, {}, function(ed) line_edits.move(ed.on, -1) end)
+on_lines("move_lines_down", "Move lines down", { "alt+down" }, {}, function(ed) line_edits.move(ed.on, 1) end)
+on_lines("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {}, function(ed) line_edits.duplicate(ed.on) end)
+on_lines("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) line_edits.remove(ed.on) end)
+on_lines("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join(ed.on) end)
+
+-- What one step of indentation is: as the text has it, or else as its kind of text has it.
+local function unit_of(ed, one)
+	--: is(ed, editor.Editor); is(one, field.Field)
+	local code = one.code
+	return line_edits.indentation(ed.on.content) or code and code.indent or "\t"
+end
+--: is_function(unit_of, { editor.Editor, field.Field }, { String })
+
+local function outdent(ed, one)
+	--: is(ed, editor.Editor); is(one, field.Field)
+	local unit = unit_of(ed, one)
+	line_edits.outdent(ed.on, unit == "\t" and 4 or #unit)
+end
+--: is_function(outdent, { editor.Editor, field.Field }, {})
+
+on_lines("indent", "Indent", { "ctrl+]" }, {}, function(ed, one) line_edits.indent(ed.on, unit_of(ed, one)) end)
+on_lines("unindent", "Unindent", { "ctrl+[" }, {}, outdent)
+-- In a text that isn't code, Tab goes to the next control.
+add("insert_tab", nil, { "tab" }, { changes = true, lines = true, code = true }, function(ed, one)
+	local on, unit = ed.on, unit_of(ed, one)
+	for _, selection in ipairs(on.selected) do
+		if selection.anchor ~= selection.caret then
+			line_edits.indent(on, unit)
+			return true
+		end
+	end
+	line_edits.insert_tab(on, unit)
+	return true
+end)
+add("remove_tab", nil, { "shift+tab" }, { changes = true, lines = true, code = true }, function(ed, one)
+	outdent(ed, one)
+	return true
+end)
+on_lines("toggle_comment", "Toggle comment", { "ctrl+/" }, { code = true }, function(ed, one)
+	local code = one.code
+	if code then line_edits.comment(ed.on, { line = code.line, around = code.around }) end
+end)
+
+M.list, M.bindings = list, keys_of
+
+return M

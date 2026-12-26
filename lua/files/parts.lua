@@ -1,7 +1,7 @@
--- What formats have in common whose parts are pieces of a file, and are told apart by what they are instead of by a place: a Format of lua/files/inside.lua, whose
--- Collection can't be changed.
+-- The part shared by formats whose content is a set of ranges of the file, described by properties instead of paths: a Format of lua/files/inside.lua with a read-only Collection.
 --
---   parts({ tools, name, recognize, list }) -> the Format. list(steps, file, size, fail, next_): next_(listing): the parts, and what a change in the file would lose. A Part lies wholly in the file
+--   parts({ tools, name, recognize, list }) -> the Format. list(steps, file, size, fail, next_): next_(listing): the parts, and what changing the file would destroy. Each Part must lie within
+--     the file
 local collections = require("files.collection")
 local files = require("files.file")
 local insides = require("files.inside")

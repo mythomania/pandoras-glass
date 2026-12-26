@@ -10,15 +10,16 @@
 --     read_rows(asked, told): conditions: all of finding.property that a row has to meet, each column being a property (tables.properties). order: by which columns, the first one first, and rows that have nothing there come last, whichever way it goes; {}: as they are there. place: "first", "last"; "after",
 --       "before", "from" a row: that many next to it, or beginning with it, or next to where it would be if it doesn't meet the conditions; "about": near that part of all of them, 0 to 1. count: how many rows, or a few more or less. from_column, to_column: only these, nil: all
 --     count_rows(conditions, told): can take long where nothing but going through them tells
---     read_shape(told): how it's laid out where it says so itself. nil: it doesn't
+--     read_shape(told): how it's laid out, where the file says so. Known once the table is open, so it can be used for the first frame. nil: the file has no layout
+--     read_extras(told): the layout that can only be known after reading all rows
 --     first_row_as_names, read_column_as: the same table seen another way, where the file doesn't say which is right. is_first_row_names: how it is now. nil: there's no doubt
 --   Rows: from, to: which part of all rows these are, 0 to 1, or about. is_first, is_last: none is before the first of them, none after the last. They are in the order that was asked for, whatever the place
 --   Row: key: which one it is, until something is changed. at: more than that of each row before it, for the same question; nothing else can be known by it. Always there in Rows. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
 --     high: how high it is, in usual rows; is_high_fixed: also if what is in it needs more. is_hidden: not at all. unsaved: what is another one here than in the file (tables.changed)
 --     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
 --   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". upright: where a text stands in a higher row; nil: at its bottom. is_wrapped: goes on in the next line where the column ends. format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
---   Shape: widths: of columns, in letters. merged: areas shown as one cell, that of their first row and column; rows by their number. rows_in_sight, columns_in_sight: so many of the first ones stay there. hidden: columns. left_out: what the file
---     has besides that isn't told here
+--   Shape: widths: of columns, in letters. rows_in_sight, columns_in_sight: how many of the first ones are frozen. hidden: columns
+--   Extras: merged: areas shown as one cell, that of their first row and column; rows by their number. left_out: what else the file has that isn't shown
 --   Writes: what takes the changes that somebody makes in a table that they see (ui.grid); each call is one step to undo. nil and why, if it can't be
 --     set(what, puts, added): these cells, and these rows at the end. what: what the step is called, such as "typing". add(what, before, rows) -> their keys. before: nil: at the end. remove(what, rows, next_key): with all their columns; next_key: of the row behind them
 --     table(): as it is to be shown now. renew(row): the same row as it is now. called(key): what it's called now, after it was saved; nil: it isn't there any more
@@ -68,8 +69,9 @@ local M = {}
 --: Order = { column = String, is_descending = Boolean }
 --: Asked = { conditions = List(property.Condition), order = List(Order), place = Place, count = Number, from_column = Optional(Number), to_column = Optional(Number) }
 --: Merged = { from_number = Number, to_number = Number, from_column = Number, to_column = Number }
---: Shape = { widths = Map(Number, Number), merged = List(Merged), rows_in_sight = Number, columns_in_sight = Number, hidden = Set(Number), left_out = List(String) }
---: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, are_keys_places = Optional(Boolean), read_rows = results.ReadOnly(Function({ Asked, results.Told(Rows) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.Told(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.Told(Shape) }, { Running }))),
+--: Shape = { widths = Map(Number, Number), rows_in_sight = Number, columns_in_sight = Number, hidden = Set(Number) }
+--: Extras = { merged = List(Merged), left_out = List(String) }
+--: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, are_keys_places = Optional(Boolean), read_rows = results.ReadOnly(Function({ Asked, results.Told(Rows) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.Told(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.Told(Shape) }, { Running }))), read_extras = Optional(results.ReadOnly(Function({ results.Told(Extras) }, { Running }))),
 --: 	is_first_row_names = Optional(Boolean), first_row_as_names = Optional(results.ReadOnly(Function({ Boolean, results.Told(Table) }, { Running }))), read_column_as = Optional(results.ReadOnly(Function({ String, Optional(Reads), results.Told(Table) }, { Running }))) }
 --: CellChange = { column = Number, was = Value, value = Value }
 --: ChangedRow = { key = String, cells = List(CellChange) }

@@ -9,7 +9,7 @@
 --   dresser.met(worn, near) -> mask, may; dresser.rule(worn, mask) -> the rule at the moment
 --   dresser.box(worn, mask, may, ink, dressed) -> element: children in a box with all that the rule says
 --   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
---   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab): what is passed on to texts inside
+--   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab, hangs): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
 local bars = require("ui.bar")
 local display = require("draw.list")
@@ -742,23 +742,24 @@ function M.new(o)
 	--: is_function(ink_in, { Ink, looks.Rule }, { Ink })
 
 	-- At which edge lines begin is a matter of the page and not of the language that a text is in.
-	-- letters, tab: as a field has them (ui.things).
-	local function style_of(ink, letters, tab)
+	-- letters, tab, hangs: as a field has them (ui.things).
+	local function style_of(ink, letters, tab, hangs)
 		--: is(ink, Ink)
 		--: is(letters, Optional(String))
 		--: is(tab, Optional(Number))
+		--: is(hangs, Optional(Boolean))
 		local align = ink.align == "center" and "center" or (ink.align == "end") == rtl and "left" or "right"
-		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "")
+		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
 		local known = styles[name]
 		if known then return known end
 		local lettered = person.lettered
 		local base = letters and lettered and lettered(ink.size * 16, letters) or person.style(ink.size * 16, ink.weight)
-		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab }
+		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab, hangs = hangs }
 		--: is(style, layouts.Wanted)
 		styles[name] = style
 		return style
 	end
-	--: is_function(style_of, { Ink, Optional(String), Optional(Number) }, { layouts.Wanted })
+	--: is_function(style_of, { Ink, Optional(String), Optional(Number), Optional(Boolean) }, { layouts.Wanted })
 
 	local function dress_of(sheet)
 		--: is(sheet, looks.Sheet)

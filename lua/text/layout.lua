@@ -46,10 +46,14 @@ local TAB, TAB_SPACES = 9, 8
 -- x0 > x1 when there is nothing in it.
 --: local Box = fonts.Box
 --: local Face = fonts.Face
---: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }) }
+--: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }) }
+-- Bytes from `from` to before `to` of a paragraph that are "bold", "italic" or "bold italic". In order, and none overlaps another.
+--: Emphasis = { from = Number, to = Number, kind = String }
 -- stops: how far apart those of tabs are, and what is too near to one; once something was measured
---: Stops = { step = Number, near = Number }
---: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String), tab = Optional(Number), stops = Optional(Stops) }
+--: Stops = { step = Number, near = Number, space = Number }
+--: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Boolean, stops = Optional(Stops) }
+-- Of the paragraph whose text goes on in another Para: its base direction, and the width of its indentation.
+--: Begun = { rtl = Boolean, indent = Number }
 
 -- A glyph in logical pixels, y down. cp: the code point its cluster starts
 -- at, from 0 at the first one shaped. shift: how far from the pen it is
@@ -152,7 +156,7 @@ Para.__index = Para
 
 -- What drawing it takes of a line, which can also be one that something else has laid out. ascent: how far its baseline is below its top.
 --: Drawn = { runs = List(Run), ascent = Number, ink = Optional(Box) }
---: Line = { par = Para, first = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, runs = List(Run), graphemes = Optional(Graphemes), ink = Optional(Box), index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
+--: Line = { par = Para, first = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, runs = List(Run), graphemes = Optional(Graphemes), ink = Optional(Box), hang = Number, index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
 --: extends(Line, Drawn)
 -- The code points from `from` to `to`, that one too, counted from 0 at the first of a line, in another color.
 --: Colored = { from = Number, to = Number, color = Number }
@@ -296,8 +300,8 @@ end
 
 -- How far from the beginning of its line the text after a tab begins, if the tab begins at x: at the next stop, as in browsers (CSS Text 3,
 -- 4.2) not at one that is nearer than half a digit. How far apart they are is measured in the font.
-function Para:after_tab(x)
-	local style = self.style
+local function tab_stops(style)
+	--: is(style, Style)
 	local stops = style.stops
 	if not stops then
 		local face = style.fonts.primary
@@ -307,32 +311,90 @@ function Para:after_tab(x)
 			face.font:shape(text, 0, #text, false, nil, style.language, function(_, _, advance) sum = sum + advance end)
 			return sum * style.size / face.units
 		end
-		stops = { step = max(width(" ") * (style.tab or TAB_SPACES), 1), near = width("0") / 2 }
+		stops = { step = max(width(" ") * (style.tab or TAB_SPACES), 1), near = width("0") / 2, space = width(" ") }
 		--: is(stops, Stops)
 		style.stops = stops
 	end
+	return stops
+end
+--: is_function(tab_stops, { Style }, { Stops })
+
+local function after_tab(style, x)
+	--: is(style, Style)
+	--: is(x, Number)
+	local stops = tab_stops(style)
 	local stop = (floor(x / stops.step + EPS) + 1) * stops.step
 	return stop - x < stops.near and stop + stops.step or stop
 end
+--: is_function(after_tab, { Style, Number }, { Number })
+
+function Para:after_tab(x) return after_tab(self.style, x) end
+
+-- The width of the spaces and tabs that text begins with.
+local function indent_of(text, style)
+	--: is(text, String)
+	--: is(style, Style)
+	local x = 0
+	for i = 1, #text do
+		local byte = text:byte(i)
+		if byte == TAB then x = after_tab(style, x) elseif byte == 32 then x = x + tab_stops(style).space else break end
+	end
+	return x
+end
+--: is_function(indent_of, { String, Style }, { Number })
+M.indent_of = indent_of
+
+-- faces, with those of the emphasized fonts where there is emphasis.
+function Para:emphasized(faces, scripts)
+	--: is(faces, List(fonts.Stretch))
+	--: is(scripts, Map(Number, String))
+	local style, chosen, by_kind = self.style, {}, {}
+	--: is(chosen, Map(Number, Face))
+	--: is(by_kind, Map(String, Map(Number, Face)))
+	local function spread(all)
+		--: is(all, List(fonts.Stretch))
+		local out = {}
+		--: is(out, Map(Number, Face))
+		for _, one in ipairs(all) do for k = one.first, one.last do out[k] = one.face end end
+		return out
+	end
+	chosen = spread(faces)
+	for _, one in ipairs(self.emphasis) do
+		local own = by_kind[one.kind] or spread(style.fonts:emphasized(one.kind):itemize(self.cps, scripts, self.gb, style.language))
+		by_kind[one.kind] = own
+		for k = self:cp_index(one.from), min(self.n, self:cp_index(one.to - 1)) do chosen[k] = own[k] or chosen[k] end
+	end
+	local out = {}
+	--: is(out, List(fonts.Stretch))
+	for k = 1, self.n do
+		local last, face = out[#out], chosen[k]
+		if last and last.face == face then last.last = k elseif face then out[#out + 1] = { first = k, last = k, face = face } end
+	end
+	return out
+end
+--: is_function(Para.emphasized, { Para, List(fonts.Stretch), Map(Number, String) }, { List(fonts.Stretch) })
 
 -- A paragraph of text, analyzed and shaped. from: the paragraph that it was
 -- edited from, whose shaping and lines it takes over where the text and its
--- context didn't change.
-local function new_para(text, style, from)
+-- context didn't change. begun: if it is the rest of a paragraph.
+local function new_para(text, style, from, begun, emphasis)
+	--: is(emphasis, Optional(List(Emphasis)))
 	--: is(text, String)
 	--: is(style, Style)
 	--: is(from, Optional(Para))
+	--: is(begun, Optional(Begun))
 	local cps, offs = utf8.decode(text)
 	local cls, gb = {}, segment.grapheme_breaks(cps)
 	for k, cp in ipairs(cps) do cls[k] = linebreak.class(cp) end
-	local levels = bidi.paragraph(cps, style.direction)
+	local levels = bidi.paragraph(cps, begun and (begun.rtl and "rtl" or "ltr") or style.direction)
 	local origin = nil
 	if from then
 		local head, tail = common(from.text, text)
 		origin = { para = from, head = head, tail = tail }
 		--: is(origin, Origin)
 	end
-	local item_at, adv, unsafe, pieces = {}, {}, {}, {}
+	local item_at, adv, unsafe, pieces, emphasized = {}, {}, {}, {}, emphasis or {}
+	--: is(emphasized, List(Emphasis))
 	--: is(item_at, List(Item))
 	--: is(adv, Map(Number, Number))
 	--: is(unsafe, Map(Number, Boolean))
@@ -341,7 +403,8 @@ local function new_para(text, style, from)
 		text = text, style = style, cps = cps, offs = offs, n = #cps, cls = cls, brk = linebreak.breaks(cps), gb = gb,
 		wb = nil, segs = nil, bidi = levels, rtl = levels.level % 2 == 1, item_at = item_at, adv = adv, unsafe = unsafe,
 		pieces = pieces, origin = origin, lines = nil, laid_width = nil, line_at = nil, height = 0, intrinsic = nil,
-		minimum = nil, index = 0, start = 0, top = 0, has_tabs = text:find("\t", 1, true) ~= nil,
+		minimum = nil, index = 0, start = 0, top = 0, above = 0, skipped = 0, emphasis = emphasized, is_continued = begun ~= nil,
+		indent = style.hangs and (begun and begun.indent or not begun and indent_of(text, style)) or 0, has_tabs = text:find("\t", 1, true) ~= nil,
 	}, Para)
 	-- Scripts are resolved within each run of one level, so a Common
 	-- character takes the script of text in its own direction.
@@ -356,6 +419,7 @@ local function new_para(text, style, from)
 		end
 	end
 	local faces = style.fonts:itemize(cps, resolved, gb, style.language)
+	if #self.emphasis > 0 then faces = self:emphasized(faces, resolved) end
 	local i = 1
 	for _, r in ipairs(scripts) do
 		local run = faces[i]
@@ -532,7 +596,7 @@ function Para:make_line(s, e)
 	end
 	return { par = self, first = s, last = e, rstart = self:offset(s), rfinish = self:offset(e + 1),
 		rend = self:offset(drawn + 1), width = self:line_width(s, e), ascent = ascent, descent = descent,
-		height = ascent + descent + gap, runs = runs, graphemes = nil, ink = nil, index = 0, start = 0, finish = 0,
+		height = ascent + descent + gap, runs = runs, graphemes = nil, ink = nil, hang = 0, index = 0, start = 0, finish = 0,
 		content_end = 0, rtop = 0, top = 0, baseline = 0, x = 0 }
 end
 --: is_function(Para.make_line, { Para, Number, Number }, { Line })
@@ -603,7 +667,7 @@ end
 function Para:reused_line(s, e, width)
 	local origin = self.origin
 	local old_lines = origin and origin.para.line_at
-	if not origin or not old_lines or origin.para.laid_width ~= width or origin.para.rtl ~= self.rtl then return nil end
+	if not origin or not old_lines or origin.para.laid_width ~= width or origin.para.rtl ~= self.rtl or origin.para.indent ~= self.indent then return nil end
 	local bs, be = self:offset(s), self:offset(e + 1)
 	local d = self:unchanged(origin, bs, be)
 	if not d then return nil end
@@ -620,14 +684,24 @@ function Para:reused_line(s, e, width)
 	return line
 end
 
+-- How far the line from s on is from the edge: a wrapped one is indented like its paragraph, by half the width at most.
+function Para:hang(s, width)
+	--: is(s, Number)
+	--: is(width, Number)
+	if s == 1 and not self.is_continued then return 0 end
+	return min(self.indent, width / 2)
+end
+
 -- Whether the text breaks into these lines at a width, too. Most texts are short, and were laid out without a width before
 -- they got one.
 function Para:breaks_alike(lines, width)
 	--: is(lines, List(Line))
 	--: is(width, Number)
 	for _, line in ipairs(lines) do
-		if self:line_end(line.first, width) ~= line.last then return false end
+		if self:line_end(line.first, width - self:hang(line.first, width)) ~= line.last then return false end
 	end
+	-- An unlimited line hangs nowhere.
+	for _, line in ipairs(lines) do line.hang = self:hang(line.first, width) end
 	return true
 end
 
@@ -643,9 +717,10 @@ function Para:layout(width)
 	--: is(lines, List(Line))
 	--: is(line_at, Map(Number, Line))
 	repeat
-		local e = self:line_end(s, width)
+		local hang = self:hang(s, width)
+		local e = self:line_end(s, width - hang)
 		local line = self:reused_line(s, e, width) or self:make_line(s, e)
-		line.rtop = top
+		line.rtop, line.hang = top, hang
 		top = top + line.height
 		lines[#lines + 1], line_at[line.rstart] = line, line
 		s = e + 1
@@ -710,7 +785,8 @@ local ALIGNS = { left = true, right = true, center = true, start = true, ["end"]
 -- "left", "right" or "center"; or "start" or "end" of their own paragraph,
 -- start being the left of a left-to-right one and the right of a
 -- right-to-left one, and what nil means), tab (how many spaces a tab goes at
--- most: 8 if nothing is said), direction ("ltr",
+-- most: 8 if nothing is said), hangs (wrapped lines are indented like the
+-- line they belong to, where lines begin at the edge they are aligned at), direction ("ltr",
 -- "rtl", or nil to take each paragraph's from its text), language (BCP 47
 -- tag for shaping, or nil) }. It is laid out without a width limit until
 -- set_width.
@@ -722,23 +798,36 @@ local ALIGNS = { left = true, right = true, center = true, start = true, ["end"]
 -- start of its paragraph with each.
 function M.new(text, style)
 	--: is(text, String)
-	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number) }
+	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Optional(Boolean) }
 	--: is(style, Wanted)
-	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language, tab = style.tab, stops = nil }
-	--: is(own, Style)
-	local align = style.align or "start"
-	if not ALIGNS[align] then error("text can't be aligned at " .. align, 2) end
-	local pars, lines = {}, {}
-	--: is(pars, List(Para))
-	--: is(lines, List(Line))
-	for i, t in ipairs(split(text, true)) do pars[i] = new_para(t, own, nil) end
-	local self = setmetatable({
-		text = text, fonts = style.fonts, size = style.size, align = align, style = own,
-		pars = pars, lines = lines, max_width = huge, box = nil, width = 0, height = 0, ink_box = nil, intrinsic = nil, minimum = nil,
-	}, Layout)
+	local self = M.part(style)
+	for i, t in ipairs(split(text, true)) do self.pars[i] = new_para(t, self.style, nil, nil, nil) end
+	self.text = text
 	self:assemble()
 	return self
 end
+
+-- A layout of a part of a longer text, still empty. Whoever makes it (text.long) fills pars with M.paragraph, says at which byte of the text
+-- and at which y the first one is (from_byte, from_y), and then calls assemble. All positions it takes and gives are those in the longer
+-- text. It has no text itself, so replace can't be used.
+function M.part(style)
+	--: is(style, Wanted)
+	local align = style.align or "start"
+	if not ALIGNS[align] then error("text can't be aligned at " .. align, 2) end
+	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language, tab = style.tab,
+		hangs = style.hangs == true and align ~= "center", stops = nil }
+	--: is(own, Style)
+	local pars, lines = {}, {}
+	--: is(pars, List(Para))
+	--: is(lines, List(Line))
+	return setmetatable({
+		text = "", fonts = style.fonts, size = style.size, align = align, style = own, from_byte = 0, from_y = 0, finish = 0,
+		pars = pars, lines = lines, max_width = huge, box = nil, width = 0, height = 0, ink_box = nil, intrinsic = nil, minimum = nil,
+	}, Layout)
+end
+
+M.paragraph = new_para
+M.paragraph_end = break_end
 
 -- Lays the text out in lines no wider than width (nil: breaking only
 -- where the text must break). box: how wide the box is in which they are
@@ -766,8 +855,9 @@ end
 function Layout:assemble()
 	local lines = {}
 	--: is(lines, List(Line))
-	local offset, top, widest = 0, 0, 0
+	local offset, top, widest = self.from_byte, self.from_y, 0
 	for i, p in ipairs(self.pars) do
+		offset, top = offset + p.skipped, top + p.above
 		p.index, p.start, p.top = i, offset, top
 		for _, line in ipairs(p:layout(self.max_width)) do
 			line.start, line.finish, line.content_end = offset + line.rstart, offset + line.rfinish, offset + line.rend
@@ -779,7 +869,7 @@ function Layout:assemble()
 		end
 		offset, top = offset + #p.text, top + p.height
 	end
-	self.lines, self.width, self.height = lines, widest, top
+	self.lines, self.width, self.height, self.finish = lines, widest, top - self.from_y, offset
 	self.ink_box, self.intrinsic, self.minimum = nil, nil, nil
 	self:align_lines()
 end
@@ -792,9 +882,9 @@ function Layout:align_lines()
 			line.x = room / 2
 		elseif align == "right" and room > 0 or align == "end" and not rtl and room > 0
 			or rtl and (align == "start" or room < 0) then
-			line.x = room
+			line.x = rtl and room - line.hang or room
 		else
-			line.x = 0
+			line.x = rtl and 0 or line.hang
 		end
 	end
 end
@@ -849,7 +939,7 @@ function Layout:replace(a, b, s)
 			-- It takes over what it can from the old paragraph at the same end
 			-- of the changed region, unless another did.
 			local from = k == #texts and tail or head
-			p = new_para(t, self.style, not taken[from] and from or nil)
+			p = new_para(t, self.style, not taken[from] and from or nil, nil, nil)
 			taken[from] = true
 		end
 		out[#out + 1] = p
@@ -915,7 +1005,7 @@ function Layout:line_of(pos, aff)
 		return l.start > pos
 	end)
 	local previous = self.lines[line.index - 1]
-	if aff == "up" and pos == line.start and previous and previous.par == line.par then return previous end
+	if aff == "up" and pos == line.start and previous and (previous.par == line.par or line.par.is_continued) then return previous end
 	return line
 end
 --: is_function(Layout.line_of, { Layout, Number, Optional(String) }, { Line })
@@ -960,10 +1050,23 @@ function Layout:caret_rect(pos, aff, width)
 	return line.x + caret_x(line, pos - line.start, aff), line.top, width or 1, line.height
 end
 
+-- The line n lines below the one showing pos (negative: above), or nil.
+function Layout:line_from(pos, aff, n)
+	--: is(pos, Number)
+	--: is(aff, String)
+	--: is(n, Number)
+	return self.lines[self:line_of(pos, aff).index + n]
+end
+--: is_function(Layout.line_from, { Layout, Number, String, Number }, { Optional(Line) })
+
 -- The caret position nearest to (x, y), and its affinity.
-function Layout:hit_test(x, y)
+function Layout:hit_test(x, y) return self:hit_line(self:line_at_y(y), x) end
+--: is_function(Layout.hit_test, { Layout, Number, Number }, { Number, String })
+
+-- The one on a line nearest to x.
+function Layout:hit_line(line, x)
+	--: is(line, Line)
 	--: is(x, Number)
-	local line = self:line_at_y(y)
 	local list = graphemes_of(line).list
 	if #list == 0 then return line.start, "down" end
 	local lx = x - line.x
@@ -1022,7 +1125,7 @@ end
 -- The position one grapheme from pos in logical order (dir 1 or -1).
 function Layout:move_logical(pos, dir)
 	--: is(pos, Number)
-	if dir > 0 and pos >= #self.text then return #self.text end
+	if dir > 0 and pos >= self.finish then return self.finish end
 	if dir < 0 and pos <= 0 then return 0 end
 	local p = self:par_at(dir < 0 and pos - 1 or pos)
 	local gb, k = p.gb, p:cp_index(pos - p.start)
@@ -1094,7 +1197,11 @@ end
 -- "end": the end of the next word ending after pos; dir 1 with "start":
 -- the start of the next word starting after pos; dir -1: the start of the
 -- word starting before pos. The text's end or start when there is none.
-function Layout:move_word(pos, dir, stop)
+function Layout:move_word(pos, dir, stop) return self:word_from(pos, dir, stop) or dir > 0 and self.finish or self.from_byte end
+--: is_function(Layout.move_word, { Layout, Number, Number, String }, { Number })
+
+-- The same, or nil when there is none.
+function Layout:word_from(pos, dir, stop)
 	--: is(pos, Number)
 	local edge = dir > 0 and stop == "end" and segment_end or segment_start
 	local p = self:par_at(pos)
@@ -1111,8 +1218,9 @@ function Layout:move_word(pos, dir, stop)
 		if dir < 0 and before then return before end
 		p = self.pars[p.index + (dir > 0 and 1 or -1)]
 	end
-	return dir > 0 and #self.text or 0
+	return nil
 end
+--: is_function(Layout.word_from, { Layout, Number, Number, String }, { Optional(Number) })
 
 -- The word segment (UAX #29) at pos: start and end positions. At the
 -- boundary between two segments, the one after pos, unless pos ends its

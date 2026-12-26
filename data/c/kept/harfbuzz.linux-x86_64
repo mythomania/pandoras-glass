@@ -3,7 +3,7 @@ version harfbuzz 15.2.0
 entry harfbuzz harfbuzz 15.2.0 linux-x86_64 hb.h hb-ot.h ; data/c/harfbuzz/ data/c/LIBC/ ; data/c/claims/harfbuzz/comments.claims data/c/claims/harfbuzz/looked-up.claims ; ;
 file 5f3e1922f70acfd8
 input 478273cd7bb549a7 data/c/claims/harfbuzz/comments.claims
-input a11b2326c97fb0f8 data/c/claims/harfbuzz/looked-up.claims
+input b1b78103c12e8db7 data/c/claims/harfbuzz/looked-up.claims
 input - data/c/harfbuzz/bits/alltypes.h
 input - data/c/harfbuzz/bits/stdint.h
 input - data/c/harfbuzz/features.h
@@ -49,31 +49,31 @@ input - data/c/libc/x86_64/features.h
 input - data/c/libc/x86_64/inttypes.h
 input - data/c/libc/x86_64/stddef.h
 input - data/c/libc/x86_64/stdint.h
-input 9dcaa915305eb50f lua/bind/cells.lua
-input 37ad74b737b3d894 lua/bind/checks.lua
-input 940424081a60d4fe lua/bind/claims.lua
-input 93f7547e5b80aa47 lua/bind/comments.lua
-input b44eaf99926a12b3 lua/bind/core.lua
-input 711e8372b5d2b004 lua/bind/declarations.lua
-input 4ffe5e34c9efb9b2 lua/bind/derive.lua
-input 4a703c36249aae90 lua/bind/deriving.lua
-input fc34258a6e1e3578 lua/bind/expressions.lua
-input b30c4eff3d4271e2 lua/bind/fields.lua
-input a89ce1a74fec04b3 lua/bind/ids.lua
-input 59ac98365de6e43c lua/bind/integers.lua
-input fc76fe13e02abf6d lua/bind/kept.lua
-input 7e3c67b74c4e3c8e lua/bind/library.lua
-input c57ce773f892eca3 lua/bind/passing.lua
-input effe131cea756357 lua/bind/plan.lua
-input 2ad2a6726a494ad0 lua/bind/platforms.lua
-input bb770ef781b66f55 lua/bind/preprocess.lua
-input 61d5b8a570dd5911 lua/bind/raw.lua
-input a8eca12cc9cabc54 lua/bind/raw_linux.lua
-input 11e600d673f482fc lua/bind/raw_windows.lua
-input 22266a8a33757514 lua/bind/records.lua
-input 09b0ffd515bc94ba lua/bind/tokens.lua
-input 428c07a766569168 lua/bind/wrappers.lua
-input 41c28d4b020ae3a3 tools/claims/keep.lua
+input 940f87f70b494e3d lua/bind/cells.lua
+input ee49edfed0e3e55c lua/bind/checks.lua
+input 1fc73a5eb9a72820 lua/bind/claims.lua
+input 029f2c68b1063028 lua/bind/comments.lua
+input e48bb3a3091a198d lua/bind/core.lua
+input 77d8c3d72e703ad3 lua/bind/declarations.lua
+input 89c6daf24c7fe0fe lua/bind/derive.lua
+input 877cde0703faa24d lua/bind/deriving.lua
+input d85e8c4aa348e009 lua/bind/expressions.lua
+input 5943492878cd2735 lua/bind/fields.lua
+input cf3a659c92096446 lua/bind/ids.lua
+input d3c02bd645ba1295 lua/bind/integers.lua
+input 04a813a6f325891a lua/bind/kept.lua
+input 6b01aa1b44343666 lua/bind/library.lua
+input 3934be07e50dc199 lua/bind/passing.lua
+input f237474832e480e4 lua/bind/plan.lua
+input 62709c2d38336609 lua/bind/platforms.lua
+input 8fbf40f4f5045a40 lua/bind/preprocess.lua
+input 29520063ccc3957d lua/bind/raw.lua
+input 80c2e8f9335e35cd lua/bind/raw_linux.lua
+input af98d3c31b1cd5bf lua/bind/raw_windows.lua
+input d968475cf77694c1 lua/bind/records.lua
+input f0d10ed89497a2af lua/bind/tokens.lua
+input d5a1334477c76ded lua/bind/wrappers.lua
+input 20b1120f4ddc3729 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -137,6 +137,8 @@ needs hb_font_get_glyph_extents	declare type_hb_glyph_extents_t;declare hb_font_
 needs hb_font_get_nominal_glyph	declare hb_font_get_nominal_glyph;kind hb_font_t;
 needs hb_font_paint_glyph_or_fail	declare hb_font_paint_glyph_or_fail;kind hb_font_t;kind hb_paint_funcs_t;
 needs hb_font_set_scale	declare hb_font_set_scale;kind hb_font_t;
+needs hb_font_set_synthetic_bold	declare hb_font_set_synthetic_bold;kind hb_font_t;
+needs hb_font_set_synthetic_slant	declare hb_font_set_synthetic_slant;kind hb_font_t;
 needs hb_font_set_variations	declare type_hb_variation_t;declare hb_font_set_variations;layout hb_variation_t;kind hb_font_t;
 needs hb_glyph_extents_t	declare type_hb_glyph_extents_t;layout hb_glyph_extents_t;
 needs hb_glyph_info_get_glyph_flags	declare type_hb_glyph_info_t;declare hb_glyph_info_get_glyph_flags;layout hb_glyph_info_t;
@@ -243,55 +245,57 @@ call hb_font_get_glyph_extents	33542 812
 call hb_font_get_nominal_glyph	34355 701
 call hb_font_paint_glyph_or_fail	35057 1023
 call hb_font_set_scale	36081 545
-call hb_font_set_variations	36627 900
-call hb_glyph_info_get_glyph_flags	37528 534
-call hb_language_from_string	38063 669
-call hb_language_matches	38733 617
-call hb_language_to_string	39351 514
-call hb_map_destroy	39866 453
-call hb_ot_color_glyph_get_layers	40320 1494
-call hb_ot_color_glyph_has_paint	41815 543
-call hb_ot_color_glyph_reference_png	42359 835
-call hb_ot_color_has_layers	43195 442
-call hb_ot_color_has_paint	43638 439
-call hb_ot_color_has_png	44078 433
-call hb_ot_layout_get_horizontal_baseline_tag_for_script	44512 4309
-call hb_ot_layout_has_positioning	48822 460
-call hb_ot_meta_reference_entry	49283 915
-call hb_ot_name_get_utf8	50199 1516
-call hb_ot_name_list_names	51716 683
-call hb_ot_var_get_axis_infos	52400 1425
-call hb_paint_funcs_create	53826 527
-call hb_paint_funcs_destroy	54354 509
-call hb_paint_funcs_get_empty	54864 460
-call hb_paint_funcs_make_immutable	55325 406
-call hb_paint_funcs_set_color_func	55732 917
-call hb_paint_funcs_set_image_func	56650 1173
-call hb_paint_funcs_set_linear_gradient_func	57824 1027
-call hb_paint_funcs_set_pop_clip_func	58852 857
-call hb_paint_funcs_set_pop_group_func	59710 875
-call hb_paint_funcs_set_pop_transform_func	60586 887
-call hb_paint_funcs_set_push_clip_glyph_func	61474 976
-call hb_paint_funcs_set_push_clip_path_end_func	62451 917
-call hb_paint_funcs_set_push_clip_rectangle_func	63369 971
-call hb_paint_funcs_set_push_group_func	64341 869
-call hb_paint_funcs_set_push_transform_func	65211 941
-call hb_paint_funcs_set_radial_gradient_func	66153 1027
-call hb_paint_funcs_set_sweep_gradient_func	67181 1037
-call hb_script_from_string	68219 525
-call hb_script_get_horizontal_direction	68745 4258
-call hb_set_create	73004 487
-call hb_set_destroy	73492 453
-call hb_set_get_empty	73946 428
-call hb_set_next_range	74375 799
-call hb_shape	75175 1183
-call hb_shape_plan_destroy	76359 523
-call hb_style_get_value	76883 687
-call hb_unicode_combining_class	77571 553
-call hb_unicode_funcs_destroy	78125 525
-call hb_unicode_funcs_get_default	78651 511
-call hb_unicode_funcs_get_empty	79163 468
-call hb_version_string	79632 298
+call hb_font_set_synthetic_bold	36627 687
+call hb_font_set_synthetic_slant	37315 465
+call hb_font_set_variations	37781 900
+call hb_glyph_info_get_glyph_flags	38682 534
+call hb_language_from_string	39217 669
+call hb_language_matches	39887 617
+call hb_language_to_string	40505 514
+call hb_map_destroy	41020 453
+call hb_ot_color_glyph_get_layers	41474 1494
+call hb_ot_color_glyph_has_paint	42969 543
+call hb_ot_color_glyph_reference_png	43513 835
+call hb_ot_color_has_layers	44349 442
+call hb_ot_color_has_paint	44792 439
+call hb_ot_color_has_png	45232 433
+call hb_ot_layout_get_horizontal_baseline_tag_for_script	45666 4309
+call hb_ot_layout_has_positioning	49976 460
+call hb_ot_meta_reference_entry	50437 915
+call hb_ot_name_get_utf8	51353 1516
+call hb_ot_name_list_names	52870 683
+call hb_ot_var_get_axis_infos	53554 1425
+call hb_paint_funcs_create	54980 527
+call hb_paint_funcs_destroy	55508 509
+call hb_paint_funcs_get_empty	56018 460
+call hb_paint_funcs_make_immutable	56479 406
+call hb_paint_funcs_set_color_func	56886 917
+call hb_paint_funcs_set_image_func	57804 1173
+call hb_paint_funcs_set_linear_gradient_func	58978 1027
+call hb_paint_funcs_set_pop_clip_func	60006 857
+call hb_paint_funcs_set_pop_group_func	60864 875
+call hb_paint_funcs_set_pop_transform_func	61740 887
+call hb_paint_funcs_set_push_clip_glyph_func	62628 976
+call hb_paint_funcs_set_push_clip_path_end_func	63605 917
+call hb_paint_funcs_set_push_clip_rectangle_func	64523 971
+call hb_paint_funcs_set_push_group_func	65495 869
+call hb_paint_funcs_set_push_transform_func	66365 941
+call hb_paint_funcs_set_radial_gradient_func	67307 1027
+call hb_paint_funcs_set_sweep_gradient_func	68335 1037
+call hb_script_from_string	69373 525
+call hb_script_get_horizontal_direction	69899 4258
+call hb_set_create	74158 487
+call hb_set_destroy	74646 453
+call hb_set_get_empty	75100 428
+call hb_set_next_range	75529 799
+call hb_shape	76329 1183
+call hb_shape_plan_destroy	77513 523
+call hb_style_get_value	78037 687
+call hb_unicode_combining_class	78725 553
+call hb_unicode_funcs_destroy	79279 525
+call hb_unicode_funcs_get_default	79805 511
+call hb_unicode_funcs_get_empty	80317 468
+call hb_version_string	80786 298
 declare callback_hb_draw_funcs_set_close_path_func_func	typedef void (*@callback_hb_draw_funcs_set_close_path_func_func)(void *, void *, void *, void *);
 declare callback_hb_draw_funcs_set_cubic_to_func_func	typedef void (*@callback_hb_draw_funcs_set_cubic_to_func_func)(void *, void *, void *, float, float, float, float, float, float, void *);
 declare callback_hb_draw_funcs_set_line_to_func_func	typedef void (*@callback_hb_draw_funcs_set_line_to_func_func)(void *, void *, void *, float, float, void *);
@@ -368,6 +372,8 @@ declare hb_font_get_glyph_extents	int32_t @hb_font_get_glyph_extents(void *, uin
 declare hb_font_get_nominal_glyph	int32_t @hb_font_get_nominal_glyph(void *, uint32_t, void *) __asm__("hb_font_get_nominal_glyph");
 declare hb_font_paint_glyph_or_fail	int32_t @hb_font_paint_glyph_or_fail(void *, uint32_t, void *, void *, uint32_t, uint32_t) __asm__("hb_font_paint_glyph_or_fail");
 declare hb_font_set_scale	void @hb_font_set_scale(void *, int32_t, int32_t) __asm__("hb_font_set_scale");
+declare hb_font_set_synthetic_bold	void @hb_font_set_synthetic_bold(void *, float, float, int32_t) __asm__("hb_font_set_synthetic_bold");
+declare hb_font_set_synthetic_slant	void @hb_font_set_synthetic_slant(void *, float) __asm__("hb_font_set_synthetic_slant");
 declare hb_font_set_variations	void @hb_font_set_variations(void *, void *, uint32_t) __asm__("hb_font_set_variations");
 declare hb_glyph_info_get_glyph_flags	uint32_t @hb_glyph_info_get_glyph_flags(void *) __asm__("hb_glyph_info_get_glyph_flags");
 declare hb_language_from_string	void * @hb_language_from_string(void *, int32_t) __asm__("hb_language_from_string");
@@ -457,17 +463,17 @@ kind hb_paint_funcs_t	address
 kind hb_set_t	address
 kind hb_shape_plan_t	address
 kind hb_unicode_funcs_t	address
-layout hb_color_stop_t	79931 746
-layout hb_draw_state_t	80678 6393
-layout hb_feature_t	87072 1195
-layout hb_font_extents_t	88268 1542
-layout hb_glyph_extents_t	89811 642
-layout hb_glyph_info_t	90454 3484
-layout hb_glyph_position_t	93939 1272
-layout hb_ot_color_layer_t	95212 436
-layout hb_ot_name_entry_t	95649 1169
-layout hb_ot_var_axis_info_t	96819 1100
-layout hb_variation_t	97920 909
+layout hb_color_stop_t	81085 746
+layout hb_draw_state_t	81832 6393
+layout hb_feature_t	88226 1195
+layout hb_font_extents_t	89422 1542
+layout hb_glyph_extents_t	90965 642
+layout hb_glyph_info_t	91608 3484
+layout hb_glyph_position_t	95093 1272
+layout hb_ot_color_layer_t	96366 436
+layout hb_ot_name_entry_t	96803 1169
+layout hb_ot_var_axis_info_t	97973 1100
+layout hb_variation_t	99074 909
 release hb_blob_destroy	release_hb_blob_destroy
 release hb_buffer_destroy	release_hb_buffer_destroy
 release hb_draw_funcs_destroy	release_hb_draw_funcs_destroy
@@ -476,7 +482,7 @@ release hb_font_destroy	release_hb_font_destroy
 release hb_paint_funcs_destroy	release_hb_paint_funcs_destroy
 release hb_set_destroy	release_hb_set_destroy
 release hb_unicode_funcs_destroy	release_hb_unicode_funcs_destroy
-values 98830
+values 99984
 
 -- hb_blob_create.HB_MEMORY_MODE_DUPLICATE, which is C's hb_blob_create
 local core, library = ...
@@ -1321,6 +1327,34 @@ return function(font, x_scale, y_scale)
 	local call = C
 	if library.callback_count > 0 or font.cell.leads_back then call = core.calling(library, C, core.list(font)) end
 	call(font.cell.pointer, x_scale, y_scale)
+	core.raise()
+end
+
+-- hb_font_set_synthetic_bold
+local core, library = ...
+local C = library.find("hb_font_set_synthetic_bold")
+
+return function(font, x_embolden, y_embolden, p4)
+	core.handle("hb_font_set_synthetic_bold, font", library.kinds.hb_font_t, font)
+	core.float("hb_font_set_synthetic_bold, x_embolden", x_embolden, -math.huge, math.huge)
+	core.float("hb_font_set_synthetic_bold, y_embolden", y_embolden, -math.huge, math.huge)
+	core.boolean("hb_font_set_synthetic_bold, in_place", p4)
+	local call = C
+	if library.callback_count > 0 or font.cell.leads_back then call = core.calling(library, C, core.list(font)) end
+	call(font.cell.pointer, x_embolden, y_embolden, p4 and 1 or 0)
+	core.raise()
+end
+
+-- hb_font_set_synthetic_slant
+local core, library = ...
+local C = library.find("hb_font_set_synthetic_slant")
+
+return function(font, slant)
+	core.handle("hb_font_set_synthetic_slant, font", library.kinds.hb_font_t, font)
+	core.float("hb_font_set_synthetic_slant, slant", slant, -1, 1)
+	local call = C
+	if library.callback_count > 0 or font.cell.leads_back then call = core.calling(library, C, core.list(font)) end
+	call(font.cell.pointer, slant)
 	core.raise()
 end
 

@@ -19,6 +19,7 @@ local controls = require("ui.control")
 local fields = require("ui.field")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
+local selections = require("window.selections")
 
 local abs, floor, max, huge = math.abs, math.floor, math.max, math.huge
 
@@ -30,9 +31,9 @@ local SLOP = { mouse = 4, pen = 6, touch = 10 }
 local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 
 -- which: "clipboard" or "primary", the selection that a middle click pastes.
---: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}) }
+--: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}), offer = Optional(Function({ String, selections.Offered }, {})), given = Optional(Function({ String }, { Optional(selections.Given) })) }
 -- time: as for keys.
---: How = { device = String, shift = Boolean, ctrl = Boolean, time = Number }
+--: How = { device = String, shift = Boolean, ctrl = Boolean, alt = Optional(Boolean), time = Number }
 -- paths: from the inside out.
 --: Dragged = { text = Optional(String), paths = List(String) }
 
@@ -307,7 +308,7 @@ local function catch_up(self)
 	self.ui:update()
 end
 
-local function press_field(node, field, x, y, count, extend)
+local function press_field(node, field, x, y, count, extend, adds)
 	--: is(node, tree.Node)
 	--: is(field, fields.Field)
 	--: is(x, Number)
@@ -315,7 +316,7 @@ local function press_field(node, field, x, y, count, extend)
 	--: is(count, Number)
 	--: is(extend, Boolean)
 	x, y = tree.place_in(node, x, y)
-	typing.of(field):press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend)
+	typing.of(field):press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
 	field:touched()
 end
 
@@ -434,7 +435,7 @@ function Input:down(x, y, button, how)
 	local node = node_of(self, path)
 	local field = is and is.edit
 	local lifts = node and field and self.dragged and self.last_count == 1 and not how.shift and is_on_selected(node, field, x, y)
-	if node and field and not lifts then press_field(node, field, x, y, self.last_count, how.shift) end
+	if node and field and not lifts then press_field(node, field, x, y, self.last_count, how.shift, how.alt) end
 	local gesture = { lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
 		dragging = is and is.drag and not is.press and not is.disabled and path or nil, over = false,
 		count = self.last_count, was = before, at = nil, is_loose = false }
@@ -677,7 +678,17 @@ local function common_key(self, e)
 	local node = node_of(self, self.ui.hub.focus)
 	while node do
 		local is = node.el.is
-		local give, take = is and is.copy, is and is.paste
+		local give, take, offers, takes = is and is.copy, is and is.paste, is and is.offers, is and is.takes
+		local offer, given = self.clipboard.offer, self.clipboard.given
+		if paste and takes and given then
+			local now = given("clipboard")
+			if now then takes(now) end
+			return true
+		elseif not paste and offers and offer then
+			local now = offers(cut or false)
+			if now then offer("clipboard", now) end
+			return true
+		end
 		if paste and take then
 			self.clipboard.get("clipboard", function(text)
 				if text then take(text) end
@@ -743,7 +754,12 @@ local function hand_on(self, e)
 	local is_kept = self:keeps(e)
 	if not is_kept and common_key(self, e) then return true end
 	local top, node = self.ui:blocking(), node_of(self, self.ui.hub.focus)
-	if not node or top and not tree.lies_inside(node, top) then node = outermost(top or self.ui.root) end
+	if not node or top and not tree.lies_inside(node, top) then
+		node = outermost(top or self.ui.root)
+		-- Tab gives a text the focus before it does anything in it.
+		local is = is_of(node)
+		if is and is.edit and e.key == "tab" then node = nil end
+	end
 	if node and not is_kept and (e.key == "menu" or e.key == "f10" and e.shift) and not e.again then
 		-- Under the active item, or whoever has the focus.
 		local is, items = node.el.is, node.seen and node.seen.items

@@ -1,9 +1,9 @@
--- Derives what a program calls from the headers, for bind.lua, which only loads this file if nothing that was kept fits.
+-- Derives functions from the headers. bind.lua only loads this file if no kept result is current.
 --
 -- deriving(outside, core) -> { library, derive }. outside, core: see bind.lua
 -- library(entry) -> library.lua's Library, or nil and problems
--- derive(entry, file, digest, names, path, asking) -> what kept.select gives; or nil and problems. file: core.open's, or nil
---   for the C library; digest: its own; path: for messages
+-- derive(entry, file, digest, names, path, asking) -> the same as kept.select; or nil and problems. file: core.open's, or nil
+--   for the C library; digest: of the file; path: for messages
 local kept = require("bind.kept")
 local make_core = require("bind.core")
 local make_library = require("bind.library")
@@ -28,13 +28,13 @@ end
 return function(outside, core)
 	--: is(outside, Outside); is(core, Core)
 	local deriving = {}
-	-- Only the last one is held, as headers that were read take some 10 MB, and nobody needs them once everything is loaded.
+	-- Only the last one is cached, because parsed headers take about 10 MB and aren't needed once everything is loaded.
 	local last_entry, last = nil, nil
 	--: is(last_entry, Optional(Entry)); is(last, Optional(Library))
-	-- What was read of a file before it was loaded, as its bytes can't be read any more then.
+	-- Information about files from before they were loaded, because their bytes can't be read afterwards.
 	local abouts = {}
 	--: is(abouts, Map(File, About))
-	-- Which version a library says it is.
+	-- The version that each library reports.
 	local versions = {}
 	--: is(versions, Map(File, String))
 
@@ -51,7 +51,7 @@ return function(outside, core)
 		return library
 	end
 
-	-- What a library says itself, as claims name it, or "".
+	-- The version that a library reports, in the form of claims, or "".
 	local function said_version(entry, library, file)
 		--: is(entry, Entry); is(library, Library); is(file, File)
 		local teller = library:teller()
@@ -61,7 +61,7 @@ return function(outside, core)
 		end
 		local call = core.load(wrappers.describe(derived.library), file, entry.name).calls[teller.name]
 		local text = call and core.result_of(call)
-		-- It wasn't checked code that called it.
+		-- This call doesn't count as a call by checked code.
 		core.state.is_in_use = false
 		if not text or text:sub(1, #teller.before) ~= teller.before then
 			return ""
@@ -69,7 +69,7 @@ return function(outside, core)
 		return (entry.version:match("^(.*) ") or "") .. " " .. text:sub(#teller.before + 1)
 	end
 
-	-- Which version is there, or "".
+	-- The available version, or "".
 	local function version_of(entry, library, file, digest)
 		--: is(entry, Entry); is(library, Library); is(file, Optional(File)); is(digest, String)
 		local known = (entry.builds[outside.platform] or {})[digest]
@@ -81,7 +81,7 @@ return function(outside, core)
 		return version
 	end
 
-	-- Why a library can't be used, or nil. symbols: what it has to have
+	-- Why a library can't be used, or nil. symbols: the functions that it must have
 	local function trouble_with(file, symbols)
 		--: is(file, File); is(symbols, List(String))
 		local about, why = abouts[file], nil
@@ -102,7 +102,7 @@ return function(outside, core)
 		if not library then
 			return nil, trouble
 		end
-		-- Before anything of it runs, and so before it says its version.
+		-- Checked before any of its code runs, including the function that reports the version.
 		if file then
 			local symbols = {}
 			local function add(name)

@@ -1,20 +1,20 @@
--- Where a window is: an ordinary one among the others, or pinned to the screen. That belongs to the spot and not to what is shown there, which looks the same anywhere.
+-- The kind of place that a window has: an ordinary window, or pinned to the screen. Independent of what the window shows.
 --
---   Ordinary: the person moves it and the desktop arranges it, as all windows
---   Pinned: it stays where it's put, on all workspaces
---     level: "behind all", as a wallpaper; "behind windows"; "above windows"; "above all", also what fills the screen
---     edges: which of the screen's it lies at. Two that are opposite: it's as long as there is room between them. None: in the middle
---     gaps: how far from these edges. nil: none
---     width, height: nil: as large as whoever draws it says. Neither counts between two opposite edges
---     room: KeepsFree: other windows leave that much free at its edge; size: nil as thick as it is. Only at one edge, also with both beside it. StaysOut: not where others keep room free.
---       Ignores: also there
---     screen: what it's called, as in screens.screens; it isn't seen as long as that one is gone. nil: the one that is in use when it's put there, and another one if that goes
---     keyboard: "never"; "when clicked", as with a window; "all" for as long as it's there, whatever else is clicked
---   All in logical pixels.
+--   Ordinary: moved by the user and arranged by the desktop, like all windows
+--   Pinned: stays in place, on all workspaces
+--     level: "behind all", as a wallpaper; "behind windows"; "above windows"; "above all", also above fullscreen windows
+--     edges: the edges of the screen that it's attached to. Two opposite ones: it fills the space between them. None: centered
+--     gaps: the distance from these edges. nil: none
+--     width, height: nil: determined by the content. Ignored between two opposite edges
+--     room: KeepsFree: other windows leave this much space at its edge; size: nil: its thickness. Only at one edge, optionally with both adjacent ones. StaysOut: avoids space reserved by
+--       others. Ignores: doesn't
+--     screen: a name from screens.screens; the window is hidden while that screen is missing. nil: the screen in use when it's placed, or another one if that is removed
+--     keyboard: "never"; "when clicked", as a window; "all": has the keyboard while it exists, whatever is clicked
+--   All sizes are in logical pixels.
 --
---   places.kept_edge(pinned) -> the edge at which it can keep room free, or nil
---   places.screen(where) -> what the screen is called that it's for, or nil
---   places.problem(where) -> why that can't be anywhere, or nil
+--   places.kept_edge(pinned) -> the edge at which it can reserve space, or nil
+--   places.screen(where) -> the name of its screen, or nil
+--   places.problem(where) -> why this isn't valid, or nil
 
 --: Level = OneOf("behind all", "behind windows", "above windows", "above all")
 --: Keyboard = OneOf("never", "when clicked", "all")
