@@ -313,6 +313,45 @@ function T.a_password_is_kept_from_everybody()
 	eq(kept:out().fields.f, nil)
 end
 
+-- Code: line numbers beside it, what the keys and actions do to its lines, and several carets.
+function T.a_text_of_code()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { text = "one(\n\ttwo)\n", multiline = true, now_ms = zero })
+	field:write_as({ line = "--", around = nil, indent = nil })
+	local t = start(function()
+		local el = field_element("f", field)
+		if el.kind == "text" then el.numbers = INK else error("a field is a text", 0) end
+		return column({ el, field_element("g", kept:field("g", { now_ms = zero })) })
+	end, kept)
+	t:key("tab")
+	local node = t:need("textbox", "f")
+	assert(tree.slide_of(node) < -16, "room for the numbers")
+	t:key("home", "ctrl")
+	t:key("/", "ctrl") eq(field:text(), "-- one(\n\ttwo)\n")
+	t:key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
+	t:key("tab") eq(field:text(), "\tone(\n\ttwo)\n") t:key("tab", "shift")
+	t:key("down", "ctrl alt") t:type("x") eq(field:text(), "xone(\nx\ttwo)\n") eq(#field.on.selected, 2)
+	t:key("escape") eq(#field.on.selected, 1)
+	t:key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
+	field.on:select(3, 3) field:touched() t:settle()
+	eq(#typing.of(field):visible(0, 100).pair, 2)
+	for _, action in ipairs(typing.actions(field)) do
+		if action.id == "go_to_bracket" then action.run() eq(field.on.caret, 9) end
+		if action.id == "move_lines_up" then
+			action.run()
+			eq(field:text(), "\ttwo)\none(\n")
+		end
+	end
+	-- A press with Alt adds a caret where it is, beside the numbers' room.
+	field.on:select(0, 0) field:touched() t:settle()
+	t:press_at(node.sx - tree.slide_of(node) + 1, node.sy + 25, { alt = true })
+	eq(#field.on.selected, 2) eq(field.on.caret, 6)
+	t:key("tab", "ctrl") t:type("y") eq(field:text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
+	typing.bind({ toggle_comment = { "ctrl+shift+/" } })
+	eq(typing.key_of("toggle_comment"), "Ctrl+Shift+/")
+	typing.bind({})
+end
+
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.
 function T.a_text_of_several_lines()
 	local kept = keeping.new(nil)

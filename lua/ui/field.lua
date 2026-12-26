@@ -6,6 +6,8 @@
 --     through it, and keys that would change it are left to whoever is around it
 --   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
 --   field:colored() -> a number that is another after each change of its colors alone
+--   field:write_as(code): it is code, with what that brings: Tab indents, a new line is indented like the one before, brackets that belong together are shown, and lines can be made comments. nil: it isn't.
+--     field.code: what was said last
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
 --   field:ask(): it wants the focus; field.asks: until it has it
 --   field:text(); field:has_lines(): whether it can have several
@@ -22,6 +24,9 @@ local M = {}
 -- changed(text): told of another text, but not of the one that the field begins with. text() -> it, which is expensive for a long one.
 --: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
+-- line: what makes the rest of a line a comment; around: what a comment is between (as writing.languages has them). indent: one step of indentation if the text itself has none yet, a tab if nothing is said.
+--: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String) }
+
 local Field = {}
 Field.__index = Field
 
@@ -36,9 +41,11 @@ function M.new(o, saved)
 	local on = edits.new({ text = o.text, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
+	local code = nil
+	--: is(code, Optional(Code))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	return setmetatable({ on = on, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
@@ -67,6 +74,12 @@ function Field:let_change(so)
 	--: is(so, Boolean)
 	if self.on.can_change == so then return end
 	self.on:let_change(so)
+	self:touched()
+end
+
+function Field:write_as(code)
+	--: is(code, Optional(Code))
+	self.code = code
 	self:touched()
 end
 

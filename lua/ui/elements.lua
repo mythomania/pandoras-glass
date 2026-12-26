@@ -55,7 +55,7 @@ local M = {}
 -- colors: what is drawn in which color, by the names of the marks of its editor's coloring; colored: another number if anything in that is different.
 -- wide: it takes all the room it is given, as a paragraph does, and not only as much as its longest line. whole: it stays on
 -- one line, and what doesn't fit isn't seen.
---: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean) }
+--: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or status differ. So it must not be a function
 -- that is made in the part. w, h: 0 for as large as there is room. parted: it is told which part of it is seen, and called again when that is another.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})

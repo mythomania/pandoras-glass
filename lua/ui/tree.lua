@@ -22,6 +22,7 @@ local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
 local layouts = require("text.layout")
+local pieces = require("text.pieces")
 local place = require("ui.place")
 local states = require("ui.state")
 local region = require("draw.region")
@@ -88,7 +89,7 @@ end
 
 -- Where something is drawn at the moment.
 --: Drawn = { x = Number, y = Number, w = Number, h = Number }
--- What only a text that is typed in has. slide: how far it is moved to show the caret; top, bottom: which part of one of
+-- What only a text that is typed in has. slide: how far it is moved to the left, to show the caret or less than 0 for line numbers; top, bottom: which part of one of
 -- several lines is in the node's list. stamp: of the field when its caret was brought into view last.
 --: Typing = { slide = Number, top = Number, bottom = Number, stamp = Optional(Number) }
 
@@ -463,7 +464,7 @@ local function settle_text(node, el, old)
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
 	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors then node.list = nil end
-	if other or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
+	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
 		node.list = nil
 		if el.editor and el.editor.on.multiline then unfit(node) end
 	end
@@ -596,6 +597,46 @@ end
 
 -- How wide a caret is.
 local CARET = 2
+
+-- The layouts of line numbers, by style; forgotten once there are many.
+local numbered = weak_map()
+--: Numbered = { count = Number, layouts = Map(Number, layouts.Layout) }
+--: is(numbered, Map(layouts.Wanted, Numbered))
+local function number_layout(style, number)
+	--: is(style, layouts.Wanted)
+	--: is(number, Number)
+	local known = numbered[style]
+	if not known or known.count > 2000 then
+		known = { count = 0, layouts = {} }
+		--: is(known, Numbered)
+		numbered[style] = known
+	end
+	local layout = known.layouts[number]
+	if not layout then
+		layout = layouts.new(("%d"):format(number), { fonts = style.fonts, size = style.size })
+		known.layouts[number], known.count = layout, known.count + 1
+	end
+	return layout
+end
+--: is_function(number_layout, { layouts.Wanted, Number }, { layouts.Layout })
+
+-- Between the line numbers and the text.
+local function gap_of(style)
+	--: is(style, layouts.Wanted)
+	return ceil(style.size)
+end
+--: is_function(gap_of, { layouts.Wanted }, { Number })
+
+-- How wide the line numbers beside a text are, with the gap.
+local function gutter_of(el, on)
+	--: is(el, elements.Text)
+	--: is(on, editor.Editor)
+	if not el.numbers then return 0 end
+	local lines = (pieces.measured(on.on.content, pieces.lines)[1] or 0) + 1
+	-- In a font whose digits differ in width, 8 is a wide one. At least three, so that a short text doesn't move with every tenth line.
+	return ceil(number_layout(el.style, tonumber(("8"):rep(max(3, #("%d"):format(lines)))) or 0).width) + gap_of(el.style)
+end
+--: is_function(gutter_of, { elements.Text, editor.Editor }, { Number })
 
 -- Sizes ---------------------------------------------------------------------------
 
@@ -935,7 +976,11 @@ function Node:measure(w, h)
 	self.given_w, self.given_h, self.fits = w, h or -1, true
 	if el.kind == "text" then
 		local long = long_editor(el)
-		if long then long:set_width(max(1, w - CARET)) end
+		if long then
+			local gutter = gutter_of(el, long)
+			typing_of(self).slide = -gutter
+			long:set_width(max(1, w - CARET - gutter))
+		end
 		local layout = text_layout(self, el)
 		if el.editor then
 			self.w, self.h = w, long and max(long:height(), h or 0) or layout.height
@@ -1457,18 +1502,36 @@ local function draw_lines(list, node, el, on)
 	--: is(on, editor.Editor)
 	local layout, typing = on.layout, typing_of(node)
 	local shown = on:visible(max(0, typing.top), max(0, typing.bottom))
-	for _, r in ipairs(shown.selection) do list:fill(r.x, r.y, r.w, r.h, el.selection or el.color) end
+	local left = -typing.slide
+	for _, r in ipairs(shown.pair) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
+	for _, r in ipairs(shown.selection) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
 	local wanted = el.colors
 	local colors = wanted and on:colors(shown.first, shown.last, wanted) or nil
 	for i = shown.first, shown.last do
 		local line = layout.lines[i]
-		if line then list:text_line(layout, line, line.x, line.top, el.color, nil, colors and colors[i]) end
+		if line then list:text_line(layout, line, line.x + left, line.top, el.color, nil, colors and colors[i]) end
 	end
-	for _, r in ipairs(shown.underline) do list:fill(r.x, r.y + r.h - 2, r.w, 1, el.color) end
-	for _, r in ipairs(shown.highlight) do list:fill(r.x, r.y + r.h - 3, r.w, 2, el.color) end
-	local x, y, h = on:caret_rect()
+	for _, r in ipairs(shown.underline) do list:fill(r.x + left, r.y + r.h - 2, r.w, 1, el.color) end
+	for _, r in ipairs(shown.highlight) do list:fill(r.x + left, r.y + r.h - 3, r.w, 2, el.color) end
 	local color = el.caret
-	if x and y and h and color and on:sees_caret() and node.hub.active and node.hub.focus == node.path then list:fill(x, y, CARET, h, color) end
+	if color and node.hub.active and node.hub.focus == node.path then
+		for _, one in ipairs(on:carets()) do list:fill(one.x + left, one.y, CARET, one.h, color) end
+	end
+	local quiet, parts = el.numbers, on.parts
+	if not quiet or not parts then return end
+	local first, own = layout.lines[shown.first], parts:line_number(on.on.caret)
+	local number = first and parts:line_number(first.start) or 1
+	for i = shown.first, shown.last do
+		local line, before = layout.lines[i], layout.lines[i - 1]
+		if line and not line.par.is_continued and (not before or before.par ~= line.par) and line.rstart == 0 then
+			local is_own = number == own and node.hub.focus == node.path
+			local digits = number_layout(el.style, number)
+			local there = digits.lines[1]
+			list:text(digits, left - gap_of(el.style) - digits.width, line.top + line.ascent - (there and there.ascent or 0), is_own and el.color or quiet)
+		end
+		local below = layout.lines[i + 1]
+		if below and not below.par.is_continued and line and below.par ~= line.par then number = number + 1 end
+	end
 end
 
 local function draw_text(list, node, el)
@@ -2071,7 +2134,7 @@ M.above_of = above_of
 M.speaker = speaker
 M.is_one = is_one
 M.is_felt = is_felt
--- How far the text of a field is moved to show its caret.
+-- How far the text of a field is moved to the left to show its caret; less than 0 if line numbers are beside it.
 function M.slide_of(node)
 	--: is(node, Node)
 	return node.typing and node.typing.slide or 0

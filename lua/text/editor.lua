@@ -17,8 +17,8 @@
 --   ed:show(top, bottom) -> by: this part is visible from now on; the content has moved down by so much since the last call (text.long).
 --     ed:height(): of all lines
 --   ed:visible(top, bottom) -> { first, last (indices in ed.layout.lines),
---     selection, underline, highlight }: what shows between top and bottom;
---     the last three are lists of { x, y, w, h, line }: of the selection, the
+--     selection, underline, highlight, pair }: what shows between top and bottom, pair being the bracket at the caret and its other one;
+--     all four are lists of { x, y, w, h, line }: of the selection, the
 --     preedit, and the part of it being converted.
 --   ed:caret_rect() -> x, y, height, or nil while the input method hides the
 --     caret. ed:sees_caret(): whether that is near what is visible; y is only estimated otherwise.
@@ -28,11 +28,12 @@
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
 --     where the layout's origin is at device pixel (x, y).
 --
---   ed:press(x, y, unit, extend), then ed:drag(x, y) as the pointer moves:
---     selects by unit "char", "word" or "paragraph"; extend keeps the anchor.
+--   ed:carets() -> { x, y, h } of each selection's near what is visible, the main one last; none while the input method hides it
+--   ed:press(x, y, unit, extend, adds), then ed:drag(x, y) as the pointer moves:
+--     selects by unit "char", "word" or "paragraph"; extend keeps the anchor; adds keeps the other selections, and takes one away where one is.
 --   ed:position_at(x, y) -> position and affinity
 --
---   Moving the caret, with extend the anchor staying where it is:
+--   Moving the carets of all selections, with extend the anchors staying where they are:
 --   ed:move_left(extend), ed:move_right(extend): by a grapheme cluster on the
 --     screen, or without extend to that end of the selection
 --   ed:move_word_left(extend), ed:move_word_right(extend): to the start of the
@@ -45,10 +46,15 @@
 --     wrapped
 --   ed:move_start(extend), ed:move_end(extend): of the text
 --
---   ed:delete(direction, unit): deletes the selection, or else one "char" or
---     "word" before (-1) or after (1) the caret.
+--   ed:add_caret(dir): on the line above the topmost (-1) or below the lowest caret (1), at the same x
+--   ed:select_same(): the word at each caret; or if something is selected, also the next text that is the same. -> whether there was more
+--   ed:select_all_same(): everything that is the same as the main selection, or as the word at its caret
+--
+--   ed:delete(direction, unit): deletes the selections, or if all are empty one "char" or
+--     "word" before (-1) or after (1) each caret.
 --   ed:ime(event): a window's ime event.
 --   ed:drop_preedit(): shows no preedit; for when the focus is lost.
+local brackets = require("text.brackets")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
 local edits = require("text.edit")
@@ -79,7 +85,7 @@ local SURROUNDING = 4000
 --: Update = { preedit = Optional(Composed), commit = Optional(String), delete = Optional(Deletion) }
 
 -- first, last: what was selected by the unit where the pointer went down.
---: Pressed = { unit = String, first = Number, last = Number }
+--: Pressed = { unit = String, first = Number, last = Number, others = List(edits.Selection) }
 
 -- The largest code point boundary of s at or before byte offset i.
 local function boundary_before(s, i)
@@ -238,12 +244,9 @@ function M.new(on, style)
 	local emphasis, marks_seen = nil, nil
 	--: is(emphasis, Optional(Map(String, String)))
 	--: is(marks_seen, Optional(List(colorers.Mark)))
-	local self = setmetatable({ on = on, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, goal_x = nil, pressed = nil }, Editor)
+	local self = setmetatable({ on = on, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
-		before = function()
-			self:drop_preedit()
-			self.goal_x = nil
-		end,
+		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
 	}
 	self:follow_marks()
@@ -382,9 +385,39 @@ function Editor:visible(top, bottom)
 			end
 		end
 	end
-	return { first = first, last = last, selection = tl:selection_rects(a, b, first, last), underline = underline,
-		highlight = highlight }
+	local selection, start, finish = {}, lines[first], lines[last]
+	--: is(selection, List(layout.Rect))
+	for _, one in ipairs(self.on.selected) do
+		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
+		if from < to and (#self.on.selected == 1 or start and finish and from < finish.finish and to > start.start) then
+			for _, r in ipairs(tl:selection_rects(from, to, first, last)) do selection[#selection + 1] = r end
+		end
+	end
+	return { first = first, last = last, selection = selection, underline = underline, highlight = highlight, pair = self:pair(first, last) }
 end
+
+-- How far away the other bracket is looked for each time the caret moves.
+local NEAR = 65536
+
+-- The bracket at the caret and the one that belongs to it, as far as they are in these lines.
+function Editor:pair(first, last)
+	--: is(first, Number)
+	--: is(last, Number)
+	local out, on, lines = {}, self.on, self.layout.lines
+	--: is(out, List(layout.Rect))
+	local start, finish = lines[first], lines[last]
+	if not self.pairs or self.preedit or on.anchor ~= on.caret or not start or not finish then return out end
+	local at = brackets.beside(on.content, on.caret)
+	local other = at and brackets.partner(on.content, at, self.coloring, NEAR)
+	if not at or not other then return out end
+	for _, place in ipairs({ at, other }) do
+		if place >= start.start and place < finish.finish then
+			for _, r in ipairs(self.tl:selection_rects(place, place + 1, first, last)) do out[#out + 1] = r end
+		end
+	end
+	return out
+end
+--: is_function(Editor.pair, { Editor, Number, Number }, { List(layout.Rect) })
 
 local function caret_place(self)
 	--: is(self, Editor)
@@ -398,6 +431,24 @@ function Editor:caret_rect()
 	if self.preedit and not self.preedit.cursor then return nil end
 	return caret_place(self)
 end
+
+--: Caret = { x = Number, y = Number, h = Number }
+function Editor:carets()
+	local out, parts = {}, self.parts
+	--: is(out, List(Caret))
+	if not self.preedit then
+		for i, one in ipairs(self.on.selected) do
+			if i < #self.on.selected and (not parts or parts:is_seen(one.caret)) then
+				local x, y, _, h = self.tl:caret_rect(one.caret, one.affinity or "down")
+				out[#out + 1] = { x = x, y = y, h = h }
+			end
+		end
+	end
+	local x, y, h = self:caret_rect()
+	if x and y and h and self:sees_caret() then out[#out + 1] = { x = x, y = y, h = h } end
+	return out
+end
+--: is_function(Editor.carets, { Editor }, { List(Caret) })
 
 -- cursor, anchor: byte offsets in text. rect: the caret, device pixels.
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
@@ -417,10 +468,33 @@ end
 
 -- Moving and selecting ----------------------------------------------------------
 
-local function move(self, pos, affinity, extend)
+-- Moves the caret of each selection to where to(selection) says.
+local function move(self, extend, to)
 	--: is(self, Editor)
 	--: is(extend, Optional(Boolean))
-	self.on:select(extend and self.on.anchor or pos, pos, affinity)
+	--: is(to, Function({ edits.Selection }, { Number, String }))
+	self:drop_preedit()
+	local all = {}
+	--: is(all, List(edits.Selection))
+	for i, one in ipairs(self.on.selected) do
+		local pos, affinity = to(one)
+		all[i] = { anchor = extend and one.anchor or pos, caret = pos, affinity = affinity }
+	end
+	self.on:select_several(all)
+end
+
+-- The same as one selection beside the others that were there when the pointer went down.
+local function choose(self, others, anchor, caret, affinity)
+	--: is(self, Editor)
+	--: is(others, List(edits.Selection))
+	--: is(anchor, Number)
+	--: is(caret, Number)
+	--: is(affinity, Optional(String))
+	local all = {}
+	--: is(all, List(edits.Selection))
+	for i, one in ipairs(others) do all[i] = one end
+	all[#all + 1] = { anchor = anchor, caret = caret, affinity = affinity }
+	self.on:select_several(all)
 end
 
 function Editor:position_at(x, y)
@@ -436,49 +510,65 @@ local function unit_at(self, pos, unit)
 	return self.tl:paragraph_at(pos)
 end
 
-function Editor:press(x, y, unit, extend)
+function Editor:press(x, y, unit, extend, adds)
 	--: is(unit, String)
 	--: is(extend, Optional(Boolean))
+	--: is(adds, Optional(Boolean))
 	local pos, affinity = self:position_at(x, y)
 	self:drop_preedit()
-	local s, f = pos, pos
+	local others, s, f = {}, pos, pos
+	--: is(others, List(edits.Selection))
+	-- A double click has made one with its first press already.
+	if adds then for i, one in ipairs(self.on.selected) do if unit == "char" or i < #self.on.selected then others[#others + 1] = one end end end
 	if unit == "char" then
-		move(self, pos, affinity, extend)
+		local left = {}
+		--: is(left, List(edits.Selection))
+		for _, one in ipairs(others) do
+			if pos < min(one.anchor, one.caret) or pos > max(one.anchor, one.caret) then left[#left + 1] = one end
+		end
+		if #left > 0 and #left < #others then
+			self.on:select_several(left)
+			self.pressed = nil
+			return
+		end
+		choose(self, others, extend and self.on.anchor or pos, pos, affinity)
 	else
 		s, f = unit_at(self, pos, unit)
 		if extend then s, f = min(s, self.on.anchor), max(f, self.on.anchor) end
-		self.on:select(s, f)
+		choose(self, others, s, f)
 	end
-	self.pressed = { unit = unit, first = s, last = f }
+	self.pressed = { unit = unit, first = s, last = f, others = others }
 end
 
 function Editor:drag(x, y)
 	local p = self.pressed
 	if not p then return end
 	local pos, affinity = self:position_at(x, y)
-	if p.unit == "char" then return move(self, pos, affinity, true) end
+	if p.unit == "char" then return choose(self, p.others, self.on.anchor, pos, affinity) end
 	local s, f = unit_at(self, pos, p.unit)
 	if s < p.first then
-		self.on:select(p.last, s)
+		choose(self, p.others, p.last, s)
 	else
-		self.on:select(p.first, max(f, p.last))
+		choose(self, p.others, p.first, max(f, p.last))
 	end
 end
 
-local function right_to_left(self)
+local function right_to_left(self, one)
 	--: is(self, Editor)
-	return self.tl:line_direction(self.tl:line_of(self.on.caret, self.on.affinity)) == "rtl"
+	--: is(one, edits.Selection)
+	return self.tl:line_direction(self.tl:line_of(one.caret, one.affinity or "down")) == "rtl"
 end
 
 local function move_char(self, dir, extend)
 	--: is(self, Editor)
 	--: is(dir, Number)
 	--: is(extend, Optional(Boolean))
-	self:drop_preedit()
-	local a, b = self.on:selection()
-	if a ~= b and not extend then return move(self, (dir > 0) ~= right_to_left(self) and b or a, "down") end
-	local pos, affinity = self.tl:move_visual(self.on.caret, self.on.affinity, dir)
-	move(self, pos, affinity, extend)
+	move(self, extend, function(one)
+		if one.anchor ~= one.caret and not extend then
+			return ((dir > 0) ~= right_to_left(self, one) and max or min)(one.anchor, one.caret), "down"
+		end
+		return self.tl:move_visual(one.caret, one.affinity or "down", dir)
+	end)
 end
 
 function Editor:move_left(extend) move_char(self, -1, extend) end
@@ -488,9 +578,7 @@ function Editor:move_right(extend) move_char(self, 1, extend) end
 local function move_word(self, dir, extend)
 	--: is(self, Editor)
 	--: is(extend, Optional(Boolean))
-	self:drop_preedit()
-	if right_to_left(self) then dir = -dir end
-	move(self, self.tl:move_word(self.on.caret, dir, "end"), "down", extend)
+	move(self, extend, function(one) return self.tl:move_word(one.caret, right_to_left(self, one) and -dir or dir, "end"), "down" end)
 end
 
 function Editor:move_word_left(extend) move_word(self, -1, extend) end
@@ -500,33 +588,116 @@ function Editor:move_word_right(extend) move_word(self, 1, extend) end
 function Editor:move_lines(n, extend)
 	--: is(extend, Optional(Boolean))
 	self:drop_preedit()
-	local tl = self.tl
-	local x = self.goal_x or (caret_place(self))
-	local line = tl:line_from(self.on.caret, self.on.affinity, n)
-	if line then
-		local pos, affinity = tl:hit_line(line, x)
-		move(self, pos, affinity, extend)
-	else
-		move(self, n < 0 and 0 or self.on:length(), "down", extend)
+	local all = {}
+	--: is(all, List(edits.Selection))
+	for i, one in ipairs(self.on.selected) do
+		local pos, affinity, goal = self:beside(one, n)
+		if not pos then pos = n < 0 and 0 or self.on:length() end
+		all[i] = { anchor = extend and one.anchor or pos, caret = pos, affinity = affinity, goal = goal }
 	end
-	self.goal_x = x
+	self.on:select_several(all)
 end
 
+-- The place n lines below a caret (negative: above), or nil if there is none; its affinity; and the x that it keeps.
+function Editor:beside(one, n)
+	--: is(one, edits.Selection)
+	--: is(n, Number)
+	local tl, affinity = self.tl, one.affinity or "down"
+	local goal = one.goal or (tl:caret_rect(one.caret, affinity))
+	local line = tl:line_from(one.caret, affinity, n)
+	if not line then return nil, "down", goal end
+	local pos, other = tl:hit_line(line, goal)
+	return pos, other, goal
+end
+--: is_function(Editor.beside, { Editor, edits.Selection, Number }, { Optional(Number), String, Number })
+
 function Editor:move_line_start(extend)
-	self:drop_preedit()
-	local pos, affinity = self.tl:line_bounds(self.on.caret, self.on.affinity)
-	move(self, pos, affinity, extend)
+	move(self, extend, function(one)
+		local pos, affinity = self.tl:line_bounds(one.caret, one.affinity or "down")
+		return pos, affinity
+	end)
 end
 
 function Editor:move_line_end(extend)
-	self:drop_preedit()
-	local _, _, pos, affinity = self.tl:line_bounds(self.on.caret, self.on.affinity)
-	move(self, pos, affinity, extend)
+	move(self, extend, function(one)
+		local _, _, pos, affinity = self.tl:line_bounds(one.caret, one.affinity or "down")
+		return pos, affinity
+	end)
 end
 
-function Editor:move_start(extend) move(self, 0, "down", extend) end
+function Editor:move_start(extend) move(self, extend, function() return 0, "down" end) end
 
-function Editor:move_end(extend) move(self, self.on:length(), "down", extend) end
+function Editor:move_end(extend) move(self, extend, function() return self.on:length(), "down" end) end
+
+function Editor:add_caret(dir)
+	--: is(dir, Number)
+	if not self.on.multiline then return end
+	self:drop_preedit()
+	local all = self.on:in_order()
+	local outer = dir < 0 and all[1] or all[#all]
+	if not outer then return end
+	local pos, affinity, goal = self:beside(outer, dir)
+	if not pos then return end
+	local with = {}
+	--: is(with, List(edits.Selection))
+	for i, one in ipairs(self.on.selected) do with[i] = one end
+	with[#with + 1] = { anchor = pos, caret = pos, affinity = affinity, goal = goal }
+	self.on:select_several(with)
+end
+
+function Editor:select_same()
+	self:drop_preedit()
+	local on = self.on
+	if on.password then return false end
+	local all, is_new = {}, false
+	--: is(all, List(edits.Selection))
+	for i, one in ipairs(on.selected) do
+		all[i] = one
+		if one.anchor == one.caret then
+			local from, to = self.tl:word_at(one.caret)
+			if from < to then all[i], is_new = { anchor = from, caret = to }, true end
+		end
+	end
+	if is_new then
+		on:select_several(all)
+		return true
+	end
+	local main = on.selected[#on.selected]
+	if not main or main.anchor == main.caret then return false end
+	local text, from = on:between(min(main.anchor, main.caret), max(main.anchor, main.caret)), max(main.anchor, main.caret)
+	local taken = {}
+	--: is(taken, Set(Number))
+	for _, one in ipairs(on.selected) do taken[min(one.anchor, one.caret)] = true end
+	-- From the main one on, and from the start again.
+	local at = pieces.search(on.content, text, from)
+	while at and taken[at] do at = pieces.search(on.content, text, at + #text) end
+	if not at then
+		at = pieces.search(on.content, text, 0)
+		while at and taken[at] do at = pieces.search(on.content, text, at + #text) end
+	end
+	if not at then return false end
+	all[#all + 1] = { anchor = at, caret = at + #text }
+	on:select_several(all)
+	return true
+end
+
+function Editor:select_all_same()
+	self:drop_preedit()
+	local on = self.on
+	local from, to = on:selection()
+	if on.password then return end
+	if from == to then from, to = self.tl:word_at(on.caret) end
+	if from == to then return end
+	local text, all = on:between(from, to), {}
+	--: is(all, List(edits.Selection))
+	local at = pieces.search(on.content, text, 0)
+	while at do
+		if at ~= from then all[#all + 1] = { anchor = at, caret = at + #text } end
+		at = pieces.search(on.content, text, at + #text)
+	end
+	all[#all + 1] = { anchor = from, caret = to }
+	on:select_several(all)
+end
 
 -- Editing ---------------------------------------------------------------------
 
@@ -534,11 +705,26 @@ function Editor:delete(direction, unit)
 	--: is(direction, Number)
 	if not self.on.can_change then return end
 	self:drop_preedit()
-	local a, b = self.on:selection()
-	if a ~= b then return self.on:replace(a, b, "", "delete") end
-	local to = unit == "word" and self.tl:move_word(self.on.caret, direction, "end")
-		or self.tl:move_logical(self.on.caret, direction)
-	self.on:replace(min(to, a), max(to, a), "", direction < 0 and "delete_before" or "delete_after")
+	local on = self.on
+	for _, one in ipairs(on.selected) do if one.anchor ~= one.caret then return on:put({ "" }, "delete") end end
+	local parts, after, shift, main = {}, {}, 0, on.caret
+	--: is(parts, List(edits.Part))
+	--: is(after, List(edits.Selection))
+	local last_to, main_at = 0, 1
+	for _, one in ipairs(on:in_order()) do
+		local to = unit == "word" and self.tl:move_word(one.caret, direction, "end") or self.tl:move_logical(one.caret, direction)
+		-- What two of them reach goes once.
+		local from, upto = max(last_to, min(to, one.caret)), max(to, one.caret)
+		if from < upto then parts[#parts + 1] = { pos = from, removed = on:between(from, upto), inserted = "" } end
+		after[#after + 1] = { anchor = from - shift, caret = from - shift }
+		if one.caret == main then main_at = #after end
+		shift, last_to = shift + max(0, upto - from), max(last_to, upto)
+	end
+	local last = after[main_at]
+	if #parts == 0 or not last then return end
+	table.remove(after, main_at)
+	after[#after + 1] = last
+	on:change(parts, direction < 0 and "delete_before" or "delete_after", after)
 end
 
 -- Input methods -----------------------------------------------------------------
@@ -566,8 +752,7 @@ function Editor:ime(e)
 	end
 	if e.commit and e.commit ~= "" then self.on:compose(e.commit) end
 	if composed and composed.text ~= "" then
-		local a, b = self.on:selection()
-		if a ~= b then self.on:replace(a, b, "", "ime") end
+		self.on:compose("")
 		-- The input method's text as it is shown, up to position i of it.
 		local function upto(i)
 			local text = composed.text:sub(1, boundary_before(pieces.of(composed.text), i))

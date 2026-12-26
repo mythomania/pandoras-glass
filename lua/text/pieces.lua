@@ -4,6 +4,7 @@
 --   pieces.of(text) -> Pieces. pieces.length(all); pieces.whole(all) -> string, without a copy if it is one piece
 --   pieces.between(all, from, to) -> string: the bytes from `from` to before `to`, clamped to the text
 --   pieces.replaced(all, from, to, text) -> Pieces. O(log n) for a small edit
+--   pieces.search(all, text, from) -> the first byte at or after `from` where this text is, or nil
 --   pieces.is_equal(all, other): compares only what they don't share
 --
 -- Measures: something calculated of the text that can be joined, such as the number of line ends. Each piece and branch is measured once, when
@@ -216,6 +217,22 @@ function M.is_equal(all, other)
 	end
 end
 --: is_function(M.is_equal, { Pieces, Pieces }, { Boolean })
+
+-- How much is joined at once.
+local WINDOW = 65536
+
+function M.search(all, text, from)
+	--: is(all, Pieces); is(text, String); is(from, Number)
+	if text == "" then return nil end
+	local at = max(0, from)
+	while at + #text <= all.bytes do
+		local found = M.between(all, at, at + WINDOW + #text - 1):find(text, 1, true)
+		if found then return at + found - 1 end
+		at = at + WINDOW
+	end
+	return nil
+end
+--: is_function(M.search, { Pieces, String, Number }, { Optional(Number) })
 
 -- Measures --------------------------------------------------------------------
 

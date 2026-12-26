@@ -402,6 +402,27 @@ makes them bolder or slanted. Letters can get wider when their marks arrive, so 
 
 Not built: long lines without wrapping, which would need the same horizontally; folded lines; line numbers (`all:line_number(at)` is there). A field of one line is still laid out as a whole.
 
+### Several selections, and line commands
+
+`text.edit` has a list of selections (`on.selected`), the main one last; `on.anchor` and `on.caret` are the main one's. Selections that overlap become one. Each edit applies to all of them and is one undo step, which also restores the selections. Pasting as many lines as there are selections gives each its line. Alt+click adds a caret or removes one.
+
+What the keys do in a text are commands in `ui.text_commands`, each with an id, default keys, and a label if it makes sense in a menu; `ui.typing` itself only handles typed letters. `typing.actions(field)` returns the commands with a label that the field has, for menus and the palette; `typing.bind(own)` sets a person's own keys, by id.
+
+| Command | Keys |
+|---|---|
+| Select next match, Select all matches | Ctrl+D, Ctrl+Shift+L |
+| Add cursor above, below | Ctrl+Alt+Up, Ctrl+Alt+Down |
+| Move lines up, down | Alt+Up, Alt+Down |
+| Duplicate, delete, join lines | Alt+Shift+Down, Ctrl+Shift+K, Ctrl+J |
+| Indent, Unindent | Ctrl+], Ctrl+[; in code also Tab, Shift+Tab |
+| Toggle comment, Go to matching bracket (code only) | Ctrl+/, Ctrl+Shift+\ |
+
+`field:write_as({ line, around, indent })` marks a field as code. Then Tab indents, Enter keeps the indentation of the line, the bracket at the caret and its partner are highlighted, and lines can be commented. Ctrl+Tab moves the focus out of the field. One step of indentation is what the text already uses, else `indent`, else a tab. Brackets in strings and comments don't match those outside, as far as the colors are known.
+
+Line numbers are drawn beside the text if the element has `numbers`. Wrapped lines have none, and the text can't be selected with them.
+
+Accessibility (AT-SPI), the input method and what is kept between starts only know the main selection.
+
 ### Where the colors come from
 
 **An interface, `writing.colorer`:** `open(language, read, around)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
@@ -476,7 +497,7 @@ Marks are a list for what is in sight and 8 KB around it (`writing.coloring`), s
 
 An answer is about the text as it was asked. The edits since then are applied to it. Nothing waits for an answer: drawing takes the marks that are there.
 
-**A color never changes how wide something is.** So marks can give a color, a ground and a line below, but no weight and no size: else lines would jump when the answer comes.
+**A color never changes how wide something is.** Marks can give a color, but no size, and bold or italic only where the text itself means it (Markdown): otherwise lines would jump when the answer comes.
 
 The display list says it: a line of text gets a list of `{ from, to, color }`. The painter for graphics cards doesn't read it yet, and pages don't have colors yet.
 
@@ -502,8 +523,7 @@ The Helpers that exist (`writing.helper`) stay the interface. It's changed in tw
 | uses | the palette, with the line of each |
 | renaming | the name is typed in its place. All places are shown before anything happens. The new names are in the texts, but in no file until all are saved, by one action; until then the files that aren't open count as unsaved too, and one sees which they are |
 
-Each is an action like all others, with an id, and says what it needs: a text, a place, a new name. So is "comment out", "move the line", "another cursor at the next same word", "select more". `ui.typing` gives them out, and their keys move
-from its code into the bindings; it keeps only letters, and what an input method says.
+Each is an action like all others, with an id, and says what it needs: a text, a place, a new name.
 
 **A change over many files** is a list of edits by file, applied with one step in each text's history and one Change that takes all back. If one of the files has changed meanwhile, nothing is applied.
 
@@ -541,7 +561,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
 2. **Long texts:** the tree of pieces, layout of the viewport alone, hanging indents, and bold and italic. Built.
-3. **Several selections, and what is done to lines:** commenting, moving, indenting, brackets, numbers of lines. All as actions.
+3. **Several selections, and line commands:** commenting, moving, indenting, matching brackets, line numbers. All as actions. Built.
 4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
    - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within
      changed lines, with what is the same folded, and what differs taken over one by one in either direction, as ordinary edits that can be undone. It must not take the square of the text's length. What belongs to texts stays apart from the
