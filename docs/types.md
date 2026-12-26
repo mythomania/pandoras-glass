@@ -298,6 +298,23 @@ has a gap and tolerates an inconsistent comparison function.
 - A table literal meant to be a `OneOf` needs an annotation if nothing before it determines its type, as in `self.state = { type = "idle" }`
   above the method that reads `self.state` as a `State`. This is the only case where the order of definitions affects inference.
 
+## What is kept of a checked file
+
+The checker works through a file with its syntax tree, a variable for each expression, and the bounds between them. Files that require it need much
+less: the type it returns, the types they can name, and for error messages where in the source these come from. So once a file is checked, `interface.lua`
+packs just that into one flat list of numbers and strings, and everything else becomes garbage. The first file that requires it unpacks new tables from the list.
+
+- **Memory** therefore follows the interfaces of all files plus the trees of the files being checked at that moment: one file, and the chain of
+  files that require it.
+- The list names each field that it keeps (`FIELDS`). A type has no way back to the syntax tree: a place is a stub with the kind of its node, its
+  first and last byte, and the little that messages ask for.
+- A type of another file is a reference to that file's list, so nothing is in two lists.
+- Checking a file must not change the types of another one, or its result would depend on what was checked before. `closing.lua` closes everything
+  that others can reach. Two things do add to foreign types: `extends`, and the ways between type parameters (`goes` in `generics.lua`). They are taken back
+  when a file is packed, stored in its list, and added again when it is unpacked. They only count in files that require it, directly or not.
+- Files that require each other in a cycle, and files that require one of those, are kept whole. A cycle is an error, so that doesn't last.
+- With `has_facts`, as in `to_js.lua`, all files are kept whole, since the compiler needs the types of all expressions.
+
 ## Implementation and tests
 
 Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", ICFP 2020), extended with mutable fields, nominal types and flow-sensitive narrowing.

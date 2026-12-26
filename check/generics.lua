@@ -17,6 +17,8 @@
 --   uses(constructor) -> { out?, in? }[]: for each parameter, whether values of it come out of the type or go into it
 --   with_params(type, params): with others in place of its params, { [param] = type }. wrong(): after an error
 --   add_parent(constructor, parent, path) -> as finish. parent_at(type, index) -> that of `Signal(Number)`
+--   For interface.lua: applied(constructor, args): apply, for a table. begin_constructor(into, name, file, is_table): makes
+--     that one of the table. lead(param, goes): see note
 local deep = require("deep")
 local in_order = require("in_order")
 
@@ -37,6 +39,10 @@ return function(state, types)
 	function types.constructor(name, params, is_table)
 		return { kind = "constructor", name = name, params = params, is_table = is_table, waiting = {},
 			made = setmetatable({}, { __mode = "v" }) }
+	end
+	function types.begin_constructor(into, name, file, is_table)
+		into.kind, into.name, into.file, into.is_table = "constructor", name, file or nil, is_table or nil
+		into.made = setmetatable({}, { __mode = "v" })
 	end
 
 	local ids, last_id = setmetatable({}, { __mode = "k" }), 0
@@ -89,9 +95,9 @@ return function(state, types)
 		if kind == "function" and not constructor.body.declared then
 			local result = {}
 			for key, value in pairs(type) do
-				result[key] = value
+				result[key] = not types.NOT_COPIED[key] and value or nil
 			end
-			result.adjusted, result.declared = nil, true
+			result.declared = true
 			type = result
 		elseif kind == "union" and type.kind == "union" then
 			local union = types.new_union(constructor.name, constructor.name)
@@ -120,30 +126,38 @@ return function(state, types)
 		return result
 	end)
 
-	function types.apply(constructor, args)
-		if constructor.is_wrong then
-			return types.wrong()
-		end
+	local function key_of(args)
 		local names = {}
 		for index, one in ipairs(args) do
 			names[index] = id_of(one)
 		end
-		local key = table.concat(names, " ")
+		return table.concat(names, " ")
+	end
+	function types.applied(constructor, args)
+		local key = key_of(args)
+		local found = constructor.made[key] or setmetatable({ kind = "table", declared = true, name = constructor.name,
+			file = constructor.file, constructor = constructor, args = args }, LAZY)
+		constructor.made[key] = found
+		return found
+	end
+	function types.apply(constructor, args)
+		if constructor.is_wrong then
+			return types.wrong()
+		elseif constructor.is_table then
+			return types.applied(constructor, args)
+		end
+		local key = key_of(args)
 		local found = constructor.made[key]
 		if found then
 			return found
-		elseif constructor.is_table then
-			found = setmetatable({ kind = "table", declared = true, name = constructor.name, file = constructor.file,
-				constructor = constructor, args = args }, LAZY)
+		end
+		found = types.new_union(constructor.name, constructor.name)
+		found.constructor, found.args, found.file = constructor, args, constructor.file
+		constructor.made[key] = found
+		if constructor.body then
+			found = spell_out(constructor, args, found)
 		else
-			found = types.new_union(constructor.name, constructor.name)
-			found.constructor, found.args, found.file = constructor, args, constructor.file
-			constructor.made[key] = found
-			if constructor.body then
-				found = spell_out(constructor, args, found)
-			else
-				constructor.waiting[#constructor.waiting + 1] = { union = found, key = key }
-			end
+			constructor.waiting[#constructor.waiting + 1] = { union = found, key = key }
 		end
 		constructor.made[key] = found
 		return found
@@ -200,25 +214,40 @@ return function(state, types)
 		walk(type)
 	end
 
-	-- goes[param] = { { to = the param that it is given for, use, grows } }: where a param goes when a type is spelled out.
-	-- grows: only as a part of what is given
-	local goes, has_growth = setmetatable({}, { __mode = "k" }), false
-	local function note(type)
+	-- param.goes = { { to = the param that it is given for, use, grows, from? } }: where a param goes when a type is spelled out.
+	-- grows: only as a part of what is given. from: the file that says so, if it isn't that of the param
+	local has_growth = false
+	function types.lead(param, goes)
+		param.goes, has_growth = param.goes or {}, has_growth or goes.grows
+		table.insert(param.goes, goes)
+	end
+	local function note(type, from)
 		each_use(type, function(use)
 			for index, arg in ipairs(use.args) do
 				params_in(arg, function(param)
-					goes[param], has_growth = goes[param] or {}, has_growth or arg ~= param
-					table.insert(goes[param], { to = use.constructor.params[index], use = use, grows = arg ~= param })
+					local goes = { to = use.constructor.params[index], use = use, grows = arg ~= param, from = from }
+					types.lead(param, goes)
+					if from then
+						state.extended[#state.extended + 1] = { param = param, goes = goes }
+					end
 				end)
 			end
 		end)
+	end
+	-- Where a param goes by what this file knows of.
+	local function goes_of(param)
+		local list = {}
+		for _, one in ipairs(param.goes or {}) do
+			list[#list + 1] = (not one.from or state.known_files[one.from]) and one or nil
+		end
+		return list
 	end
 	local function leads_to(from, to, seen)
 		if from == to then
 			return true
 		end
 		seen[from] = true
-		for _, one in ipairs(goes[from] or {}) do
+		for _, one in ipairs(goes_of(from)) do
 			if not seen[one.to] and leads_to(one.to, to, seen) then
 				return true
 			end
@@ -229,7 +258,7 @@ return function(state, types)
 	local function growing(constructor)
 		local waiting, seen = has_growth and { unpack(constructor.params) } or {}, {}
 		for _, param in ipairs(waiting) do
-			for _, one in ipairs(not seen[param] and goes[param] or {}) do
+			for _, one in ipairs(not seen[param] and goes_of(param) or {}) do
 				if one.grows and leads_to(one.to, param, {}) then
 					return one.use
 				end
@@ -241,7 +270,7 @@ return function(state, types)
 
 	function types.finish(constructor, body)
 		constructor.body = body
-		each_field(constructor, note)
+		each_field(constructor, function(type) note(type) end)
 		local use = growing(constructor)
 		constructor.is_wrong = use ~= nil
 		for _, one in ipairs(constructor.waiting) do
@@ -340,14 +369,12 @@ return function(state, types)
 	end
 
 	function types.add_parent(constructor, parent, path)
-		note(parent)
+		note(parent, constructor.file ~= path and path or nil)
 		local use = growing(constructor)
 		if use then
 			return false, use
 		end
-		constructor.parents, constructor.parents_from = constructor.parents or {}, constructor.parents_from or {}
-		table.insert(constructor.parents, parent)
-		table.insert(constructor.parents_from, path)
+		types.extend(constructor, parent, path)
 		return true
 	end
 	function types.parent_at(type, index)
