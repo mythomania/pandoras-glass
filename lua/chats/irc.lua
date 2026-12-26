@@ -1,0 +1,144 @@
+-- A channel of an IRC server (net.irc).
+--
+--   irc_chat({ tools, connection, nick, channel }) -> a chat.Chat. nick: what the connection was made with. channel: such as "#place"
+--
+-- It joins the channel once something is asked of it, and stays. A message is a line, and short: 512 bytes with all that the server puts around
+-- it, which cuts off the rest without a word. So one that is longer, or has several lines, fails.
+local chats = require("chats.chat")
+local irc = require("services.irc")
+local outcomes = require("services.outcomes")
+local results = require("results")
+local schema = require("net.schema")
+local services = require("net.service")
+
+--: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(Tools, results.Tools)
+--: Options = { tools = Tools, connection = services.Connection, nick = String, channel = String }
+--: local Message = chats.Message
+
+
+-- RFC 2812, section 2.3; "\r\n" is part of it. Until the server has said how it calls this user, the longest user and host that are usual.
+local LONGEST, USER_AND_HOST = 512, 10 + 63
+-- When to try again to join, if it was refused.
+local AGAIN_MS = 60000
+
+return function(options)
+	--: is(options, Options)
+	local tools, connection, channel = options.tools, options.connection, options.channel
+	local nick, prefix = options.nick, options.nick .. "!" .. ("x"):rep(USER_AND_HOST) .. "@"
+	local is_in, is_followed = false, false
+	local followers = {}
+	-- has_missed: whether it heard before the channel was left
+	--: Hearer = { follower = results.Follower(Message), has_missed = Boolean, has_begun = Boolean }
+	--: is(followers, Set(Hearer))
+	local function each(tell)
+		--: is(tell, Function({ Hearer }, {}))
+		local all = {}
+		--: is(all, List(Hearer))
+		for one in pairs(followers) do all[#all + 1] = one end
+		for _, one in ipairs(all) do if followers[one] then tell(one) end end
+	end
+	local function said(message)
+		--: is(message, Message)
+		each(function(one) one.follower.heard(message) end)
+	end
+	local function away(why)
+		--: is(why, String)
+		is_in = false
+		each(function(one)
+			one.has_missed = one.has_begun
+			one.follower.interrupted(why)
+		end)
+	end
+	local function begin(one)
+		--: is(one, Hearer)
+		local has_missed = one.has_missed
+		one.has_begun, one.has_missed = true, false
+		one.follower.started({ can_have_missed_some = has_missed })
+	end
+	local join
+	local function heard(happening)
+		--: is(happening, services.Happening)
+		if happening.is == "away" then return away(happening.why) end
+		if happening.is == "there" then
+			is_in, nick = false, options.nick
+			if next(followers) then join(results.steps(), function() end, function() end) end
+			return
+		end
+		local fields = schema.fields(happening.value)
+		local from, given = schema.text(fields and fields.from) or "", schema.items(fields and fields.parameters) or {}
+		local who, first = from:match("^[^!]*") or "", schema.text(given[1]) or ""
+		if happening.what == "PRIVMSG" and first:lower() == channel:lower() then
+			local text = schema.text(given[2]) or ""
+			-- What "/me waves" sends; the others of this kind aren't for people (CTCP).
+			local acted = text:match("^\1ACTION (.-)\1?$")
+			if acted or text:sub(1, 1) ~= "\1" then said({ sender_name = who, text = acted or text, said_at_unix_seconds = tools.unix_time(), is_mine = who == nick }) end
+		elseif who == nick then
+			prefix = from
+			if happening.what == "NICK" then nick = first
+			elseif happening.what == "PART" and first:lower() == channel:lower() then away("it has left the channel") end
+		elseif happening.what == "KICK" and first:lower() == channel:lower() and schema.text(given[2]) == nick then
+			away("somebody has removed it from the channel")
+			tools.wake(function() if next(followers) then join(results.steps(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
+		end
+	end
+
+	join = function(steps, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({}, {}))
+		local follow = connection.follow
+		if follow and not is_followed then
+			is_followed = true
+			follow(heard)
+		end
+		if is_in then return next_() end
+		steps.now(irc.JOIN(connection, { channel = { channel }, key = nil }, function(answer, outcome)
+			if not answer then
+				local why = outcomes.trouble(outcome, false)
+				if why.is == "failed" then
+					away(why.why)
+					tools.wake(function() if next(followers) then join(results.steps(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
+				else is_in = false end
+				return fail(why)
+			end
+			is_in = true
+			each(begin)
+			next_()
+		end))
+	end
+	--: is_function(join, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
+
+	return {
+		send_text = function(text, told)
+			--: is(text, String)
+			--: is(told, results.Told(Message))
+			if text == "" or text:find("[\r\n%z]") then return results.later(tools, told, results.failed("a message is one line here, with something in it")) end
+			local steps = results.steps()
+			join(steps, told, function()
+				local around = #(":" .. prefix .. " PRIVMSG " .. channel .. " :\r\n")
+				if around + #text > LONGEST then return told(results.failed(("%d bytes are too long: a message has at most %d here"):format(#text, LONGEST - around))) end
+				steps.now(irc.PRIVMSG(connection, { msgtarget = channel, ["text to be sent"] = text }, outcomes.expect(true, told, function()
+					local message = { sender_name = nick, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = true }
+					--: is(message, Message)
+					-- The server doesn't tell anybody what they said themselves.
+					said(message)
+					told(results.done(message))
+				end)))
+			end)
+			return steps.running
+		end,
+		follow_messages = function(follower)
+			--: is(follower, results.Follower(Message))
+			local own = { follower = results.steady(follower), has_missed = false, has_begun = false }
+			--: is(own, Hearer)
+			tools.wake(function()
+				if not followers[own] then return end
+				if not is_in then return join(results.steps(), function() end, function() end) end
+				begin(own)
+			end, tools.now_ms())
+			followers[own] = true
+			return { stop = function() followers[own] = nil end }
+		end,
+	}
+end

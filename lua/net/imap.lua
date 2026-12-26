@@ -215,6 +215,8 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 			rest = pieces
 		end
 
+		-- Of an IDLE: "asked", "wanted no more", "idle", "ending".
+		local idling = "asked"
 		local begin
 		local function first(command)
 			--: is(command, Command)
@@ -231,22 +233,30 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 			local following = table.remove(queue, 1)
 			if not following then return idle() end
 			count = count + 1
-			now, data, tag = following, {}, "a" .. count
+			now, data, tag, idling = following, {}, "a" .. count, "asked"
 			send(tag .. " " .. following.text .. "\r\n")
 			tools.wake(give_up, tools.now_ms() + (following.is_idle and IDLE_MS + SILENT_MS or SILENT_MS))
 		end
 		local function stop_idling()
 			local current, own = now, link
-			if current and current.is_idle and own and rest[1] ~= "" then
+			if not current or not current.is_idle or not own or idling == "ending" then return end
+			-- DONE is the answer to the server's "+": one that gets it before can miss it, and waits forever.
+			if idling == "idle" then
 				own:send("DONE\r\n")
-				rest = { "" }
-				tools.wake(give_up, tools.now_ms() + SILENT_MS)
-			end
+				idling = "ending"
+			else idling = "wanted no more" end
+			tools.wake(give_up, tools.now_ms() + SILENT_MS)
 		end
 
 		-- What was told, one line of it with its literals.
 		local function heard(line)
 			--: is(line, String)
+			if line:sub(1, 1) == "+" and now and now.is_idle then
+				local is_wanted = idling == "asked"
+				idling = "idle"
+				if not is_wanted then stop_idling() end
+				return
+			end
 			if line:sub(1, 1) == "+" then
 				local piece, own = table.remove(rest, 1), link
 				if piece and piece ~= "" and own then own:send(piece) end

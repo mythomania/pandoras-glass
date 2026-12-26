@@ -7,6 +7,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: GetHeadersParams_takes = { ID = String }
 --: DownloadRawParams_takes = { ID = String }
 --: DeleteMessagesParams_body = { IDs = Optional(List(String)) }
 --: DeleteMessagesParams_takes = { body = Optional(DeleteMessagesParams_body) }
@@ -84,6 +85,28 @@ function M.read_List_of_text(value)
 	return own
 end
 --: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
+
+function M.write_Map_of_List_of_text(value)
+	--: is(value, Map(String, List(String)))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_List_of_text(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_List_of_text, { Map(String, List(String)) }, { Json })
+function M.read_Map_of_List_of_text(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, List(String)))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_List_of_text(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_List_of_text, { Optional(Json) }, { Optional(Map(String, List(String))) })
 
 function M.write_DeleteMessagesParams_body(value)
 	--: is(value, DeleteMessagesParams_body)
@@ -619,6 +642,20 @@ function M.read_SendMessageParams_gives(value)
 	return { ID = v1 }
 end
 --: is_function(M.read_SendMessageParams_gives, { Optional(Json) }, { Optional(SendMessageParams_gives) })
+
+function M.GetHeadersParams(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetHeadersParams_takes)
+	--: is(done, Function({ Optional(Map(String, List(String))), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.ID = M.write_text(arguments.ID)
+	return connection.call("GetHeadersParams", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Map_of_List_of_text(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.GetHeadersParams, { services.Connection, GetHeadersParams_takes, Function({ Optional(Map(String, List(String))), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.DownloadRawParams(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

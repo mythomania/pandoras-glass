@@ -17,6 +17,7 @@ local M = {}
 --: GetRoomEvents_gives = { chunk = List(GetRoomEvents_gives_chunk_item), ["end"] = Optional(String), start = String, state = Optional(List(GetRoomEvents_gives_state_item)) }
 --: SendMessage_takes = { roomId = String, eventType = String, txnId = String, body = Map(String, Json) }
 --: SendMessage_gives = { event_id = String }
+--: GetRoomStateWithKey_takes = { roomId = String, eventType = String, stateKey = String }
 --: Sync_takes = { filter = Optional(String), since = Optional(String), full_state = Optional(Boolean), set_presence = Optional(OneOf("offline", "online", "unavailable")), timeout = Optional(Number) }
 --: Sync_gives_account_data_events_item = { content = Map(String, Json), type = String }
 --: Sync_gives_account_data = { events = Optional(List(Sync_gives_account_data_events_item)) }
@@ -1759,6 +1760,22 @@ function M.sendMessage(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.sendMessage, { services.Connection, SendMessage_takes, Function({ Optional(SendMessage_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.getRoomStateWithKey(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetRoomStateWithKey_takes)
+	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomId = M.write_text(arguments.roomId)
+	own.eventType = M.write_text(arguments.eventType)
+	own.stateKey = M.write_text(arguments.stateKey)
+	return connection.call("getRoomStateWithKey", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.getRoomStateWithKey, { services.Connection, GetRoomStateWithKey_takes, Function({ Optional(Map(String, Json)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.sync(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

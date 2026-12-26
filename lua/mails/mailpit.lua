@@ -1,0 +1,241 @@
+-- The mails that a Mailpit has (https://mailpit.axllent.org), and sending some to it. It's a mail server for trying programs out: it takes all mail
+-- and passes none on. This is its HTTP API (net.openapi, data/net/mailpit.json).
+--
+--   mailpit.mailbox({ tools, connection, poll_ms }) -> a mail.Mailbox. poll_ms: how often to look for new mails while somebody follows
+--   mailpit.sender({ tools, connection, from }) -> a mail.MailSender. from: a mail.Person: who all of it is from
+local hash = require("web.hash")
+local mailpit = require("services.mailpit")
+local mails = require("mails.mail")
+local message = require("mails.message")
+local outcomes = require("services.outcomes")
+local results = require("results")
+local services = require("net.service")
+local times = require("services.times")
+
+local M = {}
+
+--: MailboxOptions = { tools = results.Tools, connection = services.Connection, poll_ms = Number }
+--: SenderOptions = { tools = results.Tools, connection = services.Connection, from = mails.Person }
+--: local Mail = mails.Mail
+--: local Nothing = results.Nothing
+--: Summaries = List(mailpit.MessageSummary)
+
+-- How many mails are told at a time.
+local PART = 50
+
+local function person(address)
+	--: is(address, mailpit.Address)
+	return { name = address.Name or "", address = address.Address or "" }
+end
+--: is_function(person, { mailpit.Address }, { mails.Person })
+local function persons(list)
+	--: is(list, Optional(List(mailpit.Address)))
+	local all = {}
+	--: is(all, List(mails.Person))
+	for i, one in ipairs(list or {}) do all[i] = person(one) end
+	return all
+end
+--: is_function(persons, { Optional(List(mailpit.Address)) }, { List(mails.Person) })
+
+function M.mailbox(options)
+	--: is(options, MailboxOptions)
+	local tools, connection = options.tools, options.connection
+
+	-- What is changed is always one mail: without any id, Mailpit takes it to mean all.
+	local function only(id)
+		--: is(id, String)
+		if id == "" then error("a mail without an id") end
+		return { id }
+	end
+	-- Mailpit does as if it had changed one that isn't there, too.
+	local function if_there(id, steps, told, next_)
+		--: is(id, String)
+		--: is(steps, results.Steps)
+		--: is(told, Function({ results.Trouble }, {}))
+		--: is(next_, Function({}, {}))
+		steps.now(mailpit.GetHeadersParams(connection, { ID = id }, function(answer, outcome)
+			if answer then next_() else told(outcomes.trouble(outcome, false)) end
+		end))
+	end
+
+	local mail
+	local function changed(id, about, is_read)
+		--: is(id, String)
+		--: is(about, mailpit.MessageSummary)
+		--: is(is_read, Boolean)
+		return function(told)
+			--: is(told, results.Told(Mail))
+			local steps = results.steps()
+			if_there(id, steps, told, function()
+				steps.now(mailpit.SetReadStatusParams(connection, { tz = nil, body = { IDs = only(id), Read = is_read, Search = nil } }, function(_, outcome)
+					if outcome.is == "answer" then told(results.done(mail(id, about, is_read))) else told(outcomes.trouble(outcome, true)) end
+				end))
+			end)
+			return steps.running
+		end
+	end
+	--: is_function(changed, { String, mailpit.MessageSummary, Boolean }, { Function({ results.Told(Mail) }, { results.Running }) })
+
+	mail = function(id, about, is_read)
+		--: is(id, String)
+		--: is(about, mailpit.MessageSummary)
+		--: is(is_read, Boolean)
+		local message_id = about.MessageID or ""
+		return { sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), subject = about.Subject or "",
+			message_id = message_id ~= "" and "<" .. message_id .. ">" or "", arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
+			read = function(told)
+				-- Its other ways to read one mark it as read.
+				return mailpit.DownloadRawParams(connection, { ID = id }, outcomes.expect(false, told, function(bytes)
+					--: is(bytes, String)
+					told(results.done(message.read(bytes)))
+				end))
+			end,
+			mark_as_read = changed(id, about, true), mark_as_unread = changed(id, about, false),
+			remove = function(told)
+				return mailpit.DeleteMessagesParams(connection, { body = { IDs = only(id) } }, function(_, outcome)
+					if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
+				end)
+			end }
+	end
+	--: is_function(mail, { String, mailpit.MessageSummary, Boolean }, { Mail })
+	local function told_mail(about)
+		--: is(about, mailpit.MessageSummary)
+		return mail(about.ID or "", about, about.Read == true)
+	end
+
+	local function came_at(about)
+		--: is(about, mailpit.MessageSummary)
+		return times.seconds(about.Created or "") or 0
+	end
+	--: is_function(came_at, { mailpit.MessageSummary }, { Number })
+
+	-- `count` mails from the newest on, but for the first `from`.
+	local function ask(steps, from, count, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(from, Number)
+		--: is(count, Number)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ Summaries }, {}))
+		steps.now(mailpit.GetMessagesParams(connection, { start = from, limit = count }, outcomes.expect(false, fail, function(answer)
+			--: is(answer, mailpit.MessagesSummary)
+			next_(answer.messages or {})
+		end)))
+	end
+
+	-- Mails that came or went since the last part have moved the others, so it begins with one that was told before.
+	-- before: the ids of all that were told, and newest: when the newest of them came; nil at first.
+	local function list(from, before, newest, told)
+		--: is(from, Number)
+		--: is(before, Set(String))
+		--: is(newest, Optional(Number))
+		--: is(told, results.Told(results.Part(Mail)))
+		local steps = results.steps()
+		local function look(at)
+			--: is(at, Number)
+			ask(steps, at, PART, told, function(found)
+				local first = found[1]
+				if at > 0 and not (first and before[first.ID or ""]) then return look(math.max(0, at - PART)) end
+				local all, ids, last = {}, {}, newest or first and came_at(first) or 0
+				--: is(all, List(Mail)); is(ids, Set(String))
+				for id in pairs(before) do ids[id] = true end
+				for _, one in ipairs(found) do
+					if not before[one.ID or ""] and came_at(one) <= last then
+						all[#all + 1] = told_mail(one)
+						ids[one.ID or ""] = true
+					end
+				end
+				if #found < PART then return told(results.part(all, nil)) end
+				if #all == 0 then return look(at + PART - 1) end
+				told(results.part(all, function(more) return list(at + PART - 1, ids, last, more) end))
+			end)
+		end
+		--: is_function(look, { Number }, {})
+		look(from)
+		return steps.running
+	end
+	--: is_function(list, { Number, Set(String), Optional(Number), results.Told(results.Part(Mail)) }, { results.Running })
+
+	return { list_mails = function(told) return list(0, {}, nil, told) end, follow_new_mails = function(given)
+		--: is(given, results.Follower(Mail))
+		local steps, is_over, follower = results.steps(), false, results.steady(given)
+		-- The newest mails that were told, and when the newest of them came; nil: not looked yet.
+		local known, newest = {}, nil
+		--: is(known, Set(String)); is(newest, Optional(Number))
+		local look
+		local function again()
+			tools.wake(function() if not is_over then look() end end, tools.now_ms() + options.poll_ms)
+		end
+		local function fail(result)
+			--: is(result, results.Trouble)
+			if is_over then return end
+			follower.interrupted(results.why(result))
+			again()
+		end
+		look = function()
+			local fresh = {}
+			--: is(fresh, Summaries)
+			local function go(from)
+				--: is(from, Number)
+				ask(steps, from, PART, fail, function(found)
+					if is_over then return end
+					local since = newest
+					local is_end = #found < PART or not since
+					for _, one in ipairs(found) do
+						if since and came_at(one) < since then is_end = true
+						elseif not known[one.ID or ""] then
+							fresh[#fresh + 1] = one
+							known[one.ID or ""] = true
+						end
+					end
+					if not is_end then return go(from + PART) end
+					local first = fresh[1]
+					newest = first and came_at(first) or newest or 0
+					follower.started({ can_have_missed_some = false })
+					if since then
+						for i = #fresh, 1, -1 do
+							local one = fresh[i]
+							if one and not is_over then follower.heard(told_mail(one)) end
+						end
+					end
+					again()
+				end)
+			end
+			--: is_function(go, { Number }, {})
+			go(0)
+		end
+		look()
+		return { stop = function()
+			is_over = true
+			steps.running.stop()
+		end }
+	end }
+end
+--: is_function(M.mailbox, { MailboxOptions }, { mails.Mailbox })
+
+function M.sender(options)
+	--: is(options, SenderOptions)
+	local from = options.from
+
+	return { send_mail = function(mail, told)
+		--: is(mail, mails.NewMail)
+		--: is(told, results.Told(mails.SentMail))
+		local to, cc, hidden, attachments, headers = {}, {}, {}, {}, {}
+		--: is(to, List(mailpit.SendMessageParams_body_To_item)); is(cc, List(mailpit.SendMessageParams_body_Cc_item)); is(hidden, List(String)); is(attachments, List(mailpit.SendMessageParams_body_Attachments_item)); is(headers, Map(String, String))
+		if #mail.recipients + #mail.copy_recipients + #mail.hidden_recipients == 0 then return results.later(options.tools, told, results.failed("it isn't for anybody")) end
+		for i, one in ipairs(mail.recipients) do to[i] = { Email = one.address, Name = one.name } end
+		for i, one in ipairs(mail.copy_recipients) do cc[i] = { Email = one.address, Name = one.name } end
+		for i, one in ipairs(mail.hidden_recipients) do hidden[i] = one.address end
+		for i, one in ipairs(mail.attachments) do attachments[i] = { Filename = one.name, ContentType = one.content_type, Content = hash.base64(one.content), ContentID = nil } end
+		local answered = mail.replies_to
+		if answered and answered.message_id ~= "" then headers["In-Reply-To"], headers.References = answered.message_id, answered.message_id end
+		return mailpit.SendMessageParams(options.connection, { body = { From = { Email = from.address, Name = from.name }, To = to, Cc = cc, Bcc = hidden,
+			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = nil, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
+			-- It takes all or none.
+			local sent = { not_sent_to = {} } --: is(sent, mails.SentMail)
+			told(results.done(sent))
+		end))
+	end }
+end
+--: is_function(M.sender, { SenderOptions }, { mails.MailSender })
+
+return M

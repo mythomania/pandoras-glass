@@ -1,0 +1,45 @@
+-- Mail through a server that speaks SMTP (net.smtp).
+--
+--   smtp_sender({ tools, connection, from }) -> a mail.MailSender. from: a mail.Person: who all of it is from
+local hash = require("web.hash")
+local json = require("web.json")
+local mails = require("mails.mail")
+local message = require("mails.message")
+local outcomes = require("services.outcomes")
+local results = require("results")
+local schema = require("net.schema")
+local services = require("net.service")
+
+--: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
+--: extends(Tools, results.Tools)
+--: Options = { tools = Tools, connection = services.Connection, from = mails.Person }
+
+return function(options)
+	--: is(options, Options)
+	local tools, connection, from = options.tools, options.connection, options.from
+	return { send_mail = function(mail, told)
+		--: is(mail, mails.NewMail)
+		--: is(told, results.Told(mails.SentMail))
+		local by_address, addresses = {}, {}
+		--: is(by_address, Map(String, mails.Person)); is(addresses, List(json.Json))
+		for _, list in ipairs({ mail.recipients, mail.copy_recipients, mail.hidden_recipients }) do
+			for _, one in ipairs(list) do
+				if not by_address[one.address] then addresses[#addresses + 1] = one.address end
+				by_address[one.address] = one
+			end
+		end
+		if #addresses == 0 then return results.later(tools, told, results.failed("it isn't for anybody")) end
+		local bytes = message.write(mail, from, { unix_time = tools.unix_time(), unique = hash.hex(tools.random(16)) })
+		return connection.call("send", { from = from.address, to = { is = "list", items = addresses }, message = bytes }, { part = nil, progress = nil, ended = function(outcome)
+			--: is(outcome, services.Outcome)
+			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+			local fields, not_sent_to = schema.fields(outcome.value), {}
+			--: is(not_sent_to, List(mails.Unreached))
+			for address, why in pairs(fields and schema.fields(fields.not_for) or {}) do
+				not_sent_to[#not_sent_to + 1] = { person = by_address[address] or { name = "", address = address }, why = schema.text(why) or "" }
+			end
+			local sent = { not_sent_to = not_sent_to } --: is(sent, mails.SentMail)
+			told(results.done(sent))
+		end })
+	end }
+end

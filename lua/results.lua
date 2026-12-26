@@ -9,12 +9,15 @@
 --   why: for people
 --   Running: stop() asks for its end. What became of it is still told: often "stopped", but it can be anything else
 --   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last
---   Follower: heard(value): one more. interrupted(why): nothing can be heard for now. resumed(gap): it goes on by itself. An interruption
---     that nothing can have been missed in needn't be told
+--   Follower: started(gap): from now on it hears: told once at first, and again after each interruption. heard(value): one more. interrupted(why):
+--     nothing can be heard for now, or it can't begin yet, but it goes on by itself. can_have_missed_some: whether something in between may be missing
 --
 --   results.later(tools, told, result) -> a Running: tells it, but not before this returns
 --   results.done(value), results.part(items, list_more), results.failed(why), results.nothing
+--   results.why(trouble) -> why it isn't "done"
 --   results.steps() -> a Steps: several things, one after the other, as a single Running. now(running) says which one is under way
+--   results.steady(follower) -> a Follower that passes on what follows from the one before: started only if it doesn't hear already, heard only
+--     while it does, and interrupted if it did or if the reason is another one
 --   results.list_all(list, told) -> a Running: all parts of a list as one
 local M = {}
 
@@ -29,7 +32,7 @@ local M = {}
 --: Running = { stop = Function({}, {}) }
 --: function Part(T) return { items = List(T), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
 --: Gap = { can_have_missed_some = Boolean }
---: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), resumed = Function({ Gap }, {}) } end
+--: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end
 -- The value of what has none.
 --: Nothing = {}
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
@@ -49,6 +52,13 @@ function M.failed(why)
 	return { is = "failed", why = why }
 end
 --: is_function(M.failed, { String }, { Failed })
+
+function M.why(trouble)
+	--: is(trouble, Trouble)
+	if trouble.is == "stopped" then return "it was stopped" end
+	return trouble.why
+end
+--: is_function(M.why, { Trouble }, { String })
 
 function M.later(tools, told, result)
 	--: is(tools, Tools)
@@ -92,5 +102,21 @@ function M.list_all(list, told)
 	return steps.running
 end
 --: is_function(M.list_all, { Function({ Told(Part(T)) }, { Running }), Told(List(T)) }, { Running })
+
+function M.steady(follower)
+	--: is(follower, Follower(T))
+	local is_hearing, last_why = false, nil
+	--: is(last_why, Optional(String))
+	return { started = function(gap)
+		if is_hearing then return end
+		is_hearing, last_why = true, nil
+		follower.started(gap)
+	end, heard = function(value) if is_hearing then follower.heard(value) end end, interrupted = function(why)
+		if why == last_why then return end
+		is_hearing, last_why = false, why
+		follower.interrupted(why)
+	end }
+end
+--: is_function(M.steady, { Follower(T) }, { Follower(T) })
 
 return M

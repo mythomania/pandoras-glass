@@ -7,11 +7,12 @@
 -- "a//b", isn't listed. Changes are the store's own "only if", so none is overwritten unnoticed; but that a file and a folder have the same
 -- name can only be looked for first.
 local folders = require("folders.folder")
-local http = require("net.http")
+
 local outcomes = require("services.outcomes")
 local results = require("results")
 local s3 = require("services.s3")
 local services = require("net.service")
+local times = require("services.times")
 
 --: Options = { tools = results.Tools, connection = services.Connection, bucket = String, path = String }
 --: local Running = results.Running
@@ -19,13 +20,6 @@ local services = require("net.service")
 --: local Outcome = services.Outcome
 --: Found = { name = String, size = Number, changed_at = Optional(Number), tag = String }
 
-local function seconds(date)
-	--: is(date, Optional(String))
-	local year, month, day, hour, minute, second = (date or ""):match("^(%d+)-(%d+)-(%d+)T(%d+):(%d+):([%d.]+)Z$")
-	if not year or not month or not day or not hour or not minute or not second then return nil end
-	return http.days(tonumber(year) or 1970, tonumber(month) or 1, tonumber(day) or 1) * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)
-end
---: is_function(seconds, { Optional(String) }, { Optional(Number) })
 
 return function(options)
 	--: is(options, Options)
@@ -133,7 +127,7 @@ return function(options)
 				for _, one in ipairs(answer.Contents or {}) do
 					local key = one.Key or ""
 					local name = key:sub(#path + 1)
-					if not folders.problem_of_name(name) then items[#items + 1] = M.file(key, { name = name, size = one.Size or 0, changed_at = seconds(one.LastModified), tag = one.ETag or "" }) end
+					if not folders.problem_of_name(name) then items[#items + 1] = M.file(key, { name = name, size = one.Size or 0, changed_at = times.seconds(one.LastModified or ""), tag = one.ETag or "" }) end
 				end
 				told(results.part(items, next_token and function(more) return list(next_token, more) end))
 			end))

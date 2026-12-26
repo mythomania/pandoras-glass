@@ -30,8 +30,8 @@ If it's stopped too late to know, that is `unclear`.
 
 A list that can be long comes in parts: `{ items, list_more }`. Where the next part begins is hidden in `list_more`, too.
 
-What happens over there is told to a follower: `heard` for each, `interrupted` when nothing can be heard for now, and `resumed` when it goes
-on, with whether something in between may be missing.
+What happens over there is told to a follower: `started` once it hears, `heard` for each, and `interrupted` when nothing can be heard for
+now. It goes on by itself, and tells `started` again then, with whether something in between may be missing.
 
 ### Seeing everything that is done (`lua/watching.lua`)
 

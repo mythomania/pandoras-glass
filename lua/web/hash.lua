@@ -1,7 +1,7 @@
 -- Hashes, for what a browser and a WebSocket need: SHA-1 (only for the handshake, RFC 6455, section 4.2.2) and SHA-256
 -- (FIPS 180-4), of short texts.
 --
---   hash.sha1(s), hash.sha256(s) -> their bytes; hash.hex(s); hash.base64(s)
+--   hash.sha1(s), hash.sha256(s) -> their bytes; hash.hex(s); hash.base64(s); hash.from_base64(s)
 local bit = require("bit")
 
 local M = {}
@@ -118,5 +118,25 @@ function M.base64(s)
 	end
 	return table.concat(out)
 end
+
+local NUMBERS = {}
+--: is(NUMBERS, Map(Number, Number))
+for i = 1, #LETTERS do NUMBERS[byte(LETTERS, i) or 0] = i - 1 end
+
+-- The bytes that a text in Base64 stands for. What isn't one of its letters is passed over, and the end is where "=" is.
+function M.from_base64(s)
+	--: is(s, String)
+	s = s:gsub("[^%w+/=]", ""):gsub("=.*", "")
+	local out = {}
+	--: is(out, List(String))
+	for at = 1, #s, 4 do
+		local b, c, d = byte(s, at + 1), byte(s, at + 2), byte(s, at + 3)
+		if not b then break end
+		local n = (NUMBERS[byte(s, at) or 0] or 0) * 262144 + (NUMBERS[b] or 0) * 4096 + (NUMBERS[c or 0] or 0) * 64 + (NUMBERS[d or 0] or 0)
+		out[#out + 1] = string.char(floor(n / 65536), floor(n / 256) % 256, n % 256):sub(1, d and 3 or c and 2 or 1)
+	end
+	return table.concat(out)
+end
+--: is_function(M.from_base64, { String }, { String })
 
 return M

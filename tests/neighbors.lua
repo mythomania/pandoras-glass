@@ -14,9 +14,8 @@
 --     close()
 local M = {}
 
-local PATIENCE_MS = 60000
-
 function M.new(support)
+	local PATIENCE_MS = support.setting("PATIENCE_MS", 60000)
 	local c, memory = support.libc, support.memory
 	local problems, closing, count = {}, {}, 0
 	local sockets = support.connections(function(text) problems[#problems + 1] = text end)
@@ -135,9 +134,11 @@ function M.each(support, impls, checks)
 		for name, check in pairs(checks) do
 			tests[name .. "_" .. of] = function()
 				local world = M.new(support)
-				local ok, trouble = xpcall(function() check(world, make(world), support.eq) end, function(e) return type(e) == "table" and e or support.traceback(e) end)
-				world.close()
+				local function where(e) return type(e) == "table" and e or support.traceback(e) end
+				local ok, trouble = xpcall(function() check(world, make(world), support.eq) end, where)
+				local closed, why = xpcall(world.close, where)
 				if not ok then error(trouble, 0) end
+				if not closed then error(why, 0) end
 			end
 		end
 	end
