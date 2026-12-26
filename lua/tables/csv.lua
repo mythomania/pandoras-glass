@@ -450,6 +450,7 @@ local function change(tools, look, options, changes, told)
 					return nil
 				end
 				for _, cell in ipairs(own.cells) do
+					if tables.text(cell.value) == tables.text(cell.was) then continue end
 					for k = #new + 1, cell.column do new[k] = "" end
 					local field = line.fields[cell.column]
 					new[cell.column] = written(cell.value, separator, field ~= nil and field.is_quoted)

@@ -23,8 +23,8 @@ local M = {}
 --: Asking = { ask = Function({ LaneName, List(String), results.Steps, Function({ results.Trouble }, {}), Function({ List(Answer) }, {}) }, {}) }
 --: Lane = { waiting = List(Function({}, {})), is_running = Boolean }
 --: Options = { tools = results.Tools, asking = Asking }
--- What is known of a table. has_number: whether SQLite counts its rows, and the key is that number. keys: the columns that say which row it is: a hidden one for most. A view has none, and is_view is also so of the rare table whose rows nothing tells apart: they are counted, and can't be changed. can_change: not what is calculated
---: Shape = { name = String, columns = List(String), can_change = List(Boolean), keys = List(String), has_number = Boolean, is_view = Boolean }
+-- What is known of a table. has_number: whether SQLite counts its rows, and the key is that number. keys: the columns that say which row it is: a hidden one for most. A view has none, and is_view is also so of the rare table whose rows nothing tells apart: they are counted, and can't be changed. can_change: not what is calculated. are_texts: whether the type of the column makes texts of numbers (sqlite.org/datatype3.html, 3.1)
+--: Shape = { name = String, columns = List(String), are_texts = List(Boolean), can_change = List(Boolean), keys = List(String), has_number = Boolean, is_view = Boolean }
 
 -- What the count of a view's rows is called, and how many questions are kept.
 local COUNTED, QUESTIONS = '"which row of it"', 3
@@ -220,7 +220,7 @@ function M.tables(options)
 		local columns = tables.columns(names, false)
 		for i, column in ipairs(columns) do
 			ids[i] = column.id
-			column.is_fixed = not shape.can_change[i] or nil
+			column.is_fixed, column.holds = not shape.can_change[i] or nil, shape.are_texts[i] and "text" or nil
 		end
 		local from = " FROM main." .. named(shape.name)
 		if shape.is_view then from = " FROM (SELECT row_number() OVER () AS " .. COUNTED .. ",*" .. from .. ")" end
@@ -525,6 +525,7 @@ function M.tables(options)
 				for _, cell in ipairs(row.cells) do
 					local name = names[cell.column]
 					if not name then return "there is no such column" end
+					if tables.same(cell.value, cell.was) then continue end
 					problem = problem or problem_of(shape, { cell.value })
 					if not shape.can_change[cell.column] then problem = problem or name .. " is calculated and can't be changed" end
 					sets[#sets + 1] = named(name) .. "=" .. literal(cell.value)
@@ -585,10 +586,12 @@ function M.tables(options)
 				for _, line in ipairs(all_of(answer)) do
 					local column, hidden = text_of(line[4]), line[6]
 					if not shape then
-						local new = { name = text_of(line[1]), columns = {}, can_change = {}, keys = {}, has_number = false, is_view = line[2] == "view" } --: is(new, Shape)
+						local new = { name = text_of(line[1]), columns = {}, are_texts = {}, can_change = {}, keys = {}, has_number = false, is_view = line[2] == "view" } --: is(new, Shape)
 						shape, shapes[#shapes + 1], marks[new], numbers[new] = new, new, {}, {}
 					end
 					-- 1: a column that a virtual table hides; 2 and 3: calculated.
+					local kind = text_of(line[7])
+					if hidden ~= 1 then shape.are_texts[#shape.are_texts + 1] = not kind:find("INT", 1, true) and (kind:find("CHAR", 1, true) or kind:find("CLOB", 1, true) or kind:find("TEXT", 1, true)) ~= nil end
 					if hidden ~= 1 then shape.columns[#shape.columns + 1], shape.can_change[#shape.can_change + 1] = column, hidden == 0 end
 					local place, own, number = tonumber(digits_of(line[5])) or 0, marks[shape], numbers[shape]
 					if line[3] == 1 and place > 0 and own then own[#own + 1] = named(column) end

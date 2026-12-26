@@ -213,8 +213,7 @@ local function look_of(book, cell)
 	local value = cell.value
 	if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else code = own.code end end
 	local text, ink = number_format.write(code or "", value)
-	if not text then return seen end
-	return { text = text, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align }
+	return { text = text, format = code, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align }
 end
 --: is_function(look_of, { Book, Cell }, { tables.Look })
 
@@ -767,7 +766,9 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 	for _, row in ipairs(changes.changed) do
 		local own = of(tonumber(row.key) or 0)
 		for _, cell in ipairs(row.cells) do
-			own.was[#own.was + 1], own.new[cell.column] = cell, cell.value
+			own.was[#own.was + 1] = cell
+			if tables.same(cell.value, cell.was) then continue end
+			own.new[cell.column] = cell.value
 			local problem = tables.problem_of(sheet.name, KINDS, { cell.value })
 			if problem then return fail(results.failed(problem)) end
 		end

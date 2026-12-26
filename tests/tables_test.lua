@@ -303,6 +303,113 @@ function CHECKS.kinds_of_values(world, own, eq)
 		end
 	end
 end
+-- What was changed lies over the table (tables.changed) until it's saved.
+function CHECKS.beside_it_until_saved(world, own, eq)
+	local many = {}
+	for i = 1, 20 do many[i] = held(own, { ("n%04d"):format(i), i, "x" }) end
+	add(world, own.tables, own.name, many)
+	local seen = {}
+	local function begin(saved) return require("tables.changed").new({ tools = world.tools, tables = own.tables, table = table_of(world, own), is_seen = function(what) seen[#seen + 1] = what end, saved = saved }) end
+	local changed = begin(nil)
+	-- All rows by going forth, and the same by going back and from each one.
+	local function all()
+		local out = {}
+		local function read(place) return world.value(function(told) return changed.table.read_rows({ conditions = {}, order = {}, place = place, count = 3 }, told) end) end
+		local part = read({ is = "first" })
+		while true do
+			for _, row in ipairs(part.rows) do out[#out + 1] = row end
+			if part.is_last then break end
+			part = read({ is = "after", key = out[#out].key })
+		end
+		local at = #out
+		part = read({ is = "last" })
+		while true do
+			for i = #part.rows, 1, -1 do
+				eq(part.rows[i].key, out[at].key, "the same from the end")
+				at = at - 1
+			end
+			if part.is_first then break end
+			part = read({ is = "before", key = out[at + 1].key })
+		end
+		eq(at, 0, "all of them")
+		for i, row in ipairs(out) do
+			eq(read({ is = "from", key = row.key }).rows[1].key, row.key, "from this one")
+			if i > 1 then assert(row.at > out[i - 1].at, "further on") end
+		end
+		local count = world.value(function(told) return changed.table.count_rows({}, told) end)
+		for i = #out, 1, -1 do if is_blank(out[i]) then table.remove(out, i) end end
+		assert(count >= #out, "how many")
+		return out
+	end
+	local function said(rows)
+		local out = {}
+		for i, row in ipairs(rows) do out[i] = shown(row.values) .. (row.unsaved and row.unsaved.is or "") end
+		return table.concat(out, "\n")
+	end
+	local first = all()
+	local before = said(first)
+	local function put(row, column, value) return { row = row, first = 1, column = column, value = held(own, { value })[1] } end
+	local plum, pear, n5 = row_with(first, "Plum"), row_with(first, "Pear"), row_with(first, "n0005")
+	assert(changed:set("typing", { put(plum, 2, 99), put(pear, 3, "sweet") }))
+	eq(shown(changed:renew(plum).values), shown(held(own, { "Plum", 99, "" })), "a row that was read before")
+	eq(shown(row_with(all(), "Pear").values), shown(held(own, { "Pear", 3, "sweet" })), "and one that is read now")
+	eq(changed:renew(plum).unsaved.columns[2], true, "it's said that it isn't saved")
+	local after_typing = said(all())
+	assert(changed:add("adding", n5, { held(own, { "new one", 1, "a" }), held(own, { "new two", 2, "b" }) }))
+	assert(changed:set("typing", { put(row_with(all(), "new two"), 2, 22) }))
+	if own.removes then assert(changed:remove("removing", { row_with(all(), "n0006"), row_with(all(), "new one") }, row_with(all(), "n0007").key))
+	else eq(changed:remove("removing", { row_with(all(), "n0006") }), nil, "it can't") end
+	local now = all()
+	eq(#now, #first + (own.removes and 1 or 2), "a row that is removed stays until it's saved")
+	eq(row_with(rows_of(world, table_of(world, own)), "Plum").values[2], plum.values[2], "nothing is in the file yet")
+	local whole = said(now)
+	if own.anywhere then eq(now[row_with(now, "n0005") and #now].values[1], "n0020", "the new ones are where they were put") end
+	local saved = changed:out()
+	saved = require("web.json").read(require("web.json").write(saved))
+	eq(#changed.done, own.removes and 4 or 3, "steps")
+	while changed:can(false) do changed:step(false) end
+	eq(said(all()), before, "all taken back")
+	eq(changed:count(), 0, "nothing to save")
+	changed:step(true)
+	eq(said(all()), after_typing, "the first one again")
+	while changed:can(true) do changed:step(true) end
+	eq(said(all()), whole, "all done again")
+	-- After a new start.
+	local again = changed
+	changed = begin(saved)
+	eq(said(all()), whole, "kept")
+	changed = again
+	local told_ = world.ask(function(told) return changed:save(told) end)
+	if told_.is == "failed" and #changed.lost > 0 then told_ = world.ask(function(told) return changed:save(told) end) end
+	eq(told_.is, "done", told_.why)
+	eq(changed:count(), 0, "all is saved")
+	local after = all()
+	eq(said(after), said(rows_of(world, table_of(world, own))), "it's what is in the file")
+	eq(shown(row_with(after, "Plum").values) .. shown(row_with(after, "new two").values), shown(held(own, { "Plum", 99, "" })) .. shown(held(own, { "new two", 22, "b" })), "with what was changed")
+	eq(row_with(after, "n0006") == nil, own.removes == true, "without what was removed")
+	-- What is saved can be taken back, too, which has to be saved again.
+	local can_all = own.removes
+	while can_all and changed:can(false) do changed:step(false) end
+	if can_all then
+		eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved again")
+		local back = said(all())
+		if own.anywhere or own.is_sorted then eq(back, before, "as it was at first") else eq(#all(), #first, "as many as at first") end
+	end
+	-- Somebody else writes one of the rows meanwhile, but another cell.
+	local fig = row_with(all(), "Fig")
+	assert(changed:set("typing", { put(fig, 2, 5) }))
+	local other = own.other()
+	local theirs = row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Fig")
+	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Fig", NOTHING, "theirs" }) } }) })
+	local refused = world.ask(function(told) return changed:save(told) end)
+	if refused.is == "failed" and changed.others == 0 then refused = world.ask(function(told) return changed:save(told) end) end
+	eq(refused.is .. changed.others, "failed1", "nothing is written")
+	eq(tables.text(row_with(all(), "Fig").unsaved.others[3]), "theirs", "what is there now")
+	eq(row_with(rows_of(world, table_of(world, own)), "Fig").values[3], "theirs", "it stays")
+	changed:settle(nil, true)
+	eq(world.ask(function(told) return changed:save(told) end).is, "done", "with both")
+	eq(shown(row_with(rows_of(world, table_of(world, own)), "Fig").values), shown(held(own, { "Fig", 5, "theirs" })), "what each has changed")
+end
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 local function with_world(test)
