@@ -111,7 +111,7 @@ function M.notation(options)
 		if own then
 			if index.by_key[own] then return { is = "note", key = own, part = own_part } end
 			if index.files[own] then return { is = "file", key = own } end
-			return { is = "unknown", why = "there is nothing with this id" }
+			return { is = "unknown", why = "nothing has this ID" }
 		end
 		return { is = "address", address = address }
 	end
@@ -150,15 +150,15 @@ function M.notation(options)
 
 	local function problem_of_title(title)
 		--: is(title, String)
-		if not title:find("%S") or title:find("[\r\n]") or title:find("^%s") or title:find("%s$") then return "a title is one line, without spaces around it" end
+		if not title:find("%S") or title:find("[\r\n]") or title:find("^%s") or title:find("%s$") then return "a title has to be a single line, without spaces at the start or end" end
 		return nil
 	end
 	--: is_function(problem_of_title, { String }, { Optional(String) })
 	local function problem_of(one)
 		--: is(one, property.Property)
-		if one.name == header.name or one.name == M.names.day and options.has_days then return "this is no other property, but what the note is called" end
+		if one.name == header.name or one.name == M.names.day and options.has_days then return "this property is determined by the name of the note" end
 		if one.name == property.names.tag then
-			if one.is ~= "text" or one.text == "" then return "a tag is a text" end
+			if one.is ~= "text" or one.text == "" then return "a tag has to be a non-empty text" end
 		end
 		if one.name == "" then return "a property needs a name" end
 		return options.can_have(one)
@@ -175,7 +175,7 @@ function M.notation(options)
 			local found = nil
 			--: is(found, Optional(Number))
 			for i, own in ipairs(all) do if not found and same(own, one) then found = i end end
-			if not found then return nil, one.name == property.names.tag and "this isn't a tag of the note itself; one in its text only goes with that" or "it has no such " .. one.name end
+			if not found then return nil, one.name == property.names.tag and "this tag is in the text of the note, so it can only be removed there" or "it has no such " .. one.name end
 			table.remove(all, found)
 		end
 		for _, one in ipairs(put) do
@@ -183,7 +183,7 @@ function M.notation(options)
 			if problem then return nil, problem end
 			local is_there = false
 			for _, own in ipairs(all) do
-				if options.only_one[one.name] and own.name == one.name then return nil, "it can have only one " .. one.name end
+				if options.only_one[one.name] and own.name == one.name then return nil, "it can only have one " .. one.name end
 				is_there = is_there or same(own, one)
 			end
 			if not is_there then all[#all + 1] = one end
@@ -223,29 +223,29 @@ function M.notation(options)
 		if headings then for _, one in ipairs(headings_of(read_, headings)) do if one.name == part then return one.block end end return nil end
 		return noted.block_names(read_.document.content, read_.document, read_.reading)[part:match("^%^(.*)$") or ""]
 	end, name_part = function(content, read_, block)
-		if not options.has_parts then return nil, nil, "links lead only to a whole note there" end
+		if not options.has_parts then return nil, nil, "links there can only point to whole notes" end
 		if headings then
 			for _, one in ipairs(headings_of(read_, headings)) do if one.block == block and one.name ~= "" then return one.name, content, nil end end
-			return nil, nil, "links lead only to headings there"
+			return nil, nil, "links there can only point to headings"
 		end
 		local name, said, why = noted.name_block(content, read_, block)
 		return name and "^" .. name, said, why
 	end, link = function(_, key, meant, text, is_embedded)
 		if text:find("\n", 1, true) then return nil, "this text can't be in a link" end
-		if is_embedded and meant.is == "note" and not options.shows_notes then return nil, "no note can be seen in another one there" end
+		if is_embedded and meant.is == "note" and not options.shows_notes then return nil, "notes can't be embedded in other notes there" end
 		local target, part = target_of(key, meant)
-		if not target then return nil, meant.is == "nothing yet" and "a link can only lead to a note that is there" or "nothing can lead there" end
+		if not target then return nil, meant.is == "nothing yet" and "a link can only point to an existing note" or "links can't point there" end
 		return noted.written({ is_embedded = is_embedded, is_wiki = false, target = target, part = part, text = text:gsub("[%[%]\\*_`]", "\\%0"), tail = "" }), nil
 	end, relink = function(_, key, written, meant)
 		local form = noted.parse(written)
 		local target, part = target_of(key, meant)
-		if not form or form.is_wiki or not target then return nil, "a link is written in a way that can't be changed here: " .. written:sub(1, 80) end
+		if not form or form.is_wiki or not target then return nil, "a link has a form that can't be changed here: " .. written:sub(1, 80) end
 		form.target, form.part = target, part
 		return noted.written(form), nil
 	end, retitle = function(_, head, title)
 		local problem = problem_of_title(title)
 		if problem then return nil, problem end
-		if head.read.day then return nil, "the note of a day has the name of the day" end
+		if head.read.day then return nil, "daily notes are named after their day" end
 		local said, body_from = header.read(head.content)
 		local all = without(said, header.name)
 		all[#all + 1] = property.title(title)
@@ -272,7 +272,7 @@ function M.notation(options)
 			end
 		end
 		return add({ title = nil, day = today, text = written, properties = {} })
-	end, has_days = options.has_days, say = function() return nil, "nothing can be said about a part of a note there" end, do_task = function(content, task, doing)
+	end, has_days = options.has_days, say = function() return nil, "parts of notes can't have properties there" end, do_task = function(content, task, doing)
 		if task.block then return boxes.changed(content, task, doing, own_signs, take_tag, clock) end
 		local said, body_from = header.read(content)
 		if doing.is == "finish" then
@@ -284,8 +284,8 @@ function M.notation(options)
 		else
 			local changes = doing.changes
 			local title, due, labels = changes.title, changes.due, changes.labels
-			if changes.notes and changes.notes ~= "" then return nil, "the notes of this task are the note itself" end
-			if changes.priority then return nil, "a note there has no priority" end
+			if changes.notes and changes.notes ~= "" then return nil, "the text of the note serves as the notes of this task" end
+			if changes.priority then return nil, "notes there can't have a priority" end
 			if title then
 				local problem = problem_of_title(title)
 				if problem then return nil, problem end

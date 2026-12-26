@@ -153,7 +153,7 @@ local function look(self, process, fit, done)
 	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", STEP_MS, function(answer, why)
 		if not answer then return done(why or "it can't be read", 0) end
 		local lacks = answer.numbers[3] or 0
-		if lacks > 0 then return done("this isn't a file that can be read", lacks) end
+		if lacks > 0 then return done("this file can't be read", lacks) end
 		local size, more = answer.numbers[1] or -1, answer.numbers[2] or -1
 		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("the decoder returned invalid data", 0) end
 		local room = self.pool.opts.memory.Bytes(size + more)

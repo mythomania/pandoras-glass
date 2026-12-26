@@ -465,7 +465,7 @@ function M.tables(options)
 					local key = place.key or ""
 					local own = found.index_of[key]
 					if own then return beside(own, true) end
-					if #asked.conditions == 0 then return done(results.failed("this row isn't there any more")) end
+					if #asked.conditions == 0 then return done(results.failed("this row no longer exists")) end
 					if shape.has_number and #asked.order == 0 then
 						local low, high, wanted = 1, all + 1, tonumber(key) or 0
 						while low < high do
@@ -476,7 +476,7 @@ function M.tables(options)
 					end
 					find(lane, {}, asked.order, steps, done, function(every)
 						local at = every.index_of[key]
-						if not at then return done(results.failed("this row isn't there any more")) end
+						if not at then return done(results.failed("this row no longer exists")) end
 						while every.keys[at] and not found.index_of[every.keys[at] or ""] do at = at + 1 end
 						beside(found.index_of[every.keys[at] or ""] or all + 1, false)
 					end)
@@ -498,7 +498,7 @@ function M.tables(options)
 		-- Adds what changes this table, or says why it can't.
 		local function add_changes(changes, called, doing)
 			--: is(changes, tables.Changes); is(called, tables.Called); is(doing, Doing)
-			if shape.is_view then return shape.name .. " only shows what is in other tables" end
+			if shape.is_view then return shape.name .. " is a view of other tables, so it can't be changed" end
 			local itself, out = "main." .. named(shape.name), doing.statements
 			local problem = nil
 			--: is(problem, Optional(String))
@@ -665,14 +665,14 @@ function M.tables(options)
 					local own = nil
 					--: is(own, Optional(Own))
 					for _, one in ipairs(listed.value) do if one.table_.name == changes.table_name then own = one end end
-					if not own then return done(results.failed("there is no table " .. changes.table_name .. " any more")) end
+					if not own then return done(results.failed("the table " .. changes.table_name .. " no longer exists")) end
 					called[i] = { added = {}, moved = {}, others = {} }
 					local problem = own.add_changes(changes, called[i], doing)
 					if problem then return done(results.failed(problem)) end
 				end
 				ask("change", doing.statements, steps, function(trouble)
-					if trouble.is == "failed" and trouble.why:find("as it was", 1, true) then return done(results.failed("a row was changed or removed since")) end
-					if trouble.is == "failed" and trouble.why:find("as it is", 1, true) then return done(results.failed("the table would make another value of one of these")) end
+					if trouble.is == "failed" and trouble.why:find("as it was", 1, true) then return done(results.failed("a row has been changed or removed since it was loaded")) end
+					if trouble.is == "failed" and trouble.why:find("as it is", 1, true) then return done(results.failed("the table would convert one of these values to a different one")) end
 					done(trouble)
 				end, function(answers)
 					for i, answer in ipairs(answers) do

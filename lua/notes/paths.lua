@@ -59,7 +59,7 @@ function M.problem(name, more)
 	if name:find("^%.") then return "a name that begins with a dot is hidden" end
 	if name:find("[%z\1-\31/\\:*?\"<>|]") then return ("%q has a sign that names of files can't have everywhere"):format(name) end
 	if name:find("^%s") or name:find("[%s.]$") then return "a name can't begin or end with a space, or end with a dot" end
-	if #name > 200 then return "this is too long for a name of a file" end
+	if #name > 200 then return "this is too long for a file name" end
 	for i = 1, #more do if name:find(more:sub(i, i), 1, true) then return ("%q can't be in the title of a note there"):format(more:sub(i, i)) end end
 	return nil
 end

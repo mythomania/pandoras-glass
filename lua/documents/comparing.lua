@@ -264,7 +264,7 @@ local function counts_of(blocks)
 			elseif mark.is == "deletion" then add(own, "deletion" .. under, "that something is suggested to go", short)
 			elseif mark.is == "comment" then add(own, "comment" .. mark.text, "a comment", mark.text)
 			elseif mark.is == "tag" then add(own, "tag" .. mark.name, "that something is a tag", mark.name)
-			elseif mark.is == "embedded" then add(own, "embedded" .. mark.address, "what is seen from somewhere else", mark.address)
+			elseif mark.is == "embedded" then add(own, "embedded" .. mark.address, "embedded content", mark.address)
 			else continue end
 		end
 	end

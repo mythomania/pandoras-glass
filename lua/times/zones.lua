@@ -149,7 +149,7 @@ function M.read(name, bytes)
 		at, size = at + 44 + times * 5 + kinds * 6 + letters + leaps * 8 + is_standard + is_utc, 8
 		is_utc, is_standard, leaps, times, kinds, letters = counts(at)
 	end
-	if #bytes < at + 43 + times * (size + 1) + kinds * 6 or kinds == 0 then return nil, "the file ends too early" end
+	if #bytes < at + 43 + times * (size + 1) + kinds * 6 or kinds == 0 then return nil, "the file is incomplete" end
 	local starts, offsets = {}, {}
 	--: is(starts, List(Number)); is(offsets, List(Number))
 	local body = at + 44

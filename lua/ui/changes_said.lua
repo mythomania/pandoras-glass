@@ -1,13 +1,13 @@
--- What a comparison in a field shows without elements, for screen readers: removed and added lines, and folds that can be opened.
+-- The content of a comparison in a field for screen readers, since it's drawn without elements: removed and added lines, and folds that can be opened.
 --
---   changes_said.of(ed, width) -> as controls.Is.inner. ed: a text.editor with a comparison; width: of the field, in logical pixels
+--   changes_said.of(ed, width) -> for controls.Is.inner. ed: a text.editor with a comparison; width: of the field, in logical pixels
 local controls = require("ui.control")
 local editor = require("text.editor")
 local pieces = require("text.pieces")
 
 local M = {}
 
--- How much of what was removed is read out, in bytes.
+-- The maximum length of removed text that is announced, in bytes.
 local MOST = 1000
 
 local function lines_said(first, count)

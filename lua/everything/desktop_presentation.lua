@@ -1,9 +1,9 @@
--- How the windows of things are shown on the desktop (everything.presentation): the window is the thing itself, without a frame. What is said about it and the handle stand beside it (ui.beside), in
--- windows of their own, and its actions are in a marking menu (ui.marking).
+-- How the windows of things are shown on the desktop (everything.presentation): the window shows only the thing, without a frame. Its name, messages and drag handle are beside it (ui.beside), in
+-- separate surfaces, and its actions are in a marking menu (ui.marking).
 --
 --   new({ windows, person, bindings, hands, tools, blurs, picture_of, now_ms, log }) -> a Presentation
---     hands: what the hand does with a control, for people, by the id of the command. tools: actions that work on the drawn window, such as a lens
---     blurs(can): whether the desktop can blur what is behind a window. picture_of(list, w, h, scale): a display list drawn by the processor, w by h device pixels
+--     hands: descriptions of the gestures on a control for users, by command id. tools: actions that work on the drawn window, such as a lens
+--     blurs(can): whether the desktop can blur what is behind a window. picture_of(list, w, h, scale): draws a display list on the CPU, w by h device pixels
 local arranges = require("ui.arrange")
 local besides = require("ui.beside")
 local bindings = require("ui.bindings")
@@ -44,7 +44,7 @@ local function plate(list, w, h, args)
 end
 --: is(plate, elements.Draw)
 
--- Six dots, as what can be pulled has them.
+-- Six dots, the usual sign for something that can be dragged.
 local function dots(list, w, h, args, status)
 	list:round_rect(0, 0, w, h, args[5] or 0, status.hovered and args[4] or args[1], 1, args[2])
 	for i = 0, 2 do
@@ -79,7 +79,7 @@ end
 --: is_function(wide, { Number }, { elements.Arrange })
 local WIDE, WIDE_PATH = wide(260), wide(560)
 
--- As ui.beside has them. raw: a gesture on it is up to the bindings. at: with a box that it belongs to.
+-- As in ui.beside. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { side = String, raw = Boolean, make = Function({ String }, { elements.Element }) }
 local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, bottom_end = { "bottom_right", "bottom_left" } }
 --: is(SIDES, Map(String, List(String)))
@@ -90,7 +90,7 @@ local function open_window(o, options)
 	local inside, beside, menu, opened = nil, nil, nil, nil
 	--: is(inside, Optional(ui_windows.Inside)); is(beside, Optional(besides.Beside)); is(menu, Optional(markings.Menu)); is(opened, Optional(ui_windows.Opened))
 	local stays_here = false
-	-- Where the window takes the pointer: what that was made of, and what it's to be made of since when.
+	-- taken: what the current input region was computed from. wants_taken, wanted_since: the same for the next one, and since when it's unchanged.
 	local taken, wants_taken, wanted_since = "", "", 0
 	local places, had_edges = nil, false --: is(places, Optional(List(popups.Rect)))
 	local function colors_now() return options.seen().colors end
@@ -104,10 +104,10 @@ local function open_window(o, options)
 	local function nothing() return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
 	--: is_function(nothing, {}, { elements.Element })
 
-	-- What stands beside it ----------------------------------------------------------------------------------------
+	-- Beside the window ---------------------------------------------------------------------------------------------
 
 	local on_control = nil --: is(on_control, Optional(String))
-	-- What the hand can do with a control, as it's bound.
+	-- The gestures on a control, according to the bindings.
 	local function hint_of(key)
 		--: is(key, String)
 		local word, out = key:match("^%a+") or key, {}
@@ -218,7 +218,7 @@ local function open_window(o, options)
 			local event = { x = x, y = y, is_held = false, on = key } --: is(event, bindings.Event)
 			if what == "click" or what == "drag" then
 				local is_taken = options.press(word .. ":" .. what, false, event)
-				-- The compositor has the pointer from here on, unless the window is moved another way: then what was pressed has to stay, as the button counts as released once it goes.
+				-- From here on, the compositor has the pointer. If the window is moved in another way instead, the pressed element has to stay, because removing it would count as releasing the button.
 				if what == "drag" and is_taken and beside and not stays_here then beside:let_go() end
 				stays_here = false
 			end
@@ -290,13 +290,13 @@ local function open_window(o, options)
 				return true
 			end
 			if not given.input:field() and given.input:uses(key) then return false end
-			-- Who types wants to see what is typed.
+			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl then shown_now:hide() end
 			local is_in_text = given.input:field() ~= nil
 			return name ~= nil and options.press(name, is_in_text, event) or by_text ~= nil and options.press(by_text, is_in_text, event)
 		end
 		--: is_function(key_event, { windows.Key }, { Boolean })
-		-- A wheel with a modifier is pressed once for each step, which a touchpad comes to in many small ones (logical pixels).
+		-- Scrolling with a modifier counts as one press per step. Touchpads send many small steps, which are added up to this distance (logical pixels).
 		local WHEEL_STEP, turned = 60, 0
 		local function wheel_event(e)
 			--: is(e, windows.Scroll)

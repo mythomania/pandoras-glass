@@ -1,9 +1,9 @@
--- Things on their way from one place to another, through the clipboard or by dragging: between windows of this program as themselves, and for other programs as files.
+-- Copies and moves things through the clipboard or drag and drop: as things between windows of this program, and as files for other programs.
 --
---   handed.offer(things, verb, path_of, shown, read) -> window.selections' Offered. verb: what happens to them where they are put: "copy", "take" (they go there), or "carry": the same, by the hand
---     shown(path): how people and other programs write it. Whatever only takes text gets the paths
---   handed.instead(offered, given, address) -> Offered: another content than the thing itself, for all but this program. address(name, content) -> that of a file with it, or nil
---   handed.OWN: the type of it. handed.read(text) -> verb and the addresses, or nil. They say which ones were seen
+--   handed.offer(things, verb, path_of, shown, read) -> window.selections' Offered. verb: what happens when they're pasted or dropped: "copy", "take" (they're moved), or "carry" (moved by dragging)
+--     shown(path): the path as displayed to users and other programs. Programs that only accept text get the paths
+--   handed.instead(offered, given, address) -> Offered: gives other programs a different content than the thing's own. address(name, content) -> the address of a file with it, or nil
+--   handed.OWN: the type used within this program. handed.read(text) -> verb and the addresses, or nil. The addresses include the version hashes
 local handing = require("loose.handing")
 local json = require("web.json")
 local selections = require("window.selections")
@@ -17,7 +17,7 @@ local M = {}
 
 M.OWN = "application/x-everything-things"
 
--- For programs that take a picture and not a file, such as an editor of text with pictures.
+-- For programs that accept a picture but not a file, such as text editors that support pictures.
 local PICTURES = { png = "image/png", jpg = "image/jpeg", jpeg = "image/jpeg", gif = "image/gif", webp = "image/webp", avif = "image/avif", bmp = "image/bmp", svg = "image/svg+xml" }
 --: is(PICTURES, Map(String, String))
 

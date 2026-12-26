@@ -1,17 +1,16 @@
--- What the program sees of everything: things at addresses, as web.carried's JSON, and what can be called there. It's the same whether they are in this program or behind HTTP, so whatever is
--- made of this alone can run in a page, too.
+-- The program's access to things: addresses, web.carried's JSON for what is there, and calls. It's the same for things in this process and behind HTTP, so code that only uses this can also run in a web page.
 --
 --   Reach:
---     find(at, told): what is at an address, as it is now
---     call(at, name, given, told): what a function gives. given: what it takes, or nil. Things in it have addresses of their own
---     follow(at, name, hear): each time that something is different there
---     way_of(at, name, given) -> the address of what a function that only reads gives
---     way_beside(at, key) -> the address of another one in the same list, with that key
---     types: of all that can come
---   Found: type: "" for what is only a part of a list
---   Got: value: a text if it's one, of any bytes. holds: as web.carried has it
+--     find(at, told): the current thing at an address
+--     call(at, name, given, told): calls a function. given: its parameter, or nil. Things in the result have their own addresses
+--     follow(at, name, hear): subscribes to a function that reports changes
+--     way_of(at, name, given) -> the address of the result of a function that only reads
+--     way_beside(at, key) -> the address of another entry in the same list
+--     types: all types that can occur
+--   Found: type: "" for a part of a list
+--   Got: value: JSON, or a string of any bytes. holds: as in web.carried
 --
---   reach.here(reached, types) -> a Reach in this program. reached: web.reaching's
+--   reach.here(reached, types) -> a Reach for things in this process. reached: web.reaching's
 local carried = require("web.carried")
 local described = require("web.described")
 local json = require("web.json")
