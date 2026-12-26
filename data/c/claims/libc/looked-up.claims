@@ -2256,3 +2256,42 @@
 --      return copy_to_user(buffer, &tmp, sizeof(tmp)) ? -EFAULT : 0;
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
+
+--: function c.syncfs(fd)
+--:   never_writes_to(fd)
+--:     documented("man-pages ae6b221882ce", "man2/sync.2:73-75")
+--      but synchronizes just the filesystem containing file referred to by the open file descriptor fd.
+--:   is_zero_on_success(result)
+--:     documented("man-pages ae6b221882ce", "man2/sync.2:77-81")
+--      returns 0 on success; on error, it returns -1 and sets errno to indicate the error.
+--:   is_failure(-1)
+--:     documented("man-pages ae6b221882ce", "man2/sync.2:77-81")
+--      returns 0 on success; on error, it returns -1 and sets errno to indicate the error.
+--:   sets_errno()
+--:     documented("man-pages ae6b221882ce", "man2/sync.2:77-81")
+--      returns 0 on success; on error, it returns -1 and sets errno to indicate the error.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.0", "fs/sync.c:150")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.futimens(fd, times)
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages ae6b221882ce", "man2/utimensat.2:75-79")
+--      the file whose timestamps are to be updated is specified via an open file descriptor, fd.
+--:   never_writes_to(fd)
+--:     documented("man-pages ae6b221882ce", "man2/utimensat.2:75-79")
+--      the file whose timestamps are to be updated is specified via an open file descriptor, fd.
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.0", "fs/utimes.c:113")
+--      CLASS(fd, f)(fd);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   has_length(times, 2)
+--:     documented("man-pages ae6b221882ce", "man2/utimensat.2:81-86")
+--      times[1] specifies the new "last modification time"
+--:   keeps_nothing(times)
+--:     seen_in_code("linux 7.0", "fs/utimes.c:148-149")
+--      if ((get_timespec64(&tstimes[0], &utimes[0]) ||
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end

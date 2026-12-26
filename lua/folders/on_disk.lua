@@ -1,6 +1,7 @@
 -- Folders on the disks of this computer.
 --
---   folders({ start, wake, now_ms, watch }) -> { at(path) -> a folder.Folder, close() }. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
+--   folders({ start, wake, now_ms, watch }) -> { at(path) -> a folder.Folder, copy, close() }. copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own, with all
+--     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
 --     heard: files.on_disk's Heard; or nil: then changes can't be followed
 --
 -- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
@@ -553,7 +554,67 @@ return function(options)
 	end
 	--: is_function(on, { disks.Disk, String }, { folders.Folder })
 
-	return { at = function(path)
+	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes.
+	local function copy(entry, place, told)
+		--: is(entry, OneOf(folders.PlacedFile, folders.Subfolder)); is(place, folders.NewPlace)
+		--: is(told, results.Told(results.WithLosses(results.Nothing)))
+		local where, from, before = places[place.folder], nil, nil --: is(from, Optional(String)); is(before, Optional(Status))
+		if entry.is == "file" then
+			local known = known_files[entry.file]
+			if known then from, before = known.path, known.status end
+		else
+			local own, known = places[entry], known_folders[entry]
+			if own and known then from, before = own.path, known.status end
+		end
+		if not from or not before or not where then return nil end
+		local path, status = from, before
+		local disk, steps, is_stopped = start(), results.steps_with_progress(), false
+		open[#open + 1] = disk
+		disk.hold()
+		local function finish(result)
+			--: is(result, results.Result(results.WithLosses(results.Nothing)))
+			disk.let_go()
+			disk.close()
+			for i, one in ipairs(open) do if one == disk then table.remove(open, i) break end end
+			told(result)
+		end
+		local function fail(why)
+			--: is(why, Optional(String))
+			finish(why and results.failed(why) or { is = "unclear", why = "the process for disk access ended unexpectedly" })
+		end
+		local was = where.is == "listed" and disk_work.to_value(where.status) or disk_work.OUTERMOST --: is(was, Value)
+		disk.ask("begin_copy", { path, disk_work.to_value(status), where.path, was, place.name }, function(begun, why)
+			local id = begun and begun[1]
+			if not id then return fail(why) end
+			local function go_on()
+				if is_stopped then
+					return disk.ask("stop_copying", { id }, function() finish({ is = "stopped" }) end)
+				end
+				disk.ask("go_on_copying", { id }, function(got, trouble)
+					if not got then return fail(trouble) end
+					local files_done, bytes, lost, losses = got[2], got[3], got[5], {} --: is(losses, List(results.Loss))
+					if type(files_done) == "number" and type(bytes) == "number" then
+						steps.tell_progress(entry.is == "file" and { done = bytes, total = status.size, unit = "bytes" } or { done = files_done, total = nil, unit = "files" })
+					end
+					if got[1] ~= true then return go_on() end
+					if type(lost) == "table" then
+						for _, one in ipairs(lost.kind == "items" and lost.items or {}) do
+							local f = type(one) == "table" and one.kind == "fields" and one.fields or {} --: is(f, Map(String, Value))
+							local what, cause = f.what, f.why
+							if type(what) == "string" and type(cause) == "string" then losses[#losses + 1] = { what = what, why = cause } end
+						end
+					end
+					finish(results.with_losses(results.nothing.value, losses))
+				end)
+			end
+			--: is_function(go_on, {}, {})
+			go_on()
+		end)
+		return { stop = function() is_stopped = true end, follow_progress = steps.running.follow_progress }
+	end
+	--: is_function(copy, { OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(Running) })
+
+	return { copy = copy, at = function(path)
 		--: is(path, String)
 		local disk = start()
 		open[#open + 1] = disk

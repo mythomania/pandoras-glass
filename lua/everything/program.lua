@@ -71,7 +71,7 @@ local M = {}
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 --: Options = { copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
---:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
+--:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
 --: Cut = { all = List(Thing), is_in = Set(String) }
@@ -248,7 +248,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	--: is_function(after, { String, String, String }, { Optional(String) })
-	local work = doing.new({ folder = o.folder, reach = reach, types = o.types, is_wanted = function(name)
+	local work = doing.new({ copy = o.copy, folder = o.folder, reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
 		return person ~= nil and person.of_interface == true
 	end, trash = o.trash, path_of = disk.path_of, folder_at = function(path) return disk.folder_at(reach, path) end, moved = function(from_at, to_at)
@@ -474,23 +474,27 @@ function M.new(o)
 	local function copy(things, folder_at, from, told)
 		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
 		opening = opening + 1
-		local files, is_over = 0, false
-		local name = doing.called("Copying", things)
+		local files, percent, is_over = 0, nil, false --: is(percent, Optional(Number))
+		local name, is_said = doing.called("Copying", things), false
 		local running = work.copy(things, folder_at, function(change, why)
 			is_over = true
 			opening = opening - 1
 			for i, one in ipairs(copying) do if one.told == told then table.remove(copying, i) break end end
-			if files > 0 and why == "" and from then from.say("") end
+			if is_said and why == "" and from then from.say("") end
 			told(change, why)
 		end)
 		if is_over then return end
 		copying[#copying + 1] = { from = from, running = running, told = told }
 		local follow = running.follow_progress
-		if follow then follow(function(progress) files = progress.unit == "files" and progress.done or files end) end
+		if follow then follow(function(progress)
+			local total = progress.total
+			if progress.unit == "files" then files = progress.done elseif total and total > 0 then percent = math.floor(math.min(progress.done / total, 1) * 100) end
+		end) end
 		local function show()
 			if is_over or not from then return end
+			is_said = true
 			local key = bindings.shown(bound, "cancel")
-			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
+			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or percent and ": " .. percent .. "%" or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
 			o.wake(show, o.now_ms() + PROGRESS_MS)
 		end
 		o.wake(show, o.now_ms() + PROGRESS_MS)

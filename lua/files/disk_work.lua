@@ -11,6 +11,9 @@
 --     add_folder(FOLDER, name) -> Status. add_link(FOLDER, name, leads_to) -> Status
 --     add_name(from, STATUS, FOLDER, name): a hard link -> Status. rename(from, STATUS, FOLDER, name) -> Status
 --     set_is_program(path, STATUS, whether) -> Status
+--     begin_copy(path, STATUS, FOLDER, name) -> id: of a file, or of a folder with everything in it, with its permissions, times, attributes and links. go_on_copying(id) -> done or not, files, bytes, and
+--       when it's done Status, Items of Fields: what, why: what couldn't be read or kept. Each call does a part. Until all of it is on the disk, it's called NAME.part, also if the program is killed.
+--       stop_copying(id): what was copied so far stays, for a folder
 --     properties(path, STATUS): Items of Fields: name, text, as in files.named_texts. change_properties(path, STATUS, how, name, text): how: "set", "add another" or "remove"
 --
 -- Another item could take the place of the checked one before the operation. So operations on a file's content use a handle (files.hold), and folders are held while something in them
@@ -36,6 +39,8 @@ local NONE = apart_values.NONE
 local LEAST = 4096
 -- Used in place of a STATUS.
 local OUTERMOST = "outermost"
+-- How much is copied before it can be stopped, in bytes, and what counts as so much.
+local COPIED_AT_ONCE = 4 * 2 ^ 20
 
 local function text(value)
 	--: is(value, Optional(Value))
@@ -122,6 +127,8 @@ local function work(disk, memory, random)
 		--: is(held, Held); is(name, String)
 		return held.path .. "/" .. name
 	end
+	local function at_path(path, name) return path .. "/" .. name end
+	--: is_function(at_path, { String, String }, { String })
 
 	-- Error messages show the original name, not the temporary one.
 	local function with_name(why, ours, theirs)
@@ -520,6 +527,204 @@ local function work(disk, memory, random)
 			if not ok or not now then return nil, why end
 			return { to_value(now) }, nil
 		end)
+	end
+
+	--: Copying = { go_on = Function({}, { Boolean }), files = Number, bytes = Number, now = Optional(Status), lost = List(Value), why = Optional(String), give_up = Function({}, {}) }
+	local copying, copy_count = {}, 0 --: is(copying, Map(String, Copying))
+	local sync_all = disk.make_unsynced_dir and disk.make_unsynced_link and disk.sync_file_system or nil
+	local make_dir, make_link = sync_all and disk.make_unsynced_dir or disk.make_dir, sync_all and disk.make_unsynced_link or disk.make_link
+	-- What isn't the content. What the other disk can't keep is no reason to have no copy.
+	local function copy_what_is_known(from, to, status, lose)
+		--: is(from, String); is(to, String); is(status, Status); is(lose, Function({ Optional(String) }, {}))
+		for _, one in ipairs(disk.attributes(from) or {}) do
+			local ok, why = disk.set_attribute(to, one.name, one.text)
+			if not ok then lose(why) end
+		end
+		local ok, why = disk.set_rights(to, status.rights)
+		if not ok then lose(why) end
+	end
+	--: is_function(copy_what_is_known, { String, String, Status, Function({ Optional(String) }, {}) }, {})
+	-- from, to: held folders, as others may rename them meanwhile
+	local function copy(own, from, from_name, to, name, before, pause)
+		--: is(own, Copying); is(from, Held); is(from_name, String); is(to, Held); is(name, String); is(before, Status); is(pause, Function({}, {}))
+		local since = 0
+		-- Returns why nothing more can be written.
+		local function copy_file(source, target, called, status)
+			--: is(source, String); is(target, String); is(called, String); is(status, Status)
+			local function lose(why) own.lost[#own.lost + 1] = { kind = "fields", fields = { what = called, why = why or "" } } end
+			--: is_function(lose, { Optional(String) }, {})
+			-- As something else, such as a pipe, may be there by now.
+			local held, trouble = disk.hold(source, false)
+			local now = held and held.status()
+			if not held or not now or now.kind ~= "file" then
+				if held then held.close() end
+				lose(trouble or "it was replaced meanwhile")
+				return nil
+			end
+			local function end_with(why)
+				--: is(why, Optional(String))
+				held.close()
+				return why
+			end
+			--: is_function(end_with, { Optional(String) }, { Optional(String) })
+			local input, cannot = disk.open(held.path)
+			if not input then
+				lose(with_name(cannot, held.path, called))
+				return end_with(nil)
+			end
+			local output, why = disk.create(target)
+			if not output then
+				input:close()
+				return end_with(why or "")
+			end
+			-- Providing memory for more takes longer than copying a small file. One byte more than there should be, to notice when it has grown.
+			local at_once = math.min(COPIED_AT_ONCE, now.size + 1)
+			while true do
+				local piece, unread = input:read(at_once)
+				if not piece then
+					lose(with_name(unread, held.path, called))
+					input:close()
+					output:close()
+					disk.remove(target)
+					return end_with(nil)
+				end
+				if #piece > 0 then
+					local ok, full = output:write(memory.view(piece))
+					if not ok then
+						input:close()
+						output:close()
+						disk.remove(target)
+						return end_with(full or "")
+					end
+				end
+				own.bytes, since = own.bytes + #piece, since + #piece
+				if since >= COPIED_AT_ONCE then
+					since = 0
+					pause()
+				end
+				if #piece < at_once then break end
+				at_once = COPIED_AT_ONCE
+			end
+			input:close()
+			local ok, unsaved = true, nil --: is(ok, Optional(Boolean)); is(unsaved, Optional(String))
+			if not sync_all then ok, unsaved = output:sync() end
+			output:close()
+			if not ok then return end_with(unsaved or "") end
+			copy_what_is_known(held.path, target, now, lose)
+			if disk.set_changed then
+				local kept_time, untimed = disk.set_changed(target, now.mtime, now.mtime_ns)
+				if not kept_time then lose(untimed) end
+			end
+			own.files, since = own.files + 1, since + COPIED_AT_ONCE / 100
+			return end_with(nil)
+		end
+		--: is_function(copy_file, { String, String, String, Status }, { Optional(String) })
+		local function copy_dir(source, target, called, status)
+			--: is(source, String); is(target, String); is(called, String); is(status, Status)
+			local function lose(what, why) own.lost[#own.lost + 1] = { kind = "fields", fields = { what = what, why = why or "" } } end
+			--: is_function(lose, { String, Optional(String) }, {})
+			local ok, why = make_dir(target)
+			if not ok then return why or "" end
+			local all, trouble = disk.list(source)
+			if not all then lose(called, trouble) end
+			for _, one in ipairs(all or {}) do
+				local inside, there, path = at_path(source, one.name), at_path(target, one.name), called .. "/" .. one.name
+				local now, unknown = disk.status(inside)
+				if not now then lose(path, unknown)
+				elseif now.kind == "dir" then why = copy_dir(inside, there, path, now)
+				elseif now.kind == "file" then why = copy_file(inside, there, path, now)
+				elseif now.kind == "link" then
+					local leads_to, unread = disk.read_link(inside)
+					local made, unmade = false, unread --: is(made, Optional(Boolean))
+					if leads_to then made, unmade = make_link(leads_to, there) end
+					if not made then lose(path, unmade) end
+				else lose(path, "it's neither a file, a folder nor a link") end
+				if why then return why end
+				since = since + COPIED_AT_ONCE / 1000
+				if since >= COPIED_AT_ONCE then
+					since = 0
+					pause()
+				end
+			end
+			-- Last, since nothing can be added to a folder that is read-only.
+			copy_what_is_known(source, target, status, function(cause) lose(called, cause) end)
+			return nil
+		end
+		--: is_function(copy_dir, { String, String, String, Status }, { Optional(String) })
+		local part = name .. ".part"
+		if disk.status(at(to, part)) then part = name .. "." .. hash.hex(random(4)) .. ".part" end
+		local source, target, why = at(from, from_name), at(to, part), nil --: is(why, Optional(String))
+		if before.kind == "dir" then why = copy_dir(source, target, name, before) else why = copy_file(source, target, name, before) end
+		if not why and sync_all then
+			local ok, unsaved = sync_all(to.path)
+			if not ok then why = unsaved or "" end
+		end
+		if not why then
+			local ok, cannot = disk.rename_to_free(target, at(to, name))
+			if not ok then why = disk.status(at(to, name)) and name .. " already exists" or cannot or "" end
+		end
+		if not why then
+			local values, unsaved = kept(to, name)
+			own.now, why = values and to_status(values[1]) or nil, not values and (unsaved or "") or nil
+		end
+		-- The one of a folder that is stopped has something in it that may be of use.
+		if why and before.kind ~= "dir" and disk.status(target) then disk.remove(target) end
+		own.why = why
+	end
+	--: is_function(copy, { Copying, Held, String, Held, String, Status, Function({}, {}) }, {})
+	function does.begin_copy(given)
+		local path, before, name = text(given[1]), status_of(given[2]), text(given[5])
+		local from, why = hold_folder(paths.dirname(path), OUTERMOST)
+		if not from then return nil, why end
+		local to, trouble = hold_folder(text(given[3]), given[4])
+		if not to then
+			from.close()
+			return nil, trouble
+		end
+		local function close_both()
+			from.close()
+			to.close()
+		end
+		local from_name = name_of(path)
+		if not is_still(disk.status(at(from, from_name)), before) then
+			close_both()
+			return changed(from_name)
+		end
+		if disk.status(at(to, name)) then
+			close_both()
+			return taken(name)
+		end
+		copy_count = copy_count + 1
+		local id = tostring(copy_count)
+		local own = { go_on = function() return true end, files = 0, bytes = 0, now = nil, lost = {}, why = nil, give_up = function() end } --: is(own, Copying)
+		own.go_on = in_pieces(function(pause) copy(own, from, from_name, to, name, before, pause) end)
+		own.give_up = close_both
+		copying[id] = own
+		return { id }, nil
+	end
+	function does.go_on_copying(given)
+		local id = text(given[1])
+		local own = copying[id]
+		if not own then return nil, "it's no longer being copied" end
+		local is_done, error_of = false, nil
+		local ran, wrong = attempt(function()
+			is_done = own.go_on()
+			return true
+		end)
+		if not ran then is_done, error_of = true, wrong end
+		if not is_done then return { false, own.files, own.bytes }, nil end
+		own.give_up()
+		copying[id] = nil
+		local now, why = own.now, own.why or error_of
+		if not now then return nil, why end
+		return { true, own.files, own.bytes, to_value(now), { kind = "items", items = own.lost } }, nil
+	end
+	function does.stop_copying(given)
+		local id = text(given[1])
+		local own = copying[id]
+		if own then own.give_up() end
+		copying[id] = nil
+		return {}, nil
 	end
 
 	function does.properties(given)
