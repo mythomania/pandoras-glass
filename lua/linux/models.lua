@@ -17,6 +17,7 @@ local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local readings = require("model.reading")
+local solid = require("gpu.solid")
 local sources = require("film.source")
 
 local M = {}
@@ -44,8 +45,9 @@ function M.new(o)
 		local before = card
 		if before then return before end
 		local opts = o.card
-		opts.new_writer = function()
-			local new = card_writers.new(memory)
+		opts.new_writer = function(costs)
+			--: is(costs, solid.Costs)
+			local new = card_writers.new(memory, costs)
 			writer = new
 			return new
 		end
