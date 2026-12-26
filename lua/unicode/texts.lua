@@ -7,6 +7,7 @@
 --   repeats(text, part) -> whether it is part again and again, at least once
 --   size(text) -> how many bytes it takes in UTF-8, to know how much is kept
 --   first(text, count) -> its first characters, that many or all it has; characters are those of Unicode
+--   last(text, count) -> its last characters, likewise
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -44,6 +45,14 @@ function M.first(text, count)
 	--: is(count, Number)
 	local _, starts = utf8.decode(text)
 	return text:sub(1, starts[count + 1] or #text)
+end
+
+function M.last(text, count)
+	--: is(text, String)
+	--: is(count, Number)
+	local _, starts = utf8.decode(text)
+	local first = starts[#starts - count]
+	return first and text:sub(first + 1) or text
 end
 
 return M

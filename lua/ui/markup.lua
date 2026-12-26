@@ -30,7 +30,8 @@ local M = {}
 
 -- pictures(name): what the program has under that name. is_stepped(name): that of a plane is there in tiles, which are put into a <picture> by whoever scrolls it. documents(name): the address of a frame with it, on the same server (pages.framed). rows(table) -> the first and the last line of it to be there; it says
 -- itself how many there are.
---: Options = { pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
+-- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
+--: Options = { prefix = Optional(String), pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
 
 -- A key as a part of an id: another one for each key, and without spaces, which an id can't have. Most are as they are.
 -- A "\0" stays as it is; HTML has none.
@@ -42,8 +43,12 @@ local function id_of(key)
 		:gsub("\t", "%%09"):gsub("\n", "%%0A"):gsub("\v", "%%0B"):gsub("\f", "%%0C"):gsub("\r", "%%0D"))
 end
 --: is_function(id_of, { String }, { String })
-local function dialog_id(key) return "dialog:" .. id_of(key) end
---: is_function(dialog_id, { String }, { String })
+local function dialog_id(o, key)
+	--: is(o, Options)
+	--: is(key, String)
+	return (o.prefix or "") .. "dialog:" .. id_of(key)
+end
+--: is_function(dialog_id, { Options, String }, { String })
 
 local KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", super = "Meta", delete = "Delete", enter = "Enter", escape = "Escape",
 	space = "Space", up = "ArrowUp", down = "ArrowDown", left = "ArrowLeft", right = "ArrowRight", page_up = "PageUp",
@@ -179,7 +184,7 @@ local function menu_of(on, items, name, id, top)
 		if one.checked then all:add("aria-checked", one.checked) end
 		if one.off then all:add("aria-disabled", "true")
 		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
-		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(opens))
+		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
 		else all:add("popovertarget", top):add("popovertargetaction", "hide") end
 		-- As in a window, the first one has the keys when it opens.
 		all:on("autofocus", first)
@@ -391,8 +396,8 @@ local function thing(on, el)
 		local keys, items, opens, closes = shortcuts(el.keys), el.menu, el.opens, el.closes
 		all:add("type", "button"):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
 		if items then all:add("aria-haspopup", "menu"):add("popovertarget", "menu:" .. id)
-		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(opens))
-		elseif closes then all:add("command", "close"):add("commandfor", dialog_id(closes)) end
+		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
+		elseif closes then all:add("command", "close"):add("commandfor", dialog_id(on.options, closes)) end
 		return with_menu(on, element("button", all.list, written_on(on, el.text, el.picture, items ~= nil), from), items, el.label or el.text, id)
 	elseif el.kind == "field" then return { field_of(on, el, id) }
 	elseif el.kind == "check" then
@@ -463,14 +468,15 @@ end
 function M.page(page, o)
 	--: is(page, things.Page)
 	--: is(o, Options)
-	local on = writing(page, o, "")
-	local out = { element("header", {}, all_of(on, page.top, "")), element("main", {}, all_of(on, { page.main }, "main:")) }
+	local on, before = writing(page, o, ""), o.prefix or ""
+	-- A document has one main at most.
+	local out = { element("header", {}, all_of(on, page.top, before)), element(before == "" and "main" or "section", {}, all_of(on, { page.main }, before .. "main:")) }
 	--: is(out, List(Piece))
 	local side = things.side_of(page)
-	if side then out[#out + 1] = element("aside", {}, all_of(on, { side }, "side:")) end
+	if side then out[#out + 1] = element("aside", {}, all_of(on, { side }, before .. "side:")) end
 	for _, one in ipairs(page.dialogs or {}) do
-		out[#out + 1] = element("dialog", attributes():add("id", dialog_id(one.key)):add("class", class(one.look, one.states)):add("aria-label", one.name):on("open", one.open).list,
-			all_of(on, one.children, dialog_id(one.key) .. "/"), { is = "dialog", dialog = one })
+		out[#out + 1] = element("dialog", attributes():add("id", dialog_id(o, one.key)):add("class", class(one.look, one.states)):add("aria-label", one.name):on("open", one.open).list,
+			all_of(on, one.children, dialog_id(o, one.key) .. "/"), { is = "dialog", dialog = one })
 	end
 	local asks = on.asks
 	if asks then asks:add("autofocus", "") end

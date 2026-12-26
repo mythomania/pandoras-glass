@@ -11,7 +11,7 @@
 --   Control: id: "name", "said", "typed", "handle" (for moving the window and for its menu) or "apply" (puts the tool away). label, lines: its text. more: shown while it's pointed at
 --     is_kept: it stays visible wherever the pointer is
 --     Of "typed": field, is_wide, done(text), nil if it was canceled. at: a box in the window that it belongs to
---   Window: open_menu(x, y, is_held, items, chosen): as ui.marking has it. hide_controls() -> whether any were visible
+--   Window: open_menu(x, y, is_held, items, others, chosen): as ui.marking has it; others: what else can be done, for menus with room for more than the slots. hide_controls() -> whether any were visible
 --     at(x, y): the paths of what lies there, from the inside out. box(is_it): the box of the element with such a path. size() -> w, h. All in logical pixels
 --     move(): from now on the pointer moves the window -> whether there is one. drag(offered, control) -> whether something is being dragged. control: the id of what was pressed, if it's one
 --     clipboard(): what is in it, or nil
@@ -41,7 +41,7 @@ local M = {}
 --: Options = { title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
 --:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
 --: Window = { close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), clipboard = Function({}, { Optional(selections.Given) }),
---:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
+--:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
 --: Presentation = { REMEMBERED = List(String), open = Function({ Options }, { Optional(Window), Optional(String) }) }
 
 return M
