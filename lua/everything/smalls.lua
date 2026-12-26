@@ -24,7 +24,7 @@ local KEPT, AT_ONCE = 600, 4
 -- Of what is in a folder.
 local NAMES = 12
 
-local function new(o)
+return function(o)
 	--: is(o, Options)
 	local reach, noted, known, count, last, waiting, busy = o.reach, changes.new(), {}, 0, 0, {}, 0
 	--: is(known, Map(String, One)); is(waiting, List(Function({ Function({}, {}) }, {}))); is(busy, Number)
@@ -53,12 +53,14 @@ local function new(o)
 				local names = {} --: is(names, List(String))
 				for _, each in ipairs(all or {}) do if not texts.starts(each.name, ".") then names[#names + 1] = each.name end end
 				table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
-				told({ picture = nil, text = table.concat(names, "\n", 1, math.min(#names, NAMES)), way = "folder" })
+				local seen = {} --: is(seen, List(String))
+				for i, name in ipairs(names) do if i <= NAMES then seen[#seen + 1] = name end end
+				told({ picture = nil, text = table.concat(seen, "\n"), way = "folder" })
 				done()
 			end)
 		end
 		if not file then return done() end
-		local file_at, size = file.at, file.value.size_bytes
+		local file_at, size = file.seen, file.value.size_bytes
 		local function read(hear)
 			--: is(hear, results.Told(String))
 			local there = content
@@ -81,13 +83,14 @@ local function new(o)
 				local own = o.ways[last]
 				if not own then return done() end
 				local small = own.small
-				if not small or not thing.part(o.types, one, own.shows) then return ask() end
+				local part = thing.part(o.types, one, own.shows)
+				if not small or not part then return ask() end
 				small(begins, read, o.side(), function(found)
 					if not found then return ask() end
 					found.way = own.id
 					told(found)
 					done()
-				end)
+				end, part)
 			end
 			--: is_function(ask, {}, {})
 			ask()
@@ -152,14 +155,12 @@ local function new(o)
 		return nil
 	end
 	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })
-	return { small = small_of, again = function(all)
+	local smalls = { small = small_of, again = function(all)
 		for _, one in ipairs(all) do
 			local there = known[key_of(one) or ""]
 			local ask = there and there.ask
 			if ask then ask() end
 		end
-	end }
+	end } --: is(smalls, Smalls)
+	return smalls
 end
---: is_function(new, { Options }, { Smalls })
-
-return new

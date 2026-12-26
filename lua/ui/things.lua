@@ -44,7 +44,7 @@ local M = {}
 -- Its text is always there; what is inside only while it is open.
 --: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
 -- menu: what can be done there; it can have the focus then, so that keys can ask for the menu, too.
---: Group = { kind = "group", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(Thing), menu = Optional(Function({}, { List(Item) })) }
+--: Group = { kind = "group", is_navigation = Optional(Boolean), key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = Optional(String), children = List(Thing), menu = Optional(Function({}, { List(Item) })) }
 
 -- What a table shows of one thing: a text, or anything else but another table. look: its name is the name of the place in the
 -- arrangement of the row.

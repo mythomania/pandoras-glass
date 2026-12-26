@@ -70,7 +70,7 @@ return function(o)
 			return out
 		end
 		--: is_function(chosen, {}, { List(Thing) })
-		local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, open = function(keys)
+		local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, opens = around.opens, open = function(keys)
 			local all = {} --: is(all, List(Thing))
 			for _, key in ipairs(keys) do
 				local one = by_name[key]
@@ -94,12 +94,14 @@ return function(o)
 			local small = one and around.small(one)
 			if small and small.picture then
 				local whose = small.way
-				local own = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or rule("seen")
-				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule("middle"), children = { { kind = "picture", key = "picture", look = own, picture = key, label = "" } } } }
+				local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
+				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", look = rounded or rule("seen"), picture = key, label = "" } } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
 			elseif small and small.text then seen = { look = rule("words"), text = small.text }
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
-			return { seen, { look = rule("title"), text = key } }
+			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
+			if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
+			return { seen, title }
 		end
 		--: is_function(row, { String }, { List(things.Cell) })
 

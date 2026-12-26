@@ -2,6 +2,7 @@
 --
 --   bin/everything           finds, if it runs already: something for a key of the desktop
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
+--   bin/everything web=DIR   also shows that folder in browsers, only to be read, and prints a link that lets one in. Only this computer can connect. First: page/build built one=everything/start.js
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -14,8 +15,8 @@ local function log(message)
 end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
 local home = sys.home
-local state
-for _, one in ipairs(arg) do state = one:match("^state=(.+)$") or state end
+local state, on_web
+for _, one in ipairs(arg) do state, on_web = one:match("^state=(.+)$") or state, one:match("^web=(.+)$") or on_web end
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
 	assert(sys.files.make_private(state))
@@ -184,6 +185,19 @@ program = require("everything.program").new({ reach = reach, types = types, ways
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
+local page
+if on_web then
+	local path = assert(sys.files.written(on_web), "no folder can be called that")
+	local script = assert(sys.files.read_file(root .. "/built/everything/start.js"), "the page isn't built. Run: page/build built one=everything/start.js")
+	assert(sys.files.kind(path) == "dir", path .. " isn't a folder")
+	local tools = { now_ms = sys.now_ms, wake = sys.wake }
+	page = assert(require("everything.web_page").serve({ web = sys.web, at = "shared", name = path:match("([^/]+)/*$") or path, begin = function(side) return require("folders.folder_carried").Folder(side).write(disk.at(path), "shared") end,
+		tiles = require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) }),
+		script = script, look = function() return (sys.files.read_file(look_path)) end }))
+	io.stdout:write(page:invite(), "\n")
+	io.stdout:flush()
+end
+
 -- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
 local MOST_FAULTS, WITHIN_MS = 5, 2000
 local faults, is_started = {}, false
@@ -212,6 +226,7 @@ repeat
 	end
 until is_over
 program.finish()
+if page then page:stop() end
 disk.close()
 free()
 if not ok and was_shown ~= INTERRUPTED then error(was_shown, 0) end

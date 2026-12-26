@@ -10,6 +10,7 @@
 --   bindings.bind(list, own) -> bound, in which a press is looked up. own: a person's, by id: the keys that hold instead
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command took it. press: a key as written, or a word for the pointer
 --   bindings.has(bound, id, scope, press): whether that press is one of that command's
+--   bindings.of_press(press) -> how a press on something is written, such as "mouse:double"
 --   bindings.shown(bound, id) -> how to call the command by a key, for people, or nil
 local texts = require("unicode.texts")
 local controls = require("ui.control")
@@ -40,6 +41,12 @@ function M.of_key(e)
 	return (e.ctrl and "ctrl+" or "") .. (e.alt and "alt+" or "") .. (e.shift and "shift+" or "") .. (e.super and "super+" or "") .. key
 end
 --: is_function(M.of_key, { controls.Key }, { Optional(String) })
+
+function M.of_press(p)
+	--: is(p, controls.Press)
+	return p.device .. (p.count == 2 and ":double" or ":click")
+end
+--: is_function(M.of_press, { controls.Press }, { String })
 
 function M.bind(list, own)
 	--: is(list, List(Binding))

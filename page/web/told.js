@@ -1,5 +1,6 @@
 // What the computer says by itself: what is followed, how far something is, and that a late answer is there. The other side is lua/web/telling.lua, which has the messages.
 // The WebSocket is only open while somebody listens. If it breaks, it's opened again, and everything followed from then on may have missed something.
+import * as json from "./json.js";
 /** @import { HeardFollowed } from "./carried.js" */
 /** @import { Progress, Running } from "../results.js" */
 
@@ -70,7 +71,7 @@ function deal(data) {
 		one.has_started = true;
 		one.is_interrupted = false;
 		one.hear({ is: "started", can_have_missed_some });
-	} else if (said.is === "heard" && "value" in said) one.hear({ is: "heard", value: said.value });
+	} else if (said.is === "heard" && "value" in said) one.hear({ is: "heard", value: json.of(said.value) });
 	else if (said.is === "interrupted" && "why" in said && typeof said.why === "string") {
 		one.is_interrupted = true;
 		one.hear({ is: "interrupted", why: said.why });

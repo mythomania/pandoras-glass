@@ -17,6 +17,7 @@
 --       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
 --     reached(device) -> what the device begins at, for web.reaching; or nil: it reaches nothing. All that they give out can be reached from there, at "to/…"
+--     only_reads(device): whether the functions that change something are missing for it; nil: none are
 --     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
 --   handing:invite() -> a link that lets one device in, once and for five minutes
@@ -72,7 +73,7 @@ local KEPT = "private, no-cache"
 --: Content = { type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
 --: First = Function({ List(String) }, { String })
 --: Options = { listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
---: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
+--: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), only_reads = Optional(Function({ String }, { Boolean })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
 	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
@@ -365,12 +366,12 @@ end
 local function calls_of(self, device)
 	--: is(self, Handing)
 	--: is(device, String)
-	local beginnings, calls = self.beginnings, self.calls[device]
+	local beginnings, reads, calls = self.beginnings, self.only_reads, self.calls[device]
 	if not calls then
 		local begins = beginnings and beginnings(device)
 		if not begins then return nil end
 		calls = calls_module.new({ now_ms = self.now_ms, random = self.random, began_ms = self.began_ms, soon = function() self:soon() end,
-			reached = reaching.new({ begins = begins, log = self.log, change_key = function() return hash.hex(self.random(16)) end }) })
+			reached = reaching.new({ begins = begins, log = self.log, change_key = not (reads and reads(device)) and function() return hash.hex(self.random(16)) end or nil }) })
 		self.calls[device] = calls
 	end
 	calls:used()
@@ -694,7 +695,7 @@ function Server:hand_out(what)
 	local find_calls = function() return nil end
 	--: is(find_calls, Function({ String }, { Optional(calls_module.Calls) }))
 	local tells = telling.new({ calls = function(device) return find_calls(device) end, now_ms = o.now_ms, log = o.log, soon = function() soon() end })
-	local one = setmetatable({ telling = tells, listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
+	local one = setmetatable({ telling = tells, listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, only_reads = what.only_reads, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
 		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
 	run, soon = function() turn(one) end, function() one:soon() end

@@ -47,7 +47,7 @@ M.BASE = [[
 		background: none;
 		text-align: inherit;
 	}
-	h1, p, td, a, span, button, summary { overflow-wrap: break-word; }
+	h1, p, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
 	::selection { background: color-mix(in srgb, currentcolor 25%, transparent); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
@@ -56,7 +56,7 @@ M.BASE = [[
 		outline-offset: -2px;
 	}
 
-	header, main, aside, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
+	header, main, aside, nav, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
 		display: grid;
 		grid-template-columns: 100%;
 	}
@@ -356,7 +356,7 @@ end
 -- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
 -- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
 -- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.
---: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
+--: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, Boolean), fits = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
 
 local function selector_of(on, name)
 	--: is(on, Sheet)
@@ -409,6 +409,31 @@ local function places_of(lay)
 	return names
 end
 --: is_function(places_of, { Optional(lays.Lay) }, { List(String) })
+
+local function is_share(size)
+	--: is(size, Optional(types.Size))
+	if size and size.kind == "share" then return true else return false end
+end
+--: is_function(is_share, { Optional(types.Size) }, { Boolean })
+local function is_fit(size)
+	--: is(size, Optional(types.Size))
+	if size and size.kind == "fit" then return true else return false end
+end
+--: is_function(is_fit, { Optional(types.Size) }, { Boolean })
+-- Those in a column that is as wide as what is in it, between two that share the rest.
+local function fitted_in(lay)
+	--: is(lay, lays.Lay)
+	local out = {}
+	--: is(out, List(String))
+	if lay.kind ~= "places" then return out end
+	for _, line in ipairs(lay.lines) do
+		for i, name in ipairs(line) do
+			if name ~= "." and is_share(lay.columns[i - 1]) and is_fit(lay.columns[i]) and is_share(lay.columns[i + 1]) then out[#out + 1] = name end
+		end
+	end
+	return out
+end
+--: is_function(fitted_in, { lays.Lay }, { List(String) })
 
 -- Those that cover several columns of which one is a share. Browsers don't agree on whether the room around what is in them
 -- counts for the columns, unless their least width is said.
@@ -735,6 +760,8 @@ local function said(on, w, name, kind, first)
 	if w.most_w then
 		local most = rem(w.most_w)
 		out[#out + 1] = "max-width: " .. (kind == "picture" and "min(100%, " .. most .. ")" or most)
+		-- A limit with a percentage doesn't count for the width of the column (CSS Sizing 3, section 5.2.2), so that can be wider than the picture.
+		if first and kind == "picture" and on.fits[name] then out[#out + 1] = "justify-self: center" end
 		if kind == "menu" then out[#out + 1] = "--most: " .. most end
 	end
 	if w.least_h then out[#out + 1] = "min-height: " .. rem(w.least_h) end
@@ -1015,7 +1042,7 @@ function M.css(page, pictures)
 	end
 	local look = with_focus(sheet, uses)
 	if has.planes and not look.draft then look.draft = looks.DRAFT end
-	local on = { look = look, colors = {}, known = {}, areas = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
+	local on = { look = look, colors = {}, known = {}, areas = {}, fits = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
 		layered = false, framed = false, page_layers = most_layers(look.page), under = false }
 	--: is(on, Sheet)
 	on.under = on.page_layers > 0 and most_layers(look.top) > 0 and not (look.top and look.top.fill)
@@ -1074,6 +1101,7 @@ function M.css(page, pictures)
 	for name, ways in pairs(on.lays) do
 		for _, lay in ipairs(on.nested[name] and {} or ways) do
 			for _, one in ipairs(places_of(lay)) do on.areas[one] = true end
+			for _, one in ipairs(fitted_in(lay)) do on.fits[one] = true end
 		end
 	end
 	for _, all in pairs(conditions) do settle(all) end

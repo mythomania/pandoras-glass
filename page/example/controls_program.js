@@ -41,4 +41,4 @@ const page = controls_page.new({
 	name: kept.field("name", { now_ms, text: "Untitled" }),
 	text: kept.field("text", { now_ms, multiline: true, text: "A text of several lines. It breaks where the window ends.\n".repeat(40) }),
 });
-show({ kept, page: () => page(look), styles: new Map() });
+show({ kept, page: () => page(look), wear: () => false });

@@ -3,7 +3,7 @@
 --
 --   reaching.new({ begins, log(message), change_key }) -> Reached, for one device; begins: by name, what writes it: function(side) folder_carried.Folder(side).write(home, "home") end
 --     change_key() -> another one each time, also after a new start; nil: nothing can be changed from there, and what is there only says what reads
---   reached:get(at, name, query, hear) -> a Running. at: an address; name: of the function that is called, or "": the thing itself. query: "with=", what it takes as
+--   reached:get(at, name, query, hear) -> a Running. at: an address; name: of the function that is called, or "": the thing itself, whose answer has its type, too. query: "with=", what it takes as
 --     JSON, if it takes something. All else in it only makes the address another one for a browser
 --   Answer: status, type and body as HTTP has them; lasts: the same address gives the same for good, as the function is results.Lasting, and each thing that it's
 --     about has a hash in its address with the time of its last change in it; holds: what is in it, by what results.Content and Password mark; again_in_seconds: only for a 503
@@ -88,7 +88,7 @@ function M.new(o)
 				self.count = self.count + 1
 				mark = ("n%d"):format(self.count)
 			end
-			for name, one in pairs(calls) do if one.does == "reads" and not (one.follow and not self.change_key) or self.change_key then can[#can + 1] = json.any_text(name) end end
+			for name, one in pairs(calls) do if one.does == "reads" or self.change_key then can[#can + 1] = json.any_text(name) end end
 			table.sort(can)
 			local at = mark == "" and way or way .. "#" .. mark
 			local text = "{" .. carried.join({ carried.field("at", json.any_text(at)), '"can":[' .. table.concat(can, ",") .. "]", values }) .. "}"
@@ -275,7 +275,7 @@ local function ask(self, at, name, given, change_way, hear)
 		if not call then return fail(results.failed("This isn't supported.")) end
 		local way = way_of(entry.at, name, given)
 		if call.does ~= "reads" then
-			if not change_way then return fail(results.failed("This can't be done from another device yet.")) end
+			if not change_way then return fail(results.failed("This device can only read.")) end
 			way = change_way
 		end
 		local ok, why = attempt(function()
@@ -317,6 +317,14 @@ function Reached:get(at, name, query, hear)
 		tell(results.failed("Invalid request."), false)
 		return { stop = function() end }
 	end
+	if name == "" then
+		-- What is there by now, and of which type, as nothing else says that to a page.
+		return self:find(at, function(found)
+			if found.is ~= "done" then return tell(found, false) end
+			local entry = found.value
+			hear({ status = 200, type = "application/json", body = '{"is":"done","type":' .. json.text(entry.type) .. ',"value":' .. entry.text .. "}", holds = entry.holds, lasts = false })
+		end)
+	end
 	return ask(self, at, name, with, nil, tell)
 end
 --: is_function(Reached.get, { Reached, String, String, String, Function({ Answer }, {}) }, { results.Running })
@@ -357,7 +365,7 @@ end
 function Reached:change(key, at, name, given, hear)
 	--: is(key, String)
 	--: is(hear, Function({ Answer }, {}))
-	return ask(self, at, name, given, "calls/" .. key, function(told) hear(answer(told, false)) end)
+	return ask(self, at, name, given, self.change_key and "calls/" .. key or nil, function(told) hear(answer(told, false)) end)
 end
 --: is_function(Reached.change, { Reached, String, String, String, Optional(Json), Function({ Answer }, {}) }, { results.Running })
 

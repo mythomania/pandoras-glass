@@ -1,12 +1,15 @@
 // The page's side of lua/web/reaching.lua: what a function of a thing far away does is a request, and the browser keeps what may be kept.
 //
 //   side(): a Side of web.carried, for the addresses beside the page
+//   ask_there(asked, hear): that of the Side. name: "": the thing itself, with its type
 //   begin(name, kind, told): what the device begins at, such as "home". kind: from its interface, such as folder_carried.Folder(side)
 import { ask } from "./carried.js";
+import * as json from "./json.js";
 import { bytes_of, text_of } from "./bytes.js";
 import { is_old_wanted } from "./kept.js";
 import { follow, wait_for } from "./told.js";
-/** @import { Asked, Carried, Heard, Side } from "./carried.js" */
+/** @import { Asked, Carried, Side } from "./carried.js" */
+/** type: of a thing that was asked for by its address. @typedef {import("./carried.js").Heard & { type?: string | undefined }} Heard */
 /** @import { Progress, Result, Running } from "../results.js" */
 
 const NO_CONNECTION = "The computer can't be reached.", AGAIN_MS = 1000;
@@ -44,7 +47,7 @@ function heard_of(answer) {
 	if (typeof answer === "object" && answer !== null && "is" in answer) {
 		const why = "why" in answer && typeof answer.why === "string" ? answer.why : "";
 		switch (answer.is) {
-			case "done": return { is: "done", value: "value" in answer ? answer.value : undefined };
+			case "done": return { is: "done", value: "value" in answer ? json.of(answer.value) : undefined, type: "type" in answer && typeof answer.type === "string" ? answer.type : undefined };
 			case "failed": case "unclear": return { is: answer.is, why };
 			case "stopped": return { is: "stopped" };
 			case "not now": return { is: "not now", why, again_in_ms: "again_in_ms" in answer && typeof answer.again_in_ms === "number" ? answer.again_in_ms : undefined };
@@ -139,7 +142,7 @@ async function change(address, given, key, progress) {
  * @param {(heard: Heard) => void} hear
  * @returns {Running}
  */
-function ask_there({ at, name, does, given, version }, hear) {
+export function ask_there({ at, name, does, given, version }, hear) {
 	const thing = `to/${encodeURIComponent(at)}${name && `/${name}`}`;
 	/** @type {((progress: Progress) => void)[]} */
 	const hearing = [];

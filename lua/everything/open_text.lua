@@ -129,7 +129,7 @@ local function open(around, told)
 			end)
 		end
 		--: is_function(look_again, { Optional(String), Boolean }, {})
-		local on = kept:field("text", { text = given, multiline = true, now_ms = around.now_ms, changed = function()
+		local on = kept:field("text", { text = given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
 			noted:wrote("unsaved")
 			if is_said then
 				is_said = false
