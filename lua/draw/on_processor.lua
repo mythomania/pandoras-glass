@@ -29,6 +29,15 @@ local function new(s)
 end
 --: is_function(new, { raster.Surface }, { Painter })
 
+function Processor:moving(_, _, now, rest, _, _, _, _, contents)
+	--: is(now, Affine)
+	--: is(rest, Optional(painters.Place))
+	--: is(contents, painters.Contents)
+	local place = rest or { by = now, snap = nil }
+	--: is(place, painters.Place)
+	contents(self, place)
+end
+
 function Processor:clip(x0, y0, x1, y1)
 	local s = self.s
 	raster.clip(s, x0, y0, x1, y1)

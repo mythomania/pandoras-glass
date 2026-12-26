@@ -5,7 +5,8 @@
 -- One quad is drawn for each item. An item is ITEM words of 32 bits in the
 -- records; what its cover and its paint need besides lies elsewhere in the
 -- records, at the word that the item names. Numbers with a point are floats.
--- Places are device pixels, wherever the picture that is drawn into begins.
+-- Places are pixels of the records. Those of the target come from them by a map,
+-- which is another for each draw (constants).
 local M = {}
 
 -- The words of an item. quad: x0, y0, x1, y1, whole pixels. cover, hole,
@@ -32,12 +33,13 @@ M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
 --   frame: x, y, w, h, r, border's width, fill, border: draw.raster's round_rect
 --   layer: x, y of where the picture lies
 --   blended: the same, x, y of where the picture of what is behind lies,
---     and the number of the mode
+--     and the number of the mode. mixed: it was drawn over a copy of what is
+--     behind, and takes its place as far as the item covers it
 M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7 }
 M.PIECES = 3
 
 M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge", "color_burn", "hard_light", "soft_light", "difference",
-	"exclusion", "hue", "saturation", "color", "luminosity" }
+	"exclusion", "hue", "saturation", "color", "luminosity", "mixed" }
 
 -- No loop goes on for longer, whatever the records say.
 M.MOST_SLICES, M.MOST_POINTS = 96, 17
@@ -45,8 +47,13 @@ M.MOST_SLICES, M.MOST_POINTS = 96, 17
 -- What each binding is, in the order of their numbers from 0.
 M.bindings = { "records", "masks", "picture", "behind" }
 -- 32 bits each, as whole numbers. width, height: of the picture that is drawn
--- into; x, y: where that lies; items: the word at which they begin
+-- into; x, y: which pixel of the target its first one is; items: the word at
+-- which they begin
 M.constants = { "width", "height", "x", "y", "items" }
+-- And then floats. forth: from the records' pixels to the target's, as a map a
+-- to f; back: the other way. unit: how many of the records' pixels one of the
+-- target's is wide, or 0 if both are the same but for whole pixels
+M.reals = { "forth_a", "forth_b", "forth_c", "forth_d", "forth_e", "forth_f", "back_a", "back_b", "back_c", "back_d", "back_e", "back_f", "unit" }
 
 -- The same as GLSL.
 function M.glsl()
@@ -67,7 +74,7 @@ function M.glsl()
 		lines[#lines + 1] = index == 1 and ("layout(std430, set = 0, binding = 0) readonly buffer Records { uint %s[]; };"):format(name)
 			or ("layout(set = 0, binding = %d) uniform texture2D %s;"):format(index - 1, name)
 	end
-	lines[#lines + 1] = "layout(push_constant) uniform Constants { int " .. table.concat(M.constants, "; int ") .. "; };"
+	lines[#lines + 1] = "layout(push_constant) uniform Constants { int " .. table.concat(M.constants, "; int ") .. "; float " .. table.concat(M.reals, "; float ") .. "; };"
 	return table.concat(lines, "\n") .. "\n"
 end
 

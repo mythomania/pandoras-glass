@@ -28,11 +28,7 @@ local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, 
 --: local Painter = painters.Painter
 --: Solid = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), round = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)) }
 --: Shape = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), round = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)), border = Optional(OneOf(Number, List(Number))), hole = Optional(Solid) }
--- Where a list is drawn: by, from its coordinates to device pixels. snap: nothing but an
--- origin (ox, oy) and a scale, so that boxes are rounded to whole pixels as draw.list
--- does it.
---: Snap = { ox = Number, oy = Number, scale = Number }
---: Place = { by = Affine, snap = Optional(Snap) }
+--: local Place = painters.Place
 
 --: extends(Shape, Solid)
 

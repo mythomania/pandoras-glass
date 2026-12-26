@@ -5,6 +5,9 @@ layout(location = 0) out vec4 result;
 
 const float PI = 3.14159265358979;
 
+// How wide a pixel of the target is among those of the records.
+float wide() { return unit > 0.0 ? unit : 1.0; }
+
 float real(uint at) { return uintBitsToFloat(records[at]); }
 vec4 reals(uint at) { return vec4(real(at), real(at + 1u), real(at + 2u), real(at + 3u)); }
 vec4 unpack(uint c) { return vec4((c >> 16) & 255u, (c >> 8) & 255u, c & 255u, c >> 24) / 255.0; }
@@ -19,15 +22,21 @@ float inset(vec2 r, float d) {
 	return r.x * (1.0 - sqrt(max(0.0, 1.0 - d * d / (r.y * r.y))));
 }
 
-// pixel: its corner at the top left
-float box(uint at, vec2 pixel) {
+// How much of a pixel lies in the box b without its corners.
+float overlap(vec4 b, vec2 middle) {
+	vec2 half_ = vec2(wide() / 2.0);
+	vec2 both = max(vec2(0.0), min(middle + half_, b.zw) - max(middle - half_, b.xy));
+	return both.x * both.y / (wide() * wide());
+}
+
+float box(uint at, vec2 middle) {
+	vec2 pixel = middle - wide() / 2.0, end = middle + wide() / 2.0;
 	vec4 b = reals(at), upper = reals(at + 4u), lower = reals(at + 8u);
-	float from = max(pixel.y, b.y), to = min(pixel.y + 1.0, b.w);
+	float from = max(pixel.y, b.y), to = min(end.y, b.w);
 	if (to <= from) return 0.0;
 	float left = max(upper.x, lower.z), right = max(upper.z, lower.x);
 	float top = b.y + max(upper.y, upper.w), bottom = b.w - max(lower.y, lower.w);
-	if (from >= top && to <= bottom || pixel.x >= b.x + left && pixel.x + 1.0 <= b.z - right)
-		return (to - from) * max(0.0, min(pixel.x + 1.0, b.z) - max(pixel.x, b.x));
+	if (from >= top && to <= bottom || pixel.x >= b.x + left && end.x <= b.z - right) return overlap(b, middle);
 	// The exact width of 16 slices of the row.
 	const int SLICES = 16;
 	float sum = 0.0;
@@ -35,9 +44,9 @@ float box(uint at, vec2 pixel) {
 		float y = mix(from, to, (float(i) + 0.5) / float(SLICES));
 		float x0 = b.x + max(inset(upper.xy, b.y + upper.y - y), inset(lower.zw, y - b.w + lower.w));
 		float x1 = b.z - max(inset(upper.zw, b.y + upper.w - y), inset(lower.xy, y - b.w + lower.y));
-		sum += max(0.0, min(pixel.x + 1.0, x1) - max(pixel.x, x0));
+		sum += max(0.0, min(end.x, x1) - max(pixel.x, x0));
 	}
-	return sum / float(SLICES) * (to - from);
+	return sum / float(SLICES) * (to - from) / (wide() * wide());
 }
 
 // How much of a Gaussian of deviation 1 lies below v: Abramowitz and Stegun 7.1.26.
@@ -60,11 +69,20 @@ float soft(uint at, vec2 middle) {
 	return min(1.0, sum);
 }
 
-float mask(uint at, vec2 pixel) {
-	ivec2 place = ivec2(pixel) - ivec2(records[at], records[at + 1u]);
+float mask_at(uint at, ivec2 pixel) {
+	ivec2 place = pixel - ivec2(records[at], records[at + 1u]);
 	ivec2 size = ivec2(records[at + 4u], records[at + 5u]);
 	if (any(lessThan(place, ivec2(0))) || any(greaterThanEqual(place, size))) return 0.0;
 	return texel(masks, place + ivec2(records[at + 2u], records[at + 3u])).r;
+}
+
+float mask(uint at, vec2 middle) {
+	ivec2 place = ivec2(floor(middle));
+	if (unit == 0.0) return mask_at(at, place);
+	place = ivec2(floor(middle - 0.5));
+	vec2 part = middle - 0.5 - vec2(place);
+	return mix(mix(mask_at(at, place), mask_at(at, place + ivec2(1, 0)), part.x),
+		mix(mask_at(at, place + ivec2(0, 1)), mask_at(at, place + ivec2(1, 1)), part.x), part.y);
 }
 
 float stroke(uint at, vec2 middle) {
@@ -81,14 +99,14 @@ float stroke(uint at, vec2 middle) {
 		nearest = min(nearest, dot(away, away));
 		from = to;
 	}
-	return clamp(0.5 - (sqrt(nearest) - width / 2.0), 0.0, 1.0);
+	return clamp(0.5 - (sqrt(nearest) - width / 2.0) / wide(), 0.0, 1.0);
 }
 
-float cover(uint kind, uint at, vec2 pixel) {
-	if (kind == COVER_BOX) return box(at, pixel);
-	if (kind == COVER_SOFT) return soft(at, pixel + 0.5);
-	if (kind == COVER_MASK) return mask(at, pixel);
-	if (kind == COVER_STROKE) return stroke(at, pixel + 0.5);
+float cover(uint kind, uint at, vec2 middle) {
+	if (kind == COVER_BOX) return box(at, middle);
+	if (kind == COVER_SOFT) return soft(at, middle);
+	if (kind == COVER_MASK) return mask(at, middle);
+	if (kind == COVER_STROKE) return stroke(at, middle);
 	return 1.0;
 }
 
@@ -152,15 +170,29 @@ vec4 frame(uint at, vec2 middle) {
 	vec4 fill = unpack(records[at + 6u]), border = unpack(records[at + 7u]);
 	vec2 q = abs(middle - (b.xy + b.zw / 2.0)) - (b.zw / 2.0 - r);
 	float away = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-	float outer = clamp(0.5 - away, 0.0, 1.0);
-	float inner = width > 0.0 ? clamp(0.5 - away - width, 0.0, 1.0) : 1.0;
+	float outer = clamp(0.5 - away / wide(), 0.0, 1.0);
+	float inner = width > 0.0 ? clamp(0.5 - (away + width) / wide(), 0.0, 1.0) : 1.0;
 	fill = vec4(fill.rgb, 1.0) * (fill.a * inner * outer);
 	border = vec4(border.rgb, 1.0) * (border.a * (outer - inner * outer));
 	return border + fill * (1.0 - border.a);
 }
 
-vec4 painted(uint kind, uint at, vec2 pixel) {
-	vec2 middle = pixel + 0.5;
+// Nothing is outside of a layer.
+vec4 layer_at(ivec2 place) {
+	if (any(lessThan(place, ivec2(0))) || any(greaterThanEqual(place, textureSize(picture, 0)))) return vec4(0.0);
+	return texelFetch(picture, place, 0);
+}
+
+vec4 layer(uint at, vec2 middle) {
+	ivec2 place = ivec2(floor(middle)) - ivec2(records[at], records[at + 1u]);
+	if (unit == 0.0) return layer_at(place);
+	vec2 low = middle - 0.5 - vec2(ivec2(records[at], records[at + 1u])), part = fract(low);
+	place = ivec2(floor(low));
+	return mix(mix(layer_at(place), layer_at(place + ivec2(1, 0)), part.x),
+		mix(layer_at(place + ivec2(0, 1)), layer_at(place + ivec2(1, 1)), part.x), part.y);
+}
+
+vec4 painted(uint kind, uint at, vec2 middle) {
 	if (kind == PAINT_COLOR) {
 		vec4 c = unpack(records[item + ITEM_COLOR]);
 		return vec4(c.rgb * c.a, c.a);
@@ -175,7 +207,7 @@ vec4 painted(uint kind, uint at, vec2 pixel) {
 	}
 	if (kind == PAINT_PICTURE) return pictured(at, middle);
 	if (kind == PAINT_FRAME) return frame(at, middle);
-	return texel(picture, ivec2(pixel) - ivec2(records[at], records[at + 1u]));
+	return layer(at, middle);
 }
 
 float hard_light(float cb, float cs) {
@@ -219,6 +251,7 @@ vec4 blended(uint at, vec2 pixel, float k) {
 	vec4 d = texel(behind, ivec2(pixel) - ivec2(records[at + 2u], records[at + 3u]));
 	vec4 c = texel(picture, ivec2(pixel) - ivec2(records[at], records[at + 1u]));
 	uint mode = records[at + 4u];
+	if (mode == MODE_MIXED) return mix(d, c, k);
 	if (c.a == 0.0 || k <= 0.0) return d;
 	vec3 cs = c.rgb / c.a, cb = d.a > 0.0 ? d.rgb / d.a : vec3(0.0), both;
 	if (mode == MODE_HUE) both = set_lum(set_sat(cs, high(cb) - low(cb)), lum(cb));
@@ -231,14 +264,19 @@ vec4 blended(uint at, vec2 pixel, float k) {
 }
 
 void main() {
-	vec2 pixel = floor(gl_FragCoord.xy) + vec2(x, y);
-	float k = cover(records[item + ITEM_COVER], records[item + ITEM_COVER_AT], pixel);
+	vec2 there = gl_FragCoord.xy + vec2(x, y);
+	vec2 middle = vec2(back_a * there.x + back_c * there.y + back_e, back_b * there.x + back_d * there.y + back_f);
+	// Free of rounding.
+	if (unit == 0.0) middle = floor(middle) + 0.5;
+	float k = cover(records[item + ITEM_COVER], records[item + ITEM_COVER_AT], middle);
+	// The quad's own edges can lie within a pixel now.
+	if (unit > 0.0) k *= overlap(reals(item + ITEM_QUAD), middle);
 	uint hole = records[item + ITEM_HOLE];
 	if (hole != COVER_NONE) {
-		float left_out = cover(hole, records[item + ITEM_HOLE_AT], pixel);
+		float left_out = cover(hole, records[item + ITEM_HOLE_AT], middle);
 		k = records[item + ITEM_NESTED] != 0u ? max(0.0, k - left_out) : k * (1.0 - left_out);
 	}
 	k *= uintBitsToFloat(records[item + ITEM_SOLID]);
 	uint kind = records[item + ITEM_PAINT], at = records[item + ITEM_PAINT_AT];
-	result = kind == PAINT_BLENDED ? blended(at, pixel, k) : painted(kind, at, pixel) * k;
+	result = kind == PAINT_BLENDED ? blended(at, floor(middle), k) : painted(kind, at, middle) * k;
 }

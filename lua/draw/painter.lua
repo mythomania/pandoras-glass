@@ -13,17 +13,32 @@
 --     draw.cover covers. by: from device pixels to the paint's coordinates
 --   on:whole(as, contents): calls contents with a painter for what is seen as
 --     a whole: only as far as as.source covers it, `solid` of it, or
---     blended, within the clip. alone: it blends within itself. depth: in how
+--     blended, within the clip. alone: it blends within itself. open: what
+--     is in it blends with what is behind it, though it's cut. depth: in how
 --     many groups it is, and itself
+--   on:moving(movable, what, now, rest, x0, y0, x1, y1, contents): draws a movable
+--     group. contents(painter, place) draws all that is seen of it if it lies at
+--     place. A painter can have it drawn at another one, keep that, and show it
+--     moved. what: says which group it is; the same contents have the same.
+--     now: from the group's coordinates to device pixels; rest: its place, or
+--     nil while it's moving; x0 to y1: it's all in there, in its coordinates
 --   on.cover: makes sources (draw.cover)
 local covers = require("draw.cover")
 local memory = require("bind.memory")
 local harfbuzz = require("text.harfbuzz")
+local movables = require("draw.movable")
 local outlines = require("text.outline")
 local paints = require("draw.paint")
 
 --: local Affine = harfbuzz.Affine
---: As = { source = Optional(covers.Source), solid = Number, blend = String, alone = Boolean, depth = Number }
+-- by: from its own coordinates to device pixels. snap: how it lies there, if boxes in it are to be
+-- fitted to whole pixels: its origin in logical pixels, and how many device pixels one is
+--: Snap = { ox = Number, oy = Number, scale = Number }
+--: Place = { by = Affine, snap = Optional(Snap) }
+-- One that stays as long as the contents do.
+--: What = { is = "what" }
+--: Contents = Function({ Painter, Place }, {})
+--: As = { source = Optional(covers.Source), solid = Number, blend = String, alone = Boolean, open = Boolean, depth = Number }
 --: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.Cover,
 --:     clip = Method({ Number, Number, Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number, Number, Number }, {}),
@@ -33,6 +48,7 @@ local paints = require("draw.paint")
 --:     image = Method({ memory.UInt32s, Number, Number, Number, Number }, {}),
 --:     color = Method({ covers.Source, Number }, {}),
 --:     paint = Method({ covers.Source, paints.Paint, Affine }, {}),
---:     whole = Method({ As, Function({ Painter }, {}) }, {}) }
+--:     whole = Method({ As, Function({ Painter }, {}) }, {}),
+--:     moving = Method({ movables.Movable, What, Affine, Optional(Place), Number, Number, Number, Number, Contents }, {}) }
 
 return {}

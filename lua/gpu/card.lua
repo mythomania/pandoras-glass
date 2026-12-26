@@ -20,12 +20,14 @@
 --     { kind = "upload", from = a buffer, into = a picture, parts = { { at, x, y, w, h }, ... } }
 --       at: in bytes, a multiple of 4. Rows lie next to each other
 --     { kind = "copy", from, into, x, y, w, h, to_x, to_y }: pictures of one kind
---     { kind = "draw", into, x, y, w, h, clear, records, items, left, top, draws }
+--     { kind = "draw", into, x, y, w, h, clear, left, top, draws }
 --       only within the rectangle; clear: it's transparent before; left, top:
---       which device pixel its first one is; items: the word at which they
---       begin in the records; draws: { { first, count, masks, picture, behind,
---       replaces }, ... }: which items. replaces: they aren't put over what is
---       there, but take its place
+--       which pixel of the target its first one is; draws: { { first, count,
+--       masks, picture, behind, replaces, by }, ... }: which items. replaces:
+--       they aren't put over what is there, but take its place
+--       by: { records, items, x0, y0, x1, y1, reals }: items: the word at which they
+--       begin in the records; only within x0 to y1, pixels of the picture;
+--       reals: as gpu.interface has them
 --     { kind = "read", from, x, y, w, h, into = a room }: 0xAARRGGBB or bytes
 --   ticket:wait(ms) -> "done", "waiting" or "lost"
 --   room:bytes() -> what was read, once that is done
@@ -56,10 +58,11 @@ local floor, min, max = math.floor, math.min, math.max
 --: Room = { kind = "room", size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
 --: Ticket = { state = String, wait = Method({ Number }, { String }) }
 --: Part = { at = Number, x = Number, y = Number, w = Number, h = Number }
---: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean }
+--: By = { records = Buffer, items = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, reals = List(Number) }
+--: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, by = By }
 --: Upload = { kind = "upload", from = Buffer, into = Picture, parts = List(Part) }
 --: Copy = { kind = "copy", from = Picture, into = Picture, x = Number, y = Number, w = Number, h = Number, to_x = Number, to_y = Number }
---: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, records = Buffer, items = Number, left = Number, top = Number, draws = List(Draw) }
+--: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 --: Step = OneOf(Upload, Copy, Drawing, Reading)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
@@ -72,6 +75,7 @@ local SPARE, LEAST = 8, 65536
 
 -- Item 0 of these records covers everything and is transparent: what clears.
 local CLEARING = { 0, 0, 1e6, 1e6 }
+local AS_IT_IS = { 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }
 
 return function(vk, memory, shaders)
 	--: is(vk, Vk)
@@ -82,6 +86,7 @@ return function(vk, memory, shaders)
 		if wrong then error("the " .. stage .. " shader: " .. wrong, 0) end
 	end
 
+	local CONSTANTS = #interface.constants + #interface.reals
 	local FORMATS = { mask = vk.VK_FORMAT_R8_UNORM, color = vk.VK_FORMAT_B8G8R8A8_UNORM }
 	--: is(FORMATS, Map(String, Number))
 	local USES = {}
@@ -307,7 +312,7 @@ return function(vk, memory, shaders)
 				descriptorType = index == 1 and vk.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER or vk.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE }
 		end
 		local set_layout = vk.vkCreateDescriptorSetLayout(device, { pBindings = bindings })
-		local layout = set_layout and vk.vkCreatePipelineLayout(device, { pSetLayouts = { set_layout }, pPushConstantRanges = { { size = 4 * #interface.constants } } })
+		local layout = set_layout and vk.vkCreatePipelineLayout(device, { pSetLayouts = { set_layout }, pPushConstantRanges = { { size = 4 * CONSTANTS } } })
 		if not set_layout or not layout then return "no layout" end
 		self.set_layout, self.layout = set_layout, layout
 		for _, keeps in ipairs({ true, false }) do
@@ -443,19 +448,25 @@ return function(vk, memory, shaders)
 	--: is_function(Card.bind, { Card, Order, Picture, Buffer, Picture, Picture, Picture }, { Optional(vulkan.VkDescriptorSet) })
 
 	-- Draws within a pass that has begun.
-	local function draw(card, commands, set, step, items, first, count, replaces)
+	local function draw(card, commands, set, step, by, first, count, replaces)
 		--: is(card, Card)
 		--: is(commands, vulkan.VkCommandBuffer)
 		--: is(set, vulkan.VkDescriptorSet)
 		--: is(step, Drawing)
-		--: is(items, Number); is(first, Number); is(count, Number); is(replaces, Boolean)
+		--: is(by, By)
+		--: is(first, Number); is(count, Number); is(replaces, Boolean)
 		local layout, pipeline = card.layout, card.pipelines[replaces]
 		if not layout or not pipeline then return end
-		local constants = memory.Int32s(#interface.constants)
-		for index, value in ipairs({ step.into.w, step.into.h, step.left, step.top, items }) do constants:set(index - 1, value) end
+		local constants = memory.UInt32s(CONSTANTS)
+		for index, value in ipairs({ step.into.w, step.into.h, step.left, step.top, by.items }) do constants:set(index - 1, value % 2 ^ 32) end
+		local floats = constants:floats()
+		for index, value in ipairs(by.reals) do floats:set(#interface.constants + index - 1, value) end
+		local clip = { offset = { x = by.x0, y = by.y0 }, extent = { width = by.x1 - by.x0, height = by.y1 - by.y0 } }
+		--: is(clip, vulkan.VkRect2D)
+		vk.vkCmdSetScissor(commands, { clip })
 		vk.vkCmdBindPipeline(commands, pipeline)
 		vk.vkCmdBindDescriptorSets(commands, layout, 0, { set })
-		vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * #interface.constants))
+		vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * CONSTANTS))
 		vk.vkCmdDraw(commands, count, first)
 	end
 
@@ -530,14 +541,20 @@ return function(vk, memory, shaders)
 		if not mask or not color or not clearing then return "this card isn't ready" end
 		if into.kind ~= "color" then error("this kind of picture can't be drawn into", 3) end
 		local is_all = within(into, step.x, step.y, step.w, step.h)
-		local most = floor(step.records.size / 4)
-		if step.items < 0 or step.items % 1 ~= 0 then error("the items begin at no word", 3) end
-		uses(order, step.records)
 		local sets = {}
 		--: is(sets, List(vulkan.VkDescriptorSet))
 		for index, one in ipairs(step.draws) do
-			if one.count < 1 or one.first < 0 or step.items + (one.first + one.count) * interface.ITEM > most then error("these items aren't in the records", 3) end
-			local set = card:bind(order, into, step.records, one.masks or mask, one.picture or color, one.behind or color)
+			local by = one.by
+			if by.items < 0 or by.items % 1 ~= 0 or one.count < 1 or one.first < 0
+				or by.items + (one.first + one.count) * interface.ITEM > floor(by.records.size / 4) then
+				error("these items aren't in the records", 3)
+			end
+			if by.x0 < step.x or by.y0 < step.y or by.x1 > step.x + step.w or by.y1 > step.y + step.h or by.x0 >= by.x1 or by.y0 >= by.y1 then
+				error("this lies outside of what is drawn", 3)
+			end
+			if #by.reals ~= #interface.reals then error("this is no map", 3) end
+			uses(order, by.records)
+			local set = card:bind(order, into, by.records, one.masks or mask, one.picture or color, one.behind or color)
 			if not set then return "no memory for what is drawn" end
 			sets[index] = set
 		end
@@ -550,16 +567,16 @@ return function(vk, memory, shaders)
 		--: is(area, vulkan.VkRect2D)
 		vk.vkCmdBeginRenderPass(order.commands, { renderPass = pass, framebuffer = frame, renderArea = area })
 		vk.vkCmdSetViewport(order.commands, { { width = into.w, height = into.h } })
-		vk.vkCmdSetScissor(order.commands, { area })
 		if empty then
-			local whole = { kind = "draw", into = into, x = step.x, y = step.y, w = step.w, h = step.h, clear = true, records = clearing, items = 0, left = 0, top = 0,
-				draws = {} }
+			local whole = { kind = "draw", into = into, x = step.x, y = step.y, w = step.w, h = step.h, clear = true, left = 0, top = 0, draws = {} }
 			--: is(whole, Drawing)
-			draw(card, order.commands, empty, whole, 0, 0, 1, true)
+			local by = { records = clearing, items = 0, x0 = step.x, y0 = step.y, x1 = step.x + step.w, y1 = step.y + step.h, reals = AS_IT_IS }
+			--: is(by, By)
+			draw(card, order.commands, empty, whole, by, 0, 1, true)
 		end
 		for index, one in ipairs(step.draws) do
 			local set = sets[index]
-			if set then draw(card, order.commands, set, step, step.items, one.first, one.count, one.replaces) end
+			if set then draw(card, order.commands, set, step, one.by, one.first, one.count, one.replaces) end
 		end
 		vk.vkCmdEndRenderPass(order.commands)
 		return nil

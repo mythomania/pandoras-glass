@@ -108,10 +108,10 @@ function M.wrong(code, stage)
 				return "its binding " .. binding .. " is no texture with two dimensions"
 			end
 		elseif variable.storage == CONSTANT then
-			if not inner or inner.op ~= STRUCT or #inner.words ~= #interface.constants then return "it has other push constants" end
+			if not inner or inner.op ~= STRUCT or #inner.words ~= #interface.constants + #interface.reals then return "it has other push constants" end
 			for index, type in ipairs(inner.words) do
 				local one, where = types[type], own[index - 1]
-				if not one or one.op ~= INT or not where or where[OFFSET] ~= 4 * (index - 1) then return "its push constants lie elsewhere" end
+				if not one or one.op ~= (index <= #interface.constants and INT or FLOAT) or not where or where[OFFSET] ~= 4 * (index - 1) then return "its push constants lie elsewhere" end
 			end
 		elseif variable.storage == INPUT or variable.storage == OUTPUT then
 			local from_vertex = (variable.storage == OUTPUT) == (stage == "vertex")

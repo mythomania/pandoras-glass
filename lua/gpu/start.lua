@@ -101,7 +101,7 @@ end
 
 local ok, card, memory, name = pcall(open, hear().values[1].fields)
 if not ok then return say("cannot", 0, tostring(card)) end
-local orders, pictures = require("gpu.orders"), {}
+local orders, there = require("gpu.orders"), { pictures = {}, records = {} }
 say("ready", 0, name)
 
 local function each(f, fd, bytes, size, at)
@@ -120,7 +120,7 @@ while true do
 	local bytes = memory.Bytes(size)
 	each(C.card_pread, from, ffi.cast("char *", bytes.p), size, 0)
 	C.card_close(from)
-	local done, ticket, answers = pcall(orders.run, card, memory, bytes, pictures)
+	local done, ticket, answers = pcall(orders.run, card, memory, bytes, there)
 	if not done or not ticket then return say("cannot", 0, tostring(done and answers or ticket)) end
 	if ticket:wait(LONGEST_MS) ~= "done" then return say("cannot", 0, "the card is gone, or hangs") end
 	for _, answer in ipairs(answers) do
