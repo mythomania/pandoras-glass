@@ -10,10 +10,10 @@ local file_finding = require("files.finding")
 local finding = require("finding.finding")
 local folder_finding = require("folders.finding")
 local folders = require("folders.folder")
-local json = require("web.json")
 local property = require("finding.property")
 local reaching = require("everything.reach")
 local results = require("results")
+local text_files = require("everything.text_files")
 local thing = require("everything.thing")
 local words_of = require("everything.words")
 
@@ -86,12 +86,14 @@ function M.new(o)
 			local steps = results.steps()
 			steps.now(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
 				if begun.is ~= "done" then return told(begun) end
-				local begins = begun.value
-				if begins:find("%z") or not json.is_utf8((begins:gsub("[\192-\255][\128-\191]*$", ""))) then return told(results.done(nil)) end
+				local id = text_files.recognized(begun.value, nil, BEGINS)
+				if not id then return told(results.done(nil)) end
 				steps.now(file.read(function(read)
 					if read.is ~= "done" then return told(read) end
-					lines[file] = line_with(read.value, words)
-					told(results.done(read.value))
+					-- What comes later in it can say more.
+					local text = text_files.decoded(read.value, text_files.recognized(read.value, nil, nil) or id)
+					lines[file] = line_with(text, words)
+					told(results.done(text))
 				end))
 			end))
 			return steps.running

@@ -144,7 +144,7 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 - **Staying in sight:** the names of the columns, and what the sheet says. "Keep in sight" does it for all above and before the active cell. If that takes more than half of the window, it scrolls along.
 - **Chosen** are areas, each from one row and column to another, so a million rows are as quick as one. Sorting or filtering leaves only the active cell chosen, as the same area would have other rows in it.
 - **A changed cell stays where it is,** also if it would now be elsewhere in the order or not fit the filter, until one asks again.
-- **Sorting and filtering** are actions on a column: up, down, "only rows with this value", "only rows where…", which asks for a text, numbers or dates from and to. The conditions stand above the names, each can be taken out. Ctrl+F goes from one find to the
+- **Sorting and filtering** are actions on a column: up, down, "only rows with this value", "only rows where…", which asks for a text, numbers or dates from and to. Tables have the same controls beside the window as folders (`everything/grid_choosers.lua`). "Filter" offers the columns, a text field for the selected one, and its 10 most frequent values among the loaded rows, because reading all of them could take minutes. While rows are filtered out, the control stays visible without hovering and shows "5000 of 20000 · city is “Oslo”" with a ✕, so that no one takes the visible rows for the whole table. Pointing at a column name shows an arrow that sorts by the column, and pressing it again reverses the order. Clicking the name itself selects the column, as in other spreadsheets. Ctrl+F goes from one find to the
   next and leaves nothing out; it asks the source the same way.
 
 **Keys.** Where ARIA's [grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) and spreadsheets agree, that; where they don't, ARIA:
@@ -163,8 +163,12 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done editing". A table needs them first.
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
+
+**Cutting** leaves the cells where they are, dimmed, until they are pasted, as with files. This way nothing is lost if they never are, or if they are pasted in another program. Moving them within a table is one step to undo. Escape, copying something else, and sorting, filtering or changing the table end the cut; pasting then copies the cells.
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
-**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* files that aren't UTF-8, in either view, and as text those above 4 MB.
+**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. As text it can have up to 100 MB, like any other.
+
+**Files that aren't UTF-8** ("Texts in other encodings" below) are converted as a whole when they're opened, as the table needs UTF-8 and reads the file in parts. If the first such character is only found while the rows are counted, the table is opened again.
 
 What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. From other programs, a table in HTML is pasted as cells (`tables/copied_page.lua`), if there is nothing but that table; else the text is. LibreOffice and Excel say there which cells are texts, and LibreOffice the numbers as they are and not as they are shown. The page is read only as text: nothing runs, nothing is loaded, and what begins with "=" stays a text, since a formula could send cells to somebody.
 
@@ -403,6 +407,16 @@ A keystroke takes as long in a file of 100 MB as in one of 1 KB. Measured with `
 | one line of 1 MB | 12 ms | 1.5 ms, at first up to 18 | 3 ms | 4 ms | 8 MB |
 
 Before, 3.9 MB took 2.2 s to open, 17.5 ms per keystroke and 1.3 GB.
+
+**A file opens as a text up to 100 MB** (`everything/open_text.lua`) [T]. What had set the limit at 4 MB before wasn't the control, but what happens to the whole text around it:
+
+- To know the same text again after a restart, its SHA-256 was calculated, in Lua: 2.3 s for 100 MB. A hash that isn't cryptographic takes 0.06 s, and checking for UTF-8 and control characters 0.1 s instead of 2.
+- At the first keystroke all of the text was written down for the next start, which took 3 s. Now that's done in parts of a few milliseconds, and what is typed meanwhile comes after them. If the program crashes in these seconds, what was typed since the first keystroke is lost; the file and what was written down before are not.
+- A step in which two lines far from each other changed, as after editing cells, kept all between them twice, for undoing. Such a step now has several places, by a comparison of lines.
+- The draft that a CSV table reads (`everything/drafted.lua`) was part of the saved session, which is written again at every change of a window. Now it's written down as typed text is.
+- What a change is given was written into an address that nobody used, as JSON, so saving took 6 s for 94 MB.
+
+A file of 94 MB opens in 2 s and is saved in 1, and the window doesn't react meanwhile. It costs memory: the program has 0.45 to 0.8 GB with such a file open, and 1 to 1.3 GB once it was changed and saved. Longer files aren't opened as text. *Not built:* searching in files still skips those above 4 MB.
 
 **The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
@@ -675,3 +689,27 @@ Whoever needs more hands it in: a place in the `call` of a language server. What
 - Editing one document by several people at once.
 - Formatting code, and what a language server suggests besides fixes.
 - Wrappers for logs of the converter and of tables: `tools/watched` knows neither types from other files nor a value that is either a plain text or a table. Their private texts are marked, but numbers in a table have no mark: `values` has to be left out as a whole.
+
+## Texts in other encodings
+
+All texts, code, data files and CSV open in any encoding of the [WHATWG standard](https://encoding.spec.whatwg.org/), but ISO-2022-JP. Everything above `everything/encoded.lua` sees UTF-8, and nothing else has to know of it. `unicode/encodings.lua` converts, `unicode/encoding_guess.lua` guesses.
+
+**The tables come with the program, 65 KB in Git for all of Shift-JIS, EUC-JP, GB18030, Big5 and EUC-KR.** What the systems have doesn't do, although it would cost nothing:
+
+| | |
+| --- | --- |
+| `iconv` of musl, which comes with our LuaJIT | knows only JIS X 0208 of Shift-JIS, so ①, ㈱ and 髙 in files from Windows are missing [T]; takes pointers that it moves, which the claims of c.md can't say; doesn't write GB18030, Big5 and EUC-KR |
+| `iconv` of glibc | its tables are separate files, which distributions can leave out |
+| Windows, `MultiByteToWideChar` | another function with other results, that can't be tried here |
+
+They're the differences between neighbors, as printable characters, as Git packs that to less than half of the characters themselves (145 KB). It takes about 10 ms to unpack one, only when it's needed.
+
+**Which one it is:** a byte order mark, or valid UTF-8, says it. All else is a guess, and the window says so, with a list of encodings in which each shows a line of this file as it would read. That's how one can tell without knowing their names. Editors differ here: VS Code has guessing off by default and takes UTF-8, with replacement characters; Vim takes the first of a list that fits, in the end Latin-1, which always does. Firefox guesses best, with [chardetng](https://hsivonen.fi/chardetng/), at 62 KB of tables. Ours goes the same way with a few KB: an encoding with two bytes a letter is ruled out by the first that doesn't fit, and else scored by how many characters are among the most common half; one with a single byte by whether the letters are those of one language, and where capitals are. Where the bytes don't decide, the language of the system does. 44 samples of a line or less in 27 encodings are all guessed right (`tests/encodings_test.lua`) [T]; one word often isn't enough, and languages that aren't in the list are guessed worse.
+
+**Nothing is lost.** Bytes that mean nothing in the encoding are private characters, as in the standard's `x-user-defined`, one each. The window says how many there are, and they're written as they were. So a log in UTF-8 with a damaged byte opens as UTF-8, and only that byte is shown as a box. Where an encoding has two codes for a character, the text goes on with the one that it uses. Any bytes come out as they went in, which is tested with random ones for each encoding. Before saving, what is to be written is read again and compared.
+
+**A character that the encoding doesn't have** isn't replaced: saving says which one and in which line, and offers "Save as UTF-8", which is also in Ctrl+K. The byte order mark and line ends stay as they are.
+
+The encoding that was chosen is remembered with the window. It can only be changed when nothing is unsaved, as what was typed would be other characters. After that nothing can be undone from before, for the same reason.
+
+*Not built:* a web page of the program opens only UTF-8, as browsers read other encodings, but don't write them. The program's own settings have to be UTF-8.
