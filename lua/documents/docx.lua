@@ -729,7 +729,7 @@ local function blocks_written(parts, blocks, properties)
 		elseif block.is == "table" then
 			local columns = 0
 			for _, row in ipairs(block.rows) do columns = math.max(columns, #row) end
-			out[#out + 1] = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>' .. ("<w:gridCol/>"):rep(columns) .. "</w:tblGrid>"
+			out[#out + 1] = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>' .. ('<w:gridCol w:w="2400"/>'):rep(columns) .. "</w:tblGrid>"
 			for _, row in ipairs(block.rows) do
 				local first = row[1]
 				out[#out + 1] = "<w:tr>" .. (first and first.is_heading and "<w:trPr><w:tblHeader/></w:trPr>" or "")

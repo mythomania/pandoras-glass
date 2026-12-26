@@ -1,0 +1,457 @@
+-- The tree that pandoc reads documents into (pandoc-types 1.23, as JSON), and Blocks.
+--
+--   pandoc_tree.read(text) -> { blocks, title, author_names }, or nil and why
+--   pandoc_tree.DEEPEST: for json.read
+--   pandoc_tree.pictures(value) -> the pictures in that JSON, as they are in it: changing them changes it
+--   pandoc_tree.write(blocks, title, lose) -> the JSON. lose(what, why): something for which there is no place in it
+local dates = require("documents.dates")
+local documents = require("documents.document")
+local json = require("web.json")
+local nesting = require("documents.nesting")
+local schema = require("net.schema")
+
+local M = {}
+
+--: local Block = documents.Block
+--: local TextBlock = documents.TextBlock
+--: local Mark = documents.Mark
+--: local Json = json.Json
+--: Read = { blocks = List(Block), title = Optional(String), author_names = List(String) }
+--: Lose = Function({ String, String }, {})
+--: Text = { text = String, marks = List(Mark) }
+
+-- Deeper than what strangers may send, since every table and list is several levels.
+M.DEEPEST = 400
+local LOOKS = { Emph = "emphasized", Strong = "strong", Strikeout = "struck", Underline = "underlined", Superscript = "raised", Subscript = "lowered" }
+--: is(LOOKS, Map(String, documents.LookOf))
+local TAGS = { emphasized = "Emph", strong = "Strong", struck = "Strikeout", underlined = "Underline", raised = "Superscript", lowered = "Subscript" }
+--: is(TAGS, Map(documents.LookOf, String))
+local CHECKED, UNCHECKED = "\226\152\146", "\226\152\144"
+
+local fields, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
+local function items(value) return items_of(value) or {} end
+--: is_function(items, { Optional(Json) }, { List(Json) })
+
+-- What a node is, and what is in it.
+local function node_of(value)
+	--: is(value, Optional(Json))
+	local own = fields(value)
+	return own and text_of(own.t) or "", own and own.c
+end
+--: is_function(node_of, { Optional(Json) }, { String, Optional(Json) })
+
+--: Attributes = { id = String, classes = List(String), values = Map(String, String) }
+local function attributes_of(value)
+	--: is(value, Optional(Json))
+	local own, classes, values = items(value), {}, {}
+	--: is(classes, List(String)); is(values, Map(String, String))
+	for _, one in ipairs(items(own[2])) do classes[#classes + 1] = text_of(one) end
+	for _, one in ipairs(items(own[3])) do
+		local pair = items(one)
+		values[text_of(pair[1]) or ""] = text_of(pair[2])
+	end
+	return { id = text_of(own[1]) or "", classes = classes, values = values }
+end
+--: is_function(attributes_of, { Optional(Json) }, { Attributes })
+
+local blocks_of = nil
+--: is(blocks_of, Optional(Function({ List(Json) }, { List(Block) })))
+
+local function text_in(list)
+	--: is(list, List(Json))
+	local out, marks, length = {}, {}, 0
+	--: is(out, List(String)); is(marks, List(Mark))
+	local comments = {}
+	--: is(comments, Map(String, documents.Comment))
+	local function say(text)
+		--: is(text, String)
+		out[#out + 1] = text
+		length = length + #text
+	end
+	local add = nil
+	--: is(add, Optional(Function({ List(Json) }, {})))
+	local function one_inline(value)
+		--: is(value, Json)
+		local kind, inside = node_of(value)
+		local own, from_byte = items(inside), length
+		local function go(list_)
+			--: is(list_, List(Json))
+			if add then add(list_) end
+		end
+		local look = LOOKS[kind]
+		if look then
+			go(own)
+			marks[#marks + 1] = { is = "look", from_byte = from_byte, to_byte = length, look = look }
+		elseif kind == "Str" then say(text_of(inside) or "")
+		elseif kind == "Space" or kind == "SoftBreak" then say(" ")
+		elseif kind == "LineBreak" then say("\n")
+		elseif kind == "SmallCaps" then go(own)
+		elseif kind == "Quoted" then
+			local is_single = node_of(own[1]) == "SingleQuote"
+			say(is_single and "\226\128\152" or "\226\128\156")
+			go(items(own[2]))
+			say(is_single and "\226\128\153" or "\226\128\157")
+		elseif kind == "Code" then
+			say(text_of(own[2]) or "")
+			marks[#marks + 1] = { is = "code", from_byte = from_byte, to_byte = length }
+		elseif kind == "Math" then
+			say(text_of(own[2]) or "")
+			marks[#marks + 1] = { is = "formula", from_byte = from_byte, to_byte = length, notation = "TeX", source = text_of(own[2]) or "", is_alone = node_of(own[1]) == "DisplayMath" }
+		elseif kind == "RawInline" then marks[#marks + 1] = { is = "unknown", from_byte = from_byte, to_byte = from_byte, what = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
+		elseif kind == "Link" or kind == "Image" then
+			go(items(own[2]))
+			local target = items(own[3])
+			local address, title = text_of(target[1]) or "", text_of(target[2]) or ""
+			if kind == "Link" then marks[#marks + 1] = { is = "link", from_byte = from_byte, to_byte = length, address = address, title = title ~= "" and title or nil }
+			else marks[#marks + 1] = { is = "picture", from_byte = from_byte, to_byte = length, address = address, title = title ~= "" and title or nil } end
+		elseif kind == "Note" then
+			local inner = blocks_of and blocks_of(own) or {}
+			marks[#marks + 1] = { is = "note", from_byte = from_byte, to_byte = from_byte, blocks = inner }
+		elseif kind == "Cite" then
+			go(items(own[2]))
+			local cited = {}
+			--: is(cited, List(documents.Cited))
+			for _, one in ipairs(items(own[1])) do
+				local its = fields(one)
+				if its then cited[#cited + 1] = { key = text_of(its.citationId) or "", before = text_in(items(its.citationPrefix)).text, after = text_in(items(its.citationSuffix)).text:match("^,?%s*(.-)%s*$") or "" } end
+			end
+			marks[#marks + 1] = { is = "citation", from_byte = from_byte, to_byte = length, cited = cited }
+		elseif kind == "Span" then
+			local about = attributes_of(own[1])
+			local class, id = about.classes[1] or "", about.values.id or ""
+			local by, at_unix_seconds = about.values.author, dates.read(about.values.date or "")
+			if class == "comment-start" then comments[id] = { is = "comment", from_byte = length, to_byte = length, by = by, text = text_in(items(own[2])).text }
+			elseif class == "comment-end" then
+				local comment = comments[id]
+				if comment then
+					comment.to_byte = length
+					marks[#marks + 1] = comment
+				end
+			else
+				go(items(own[2]))
+				if class == "insertion" then marks[#marks + 1] = { is = "insertion", from_byte = from_byte, to_byte = length, by = by, at_unix_seconds = at_unix_seconds }
+				elseif class == "deletion" then marks[#marks + 1] = { is = "deletion", from_byte = from_byte, to_byte = length, by = by, at_unix_seconds = at_unix_seconds } end
+			end
+		end
+	end
+	--: is_function(one_inline, { Json }, {})
+	add = function(values) for _, value in ipairs(values) do one_inline(value) end end
+	add(list)
+	return { text = table.concat(out), marks = marks }
+end
+--: is_function(text_in, { List(Json) }, { Text })
+
+local function rows_of(list, is_heading, heading_columns, out)
+	--: is(list, List(Json)); is(is_heading, Boolean); is(heading_columns, Number); is(out, List(List(documents.Cell)))
+	for _, row in ipairs(list) do
+		local cells = {}
+		--: is(cells, List(documents.Cell))
+		for i, one in ipairs(items(items(row)[2])) do
+			local cell = items(one)
+			cells[i] = { blocks = blocks_of and blocks_of(items(cell[5])) or {}, is_heading = is_heading or i <= heading_columns, rows = number_of(cell[3]) or 1, columns = number_of(cell[4]) or 1 }
+		end
+		out[#out + 1] = cells
+	end
+end
+--: is_function(rows_of, { List(Json), Boolean, Number, List(List(documents.Cell)) }, {})
+
+local function one_block(value, out)
+	--: is(value, Json); is(out, List(Block))
+	local kind, inside = node_of(value)
+	local own = items(inside)
+	local function inner(list) return blocks_of and blocks_of(list) or {} end
+	--: is_function(inner, { List(Json) }, { List(Block) })
+	local function group(what, blocks) if #blocks > 0 then out[#out + 1] = { is = "group", what = what, blocks = blocks } end end
+	--: is_function(group, { String, List(Block) }, {})
+	if kind == "Para" or kind == "Plain" then
+		local text = text_in(own)
+		out[#out + 1] = { is = "paragraph", text = text.text, marks = text.marks }
+	elseif kind == "LineBlock" then
+		local all = {}
+		--: is(all, List(Json))
+		for i, line in ipairs(own) do
+			if i > 1 then all[#all + 1] = { is = "object", fields = { t = "LineBreak" } } end
+			for _, one in ipairs(items(line)) do all[#all + 1] = one end
+		end
+		local text = text_in(all)
+		out[#out + 1] = { is = "paragraph", text = text.text, marks = text.marks }
+	elseif kind == "Header" then
+		local text, id = text_in(items(own[3])), attributes_of(own[2]).id
+		out[#out + 1] = { is = "heading", text = text.text, marks = text.marks, level = number_of(own[1]) or 1, name = id ~= "" and id or nil }
+	elseif kind == "CodeBlock" then out[#out + 1] = { is = "code", text = text_of(own[2]) or "", marks = {}, language = attributes_of(own[1]).classes[1] }
+	elseif kind == "RawBlock" then out[#out + 1] = { is = "unknown", what = (text_of(own[1]) or "") .. ": " .. (text_of(own[2]) or "") }
+	elseif kind == "BlockQuote" then out[#out + 1] = { is = "quote", blocks = inner(own) }
+	elseif kind == "BulletList" or kind == "OrderedList" then
+		local list = {}
+		--: is(list, List(documents.Item))
+		for i, one in ipairs(kind == "BulletList" and own or items(own[2])) do
+			local blocks, is_checked = inner(items(one)), nil
+			--: is(is_checked, Optional(Boolean))
+			local first = blocks[1]
+			local text = first and documents.text_block(first)
+			local box = text and text.text:sub(1, 4)
+			if text and (box == CHECKED .. " " or box == UNCHECKED .. " ") then
+				is_checked = box == CHECKED .. " "
+				text.text = text.text:sub(5)
+				for _, mark in ipairs(text.marks) do mark.from_byte, mark.to_byte = math.max(0, mark.from_byte - 4), math.max(0, mark.to_byte - 4) end
+			end
+			list[i] = { blocks = blocks, is_checked = is_checked }
+		end
+		out[#out + 1] = { is = "list", items = list, is_numbered = kind == "OrderedList", first_number = kind == "OrderedList" and number_of(items(own[1])[1]) or 1 }
+	elseif kind == "DefinitionList" then
+		local blocks = {}
+		--: is(blocks, List(Block))
+		for _, one in ipairs(own) do
+			local pair = items(one)
+			local term = text_in(items(pair[1]))
+			blocks[#blocks + 1] = { is = "group", what = "term", blocks = { { is = "paragraph", text = term.text, marks = term.marks } } }
+			for _, definition in ipairs(items(pair[2])) do blocks[#blocks + 1] = { is = "group", what = "definition", blocks = inner(items(definition)) } end
+		end
+		group("definitions", blocks)
+	elseif kind == "HorizontalRule" then out[#out + 1] = { is = "line" }
+	elseif kind == "Table" then
+		local rows = {}
+		--: is(rows, List(List(documents.Cell)))
+		rows_of(items(items(own[4])[2]), true, 0, rows)
+		for _, one in ipairs(items(own[5])) do
+			local body = items(one)
+			rows_of(items(body[3]), true, 0, rows)
+			rows_of(items(body[4]), false, number_of(body[2]) or 0, rows)
+		end
+		rows_of(items(items(own[6])[2]), false, 0, rows)
+		out[#out + 1] = { is = "table", rows = rows }
+		group("caption", inner(items(items(own[2])[2])))
+	elseif kind == "Figure" then
+		local blocks = inner(items(own[3]))
+		local caption = inner(items(items(own[2])[2]))
+		-- The same text is often there twice, as what is said instead of the picture, too.
+		if #caption > 0 and documents.plain(caption) ~= documents.plain(blocks) then blocks[#blocks + 1] = { is = "group", what = "caption", blocks = caption } end
+		group("figure", blocks)
+	elseif kind == "Div" then group(attributes_of(own[1]).classes[1] or "part", inner(items(own[2])))
+	elseif kind ~= "Null" then out[#out + 1] = { is = "unknown", what = kind } end
+end
+--: is_function(one_block, { Json, List(Block) }, {})
+blocks_of = function(list)
+	--: is(list, List(Json))
+	local out = {}
+	--: is(out, List(Block))
+	for _, one in ipairs(list) do one_block(one, out) end
+	return out
+end
+
+-- The text of a value of the metadata, however it's said.
+local function said_in(value)
+	--: is(value, Optional(Json))
+	local kind, inside = node_of(value)
+	if kind == "MetaInlines" then return text_in(items(inside)).text
+	elseif kind == "MetaString" then return text_of(inside) or ""
+	elseif kind == "MetaBlocks" then return documents.plain(blocks_of and blocks_of(items(inside)) or {}) else return "" end
+end
+--: is_function(said_in, { Optional(Json) }, { String })
+
+function M.read(text)
+	--: is(text, String)
+	local value, why = json.read(text, M.DEEPEST)
+	local top = fields(value)
+	if not top or not top.blocks then return nil, why or "this isn't what pandoc writes" end
+	local meta, names = fields(top.meta), {}
+	--: is(names, List(String))
+	local author = meta and meta.author
+	local kind, inside = node_of(author)
+	for _, one in ipairs(kind == "MetaList" and items(inside) or { author }) do
+		local name = said_in(one)
+		if name ~= "" then names[#names + 1] = name end
+	end
+	local title = said_in(meta and meta.title)
+	return { blocks = blocks_of and blocks_of(items(top.blocks)) or {}, title = title ~= "" and title or nil, author_names = names }, nil
+end
+--: is_function(M.read, { String }, { Optional(Read), Optional(String) })
+
+-- All pictures in a tree: their fields, whose address is the first item of the third.
+function M.pictures(value)
+	--: is(value, Json)
+	local found = {}
+	--: is(found, List(schema.Fields))
+	local function look(one)
+		--: is(one, Json)
+		local list, own = items_of(one), fields(one)
+		if list then for _, inner in ipairs(list) do look(inner) end
+		elseif own then
+			if own.t == "Image" then found[#found + 1] = own end
+			for _, inner in pairs(own) do look(inner) end
+		end
+	end
+	--: is_function(look, { Json }, {})
+	look(value)
+	return found
+end
+--: is_function(M.pictures, { Json }, { List(schema.Fields) })
+
+-- Each node ends with a sign that JSON never has in it as such, which becomes the comma between two of them.
+local NEXT = "\1"
+local function joined(text)
+	--: is(text, String)
+	return "[" .. (text:gsub("\1$", ""):gsub("\1%]", "]"):gsub("\1", ",")) .. "]"
+end
+--: is_function(joined, { String }, { String })
+local function node(kind, inside)
+	--: is(kind, String); is(inside, Optional(String))
+	return '{"t":"' .. kind .. '"' .. (inside and ',"c":' .. inside or "") .. "}" .. NEXT
+end
+--: is_function(node, { String, Optional(String) }, { String })
+local function attributes(id, class, values)
+	--: is(id, String); is(class, Optional(String)); is(values, Optional(List(List(String))))
+	local pairs_ = {}
+	--: is(pairs_, List(String))
+	for i, one in ipairs(values or {}) do pairs_[i] = "[" .. json.text(one[1] or "") .. "," .. json.text(one[2] or "") .. "]" end
+	return "[" .. json.text(id) .. ",[" .. (class and json.text(class) or "") .. "],[" .. table.concat(pairs_, ",") .. "]]"
+end
+--: is_function(attributes, { String, Optional(String), Optional(List(List(String))) }, { String })
+
+local function inlines(text)
+	--: is(text, String)
+	local out, at = {}, 1
+	--: is(out, List(String))
+	while at <= #text do
+		local piece = text:match("^[^ \n\t]+", at) or text:match("^[ \t]+", at) or text:sub(at, at)
+		if piece == "\n" then out[#out + 1] = node("LineBreak")
+		elseif piece == " " then out[#out + 1] = node("Space")
+		else out[#out + 1] = node("Str", json.text(piece)) end
+		at = at + #piece
+	end
+	return table.concat(out)
+end
+--: is_function(inlines, { String }, { String })
+
+function M.write(blocks, title, lose)
+	--: is(blocks, List(Block)); is(title, Optional(String)); is(lose, Lose)
+	local comments, written = 0, nil
+	--: is(written, Optional(Function({ List(Block) }, { String })))
+	local function inner(list) return written and written(list) or "" end
+	--: is_function(inner, { List(Block) }, { String })
+	local function around(kind, before)
+		--: is(kind, String); is(before, Optional(String))
+		return { opening = '{"t":"' .. kind .. '","c":' .. (before and "[" .. before .. "," or "") .. "[", closing = "]" .. (before and "]" or "") .. "}" .. NEXT, instead = nil }
+	end
+	--: is_function(around, { String, Optional(String) }, { nesting.Written })
+	local function who(by, at_unix_seconds, id)
+		--: is(by, Optional(String)); is(at_unix_seconds, Optional(Number)); is(id, Optional(String))
+		local values = {}
+		--: is(values, List(List(String)))
+		if id then values[1] = { "id", id } end
+		if by then values[#values + 1] = { "author", by } end
+		if at_unix_seconds then values[#values + 1] = { "date", dates.write(at_unix_seconds) } end
+		return values
+	end
+	local function text_of_block(block)
+		--: is(block, TextBlock)
+		local text = nesting.nested(block.text, block.marks, inlines, function(mark, under)
+			if mark.is == "look" then return around(TAGS[mark.look] or "Emph")
+			elseif mark.is == "code" then return { opening = "", closing = "", instead = node("Code", "[" .. attributes("") .. "," .. json.text(under) .. "]") }
+			elseif mark.is == "link" or mark.is == "picture" then
+				local own = around(mark.is == "link" and "Link" or "Image", attributes(""))
+				return { opening = own.opening, closing = "],[" .. json.text(mark.address) .. "," .. json.text(mark.title or "") .. "]]}" .. NEXT, instead = nil }
+			elseif mark.is == "formula" then
+				if mark.notation ~= "TeX" then
+					lose("the formula " .. under, "it isn't in TeX")
+					return nil
+				end
+				return { opening = "", closing = "", instead = node("Math", '[{"t":"' .. (mark.is_alone and "DisplayMath" or "InlineMath") .. '"},' .. json.text(mark.source) .. "]") }
+			elseif mark.is == "note" then return { opening = node("Note", joined(inner(mark.blocks))), closing = "", instead = nil }
+			elseif mark.is == "citation" then
+				local cited = {}
+				--: is(cited, List(String))
+				for i, one in ipairs(mark.cited) do
+					cited[i] = '{"citationId":' .. json.text(one.key) .. ',"citationPrefix":' .. joined(inlines(one.before)) .. ',"citationSuffix":' .. joined(inlines(one.after ~= "" and ", " .. one.after or "")) ..
+						',"citationMode":{"t":"NormalCitation"},"citationNoteNum":1,"citationHash":0}'
+				end
+				return around("Cite", "[" .. table.concat(cited, ",") .. "]")
+			elseif mark.is == "insertion" then return around("Span", attributes("", "insertion", who(mark.by, mark.at_unix_seconds, nil)))
+			elseif mark.is == "deletion" then return around("Span", attributes("", "deletion", who(mark.by, mark.at_unix_seconds, nil)))
+			elseif mark.is == "comment" then
+				comments = comments + 1
+				local id = tostring(comments)
+				return { opening = node("Span", "[" .. attributes("", "comment-start", who(mark.by or "", nil, id)) .. "," .. joined(inlines(mark.text)) .. "]"), closing = node("Span", "[" .. attributes("", "comment-end", who(nil, nil, id)) .. ",[]]"), instead = nil }
+			else
+				lose(mark.what, "it wasn't understood when it was read")
+				return nil
+			end
+		end)
+		return text
+	end
+	--: is_function(text_of_block, { TextBlock }, { String })
+	-- A single paragraph in a cell or an item is written without space around it.
+	local function tight(list)
+		--: is(list, List(Block))
+		local first = list[1]
+		if first and first.is == "paragraph" then
+			local rest = {}
+			--: is(rest, List(Block))
+			for i = 2, #list do rest[#rest + 1] = list[i] end
+			return joined(node("Plain", joined(text_of_block(first))) .. inner(rest))
+		end
+		return joined(inner(list))
+	end
+	--: is_function(tight, { List(Block) }, { String })
+	written = function(list)
+		--: is(list, List(Block))
+		local out = {}
+		--: is(out, List(String))
+		for _, block in ipairs(list) do
+			if block.is == "paragraph" then out[#out + 1] = node("Para", joined(text_of_block(block)))
+			elseif block.is == "heading" then out[#out + 1] = node("Header", "[" .. block.level .. "," .. attributes(block.name or "") .. "," .. joined(text_of_block(block)) .. "]")
+			elseif block.is == "code" then
+				for _, mark in ipairs(block.marks) do lose(mark.is .. " in code", "pandoc has nothing for this") end
+				out[#out + 1] = node("CodeBlock", "[" .. attributes("", block.language) .. "," .. json.text(block.text:gsub("\n$", "")) .. "]")
+			elseif block.is == "quote" then out[#out + 1] = node("BlockQuote", joined(inner(block.blocks)))
+			elseif block.is == "line" then out[#out + 1] = node("HorizontalRule")
+			elseif block.is == "unknown" then lose(block.what, "it wasn't understood when it was read")
+			elseif block.is == "list" then
+				local all = {}
+				--: is(all, List(String))
+				for i, item in ipairs(block.items) do
+					local own = item.blocks
+					if item.is_checked ~= nil then
+						local first, box = own[1], (item.is_checked and CHECKED or UNCHECKED) .. " "
+						local text = first and documents.text_block(first)
+						local copy = { { is = "paragraph", text = box .. (text and text.text or ""), marks = {} } }
+						--: is(copy, List(Block))
+						for k = text and 2 or 1, #own do copy[#copy + 1] = own[k] end
+						if text and #text.marks > 0 then
+							-- Before the text with its marks, as those count from its beginning.
+							all[i] = joined(node("Plain", joined(inlines(box) .. text_of_block(text))) .. inner({ unpack(own, 2) }))
+						else all[i] = tight(copy) end
+					else all[i] = tight(own) end
+				end
+				if block.is_numbered then out[#out + 1] = node("OrderedList", "[[" .. block.first_number .. ',{"t":"Decimal"},{"t":"Period"}],[' .. table.concat(all, ",") .. "]]")
+				else out[#out + 1] = node("BulletList", "[" .. table.concat(all, ",") .. "]") end
+			elseif block.is == "table" then
+				local columns, headings, bodies = 0, {}, {}
+				--: is(headings, List(String)); is(bodies, List(String))
+				for _, row in ipairs(block.rows) do
+					local cells, width, is_heading = {}, 0, #row > 0 and #bodies == 0
+					--: is(cells, List(String))
+					for i, cell in ipairs(row) do
+						is_heading, width = is_heading and cell.is_heading, width + cell.columns
+						cells[i] = "[" .. attributes("") .. ',{"t":"AlignDefault"},' .. cell.rows .. "," .. cell.columns .. "," .. tight(cell.blocks) .. "]"
+					end
+					columns = math.max(columns, width)
+					local text = "[" .. attributes("") .. ",[" .. table.concat(cells, ",") .. "]]"
+					if is_heading then headings[#headings + 1] = text else bodies[#bodies + 1] = text end
+				end
+				local widths = {}
+				--: is(widths, List(String))
+				for i = 1, columns do widths[i] = '[{"t":"AlignDefault"},{"t":"ColWidthDefault"}]' end
+				out[#out + 1] = node("Table", "[" .. attributes("") .. ",[null,[]],[" .. table.concat(widths, ",") .. "],[" .. attributes("") .. ",[" .. table.concat(headings, ",") .. "]],[[" .. attributes("") .. ",0,[],[" .. table.concat(bodies, ",") .. "]]],[" .. attributes("") .. ",[]]]")
+			elseif block.is == "group" then out[#out + 1] = node("Div", "[" .. attributes("", block.what) .. "," .. joined(inner(block.blocks)) .. "]")
+			else continue end
+		end
+		return table.concat(out)
+	end
+	local meta = title and '{"title":{"t":"MetaString","c":' .. json.text(title) .. "}}" or "{}"
+	local text = joined(inner(blocks))
+	return '{"pandoc-api-version":[1,23,1],"meta":' .. meta .. ',"blocks":' .. text .. "}"
+end
+--: is_function(M.write, { List(Block), Optional(String), Lose }, { String })
+
+return M

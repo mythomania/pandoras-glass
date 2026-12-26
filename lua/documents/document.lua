@@ -37,6 +37,7 @@
 --   document.plain(blocks) -> the text alone, a line for each
 --   document.find(blocks, wanted, ignores_case) -> all Passages with that text. ignores_case: also accents and wide letters, as in unicode/folding.lua
 --   document.accepted(block) -> its text as if all that is suggested were accepted
+--   document.any_reader(tools, readers) -> a Reader for all that these read: the first that knows a format reads it
 -- For impls:
 --   document.problem_of_span(block, from_byte, to_byte) -> why that's no part of its text, or nil
 --   document.format(formats, name) -> the one with this name, or nil
@@ -220,6 +221,23 @@ function M.problem_of_span(block, from_byte, to_byte)
 	return nil
 end
 --: is_function(M.problem_of_span, { TextBlock, Number, Number }, { Optional(String) })
+
+function M.any_reader(tools, readers)
+	--: is(tools, results.Tools); is(readers, List(Reader))
+	local formats, by_name = {}, {}
+	--: is(formats, List(Format)); is(by_name, Map(String, Reader))
+	for _, reader in ipairs(readers) do
+		for _, format in ipairs(reader.formats) do
+			if not by_name[format.name] then formats[#formats + 1], by_name[format.name] = format, reader end
+		end
+	end
+	return { formats = formats, read = function(original, told)
+		local reader = by_name[original.format.name]
+		if not reader then return results.later(tools, told, results.failed(original.format.name .. " can't be read here")) end
+		return reader.read(original, told)
+	end }
+end
+--: is_function(M.any_reader, { results.Tools, List(Reader) }, { Reader })
 
 function M.format(formats, name)
 	--: is(formats, List(Format)); is(name, String)

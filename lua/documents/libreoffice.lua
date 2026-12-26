@@ -1,0 +1,117 @@
+-- Converters by LibreOffice without a window: for what other programs than ours make of the files of Word, Excel and PowerPoint, and for PDFs that look as they do there.
+--
+--   libreoffice.texts(options), libreoffice.tables(options), libreoffice.slides(options) -> a Converter each. options: { tools, program, work, reader }
+--     program: soffice. work: where files can be that it needs while it runs: its settings too, so that it never sees those of the user, and none are left
+--     reader: with which the original and what was made of it are compared, or nil
+--
+-- It says nothing of what it leaves out. Without a reader that knows both formats, is_checked is false.
+-- It reads other files that a document names, and can fetch what is on the web: whoever opens documents of strangers with it hands over a program that is shut in (Wall in linux.commands).
+local commands = require("linux.commands")
+local comparing = require("documents.comparing")
+local converters = require("documents.converter")
+local documents = require("documents.document")
+local formats = require("documents.formats")
+local folders = require("folders.folder")
+local made = require("commands.made.soffice")
+local places = require("commands.places")
+local results = require("results")
+local running = require("repositories.running")
+local working = require("documents.working")
+
+local soffice = made.itself
+local M = {}
+
+-- What these begin with. LibreOffice takes a file that is something else than its name says for a text.
+local BEGINS = { docx = "PK", odt = "PK", xlsx = "PK", ods = "PK", pptx = "PK", odp = "PK", doc = "\208\207\17\224", rtf = "{\\rtf" } --: is(BEGINS, Map(String, String))
+
+--: Options = { tools = results.Tools, program = commands.Program, work = working.Work, reader = Optional(documents.Reader) }
+
+-- How it calls what it makes, where the ending alone isn't enough. CSV: with commas, in quotation marks, UTF-8, from the first row on.
+local FILTERS = { txt = "txt:Text (encoded):UTF8", csv = "csv:Text - txt - csv (StarCalc):44,34,76,1", html = "html:HTML (StarWriter):UTF8" } --: is(FILTERS, Map(String, String))
+
+local function converter(options, sources, targets, how, known_losses)
+	--: is(options, Options); is(sources, List(String)); is(targets, List(String)); is(how, made.OfSoffice); is(known_losses, Map(String, results.Loss))
+	local runner = running.new({ tools = options.tools, program = options.program, place = options.work.place, environment = {}, is_busy = function() return false end })
+	local all, reads = {}, {}
+	--: is(all, List(converters.Target)); is(reads, List(documents.Format))
+	for _, id in ipairs(targets) do
+		local format = formats[id]
+		if format then all[#all + 1] = { format = format, looks = {}, has_contents = false, has_numbered_headings = false, has_written_out_citations = false, takes_pictures = false } end
+	end
+	for _, id in ipairs(sources) do reads[#reads + 1] = formats[id] end
+	local own = nil
+	--: is(own, Optional(converters.Converter))
+	local result = { sources = reads, targets = all, convert = function(order, told)
+		--: is(order, converters.Order)
+		--: is(told, results.Told(results.WithLosses(converters.Converted)))
+		local problem = own and converters.problem_of(own, order)
+		if order.title then problem = problem or "a title can't be given here" end
+		local begins = BEGINS[order.original.format.file_extension]
+		if begins and order.original.content:sub(1, #begins) ~= begins then problem = problem or "this isn't " .. order.original.format.name end
+		if problem then return results.later(options.tools, told, results.failed(problem)) end
+		local original, format = order.original, order.target.format
+		return running.queued(runner, function(steps, done)
+			--: is(steps, results.Steps); is(done, results.Told(results.WithLosses(converters.Converted)))
+			local source_name = "original." .. original.format.file_extension
+			local files = {}
+			--: is(files, Map(String, String))
+			files[source_name] = original.content
+			working.with_files(options.work, files, steps, done, function(folder, place, finish)
+				--: is(folder, folders.Folder); is(place, places.Place); is(finish, Function({ results.Result(results.WithLosses(converters.Converted)) }, {}))
+				local source, made_in = place:child(source_name), place:child("made")
+				if not source or not made_in then return finish(results.failed("this place can't be given to a program")) end
+				local call = soffice.call({ how, soffice.headless(), soffice.norestore(), soffice.nolockcheck(), soffice.env_UserInstallation("file://" .. place.path .. "/settings"), soffice.convert_to_(FILTERS[format.file_extension] or format.file_extension), soffice.outdir(), soffice.path(made_in), soffice.path(source) })
+				-- Its graphics are calculated without the graphics card.
+				running.ask(runner, steps, call, { is_change = false, environment = { "HOME=" .. place.path, "SAL_DISABLE_OPENCL=1", "SAL_USE_VCLPLUGIN=svp" } }, finish, function(_, said)
+					steps.now(folder.list(function(listed)
+						if listed.is ~= "done" then return finish(listed) end
+						local into = nil
+						--: is(into, Optional(folders.Folder))
+						for _, entry in ipairs(listed.value.items) do if entry.is == "folder" then if entry.name == "made" then into = entry end else continue end end
+						-- It returns 0 also if it couldn't read the file.
+						if not into then return finish(results.failed(said:match("Error: ([^\n]+)") or "LibreOffice made nothing")) end
+						working.read(into, "original." .. format.file_extension, steps, finish, function(content)
+							local converted, losses, reader = { content = content, format = format, is_checked = false }, {}, options.reader
+							--: is(converted, converters.Converted); is(losses, List(results.Loss))
+							losses[1] = known_losses[format.file_extension]
+							if not reader or not documents.format(reader.formats, original.format.name) or not documents.format(reader.formats, format.name) then return finish(results.with_losses(converted, losses)) end
+							steps.now(reader.read(original, function(before)
+								if before.is == "stopped" then return finish(before) end
+								if before.is ~= "done" then return finish(results.with_losses(converted, losses)) end
+								steps.now(reader.read({ content = content, format = format }, function(after)
+									if after.is == "stopped" then return finish(after) end
+									if after.is ~= "done" then return finish(results.with_losses(converted, losses)) end
+									for _, one in ipairs(comparing.lost(before.value.value.blocks, after.value.value.blocks)) do losses[#losses + 1] = one end
+									converted.is_checked = true
+									finish(results.with_losses(converted, losses))
+								end))
+							end))
+						end)
+					end))
+				end)
+			end)
+		end, told)
+	end }
+	--: is(result, converters.Converter)
+	own = result
+	return result
+end
+--: is_function(converter, { Options, List(String), List(String), made.OfSoffice, Map(String, results.Loss) }, { converters.Converter })
+
+function M.texts(options)
+	--: is(options, Options)
+	return converter(options, { "docx", "odt", "doc", "rtf", "html", "plain" }, { "pdf", "docx", "odt", "doc", "rtf", "html", "epub", "plain" }, soffice.writer(), {})
+end
+--: is_function(M.texts, { Options }, { converters.Converter })
+function M.tables(options)
+	--: is(options, Options)
+	return converter(options, { "xlsx", "ods", "csv" }, { "pdf", "xlsx", "ods", "csv" }, soffice.calc(), { csv = { what = "all but the values in the first table", why = "CSV has no more than that" } })
+end
+--: is_function(M.tables, { Options }, { converters.Converter })
+function M.slides(options)
+	--: is(options, Options)
+	return converter(options, { "pptx", "odp" }, { "pdf", "pptx", "odp" }, soffice.impress(), {})
+end
+--: is_function(M.slides, { Options }, { converters.Converter })
+
+return M
