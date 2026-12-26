@@ -112,5 +112,12 @@ The first three were taken by the coordinator, not settled by the user.
 - **Folders that contain another file system,** such as a mounted disk. Taken: they aren't deleted, and the question says which one it is.
 - **Unsaved changes, undo steps and the search index** of what is deleted go with it. Small pictures that other programs made of it stay for now.
 
+## Moving to another file system
+Taken by the app's agent, not settled by the user.
+
+- **Owners, permissions, times and attributes that the other file system can't keep.** Taken: it's moved anyway, and the window says what was lost. Open: whether to ask first.
+- **When a part can't be moved,** such as a file that can't be read. Taken: nothing of that item is moved. Other items that were cut with it are.
+- **Undo** copies everything back. It shows no progress and can't be stopped yet.
+
 ## Checking
 - **The hand-written JavaScript of the page (`page/everything/start.js` and what's beside it) isn't seen by `check/all`.** A field that compiled modules need from it was missing once and broke every window of the page in two versions. TypeScript finds such a line (the files already declare their types in comments), but it isn't in the repository, and it finds 204 other errors today. Taken meanwhile: nothing is added to `check/all`; the app's agent runs TypeScript by hand and opens the page before each version. Open: add TypeScript as something the check needs, have our own checker read these files, or write less of the page by hand.
