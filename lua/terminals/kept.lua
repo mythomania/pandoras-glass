@@ -7,7 +7,7 @@
 --     decompress: for pictures, or nil: none
 --     changed(count): after one has begun or was removed: how many there are now, or nil
 local held = require("terminals.held")
-local programs = require("linux.terminal_programs")
+local programs = require("terminals.starting")
 local results = require("results")
 local terminal = require("terminals.terminal")
 

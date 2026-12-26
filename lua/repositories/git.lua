@@ -7,7 +7,7 @@
 -- What is staged and what isn't is all the same here: a version has everything, or what is chosen. Hooks and signing are as the repository has them set
 -- up. Of a merge only the side that this folder was on is told, with the merge itself as one version. save_some and save_parts leave a file called
 -- everything-index beside git's own index.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local git = require("commands.made.git")

@@ -7,7 +7,7 @@
 -- It says nothing of what it leaves out. Without a reader that knows both formats, is_checked is false.
 -- A document can name other files and what is on the web, and what LibreOffice does with that depends on its version and settings: 26.8 follows neither when it converts. So the program has to be shut in (linux.commands), or
 -- nothing is converted: it gets no network, and of the files only those in `work`, which should have nothing else in it. What a document needs from elsewhere has to be in the document.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local comparing = require("documents.comparing")
 local converters = require("documents.converter")
 local documents = require("documents.document")

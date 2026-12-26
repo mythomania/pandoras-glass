@@ -6,6 +6,7 @@ local kept = require("bind.kept")
 return function(root)
 	--: is(root, String)
 	local c = root .. "data/c/"
+	local all = { "linux-x86_64", "linux-aarch64", "windows-x86_64" }
 	local list = {
 		libc = { name = "libc", version = "musl 1.2.6",
 			headers = { "dirent.h", "errno.h", "fcntl.h", "limits.h", "netinet/in.h", "netinet/tcp.h", "poll.h", "signal.h", "spawn.h", "stdio.h", "stdlib.h", "string.h", "sys/inotify.h", "sys/mman.h", "sys/prctl.h", "sys/resource.h",
@@ -21,7 +22,7 @@ return function(root)
 		harfbuzz = { name = "harfbuzz", version = "harfbuzz 15.2.0", headers = { "hb.h", "hb-ot.h" },
 			directories = { c .. "harfbuzz/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/harfbuzz/comments.claims", c .. "claims/harfbuzz/looked-up.claims" },
-			root = root, kept = c .. "kept/harfbuzz.PLATFORM", builds = {} },
+			platforms = all, root = root, kept = c .. "kept/harfbuzz.PLATFORM", builds = {} },
 		box2d = { name = "box2d", version = "box2d 3.2.0", headers = { "box2d.h" },
 			directories = { c .. "box2d/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/box2d/checks.claims", c .. "claims/box2d/looked-up.claims" },
@@ -42,11 +43,15 @@ return function(root)
 		rows = { name = "rows", version = "rows 3", headers = { "rows.h" },
 			directories = { c .. "rows/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/rows/looked-up.claims" },
-			root = root, kept = c .. "kept/rows.PLATFORM", builds = {} },
+			platforms = all, root = root, kept = c .. "kept/rows.PLATFORM", builds = {} },
 		tls = { name = "tls", version = "tls 1", headers = { "tls.h" },
 			directories = { c .. "tls/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/tls/looked-up.claims" },
-			root = root, kept = c .. "kept/tls.PLATFORM", builds = {} },
+			platforms = all, root = root, kept = c .. "kept/tls.PLATFORM", builds = {} },
+		win = { name = "win", version = "win 1", headers = { "win.h" },
+			directories = { c .. "win/", c .. "LIBC/" }, defines = {},
+			claims = { c .. "claims/win/looked-up.claims" }, platforms = { "windows-x86_64" },
+			root = root, kept = c .. "kept/win.PLATFORM", builds = {} },
 	}
 	--: is(list, Map(String, Entry))
 	return list

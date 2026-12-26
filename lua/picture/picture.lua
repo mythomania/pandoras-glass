@@ -29,14 +29,14 @@
 --
 -- An image has the colors of sRGB with 8 bits. More bits in the file are rounded.
 local colors = require("picture.colors")
-local files = require("linux.files")
+local files = require("files.on_disk")
 local finishing = require("picture.finish")
 local lock = require("locked.lock")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
-local sockets = require("linux.sockets")
+local waiting = require("waiting")
 local source = require("film.source")
 
 local floor, max, min = math.floor, math.max, math.min
@@ -54,7 +54,7 @@ local BAND, MOST = 2 ^ 22, 2 ^ 28
 local SLICE, LOOK = 4, 65536
 local MOST_TEXT = 2 ^ 25
 
---: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
+--: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
 --: Size = { width = Number, height = Number }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean) }
@@ -196,7 +196,7 @@ local function begin(self)
 		self.file = file
 	end
 	--: is(file, files.File)
-	local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { "ffmpeg" }, film = file.fd,
+	local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { "ffmpeg" }, film = file,
 		limits = LIMITS, start_ms = START_MS }
 	--: is(work, processes.Work)
 	local started

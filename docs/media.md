@@ -226,8 +226,8 @@ Up to 500 KB a whole file costs about as much, 210 KB more at worst, and then no
 
 #### Small looks that stay
 
-What a list shows of pictures and films is kept on disk (`lua/picture/looks.lua`), so that a folder isn't decoded again after each start. On Linux by freedesktop.org's **Thumbnail Managing Standard** (0.9.0, `lua/linux/thumbnails.lua`), so what the file managers of GNOME and KDE made is used, and they can use ours. *Proposed to the user, not settled.*
-Another system with something of its own, such as Windows, gets another impl; without either, this one takes any folder. *Neither is built.*
+What a list shows of pictures and films is kept on disk (`lua/picture/looks.lua`), so that a folder isn't decoded again after each start. On Linux by freedesktop.org's **Thumbnail Managing Standard** (0.9.0, `lua/picture/thumbnails.lua`), so what the file managers of GNOME and KDE made is used, and they can use ours. *Proposed to the user, not settled.*
+On Windows the same takes a folder of our own, and keeps only looks of files on the disk that it's on itself. The store of Explorer (`IThumbnailCache`) would be another impl, which *isn't built*.
 
 - **A kept one is no step.** It fits into 128, 256, 512 or 1024 pixels and not into a power of 2 of the picture, another program may have made it, and its place may have another one later, which a step's never has. In a list it's what is shown; in front of a large picture it can only stand until the steps come. *That isn't built.* A page's small looks are the last step, and its browser keeps them.
 - **What is taken:** the smallest with 3/4 of the pixels that are asked for, if its address, change time and size are the file's. It's decoded like every foreign picture, in the locked process. If that fails, it's made anew.

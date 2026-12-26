@@ -14,7 +14,7 @@
 local digest = require("things.digest")
 local hash = require("web.hash")
 local kept_things = require("things.kept")
-local linux_files = require("linux.files")
+local on_disk = require("files.on_disk")
 local memories = require("bind.memory")
 
 local M = {}
@@ -26,7 +26,7 @@ local LEFT = 86400
 -- How many files one step of sweeping looks at.
 local AT_ONCE = 100
 
---: Options = { files = linux_files.M, memory = memories.Memory, directory = String, random = Function({ Number }, { String }), clock = Function({}, { Number }) }
+--: Options = { files = on_disk.Files, memory = memories.Memory, directory = String, random = Function({ Number }, { String }), clock = Function({}, { Number }) }
 --: Step = Function({}, { Boolean, Optional(String), Optional(Number), Optional(String) })
 
 local Contents = {}
@@ -98,8 +98,8 @@ function Contents:taking(name, from)
 	local files, to = self.files, in_directory(self, name)
 	local room, sum, size = self.memory.Bytes(PIECE), digest(self.memory), 0
 	local source, into = nil, nil
-	--: is(source, Optional(linux_files.File))
-	--: is(into, Optional(linux_files.File))
+	--: is(source, Optional(on_disk.File))
+	--: is(into, Optional(on_disk.File))
 	local function open()
 		if not from then
 			local file, why = files.open(to)

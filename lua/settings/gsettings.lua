@@ -9,7 +9,7 @@
 -- The schema says what is possible and what the default is. A database can lock a setting: then it counts more than the person's own, which can't be changed.
 -- All programs with GSettings hear of a change at once; what one makes of it is its own matter. Notes about databases other than the person's aren't followed.
 local bus_outcomes = require("services.bus_outcomes")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local dconf_made = require("commands.made.dconf")
 local gsettings_made = require("commands.made.gsettings")
 local gvariant = require("settings.gvariant")

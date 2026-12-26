@@ -5,7 +5,7 @@
 --     read_file, now_ms, log }: as linux.system has them; socket: linux.sockets
 --   start({ directory, module, libraries, film, limits, start_ms }) -> a
 --     Process, or nil and why. directory, module, libraries: as in start.lua;
---     film: a file for it to read, or nil. The descriptor stays the caller's, and
+--     film: a file for it to read (files.on_disk), or nil. It stays the caller's, and
 --     where it is in the file has nothing to do with where the process is;
 --     limits: of locked.lock; start_ms: how long it may take until it's locked
 --   Process:
@@ -26,6 +26,8 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local lock = require("locked.lock")
 local message = require("locked.message")
+local on_disk = require("files.on_disk")
+local opened = require("linux.opened")
 local programs = require("linux.programs")
 local sockets = require("linux.sockets")
 
@@ -37,7 +39,7 @@ local LOOK_MS, STILL_MS = 1000, 30000
 local TICK_MS = 10
 
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, read_file = Function({ String }, { Optional(String) }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
---: Work = { directory = String, module = String, libraries = List(String), film = Optional(libc.Descriptor), limits = lock.Limits, start_ms = Number }
+--: Work = { directory = String, module = String, libraries = List(String), film = Optional(on_disk.File), limits = lock.Limits, start_ms = Number }
 --: Done = Function({ Optional(message.Message), Optional(String) }, {})
 --: Question = { bytes = String, most_ms = Number, done = Done }
 
@@ -211,7 +213,7 @@ return function(opts)
 		local arguments = { opts.root .. "/lua/locked/start.lua", opts.root, work.directory, work.module,
 			("%d"):format(c.getpid()), ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file) }
 		for _, library in ipairs(work.libraries) do arguments[#arguments + 1] = library end
-		return program.start(arguments, work.film, theirs)
+		return program.start(arguments, work.film and opened.descriptor_of(work.film), theirs)
 	end
 
 	local function start(work)

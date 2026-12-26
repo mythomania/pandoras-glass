@@ -40,10 +40,9 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
-local cache_home = os.getenv("XDG_CACHE_HOME") or os.getenv("HOME") .. "/.cache"
-local sys = dofile(root .. "/lua/linux.lua")({
+local sys = dofile(root .. "/lua/computer.lua")({
 	root = root, app_id = "org.example.Window",
-	font_cache = cache_home .. "/example-window/fonts", log = log, libraries = arg[1] == "falling" and { "box2d" } or (arg[1] == "songs" or arg[1] == "controls" or arg[1] == "scans") and { "rows" } or {},
+	name = "example-window", log = log, libraries = arg[1] == "falling" and { "box2d" } or (arg[1] == "songs" or arg[1] == "controls" or arg[1] == "scans") and { "rows" } or {},
 })
 local font = root .. "/data/fonts/MPLUS1p-Regular.ttf"
 

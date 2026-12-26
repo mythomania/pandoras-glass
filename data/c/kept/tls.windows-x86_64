@@ -1,0 +1,309 @@
+Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
+version tls 1
+entry tls tls 1 windows-x86_64 tls.h ; data/c/tls/ data/c/LIBC/ ; data/c/claims/tls/looked-up.claims ; ;
+file 30001fbc0993df04
+input ef8370c3c187ee35 data/c/claims/tls/looked-up.claims
+input - data/c/tls/stddef.h
+input b566cfc89fab6dbe data/c/tls/tls.h
+input 72faca084c790765 data/c/windows/stddef.h
+input ca7551a123aba14e lua/bind/cells.lua
+input 37ad74b737b3d894 lua/bind/checks.lua
+input 3216aebfdd6122e0 lua/bind/claims.lua
+input 93f7547e5b80aa47 lua/bind/comments.lua
+input b44eaf99926a12b3 lua/bind/core.lua
+input 711e8372b5d2b004 lua/bind/declarations.lua
+input d10576cf3df54888 lua/bind/derive.lua
+input 4a703c36249aae90 lua/bind/deriving.lua
+input fc34258a6e1e3578 lua/bind/expressions.lua
+input b30c4eff3d4271e2 lua/bind/fields.lua
+input a89ce1a74fec04b3 lua/bind/ids.lua
+input 59ac98365de6e43c lua/bind/integers.lua
+input fc76fe13e02abf6d lua/bind/kept.lua
+input 7e3c67b74c4e3c8e lua/bind/library.lua
+input c57ce773f892eca3 lua/bind/passing.lua
+input effe131cea756357 lua/bind/plan.lua
+input 2ad2a6726a494ad0 lua/bind/platforms.lua
+input bb770ef781b66f55 lua/bind/preprocess.lua
+input 24620106805daf7d lua/bind/raw.lua
+input a8eca12cc9cabc54 lua/bind/raw_linux.lua
+input 11e600d673f482fc lua/bind/raw_windows.lua
+input 22266a8a33757514 lua/bind/records.lua
+input 09b0ffd515bc94ba lua/bind/tokens.lua
+input 428c07a766569168 lua/bind/wrappers.lua
+input 41c28d4b020ae3a3 tools/claims/keep.lua
+needs Bytes	
+needs Doubles	
+needs Floats	
+needs Int16s	
+needs Int32s	
+needs Int64s	
+needs UInt16s	
+needs UInt32s	
+needs UInt64s	
+needs tls_came	declare tls_came;kind tls_session;
+needs tls_close	declare tls_close;kind tls_session;
+needs tls_end	declare tls_end;kind tls_session;
+needs tls_forget	declare tls_forget;kind tls_trust;
+needs tls_is_ready	declare tls_is_ready;kind tls_session;
+needs tls_leaves	declare tls_leaves;kind tls_session;
+needs tls_open	declare release_tls_close;declare tls_open;kind tls_session;kind tls_trust;release tls_close;
+needs tls_read	declare tls_read;kind tls_session;
+needs tls_trust_these	declare release_tls_forget;declare tls_trust_these;kind tls_trust;release tls_forget;
+needs tls_version	declare tls_version;
+needs tls_why	declare tls_why;kind tls_session;
+needs tls_write	declare tls_write;kind tls_session;
+call tls_came	0 786
+call tls_close	787 447
+call tls_end	1235 473
+call tls_forget	1709 442
+call tls_is_ready	2152 417
+call tls_leaves	2570 730
+call tls_open	3301 599
+call tls_read	3901 789
+call tls_trust_these	4691 663
+call tls_version	5355 286
+call tls_why	5642 712
+call tls_write	6355 792
+declare release_tls_close	void @release_tls_close(void *) __asm__("tls_close");
+declare release_tls_forget	void @release_tls_forget(void *) __asm__("tls_forget");
+declare tls_came	int32_t @tls_came(void *, void *, uint64_t) __asm__("tls_came");
+declare tls_close	void @tls_close(void *) __asm__("tls_close");
+declare tls_end	int32_t @tls_end(void *) __asm__("tls_end");
+declare tls_forget	void @tls_forget(void *) __asm__("tls_forget");
+declare tls_is_ready	int32_t @tls_is_ready(void *) __asm__("tls_is_ready");
+declare tls_leaves	int32_t @tls_leaves(void *, void *, uint64_t) __asm__("tls_leaves");
+declare tls_open	void * @tls_open(void *, const char *) __asm__("tls_open");
+declare tls_read	int32_t @tls_read(void *, void *, uint64_t) __asm__("tls_read");
+declare tls_trust_these	void * @tls_trust_these(void *, uint64_t) __asm__("tls_trust_these");
+declare tls_version	const char * @tls_version(void) __asm__("tls_version");
+declare tls_why	int32_t @tls_why(void *, void *, uint64_t) __asm__("tls_why");
+declare tls_write	int32_t @tls_write(void *, void *, uint64_t) __asm__("tls_write");
+kind tls_session	address
+kind tls_trust	address
+release tls_close	release_tls_close
+release tls_forget	release_tls_forget
+values 7148
+
+-- tls_came
+local core, library = ...
+local C = library.find("tls_came")
+
+return function(session, bytes)
+	core.handle("tls_came, session", library.kinds.tls_session, session)
+	core.memory("tls_came, bytes", library.layouts.Bytes, bytes, 0)
+	core.apart("tls_came, session and bytes", session.cell, bytes.store, true, false)
+	local length_size = bytes.length
+	core.whole("tls_came, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or session.cell.leads_back or bytes.store.leads_back then call = core.calling(library, C, core.list(session, bytes)) end
+	local result = call(session.cell.pointer, bytes.p, length_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- tls_close
+local core, library = ...
+local C = library.find("tls_close")
+
+return function(session)
+	core.handle("tls_close, session", library.kinds.tls_session, session)
+	local cell = core.ending("tls_close", session, "tls_close", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- tls_end
+local core, library = ...
+local C = library.find("tls_end")
+
+return function(session)
+	core.handle("tls_end, session", library.kinds.tls_session, session)
+	local call = C
+	if library.callback_count > 0 or session.cell.leads_back then call = core.calling(library, C, core.list(session)) end
+	local result = call(session.cell.pointer)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- tls_forget
+local core, library = ...
+local C = library.find("tls_forget")
+
+return function(trust)
+	core.handle("tls_forget, trust", library.kinds.tls_trust, trust)
+	local cell = core.ending("tls_forget", trust, "tls_forget", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- tls_is_ready
+local core, library = ...
+local C = library.find("tls_is_ready")
+
+return function(session)
+	core.handle("tls_is_ready, session", library.kinds.tls_session, session)
+	local call = C
+	if library.callback_count > 0 or session.cell.leads_back then call = core.calling(library, C, core.list(session)) end
+	local result = call(session.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- tls_leaves
+local core, library = ...
+local C = library.find("tls_leaves")
+
+return function(session, room)
+	core.handle("tls_leaves, session", library.kinds.tls_session, session)
+	core.memory("tls_leaves, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.apart("tls_leaves, session and room", session.cell, room.store, true, true)
+	local size_size = room.length
+	core.whole("tls_leaves, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or session.cell.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(session, room)) end
+	local result = call(session.cell.pointer, room.p, size_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- tls_open
+local core, library = ...
+local C = library.find("tls_open")
+
+return function(trust, host)
+	core.sweep()
+	core.handle("tls_open, trust", library.kinds.tls_trust, trust)
+	core.text("tls_open, host", host)
+	local call = C
+	if library.callback_count > 0 or trust.cell.leads_back then call = core.calling(library, C, core.list(trust, host)) end
+	local result = call(trust.cell.pointer, host)
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.tls_session, result, library.endings.tls_close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- tls_read
+local core, library = ...
+local C = library.find("tls_read")
+
+return function(session, room)
+	core.handle("tls_read, session", library.kinds.tls_session, session)
+	core.memory("tls_read, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.apart("tls_read, session and room", session.cell, room.store, true, true)
+	local size_size = room.length
+	core.whole("tls_read, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or session.cell.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(session, room)) end
+	local result = call(session.cell.pointer, room.p, size_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- tls_trust_these
+local core, library = ...
+local C = library.find("tls_trust_these")
+
+return function(pem)
+	core.sweep()
+	core.memory("tls_trust_these, pem", library.layouts.Bytes, pem, 0)
+	local length_size = pem.length
+	core.whole("tls_trust_these, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or pem.store.leads_back then call = core.calling(library, C, core.list(pem)) end
+	local result = call(pem.p, length_size)
+	if result == nil then
+		core.raise()
+		return nil
+	end
+	local o1 = core.object(library.kinds.tls_trust, result, library.endings.tls_forget, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- tls_version
+local core, library = ...
+local C = library.find("tls_version")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call()
+	local o1 = core.string_at(result)
+	core.raise()
+	return o1
+end
+
+-- tls_why
+local core, library = ...
+local C = library.find("tls_why")
+
+return function(session, room)
+	core.handle("tls_why, session", library.kinds.tls_session, session)
+	core.memory("tls_why, room", library.layouts.Bytes, room, 0)
+	core.writable(room)
+	core.apart("tls_why, session and room", session.cell, room.store, true, true)
+	local size_size = room.length
+	core.whole("tls_why, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or session.cell.leads_back or room.store.leads_back then call = core.calling(library, C, core.list(session, room)) end
+	local result = call(session.cell.pointer, room.p, size_size)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- tls_write
+local core, library = ...
+local C = library.find("tls_write")
+
+return function(session, bytes)
+	core.handle("tls_write, session", library.kinds.tls_session, session)
+	core.memory("tls_write, bytes", library.layouts.Bytes, bytes, 0)
+	core.apart("tls_write, session and bytes", session.cell, bytes.store, true, false)
+	local length_size = bytes.length
+	core.whole("tls_write, length", length_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or session.cell.leads_back or bytes.store.leads_back then call = core.calling(library, C, core.list(session, bytes)) end
+	local result = call(session.cell.pointer, bytes.p, length_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+
+constant TLS_ENDED	-1

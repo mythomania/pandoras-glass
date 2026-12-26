@@ -12,7 +12,7 @@
 -- What the server can't do is nil in its OpenTexts. What it wants to change by itself, or to have shown, is refused. Why it refuses something isn't told in its words, as they can have the text in them.
 local folders = require("folders.folder")
 local helpers = require("writing.helper")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local json = require("web.json")
 local places_of = require("commands.places")
 local results = require("results")

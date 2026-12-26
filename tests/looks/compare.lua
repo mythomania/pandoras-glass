@@ -11,7 +11,7 @@
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/").install()
 local bit = require("bit")
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "org.example.Looks", log = print })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "org.example.Looks", log = print })
 local display = require("draw.list")
 local on_card = require("draw.on_card")
 local on_processor = require("draw.on_processor")

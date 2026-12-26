@@ -5,7 +5,7 @@
 -- Each request is one run, and what changes something is one transaction. A database from a stranger can say what is to be done when something changes (a trigger): the program is told to do nothing outside of the file then.
 -- Each column can hold any kind of value here, whatever type it was given, and what a column with a type makes of a value counts: "1" becomes 1 in a column of whole numbers. Row.change and add_rows fail then.
 -- What a view shows can be read, but not changed. Only one program at a time can write: another one that does means "not now".
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local made = require("commands.made.sqlite3")
 local places = require("commands.places")
 local results = require("results")
