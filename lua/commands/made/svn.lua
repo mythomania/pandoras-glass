@@ -6,31 +6,6 @@ local places = require("commands.places")
 --: local Call = words.Call
 local M = {}
 
---: OfSvn = { is = "svn", words = List(String), places = List(Place) }
---: extends(OfSvn, words.Argument)
-do
-	local command = {}
-	local function made(list, places)
-		--: is(list, List(String))
-		--: is(places, List(Place))
-		return { is = "svn", words = list, places = places }
-	end
-	--: is_function(made, { List(String), List(Place) }, { OfSvn })
-	function command.call(arguments) 
-		local list = {} --: is(list, List(words.Argument))
-		for index, argument in ipairs(arguments) do list[index] = argument end
-		return words.call("svn", {  }, list)
-	 end
-	--: is_function(command.call, { List(OfSvn) }, { Call })
-	function command.text(value) return made({ words.operand_text(value) }, {}) end
-	--: is_function(command.text, { String }, { OfSvn })
-	function command.path(place) return made({ place.path }, { place }) end
-	--: is_function(command.path, { Place }, { OfSvn })
-	function command.raw(value) return made({ words.text(value) }, {}) end
-	--: is_function(command.raw, { String }, { OfSvn })
-	M.itself = command
-end
-
 --: OfSvnAdd = { is = "svn add", words = List(String), places = List(Place) }
 --: extends(OfSvnAdd, words.Argument)
 do
@@ -71,6 +46,26 @@ do
 	--: is_function(command.no_auto_props, {  }, { OfSvnAdd })
 	function command.parents() return made({ "--parents" }, {}) end
 	--: is_function(command.parents, {  }, { OfSvnAdd })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnAdd })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnAdd })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnAdd })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnAdd })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnAdd })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnAdd })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnAdd })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnAdd })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnAdd })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnAdd })
 	M.add = command
 end
 
@@ -100,6 +95,26 @@ do
 	--: is_function(command.remove, {  }, { OfSvnAuth })
 	function command.show_passwords() return made({ "--show-passwords" }, {}) end
 	--: is_function(command.show_passwords, {  }, { OfSvnAuth })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnAuth })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnAuth })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnAuth })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnAuth })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnAuth })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnAuth })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnAuth })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnAuth })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnAuth })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnAuth })
 	M.auth = command
 end
 
@@ -153,6 +168,26 @@ do
 	--: is_function(command.show_c_function, { String, String, String, String }, { OfSvnBlame })
 	function command.force() return made({ "--force" }, {}) end
 	--: is_function(command.force, {  }, { OfSvnBlame })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnBlame })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnBlame })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnBlame })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnBlame })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnBlame })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnBlame })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnBlame })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnBlame })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnBlame })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnBlame })
 	M.blame = command
 end
 
@@ -182,6 +217,26 @@ do
 	--: is_function(command.revision, { String }, { OfSvnCat })
 	function command.ignore_keywords() return made({ "--ignore-keywords" }, {}) end
 	--: is_function(command.ignore_keywords, {  }, { OfSvnCat })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnCat })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnCat })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnCat })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnCat })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnCat })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnCat })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnCat })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnCat })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnCat })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnCat })
 	M.cat = command
 end
 
@@ -219,6 +274,26 @@ do
 	--: is_function(command.targets, { String }, { OfSvnChangelist })
 	function command.changelist(values) local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {}) end
 	--: is_function(command.changelist, { List(String) }, { OfSvnChangelist })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnChangelist })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnChangelist })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnChangelist })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnChangelist })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnChangelist })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnChangelist })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnChangelist })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnChangelist })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnChangelist })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnChangelist })
 	M.changelist = command
 end
 
@@ -256,6 +331,26 @@ do
 	--: is_function(command.force, {  }, { OfSvnCheckout })
 	function command.ignore_externals() return made({ "--ignore-externals" }, {}) end
 	--: is_function(command.ignore_externals, {  }, { OfSvnCheckout })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnCheckout })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnCheckout })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnCheckout })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnCheckout })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnCheckout })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnCheckout })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnCheckout })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnCheckout })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnCheckout })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnCheckout })
 	M.checkout = command
 end
 
@@ -295,6 +390,26 @@ do
 	--: is_function(command.quiet, {  }, { OfSvnCleanup })
 	function command.diff3_cmd(value) return made({ "--diff3-cmd", words.text(value) }, {  }) end
 	--: is_function(command.diff3_cmd, { String }, { OfSvnCleanup })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnCleanup })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnCleanup })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnCleanup })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnCleanup })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnCleanup })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnCleanup })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnCleanup })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnCleanup })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnCleanup })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnCleanup })
 	M.cleanup = command
 end
 
@@ -348,6 +463,26 @@ do
 	--: is_function(command.keep_changelists, {  }, { OfSvnCommit })
 	function command.include_externals() return made({ "--include-externals" }, {}) end
 	--: is_function(command.include_externals, {  }, { OfSvnCommit })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnCommit })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnCommit })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnCommit })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnCommit })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnCommit })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnCommit })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnCommit })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnCommit })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnCommit })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnCommit })
 	M.commit = command
 end
 
@@ -395,6 +530,26 @@ do
 	--: is_function(command.with_revprop, { String }, { OfSvnCopy })
 	function command.pin_externals() return made({ "--pin-externals" }, {}) end
 	--: is_function(command.pin_externals, {  }, { OfSvnCopy })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnCopy })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnCopy })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnCopy })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnCopy })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnCopy })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnCopy })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnCopy })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnCopy })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnCopy })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnCopy })
 	M.copy = command
 end
 
@@ -440,6 +595,26 @@ do
 	--: is_function(command.with_revprop, { String }, { OfSvnDelete })
 	function command.keep_local() return made({ "--keep-local" }, {}) end
 	--: is_function(command.keep_local, {  }, { OfSvnDelete })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnDelete })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnDelete })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnDelete })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnDelete })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnDelete })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnDelete })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnDelete })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnDelete })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnDelete })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnDelete })
 	M.delete = command
 end
 
@@ -523,6 +698,26 @@ do
 	--: is_function(command.show_copies_as_adds_, {  }, { OfSvnDiff })
 	function command.ignore_properties_() return made({ "--ignore-properties" }, {}) end
 	--: is_function(command.ignore_properties_, {  }, { OfSvnDiff })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnDiff })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnDiff })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnDiff })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnDiff })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnDiff })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnDiff })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnDiff })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnDiff })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnDiff })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnDiff })
 	M.diff = command
 end
 
@@ -564,7 +759,74 @@ do
 	--: is_function(command.ignore_externals, {  }, { OfSvnExport })
 	function command.ignore_keywords() return made({ "--ignore-keywords" }, {}) end
 	--: is_function(command.ignore_keywords, {  }, { OfSvnExport })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnExport })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnExport })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnExport })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnExport })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnExport })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnExport })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnExport })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnExport })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnExport })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnExport })
 	M.export = command
+end
+
+--: OfSvnHelp = { is = "svn help", words = List(String), places = List(Place) }
+--: extends(OfSvnHelp, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "svn help", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSvnHelp })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("svn", { "help" }, list)
+	 end
+	--: is_function(command.call, { List(OfSvnHelp) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSvnHelp })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSvnHelp })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSvnHelp })
+	function command.verbose() return made({ "--verbose" }, {}) end
+	--: is_function(command.verbose, {  }, { OfSvnHelp })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnHelp })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnHelp })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnHelp })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnHelp })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnHelp })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnHelp })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnHelp })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnHelp })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnHelp })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnHelp })
+	M.help = command
 end
 
 --: OfSvnImport = { is = "svn import", words = List(String), places = List(Place) }
@@ -615,6 +877,26 @@ do
 	--: is_function(command.with_revprop, { String }, { OfSvnImport })
 	function command.no_ignore() return made({ "--no-ignore" }, {}) end
 	--: is_function(command.no_ignore, {  }, { OfSvnImport })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnImport })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnImport })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnImport })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnImport })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnImport })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnImport })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnImport })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnImport })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnImport })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnImport })
 	M.import = command
 end
 
@@ -662,6 +944,28 @@ do
 	--: is_function(command.show_item, { String }, { OfSvnInfo })
 	function command.no_newline() return made({ "--no-newline" }, {}) end
 	--: is_function(command.no_newline, {  }, { OfSvnInfo })
+	function command.x_viewspec(value) return made({ "--x-viewspec", words.text(value) }, {  }) end
+	--: is_function(command.x_viewspec, { String }, { OfSvnInfo })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnInfo })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnInfo })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnInfo })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnInfo })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnInfo })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnInfo })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnInfo })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnInfo })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnInfo })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnInfo })
 	M.info = command
 end
 
@@ -705,6 +1009,26 @@ do
 	--: is_function(command.include_externals, {  }, { OfSvnList })
 	function command.search(value) return made({ "--search", words.text(value) }, {  }) end
 	--: is_function(command.search, { String }, { OfSvnList })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnList })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnList })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnList })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnList })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnList })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnList })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnList })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnList })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnList })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnList })
 	M.list = command
 end
 
@@ -744,6 +1068,26 @@ do
 	--: is_function(command.force, {  }, { OfSvnLock })
 	function command.quiet() return made({ "--quiet" }, {}) end
 	--: is_function(command.quiet, {  }, { OfSvnLock })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnLock })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnLock })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnLock })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnLock })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnLock })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnLock })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnLock })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnLock })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnLock })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnLock })
 	M.lock = command
 end
 
@@ -821,6 +1165,26 @@ do
 	--: is_function(command.search, { String }, { OfSvnLog })
 	function command.search_and(value) return made({ "--search-and", words.text(value) }, {  }) end
 	--: is_function(command.search_and, { String }, { OfSvnLog })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnLog })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnLog })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnLog })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnLog })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnLog })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnLog })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnLog })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnLog })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnLog })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnLog })
 	M.log = command
 end
 
@@ -888,6 +1252,26 @@ do
 	--: is_function(command.allow_mixed_revisions, {  }, { OfSvnMerge })
 	function command.verbose() return made({ "--verbose" }, {}) end
 	--: is_function(command.verbose, {  }, { OfSvnMerge })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnMerge })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnMerge })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnMerge })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnMerge })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnMerge })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnMerge })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnMerge })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnMerge })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnMerge })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnMerge })
 	M.merge = command
 end
 
@@ -929,6 +1313,26 @@ do
 	--: is_function(command.log, {  }, { OfSvnMergeinfo })
 	function command.incremental() return made({ "--incremental" }, {}) end
 	--: is_function(command.incremental, {  }, { OfSvnMergeinfo })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnMergeinfo })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnMergeinfo })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnMergeinfo })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnMergeinfo })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnMergeinfo })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnMergeinfo })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnMergeinfo })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnMergeinfo })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnMergeinfo })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnMergeinfo })
 	M.mergeinfo = command
 end
 
@@ -970,6 +1374,26 @@ do
 	--: is_function(command.encoding, { String }, { OfSvnMkdir })
 	function command.with_revprop(value) return made({ "--with-revprop", words.text(value) }, {  }) end
 	--: is_function(command.with_revprop, { String }, { OfSvnMkdir })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnMkdir })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnMkdir })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnMkdir })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnMkdir })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnMkdir })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnMkdir })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnMkdir })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnMkdir })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnMkdir })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnMkdir })
 	M.mkdir = command
 end
 
@@ -1017,6 +1441,26 @@ do
 	--: is_function(command.with_revprop, { String }, { OfSvnMove })
 	function command.revision(value) return made({ "--revision", words.text(value) }, {  }) end
 	--: is_function(command.revision, { String }, { OfSvnMove })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnMove })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnMove })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnMove })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnMove })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnMove })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnMove })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnMove })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnMove })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnMove })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnMove })
 	M.move = command
 end
 
@@ -1052,6 +1496,26 @@ do
 	--: is_function(command.reverse_diff, {  }, { OfSvnPatch })
 	function command.ignore_whitespace() return made({ "--ignore-whitespace" }, {}) end
 	--: is_function(command.ignore_whitespace, {  }, { OfSvnPatch })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnPatch })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnPatch })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnPatch })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnPatch })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnPatch })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnPatch })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnPatch })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnPatch })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnPatch })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnPatch })
 	M.patch = command
 end
 
@@ -1089,6 +1553,26 @@ do
 	--: is_function(command.revprop, {  }, { OfSvnPropdel })
 	function command.changelist(values) local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {}) end
 	--: is_function(command.changelist, { List(String) }, { OfSvnPropdel })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnPropdel })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnPropdel })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnPropdel })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnPropdel })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnPropdel })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnPropdel })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnPropdel })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnPropdel })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnPropdel })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnPropdel })
 	M.propdel = command
 end
 
@@ -1132,6 +1616,26 @@ do
 	--: is_function(command.with_revprop, { String }, { OfSvnPropedit })
 	function command.force() return made({ "--force" }, {}) end
 	--: is_function(command.force, {  }, { OfSvnPropedit })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnPropedit })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnPropedit })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnPropedit })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnPropedit })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnPropedit })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnPropedit })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnPropedit })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnPropedit })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnPropedit })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnPropedit })
 	M.propedit = command
 end
 
@@ -1177,6 +1681,26 @@ do
 	--: is_function(command.changelist, { List(String) }, { OfSvnPropget })
 	function command.show_inherited_props() return made({ "--show-inherited-props" }, {}) end
 	--: is_function(command.show_inherited_props, {  }, { OfSvnPropget })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnPropget })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnPropget })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnPropget })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnPropget })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnPropget })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnPropget })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnPropget })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnPropget })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnPropget })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnPropget })
 	M.propget = command
 end
 
@@ -1222,6 +1746,26 @@ do
 	--: is_function(command.changelist, { List(String) }, { OfSvnProplist })
 	function command.show_inherited_props() return made({ "--show-inherited-props" }, {}) end
 	--: is_function(command.show_inherited_props, {  }, { OfSvnProplist })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnProplist })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnProplist })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnProplist })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnProplist })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnProplist })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnProplist })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnProplist })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnProplist })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnProplist })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnProplist })
 	M.proplist = command
 end
 
@@ -1269,6 +1813,26 @@ do
 	--: is_function(command.force, {  }, { OfSvnPropset })
 	function command.changelist(values) local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {}) end
 	--: is_function(command.changelist, { List(String) }, { OfSvnPropset })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnPropset })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnPropset })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnPropset })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnPropset })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnPropset })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnPropset })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnPropset })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnPropset })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnPropset })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnPropset })
 	M.propset = command
 end
 
@@ -1296,6 +1860,26 @@ do
 	--: is_function(command.raw, { String }, { OfSvnRelocate })
 	function command.ignore_externals() return made({ "--ignore-externals" }, {}) end
 	--: is_function(command.ignore_externals, {  }, { OfSvnRelocate })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnRelocate })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnRelocate })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnRelocate })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnRelocate })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnRelocate })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnRelocate })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnRelocate })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnRelocate })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnRelocate })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnRelocate })
 	M.relocate = command
 end
 
@@ -1331,6 +1915,26 @@ do
 	--: is_function(command.quiet, {  }, { OfSvnResolve })
 	function command.accept(value) return made({ "--accept", words.text(value) }, {  }) end
 	--: is_function(command.accept, { String }, { OfSvnResolve })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnResolve })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnResolve })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnResolve })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnResolve })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnResolve })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnResolve })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnResolve })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnResolve })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnResolve })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnResolve })
 	M.resolve = command
 end
 
@@ -1364,6 +1968,26 @@ do
 	--: is_function(command.depth, { String }, { OfSvnResolved })
 	function command.quiet() return made({ "--quiet" }, {}) end
 	--: is_function(command.quiet, {  }, { OfSvnResolved })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnResolved })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnResolved })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnResolved })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnResolved })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnResolved })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnResolved })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnResolved })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnResolved })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnResolved })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnResolved })
 	M.resolved = command
 end
 
@@ -1401,6 +2025,26 @@ do
 	--: is_function(command.changelist, { List(String) }, { OfSvnRevert })
 	function command.remove_added() return made({ "--remove-added" }, {}) end
 	--: is_function(command.remove_added, {  }, { OfSvnRevert })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnRevert })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnRevert })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnRevert })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnRevert })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnRevert })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnRevert })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnRevert })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnRevert })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnRevert })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnRevert })
 	M.revert = command
 end
 
@@ -1448,6 +2092,26 @@ do
 	--: is_function(command.ignore_externals, {  }, { OfSvnStatus })
 	function command.changelist(values) local list = { "--changelist" } for _, value in ipairs(values) do list[#list + 1] = words.text(value) end return made(list, {}) end
 	--: is_function(command.changelist, { List(String) }, { OfSvnStatus })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnStatus })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnStatus })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnStatus })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnStatus })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnStatus })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnStatus })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnStatus })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnStatus })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnStatus })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnStatus })
 	M.status = command
 end
 
@@ -1495,6 +2159,26 @@ do
 	--: is_function(command.accept, { String }, { OfSvnSwitch })
 	function command.relocate() return made({ "--relocate" }, {}) end
 	--: is_function(command.relocate, {  }, { OfSvnSwitch })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnSwitch })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnSwitch })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnSwitch })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnSwitch })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnSwitch })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnSwitch })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnSwitch })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnSwitch })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnSwitch })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnSwitch })
 	M.switch = command
 end
 
@@ -1526,6 +2210,26 @@ do
 	--: is_function(command.force, {  }, { OfSvnUnlock })
 	function command.quiet() return made({ "--quiet" }, {}) end
 	--: is_function(command.quiet, {  }, { OfSvnUnlock })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnUnlock })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnUnlock })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnUnlock })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnUnlock })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnUnlock })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnUnlock })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnUnlock })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnUnlock })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnUnlock })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnUnlock })
 	M.unlock = command
 end
 
@@ -1577,6 +2281,26 @@ do
 	--: is_function(command.parents, {  }, { OfSvnUpdate })
 	function command.adds_as_modification() return made({ "--adds-as-modification" }, {}) end
 	--: is_function(command.adds_as_modification, {  }, { OfSvnUpdate })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnUpdate })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnUpdate })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnUpdate })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnUpdate })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnUpdate })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnUpdate })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnUpdate })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnUpdate })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnUpdate })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnUpdate })
 	M.update = command
 end
 
@@ -1604,6 +2328,26 @@ do
 	--: is_function(command.raw, { String }, { OfSvnUpgrade })
 	function command.quiet() return made({ "--quiet" }, {}) end
 	--: is_function(command.quiet, {  }, { OfSvnUpgrade })
+	function command.username(value) return made({ "--username", words.text(value) }, {  }) end
+	--: is_function(command.username, { String }, { OfSvnUpgrade })
+	function command.password(value) return made({ "--password", words.text(value) }, {  }) end
+	--: is_function(command.password, { String }, { OfSvnUpgrade })
+	function command.password_from_stdin() return made({ "--password-from-stdin" }, {}) end
+	--: is_function(command.password_from_stdin, {  }, { OfSvnUpgrade })
+	function command.no_auth_cache() return made({ "--no-auth-cache" }, {}) end
+	--: is_function(command.no_auth_cache, {  }, { OfSvnUpgrade })
+	function command.non_interactive() return made({ "--non-interactive" }, {}) end
+	--: is_function(command.non_interactive, {  }, { OfSvnUpgrade })
+	function command.force_interactive() return made({ "--force-interactive" }, {}) end
+	--: is_function(command.force_interactive, {  }, { OfSvnUpgrade })
+	function command.trust_server_cert() return made({ "--trust-server-cert" }, {}) end
+	--: is_function(command.trust_server_cert, {  }, { OfSvnUpgrade })
+	function command.trust_server_cert_failures(value) return made({ "--trust-server-cert-failures=" .. words.text(value) }, {  }) end
+	--: is_function(command.trust_server_cert_failures, { String }, { OfSvnUpgrade })
+	function command.config_dir(value) return made({ "--config-dir", words.text(value) }, {  }) end
+	--: is_function(command.config_dir, { String }, { OfSvnUpgrade })
+	function command.config_option(value) return made({ "--config-option", words.text(value) }, {  }) end
+	--: is_function(command.config_option, { String }, { OfSvnUpgrade })
 	M.upgrade = command
 end
 

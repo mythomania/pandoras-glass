@@ -1,21 +1,78 @@
--- A folder whose versions are kept, by whatever program.
+-- A folder whose versions are kept, by whatever program. What only some can do is Optional (docs/interfaces.md).
 --
 --   Repository:
---     list_versions(told): the newest first, as far as this folder has gone through them. What has come in from elsewhere at once is one version
---     save_version(description, told): the Version. It has all files as they are now, but for those that the program is told to ignore. Fails if
---       nothing has changed since the newest
+--     list_versions(told): the newest first, as far as this folder has gone through them. What has come in from elsewhere at once is one version, where
+--       the program keeps it as one
+--     list_unsaved(told): each file that isn't as in the newest version, but for those that the program is told to ignore
+--     list_open_merges(told): merges that were begun and not finished, also by an earlier run of the program or by somebody else. At most one
+--     save_version(description, told): the Version. It has all files as they are now. Fails if nothing has changed since the newest, or if a merge isn't finished
+--     save_some(chosen, told): the same, with only these changes of list_unsaved, each with the file as it is by then. The others stay unsaved
+--     save_parts(chosen, told): the same, but a file can also be saved as if it had other content, such as only one of two changes in it. The file itself stays
+--       as it is. content: nil for the file as it is
+--     is_seen_by_others: whether what is saved here is there for all others at once
+--     take_in_what_others_saved(told): only where others save into the same place. What isn't saved stays unsaved, and can be in a conflict
+--     undo_last(told): takes the last thing back that was done with the repository, whatever it was, and the files with it. Fails if something isn't saved
+--     list_names(told): the versions that have a name
 --   Version:
 --     bring_back(description, told): a new Version, in which all files are as they were in this one, and so are those in the folder. No version is
 --       lost by that, so it can be taken back the same way. Fails if something in the folder isn't saved, or if a file that is ignored is in the
 --       way. If the files are as they were already, it's the newest version, and there is no new one
+--     list_files(told): in no order. Links and what else isn't a file are among them, with where a link leads as content
+--     list_changes_since(other, told): what is different in this one. A file with a new name is one that is gone and one that is new: what came from what
+--       is a guess in most programs, and a move that is meant is the same in all of them that way
+--     add_name(name, told): for good, such as "1.0". Fails if another version has it
 --     saved_at_unix_seconds: when it was first saved, wherever that was
---   Once something is being changed, stop() doesn't stop it any more. If a change fails, all files are as they were.
+--   FileThen: read(told): its content in that version. For a file that isn't saved, that is as it is by then. list_lines(told): who wrote each line that is
+--     still there, and with which version; description: its first line
+--   Change: before, after: the file in both. nil if it wasn't there, or isn't any more
+--   Branches: lines of versions that are kept beside each other
+--     add(name, told): it begins with the newest version here, and the folder stays on the branch that it's on. Some programs keep that it was made as a
+--       version of its own
+--   Branch: is_current: whether what is saved goes there. Those of others, such as "origin/main", are how they were when get_versions was last called
+--     switch_to(told): the files become as in its newest version. Fails if something isn't saved or is in the way; nil where nothing can be saved
+--     merge(description, told): takes what is in this branch into the current one. Fails if something isn't saved or is in the way. The description isn't
+--       used if there is nothing to put together, or if the program keeps no version for that
+--     remove(told): fails if versions would be lost by it that are nowhere else
+--   Merged.is: "merged": version: the newest now. "nothing new": all was there already. "conflicted": both sides have changed the same, and somebody has to
+--     decide. Until then the merge is open, and nothing else can be saved. It stays open if the program ends
+--       settle(content, told), settle_by_removing(told): what the file is to be. It can be decided again until the end
+--       finish(description, told): the Version. Fails if a conflict isn't settled
+--       give_up(told): everything as it was before the merge. nil where that isn't known any more
+--   Conflict: before: what both came from; ours, theirs. nil: it wasn't there, or the program doesn't say
+--   Sources: other places with versions of the same. get_versions(told): brings what is new there, into branches with the name of the source before
+--     theirs; nothing here changes until one of these is merged. send_versions(told): what the current branch has, to the one of the same name. If that has
+--     versions that aren't here, it fails, unless the program can keep both side by side there. A program that keeps no names for sources takes the
+--     address as the name, whatever is given to add. Got.is: "done"; "needs login": nothing was done, and go_on(login, told) tries it with that
+--
+--   Once something is being changed, stop() doesn't stop it any more. If a change fails, all files are as they were. What comes from another repository
+--   fails everywhere.
 local results = require("results")
 
 local M = {}
 
 --: local Running = results.Running
---: Version = { description = String, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ String, results.Told(Version) }, { Running }) }
---: Repository = { list_versions = Function({ results.Told(results.Part(Version)) }, { Running }), save_version = Function({ String, results.Told(Version) }, { Running }) }
+--: local Nothing = results.Nothing
+--: Line = { text = String, author_name = String, saved_at_unix_seconds = Number, description = String }
+--: FileThen = { path = String, read = Function({ results.Told(String) }, { Running }), list_lines = Optional(Function({ results.Told(List(Line)) }, { Running })) }
+--: Change = { path = String, before = Optional(FileThen), after = Optional(FileThen) }
+--: Version = { description = String, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ String, results.Told(Version) }, { Running }), list_files = Function({ results.Told(results.Part(FileThen)) }, { Running }), list_changes_since = Function({ Version, results.Told(List(Change)) }, { Running }), add_name = Optional(Function({ String, results.Told(Nothing) }, { Running })) }
+--: NamedVersion = { name = String, version = Version, remove = Function({ results.Told(Nothing) }, { Running }) }
+--: SomeToSave = { description = String, changes = List(Change) }
+--: PartToSave = { change = Change, content = Optional(String) }
+--: PartsToSave = { description = String, parts = List(PartToSave) }
+--: Conflict = { path = String, before = Optional(FileThen), ours = Optional(FileThen), theirs = Optional(FileThen), settle = Function({ String, results.Told(Nothing) }, { Running }), settle_by_removing = Function({ results.Told(Nothing) }, { Running }) }
+--: Conflicted = { is = "conflicted", conflicts = List(Conflict), finish = Function({ String, results.Told(Version) }, { Running }), give_up = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: MergedVersion = { is = "merged", version = Version }
+--: NothingNew = { is = "nothing new" }
+--: Merged = OneOf(MergedVersion, NothingNew, Conflicted)
+--: Branch = { name = String, is_current = Boolean, list_versions = Function({ results.Told(results.Part(Version)) }, { Running }), merge = Function({ String, results.Told(Merged) }, { Running }), switch_to = Optional(Function({ results.Told(Nothing) }, { Running })), remove = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: Branches = { list = Function({ results.Told(List(Branch)) }, { Running }), add = Function({ String, results.Told(Branch) }, { Running }) }
+--: GotAll = { is = "done" }
+--: NeedsLogin = { is = "needs login", for_what = String, go_on = Function({ results.Login, results.Told(Got) }, { Running }) }
+--: Got = OneOf(GotAll, NeedsLogin)
+--: Source = { name = String, address = String, get_versions = Function({ results.Told(Got) }, { Running }), send_versions = Function({ results.Told(Got) }, { Running }), remove = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: NewSource = { name = String, address = String }
+--: Sources = { list = Function({ results.Told(List(Source)) }, { Running }), add = Optional(Function({ NewSource, results.Told(Source) }, { Running })) }
+--: Repository = { is_seen_by_others = Boolean, list_versions = Function({ results.Told(results.Part(Version)) }, { Running }), list_unsaved = Function({ results.Told(List(Change)) }, { Running }), list_open_merges = Function({ results.Told(List(Conflicted)) }, { Running }), save_version = Function({ String, results.Told(Version) }, { Running }), save_some = Function({ SomeToSave, results.Told(Version) }, { Running }), save_parts = Optional(Function({ PartsToSave, results.Told(Version) }, { Running })), take_in_what_others_saved = Optional(Function({ results.Told(Merged) }, { Running })), undo_last = Optional(Function({ results.Told(Nothing) }, { Running })), list_names = Optional(Function({ results.Told(List(NamedVersion)) }, { Running })), branches = Optional(Branches), sources = Optional(Sources) }
 
 return M

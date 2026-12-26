@@ -4,6 +4,8 @@
 --     it said means that somebody else is using the repository now
 --   running.run(runner, steps, call, fail, next): next(output) if it returned 0, or else fail(Trouble)
 --   running.look(...): the same, for a command that changes nothing: if it was ended from outside, that isn't unclear
+--   running.ask(runner, steps, call, how, fail, next): the same as both, next(output, said): said: what it told people. how:
+--     { is_change, input, environment, network }: input: what the program reads. environment: besides that of the runner. network: whether it needs that
 --   running.queued(runner, start, told) -> a Running: start(steps, told) once all before it have told what became of them
 --   running.clash(folder, tracked, wanted, steps, fail, next): next(path) with one of the paths `wanted` that would take the place of something that
 --     isn't one of the paths `tracked`, or next(nil)
@@ -25,30 +27,37 @@ function M.new(options)
 end
 --: is_function(M.new, { Options }, { Runner })
 
-local function run(runner, steps, call, is_change, fail, next_)
+--: How = { is_change = Boolean, input = Optional(String), environment = Optional(List(String)), network = Optional(Boolean) }
+function M.ask(runner, steps, call, how, fail, next_)
 	--: is(runner, Runner)
 	--: is(steps, results.Steps)
 	--: is(call, words.Call)
-	--: is(is_change, Boolean)
+	--: is(how, How)
 	--: is(fail, Fail)
-	--: is(next_, Function({ String }, {}))
-	local output, said = {}, {}
-	--: is(output, List(String)); is(said, List(String))
-	local own, why, refusal = runner.program:run(call, { directory = runner.place, environment = runner.environment, input = nil, network = nil, notes_files = nil }, {
+	--: is(next_, Function({ String, String }, {}))
+	local output, said, input, environment = {}, {}, how.input, {}
+	--: is(output, List(String)); is(said, List(String)); is(environment, List(String))
+	for _, one in ipairs(runner.environment) do environment[#environment + 1] = one end
+	for _, one in ipairs(how.environment or {}) do environment[#environment + 1] = one end
+	local own, why, refusal = runner.program:run(call, { directory = runner.place, environment = environment, input = input ~= nil, network = how.network, notes_files = nil }, {
 		output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
-			if ending.code == 0 then return next_(table.concat(output)) end
+			if ending.code == 0 then return next_(table.concat(output), table.concat(said)) end
 			local words_said = table.concat(said):gsub("%s+$", "")
 			local code = ending.code
 			if code then
 				if runner.is_busy(words_said) then return fail({ is = "not now", why = words_said, again_in_ms = nil }) end
 				return fail(results.failed(words_said ~= "" and words_said or ("%s ended with %d"):format(runner.program.name, code)))
 			end
-			if is_change then return fail({ is = "unclear", why = runner.program.name .. " was ended while it changed something" }) end
+			if how.is_change then return fail({ is = "unclear", why = runner.program.name .. " was ended while it changed something" }) end
 			if ending.stopped then return fail({ is = "stopped" }) end
 			fail({ is = "not now", why = runner.program.name .. " was ended", again_in_ms = nil })
 		end })
 	if own then
 		local running = own
+		if input then
+			running:write(input)
+			running:finish_input()
+		end
 		return steps.now({ stop = function() running:stop() end })
 	end
 	local reason = why or "it can't be started"
@@ -56,11 +65,11 @@ local function run(runner, steps, call, is_change, fail, next_)
 		if refusal == "not_now" then fail({ is = "not now", why = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.tools.now_ms())
 end
---: is_function(run, { Runner, results.Steps, words.Call, Boolean, Fail, Function({ String }, {}) }, {})
+--: is_function(M.ask, { Runner, results.Steps, words.Call, How, Fail, Function({ String, String }, {}) }, {})
 
-function M.run(runner, steps, call, fail, next_) run(runner, steps, call, true, fail, next_) end
+function M.run(runner, steps, call, fail, next_) M.ask(runner, steps, call, { is_change = true }, fail, function(output) next_(output) end) end
 --: is_function(M.run, { Runner, results.Steps, words.Call, Fail, Function({ String }, {}) }, {})
-function M.look(runner, steps, call, fail, next_) run(runner, steps, call, false, fail, next_) end
+function M.look(runner, steps, call, fail, next_) M.ask(runner, steps, call, { is_change = false }, fail, function(output) next_(output) end) end
 --: is_function(M.look, { Runner, results.Steps, words.Call, Fail, Function({ String }, {}) }, {})
 
 function M.queued(runner, start, told)
