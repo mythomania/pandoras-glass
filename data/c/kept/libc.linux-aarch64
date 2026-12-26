@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 74ddee78b9b652ad data/c/claims/libc/looked-up.claims
+input b687e45af8563501 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -217,6 +217,7 @@ needs fcntl.F_SETFL	declare fcntl_F_SETFL;kind Descriptor;
 needs flock	declare flock;kind Descriptor;
 needs fsync	declare fsync;kind Descriptor;
 needs ftruncate	declare ftruncate;kind Descriptor;
+needs futimens	declare type_timespec;declare futimens;layout timespec;kind Descriptor;
 needs getcwd	declare getcwd;
 needs getegid	declare getegid;
 needs geteuid	declare geteuid;
@@ -305,6 +306,7 @@ needs statx	declare type_statx;declare statx;layout statx;kind Descriptor;
 needs strerror	declare strerror;
 needs symlink	declare symlink;
 needs sync	declare sync;
+needs syncfs	declare syncfs;kind Descriptor;
 needs syscall.SYS_ioctl	declare release_close;declare syscall_SYS_ioctl;kind Descriptor;release close;
 needs syscall.SYS_landlock_create_ruleset	declare type_landlock_ruleset_attr;declare release_close;declare syscall_SYS_landlock_create_ruleset;layout landlock_ruleset_attr;kind Descriptor;release close;
 needs syscall.SYS_landlock_restrict_self	declare syscall_SYS_landlock_restrict_self;kind Descriptor;
@@ -341,97 +343,99 @@ call fcntl.F_SETFL	9879 693
 call flock	10573 635
 call fsync	11209 494
 call ftruncate	11704 635
-call getcwd	12340 631
-call getegid	12972 272
-call geteuid	13245 272
-call getgid	13518 270
-call getpgrp	13789 411
-call getpid	14201 270
-call getppid	14472 272
-call getsockname	14745 1050
-call getuid	15796 270
-call getxattr	16067 740
-call inotify_add_watch	16808 674
-call inotify_init1	17483 668
-call inotify_rm_watch	18152 610
-call kill	18763 521
-call lgetxattr	19285 746
-call link	20032 477
-call listen	20510 580
-call listxattr	21091 764
-call llistxattr	21856 769
-call lremovexattr	22626 519
-call lseek	23146 726
-call lsetxattr	23873 862
-call lstat	24736 552
-call memfd_create	25289 714
-call mkdir	26004 605
-call open	26610 717
-call open.O_CREAT	27328 927
-call opendir	28256 549
-call pipe2	28806 856
-call poll	29663 893
-call posix_openpt	30557 675
-call posix_spawn	31233 1065
-call posix_spawn_file_actions_addchdir_np	32299 617
-call posix_spawn_file_actions_addclose	32917 607
-call posix_spawn_file_actions_adddup2	33525 1065
-call posix_spawn_file_actions_addopen	34591 928
-call posix_spawn_file_actions_destroy	35520 613
-call posix_spawn_file_actions_init	36134 590
-call posix_spawnattr_destroy	36725 567
-call posix_spawnattr_init	37293 555
-call posix_spawnattr_setflags	37849 668
-call prctl.PR_SET_NO_NEW_PRIVS	38518 901
-call prctl.PR_SET_PDEATHSIG	39420 515
-call prctl.PR_SET_SECCOMP	39936 992
-call pread	40929 885
-call ptsname_r	41815 732
-call pwrite	42548 837
-call read	43386 789
-call readdir	44176 555
-call readlink	44732 687
-call realpath	45420 662
-call recvmsg	46083 1071
-call removexattr	47155 515
-call rename	47671 485
-call renameat2	48157 895
-call rmdir	49053 441
-call sendmsg	49495 1083
-call setpriority	50579 663
-call setrlimit	51243 690
-call setsid	51934 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	52344 1005
-call setsockopt.SO_REUSEADDR	53350 943
-call setsockopt.TCP_NODELAY	54294 937
-call setusershell	55232 227
-call setxattr	55460 855
-call sigaddset	56316 658
-call sigemptyset	56975 531
-call sigismember	57507 658
-call sigpending	58166 528
-call sigprocmask	58695 1024
-call sigtimedwait	59720 1104
-call socket	60825 945
-call socketpair	61771 1083
-call stat	62855 548
-call statvfs	63404 570
-call statx	63975 998
-call strerror	64974 357
-call symlink	65332 489
-call sync	65822 211
-call syscall.SYS_ioctl	66034 921
-call syscall.SYS_landlock_create_ruleset	66956 1091
-call syscall.SYS_landlock_restrict_self	68048 785
-call syscall.SYS_pidfd_open	68834 759
-call tcgetattr	69594 701
-call tcsetwinsize	70296 689
-call tzset	70986 213
-call unlink	71200 444
-call unlockpt	71645 503
-call vhangup	72149 401
-call waitpid	72551 771
-call write	73323 740
+call futimens	12340 764
+call getcwd	13105 631
+call getegid	13737 272
+call geteuid	14010 272
+call getgid	14283 270
+call getpgrp	14554 411
+call getpid	14966 270
+call getppid	15237 272
+call getsockname	15510 1050
+call getuid	16561 270
+call getxattr	16832 740
+call inotify_add_watch	17573 674
+call inotify_init1	18248 668
+call inotify_rm_watch	18917 610
+call kill	19528 521
+call lgetxattr	20050 746
+call link	20797 477
+call listen	21275 580
+call listxattr	21856 764
+call llistxattr	22621 769
+call lremovexattr	23391 519
+call lseek	23911 726
+call lsetxattr	24638 862
+call lstat	25501 552
+call memfd_create	26054 714
+call mkdir	26769 605
+call open	27375 717
+call open.O_CREAT	28093 927
+call opendir	29021 549
+call pipe2	29571 856
+call poll	30428 893
+call posix_openpt	31322 675
+call posix_spawn	31998 1065
+call posix_spawn_file_actions_addchdir_np	33064 617
+call posix_spawn_file_actions_addclose	33682 607
+call posix_spawn_file_actions_adddup2	34290 1065
+call posix_spawn_file_actions_addopen	35356 928
+call posix_spawn_file_actions_destroy	36285 613
+call posix_spawn_file_actions_init	36899 590
+call posix_spawnattr_destroy	37490 567
+call posix_spawnattr_init	38058 555
+call posix_spawnattr_setflags	38614 668
+call prctl.PR_SET_NO_NEW_PRIVS	39283 901
+call prctl.PR_SET_PDEATHSIG	40185 515
+call prctl.PR_SET_SECCOMP	40701 992
+call pread	41694 885
+call ptsname_r	42580 732
+call pwrite	43313 837
+call read	44151 789
+call readdir	44941 555
+call readlink	45497 687
+call realpath	46185 662
+call recvmsg	46848 1071
+call removexattr	47920 515
+call rename	48436 485
+call renameat2	48922 895
+call rmdir	49818 441
+call sendmsg	50260 1083
+call setpriority	51344 663
+call setrlimit	52008 690
+call setsid	52699 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	53109 1005
+call setsockopt.SO_REUSEADDR	54115 943
+call setsockopt.TCP_NODELAY	55059 937
+call setusershell	55997 227
+call setxattr	56225 855
+call sigaddset	57081 658
+call sigemptyset	57740 531
+call sigismember	58272 658
+call sigpending	58931 528
+call sigprocmask	59460 1024
+call sigtimedwait	60485 1104
+call socket	61590 945
+call socketpair	62536 1083
+call stat	63620 548
+call statvfs	64169 570
+call statx	64740 998
+call strerror	65739 357
+call symlink	66097 489
+call sync	66587 211
+call syncfs	66799 497
+call syscall.SYS_ioctl	67297 921
+call syscall.SYS_landlock_create_ruleset	68219 1091
+call syscall.SYS_landlock_restrict_self	69311 785
+call syscall.SYS_pidfd_open	70097 759
+call tcgetattr	70857 701
+call tcsetwinsize	71559 689
+call tzset	72249 213
+call unlink	72463 444
+call unlockpt	72908 503
+call vhangup	73412 401
+call waitpid	73814 771
+call write	74586 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -453,6 +457,7 @@ declare fcntl_F_SETFL	int32_t @fcntl_F_SETFL(int32_t, int32_t, int32_t) __asm__(
 declare flock	int32_t @flock(int32_t, int32_t) __asm__("flock");
 declare fsync	int32_t @fsync(int32_t) __asm__("fsync");
 declare ftruncate	int32_t @ftruncate(int32_t, int64_t) __asm__("ftruncate");
+declare futimens	int32_t @futimens(int32_t, void *) __asm__("futimens");
 declare getcwd	const char * @getcwd(void *, uint64_t) __asm__("getcwd");
 declare getegid	uint32_t @getegid(void) __asm__("getegid");
 declare geteuid	uint32_t @geteuid(void) __asm__("geteuid");
@@ -536,6 +541,7 @@ declare statx	int32_t @statx(int32_t, const char *, int32_t, uint32_t, void *) _
 declare strerror	const char * @strerror(int32_t) __asm__("strerror");
 declare symlink	int32_t @symlink(const char *, const char *) __asm__("symlink");
 declare sync	void @sync(void) __asm__("sync");
+declare syncfs	int32_t @syncfs(int32_t) __asm__("syncfs");
 declare syscall_SYS_ioctl	int64_t @syscall_SYS_ioctl(int64_t, int32_t, int32_t, int32_t) __asm__("syscall");
 declare syscall_SYS_landlock_create_ruleset	int64_t @syscall_SYS_landlock_create_ruleset(int64_t, void *, uint64_t, uint32_t) __asm__("syscall");
 declare syscall_SYS_landlock_restrict_self	int64_t @syscall_SYS_landlock_restrict_self(int64_t, int32_t, uint32_t) __asm__("syscall");
@@ -571,28 +577,28 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	74064 466
-layout dirent	74531 864
-layout iovec	75396 1037
-layout landlock_ruleset_attr	76434 3979
-layout msghdr	80414 2792
-layout pollfd	83207 1642
-layout rlimit	84850 739
-layout siginfo_t	85590 2295
-layout sigset_t	87886 195
-layout sock_filter	88082 1692
-layout sock_fprog	89775 995
-layout stat	90771 3062
-layout statvfs	93834 1480
-layout statx	95315 4266
-layout termios	99582 817
-layout timespec	100400 759
-layout winsize	101160 1230
+layout cmsghdr	75327 466
+layout dirent	75794 864
+layout iovec	76659 1037
+layout landlock_ruleset_attr	77697 3979
+layout msghdr	81677 2792
+layout pollfd	84470 1642
+layout rlimit	86113 739
+layout siginfo_t	86853 2295
+layout sigset_t	89149 195
+layout sock_filter	89345 1692
+layout sock_fprog	91038 995
+layout stat	92034 3062
+layout statvfs	95097 1480
+layout statx	96578 4266
+layout termios	100845 817
+layout timespec	101663 759
+layout winsize	102423 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 102391
+values 103654
 
 -- accept4
 local core, library = ...
@@ -1035,6 +1041,30 @@ return function(fd, length)
 		return false, reason ~= 0 and reason or nil
 	end
 	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- futimens
+local core, library = ...
+local C = library.find("futimens")
+
+return function(fd, times)
+	core.handle("futimens, fd", library.kinds.Descriptor, fd)
+	if times ~= nil then
+		core.memory("futimens, times", library.layouts.timespec, times, 2)
+	end
+	if times then core.connect("futimens, times", times, true, core.none, library) end
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or times and times.store.leads_back then call = core.calling(library, C, core.list(fd, times)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, (times and times.p))
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
 	core.raise()
 	return o1
 end
@@ -2804,6 +2834,26 @@ return function()
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	call()
 	core.raise()
+end
+
+-- syncfs
+local core, library = ...
+local C = library.find("syncfs")
+
+return function(fd)
+	core.handle("syncfs, fd", library.kinds.Descriptor, fd)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
 end
 
 -- syscall.SYS_ioctl, which is C's syscall

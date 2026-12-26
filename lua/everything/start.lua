@@ -211,7 +211,7 @@ local function write_look(bytes)
 	local ok, trouble = sys.replace_file(target, bytes)
 	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
 end
-look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "data", "text", "unknown" }, problem = function()
+look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
 end, now_ms = sys.now_ms, wake = sys.wake, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
@@ -344,6 +344,19 @@ local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow 
 	for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
 	return false
 end }
+-- Files with the name of a film and an ending of subtitles, also with something in between, such as a language.
+local SUBTITLES = { srt = true, ass = true, ssa = true, vtt = true }
+local function subtitles_beside(path)
+	local folder, name = path:match("^(.*)/([^/]*)$")
+	local stem, out = name and name:match("^(.+)%.[^.]*$"), {}
+	if not stem then return out end
+	for _, one in ipairs(sys.files.list(folder == "" and "/" or folder) or {}) do
+		local ending = one.name:sub(1, #stem + 1) == stem .. "." and one.name:match("%.([^.]+)$")
+		if ending and one.name ~= name and SUBTITLES[ending:lower()] then out[#out + 1] = { path = folder .. "/" .. one.name, name = one.name } end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas)
 local ways = {
@@ -352,6 +365,9 @@ local ways = {
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata }) }),
+	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
+		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
+	end }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
@@ -511,7 +527,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
+	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 
 local page
 if on_web then

@@ -67,13 +67,23 @@ function M.add(out, grid, shown, around)
 			around.say("Copied")
 		end
 	end)
-	if not grid.can_change then return end
-	add("paste_cells", function()
+	local begin = around.begin_edit
+	if not grid.can_change and (not grid.o.writes or not begin) then return end
+	-- Each turns on editing, so that they're found without it.
+	local function add_change(id, run)
+		--: is(id, String); is(run, Function({}, {}))
+		add(id, function()
+			if not grid.can_change and begin then begin() end
+			run()
+		end)
+	end
+	--: is_function(add_change, { String, Function({}, {}) }, {})
+	add_change("paste_cells", function()
 		around.copied(function(given) if given then shown:take(given) else around.say("The clipboard is empty.") end end)
 	end)
-	add("edit_cell", function() grid:begin(nil) end)
-	if table_.adds then add("add_row", function() grid:add_row() end) end
-	if table_.removes then add("remove_rows", function() grid:remove_rows() end) end
+	add_change("edit_cell", function() grid:begin(nil) end)
+	if table_.adds then add_change("add_row", function() grid:add_row() end) end
+	if table_.removes then add_change("remove_rows", function() grid:remove_rows() end) end
 end
 --: is_function(M.add, { List(invoking.Action), grids.Grid, grid_shown.Shown, way.Around }, {})
 

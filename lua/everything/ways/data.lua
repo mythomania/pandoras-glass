@@ -602,7 +602,20 @@ return function(tools, coloring, view_of, schemas_)
 					around.copy(selections.text(structure.path()))
 					around.say("Copied: " .. structure.path())
 				end) end
-				if not can then return out end
+				local begin = around.begin_edit
+				if not can then
+					if begin and tools_now() then
+						add("add_entry", function()
+							begin()
+							structure.add()
+						end)
+						if structure.removing() then add("remove_entry", function()
+							begin()
+							structure.remove()
+						end) end
+					end
+					return out
+				end
 				add("add_entry", structure.add)
 				if structure.removing() then add("remove_entry", structure.remove) end
 				if not one or one.kind == "comment" then return out end

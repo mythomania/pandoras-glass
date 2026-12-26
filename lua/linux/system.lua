@@ -506,7 +506,7 @@ return function(opts)
 			--: is(is_low, Optional(Boolean))
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
 			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
-			return { at = disk.at, close = function()
+			return { at = disk.at, copy = disk.copy, close = function()
 				disk.close()
 				watch.close()
 			end }
