@@ -15,6 +15,14 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
+-- A start without anything to open and without the right to come to the front only calls up finding. If the program runs already, that's done with
+-- the C library alone (linux.calling), about 10 ms instead of 70. The name is the one that only_one gets below, for the folder that the system has for the state.
+if #arg == 0 and jit.os == "Linux" and (os.getenv("XDG_ACTIVATION_TOKEN") or "") == "" then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local state_home = os.getenv("XDG_STATE_HOME") or ""
+	if state_home == "" then state_home = require("path").join(os.getenv("HOME") or "/", ".local/state") end
+	if require("linux.calling")(few.c, few.memory, "everything " .. require("path").join(state_home, "everything")) then os.exit(0) end
+end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
 local home = sys.home
 local state, on_web, on_web_changes
@@ -663,7 +671,30 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = people, bindings = keys, slots = shipped.slots, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	anywhere = (function()
+		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
+		local command = sys.files.realpath(root .. "/bin/everything") or root .. "/bin/everything"
+		local hint = "To open search from anywhere, set a key for this command in your desktop's keyboard settings: " .. command
+		if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") then hint = "To open search from anywhere, add a line such as this to your Hyprland configuration: bind = SUPER, space, exec, " .. command end
+		return { keys = sys.keys, hint = hint }
+	end)(),
+	sources = (function()
+		local searched = require("everything.sources")
+		local out = {} --: is(out, List(searched.Source))
+		-- Each is loaded when a text is first read by it.
+		for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
+			local said = shipped.sources[one.id]
+			if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
+		end
+		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
+		local apps = shipped.sources.applications
+		if apps and sys.applications then
+			local tools = { now_ms = sys.now_ms, wake = sys.wake }
+			out[#out + 1] = require("everything.application_source")({ id = "applications", label = apps.label, scope = apps.scope, tools = tools, say = function(text) program.say(text) end, load = function() return sys.applications(disk.at) end })
+		end
+		return out
+	end)(),
+	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 
@@ -696,8 +727,9 @@ repeat
 			windows:run()
 			if program.is_opening() then sys.wait(100)
 			-- Others can go on looking at what is shared.
-			elseif (sharing.handing() or sharing.is_preparing()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
-		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing()))
+			-- Nor does it end without a window if the person wants it to stay, to be called up again.
+			elseif (sharing.handing() or sharing.is_preparing() or program.stays()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing() or program.stays()))
 		return true
 	end, function(e)
 		e = tostring(e)

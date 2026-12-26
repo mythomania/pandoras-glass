@@ -6,6 +6,7 @@
 --     directory: a Place, where a game runs that doesn't say so. place_of(path) -> a Place, or nil: for one that does. languages: { "de" }: for names and
 --       descriptions, in this order
 -- What needs a terminal is left out, as are files that aren't to be shown.
+local entries = require("programs.desktop_entry")
 local folders = require("folders.folder")
 local games = require("games.game")
 local places = require("commands.places")
@@ -14,53 +15,7 @@ local running = require("games.running")
 
 --: Options = { tools = results.Tools, runner = running.Runner, folders = List(folders.Folder), find_program = Function({ String }, { Optional(String) }), directory = places.Place, place_of = Function({ String }, { Optional(places.Place) }), languages = List(String) }
 
-local ESCAPES = { s = " ", n = "\n", t = "\t", r = "\r", ["\\"] = "\\" }
---: is(ESCAPES, Map(String, String))
-
-local function read(text)
-	--: is(text, String)
-	local all, is_own = {}, false
-	--: is(all, Map(String, String))
-	for line in text:gmatch("[^\r\n]+") do
-		local group = line:match("^%[(.*)%]%s*$")
-		if group then is_own = group == "Desktop Entry"
-		elseif is_own and not line:find("^%s*#") then
-			local key, value = line:match("^([%w@_.%[%]-]+)%s*=%s*(.-)%s*$")
-			if key and value then all[key] = value:gsub("\\(.)", ESCAPES) end
-		end
-	end
-	return all
-end
---: is_function(read, { String }, { Map(String, String) })
-
--- The words of Exec, without its field codes, as no file is given (section "The Exec key").
-local function words_of(exec)
-	--: is(exec, String)
-	local all, word, is_quoted, at = {}, nil, false, 1
-	--: is(all, List(String)); is(word, Optional(String))
-	while at <= #exec do
-		local sign = exec:sub(at, at)
-		if is_quoted then
-			if sign == '"' then is_quoted = false
-			elseif sign == "\\" then
-				at = at + 1
-				word = (word or "") .. exec:sub(at, at)
-			else word = (word or "") .. sign end
-		elseif sign == '"' then word, is_quoted = word or "", true
-		elseif sign == "%" then
-			at = at + 1
-			if exec:sub(at, at) == "%" then word = (word or "") .. "%" end
-		elseif sign:find("%s") then
-			if word then all[#all + 1] = word end
-			word = nil
-		else word = (word or "") .. sign end
-		at = at + 1
-	end
-	if is_quoted then return nil end
-	if word then all[#all + 1] = word end
-	return all
-end
---: is_function(words_of, { String }, { Optional(List(String)) })
+local read, words_of = entries.read, entries.words
 
 local function desktop_entries(options)
 	--: is(options, Options)
