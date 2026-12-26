@@ -36,20 +36,22 @@ now. It goes on by itself, and tells `started` again then, with whether somethin
 ### Seeing everything that is done (`lua/watching.lua`)
 
 Whoever wants to log puts a wrapper around an interface: `folder_watched.Folder(folder, watcher)` is a Folder, too. Its functions tell the
-watcher, and so do those of all that it gives out, such as the files in it. One wrapper serves every impl.
+watcher, and so do those of all that it gives out, such as the files in it. One wrapper serves every impl. `watching.log(tools, write)` is a
+watcher that writes lines. What was given and told is in them, cut to 60 bytes for each text, so a log holds what is private.
 
 A wrapper for all interfaces can't be a function that the typechecker accepts: it would have to replace functions with any
-parameters in tables with any fields, and there is no `any`. So `tools/watched.lua` writes it from the annotations of the interface, and the
-typechecker checks what it wrote. A log is written once, against `Watcher`. A test writes the wrappers again and fails if one differs.
+parameters in tables with any fields, and there is no `any`. What it does with one function it can: `lua/watching.lua` has that once, for any
+types. Which functions there are, `tools/watched/write.lua` writes from the annotations of the interface, and the typechecker checks what it
+wrote. A test writes the wrappers again and fails if one differs.
 
 ## The interfaces
 
 Each is in its file, with what it promises. Why they are so:
 
-**Folder** (disk, SFTP, WebDAV, S3, ZIP). `add_file` never overwrites. `replace` and `remove` fail if the file isn't the one that was listed any
+**Folder** (disk, SFTP, WebDAV, S3). `add_file` never overwrites. `replace` and `remove` fail if the file isn't the one that was listed any
 more, so nothing is lost that nobody has seen. Only an empty folder can be removed: removing all that is in it is done with
-`folder.remove_with_contents`, so each removal goes through the interface and is seen by who watches. Renaming isn't there: S3 and ZIP have
-none, and done as copy and remove it can stop halfway.
+`folder.remove_with_contents`, so each removal goes through the interface and is seen by who watches. Renaming isn't there: S3 has none, and
+done as copy and remove it can stop halfway.
 
 **Mailbox** and **MailSender** (IMAP; SMTP; Mailpit's API for both). Two interfaces, as reading and sending are often two servers, and a script
 that sends a report needs no mailbox. Reading a mail doesn't mark it as read. `send_mail` tells whom it won't go to, as a server can refuse
@@ -59,7 +61,10 @@ some and take the others.
 the typechecker says that IRC isn't one. `remembered(chat)` makes one of any chat, of what is said from then on.
 
 **Repository** (git, jj, Pijul). `version.bring_back` makes a new version with the files as they were in that one. So going back loses nothing, can be
-taken back the same way, and means the same whether a program keeps versions or changes. It fails if there is something that isn't saved.
+taken back the same way, and means the same whether a program keeps versions or changes. It fails if there is something that isn't saved, or if a
+file that is ignored, and so in no version, is in the way: git would write over it. What the three have in common, which is nearly all of it, is in
+`lua/repositories/keeping.lua`. It isn't an interface for whoever uses a repository.
 
-**Printer** (IPP; a PDF file). `print_pdf` tells `done` when the paper is there, not when the printer has taken it, and stopping it cancels the
-job. Copies and sides aren't in it: a file has none. They are for whoever makes the printer.
+**Printer** (IPP; PDF files in any Folder). `print_pdf` tells `done` when the paper is there, not when the printer has taken it, and stopping it
+cancels the job. That can take long, so `list_problems` says what somebody has to see to. Copies and sides aren't in it: a file has none. They are for
+whoever makes the printer.

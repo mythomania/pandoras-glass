@@ -57,6 +57,11 @@ IMPLS.with_mailpit = function(world) return mailpit(world, nil) end
 IMPLS.with_mailpit_and_smtp = function(world) return mailpit(world, function(connection)
 	return require("mails.smtp")({ tools = world.tools, connection = connection, from = ANN })
 end) end
+IMPLS.with_mailpit_watched = function(world)
+	local own, watched = mailpit(world, nil), require("mails.mail_watched")
+	own.mailbox, own.sender = watched.Mailbox(own.mailbox, world.watcher), watched.MailSender(own.sender, world.watcher)
+	return own
+end
 
 local function list(world, own) return world.value(function(told) return results.list_all(own.mailbox.list_mails, told) end) end
 local function new_mail(about)

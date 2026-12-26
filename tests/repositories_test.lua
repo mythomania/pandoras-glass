@@ -26,6 +26,11 @@ function IMPLS.with_git(world)
 	run(world, all.program, git.init.call({ git.init.quiet() }), all.place)
 	return { repository = require("repositories.git")(all), path = own.path, ignore = ".gitignore" }
 end
+function IMPLS.with_git_watched(world)
+	local own = IMPLS.with_git(world)
+	own.repository = require("repositories.repository_watched").Repository(own.repository, world.watcher)
+	return own
+end
 function IMPLS.with_jj(world)
 	local own, jj = world.directory(), require("commands.made.jj")
 	local all = options(world, own.path, "jj", "JJ")

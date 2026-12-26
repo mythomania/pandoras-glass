@@ -57,6 +57,12 @@ function IMPLS.into_a_folder(world)
 	return { printer = require("printers.pdf_files")(world.tools, world.folder(own.path)), printed = function() return contents(own.path) end, path = own.path }
 end
 
+function IMPLS.into_a_folder_watched(world)
+	local own = IMPLS.into_a_folder(world)
+	own.printer = require("printers.printer_watched").Printer(own.printer, world.watcher)
+	return own
+end
+
 function CHECKS.printing(world, own, eq)
 	eq(#world.value(own.printer.list_problems), 0)
 	world.value(function(told) return own.printer.print_pdf({ title = "A letter: \"ä/ö\"", pdf = pdf("one") }, told) end)

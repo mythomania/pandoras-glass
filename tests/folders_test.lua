@@ -57,6 +57,11 @@ function IMPLS.on_disk(world)
 	local own = world.directory()
 	return { folder = world.folder(own.path), put = own.write }
 end
+function IMPLS.on_disk_watched(world)
+	local own = IMPLS.on_disk(world)
+	own.folder = require("folders.folder_watched").Folder(own.folder, world.watcher)
+	return own
+end
 
 local function named(entries)
 	local found = {}

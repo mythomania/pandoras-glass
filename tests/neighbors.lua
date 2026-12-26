@@ -6,6 +6,7 @@
 --     commands: linux.commands', whose programs get no more of the environment than HOME, a directory of the world, and what is said there
 --     directory(): a new one: support.directory's
 --     folder(path) -> a folder.Folder
+--     watcher: for a wrapper (lua/watching.lua), whose log is the list `log`
 --     need(name, variable): where a program is: what the variable of the environment says, or in PATH. Without it the test is skipped
 --     serve(path, arguments, environment, port) -> { stop(), start() }: goes on once something listens there
 --     port(): one that nothing listens on
@@ -30,6 +31,10 @@ function M.new(support)
 	local tools = { now_ms = processes.now_ms, unix_time = processes.unix_time, wake = sockets.wake, decoder = support.zlib.decoder, random = random }
 	local dial = require("linux.dialing")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
 	local world = { tools = tools, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
+
+	-- What a log wrote of all that is wrapped with this watcher.
+	world.log = {}
+	world.watcher = require("watching").log(tools, function(line) world.log[#world.log + 1] = line end)
 
 	function world.to(port) return dial("127.0.0.1", port) end
 	-- The same way as a Reach, a function that ends all that go it and lets nobody through, and one that lets them again.

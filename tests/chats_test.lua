@@ -60,6 +60,11 @@ function IMPLS.on_matrix_and_remembered(world)
 	own.past = require("chats.remembered")(world.tools, own.ann, 1000)
 	return own
 end
+function IMPLS.on_matrix_watched(world)
+	local own, watched = on_matrix(world, nil), require("chats.chat_watched")
+	own.ann, own.bob, own.past = watched.Chat(own.ann, world.watcher), watched.Chat(own.bob, world.watcher), watched.PastMessages(own.past, world.watcher)
+	return own
+end
 
 -- What a follower hears, as texts.
 local function listen(world, chat)
