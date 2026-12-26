@@ -311,6 +311,8 @@ function M.read(text)
 			if not one or breaks > 1 then break end
 			first, attached = one.from, i
 		end
+		-- What a file begins with is about all of it, and stays if its first entry goes.
+		if not text:sub(1, first):find("%S") then first, attached = from, #waiting + 1 end
 		for _ = 1, attached - 1 do
 			local one = table.remove(waiting, 1)
 			if one then

@@ -388,7 +388,7 @@ return function(tools, coloring, view_of, schemas_)
 					is_ours = true
 					structure.put(parts, after, kind)
 					is_ours = false
-				end }, changed = function(what) if grid then grid:heard(what) end end })
+				end }, changed = function(what) if grid then grid:heard(what) end end, say = around.say })
 				if not own.is_there() then return false end
 				local edit = around.key("edit")
 				local new = grids.new({ tools = tools, table = own.table(), writes = own.writes, saved = grid_was, say = around.say, view_only = "View only. " .. (edit and "Press " .. edit .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."), open = function(row, column)
