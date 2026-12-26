@@ -1,7 +1,7 @@
 -- Programs and libraries of Linux and other Unix systems (ELF; System V ABI, gABI 4.1, chapters 4 and 5): a Format of lua/files/inside.lua. What is behind the end of the
 -- program is a part like the others: an AppImage has a file system there.
 --
---   linux_program(tools) -> the Format. The parts have these details: kind: "section" or "appended". name: of a section
+--   linux_program(tools) -> the Format. The parts have these properties: kind: "section" or "appended". name: of a section
 local files = require("files.file")
 local parts = require("files.parts")
 local property = require("finding.property")
@@ -9,8 +9,8 @@ local results = require("results")
 
 local MAGIC, NOTHING_IN_FILE, MOST_BYTES = "\127ELF", 8, 2 ^ 24
 
-local function text_detail(name, text) return { is = "text", name = name, text = text } end
---: is_function(text_detail, { String, String }, { property.Text })
+local function text_property(name, text) return { is = "text", name = name, text = text } end
+--: is_function(text_property, { String, String }, { property.Text })
 
 return function(tools)
 	--: is(tools, results.Tools)
@@ -33,14 +33,14 @@ return function(tools)
 			local segments_at, sections_at, rest = number(head, 24 + width, width), number(head, 24 + 2 * width, width), 24 + 3 * width + 6
 			local segment_bytes, segments, section_bytes, sections, names_index = number(head, rest, 2), number(head, rest + 2, 2), number(head, rest + 4, 2), number(head, rest + 6, 2), number(head, rest + 8, 2)
 			local listing, ends_at = { parts = {}, problems = {}, loses_if_changed = {} }, math.max(sections_at + section_bytes * sections, segments_at + segment_bytes * segments, #head) --: is(listing, parts.Listing)
-			local function take(from_byte, count_bytes, details)
+			local function take(from_byte, count_bytes, properties)
 				--: is(from_byte, Number); is(count_bytes, Number)
-				--: is(details, List(property.Property))
-				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, details = details }
+				--: is(properties, List(property.Property))
+				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, properties = properties }
 				else listing.problems[#listing.problems + 1] = "a part of it is missing" end
 			end
 			local function finish()
-				if ends_at < size then take(ends_at, size - ends_at, { text_detail("kind", "appended") }) end
+				if ends_at < size then take(ends_at, size - ends_at, { text_property("kind", "appended") }) end
 				next_(listing)
 			end
 			local function find_sections()
@@ -61,7 +61,7 @@ return function(tools)
 						for i = 1, sections - 1 do
 							local from, count, kind, name = place(i)
 							if kind ~= NOTHING_IN_FILE and kind ~= 0 then
-								take(from, count, { text_detail("kind", "section"), text_detail("name", names.value:match("^[^%z]*", name + 1) or "") })
+								take(from, count, { text_property("kind", "section"), text_property("name", names.value:match("^[^%z]*", name + 1) or "") })
 								ends_at = math.max(ends_at, from + count)
 							end
 						end

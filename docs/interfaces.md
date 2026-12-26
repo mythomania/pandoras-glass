@@ -37,7 +37,8 @@ now. It goes on by itself, and tells `started` again then, with whether somethin
 said on the way, there is none.
 
 **Done, but something was lost.** That isn't an outcome of its own, as most functions can't lose anything, and who asks them shouldn't have to
-think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it.
+think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it. Which one it is, in the words of whoever wrote it, is the `content` of a loss and nowhere else, so that a log can leave it out.
+A `Part` of a list has `losses`, too: what else would be there, but can't be read. Without them, whoever looks for an event would take "it can't be read" for "there is none".
 
 **Something has to be asked in between.** Nothing asks by itself. The function tells what it needs as its value, with a function to go on: a merge tells
 `conflicted`, with the conflicts and `finish`; sending versions tells `needs login`, with `go_on(login, told)`. So its type says that it can ask, the
@@ -97,8 +98,8 @@ Each is in its file, with what it promises. Why they are so:
 
 What a file is, what holds it, and what is in it are three questions, each with an interface of its own.
 
-**File** (`lua/files/file.lua`) has content, and what is known about it: how large it is, when it was changed, and any **details** that somebody or some
-program gave it, such as a tag, a rating or who is on a picture. A detail is a `property.Property` (docs/finding.md), as with everything that can be found. It knows no name and no place: the same file can be in two folders, have ten tags, and be a part of an
+**File** (`lua/files/file.lua`) has content, and what is known about it: how large it is, when it was changed, and any **properties** that somebody or some
+program gave it, such as a tag, a rating or who is on a picture. A property is a `property.Property` (docs/finding.md), as with everything that can be found. It knows no name and no place: the same file can be in two folders, have ten tags, and be a part of an
 album. `replace` fails if the file isn't the one that was told any more, so nothing is lost that nobody has seen. What only looks at files, such as a
 printer or a picture viewer, depends on this and nothing else.
 
@@ -110,8 +111,13 @@ printer or a picture viewer, depends on this and nothing else.
   What is told is a **PlacedFile**: the name, what can be done with the place, such as `rename` and `move_to`, and in the field `file` the File. Only what is about folders
   depends on it.
 
-**Taking away and deleting.** `file.remove_detail(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
+**Taking away and deleting.** `file.remove_property(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
 `file.delete_everywhere` deletes the file, whatever has it. It isn't there where that can't be done, as for a file with several names on a disk: nobody knows the others.
+
+**Changing a file and then its place.** `file.replace` tells a new File, and knows nothing of places. `placed.rename`, `placed.move_to` and `placed.remove` still work after it,
+as they fail only for what somebody else has changed: a change through this very `placed.file` is one's own, also if it was made further inside, in an archive that the file is. So
+whoever is handed only the File can change it, and whoever has the place needn't be told. Another PlacedFile of the same place, told by listing once more, knows nothing of that and fails,
+as before.
 
 **One file, several names.** On a disk a file can be at several places (hard links). `is_same_as` asks for the same file, `is_same_place` for the same place: after
 renaming it's the same file at another place, and after deleting it and making a new one another file at the same place. `folder.add_same_file` gives a file one more place.

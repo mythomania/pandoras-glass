@@ -24,6 +24,7 @@ local services = require("net.service")
 --: local Nothing = results.Nothing
 -- tag: differs once the content does.
 --: Found = { path = String, is_folder = Boolean, size = Number, changed_at = Optional(Number), tag = String }
+--: Latest = { found = Found }
 
 local PROPERTIES = { prop = { "resourcetype", "getcontentlength", "getlastmodified", "getetag" } }
 --: is(PROPERTIES, dav.Propfind_propfind)
@@ -184,9 +185,11 @@ return function(options)
 	end
 	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}) }, { Optional(String) })
 
-	function M.file(name, found)
+	-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+	function M.file(name, found, latest)
 		--: is(name, String)
 		--: is(found, Found)
+		--: is(latest, Latest)
 		local path = found.path
 		return places.file(path, {
 			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, loses_if_changed = {},
@@ -217,25 +220,29 @@ return function(options)
 				return steps.running
 			end,
 			replace = function(content, told)
-				return write(path, name, content, found, function(now) return M.file(name, now) end, told)
+				return write(path, name, content, found, function(now)
+					latest.found = now
+					return M.file(name, now, latest)
+				end, told)
 			end,
 		})
 	end
-	--: is_function(M.file, { String, Found }, { files.File })
+	--: is_function(M.file, { String, Found, Latest }, { files.File })
 
 	function M.placed(name, found)
 		--: is(name, String)
 		--: is(found, Found)
-		local path = found.path
+		local path, latest = found.path, { found = found }
+		--: is(latest, Latest)
 		local function renamed(to, to_name, told)
 			--: is(to, String)
 			--: is(to_name, String)
 			--: is(told, results.Told(folders.PlacedFile))
-			return rename(path, name, found, to, to_name, told, function(now) told(results.done(M.placed(to_name, now))) end)
+			return rename(path, name, latest.found, to, to_name, told, function(now) told(results.done(M.placed(to_name, now))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.PlacedFile) }, { Running })
 		return places.placed(path, {
-			is = "file", name = name, file = M.file(name, found), is_same_place = places_of.never,
+			is = "file", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
 			rename = function(to, told) return renamed(path:sub(1, #path - #name) .. to, to, told) end,
 			move_to = function(place, told)
 				local to = into(place, told)
@@ -245,7 +252,7 @@ return function(options)
 			remove = function(told)
 				local steps = results.steps()
 				look(steps, path, told, function(now)
-					if not now or now.is_folder or now.tag ~= found.tag then return told(results.failed(name .. " was changed since")) end
+					if not now or now.is_folder or now.tag ~= latest.found.tag then return told(results.failed(name .. " was changed since")) end
 					steps.now(remove(path, told))
 				end)
 				return steps.running

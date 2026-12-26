@@ -93,7 +93,8 @@ function IMPLS.from_itch(world)
 end
 
 function IMPLS.from_run_game(world)
-	local path = world.need("run-game", "RUN_GAME")
+	-- Never the one in PATH: that is somebody's own, of any version.
+	local path = support.program("RUN_GAME") or support.skip("there is no run-game (RUN_GAME)")
 	local own, tools_path = world.directory(), assert(world.need("uname", "UNAME"):match("^(.*)/"))
 	make_folders(own, "games/page", "games/rpg/js", "games/empty", "games/rpg/img")
 	own.write("games/page/index.html", "<html><head><title>Made up page</title></head><body>hello</body></html>")

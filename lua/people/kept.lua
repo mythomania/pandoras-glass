@@ -288,14 +288,14 @@ function M.address_book(options)
 		--: is(told, results.Told(results.Part(Person)))
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
-			local all = {}
-			--: is(all, List(Person))
+			local all, losses = {}, {}
+			--: is(all, List(Person)); is(losses, List(results.Loss))
 			for _, one in ipairs(listed.value) do
 				local person = make(one)
-				if person then all[#all + 1] = person end
+				if person then all[#all + 1] = person else losses[#losses + 1] = { what = one.key, why = "it isn't a contact" } end
 			end
 			table.sort(all, function(a, b) return a.name:lower() < b.name:lower() end)
-			told(results.part(all, nil))
+			told(results.part(all, nil, losses))
 		end)
 	end
 	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })

@@ -35,8 +35,7 @@
 --   A calendar that can't keep something of a NewEvent fails, and adds nothing.
 --
 --   calendar.properties_of(event, unix_of), calendar.findable(calendar, period, unix_of) -> for finding what is in a period: "starts_at" and "ends_at" are times. "title",
---     "place", "note", "link". "person": whoever is invited or invites, by name and address. "tag": the labels. "is_busy", "is_canceled". What can't be understood can't be
---     found either; only list_events tells about it
+--     "place", "note", "link". "person": whoever is invited or invites, by name and address. "tag": the labels. "is_busy", "is_canceled"
 --   calendar.free_times(calendars, period, at_least_seconds, unix_of, told): when nothing is in any of them that makes busy, for at least so long. unix_of(clock): for
 --     what is by the clocks of wherever one is
 local days = require("times.days")
@@ -123,7 +122,7 @@ function M.findable(calendar, period, unix_of)
 	--: is(unix_of, Function({ Number }, { Number }))
 	return finding.by_looking(function(told)
 		--: is(told, results.Told(results.Part(Event)))
-		return calendar.list_events(period, function(listed) if listed.is == "done" then told(results.part(listed.value.value, nil)) else told(listed) end end)
+		return calendar.list_events(period, function(listed) if listed.is == "done" then told(results.part(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
 	end, function(event)
 		--: is(event, Event)
 		return M.properties_of(event, unix_of)

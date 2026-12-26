@@ -37,7 +37,7 @@ IMPLS.as_browsers_do = shelf_in(require("marks.netscape"), function(world)
 	return { name = "page", note = told_of(world, function(thing) return thing.address end), find = function(note, told) return async(world, { address = note })(told) end }
 end, "bookmarks.html")
 
-local function put(world, own, thing, properties) return world.value(function(told) return own.shelf.put_on(thing, properties, told) end) end
+local function put(world, own, thing, properties) return world.value(function(told) return own.shelf.put_on({ thing = thing, properties = properties }, told) end) end
 local function find(world, own, wanted) return world.value(function(told) return own.shelf.find(wanted, told) end).items end
 local function tagged(text) return { words = "", conditions = { { is = "text is", name = "tag", text = text } } } end
 
@@ -45,7 +45,7 @@ function CHECKS.one_page(world, own)
 	eq(#find(world, own, property.anything), 0)
 	local mark = put(world, own, PAGE, { property.title("A <b> & \"c\" ä"), property.tag("blue"), property.tag("to read"), property.note("one\ntwo &amp;"), { is = "time", name = "added_at", unix_seconds = 1772442000 } })
 	eq(world.value(mark.open).address, PAGE.address)
-	eq(world.ask(function(told) return own.shelf.put_on(PAGE, {}, told) end).is, "failed")
+	eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = {} }, told) end).is, "failed")
 	put(world, own, { address = "https://example.org/2" }, { property.title("Second"), property.tag("blue") })
 	local all = find(world, own, tagged("BLUE"))
 	eq(#all, 2)
@@ -56,7 +56,7 @@ function CHECKS.one_page(world, own)
 	eq(#find(world, own, { words = "TWO Ä", conditions = {} }), 1)
 	eq(#find(world, own, { words = "", conditions = { { is = "time from before", name = "added_at", before_unix_seconds = 1772442000 } } }), 0)
 	eq(#find(world, own, { words = "", conditions = { { is = "not", condition = { is = "has", name = "note" } } } }), 1)
-	eq(#world.value(function(told) return own.shelf.list_marks_of(PAGE, told) end), 1)
+	eq(#world.value(function(told) return own.shelf.list_marks_of(PAGE, told) end).value, 1)
 	local changed = world.value(function(told) return mark.change({ property.title("New"), property.tag("green") }, told) end)
 	eq(world.ask(function(told) return mark.change({}, told) end).is, "failed")
 	eq(#find(world, own, tagged("blue")), 1)
@@ -64,15 +64,15 @@ function CHECKS.one_page(world, own)
 	world.value(changed.take_out)
 	eq(world.ask(changed.take_out).is, "failed")
 	eq(#find(world, own, property.anything), 1)
-	eq(#world.value(function(told) return own.shelf.list_marks_of(PAGE, told) end), 0)
+	eq(#world.value(function(told) return own.shelf.list_marks_of(PAGE, told) end).value, 0)
 end
 
 function CHECKS.what_not_everything_can_hold(world, own)
 	local rating = { is = "number", name = "rating", number = 4.5 }
 	if own.file_name == "bookmarks.html" then
-		eq(world.ask(function(told) return own.shelf.put_on(PAGE, { rating }, told) end).is, "failed")
-		eq(world.ask(function(told) return own.shelf.put_on(PAGE, { property.tag("a,b") }, told) end).is, "failed")
-		eq(world.ask(function(told) return own.shelf.put_on(GAMES[1], {}, told) end).is, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { rating } }, told) end).is, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { property.tag("a,b") } }, told) end).is, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = GAMES[1], properties = {} }, told) end).is, "failed")
 		eq(#find(world, own, property.anything), 0)
 		return
 	end
@@ -85,7 +85,21 @@ function CHECKS.what_not_everything_can_hold(world, own)
 	own.games[1] = nil
 	eq(world.ask(mark.open).is, "failed")
 	eq(#find(world, own, property.anything), 1)
-	eq(world.ask(function(told) return own.shelf.put_on({ neither = true }, {}, told) end).is, "failed")
+	eq(world.ask(function(told) return own.shelf.put_on({ thing = { neither = true }, properties = {} }, told) end).is, "failed")
+end
+
+-- What is on a shelf and can't be understood, as others have written it, is told beside what is found.
+function CHECKS.what_cannot_be_read_is_told(world, own)
+	put(world, own, PAGE, { property.title("Whole") })
+	local text = own.own.read(own.file_name)
+	own.own.write(own.file_name, own.file_name == "bookmarks.html" and text:gsub("</DL>", "    <DT><A NAME=\"x\">Broken</A>\n</DL>") or "nonsense\n\n" .. text .. '{"note":"page x","properties":[{"name":"a"}]}\n')
+	local found = world.value(function(told) return own.shelf.find({ words = "whole", conditions = {} }, told) end)
+	eq(#found.items, 1)
+	local lost = {}
+	for i, one in ipairs(found.losses) do lost[i] = one.what .. ": " .. one.why end
+	eq(table.concat(lost, ", "), own.file_name == "bookmarks.html" and "a bookmark: it has no address" or "line 1: it isn't a mark, something about what is in line 4: it isn't a property")
+	world.value(found.items[1].take_out)
+	assert(own.own.read(own.file_name):find(own.file_name == "bookmarks.html" and "Broken" or "nonsense", 1, true))
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)
@@ -128,11 +142,12 @@ function tests.across_everything()
 			slow = told
 			return { stop = function() is_stopped = true end }
 		end } },
-		{ name = "games", findable = finding.changed(finding.by_looking(listing({ { title = "Red game" } }), function(one) return named(one.title) end), function(one) return one.title end) },
+		{ name = "games", findable = finding.changed(finding.by_looking(function(told) return results.later(tools, told, results.part({ { title = "Red game" } }, nil, { { what = "x.desktop", why = "no title" } })) end, function(one) return named(one.title) end), function(one) return one.title end) },
 	}
 	local all = finding.all(tools, sources)
-	local heard = {}
+	local heard, lost = {}, {}
 	local function hear(part)
+		for _, one in ipairs(part.losses) do lost[#lost + 1] = one.what .. ": " .. one.why end
 		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.is == "found" and one.thing or one.result.why) end
 		return part.list_more
 	end
@@ -141,6 +156,7 @@ function tests.across_everything()
 	while #heard < 3 do more = hear(world.value(more)) end
 	table.sort(heard)
 	eq(table.concat(heard, ", "), "away: no network, games: Red game, songs: red song")
+	eq(table.concat(lost, ", "), "games: x.desktop: no title")
 	-- The rest of the songs is only asked for now.
 	more = hear(world.value(more))
 	eq(heard[4], "songs: another red")

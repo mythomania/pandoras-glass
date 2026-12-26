@@ -1,0 +1,571 @@
+-- From lua/calendars/invitations.lua. Made by tools/watched/write.lua: don't change it here.
+local invitations = require("calendars.invitations")
+local results = require("results")
+local watching = require("watching")
+local days = require("times.days")
+local days_watched = require("times.days_watched")
+local repeats = require("times.repeats")
+local repeats_watched = require("times.repeats_watched")
+local calendar = require("calendars.calendar")
+local calendar_watched = require("calendars.calendar_watched")
+local property = require("finding.property")
+local property_watched = require("finding.property_watched")
+local mail = require("mails.mail")
+local mail_watched = require("mails.mail_watched")
+
+--: Place = OneOf("Attachment.content", "Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "Mail.subject", "MailContent.html", "MailContent.text", "NewEvent.notes", "NewEvent.place", "NewEvent.title", "NewMail.html", "NewMail.subject", "NewMail.text", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words")
+--: Invited = { is = "invited", event = calendar_watched.Event, answer = Function({ calendar.Answer, results.Told(calendar.Event) }, { results.Running }) }
+--: Canceled = { is = "canceled", event = calendar_watched.Event, accept = Function({ results.Told(calendar.Event) }, { results.Running }) }
+--: Answered = { is = "answered", event = calendar_watched.Event, guest = calendar.Guest, accept = Function({ results.Told(calendar.Event) }, { results.Running }) }
+--: Invitation = OneOf(Invited, Canceled, Answered)
+--: Invited_answer = { does = "invitations.Invited.answer", on = Invited, given = calendar.Answer, result = Optional(results.Result(calendar_watched.Event)) }
+--: Canceled_accept = { does = "invitations.Canceled.accept", on = Canceled, result = Optional(results.Result(calendar_watched.Event)) }
+--: Answered_accept = { does = "invitations.Answered.accept", on = Answered, result = Optional(results.Result(calendar_watched.Event)) }
+--: Invitations_read = { does = "invitations.Invitations.read", on = invitations.Invitations, given = mail_watched.MailContent, result = Optional(results.Result(watching.SeenWithLosses(List(Invitation)))) }
+--: Invitations_invite = { does = "invitations.Invitations.invite", on = invitations.Invitations, given = calendar_watched.Event, result = Optional(results.Result(List(mail.Unreached))) }
+--: Call = OneOf(Invited_answer, Canceled_accept, Answered_accept, Invitations_read, Invitations_invite, calendar_watched.Series_change_all, calendar_watched.Series_change_from_here, calendar_watched.Series_repeat_differently, calendar_watched.Series_remove_all, calendar_watched.Series_remove_from_here, calendar_watched.Series_answer_all, calendar_watched.Event_change, calendar_watched.Event_remove, calendar_watched.Event_answer, calendar_watched.Calendar_list_events, calendar_watched.Calendar_add_event, calendar_watched.Calendar_follow_changes, calendar_watched.Calendar_remove_with_all_events, calendar_watched.CalendarAccount_list_calendars, calendar_watched.CalendarAccount_add_calendar, mail_watched.Mail_read, mail_watched.Mail_mark_as_read, mail_watched.Mail_mark_as_unread, mail_watched.Mail_mark_as_flagged, mail_watched.Mail_mark_as_unflagged, mail_watched.Mail_set_labels, mail_watched.Mail_move_to, mail_watched.Mail_move_to_trash, mail_watched.Mail_remove_for_good, mail_watched.Draft_read, mail_watched.Draft_replace, mail_watched.Mailbox_list_mails, mail_watched.Mailbox_follow_new_mails, mail_watched.Mailbox_find, mail_watched.Mailbox_add_draft, mail_watched.Mailbox_add_sent_mail, mail_watched.Mailbox_rename, mail_watched.Mailbox_remove_with_all_mails, mail_watched.MailAccount_list_mailboxes, mail_watched.MailAccount_add_mailbox, mail_watched.MailSender_send_mail)
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Invited = Optional(Function({ Invited }, {})), Canceled = Optional(Function({ Canceled }, {})), Answered = Optional(Function({ Answered }, {})), Invitations = Optional(Function({ invitations.Invitations }, {})), Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ calendar_watched.Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})), Mail = Optional(Function({ mail_watched.Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
+
+local kinds, texts, walks, M = {}, {}, {}, {}
+-- What each wrapped one was, for when it's given back.
+local Invited_originals = weak_map() --: is(Invited_originals, Map(invitations.Invited, invitations.Invited))
+local Canceled_originals = weak_map() --: is(Canceled_originals, Map(invitations.Canceled, invitations.Canceled))
+local Answered_originals = weak_map() --: is(Answered_originals, Map(invitations.Answered, invitations.Answered))
+local Invitations_originals = weak_map() --: is(Invitations_originals, Map(invitations.Invitations, invitations.Invitations))
+local Invited_whole = weak_map() --: is(Invited_whole, Map(Invited, invitations.Invited))
+local Canceled_whole = weak_map() --: is(Canceled_whole, Map(Canceled, invitations.Canceled))
+local Answered_whole = weak_map() --: is(Answered_whole, Map(Answered, invitations.Answered))
+
+local function keeps(watcher, place)
+	--: is(watcher, Watcher)
+	--: is(place, Place)
+	local keeps_content = watcher.keeps_content
+	return keeps_content ~= nil and keeps_content(place)
+end
+
+local function days_watcher(watcher)
+	--: is(watcher, Watcher)
+	return {  }
+end
+--: is_function(days_watcher, { Watcher }, { days_watched.Watcher })
+
+local function repeats_watcher(watcher)
+	--: is(watcher, Watcher)
+	return {  }
+end
+--: is_function(repeats_watcher, { Watcher }, { repeats_watched.Watcher })
+
+local function calendar_watcher(watcher)
+	--: is(watcher, Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+--: is_function(calendar_watcher, { Watcher }, { calendar_watched.Watcher })
+local function calendar_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { Series = visitor.Series, Event = visitor.Event, Calendar = visitor.Calendar, CalendarAccount = visitor.CalendarAccount }
+end
+--: is_function(calendar_visitor, { Visitor }, { calendar_watched.Visitor })
+local function kind_calendar_Answer(watcher)
+	--: is(watcher, Watcher)
+	return calendar_watched.kinds.Answer(calendar_watcher(watcher))
+end
+local function kind_calendar_Guest(watcher)
+	--: is(watcher, Watcher)
+	return calendar_watched.kinds.Guest(calendar_watcher(watcher))
+end
+local function walk_calendar_Event(value, visitor)
+	--: is(value, calendar_watched.Event)
+	--: is(visitor, Visitor)
+	calendar_watched.walks.Event(value, calendar_visitor(visitor))
+end
+local function kind_calendar_Event(watcher)
+	--: is(watcher, Watcher)
+	return calendar_watched.kinds.Event(calendar_watcher(watcher))
+end
+
+local function property_watcher(watcher)
+	--: is(watcher, Watcher)
+	return { keeps_content = watcher.keeps_content }
+end
+--: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+
+local function mail_watcher(watcher)
+	--: is(watcher, Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+--: is_function(mail_watcher, { Watcher }, { mail_watched.Watcher })
+local function mail_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { Mail = visitor.Mail, Draft = visitor.Draft, Mailbox = visitor.Mailbox, MailAccount = visitor.MailAccount, MailSender = visitor.MailSender }
+end
+--: is_function(mail_visitor, { Visitor }, { mail_watched.Visitor })
+local function kind_mail_MailContent(watcher)
+	--: is(watcher, Watcher)
+	return mail_watched.kinds.MailContent(mail_watcher(watcher))
+end
+local function kind_mail_Unreached(watcher)
+	--: is(watcher, Watcher)
+	return mail_watched.kinds.Unreached(mail_watcher(watcher))
+end
+
+function kinds.Invited(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, invitations.Invited)
+		local own = { is = "invited", event = kind_calendar_Event(watcher).note(value.event), answer = value.answer } --: is(own, Invited)
+		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Invited_whole[own] = value end
+		return own
+	end
+	--: is_function(note, { invitations.Invited }, { Invited })
+	local function unwrap(value)
+		--: is(value, invitations.Invited)
+		return Invited_originals[value] or value
+	end
+	--: is_function(unwrap, { invitations.Invited }, { invitations.Invited })
+	local function wrap(value)
+		--: is(value, invitations.Invited)
+		local own_answer = value.answer
+		local kept = {} --: is(kept, List(invitations.Invited))
+		local function on() return note(kept[1] or value) end
+		local wrapped = {
+			is = "invited",
+			event = kind_calendar_Event(watcher).wrap(value.event),
+			answer = function(given, told)
+			local given_noted = kind_calendar_Answer(watcher).note(given)
+			return watching.called(function(own_told) return own_answer(kind_calendar_Answer(watcher).unwrap(given), own_told) end, kind_calendar_Event(watcher), watcher.began, function(result)
+				local call = { does = "invitations.Invited.answer", on = on(), given = given_noted, result = result } --: is(call, Invited_answer)
+				return call
+			end)(told)
+		end,
+		} --: is(wrapped, invitations.Invited)
+		kept[1] = wrapped
+		Invited_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { invitations.Invited }, { invitations.Invited })
+	return { wrap = wrap, unwrap = unwrap, note = note }
+end
+--: is_function(kinds.Invited, { Watcher }, { watching.Kind(invitations.Invited, Invited) })
+function texts.Invited(value)
+	--: is(value, Invited)
+	return watching.fields("Invited", watching.field("event", calendar_watched.texts.Event(value.event)))
+end
+function walks.Invited(value, visitor)
+	--: is(value, Invited)
+	--: is(visitor, Visitor)
+	local take = visitor.Invited
+	if take then take(value) end
+	walk_calendar_Event(value.event, visitor)
+end
+
+function kinds.Canceled(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, invitations.Canceled)
+		local own = { is = "canceled", event = kind_calendar_Event(watcher).note(value.event), accept = value.accept } --: is(own, Canceled)
+		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Canceled_whole[own] = value end
+		return own
+	end
+	--: is_function(note, { invitations.Canceled }, { Canceled })
+	local function unwrap(value)
+		--: is(value, invitations.Canceled)
+		return Canceled_originals[value] or value
+	end
+	--: is_function(unwrap, { invitations.Canceled }, { invitations.Canceled })
+	local function wrap(value)
+		--: is(value, invitations.Canceled)
+		local own_accept = value.accept
+		local kept = {} --: is(kept, List(invitations.Canceled))
+		local function on() return note(kept[1] or value) end
+		local wrapped = {
+			is = "canceled",
+			event = kind_calendar_Event(watcher).wrap(value.event),
+			accept = watching.called(own_accept, kind_calendar_Event(watcher), watcher.began, function(result)
+				local call = { does = "invitations.Canceled.accept", on = on(), result = result } --: is(call, Canceled_accept)
+				return call
+			end),
+		} --: is(wrapped, invitations.Canceled)
+		kept[1] = wrapped
+		Canceled_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { invitations.Canceled }, { invitations.Canceled })
+	return { wrap = wrap, unwrap = unwrap, note = note }
+end
+--: is_function(kinds.Canceled, { Watcher }, { watching.Kind(invitations.Canceled, Canceled) })
+function texts.Canceled(value)
+	--: is(value, Canceled)
+	return watching.fields("Canceled", watching.field("event", calendar_watched.texts.Event(value.event)))
+end
+function walks.Canceled(value, visitor)
+	--: is(value, Canceled)
+	--: is(visitor, Visitor)
+	local take = visitor.Canceled
+	if take then take(value) end
+	walk_calendar_Event(value.event, visitor)
+end
+
+function kinds.Answered(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, invitations.Answered)
+		local own = { is = "answered", event = kind_calendar_Event(watcher).note(value.event), guest = value.guest, accept = value.accept } --: is(own, Answered)
+		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Answered_whole[own] = value end
+		return own
+	end
+	--: is_function(note, { invitations.Answered }, { Answered })
+	local function unwrap(value)
+		--: is(value, invitations.Answered)
+		return Answered_originals[value] or value
+	end
+	--: is_function(unwrap, { invitations.Answered }, { invitations.Answered })
+	local function wrap(value)
+		--: is(value, invitations.Answered)
+		local own_accept = value.accept
+		local kept = {} --: is(kept, List(invitations.Answered))
+		local function on() return note(kept[1] or value) end
+		local wrapped = {
+			is = "answered",
+			event = kind_calendar_Event(watcher).wrap(value.event),
+			guest = value.guest,
+			accept = watching.called(own_accept, kind_calendar_Event(watcher), watcher.began, function(result)
+				local call = { does = "invitations.Answered.accept", on = on(), result = result } --: is(call, Answered_accept)
+				return call
+			end),
+		} --: is(wrapped, invitations.Answered)
+		kept[1] = wrapped
+		Answered_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { invitations.Answered }, { invitations.Answered })
+	return { wrap = wrap, unwrap = unwrap, note = note }
+end
+--: is_function(kinds.Answered, { Watcher }, { watching.Kind(invitations.Answered, Answered) })
+function texts.Answered(value)
+	--: is(value, Answered)
+	return watching.fields("Answered", watching.field("event", calendar_watched.texts.Event(value.event)) .. watching.field("guest", calendar_watched.texts.Guest(value.guest)))
+end
+function walks.Answered(value, visitor)
+	--: is(value, Answered)
+	--: is(visitor, Visitor)
+	local take = visitor.Answered
+	if take then take(value) end
+	walk_calendar_Event(value.event, visitor)
+end
+
+function kinds.Invitation(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, invitations.Invitation)
+		if value.is == "invited" then return kinds.Invited(watcher).note(value)
+		elseif value.is == "canceled" then return kinds.Canceled(watcher).note(value)
+		else return kinds.Answered(watcher).note(value) end
+	end
+	local function unwrap(value)
+		--: is(value, invitations.Invitation)
+		if value.is == "invited" then return kinds.Invited(watcher).unwrap(value)
+		elseif value.is == "canceled" then return kinds.Canceled(watcher).unwrap(value)
+		else return kinds.Answered(watcher).unwrap(value) end
+	end
+	local function wrap(value)
+		--: is(value, invitations.Invitation)
+		if value.is == "invited" then return kinds.Invited(watcher).wrap(value)
+		elseif value.is == "canceled" then return kinds.Canceled(watcher).wrap(value)
+		else return kinds.Answered(watcher).wrap(value) end
+	end
+	return { wrap = wrap, unwrap = unwrap, note = note }
+end
+--: is_function(kinds.Invitation, { Watcher }, { watching.Kind(invitations.Invitation, Invitation) })
+function texts.Invitation(value)
+	--: is(value, Invitation)
+		if value.is == "invited" then return texts.Invited(value)
+		elseif value.is == "canceled" then return texts.Canceled(value)
+		else return texts.Answered(value) end
+end
+function walks.Invitation(value, visitor)
+	--: is(value, Invitation)
+	--: is(visitor, Visitor)
+		if value.is == "invited" then walks.Invited(value, visitor)
+		elseif value.is == "canceled" then walks.Canceled(value, visitor)
+		else walks.Answered(value, visitor) end
+end
+
+function kinds.Invitations(watcher)
+	--: is(watcher, Watcher)
+	local function unwrap(value)
+		--: is(value, invitations.Invitations)
+		return Invitations_originals[value] or value
+	end
+	--: is_function(unwrap, { invitations.Invitations }, { invitations.Invitations })
+	local function wrap(value)
+		--: is(value, invitations.Invitations)
+		local own_read = value.read
+		local own_invite = value.invite
+		local kept = {} --: is(kept, List(invitations.Invitations))
+		local function on() return kept[1] or value end
+		local wrapped = {
+			read = function(given, told)
+			local given_noted = kind_mail_MailContent(watcher).note(given)
+			return watching.called(function(own_told) return own_read(kind_mail_MailContent(watcher).unwrap(given), own_told) end, watching.with_losses(watching.list(kinds.Invitation(watcher))), watcher.began, function(result)
+				local call = { does = "invitations.Invitations.read", on = on(), given = given_noted, result = result } --: is(call, Invitations_read)
+				return call
+			end)(told)
+		end,
+			invite = function(given, told)
+			local given_noted = kind_calendar_Event(watcher).note(given)
+			return watching.called(function(own_told) return own_invite(kind_calendar_Event(watcher).unwrap(given), own_told) end, watching.list(kind_mail_Unreached(watcher)), watcher.began, function(result)
+				local call = { does = "invitations.Invitations.invite", on = on(), given = given_noted, result = result } --: is(call, Invitations_invite)
+				return call
+			end)(told)
+		end,
+		} --: is(wrapped, invitations.Invitations)
+		kept[1] = wrapped
+		Invitations_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { invitations.Invitations }, { invitations.Invitations })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+end
+--: is_function(kinds.Invitations, { Watcher }, { watching.Kind(invitations.Invitations, invitations.Invitations) })
+function texts.Invitations(_)
+	--: is(_, invitations.Invitations)
+	return "Invitations"
+end
+function walks.Invitations(value, visitor)
+	--: is(value, invitations.Invitations)
+	--: is(visitor, Visitor)
+	local take = visitor.Invitations
+	if take then take(value) end
+end
+
+function M.Invited(value, watcher)
+	--: is(value, invitations.Invited)
+	--: is(watcher, Watcher)
+	return kinds.Invited(watcher).wrap(value)
+end
+--: is_function(M.Invited, { invitations.Invited, Watcher }, { invitations.Invited })
+
+function M.Canceled(value, watcher)
+	--: is(value, invitations.Canceled)
+	--: is(watcher, Watcher)
+	return kinds.Canceled(watcher).wrap(value)
+end
+--: is_function(M.Canceled, { invitations.Canceled, Watcher }, { invitations.Canceled })
+
+function M.Answered(value, watcher)
+	--: is(value, invitations.Answered)
+	--: is(watcher, Watcher)
+	return kinds.Answered(watcher).wrap(value)
+end
+--: is_function(M.Answered, { invitations.Answered, Watcher }, { invitations.Answered })
+
+function M.Invitations(value, watcher)
+	--: is(value, invitations.Invitations)
+	--: is(watcher, Watcher)
+	return kinds.Invitations(watcher).wrap(value)
+end
+--: is_function(M.Invitations, { invitations.Invitations, Watcher }, { invitations.Invitations })
+
+function M.whole_Invited(value)
+	--: is(value, Invited)
+	return Invited_whole[value]
+end
+--: is_function(M.whole_Invited, { Invited }, { Optional(invitations.Invited) })
+
+function M.whole_Canceled(value)
+	--: is(value, Canceled)
+	return Canceled_whole[value]
+end
+--: is_function(M.whole_Canceled, { Canceled }, { Optional(invitations.Canceled) })
+
+function M.whole_Answered(value)
+	--: is(value, Answered)
+	return Answered_whole[value]
+end
+--: is_function(M.whole_Answered, { Answered }, { Optional(invitations.Answered) })
+
+function M.visit(call, visitor)
+	--: is(call, Call)
+	--: is(visitor, Visitor)
+	if call.does == "calendar.Series.change_all" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Series.change_from_here" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Series.repeat_differently" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Series.remove_all" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Series.remove_from_here" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Series.answer_all" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Event.change" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Event.remove" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Event.answer" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Calendar.list_events" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Calendar.add_event" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Calendar.follow_changes" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.Calendar.remove_with_all_events" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.CalendarAccount.list_calendars" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "calendar.CalendarAccount.add_calendar" then
+		calendar_watched.visit(call, calendar_visitor(visitor))
+	elseif call.does == "mail.Mail.read" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.mark_as_read" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.mark_as_unread" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.mark_as_flagged" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.mark_as_unflagged" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.set_labels" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.move_to" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.move_to_trash" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mail.remove_for_good" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Draft.read" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Draft.replace" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.list_mails" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.follow_new_mails" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.find" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.add_draft" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.add_sent_mail" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.rename" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.Mailbox.remove_with_all_mails" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.MailAccount.list_mailboxes" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.MailAccount.add_mailbox" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "mail.MailSender.send_mail" then
+		mail_watched.visit(call, mail_visitor(visitor))
+	elseif call.does == "invitations.Invited.answer" then
+		walks.Invited(call.on, visitor)
+		watching.walk_result(walk_calendar_Event)(call.result, visitor)
+	elseif call.does == "invitations.Canceled.accept" then
+		walks.Canceled(call.on, visitor)
+		watching.walk_result(walk_calendar_Event)(call.result, visitor)
+	elseif call.does == "invitations.Answered.accept" then
+		walks.Answered(call.on, visitor)
+		watching.walk_result(walk_calendar_Event)(call.result, visitor)
+	elseif call.does == "invitations.Invitations.read" then
+		walks.Invitations(call.on, visitor)
+		watching.walk_result(watching.walk_losses(watching.walk_list(walks.Invitation)))(call.result, visitor)
+	else
+		walks.Invitations(call.on, visitor)
+		walk_calendar_Event(call.given, visitor)
+	end
+end
+
+function M.to_text(call)
+	--: is(call, Call)
+	if call.does == "calendar.Series.change_all" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Series.change_from_here" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Series.repeat_differently" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Series.remove_all" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Series.remove_from_here" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Series.answer_all" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Event.change" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Event.remove" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Event.answer" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Calendar.list_events" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Calendar.add_event" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Calendar.follow_changes" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.Calendar.remove_with_all_events" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.CalendarAccount.list_calendars" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "calendar.CalendarAccount.add_calendar" then
+		return calendar_watched.to_text(call)
+	elseif call.does == "mail.Mail.read" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.mark_as_read" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.mark_as_unread" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.mark_as_flagged" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.mark_as_unflagged" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.set_labels" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.move_to" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.move_to_trash" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mail.remove_for_good" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Draft.read" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Draft.replace" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.list_mails" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.follow_new_mails" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.find" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.add_draft" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.add_sent_mail" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.rename" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.Mailbox.remove_with_all_mails" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.MailAccount.list_mailboxes" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.MailAccount.add_mailbox" then
+		return mail_watched.to_text(call)
+	elseif call.does == "mail.MailSender.send_mail" then
+		return mail_watched.to_text(call)
+	elseif call.does == "invitations.Invited.answer" then
+		return texts.Invited(call.on) .. ": answer(" .. calendar_watched.texts.Answer(call.given) .. ")" .. watching.result_text(calendar_watched.texts.Event)(call.result)
+	elseif call.does == "invitations.Canceled.accept" then
+		return texts.Canceled(call.on) .. ": accept()" .. watching.result_text(calendar_watched.texts.Event)(call.result)
+	elseif call.does == "invitations.Answered.accept" then
+		return texts.Answered(call.on) .. ": accept()" .. watching.result_text(calendar_watched.texts.Event)(call.result)
+	elseif call.does == "invitations.Invitations.read" then
+		return texts.Invitations(call.on) .. ": read(" .. mail_watched.texts.MailContent(call.given) .. ")" .. watching.result_text(watching.losses_text(watching.list_text(texts.Invitation)))(call.result)
+	else
+		return texts.Invitations(call.on) .. ": invite(" .. calendar_watched.texts.Event(call.given) .. ")" .. watching.result_text(watching.list_text(mail_watched.texts.Unreached))(call.result)
+	end
+end
+--: is_function(M.to_text, { Call }, { String })
+
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
+return M

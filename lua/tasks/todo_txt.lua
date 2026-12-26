@@ -190,16 +190,16 @@ local function todo_txt(options)
 	end
 	--: is_function(make, { String }, { Task })
 	local function list(told)
-		--: is(told, results.Told(List(Task)))
+		--: is(told, results.Told(results.WithLosses(List(Task))))
 		return file.read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(Task))
 			for line in result.value:gmatch("[^\r\n]+") do if line:find("%S") then all[#all + 1] = make(line) end end
-			told(results.done(all))
+			told(results.with_losses(all, {}))
 		end)
 	end
-	--: is_function(list, { results.Told(List(Task)) }, { Running })
+	--: is_function(list, { results.Told(results.WithLosses(List(Task))) }, { Running })
 	return { name = options.name, list_tasks = list, add_task = function(task, told)
 		local own = { is_done = false, done_on = nil, letter = nil, made_on = today(), text = "", due = nil } --: is(own, Line)
 		if task.comes_back_after then return no(told, "nothing comes back in a todo.txt") end

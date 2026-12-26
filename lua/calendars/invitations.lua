@@ -1,7 +1,7 @@
 -- Invitations as they go by mail (iTIP and iMIP, RFC 5546 and RFC 6047): out of a calendar, and from a mail into one.
 --
 --   invitations.of(options) -> Invitations. options: calendars.kept's, and sender: a mail.MailSender
---     read(content) -> a list of what is in a mail.MailContent. Each:
+--     read(content, told): what is in a mail.MailContent. Lost is what is there as an invitation, but can't be understood. Each:
 --       is: "invited": answer(answer, told): it's put into the calendar with this answer, and the organizer gets it by mail. Series: for all times
 --         "canceled": accept(told): it's marked as canceled in the calendar
 --         "answered": guest says so. accept(told): it's put down in the calendar
@@ -27,8 +27,7 @@ local M = {}
 --: Canceled = { is = "canceled", event = Event, accept = Function({ results.Told(Event) }, { Running }) }
 --: Answered = { is = "answered", event = Event, guest = calendars.Guest, accept = Function({ results.Told(Event) }, { Running }) }
 --: Invitation = OneOf(Invited, Canceled, Answered)
---: Invitations = { read = Function({ mails.MailContent }, { List(Invitation) }), invite = Function({ Event, results.Told(List(mails.Unreached)) }, { Running }) }
---: Next = Function({ Component, String }, {})
+--: Invitations = { read = Function({ mails.MailContent, results.Told(results.WithLosses(List(Invitation))) }, { Running }), invite = Function({ Event, results.Told(List(mails.Unreached)) }, { Running }) }
 
 local VERBS = { comes = "Accepted", ["doesn't come"] = "Declined", ["may come"] = "Tentative", ["hasn't answered"] = "Not decided" }
 --: is(VERBS, Map(String, String))
@@ -210,11 +209,12 @@ function M.of(options, sender)
 	end
 	--: is_function(accepting, { Component, String, Function({ Component, Component }, {}) }, { Function({ results.Told(Event) }, { Running }) })
 
-	return { read = function(content)
-		local all, known = {}, {}
-		--: is(all, List(Invitation)); is(known, Set(String))
+	return { read = function(content, told)
+		local all, losses, known = {}, {}, {}
+		--: is(all, List(Invitation)); is(losses, List(results.Loss)); is(known, Set(String))
 		for _, one in ipairs(content.attachments) do
-			local whole = (one.content_type == "text/calendar" or one.content_type == "application/ics") and whole_of(format, one.content)
+			local is_one = one.content_type == "text/calendar" or one.content_type == "application/ics"
+			local whole = is_one and whole_of(format, one.content)
 			local first = whole and fields.inner(whole, "VEVENT")[1]
 			local event = own.event_of({ key = "", text = one.content }, nil)
 			if whole and first and event then
@@ -235,9 +235,9 @@ function M.of(options, sender)
 						all[#all + 1] = { is = "answered", event = event, guest = guest, accept = accepting(whole, uid, function(target) kept.set_answer(target, guest.answer, { [guest.address:lower()] = true }) end) }
 					end
 				end
-			end
+			elseif is_one then losses[#losses + 1] = { what = one.name ~= "" and one.name or "an invitation", why = "there is no event in it" } end
 		end
-		return all
+		return results.later(options.tools, told, results.with_losses(all, losses))
 	end, invite = function(event, told)
 		local to = {}
 		--: is(to, List(mails.Person))

@@ -2,7 +2,7 @@
 --
 --   AddressBookAccount: list_address_books(told), add_address_book(name, told)
 --   AddressBook:
---     list_people(told): by name.
+--     list_people(told): by name. Lost is what can't be understood
 --     add_person(person, told): the Person as they are then. nil where one can only read
 --     follow_changes(follower): from now on, wherever it was done
 --   Person: as they were when they were told

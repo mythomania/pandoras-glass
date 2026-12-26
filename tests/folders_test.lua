@@ -179,7 +179,6 @@ function CHECKS.only_what_was_seen_is_replaced(world, own, eq)
 	eq(second.is_same_as(first), true)
 	eq(list(world, own.folder).a.is_same_place(placed), true)
 	eq(world.ask(function(told) return first.replace("x", told) end).is, "failed")
-	eq(world.ask(placed.remove).is, "failed")
 	placed = list(world, own.folder).a
 	own.put("a", "by somebody else")
 	eq(world.ask(function(told) return second.replace("x", told) end).is, "failed")
@@ -192,6 +191,38 @@ function CHECKS.only_what_was_seen_is_replaced(world, own, eq)
 	eq(world.ask(third.remove).is, "failed")
 	eq(world.ask(function(told) return third.file.replace("x", told) end).is, "failed")
 	eq(names(world, own.folder), "")
+end
+
+-- Whoever changes a file and then its place knows both, and nobody else's change is lost.
+function CHECKS.changing_a_file_and_then_its_place(world, own, eq)
+	local function add(name) return world.value(function(told) return own.folder.add_file({ name = name, content = "one" }, told) end) end
+	local function find(name) return world.value(function(told) return folders.find(own.folder, name, told) end) end
+	local function replace(file, content) return world.value(function(told) return file.replace(content, told) end) end
+	local placed = add("a")
+	replace(replace(placed.file, "second"), "and third")
+	if placed.rename then
+		local renamed = world.value(function(told) return placed.rename("b", told) end)
+		eq(world.value(renamed.file.read), "and third")
+		if renamed.file.set_is_program then world.value(function(told) return renamed.file.set_is_program(true, told) end) end
+		replace(find("b").file, "of somebody else")
+		eq(world.ask(function(told) return renamed.rename("c", told) end).is, "failed")
+		eq(world.ask(renamed.remove).is, "failed")
+		placed = find("b")
+		replace(placed.file, "the last")
+	end
+	world.value(placed.remove)
+	eq(#world.value(function(told) return results.list_all(own.folder.list, told) end), 0)
+	-- One's own first, and then somebody else's.
+	placed = add("d")
+	replace(placed.file, "second")
+	replace(find("d").file, "of somebody else")
+	eq(world.ask(placed.remove).is, "failed")
+	eq(world.value(find("d").file.read), "of somebody else")
+	-- What somebody else did is not one's own, whoever is told of it.
+	local other = find("d")
+	replace(other.file, "once more, longer")
+	eq(world.ask(placed.remove).is, "failed")
+	world.value(other.remove)
 end
 
 -- A place and what is there are two things: a renamed file is the same one at another place, and another one can come to the old place.

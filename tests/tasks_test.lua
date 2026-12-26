@@ -23,7 +23,11 @@ function IMPLS.in_a_todo_txt(world)
 	return { is_plain = true, own = own, tasks = todo_txt({ tools = world.tools, folder = world.folder(own.path), name = "todo.txt" }) }
 end
 
-local function list(world, own) return world.value(own.tasks.list_tasks) end
+local function list(world, own)
+	local all = world.value(own.tasks.list_tasks)
+	eq(#all.losses, 0)
+	return all.value
+end
 local function add(world, own, task) return world.value(function(told) return own.tasks.add_task(task, told) end) end
 local DAY = { is = "day", day = { year = 2026, month = 3, day = 5 } }
 
@@ -120,6 +124,28 @@ end
 
 neighbors.add_watched(IMPLS, "in_a_todo_txt", require("tasks.task_watched").TaskList, "tasks")
 local tests = neighbors.each(support, IMPLS, CHECKS)
+
+-- Whoever looks for something has to know what couldn't be looked at.
+function tests.what_cannot_be_read_is_told()
+	local world = neighbors.new(support)
+	local own = IMPLS.in_a_folder(world)
+	add(world, own, tasks.new("Whole"))
+	own.put("broken", "nonsense\r\n")
+	local findable = tasks.findable(own.tasks, function(clock) return clock end)
+	for _, words in ipairs({ "whole", "nothing like it" }) do
+		local found = world.value(function(told) return findable.find({ words = words, conditions = {} }, told) end)
+		eq(#found.items, words == "whole" and 1 or 0)
+		eq(#found.losses, 1)
+		assert(found.losses[1].what:find("broken", 1, true), found.losses[1].what)
+	end
+	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
+	own = IMPLS.in_a_file(world)
+	add(world, own, tasks.new("Whole"))
+	own.own.write(own.file_name, own.own.read(own.file_name) .. "BEGIN:VCALENDAR\r\n")
+	eq(world.ask(own.tasks.list_tasks).is, "failed")
+	eq(world.ask(function(told) return own.tasks.add_task(tasks.new("B"), told) end).is, "failed")
+	world.close()
+end
 
 -- The examples of its description, and that nobody else's lines change.
 function tests.a_todo_txt_of_others()

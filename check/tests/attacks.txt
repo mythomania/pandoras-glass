@@ -1289,8 +1289,7 @@
 6: cannot assign to 'a.kind': it is always "b" here
    help: make a new table with the other value
 == 17 a field that would be read-only
-4: 's' has to be a Song here, but is a Tagged, which isn't declared as one
-   help: if it's meant to be one, write --: extends(Tagged, Song)
+4: 's' has to be a Song here, but is a Tagged, whose 'kind' is "a", not a String
 5: cannot assign to 'kind': it is always "a" here
    help: make a new table with the other value
 == 17 a declared field that the table defines as a function
@@ -1511,7 +1510,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 18 a library as a value
 2: 'm.floor(1.5)' is a Number, which has no method 'upper'
 == 18 fields of a library, set and declared
-2: 'm' has to be a Math here, but is the library math, which isn't declared as one
+2: 'm' has to be a Math here, but is the library math, whose 'pi' can't be assigned
 == 18 a function called before it is a method
 7: 'inc' needs a Number as argument #1, which is missing
 8: 'inc' needs a Number, but "a" is a String
@@ -2007,8 +2006,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 7: 'upper' needs a String, but 'M.c("a")' is a Number
 7: 'M.c' needs a Number, but "a" is a String
 == 23 removing from what isn't a list
-3: the key in [...] has to be the name of a field of Pair
-   help: write the name, as in p.name, or give 'p' a type such as Map(String, Number)
+3: 'table.remove' needs a List, but 'p' is a Pair
 6: 't[1]' is possibly nil
    help: test it first, as in: if t[1] then
 == 23 a field set by a function that isn't called
@@ -2072,10 +2070,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 23 a boolean, nil and any value in tests
 8: '+' needs a Number, but 'x' is a Boolean
 == 23 a declared type compared with a list
-5: the key in [...] has to be the name of a field of Song
-   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
-6: the key in [...] has to be the name of a field of Song
-   help: write the name, as in song.name, or give 'song' a type such as Map(String, Number)
+5: 'f' needs a List(String), but 'song' is a Song
+6: 'ipairs' needs a List, but 'song' is a Song
 7: '#' needs a String or a List, but 'song' is a Song
 == 23 a circle of declared types
 1: 'A' can only be declared as a table or OneOf, as in A = { x = Number }
@@ -2420,8 +2416,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 1: 'never' is not declared
 1: 'is' is written as in is(song, Song)
 == 31 found by a search, 3
-1: parameter 'x' needs a type
-   help: write what it is after the parameters, as in --: X = { name = ... }; is(x, X)
 1: 'Song' is not declared
 == 31 found by a search, 4
 1: 'never' is not declared
@@ -2498,7 +2492,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 31 found by a search, 23
 2: cannot compare a String with a Number
 2: 'l' is not declared
-3: cannot call 't': it is a String, not a function
+3: no field 't' on 't'
 == 31 found by a search, 24
 2: 'i' is not declared
 == 31 found by a search, 25
@@ -3930,7 +3924,7 @@ m.lua:1: 'has' is not declared
 == 82 found by a search, 39
 c.lua:2: 'x' is not declared
 c.lua:2: 'y' is not declared
-c.lua:4: cannot use this: 'm' is a table, not a list or map
+c.lua:4: 'm.all' needs a List(Number), but 'm' is a table
 c.lua:4: 'M' has named functions or a declared type, so it cannot have items with computed keys
    help: put the items in another table
 m.lua:1: 'has' is not declared
@@ -4802,8 +4796,7 @@ m.lua:9: no field '1' on type Animal
 13: '%' needs a Number, but 'p80' is a function
 == 88 found by a search, 65
 c.lua:2: 'M' needs a type in m.lua, as this puts a Number into it
-c.lua:2: the key in [...] has to be the name of a field of Song
-   help: write the name, as in x.name, or give 'x' a type such as Map(String, Number)
+c.lua:2: 'ipairs' needs a List, but 'x' is a Song
 c.lua:2: 'y' is not declared
 c.lua:2: 'z' is not declared
 m.lua:6: 'Muse' is not declared
@@ -5417,8 +5410,7 @@ m2.lua:14: 'p100' is not declared
 14: 'is' needs a local or a field, as in is(song, Song)
 33: 'tagged' needs a Tagged, but 'b' is an Other, whose 'kind' is "b", not "a"
 33: 'tagged' needs a Tagged, but 'c' is a Plain, whose 'kind' is a String, not "a"
-33: 'plain' needs a Plain, but 'a' is a Tagged, which isn't declared as one
-   help: if it's meant to be one, write --: extends(Tagged, Plain)
+33: 'plain' needs a Plain, but 'a' is a Tagged, whose 'kind' is "a", not a String
 34: 'talks' needs a Talks, but 'e' is a Shouts, whose 'say' takes a Number, not a String
 34: 'talks' needs a Talks, but 'f' is a Bare, whose 'say' is a function, not a method
 34: 'talks' needs a Talks, but 'a' is a Tagged, which has no 'say'
@@ -5531,3 +5523,186 @@ m2.lua:14: 'p100' is not declared
 1: 'Image' is not declared
 3: G(T) returns a String, not a T, so it cannot extend F(T)
 4: G(T) already extends F(T), with other types
+== 96 a table of a function in a type
+11: no field 'n' on 'M'
+   help: write n = nil in the table where it is made, and assign it here
+== 96 a T and another case that it could be
+2: 'T' can be any type, so OneOf cannot tell it from the others
+   help: put it in a table with a field that names it, as in { kind = "value", value = T }
+3: 'Top' is not declared
+4: expected 1 argument to 'f', but got 2
+5: 'Undeclared' is not declared
+5: 'Nil' is not declared
+== 96 a type that is only its parameter keeps its name
+3: 'f' needs a Number or nil, but "a" is a String
+5: 'g' needs a Number or a String, but this is a table
+== 96 a list in a list by a type with a parameter
+3: this table contains a String, but 'f' needs a List(List(Number))
+4: this table contains a Number, but 'f' needs a List(List(Number))
+6: 'x[1]' needs a List(Number) or nil, but 2 is a Number
+7: 'x[1]' needs a Number or nil, but this is a String
+== 96 a type that uses one which is refused
+1: 'Ff' contains itself with a larger type each time, as Ff(List(T))
+   help: use it in itself only with its own parameters
+5: 'a.f' is possibly nil
+   help: test it first, as in: if a.f then
+== 96 a type that reads one which is refused
+1: 'F' contains itself with a larger type each time, as F(List(T))
+   help: use it in itself only with its own parameters
+== 96 a T that was tested for nil is still that T
+5: '+' needs a Number, but 'must("a")' is a String
+== 96 a T that was tested for nil can be used in no other way when it's true
+3: 'x' can be of any type here, so it cannot be used as a Number
+   help: write Number instead of T
+== 96 a T that is nil can be used in no other way
+2: 'x' can be of any type here, so it cannot be used as a Number
+   help: write Number instead of T
+== 96 a letter in code is no type
+3: 'T' is not declared
+== 96 letters for a key that isn't known
+2: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+3: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+== 96 letters for a function that is assigned over another value
+2: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+4: cannot assign to 'M.h' because it is read-only
+4: a value of type T cannot be kept outside of the function, where T can be another type
+   help: keep it in a table that the function gets or makes
+4: the type of 'M.h' is too far from the function
+   help: write it directly below the end of the function
+== 96 a function returns more than its place needs
+4: 'run' needs a One, but 'a' is a function that isn't declared as one
+   help: if it's meant to be one, give it that type where it is made: --: is(a, One)
+== 96 a function returns less than its place needs
+4: 'run' needs a One, but 'a' is a function that returns 1 value, not 2
+== 96 why a field doesn't fit
+12: 'b' needs a B, but 'ga' is an A, whose 'f' is a function, not a Blur
+12: 'c' needs a C, but 'ga' is an A, whose 'f' is a function, not a Number
+12: 'a' needs an A, but 'gc' is a C, whose 'f' is a Number, not a function
+12: 'e' needs an E, but 'gd' is a D, whose 'f' takes or returns something else
+12: 'a' needs an A, but 'gb' is a B, whose 'f' is a Blur, not just any function
+12: 'b' needs a B, but 'gc' is a C, whose 'f' is a Number, not a Blur
+== 96 why a field with a text doesn't fit
+10: 'b' needs a B, but 'ga' is an A, which isn't declared as one
+   help: A has everything a B needs. If it's meant to be one, write --: extends(A, B)
+10: 'c' needs a C, but 'ga' is an A, whose 'kind' is "a", not a String
+10: 'd' needs a D, but 'ga' is an A, whose 'kind' is "a", not a Number
+10: 'b' needs a B, but 'gc' is a C, whose 'kind' is a String, not "a"
+10: 'b' needs a B, but 'ge' is an E, whose 'kind' is "e", not "a"
+== 96 two files that together make a circle
+6: 'c' needs a Cc, but 'x' is an Aa, which isn't declared as one
+   help: m.Aa has everything a m.Cc needs. If it's meant to be one, write --: extends(m.Aa, m.Cc)
+== 96 two files that together make a circle, with a parameter
+6: 'c' needs a Fc(Number), but 'x' is a Fa(Number), which isn't declared as one
+   help: m.Fa(T) has everything a m.Fc(T) needs. If it's meant to be one, write --: extends(m.Fa(T), m.Fc(T))
+== 96 what another file declares doesn't hold in one that doesn't require it
+c.lua:4: 'b' needs a B, but 'x' is an A, which isn't declared as one
+   help: m.A has everything a m.B needs. If it's meant to be one, write --: extends(m.A, m.B)
+== 96 a class whose method returns something else
+7: 'use' needs a Two, but 'C.new()' is a C, which isn't declared as one
+   help: if it's meant to be one, write --: extends(C, Two)
+== 96 a table that was captured before it got its type
+10: 'use' needs a Cell(Number), but 'cell("a")()' is a Cell(String)
+== 96 a table that was captured before it got its type isn't also a list
+10: 'take' needs a Number or a List(Number), but 'song()()' is a Song
+10: 'take2' needs a Number or a Map(String, String), but 'song()()' is a Song
+== 96 a function without a name for its type is copied after it was compared
+13: '+' needs a Number, but 'b(1)' is a String
+== 96 two types with the same parameter and other cases
+5: 'other' needs an Other(Number), but 'm' is { kind = String, v = Number }
+== 96 only the second parameter doesn't fit
+4: 'f' needs a Two(Number, Number), but 'x' is a Two(Number, String)
+== 96 a part that didn't fit doesn't fit by itself either
+6: 'f' needs an Outer(Cell(String)), but 'a' is an Outer(Cell(Number))
+7: 'g' needs a Cell(String), but 'b' is a Cell(Number)
+== 96 a type with a parameter arrives in a list of another file
+6: 'M.all' needs a type in m.lua, as this puts a String into it
+== 96 a wrong result after another mistake
+1: 'f' returns a Number, but it has to return a String
+2: '..' needs a String or a Number, but this is a table
+== 96 a T would get into a table of the file by an extends
+4: G1(T) takes or returns something else, so it cannot extend F1(T)
+== 96 a class extends a type for any T
+5: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+7: 'use' needs a Sink(Number), but 'C.new()' is a C, which isn't declared as one
+   help: if it's meant to be one, write --: extends(C, Sink(Number))
+== 96 a type for a function that comes later
+2: the type of 'f' is too far from the function
+   help: write it directly below the end of the function
+5: 'take' needs a Blur, but 'f' is a function that isn't declared as one
+   help: if it's meant to be one, give it that type where it is made: --: is(f, Blur)
+== 96 a type that isn't declared for one of two fields
+3: 'Tt' is not declared
+== 96 a record where a list or a map is needed
+5: 'f' needs a List(Number), but 'd' is a Dog
+5: 'g' needs a Map(String, Number), but 'd' is a Dog
+6: 'l' has to be a List(Number) here, but is a Dog
+7: no field '1' on type Dog
+7: the key in 'd[tostring(1)]' has to be the name of a field of Dog
+   help: write the name, as in d.name, or give 'd' a type such as Map(String, Number)
+== 96 a parameter whose type isn't one, with calls
+4: '(Number)' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 96 a parameter whose type isn't declared, with calls
+1: 'Nothing' is not declared
+== 96 functions that take what takes their tables
+6: 'B.f' takes a function, but 'A.f' calls it with a table
+== 96 a function in a type that contains itself extends another
+3: 'Node.visit' takes a Node, but it has to take an Other
+== 96 an extends of what has a mistake already
+2: 'List' needs 1 type in parentheses
+   help: write it as in List(String)
+4: a type with parameters is a function that only returns a type
+   help: write it as in function Aa(T) return { value = T } end
+== 96 an extends of a field that is no type
+2: there is no type 'M.id'
+== 96 an extends of types that another file doesn't have
+3: there is no type 'm.Nothing'
+4: there is no type 'm.Nothing'
+== 96 an extends of a type that is written out
+3: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+4: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+== 96 a parameter that the type of the function doesn't have, as a key
+1: 'put' takes an argument that its type here doesn't have
+2: 'k' takes an argument that its type here doesn't have
+== 96 a function that is written as an argument is of the first type that it is used as
+6: 'both' needs a Sharpen, but this is a Blur, which isn't declared as one
+== 96 a function of the library that takes more than its place gives
+3: 'on' needs a Done, but 'tostring' is a function that isn't declared as one
+   help: write a function that calls it, as in function() return tostring() end
+== 96 an item of a list is read as a list and by a name
+4: a key of 'one' needs a Number, but 'name' is a String
+== 96 a method of a list
+3: no field 'push' on 'names'
+5: no field 'pop' on 'list'
+== 96 a method of a map
+3: cannot call 'get': it is a Number, not a function
+== 96 a function that fits by each parameter, but not by all of them
+4: 'run' needs a Two, but 'same' is a function that isn't declared as one
+   help: if it's meant to be one, give it that type where it is made: --: is(same, Two)
+== 96 an extends of a type with parameters that is none
+1: a type with parameters is a function that only returns a type
+   help: write it as in function Aa(T) return { value = T } end
+3: 'Aa' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+4: 'Aa' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 96 an extends of a type that is declared as itself
+1: 'Aaa' is not declared
+   help: did you mean 'Aa'?
+2: type 'Bb' is declared as itself
+   help: give it fields, as in Bb = { next = Optional(Bb) }
+3: 'Cc' can only be declared as a table or OneOf, as in Cc = { x = Number }
+== 96 a type for an Optional doesn't name another Optional
+3: 'f' needs a Short, but "a" is a String
+3: 'f' needs a Number or nil, but "b" is a String
+4: 'f' needs a Number or nil, but "b" is a String
+== 96 a type for a list
+4: this table contains a String, but 'f' needs a List(Number)
+== 96 a function type and a table in OneOf
+4: 'use' needs a Blur or an Image, but 1 is a Number
+== 96 a record in the annotation after an extends with a letter
+9: no field 'v' on type { n = Number }

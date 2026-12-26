@@ -15,8 +15,8 @@ local function in_mails(options)
 	--: is(options, Options)
 	local function list(told)
 		--: is(told, results.Told(results.Part(Person)))
-		local steps, names, order, mine, at = results.steps(), {}, {}, {}, 0
-		--: is(names, Map(String, String)); is(order, List(String)); is(mine, Set(String))
+		local steps, names, order, mine, losses, at = results.steps(), {}, {}, {}, {}, 0
+		--: is(names, Map(String, String)); is(order, List(String)); is(mine, Set(String)); is(losses, List(results.Loss))
 		for _, one in ipairs(options.my_addresses) do mine[one:lower()] = true end
 		local function add(person)
 			--: is(person, mails.Person)
@@ -39,7 +39,7 @@ local function in_mails(options)
 				all[#all + 1] = person
 			end
 			table.sort(all, function(a, b) return a.name:lower() < b.name:lower() end)
-			told(results.part(all, nil))
+			told(results.part(all, nil, losses))
 		end
 		local function next_mailbox()
 			at = at + 1
@@ -54,6 +54,7 @@ local function in_mails(options)
 					for _, one in ipairs(mail.recipients) do add(one) end
 					for _, one in ipairs(mail.copy_recipients) do add(one) end
 				end
+				for _, one in ipairs(part.value.losses) do losses[#losses + 1] = one end
 				count = count + #part.value.items
 				local list_more = part.value.list_more
 				if list_more and count < options.most_mails then return steps.now(list_more(heard)) end

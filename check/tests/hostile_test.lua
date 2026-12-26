@@ -167,6 +167,14 @@ local CASES = {
 	{ "captured locals that no type fits", 90, function(n)
 		return lines(1, n, "local x$ = false\nlocal function f$()\n" .. ("if x$ then x$ = 3 end\n"):rep(5) .. "end\nf$()")
 	end, "passes" },
+	{ "functions that double, in a type with a parameter", 40, function(n)
+		return lines(1, n, "--: F$ = Function({ F$+1, F$+1 }, {})") .. "--: F" .. n + 1 .. " = Function({}, {})\n"
+			.. "--: function A(T) return { f = F1, a = T } end\n" .. used_as("A(Number)", "A(String)")
+	end, "needs an A(String)" },
+	{ "a type with a parameter, spelled out for many types", 1100, function(n)
+		return "--: function May(T) return Optional(T) end\n" .. lines(1, n, "--: T$ = { a = Number }") .. "local M = {}\n"
+			.. lines(1, n, "function M.f$(x) --: is(x, May(T$))\nreturn x end")
+	end, "passes" },
 	{ "a class with many fields", 150, function(n)
 		return "local C = {}\nC.__index = C\nlocal function new() return setmetatable({}, C) end\n"
 			.. lines(1, n, "function C:m$() self.k$ = 1 local y = self.k$+1 self:m$+1() end")

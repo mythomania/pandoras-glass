@@ -692,7 +692,7 @@ function M.of(options)
 					continue
 				end
 				local problem, master = found.problem, found.master
-				if problem then losses[#losses + 1] = { what = master and fields.text(master, "SUMMARY") or one.key, why = problem } end
+				if problem then losses[#losses + 1] = { what = one.key, content = master and fields.text(master, "SUMMARY") or nil, why = problem } end
 				local wanted = {}
 				--: is(wanted, Set(Number))
 				-- A day more on both sides, as it's by the clocks of its zone.

@@ -257,14 +257,14 @@ function M.task_list(options)
 	return { name = options.name, list_tasks = function(told)
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
-			local all, there, parts, outer = {}, {}, {}, {}
-			--: is(all, List(Read)); is(there, Set(String)); is(parts, Map(String, List(Read))); is(outer, List(Task))
+			local all, there, parts, outer, losses = {}, {}, {}, {}, {}
+			--: is(all, List(Read)); is(there, Set(String)); is(parts, Map(String, List(Read))); is(outer, List(Task)); is(losses, List(results.Loss))
 			for _, one in ipairs(listed.value) do
 				local found = read(one)
 				if found then
 					all[#all + 1] = found
 					there[found.uid] = true
-				end
+				else losses[#losses + 1] = { what = one.key, why = "it isn't a task" } end
 			end
 			for _, one in ipairs(all) do
 				if there[one.part_of] and one.part_of ~= one.uid then
@@ -274,7 +274,7 @@ function M.task_list(options)
 				end
 			end
 			for _, one in ipairs(all) do if not there[one.part_of] or one.part_of == one.uid then outer[#outer + 1] = make(one, parts, 0) end end
-			told(results.done(outer))
+			told(results.with_losses(outer, losses))
 		end)
 	end, add_task = cards_add and function(task, told) return add(task, "", told) end or nil, follow_changes = function(follower)
 		return card.followed(tools, options.poll_ms, look, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)

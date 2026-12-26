@@ -3,6 +3,7 @@
 -- written. Properties besides these can't be kept.
 local in_file = require("marks.in_file")
 local property = require("finding.property")
+local results = require("results")
 
 local M = {}
 
@@ -35,8 +36,8 @@ end
 
 function M.read(text)
 	--: is(text, String)
-	local all, folders, heading, at = {}, {}, "", 1
-	--: is(all, List(in_file.Entry)); is(folders, List(String))
+	local all, losses, folders, heading, at = {}, {}, {}, "", 1
+	--: is(all, List(in_file.Entry)); is(losses, List(results.Loss)); is(folders, List(String))
 	while true do
 		local from, stop, tag = text:find("<(%s*[/%a][^>]*)>", at)
 		if not from or not stop or not tag then break end
@@ -70,12 +71,12 @@ function M.read(text)
 				local begin = text:sub(1, from - 1):match("()[ \t]*<[Dd][Tt]>%s*$") or from
 				all[#all + 1] = { note = address, properties = properties, from_byte = begin, to_byte = after - 1 }
 				at = after
-			end
+			else losses[#losses + 1] = { what = "a bookmark", content = title and plain(title), why = address and "its title doesn't end" or "it has no address" } end
 		end
 	end
-	return all
+	return all, losses
 end
---: is_function(M.read, { String }, { List(in_file.Entry) })
+--: is_function(M.read, { String }, { List(in_file.Entry), List(results.Loss) })
 
 function M.write(note, properties)
 	--: is(note, String)

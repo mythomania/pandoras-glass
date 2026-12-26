@@ -5,7 +5,8 @@
 --   kinds.mails(tools, mailboxes): by what other mails call them when they answer them, so also once it's in another one of these mailboxes. One without that isn't taken
 --   kinds.messages(tools, chats): { name, chat } each: by who said it, and when. Only where chat.list_messages is there
 --   kinds.files(folder): PlacedFiles, by the names that lead to them from this folder. One that was renamed isn't found again; what is said about a file can also be on
---     the File itself, as its details, which stay with it wherever it is
+--     the File itself, as its properties, which stay with it wherever it is
+--   kinds.things(tools, some): marks.things', for one shelf of all these. some: those above; without one, such things aren't taken
 --   For all: looking for it can take as long as listing what there is.
 local chat_messages = require("chats.chat")
 local folders = require("folders.folder")
@@ -14,10 +15,13 @@ local mails = require("mails.mail")
 local marks = require("marks.mark")
 local pages = require("pages.page")
 local results = require("results")
+local things = require("marks.things")
 
 local M = {}
 
 --: local Running = results.Running
+--: local Thing = things.Thing
+--: Some = { pages = Optional(marks.Kind(pages.Page)), games = Optional(marks.Kind(games.Entry)), mails = Optional(marks.Kind(mails.Mail)), messages = Optional(marks.Kind(chat_messages.Message)), files = Optional(marks.Kind(folders.PlacedFile)) }
 --: NamedChat = { name = String, chat = chat_messages.Chat }
 
 local function gone(what)
@@ -240,5 +244,34 @@ function M.files(folder)
 	end }
 end
 --: is_function(M.files, { folders.Folder }, { marks.Kind(folders.PlacedFile) })
+
+function M.things(tools, some)
+	--: is(tools, results.Tools)
+	--: is(some, Some)
+	local all, of_pages, of_games, of_mails, of_messages, of_files = {}, some.pages, some.games, some.mails, some.messages, some.files
+	--: is(all, List(marks.Kind(Thing)))
+	if of_pages then all[#all + 1] = marks.part_of(tools, of_pages, function(one)
+		--: is(one, Thing)
+		return one.is == "page" and one.page or nil
+	end, function(own) return { is = "page", page = own } end) end
+	if of_games then all[#all + 1] = marks.part_of(tools, of_games, function(one)
+		--: is(one, Thing)
+		return one.is == "game" and one.game or nil
+	end, function(own) return { is = "game", game = own } end) end
+	if of_mails then all[#all + 1] = marks.part_of(tools, of_mails, function(one)
+		--: is(one, Thing)
+		return one.is == "mail" and one.mail or nil
+	end, function(own) return { is = "mail", mail = own } end) end
+	if of_messages then all[#all + 1] = marks.part_of(tools, of_messages, function(one)
+		--: is(one, Thing)
+		return one.is == "message" and one.message or nil
+	end, function(own) return { is = "message", message = own } end) end
+	if of_files then all[#all + 1] = marks.part_of(tools, of_files, function(one)
+		--: is(one, Thing)
+		return one.is == "file" and one.file or nil
+	end, function(own) return { is = "file", file = own } end) end
+	return marks.one_of(tools, all)
+end
+--: is_function(M.things, { results.Tools, Some }, { marks.Kind(Thing) })
 
 return M
