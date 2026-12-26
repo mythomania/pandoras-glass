@@ -1,6 +1,9 @@
 -- wlr_screens(tools, reach) -> the screens.screens.Screens of a Wayland compositor with zwlr_output_manager_v1, as Sway, Hyprland, river, niri and labwc have it. reach: to its socket
 -- (linux.socket_files)
 --
+-- Whether a screen is asleep is told by zwlr_output_power_manager_v1, where the compositor has it. Only one program at a time gets to know that and to change it, so `follow` doesn't ask: it would
+-- keep every other from turning screens off. Its screens have no is_asleep, and list has none for one that another program holds.
+--
 -- Each call has a connection of its own. The numbers by which the compositor knows whether somebody else has changed the screens since hold for all connections.
 -- It is told that something about the arrangement can't be shown, but not what.
 local results = require("results")
@@ -12,7 +15,10 @@ local wire = require("window.wire")
 -- wlr-output-management-unstable-v1.xml, version 4: what is said to an object, and what it says, by their numbers.
 local INTERFACE, VERSION = "zwlr_output_manager_v1", 4
 -- New ones have to be made in this order.
-local DISPLAY, REGISTRY, ALL_TOLD, MANAGER = 1, 2, 3, 4
+local DISPLAY, REGISTRY, ALL_TOLD = 1, 2, 3
+-- wayland.xml, wl_output, version 4: event `name`. wlr-output-power-management-unstable-v1.xml, version 1
+local OUTPUT, NAME = "wl_output", 4
+local POWER, GET_POWER, SET_POWER = "zwlr_output_power_manager_v1", 0, 0
 local SAY = { create = 0, enable = 0, disable = 1, apply = 2, test = 3, set_mode = 0, set_size = 1, set_position = 2, set_turn = 3, set_scale = 4 }
 local HEARD_OF_CONFIGURATION = { [0] = "succeeded", "failed", "cancelled" }
 --: is(HEARD_OF_CONFIGURATION, Map(Number, String))
@@ -22,18 +28,24 @@ local MM_UNKNOWN = 0
 --: Mode = { id = Number, width = Number, height = Number, refresh = Number }
 --: Head = { id = Number, name = String, make = String, model = String, width_mm = Number, height_mm = Number, modes = List(Mode), is_on = Boolean, mode_id = Optional(Number), x = Number, y = Number, turn = Number, scale = Number }
 -- close(): nothing is heard after it. new(heard) -> the number of a new object. say(object, number, content)
---: Connection = { close = Function({}, {}), new = Function({ Function({ Number, String }, {}) }, { Number }), say = Function({ Number, Number, String }, {}), heads = List(Head) }
+--: Connection = { close = Function({}, {}), new = Function({ Function({ Number, String }, {}) }, { Number }), say = Function({ Number, Number, String }, {}), heads = List(Head), powers = List(Power), manager = Function({}, { Number }) }
+-- number: how the compositor calls the screen. is_on: false while it's asleep, nil as long as it hasn't been said
+--: Power = { id = Number, number = Number, name = String, is_on = Optional(Boolean) }
 --: Hearing = { arranged = Function({ Connection, Number }, {}), ended = Function({ String, Boolean }, {}) }
 
 -- hearing: arranged(connection, serial): all is known, now and after each change. ended(why, is_refused): is_refused: it can't do this or didn't like what it was told
-local function connect(tools, reach, hearing)
+local function connect(tools, reach, wants_powers, hearing)
 	--: is(tools, results.Tools)
 	--: is(reach, streams.Reach)
+	--: is(wants_powers, Boolean)
 	--: is(hearing, Hearing)
-	local input, link, is_closed, last = "", nil, false, MANAGER
+	local input, link, is_closed, last = "", nil, false, ALL_TOLD
 	--: is(link, Optional(streams.Link))
 	local handlers = {} --: is(handlers, Map(Number, Function({ Number, String }, {})))
 	local heads = {} --: is(heads, List(Head))
+	local powers = {} --: is(powers, List(Power))
+	local manager, power_manager, serial = 0, 0, nil
+	--: is(serial, Optional(Number))
 	local cancel = function() end
 	--: is(cancel, Function({}, {}))
 	local function close()
@@ -65,7 +77,7 @@ local function connect(tools, reach, hearing)
 		return last
 	end
 	--: is_function(new, { Function({ Number, String }, {}) }, { Number })
-	local connection = { close = close, new = new, say = say, heads = heads } --: is(connection, Connection)
+	local connection = { close = close, new = new, say = say, heads = heads, powers = powers, manager = function() return manager end } --: is(connection, Connection)
 
 	local function drop(id)
 		--: is(id, Number)
@@ -114,17 +126,63 @@ local function connect(tools, reach, hearing)
 	handlers[DISPLAY] = function(number, content)
 		if number == 0 then finish((wire.read_string(content, 8)), true) end
 	end
-	handlers[REGISTRY] = function(number, content)
-		if number ~= 0 or has_it then return end
-		local interface, at = wire.read_string(content, 4)
-		if interface ~= INTERFACE then return end
-		has_it = true
-		say(REGISTRY, 0, wire.u32(wire.read_u32(content, 0)) .. wire.string(INTERFACE) .. wire.u32(math.min(VERSION, wire.read_u32(content, at))) .. wire.u32(MANAGER))
+	local function bind(number, interface, version, id)
+		--: is(number, Number)
+		--: is(interface, String)
+		--: is(version, Number)
+		--: is(id, Number)
+		say(REGISTRY, 0, wire.u32(number) .. wire.string(interface) .. wire.u32(version) .. wire.u32(id))
 	end
-	handlers[MANAGER] = function(number, content)
+	--: is_function(bind, { Number, String, Number, Number }, {})
+	local function hear_manager(number, content)
+		--: is(number, Number)
+		--: is(content, String)
 		if number == 0 then hear_head(wire.read_u32(content, 0))
-		elseif number == 1 then hearing.arranged(connection, wire.read_u32(content, 0))
+		elseif number == 1 then
+			local now = wire.read_u32(content, 0)
+			serial = now
+			hearing.arranged(connection, now)
 		elseif number == 2 then finish("the desktop doesn't tell any more", false) end
+	end
+	-- The name of a screen, and whether it's asleep.
+	local function hear_power(number)
+		--: is(number, Number)
+		if power_manager == 0 then return end
+		local power = { id = 0, number = number, name = "", is_on = nil } --: is(power, Power)
+		local output = new(function(event, content) if event == NAME then power.name = wire.read_string(content, 0) end end)
+		bind(number, OUTPUT, 4, output)
+		power.id = new(function(event, content)
+			if event == 0 then power.is_on = wire.read_u32(content, 0) ~= 0
+			-- Somebody else decides about it, or it's gone.
+			elseif event == 1 then power.is_on = nil end
+			local now = serial
+			if now then hearing.arranged(connection, now) end
+		end)
+		say(power_manager, GET_POWER, wire.u32(power.id) .. wire.u32(output))
+		powers[#powers + 1] = power
+	end
+	-- What there is at first: the numbers of the outputs, and of the two managers.
+	local outputs, manager_number, manager_version, power_number = {}, nil, 0, nil
+	--: is(outputs, List(Number)); is(manager_number, Optional(Number)); is(power_number, Optional(Number))
+	handlers[REGISTRY] = function(number, content)
+		if number == 1 then
+			local gone = wire.read_u32(content, 0)
+			for i, one in ipairs(powers) do
+				if one.number == gone then
+					table.remove(powers, i)
+					return
+				end
+			end
+			return
+		end
+		local interface, at = wire.read_string(content, 4)
+		local own = wire.read_u32(content, 0)
+		if interface == INTERFACE then manager_number, manager_version = own, math.min(VERSION, wire.read_u32(content, at))
+		elseif interface == POWER then power_number = own
+		-- Before version 4 an output has no name.
+		elseif interface == OUTPUT and wire.read_u32(content, at) >= 4 then
+			if has_it then hear_power(own) else outputs[#outputs + 1] = own end
+		end
 	end
 
 	local function got(data)
@@ -154,13 +212,24 @@ local function connect(tools, reach, hearing)
 		-- What there is has all come once this is answered.
 		handlers[ALL_TOLD] = function()
 			handlers[ALL_TOLD] = nil
-			if not has_it then finish("the desktop doesn't let programs arrange its screens", true) end
+			local own = manager_number
+			if not own then return finish("the desktop doesn't let programs arrange its screens", true) end
+			has_it = true
+			-- First whether they are asleep: once the arrangement has been told, that is known, too.
+			local power = power_number
+			if power and wants_powers then
+				power_manager = new(function() end)
+				bind(power, POWER, 1, power_manager)
+				for _, one in ipairs(outputs) do hear_power(one) end
+			end
+			manager = new(hear_manager)
+			bind(own, INTERFACE, manager_version, manager)
 		end
 		say(DISPLAY, 0, wire.u32(ALL_TOLD))
 	end)
 	return connection
 end
---: is_function(connect, { results.Tools, streams.Reach, Hearing }, { Connection })
+--: is_function(connect, { results.Tools, streams.Reach, Boolean, Hearing }, { Connection })
 
 local function mode_of(mode)
 	--: is(mode, Mode)
@@ -194,8 +263,9 @@ return function(tools, reach)
 					shown = { mode = mode_of(mode), x = head.x, y = head.y, scale = head.scale, turned = turned, is_mirrored = is_mirrored }
 				end
 			end
-			local screen = { name = head.name, model = model_of(head), width_mm = head.width_mm > MM_UNKNOWN and head.width_mm or nil, height_mm = head.height_mm > MM_UNKNOWN and head.height_mm or nil, modes = modes, shown = shown }
+			local screen = { name = head.name, model = model_of(head), width_mm = head.width_mm > MM_UNKNOWN and head.width_mm or nil, height_mm = head.height_mm > MM_UNKNOWN and head.height_mm or nil, modes = modes, shown = shown, is_asleep = nil }
 			--: is(screen, screens.Screen)
+			for _, power in ipairs(connection.powers) do if power.name == head.name and power.is_on ~= nil then screen.is_asleep = head.is_on and not power.is_on end end
 			serials[screen] = serial
 			all[#all + 1] = screen
 		end
@@ -203,11 +273,11 @@ return function(tools, reach)
 	end
 	--: is_function(told_of, { Connection, Number }, { List(screens.Screen) })
 
-	-- One connection for one thing. use(connection, serial): once all is known. commits: whether it is to change something from then on, which can't be stopped
+	-- One connection for one thing. use(connection, serial): once all is known, and again whenever something changed, until it calls over(). commits: whether it is to change something from then on, which can't be stopped
 	local function once(told, use)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(use, Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}))
-		local is_over, is_committed, is_used = false, false, false
+		local is_over, is_committed = false, false
 		local connection = nil
 		--: is(connection, Optional(Connection))
 		local late = function() end
@@ -227,9 +297,8 @@ return function(tools, reach)
 		--: is_function(lost, { String }, {})
 		late = function() lost("the desktop doesn't answer") end
 		tools.wake(late, tools.now_ms() + PATIENCE_MS)
-		connection = connect(tools, reach, { arranged = function(own, serial)
-			if is_used or is_over then return end
-			is_used = true
+		connection = connect(tools, reach, true, { arranged = function(own, serial)
+			if is_over then return end
 			use(own, serial, over, function() is_committed = true end)
 		end, ended = function(why, is_refused)
 			if is_over then return end
@@ -250,7 +319,10 @@ return function(tools, reach)
 		--: is(placements, List(screens.Placement))
 		--: is(is_change, Boolean)
 		--: is(told, results.Told(results.Nothing))
+		local is_asked = false
 		return once(told, function(connection, serial, over, commit)
+			if is_asked then return end
+			is_asked = true
 			local by_name = {} --: is(by_name, Map(String, screens.Placement))
 			local function refuse(why)
 				--: is(why, String)
@@ -274,7 +346,7 @@ return function(tools, reach)
 				if said == "cancelled" then return told({ is = "not now", why = "the screens have changed meanwhile", again_in_ms = nil }) end
 				told(results.failed("the desktop can't show that"))
 			end)
-			connection.say(MANAGER, SAY.create, wire.u32(own) .. wire.u32(serial))
+			connection.say(connection.manager(), SAY.create, wire.u32(own) .. wire.u32(serial))
 			-- All have to be in it.
 			for _, head in ipairs(connection.heads) do
 				local placement = by_name[head.name]
@@ -318,6 +390,33 @@ return function(tools, reach)
 		--: is(placements, List(screens.Placement))
 		--: is(told, results.Told(results.Nothing))
 		return configure(placements, false, told)
+	end, change_whether_asleep = function(whether, told)
+		--: is(whether, Boolean)
+		--: is(told, results.Told(results.Nothing))
+		local is_said = false
+		return once(told, function(connection, _, over, commit)
+			local shown = {} --: is(shown, Set(String))
+			for _, head in ipairs(connection.heads) do if head.is_on then shown[head.name] = true end end
+			local count, waiting = 0, false
+			for _, power in ipairs(connection.powers) do
+				if shown[power.name] then
+					count = count + 1
+					if power.is_on == nil then
+						over()
+						return told(results.failed("another program decides whether " .. power.name .. " is asleep"))
+					end
+					if power.is_on == whether then
+						waiting = true
+						if not is_said then connection.say(power.id, SET_POWER, wire.u32(whether and 0 or 1)) end
+					end
+				end
+			end
+			is_said = true
+			if waiting then return commit() end
+			over()
+			if count == 0 then return told(results.failed("the desktop doesn't let programs decide whether screens are asleep")) end
+			told(results.nothing)
+		end)
 	end, follow = function(follower)
 		--: is(follower, results.Follower(List(screens.Screen)))
 		local steady, is_stopped, connection = results.steady(follower), false, nil
@@ -326,7 +425,7 @@ return function(tools, reach)
 		again = function()
 			if is_stopped then return end
 			local is_first = true
-			connection = connect(tools, reach, { arranged = function(own, serial)
+			connection = connect(tools, reach, false, { arranged = function(own, serial)
 				if is_first then steady.started({ can_have_missed_some = false }) end
 				is_first = false
 				steady.heard(told_of(own, serial))

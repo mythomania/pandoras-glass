@@ -7,9 +7,11 @@
 --       until the desktop ends or somebody else arranges them; what holds longer is in the desktop's own settings
 --     check(placements, told): whether arrange would do it, without doing it. nil where only doing it tells
 --     follow(follower): all screens, whenever something about them changed. nil if they can only be looked at again
+--     change_whether_asleep(whether, told): all of them at once: dark until somebody touches the mouse, a key or the like, or this is asked again. nil if that can't be done
 --   Screen: as it was when it was told.
 --     name: what it's called here, such as the plug it's on. model: for people, such as its maker and type, nil if nobody knows. width_mm, height_mm: nil if nobody knows
 --     modes: what it can show; some show other sizes, too. shown: nil if it's off
+--     is_asleep: it's dark for now, though it is shown and what is on it stays where it is. nil if nobody says so, which can be so only for what follow tells
 --   Placement: shown: nil turns it off
 --   Shown: mode; x, y: its upper left corner among all of them, in the units of what is on it. scale: how many of its pixels one of these is. turned: clockwise, how the picture is turned
 --     against the screen. is_mirrored: left and right are swapped, before it's turned
@@ -27,9 +29,9 @@ local M = {}
 --: Turn = OneOf("not", "a quarter", "a half", "three quarters")
 --: Mode = { width_pixels = Number, height_pixels = Number, refreshes_per_second = Number }
 --: Shown = { mode = Mode, x = Number, y = Number, scale = Number, turned = Turn, is_mirrored = Boolean }
---: Screen = { name = String, model = Optional(String), width_mm = Optional(Number), height_mm = Optional(Number), modes = List(Mode), shown = Optional(Shown) }
+--: Screen = { name = String, model = Optional(String), width_mm = Optional(Number), height_mm = Optional(Number), modes = List(Mode), shown = Optional(Shown), is_asleep = Optional(Boolean) }
 --: Placement = { screen = Screen, shown = Optional(Shown) }
---: Screens = { list = Function({ results.Told(List(Screen)) }, { Running }), arrange = Function({ List(Placement), results.Told(Nothing) }, { Running }), check = Optional(Function({ List(Placement), results.Told(Nothing) }, { Running })), follow = Optional(Function({ results.Follower(List(Screen)) }, { Running })) }
+--: Screens = { list = Function({ results.Told(List(Screen)) }, { Running }), arrange = Function({ List(Placement), results.Told(Nothing) }, { Running }), check = Optional(Function({ List(Placement), results.Told(Nothing) }, { Running })), follow = Optional(Function({ results.Follower(List(Screen)) }, { Running })), change_whether_asleep = Optional(Function({ Boolean, results.Told(Nothing) }, { Running })) }
 --: Trial = { keep = Function({ results.Told(Nothing) }, { Running }), put_back = Function({ results.Told(Nothing) }, { Running }) }
 
 function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)

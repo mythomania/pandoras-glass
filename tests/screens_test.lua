@@ -22,7 +22,7 @@ function IMPLS.mutter(world)
 	local service, is_there = bus.bus.service("org.gnome.Mutter.DisplayConfig"), false
 	service.there(function(is) is_there = is end)
 	world.run(function() return is_there end, program.said)
-	return { screens = require("screens.mutter_screens")(world.tools, service), end_it = program.stop, turned = function() end }
+	return { screens = require("screens.mutter_screens")(world.tools, service), end_it = program.stop, turned = function() end, hears_of_sleep = true }
 end
 for _, name in ipairs({ "wlr", "mutter" }) do
 	IMPLS[name .. "_watched"] = function(world)
@@ -80,6 +80,26 @@ function CHECKS.turning_and_scaling(world, own, eq)
 	eq(after.shown.is_mirrored, false)
 	-- wlr-randr counts counterclockwise.
 	eq(own.turned(last.name) or "270", "270")
+end
+function CHECKS.asleep_and_awake(world, own, eq)
+	local heard
+	local following = own.screens.follow({ started = function() end, interrupted = error, heard = function(all) heard = all end })
+	world.run(function() return heard end)
+	local function all_are(list, is_asleep)
+		for _, one in ipairs(list) do if one.is_asleep ~= is_asleep then return false end end
+		return #list == 2
+	end
+	eq(all_are(world.value(own.screens.list), false), true)
+	for _, whether in ipairs({ true, false }) do
+		world.value(function(told) return own.screens.change_whether_asleep(whether, told) end)
+		world.value(function(told) return own.screens.change_whether_asleep(whether, told) end)
+		local now = world.value(own.screens.list)
+		eq(all_are(now, whether), true)
+		-- Where everything is stays.
+		eq(by_x(now)[2].shown.x, wide(now[1]))
+		if own.hears_of_sleep then world.run(function() return all_are(heard, whether) end) else eq(heard[1].is_asleep, nil) end
+	end
+	following.stop()
 end
 function CHECKS.what_cannot_be(world, own, eq)
 	local before = by_x(world.value(own.screens.list))

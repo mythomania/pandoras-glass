@@ -3,8 +3,8 @@
 -- NetworkManager keeps profiles, and shows access points. A Network is all access points that have the same name and protection, with the profiles for it; or a profile
 -- of something else. A profile that was made for joining goes again if that fails, so nothing is kept that never worked. What is asked never contains a password: only
 -- GetSecrets would tell those, and it isn't called.
--- A VPN whose plugin has to ask something isn't built: it fails with what NetworkManager says then. With a Wi-Fi that wants an account, PEAP with MSCHAPv2 is tried, which is what
--- most have, and the certificate isn't checked: that needs one that somebody chose.
+-- A VPN whose plugin has to ask something isn't built: it fails with what NetworkManager says then. A Wi-Fi that wants an account is only joined with
+-- a profile that somebody made: it has the certificate by which NetworkManager knows whose network it is. Without that, anybody could call theirs the same and be sent the password.
 local active_made = require("dbus.made.org_freedesktop_NetworkManager_Connection_Active")
 local bus_objects = require("services.bus_objects")
 local bus_outcomes = require("services.bus_outcomes")
@@ -83,7 +83,11 @@ local function secured(settings, key, login)
 	settings[SECURITY] = own
 	if key == "account" then
 		own["key-mgmt"] = text("wpa-eap")
-		settings[ACCOUNT] = { eap = values.variant("as", values.items({ values.text("peap") })), ["phase2-auth"] = text("mschapv2"), identity = text(login.user_name), password = text(login.password) }
+		-- What the profile checks of the other side stays.
+		local account = {} --: is(account, Map(String, values.Variant))
+		for name, value in pairs(settings[ACCOUNT] or {}) do account[name] = value end
+		account.identity, account.password = text(login.user_name), text(login.password)
+		settings[ACCOUNT] = account
 	else
 		own["key-mgmt"] = own["key-mgmt"] or text(key == "sae" and "sae" or "wpa-psk")
 		own.psk = text(login.password)
@@ -319,7 +323,10 @@ return function(tools, bus)
 					all[#all + 1] = { name = one.name, of_kind = "Wi-Fi", is_joined = joined ~= nil and joined.state == ACTIVATED, is_known = #ours > 0, is_in_reach = true, strength = one.strength, protection = one.protection,
 						join = function(tell)
 							if way.key == "wep" then return results.later(tools, tell, results.failed("NetworkManager can't join this kind any more")) end
-							if not way.profile and (one.protection == "password" or one.protection == "account") then
+							if not way.profile and one.protection == "account" then
+								return results.later(tools, tell, results.failed("this network wants an account, and there is no profile with the certificate that says whose network it is"))
+							end
+							if not way.profile and one.protection == "password" then
 								local needs = { is = "needs password", is_first = true, go_on = function(own, told_again) return join(way, own, told_again) end }
 								--: is(needs, networks.NeedsPassword)
 								return results.later(tools, tell, results.done(needs))

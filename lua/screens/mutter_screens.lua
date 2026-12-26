@@ -17,6 +17,7 @@ local OPTIONS = { within = bus_outcomes.WITHIN_MS, no_start = true }
 -- ApplyMonitorsConfig's method.
 local VERIFY, FOR_NOW = 0, 1
 -- What a screen is told anew each time, and would otherwise lose.
+local AWAKE, ASLEEP, INTERFACE = 0, 3, "org.gnome.Mutter.DisplayConfig"
 local KEPT = { "color-mode", "rgb-range" }
 -- Refreshes per second that differ by less are the same: they are fractions.
 local SAME = 0.01
@@ -52,8 +53,10 @@ return function(tools, service)
 		return table.concat(said, "\n")
 	end
 	--: is_function(mark_of, { State }, { String })
-	local function told_of(state)
+	-- PowerSaveMode of org.gnome.Mutter.DisplayConfig.xml: 0 on, 1 standby, 2 suspend, 3 off, -1 where it can't be done. It holds for all screens.
+	local function told_of(state, power)
 		--: is(state, State)
+		--: is(power, Optional(Number))
 		local all = {} --: is(all, List(screens.Screen))
 		local mark = mark_of(state)
 		for _, monitor in ipairs(state.monitors) do
@@ -76,14 +79,15 @@ return function(tools, service)
 				end
 			end
 			local maker, model = plain(own.item2), plain(own.item3)
-			local screen = { name = own.item1, model = maker and model and maker .. " " .. model or model or maker, width_mm = nil, height_mm = nil, modes = modes, shown = shown }
+			local screen = { name = own.item1, model = maker and model and maker .. " " .. model or model or maker, width_mm = nil, height_mm = nil, modes = modes, shown = shown, is_asleep = nil }
 			--: is(screen, screens.Screen)
+			if power and power >= 0 then screen.is_asleep = shown ~= nil and power > 0 end
 			marks[screen] = mark
 			all[#all + 1] = screen
 		end
 		return all
 	end
-	--: is_function(told_of, { State }, { List(screens.Screen) })
+	--: is_function(told_of, { State, Optional(Number) }, { List(screens.Screen) })
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
@@ -91,6 +95,20 @@ return function(tools, service)
 		bus_outcomes.ask(steps, false, function(done) return made.call.GetCurrentState(object, OPTIONS, done) end, fail, next_)
 	end
 	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ State }, {}) }, {})
+	local function find_power(steps, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ Number }, {}))
+		bus_outcomes.ask(steps, false, function(done) return made.read.PowerSaveMode(object, OPTIONS, done) end, fail, next_)
+	end
+	--: is_function(find_power, { results.Steps, Function({ results.Trouble }, {}), Function({ Number }, {}) }, {})
+	local function look_at_all(steps, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ List(screens.Screen) }, {}))
+		look(steps, fail, function(state) find_power(steps, fail, function(power) next_(told_of(state, power)) end) end)
+	end
+	--: is_function(look_at_all, { results.Steps, Function({ results.Trouble }, {}), Function({ List(screens.Screen) }, {}) }, {})
 
 	local function configure(placements, method, told)
 		--: is(placements, List(screens.Placement))
@@ -114,7 +132,7 @@ return function(tools, service)
 			end
 			local areas, has_main = {}, false
 			--: is(areas, List(Area))
-			for i, now in ipairs(told_of(state)) do
+			for i, now in ipairs(told_of(state, nil)) do
 				local placement = by_name[now.name]
 				local shown = now.shown
 				if placement then shown = placement.shown end
@@ -153,7 +171,7 @@ return function(tools, service)
 	return { list = function(told)
 		--: is(told, results.Told(List(screens.Screen)))
 		local steps = results.steps()
-		look(steps, told, function(state) told(results.done(told_of(state))) end)
+		look_at_all(steps, told, function(all) told(results.done(all)) end)
 		return steps.running
 	end, arrange = function(placements, told)
 		--: is(placements, List(screens.Placement))
@@ -163,6 +181,16 @@ return function(tools, service)
 		--: is(placements, List(screens.Placement))
 		--: is(told, results.Told(results.Nothing))
 		return configure(placements, VERIFY, told)
+	end, change_whether_asleep = function(whether, told)
+		--: is(whether, Boolean)
+		--: is(told, results.Told(results.Nothing))
+		local steps = results.steps()
+		find_power(steps, told, function(power)
+			if power < 0 then return told(results.failed("the desktop can't put these screens to sleep")) end
+			if (power > 0) == whether then return told(results.nothing) end
+			bus_outcomes.ask(steps, true, function(done) return made.write.PowerSaveMode(object, whether and ASLEEP or AWAKE, OPTIONS, done) end, told, function() told(results.nothing) end)
+		end)
+		return steps.running
 	end, follow = function(follower)
 		--: is(follower, results.Follower(List(screens.Screen)))
 		local steady, steps = results.steady(follower), nil
@@ -175,16 +203,17 @@ return function(tools, service)
 			asked = asked + 1
 			local own, mine = results.steps(), asked
 			steps = own
-			look(own, function(trouble)
+			look_at_all(own, function(trouble)
 				if mine ~= asked or is_stopped then return end
 				steady.interrupted(trouble.is == "stopped" and "stopped" or trouble.why)
-			end, function(state)
+			end, function(all)
 				if mine ~= asked or is_stopped then return end
 				steady.started({ can_have_missed_some = false })
-				steady.heard(told_of(state))
+				steady.heard(all)
 			end)
 		end
 		local stop_hearing = made.hear.MonitorsChanged(object, function(signal) if signal then ask() end end)
+		local stop_hearing_of_power = object.hear_changes(INTERFACE, function(changed) if changed then ask() end end)
 		local stop_looking = service.there(function(is, problem)
 			is_there = is
 			if is then return ask() end
@@ -194,6 +223,7 @@ return function(tools, service)
 		return { stop = function()
 			is_stopped = true
 			stop_hearing()
+			stop_hearing_of_power()
 			stop_looking()
 			local own = steps
 			if own then own.running.stop() end

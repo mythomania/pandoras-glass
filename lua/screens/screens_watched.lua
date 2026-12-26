@@ -7,9 +7,10 @@ local watching = require("watching")
 --: Screens_arrange = { does = "screens.Screens.arrange", on = screens.Screens, given = List(screens.Placement), result = Optional(results.Result(results.Nothing)) }
 --: Screens_check = { does = "screens.Screens.check", on = screens.Screens, given = List(screens.Placement), result = Optional(results.Result(results.Nothing)) }
 --: Screens_follow = { does = "screens.Screens.follow", on = screens.Screens, heard = Optional(watching.Heard(List(screens.Screen))) }
+--: Screens_change_whether_asleep = { does = "screens.Screens.change_whether_asleep", on = screens.Screens, given = Boolean, result = Optional(results.Result(results.Nothing)) }
 --: Trial_keep = { does = "screens.Trial.keep", on = screens.Trial, result = Optional(results.Result(results.Nothing)) }
 --: Trial_put_back = { does = "screens.Trial.put_back", on = screens.Trial, result = Optional(results.Result(results.Nothing)) }
---: Call = OneOf(Screens_list, Screens_arrange, Screens_check, Screens_follow, Trial_keep, Trial_put_back)
+--: Call = OneOf(Screens_list, Screens_arrange, Screens_check, Screens_follow, Screens_change_whether_asleep, Trial_keep, Trial_put_back)
 --: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
 --: Visitor = { Screens = Optional(Function({ screens.Screens }, {})), Trial = Optional(Function({ screens.Trial }, {})) }
 
@@ -51,7 +52,7 @@ end
 --: is_function(kinds.Screen, { Watcher }, { watching.Kind(screens.Screen, screens.Screen) })
 function texts.Screen(value)
 	--: is(value, screens.Screen)
-	return "Screen { name = " .. watching.quoted(value.name) .. ", model = " .. watching.optional_text(watching.quoted)(value.model) .. ", width_mm = " .. watching.optional_text(watching.number_text)(value.width_mm) .. ", height_mm = " .. watching.optional_text(watching.number_text)(value.height_mm) .. ", modes = " .. watching.list_text(texts.Mode)(value.modes) .. ", shown = " .. watching.optional_text(texts.Shown)(value.shown) .. " }"
+	return "Screen { name = " .. watching.quoted(value.name) .. ", model = " .. watching.optional_text(watching.quoted)(value.model) .. ", width_mm = " .. watching.optional_text(watching.number_text)(value.width_mm) .. ", height_mm = " .. watching.optional_text(watching.number_text)(value.height_mm) .. ", modes = " .. watching.list_text(texts.Mode)(value.modes) .. ", shown = " .. watching.optional_text(texts.Shown)(value.shown) .. ", is_asleep = " .. watching.optional_text(watching.boolean_text)(value.is_asleep) .. " }"
 end
 
 function kinds.Placement(_)
@@ -76,6 +77,7 @@ function kinds.Screens(watcher)
 		local own_arrange = value.arrange
 		local own_check = value.check
 		local own_follow = value.follow
+		local own_change_whether_asleep = value.change_whether_asleep
 		local kept = {} --: is(kept, List(screens.Screens))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -101,6 +103,13 @@ function kinds.Screens(watcher)
 				local call = { does = "screens.Screens.follow", on = on(), heard = heard } --: is(call, Screens_follow)
 				return call
 			end) or nil,
+			change_whether_asleep = own_change_whether_asleep and function(given, told)
+			local given_noted = watching.boolean.note(given)
+			return watching.called(function(own_told) return own_change_whether_asleep(watching.boolean.unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "screens.Screens.change_whether_asleep", on = on(), given = given_noted, result = result } --: is(call, Screens_change_whether_asleep)
+				return call
+			end)(told)
+		end or nil,
 		} --: is(wrapped, screens.Screens)
 		kept[1] = wrapped
 		Screens_originals[wrapped] = value
@@ -188,6 +197,8 @@ function M.visit(call, visitor)
 		walks.Screens(call.on, visitor)
 	elseif call.does == "screens.Screens.follow" then
 		walks.Screens(call.on, visitor)
+	elseif call.does == "screens.Screens.change_whether_asleep" then
+		walks.Screens(call.on, visitor)
 	elseif call.does == "screens.Trial.keep" then
 		walks.Trial(call.on, visitor)
 	else
@@ -205,6 +216,8 @@ function M.to_text(call)
 		return texts.Screens(call.on) .. ": check(" .. watching.list_text(texts.Placement)(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "screens.Screens.follow" then
 		return texts.Screens(call.on) .. ": follow()" .. watching.heard_text(watching.list_text(texts.Screen))(call.heard)
+	elseif call.does == "screens.Screens.change_whether_asleep" then
+		return texts.Screens(call.on) .. ": change_whether_asleep(" .. watching.boolean_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "screens.Trial.keep" then
 		return texts.Trial(call.on) .. ": keep()" .. watching.result_text(watching.nothing_text)(call.result)
 	else
