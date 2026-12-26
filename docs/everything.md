@@ -67,6 +67,11 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - "dude i hope we dont manually virtualize": in a page, long lists are the browser's work.
 - Searching what is shown (Ctrl+F) belongs to the UI, for everything.
 
+## Where it runs
+
+- "ideally we must run seamlessly on gnome too", "this all has to work on windows too", "keep in mind every linux + windows + macos method". No system is the normal
+  case with the others as exceptions: what a system has of its own is in an impl, and no interface takes one for granted. There's nothing for Windows or macOS yet.
+
 ## Safety
 
 - "taking away ambient authority, my beloved". Everything gets only what it is handed, already narrowed.
