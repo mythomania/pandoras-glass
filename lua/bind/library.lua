@@ -228,7 +228,7 @@ return function(entry, read, platform_name)
 	for _, path in ipairs(entry.claims) do
 		local text = read(path)
 		if not text then
-			return nil, trouble_of(path, 1, "this file of claims isn't there")
+			return nil, trouble_of(path, 1, "this file of claims doesn't exist")
 		end
 		local own, wrong = claims.read(path, text)
 		if not own then

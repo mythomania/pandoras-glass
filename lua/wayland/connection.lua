@@ -5,6 +5,8 @@
 --     socket: a connected linux.sockets socket; close_fd(fd)
 --   conn:await(): waits until the globals are known. Nothing else can be used
 --     before. To do it without blocking, dispatch until conn.is_ready
+--   conn:stay(is_wanted): instead of close, for a connection that still has to answer the compositor: it goes on without a window, and closes once
+--     is_wanted() is false. conn:serve(): handles what has arrived for such a one, to be called when its socket is readable; nothing for others
 --   conn.dead: why the connection ended, or nil while it works.
 local libc = require("c.libc")
 local sockets = require("linux.sockets")
@@ -182,6 +184,22 @@ function Connection:display_event(opcode, payload)
 	end
 end
 
+function Connection:stay(is_wanted)
+	--: is(is_wanted, Function({}, { Boolean }))
+	self.is_wanted = is_wanted
+end
+
+function Connection:serve()
+	local is_wanted = self.is_wanted
+	--: is(is_wanted, Optional(Function({}, { Boolean })))
+	if not is_wanted then return end
+	self:dispatch(0)
+	if self.dead or not is_wanted() then
+		self.is_wanted = nil
+		self:close()
+	end
+end
+
 function Connection:close()
 	for _, fd in ipairs(self.fds) do self.close_fd(fd) end
 	self.fds = {}
@@ -193,7 +211,8 @@ return function(socket, close_fd)
 	--: is(socket, sockets.Socket)
 	--: is(close_fd, Function({ Descriptor }, {}))
 	local self = setmetatable({ socket = socket, close_fd = close_fd, dead = nil, input = "", fds = {}, last_id = REGISTRY,
-		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {} }, Connection)
+		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {}, is_wanted = nil }, Connection)
+	--: is(self.is_wanted, Optional(Function({}, { Boolean })))
 	self.handlers[DISPLAY] = function(opcode, payload) self:display_event(opcode, payload) end
 	self.handlers[REGISTRY] = function(opcode, payload) self:registry_event(opcode, payload) end
 	self:send(DISPLAY, 1, u32(REGISTRY)) -- get_registry

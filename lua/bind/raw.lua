@@ -40,7 +40,7 @@ return function(outside)
 		local whose
 		for i = 1, #held do
 			local own = tools.card.devices[held[i]]
-			if own and whose and own ~= whose then error(label .. ": these come from two devices", 3) end
+			if own and whose and own ~= whose then error(label .. ": these belong to different devices", 3) end
 			whose = own or whose
 		end
 		return whose
@@ -393,7 +393,7 @@ return function(outside)
 		end
 		local can_agree, agree = pcall(library.find, "agree_on_version")
 		if can_agree and agree(ffi.new("uint32_t[1]", DRIVER_INTERFACE)) ~= 0 then
-			error("this driver needs another version of Vulkan's loader", 0)
+			error("this driver needs a different version of the Vulkan loader", 0)
 		end
 		return find
 	end
@@ -526,7 +526,7 @@ return function(outside)
 			function layout.check(label, memory)
 				for i = 0, memory.length - 1 do
 					if not is_float(memory.p, i) then
-						error(label .. ": the bits of element " .. i .. " aren't those of a number", 3)
+						error(label .. ": element " .. i .. " isn't a number, but a NaN with extra bits", 3)
 					end
 				end
 			end
@@ -575,7 +575,7 @@ return function(outside)
 	function tools.exact(value)
 		local result = tonumber(value)
 		if not (result <= EXACT and result >= -EXACT) and not (result == -2 ^ 63 and value == SMALLEST) then
-			error("C gave " .. tostring(value) .. ", which is too large for a Number", 3)
+			error("C returned " .. tostring(value) .. ", which is too large for a Number", 3)
 		end
 		return result
 	end
@@ -804,7 +804,7 @@ return function(outside)
 		end
 		for field, offset in pairs(layout.offsets) do
 			if ffi.offsetof(own_type, field) ~= offset then
-				error("LuaJIT puts " .. field .. " of " .. name .. " in another place than " .. offset, 0)
+				error("LuaJIT puts " .. field .. " of " .. name .. " at a different offset than " .. offset, 0)
 			end
 		end
 		add_common(layout.class, layout)
@@ -853,7 +853,7 @@ return function(outside)
 		return setmetatable(functions, { __index = function(_, name)
 			local value = constant_of(name)
 			if not value then
-				error("nothing in " .. library_name .. " is called " .. tostring(name), 2)
+				error(library_name .. " has nothing called " .. tostring(name), 2)
 			end
 			functions[name] = value
 			return value

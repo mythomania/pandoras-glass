@@ -124,7 +124,7 @@ local function lay_out(record, packed, demanded)
 			local unit = own_size * 8
 			if packed or record.pack > 0 then
 				-- Compilers differ here.
-				record.trouble = "it's packed, and has fields of bits"
+				record.trouble = "it's packed and has bit fields"
 				return
 			elseif bits == 0 then
 				bit_at = up(bit_at, unit)
@@ -347,7 +347,7 @@ function Header:read_record()
 	local type = new_type(word == "enum" and "enum" or "record", word == "enum" and 4 or 0, true)
 	type.record = record
 	if word == "enum" and self:accept(":") then
-		self:fail("an enum of a certain type")
+		self:fail("an enum with an explicit type")
 	elseif self:accept("{") then
 		if record.is_complete then
 			self:fail(key .. " is declared twice")
@@ -902,7 +902,7 @@ local function evaluate(items, platform)
 	if not value then
 		return nil, cursor.trouble
 	elseif items[cursor.at] then
-		return nil, "it doesn't end where it should"
+		return nil, "there's something after its end"
 	end
 	return expressions.is_true(value), nil
 end

@@ -1,32 +1,32 @@
--- What a shape is filled with: gradients and pictures, as rows of pixels.
+-- The contents of filled shapes: gradients and pictures, as rows of pixels.
 --
 --   paint.new(memory) -> paints
---   paints:rows(paint, by, where) -> source, or nil for nothing; by: from device pixels to the
---     coordinates that paint is in; where: draw.scaled's, within which rows are asked for
---   source:row(y, out, x0, x1): out[x] for the pixels [x0, x1) of row y,
+--   paints:rows(paint, by, where) -> source, or nil if nothing is visible; by: from device pixels to the
+--     paint's coordinates; where: draw.scaled's Where, which must contain all requested rows
+--   source:row(y, out, x0, x1): writes the pixels [x0, x1) of row y to out[x],
 --     premultiplied 0xAARRGGBB
---   paints:plan(paint, by, where): the same in numbers, for who calculates the rows in another way
+--   paints:plan(paint, by, where): the parameters, for callers that calculate the rows themselves
 --
--- A paint is a table that nobody changes any more:
+-- A paint is an immutable table:
 --   { kind = "linear", x0, y0, x1, y1, stops, repeats }: from one point to the other
---   { kind = "radial", x, y, rx, ry, stops, repeats }: from the middle to the ellipse
---   { kind = "conic", x, y, angle, stops }: around the middle, clockwise from angle, which
---     is 0 upward
---     stops: { { at, color }, ... }, at from 0 to 1 along it and never falling,
---       colors 0xAARRGGBB; repeats: from the last to the first, again and again
---   { kind = "picture", image, x, y, w, h, tiled, cut, sides }: image { px, w, h }
---     (premultiplied) lies in that box, and with tiled beside it on all sides again.
---     cut: { top, right, bottom, left }, how many of the image's pixels belong to its
---     edges; sides, in the same order, how wide those are here. Corners keep
---     their form, the rest is stretched, or with tiled repeated as
---     often as it fits in whole pieces. An edge without a pixel has no width.
---     scaling (draw.scaling): how it's made larger and smaller. Not for one that is
---     tiled or cut
---   { kind = "steps", of, number, x, y, w, h, seen, scaling }: one that is there in steps
---     and tiles, as draw.scaled has it. Which of them are needed is found out when it's
---     drawn, so it needs no other list to be zoomed
+--   { kind = "radial", x, y, rx, ry, stops, repeats }: from the center to the ellipse
+--   { kind = "conic", x, y, angle, stops }: around the center, clockwise from angle, where
+--     0 is up
+--     stops: { { at, color }, ... }, at: the position from 0 to 1, never decreasing,
+--       colors: 0xAARRGGBB; repeats: whether the gradient repeats beyond its ends
+--   { kind = "picture", image, x, y, w, h, tiled, cut, sides }: draws image { px, w, h }
+--     (premultiplied) in this box, and with tiled also in copies on all sides.
+--     cut: { top, right, bottom, left }: for nine-slice scaling, the widths of the image's
+--     edges in its pixels; sides, in the same order: the widths at which they're drawn.
+--     Corners keep their shape, and the rest is stretched, or with tiled repeated a
+--     whole number of times. Edges without pixels have no width.
+--     scaling (draw.scaling): how it's resampled. Not used if tiled or
+--     cut
+--   { kind = "steps", of, number, x, y, w, h, seen, scaling }: a picture in steps
+--     and tiles, see draw.scaled. The needed tiles are only determined when it's
+--     drawn, so zooming doesn't require a new list
 --
--- Colors are mixed premultiplied and in sRGB as they are, as CSS has it (Images 3,
+-- Colors are interpolated premultiplied and in sRGB, as in CSS (Images 3,
 -- 3.4.2).
 local bit = require("bit")
 local harfbuzz = require("text.harfbuzz")
@@ -48,8 +48,8 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: local Stepped = scaled.Stepped
 --: Paint = OneOf(Linear, Radial, Conic, Picture, Stepped)
 --: Source = { row = Method({ Number, Pixels, Number, Number }, {}) }
--- What rows are calculated from. across, down: the pieces of both sides, see below. image: already as large as it's drawn, if
--- that's smaller
+-- The parameters of rows. across, down: the pieces in both directions, see below. image: already reduced to the size at which
+-- it's drawn, if that is smaller
 --: IsLinear = { kind = "linear", t = Table, from = Number, dx = Number, dy = Number, repeats = Boolean }
 --: IsRadial = { kind = "radial", t = Table, by = Affine, repeats = Boolean }
 --: IsConic = { kind = "conic", t = Table, by = Affine, angle = Number }
@@ -66,7 +66,7 @@ Paints.__index = Paints
 
 -- Gradients -----------------------------------------------------------------------------
 
--- at: the colors from lo to hi in equal steps, `count` a unit; first, last: what repeats, if
+-- colors: from lo to hi in equal steps, `count` per unit; first, last: the part that repeats, if
 -- it does.
 --: Table = { colors = Pixels, count = Number, lo = Number, size = Number, first = Number, last = Number }
 
@@ -74,7 +74,7 @@ local function pack(r, g, b, a)
 	return bor(lshift(floor(a + 0.5), 24), lshift(floor(r + 0.5), 16), lshift(floor(g + 0.5), 8), floor(b + 0.5))
 end
 
--- count: how many colors for each unit of the way.
+-- count: the number of colors per unit.
 local function colors_of(memory, stops, count)
 	--: is(memory, memories.Memory)
 	--: is(stops, Stops)
@@ -109,7 +109,7 @@ local function colors_of(memory, stops, count)
 end
 --: is_function(colors_of, { memories.Memory, Stops, Number }, { Optional(Table) })
 
--- long: how many device pixels a unit is long.
+-- long: the length of a unit in device pixels.
 function Paints:table(paint, stops, long)
 	--: is(paint, Paint)
 	--: is(stops, Stops)
@@ -123,7 +123,7 @@ function Paints:table(paint, stops, long)
 end
 --: is_function(Paints.table, { Paints, Paint, Stops, Number }, { Optional(Table) })
 
--- Turns the places along the way that out was given room for into colors.
+-- Converts a position in the gradient to an index in t.colors.
 local function index(t, at, repeats)
 	--: is(t, Table)
 	if repeats then
@@ -142,7 +142,7 @@ function LinearRows:row(y, out, x0, x1)
 	--: is(out, Pixels)
 	local t, dx, repeats = self.t, self.dx, self.repeats
 	local colors, from = t.colors, self.from + self.dy * (y + 0.5) + dx * 0.5
-	-- Along a row without a change, one color.
+	-- The color doesn't change along the row.
 	if abs(dx) * (x1 - x0) * t.count < 1e-6 then
 		out:fill(x0, x1 - x0, colors:get(index(t, from + dx * x0, repeats)))
 	elseif repeats then
@@ -189,7 +189,7 @@ end
 
 -- Pictures ---------------------------------------------------------------------------------
 
--- A stretch of one side of the box: from p0 to p1 there, u0 to u1 of the image, `times` times.
+-- A section in one direction: p0 to p1 of the box show u0 to u1 of the image, repeated `times` times.
 --: Piece = { p0 = Number, p1 = Number, u0 = Number, u1 = Number, times = Number }
 
 local function piece(p0, p1, u0, u1, times)
@@ -198,9 +198,9 @@ local function piece(p0, p1, u0, u1, times)
 	return p
 end
 
--- The pieces along one side. from, long: the box's; size: the image's; first, last: what
--- is cut off at both ends, and how wide it is here; scale: how much larger the pieces
--- between are drawn, if they're repeated.
+-- The sections in one direction. from, long: position and length of the box; size: of the image; first, last: the widths of
+-- the cut-off ends in the image, wide_first, wide_last: in the box; scale: how much the middle is enlarged
+-- if it's repeated.
 local function pieces_of(from, long, size, first, last, wide_first, wide_last, scale)
 	--: is(scale, Optional(Number))
 	if first <= 0 then wide_first = 0 end
@@ -219,8 +219,8 @@ local function pieces_of(from, long, size, first, last, wide_first, wide_last, s
 end
 --: is_function(pieces_of, { Number, Number, Number, Number, Number, Number, Number, Optional(Number) }, { List(Piece) })
 
--- For pieces whose pixels are smaller than the device's, how many are left of them; and where each begins then.
--- scale: device pixels in a unit of the box.
+-- For sections with more pixels than the device: the reduced number of pixels, and the new position of each section.
+-- scale: device pixels per unit of the box.
 local function shrunk(pieces, scale)
 	--: is(pieces, List(Piece))
 	local cells, changed, at = {}, false, 0
@@ -237,13 +237,13 @@ local function shrunk(pieces, scale)
 end
 --: is_function(shrunk, { List(Piece), Number }, { List(Piece), Boolean, Number })
 
--- Each new pixel is the mean of the area it stands for.
+-- Each new pixel is the mean of the area it covers.
 local function resized(memory, image, across, w, down, h)
 	--: is(memory, memories.Memory)
 	--: is(image, Image)
 	--: is(across, List(Piece))
 	--: is(down, List(Piece))
-	-- First along the rows, then down.
+	-- First horizontally, then vertically.
 	local wide, src = memory.Floats(4 * w * image.h), image.px
 	for _, c in ipairs(across) do
 		local step = (c.p1 - c.p0) / (c.u1 - c.u0)
@@ -281,7 +281,7 @@ local function resized(memory, image, across, w, down, h)
 end
 --: is_function(resized, { memories.Memory, Image, List(Piece), Number, List(Piece), Number }, { Image })
 
--- How many sizes of one image are kept.
+-- The number of sizes that are cached per image.
 local SIZES = 6
 --: Sizes = List({ String, Image })
 
@@ -311,8 +311,8 @@ function Paints:smaller(image, across, w, down, h)
 end
 --: is_function(Paints.smaller, { Paints, Image, List(Piece), Number, List(Piece), Number }, { Image })
 
--- Where along the image place p of the box lies: the two pixels it is between, and how
--- far it is from the first to the second, in 256ths. again: beyond the box it starts anew.
+-- Converts position p in the box to the image: the two pixels it lies between, and the
+-- distance from the first one, in 256ths. again: whether the image repeats outside of the box.
 local function find(pieces, p, again)
 	--: is(pieces, List(Piece))
 	--: is(again, Boolean)
@@ -328,11 +328,11 @@ local function find(pieces, p, again)
 	end
 	local size = at.u1 - at.u0
 	local u = (p - at.p0) / (at.p1 - at.p0) * at.times
-	-- Pieces that repeat within a frame end sharp, as browsers draw them.
+	-- Sections that repeat within a frame have sharp ends, as in browsers.
 	local wraps = again and #pieces == 1
 	if at.times > 1 then u = u - max(0, min(at.times - 1, floor(u))) end
 	u = u * size - 0.5
-	-- The middle of a pixel may miss a whole number by a rounding.
+	-- Because of rounding, the center of a pixel may not be exactly a whole number.
 	local near = floor(u + 0.5)
 	if abs(u - near) < 1e-6 then u = near end
 	local i = floor(u)
@@ -346,7 +346,7 @@ local function find(pieces, p, again)
 end
 --: is_function(find, { List(Piece), Number, Boolean }, { Number, Number, Number })
 
--- Between four pixels; fu, fv in 256ths.
+-- Interpolates between four pixels; fu, fv in 256ths.
 local function mix(p, q, r, s, fu, fv)
 	local d = rshift(fu * fv + 128, 8)
 	local b, c = fu - d, fv - d
@@ -357,7 +357,7 @@ local function mix(p, q, r, s, fu, fv)
 	return bor(band(rshift(rb, 8), 0xff00ff), band(ag, 0xff00ff00))
 end
 
--- A picture whose sides lie along the device's: which columns each pixel lies between is
+-- A picture that is parallel to the device's axes. The source columns of each pixel are
 -- the same in every row.
 local StraightRows = {}
 StraightRows.__index = StraightRows
@@ -390,7 +390,7 @@ function BentRows:row(y, out, x0, x1)
 	local u, v = by.a * 0.5 + by.c * (y + 0.5) + by.e, by.b * 0.5 + by.d * (y + 0.5) + by.f
 	local p, q = across[1], down[1]
 	if p and q and #across == 1 and #down == 1 then
-		-- What find says, for the whole image.
+		-- The same as find, for the whole image.
 		local du, dv, h = p.u1 / (p.p1 - p.p0), q.u1 / (q.p1 - q.p0), image.h
 		u, v = (u - p.p0) * du - 0.5, (v - q.p0) * dv - 0.5
 		du, dv = by.a * du, by.b * dv
@@ -417,21 +417,21 @@ end
 
 --: extends(BentRows, Source)
 
--- A picture as large as it's drawn, and its pieces.
+-- The picture, reduced to the size at which it's drawn if that is smaller, and its sections.
 function Paints:laid(p, by)
 	--: is(p, Picture)
 	--: is(by, Affine)
 	local image, cut, sides = p.image, p.cut or {}, p.sides or {}
 	local top, right, bottom, left = cut[1] or 0, cut[2] or 0, cut[3] or 0, cut[4] or 0
 	local wt, wr, wb, wl = sides[1] or 0, sides[2] or 0, sides[3] or 0, sides[4] or 0
-	-- Backgrounds 3, 6.2: what lies between the corners is scaled as the edge that it
+	-- Backgrounds 3, 6.2: the part between the corners is scaled like the edge that it
 	-- belongs to.
 	local whole = top + right + bottom + left == 0
 	local across_by = p.tiled and not whole and (top > 0 and wt / top or bottom > 0 and wb / bottom or 1) or nil
 	local down_by = p.tiled and not whole and (left > 0 and wl / left or right > 0 and wr / right or 1) or nil
 	local across = pieces_of(p.x, p.w, image.w, left, right, wl, wr, across_by)
 	local down = pieces_of(p.y, p.h, image.h, top, bottom, wt, wb, down_by)
-	-- by goes from the device to the picture, so its columns' lengths are what a pixel is wide there.
+	-- by maps from the device to the picture, so the lengths of its columns are the size of a device pixel.
 	local det = abs(by.a * by.d - by.b * by.c)
 	local cells, fewer, w = shrunk(across, sqrt(by.c * by.c + by.d * by.d) / det)
 	local rows, lower, h = shrunk(down, sqrt(by.a * by.a + by.b * by.b) / det)
@@ -471,7 +471,7 @@ local function picture_rows(memory, laid, x0, x1)
 end
 --: is_function(picture_rows, { memories.Memory, Laid, Number, Number }, { Source })
 
--- As draw.scaled has it, or nil if it's drawn here.
+-- The paint in the form of draw.scaled, or nil if this file draws it.
 local function of_scaled(p)
 	--: is(p, Picture)
 	if not p.scaling or p.tiled or p.cut then return nil end
@@ -479,7 +479,7 @@ local function of_scaled(p)
 end
 --: is_function(of_scaled, { Picture }, { Optional(scaled.Whole) })
 
--- A paint in numbers, for who calculates its rows; nil if nothing is to be seen of it. by, where: as for rows
+-- The parameters of a paint, for callers that calculate its rows themselves; nil if nothing is visible. by, where: as in rows
 function Paints:plan(p, by, where)
 	--: is(p, Paint)
 	--: is(by, Affine)
@@ -487,14 +487,14 @@ function Paints:plan(p, by, where)
 	if p.kind == "steps" then return self.scaler:plan(p, by, where) end
 	local whole = p.kind == "picture" and of_scaled(p)
 	if whole then return self.scaler:plan(whole, by, where) end
-	-- How much longer the device's pixels make a length there, about.
+	-- The approximate scale from the paint's units to device pixels.
 	local scale = 1 / sqrt(max(1e-12, abs(by.a * by.d - by.b * by.c)))
 	if p.kind == "linear" then
 		local dx, dy = p.x1 - p.x0, p.y1 - p.y0
 		local long = dx * dx + dy * dy
 		local t = self:table(p, p.stops, sqrt(long) * scale)
 		if not t then return nil end
-		-- Without a length all of it lies after the last color (Images 3, 3.4.3).
+		-- If the length is 0, everything has the last color (Images 3, 3.4.3).
 		if long == 0 then dx, dy, long = 0, 0, 1 end
 		local from = p.x1 == p.x0 and p.y1 == p.y0 and 1e9 or ((by.e - p.x0) * dx + (by.f - p.y0) * dy) / long
 		return { kind = "linear", t = t, from = from, dx = (by.a * dx + by.b * dy) / long, dy = (by.c * dx + by.d * dy) / long,

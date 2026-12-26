@@ -75,7 +75,8 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local field, choice, noted = o.field, o.choice, changes.new()
-	local doc = o.language.read(field.on:text())
+	-- Read once somebody looks: the file may be shown as text, and be large.
+	local doc = o.language.read("")
 	local lines, by_key, order = {}, {}, {}
 	--: is(lines, List(Line)); is(by_key, Map(String, Number)); is(order, List(String))
 	-- Where what is open begins, which goes along with what is typed before it; and by key, what is to be open once the text is read again.
@@ -90,7 +91,7 @@ function M.new(o)
 	local unset_open = {} --: is(unset_open, Set(String))
 	for _, key in ipairs(o.opened or {}) do if key:sub(1, #UNSET) == UNSET then unset_open[key] = true end end
 	for _, name in ipairs(not o.opened and described and described.opens or {}) do unset_open[UNSET .. "/" .. name], to_open["/0/" .. name] = true, true end
-	is_all_open = o.opened == nil and #doc.text <= SMALL_BYTES
+	is_all_open = o.opened == nil and #field:text() <= SMALL_BYTES
 
 	-- The lines -----------------------------------------------------------------------------------
 

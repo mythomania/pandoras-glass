@@ -1,17 +1,17 @@
--- A UI without a window, for the tests of programs: it is used as a person would use it, by where things are and what
--- they are called. After each step it asks whether the UI shows what it should (tree's missed), and whether something
--- went wrong, and raises an error if so. So no test has to think of that.
+-- Runs a UI without a window, for tests of programs. Tests use it like a user would, by the positions and names
+-- of elements. After each step it checks that the UI shows what it should (tree's missed) and that no errors
+-- occurred, and raises an error otherwise, so tests don't have to do that.
 --
---   trial.new(options) -> trial; what each does is settled when it returns.
---   trial:press(role, name, how), trial:double(role, name): presses the middle of the element of this role and name
+--   trial.new(options) -> trial. After each call, everything it triggered has been processed.
+--   trial:press(role, name, how), trial:double(role, name): presses the center of the element with this role and name
 --   trial:press_at(x, y, how), trial:key(key, mods), trial:type(text), trial:wheel(x, y, dy, dx, mods)
---   trial:drag(x, y, to_x, to_y): with the mouse, in one move
---   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that says what there is
+--   trial:drag(x, y, to_x, to_y): with the mouse, in a single move
+--   trial:find(role, name) -> node, or nil; trial:need(role, name) -> node, or an error that lists the existing elements
 --   trial:point(x, y): moves the mouse there; trial:wait(ms)
---   trial:settle(): after anything that was done past the trial
---   options.opens: as a window that opens (tree's opens); a browser gives nobody the focus
---   options.came() -> whether something came from elsewhere: asked after each step, until there's nothing more
---   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
+--   trial:settle(): has to be called after changes that weren't made through the trial
+--   options.opens: whether it behaves like an opening window (tree's opens); in a browser, nothing gets the initial focus
+--   options.came() -> whether something arrived from outside: called after each step, until it returns false
+--   trial.clock.now: the time (ms), which only advances through the trial. trial.clipboard, trial.primary: what was copied
 local controls = require("ui.control")
 local frame = require("draw.frame")
 local elements = require("ui.elements")
@@ -24,7 +24,7 @@ local tree = require("ui.tree")
 
 local M = {}
 
--- clock: as the program needs one before there is a trial: { now }, which now_ms of the program reads.
+-- clock: { now }, for programs that need a clock before the trial exists; their now_ms reads it.
 --: Clock = { now = Number }
 --: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock, came = Optional(Function({}, { Boolean })), opens = Optional(Boolean) }
 --: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), alt = Optional(Boolean), touch = Optional(Boolean) }
@@ -151,7 +151,7 @@ function Trial:press(role, name, how)
 	--: is(name, String)
 	--: is(how, Optional(How))
 	local node = self:need(role, name)
-	-- Not a second press of the one before.
+	-- Enough time passes that this doesn't count as a double click.
 	self.clock.now = self.clock.now + 1000
 	self:press_at(node.sx + node.w / 2, node.sy + node.h / 2, how)
 end

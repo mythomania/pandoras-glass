@@ -186,7 +186,7 @@ return function(o)
 				if not known then error("there is no table " .. name, 0) end
 				return known.shown
 			end, zoom = function(by)
-				scale = math.max(0.5, math.min(4, scale * by))
+				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("page")
 				around.keep()
 			end, looked = function() if look_again then look_again() end end, reload = function(done)

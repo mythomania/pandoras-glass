@@ -5,6 +5,7 @@
 --   version <version>
 --   entry <all that library.lua's Entry says, but below the root>
 --   file <digest>                 of the library's file, or for the C library its build id
+--   also <digest>...              of other builds of this version with the same functions
 --   input <digest or -> <path>    what the rest is made from, below the root. "-": there was no such file
 -- Then what core.load's description consists of, with a tab after each name:
 --   declare <name> <C>, kind <name> <number or address>, release <symbol> <C name>, empty <name> <C name>
@@ -17,18 +18,19 @@
 -- kept.is_current(text, entry, platform, digest) -> whether the entry and the inputs are what they were. digest(path):
 --   core.lua's
 -- kept.header(text, word) -> what stands after the word, or ""
+-- kept.is_for(text, digest) -> whether it's for the library's file with this digest
 -- kept.select(text, names) -> Selected, or nil if a name isn't there
 -- kept.names(text) -> the names of all functions and structs. kept.constants(text) -> { numbers, strings }, each by name
 local wrappers = require("bind.wrappers")
 
 --: Entry = { name = String, version = String, headers = List(String), directories = List(String),
 --:     defines = Map(String, String), claims = List(String), root = String, kept = String,
---:     platforms = Optional(List(String)), builds = Map(String, Map(String, String)) }
+--:     platforms = Optional(List(String)), builds = Map(String, Map(String, String)), also = Optional(Map(String, List(String))) }
 --   A library, for library.lua too. version: as claims name it, such as "harfbuzz 15.2.0". directories: each ends in "/",
 --     "ARCH" in it stands for the processor, and one that ends in "LIBC/" for those that the platform has. defines: what the build of the library defines. claims: paths of files.
 --     root: ends in "/"; the files that are named here are below it. kept: the path of what was derived before, with
 --     "PLATFORM", or "". platforms: those that it's kept for, or nil: those of Linux. builds: for a library that can't say its version: by platform and build id, or for a file by
---     its digest
+--     its digest. also: by platform, the digests of other builds that can be loaded instead, in any place, and have the same functions
 --: local Description = wrappers.Description
 -- For problems: the file that asks for the names, and where each is in it.
 --: Span = { from = Number, to = Number }
@@ -46,6 +48,11 @@ end
 function kept.header(text, word)
 	--: is(text, String); is(word, String)
 	return text:match("\n" .. word .. " ([^\n]*)") or ""
+end
+
+function kept.is_for(text, digest)
+	--: is(text, String); is(digest, String)
+	return digest ~= "" and (kept.header(text, "file") == digest or (" " .. kept.header(text, "also") .. " "):find(" " .. digest .. " ", 1, true) ~= nil)
 end
 
 function kept.describe(entry, platform)

@@ -21,6 +21,7 @@
 --   can_blur: whether the desktop can blur what is behind it
 --   maximized: whether it fills the screen, by the person or by maximize()
 --   where: where it is, by window.places
+--   tag: how window.stands names it; nil: it doesn't know this window
 --   is_waiting: whether it's pinned to a screen that isn't there, and is shown
 --     once it is. ready() is false until then
 --
@@ -28,6 +29,8 @@
 --   put(where) -> whether it can, and why not: from now on it's there. What it
 --     shows has to be drawn again after a "resize"; its popups are closed, and
 --     the keyboard, pointer and fingers leave it, unless it's only pinned in another way
+--   shift(left, top): for one that is pinned: these gaps from the next show() on, both at the same moment
+--   popups_shown() -> what its popups show, from back to front: list, and where the top left of that is from the window's; box: where it is without its margin. grab: as it was opened. Logical pixels
 --   problem_with(where) -> why it can't be there, or nil
 --   poll(timeout_ms) -> events: what happened, waiting up to timeout_ms (-1:
 --     without limit) for something to. It may return none early, when other
@@ -44,6 +47,9 @@
 --   room() -> how large an ordinary window can be where this one is, and leave something of the screen free: w, h in logical pixels; nil if nobody knows
 --   tell_place(): tells `moved` where it is right now, if that isn't said yet; waits for the desktop's answer, but not long
 --   go_to(): the desktop shows the workspace that it's on, and gives it the keyboard. Only where `moved` is told; elsewhere nothing happens
+--   reshape(within, cannot): it gets another size, and another place if the desktop lets a program set that. within(room) -> box, or nil to leave it as it is: may be called later, with the room there is for
+--     windows on this screen; both in logical pixels with the top left of the window as 0, 0. Where the desktop chooses the place, that of box counts for nothing. It comes with a "resize". cannot(): somebody
+--     else says how large it is, as when it's tiled
 --   own_size() -> how large it is when nobody but the person and the program says so, logical pixels: not as it is while it fills the screen or a part of it
 --   forget(): it isn't to come back, so the desktop needn't remember where it was
 --   blur(w, h, round) -> whether that is another one than before: what is behind that much of it is blurred from the next drawing on, with corners so round, in logical pixels; nil: nothing of it
@@ -79,7 +85,7 @@
 --     nil gives it up.
 --   get_clipboard(which, fn): fn(text or nil) from within a poll.
 --   offer(which, offered): the same as set_clipboard with anything
---     (window.selections' Offered)
+--     (window.selections' Offered). It outlives the window as long as the program runs, so its write can be called after the window is closed
 --   given(which) -> what is there (window.selections' Given), or nil
 --   drag(offered, icon, popup) -> whether it begins: the pointer, whose button is
 --     still pressed, in that popup, or in the window if it's nil, takes that along to wherever it's let go. No event comes for
@@ -214,7 +220,9 @@ local text_input = require("window.text_input")
 --: Close = { type = "close" }
 --: Decoration = { type = "decoration", csd = Boolean }
 --: Focus = { type = "focus", focused = Boolean }
---: PointerMove = { type = "pointer_move", x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
+-- origin: with one that is pinned, its gaps when this was sent, as shift() may have changed them since. By what stands.keeps_press says of the desktop, those since the button was pressed count.
+--: Origin = { left = Number, top = Number }
+--: PointerMove = { type = "pointer_move", origin = Optional(Origin), x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
 --: PointerLeave = { type = "pointer_leave", popup = Optional(Popup) }
 --: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
 --: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
@@ -222,6 +230,8 @@ local text_input = require("window.text_input")
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
---: Window = { go_to = Method({}, {}), tell_place = Method({}, {}), w = Number, h = Number, scale = Number, csd = Boolean, own_edges = Boolean, takes = Method({ Optional(List(Rect)) }, {}), edgeless = Method({ Boolean }, {}), keep_shape = Method({ Boolean }, {}), constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: PopupShown = { grab = Boolean, list = lists.DisplayList, x = Number, y = Number, box = Rect }
+--: Within = Function({ Rect }, { Optional(Rect) })
+--: Window = { reshape = Method({ Within, Function({}, {}) }, {}), tag = Optional(String), shift = Method({ Number, Number }, {}), popups_shown = Method({}, { List(PopupShown) }), go_to = Method({}, {}), tell_place = Method({}, {}), w = Number, h = Number, scale = Number, csd = Boolean, own_edges = Boolean, takes = Method({ Optional(List(Rect)) }, {}), edgeless = Method({ Boolean }, {}), keep_shape = Method({ Boolean }, {}), constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

@@ -1,8 +1,8 @@
--- Any shop on the web that says on its pages for programs what it sells: with schema.org's Product and Offer, as most do so that searches show their prices.
+-- Any web shop whose pages have structured data about its products: schema.org's Product and Offer, which most shops include so that search engines show their prices.
 --
---   on_pages({ tools, web, name, search_page_address }) -> a store.Store. web: a pages.page's Web. search_page_address: a page with a form to search with; the first of its
---     forms that has a single field for text is it
---   on_pages.offers(web, page) -> the Offers on a page that somebody has already
+--   on_pages({ tools, web, name, search_page_address }) -> a store.Store. web: a pages.page's Web. search_page_address: a page with a search form: the first form
+--     with a single text field is used
+--   on_pages.offers(web, page) -> the Offers on a page that is already loaded
 local amounts = require("money.amount")
 local facts = require("pages.facts")
 local pages = require("pages.page")
@@ -46,7 +46,7 @@ function M.offers(web, page)
 			local maker = facts.thing(fact, "brand") or facts.thing(fact, "manufacturer") or facts.thing(fact, "author")
 			local by = maker and facts.text(maker, "name") or facts.text(fact, "brand")
 			local said = facts.text(fact, "url") or ""
-			-- A link on the page is whole, whatever is said beside it.
+			-- If the structured data has a relative address, uses the link on the page that ends with it.
 			local address = said:find("^https?://") and said or page.address
 			for _, link in ipairs(page.links) do if said ~= "" and link.address:sub(-#said) == said then address = link.address end end
 			local released = facts.text(fact, "releaseDate") or facts.text(fact, "datePublished") or ""

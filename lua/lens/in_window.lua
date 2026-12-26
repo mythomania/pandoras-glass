@@ -11,8 +11,6 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 
 -- Its radius, and at most so much of the window's smaller side.
 local RADIUS, MOST = 110, 0.35
--- So much of a touchpad's scrolling is one step of the wheel (logical pixels).
-local SCROLLED = 50
 
 --: Tool = { id = String, run = Function({ shows.Inside }, {}) }
 -- Which lens a window has.
@@ -31,6 +29,8 @@ local function open(inside, kind)
 	-- is_out: the content was told that the pointer left
 	local from_x, from_y, held, is_mapped, is_out = nil, 0, 0, false, false
 	--: is(from_x, Optional(Number)); is(from_y, Number); is(held, Number)
+	-- The pointer's over the lens; nil: that of the content
+	local cursor = nil --: is(cursor, Optional(String))
 	-- As it was drawn last.
 	local count, before = -1, nil --: is(count, Number); is(before, Optional(regions.Rect))
 
@@ -74,12 +74,12 @@ local function open(inside, kind)
 		end
 		local part = lens:part_at(x, y)
 		if held == 0 and is_own(part) then
-			inside.cursor(part == "rim" and "grab" or part == "inside" and "default" or "pointer")
+			cursor = part == "rim" and "grab" or part == "inside" and "default" or "pointer"
 			if is_out then return nil end
 			is_out = true
 			return { type = "pointer_leave" }
 		end
-		is_out = false
+		is_out, cursor = false, nil
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end
 		return e
 	end
@@ -89,8 +89,7 @@ local function open(inside, kind)
 		local x, y = e.x / win.scale, e.y / win.scale
 		if from_x then
 			if e.button == 1 and not e.down then
-				from_x = nil
-				inside.cursor("grab")
+				from_x, cursor = nil, "grab"
 			end
 			return nil
 		end
@@ -99,8 +98,7 @@ local function open(inside, kind)
 			if held == 0 and is_own(part) then
 				if e.button ~= 1 then return nil end
 				if part == "rim" then
-					from_x, from_y = x - lens.x, y - lens.y
-					inside.cursor("grabbing")
+					from_x, from_y, cursor = x - lens.x, y - lens.y, "grabbing"
 				elseif part == "close" then close()
 				elseif part == "larger" then lens:strengthen(1)
 				elseif part == "smaller" then lens:strengthen(-1) end
@@ -118,7 +116,7 @@ local function open(inside, kind)
 		--: is(e, windows.Scroll)
 		local part = lens:part_at(e.x / win.scale, e.y / win.scale)
 		if held == 0 and is_own(part) then
-			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.dy / win.scale / SCROLLED)) end
+			if part ~= "inside" then lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED)) end
 			return nil
 		end
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end
@@ -126,9 +124,13 @@ local function open(inside, kind)
 	end
 	--: is_function(scroll, { windows.Scroll }, { Optional(windows.Event) })
 
-	local overlay = { event = function(e)
+	local overlay = { uses_pointer = true, after = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
 		--: is(e, windows.Event)
-		if e.type == "pointer_move" then
+		if e.type == "key" then
+			if not lenses.is_closed_by(e, win) then return e end
+			close()
+			return nil
+		elseif e.type == "pointer_move" then
 			if e.popup then return e end
 			return move(e)
 		elseif e.type == "pointer_button" then
@@ -142,7 +144,7 @@ local function open(inside, kind)
 			return e
 		elseif e.type == "pointer_leave" then
 			if e.popup then return e end
-			from_x, held = nil, 0
+			from_x, held, cursor = nil, 0, nil
 			if is_out then return nil end
 			return e
 		elseif e.type == "resize" then

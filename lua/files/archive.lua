@@ -58,12 +58,12 @@ end
 -- Normalizes a path: "" for the archive itself, or nil and why it can't be represented.
 function M.clean(path)
 	--: is(path, String)
-	if path:sub(1, 1) == "/" then return nil, "leads out of the archive" end
-	if path:find("%z") then return nil, "has a name that no folder can have" end
+	if path:sub(1, 1) == "/" then return nil, "is outside of the archive" end
+	if path:find("%z") then return nil, "has an invalid name" end
 	local parts = {}
 	--: is(parts, List(String))
 	for part in path:gmatch("[^/]+") do
-		if part == ".." then return nil, "leads out of the archive" end
+		if part == ".." then return nil, "is outside of the archive" end
 		if part ~= "." then parts[#parts + 1] = part end
 	end
 	return table.concat(parts, "/"), nil
@@ -107,10 +107,10 @@ local function state_of(file, listing)
 		local path, why = M.clean(item.path)
 		if not path then problems[#problems + 1] = ("%q "):format(item.path) .. (why or "can't be shown")
 		elseif item.is == "folder" then add_folder(path)
-		elseif path == "" then problems[#problems + 1] = "something in it has no name"
+		elseif path == "" then problems[#problems + 1] = "an entry has no name"
 		else
 			-- The last one counts, as when unpacking in order.
-			if found[path] then problems[#problems + 1] = path .. " is there more than once; this is the last" end
+			if found[path] then problems[#problems + 1] = path .. " occurs more than once; only the last one is shown" end
 			found[path] = item
 			add_folder(above(path))
 			add(path)
@@ -119,7 +119,7 @@ local function state_of(file, listing)
 	end
 	for _, path in ipairs(paths) do
 		if is_folder[path] and found[path] then
-			problems[#problems + 1] = path .. " is a folder and something else, too; this is the folder"
+			problems[#problems + 1] = path .. " exists both as a folder and as something else; only the folder is shown"
 			found[path] = nil
 		end
 	end
@@ -183,7 +183,7 @@ local function pour(steps, file, segments, total, take, fail, next_)
 				local count = math.min(PIECE, one.count_bytes)
 				return steps.now(file.read_part({ from_byte = one.from_byte, count_bytes = count }, function(part)
 					if part.is ~= "done" then return fail(part) end
-					if #part.value ~= count then return fail(results.failed("the archive ended too early")) end
+					if #part.value ~= count then return fail(results.failed("the archive is incomplete")) end
 					waiting[#waiting + 1], waiting_bytes = part.value, waiting_bytes + count
 					one.from_byte, one.count_bytes = one.from_byte + count, one.count_bytes - count
 					if one.count_bytes == 0 then index = index + 1 end
@@ -256,7 +256,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(version, Number)
 		local there = now.found[path]
 		if there and (came_at[path] or 0) == version then return there, nil end
-		return nil, name_of(path) .. " was changed since"
+		return nil, name_of(path) .. " has changed since it was loaded"
 	end
 	--: is_function(still, { String, Number }, { Optional(Item), Optional(String) })
 	-- Why this isn't the folder that was returned, or nil. version: nil for the outermost, which always exists
@@ -264,8 +264,8 @@ local function look_inside(options, archive_file, listing)
 		--: is(path, String)
 		--: is(version, Optional(Number))
 		if not version then return nil end
-		if not now.is_folder[path] then return name_of(path) .. " isn't there any more" end
-		if (came_at[path] or 0) ~= version then return name_of(path) .. " was changed since" end
+		if not now.is_folder[path] then return name_of(path) .. " no longer exists" end
+		if (came_at[path] or 0) ~= version then return name_of(path) .. " has changed since it was loaded" end
 		return nil
 	end
 	--: is_function(problem_of_folder, { String, Optional(Number) }, { Optional(String) })
@@ -278,7 +278,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(new, files.File)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
-		codec.list(steps, new, function(trouble) fail({ is = "unclear", why = "it was written, but can't be read again: " .. results.why(trouble) }) end, function(listed)
+		codec.list(steps, new, function(trouble) fail({ is = "unclear", why = "it was written, but can't be read back: " .. results.why(trouble) }) end, function(listed)
 			now = state_of(new, listed)
 			next_()
 		end)
@@ -293,7 +293,7 @@ local function look_inside(options, archive_file, listing)
 		local in_pieces, whole = file.replace_in_pieces, file.replace
 		if whole and (total <= PIECE or not in_pieces) then
 			local problem = files.problem_of_size(total)
-			if problem then return fail(results.failed("the archive can only be written at once: " .. problem)) end
+			if problem then return fail(results.failed("the archive can't be written in parts here: " .. problem)) end
 			local parts = {}
 			--: is(parts, List(String))
 			return pour(steps, file, segments, total, function(piece, told)
@@ -303,7 +303,7 @@ local function look_inside(options, archive_file, listing)
 				steps.now(whole(table.concat(parts), function(result) if result.is == "done" then take_over(steps, result.value, fail, next_) else fail(result) end end))
 			end)
 		end
-		if not in_pieces then return fail(results.failed("the archive can't be changed")) end
+		if not in_pieces then return fail(results.failed("the archive is read-only")) end
 		steps.now(in_pieces({ size_bytes = total }, function(begun)
 			if begun.is ~= "done" then return fail(begun) end
 			local writing = begun.value
@@ -337,7 +337,7 @@ local function look_inside(options, archive_file, listing)
 			end
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
 			local kept, new, why = edit()
-			if not kept or not write then return fail(results.failed(why or "it can't be done")) end
+			if not kept or not write then return fail(results.failed(why or "this archive can't be changed")) end
 			write(steps, { file = now.file, listing = now.listing, kept = kept, new = new }, fail, function(writer)
 				replace(steps, joined(writer.before, writer.after()), fail, function()
 					if new then came(new.path) end
@@ -369,7 +369,7 @@ local function look_inside(options, archive_file, listing)
 		local full = path == "" and name or path .. "/" .. name
 		local problem = problem_of_folder(path, version)
 		if problem then return problem end
-		if is_there(full) then return "there is something called " .. name .. " already" end
+		if is_there(full) then return name .. " already exists" end
 		return nil
 	end
 	--: is_function(problem_of, { String, Optional(Number), String }, { Optional(String) })
@@ -382,10 +382,10 @@ local function look_inside(options, archive_file, listing)
 		--: is(next_, Function({ Raw }, {}))
 		local steps, before, in_pieces = results.steps_with_progress(), now, now.file.replace_in_pieces
 		local kept, why = begin()
-		if codec.needs_size and not new.size_bytes then why = "how large it will be has to be known first in this kind of archive" end
+		if codec.needs_size and not new.size_bytes then why = "this type of archive requires knowing the size of a file in advance" end
 		-- Results must come after this function has returned, but a codec may call back immediately.
 		tools.wake(function()
-			if why or not kept or not write or not in_pieces then return fail_told(results.failed(why or "it can't be written in pieces")) end
+			if why or not kept or not write or not in_pieces then return fail_told(results.failed(why or "this archive can't be written in parts")) end
 			write(steps, { file = before.file, listing = before.listing, kept = kept, new = new }, fail_told, function(writer)
 				steps.now(in_pieces({ size_bytes = writer.size_bytes }, function(begun)
 					if begun.is ~= "done" then return fail_told(begun) end
@@ -424,8 +424,8 @@ local function look_inside(options, archive_file, listing)
 								done()
 								finish_failed(trouble)
 							end
-							if now ~= before then return fail(results.failed("something else in the archive was changed since")) end
-							if new.size_bytes and length ~= new.size_bytes then return fail(results.failed(("%.0f bytes came, and not %.0f"):format(length, new.size_bytes))) end
+							if now ~= before then return fail(results.failed("the archive changed while the file was being written")) end
+							if new.size_bytes and length ~= new.size_bytes then return fail(results.failed(("received %.0f bytes instead of %.0f"):format(length, new.size_bytes))) end
 							flush(own_steps, fail, function()
 								pour(own_steps, before.file, writer.after(), nil, outer.write, fail, function()
 									own_steps.now(outer.finish(function(result)
@@ -494,7 +494,7 @@ local function look_inside(options, archive_file, listing)
 			--: is(told, results.Told(String))
 			if state ~= now then
 				local there, why = still(path, version)
-				if not there then return results.later(tools, told, results.failed(why or "it's gone")) end
+				if not there then return results.later(tools, told, results.failed(why or "it no longer exists")) end
 				state, content = now, codec.content(now.file, there)
 			end
 			return content.read_part(range, told)
@@ -569,13 +569,13 @@ local function look_inside(options, archive_file, listing)
 		--: is(next_, Function({ String }, {}))
 		local to = to_folder == "" and to_name or (to_folder or "") .. "/" .. to_name
 		return change(function()
-			local problem = folders.problem_of_name(to_name) or not to_folder and "that folder isn't in this archive" or problem_of(to_folder or "", to_version, to_name)
+			local problem = folders.problem_of_name(to_name) or not to_folder and "the target folder isn't in this archive" or problem_of(to_folder or "", to_version, to_name)
 			if problem then return nil, nil, problem end
 			local there, why = nil, problem_of_folder(path, version)
 			--: is(there, Optional(Item)); is(why, Optional(String))
 			if not is_folder then there, why = still(path, version) end
 			if why then return nil, nil, why end
-			if is_folder and to:sub(1, #path + 1) == path .. "/" then return nil, nil, name_of(path) .. " can't be put into itself" end
+			if is_folder and to:sub(1, #path + 1) == path .. "/" then return nil, nil, name_of(path) .. " can't be moved into itself" end
 			local kept = all_kept(nil)
 			for _, one in ipairs(kept) do
 				local clean = M.clean(one.item.path)
@@ -742,7 +742,7 @@ local function look_inside(options, archive_file, listing)
 			end
 			if codec.has_links then
 				folder.add_link = function(new, told)
-					if new.leads_to == "" or new.leads_to:find("%z") then return results.later(tools, told, results.failed("a link can't lead to that")) end
+					if new.leads_to == "" or new.leads_to:find("%z") then return results.later(tools, told, results.failed("the target of the link is invalid")) end
 					return checked(new.name, told, function()
 						return add({ path = full(new.name), is = "link", leads_to = new.leads_to, same_as = nil, is_program = false, size_bytes = nil, content = nil }, told, function()
 							told(results.done(link(full(new.name), assert((now.found[full(new.name)])))))
@@ -758,7 +758,7 @@ local function look_inside(options, archive_file, listing)
 							local kept, why = free(new.name)
 							local there = now.found[from]
 							if not there then return nil, nil, "that file isn't in this archive" end
-							if (came_at[from] or 0) ~= file_versions[new.file] then return nil, nil, name_of(from) .. " was changed since" end
+							if (came_at[from] or 0) ~= file_versions[new.file] then return nil, nil, name_of(from) .. " has changed since it was loaded" end
 							return kept, { path = full(new.name), is = "file", leads_to = nil, same_as = there, is_program = there.is_program == true, size_bytes = nil, content = nil }, why
 						end, told, function()
 							places.joined(full(new.name), from)
@@ -790,7 +790,7 @@ function M.format(options)
 	return { name = codec.name, recognize = codec.recognize, look_inside = function(file, told)
 		local steps = results.steps()
 		codec.list(steps, file, told, function(listing)
-			if #listing.items > M.MOST_ITEMS then return told(results.failed(("there are more than %.0f files in it"):format(M.MOST_ITEMS))) end
+			if #listing.items > M.MOST_ITEMS then return told(results.failed(("it contains more than %.0f files, which is too many to show"):format(M.MOST_ITEMS))) end
 			told(results.done(look_inside(options, file, listing)))
 		end)
 		return steps.running

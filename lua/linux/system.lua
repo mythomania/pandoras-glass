@@ -21,6 +21,7 @@
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
 --     glyphs: text.glyphs, for draw.list's replay
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
+--     stands() -> window.stands' Stands, or nil where the desktop doesn't tell where windows are
 --     problem_with_window(where) -> why no window can be there, by window.places, or nil
 --     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
@@ -36,6 +37,7 @@
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
@@ -62,6 +64,8 @@
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
+--     random(n) -> n random bytes
+--     launch_token() -> what the program that started this one gave it, so that its window may come to the front (xdg_activation_v1); nil if nothing
 --     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
@@ -71,7 +75,7 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local companions = require("linux.companions")
 local connections = require("linux.connections")
-local hyprland = require("wayland.hyprland")
+local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
@@ -85,7 +89,7 @@ local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
-local films = require("film.film")
+local media_of = require("linux.media")
 local players = require("film.player")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -109,7 +113,6 @@ local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
 local path = require("path")
-local pictures = require("picture.picture")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
@@ -135,8 +138,6 @@ local windows = require("window.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
 local GLYPH_BYTES = 32 * 1024 * 1024
--- Of what Hyprland says of its windows, in bytes.
-local MOST_ANSWERED = 4 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
@@ -352,43 +353,7 @@ return function(opts)
 	end
 	--: is_function(pins_by_tags, {}, { Boolean })
 
-	-- The signature of the running Hyprland that WAYLAND_DISPLAY belongs to, or nil. Its hyprland.lock holds its process id and the name of its Wayland socket (Compositor.cpp, createLockFile).
-	local runtime_directory = env("XDG_RUNTIME_DIR")
-	local function find_hyprland()
-		local display = env("WAYLAND_DISPLAY")
-		if not runtime_directory or not display then return nil end
-		local newest, found = -1, nil --: is(found, Optional(String))
-		for _, one in ipairs(file.list(runtime_directory .. "/hypr") or {}) do
-			local pid, name = (file.read_file(runtime_directory .. "/hypr/" .. one.name .. "/hyprland.lock") or ""):match("^(%d+)\n([^\n]+)")
-			-- {commit}_{when it started, in s}_{random}. A crash leaves the file behind, and its process id may be taken again.
-			local number, started = tonumber(pid), tonumber(one.name:match("_(%d+)_%d+$")) or 0
-			if number and name == display:match("[^/]*$") and process.alive(number) and started > newest then newest, found = started, one.name end
-		end
-		return found
-	end
-	--: is_function(find_hyprland, {}, { Optional(String) })
-
-	-- Hyprland's own socket: one question each, and its answer until it closes.
-	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
-	local connect_stream = connections(opts.c, memory, socket)
-	local desktop = runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
-		--: is(text, String); is(told, Function({ Optional(String) }, {}))
-		local own = signature and socket.connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", false)
-		local fd = own and own.fd
-		if not fd then return told(nil) end
-		opts.c.fcntl_F_SETFL(fd, opts.c.O_NONBLOCK)
-		local pieces, size = {}, 0 --: is(pieces, List(String))
-		local stream = connect_stream(fd)
-		-- At once and not when the stream is next served: Hyprland takes the connection and then does nothing else until it has the question or 5 s are over (0.49).
-		if stream:write(text) ~= #text then
-			stream:close()
-			return told(nil)
-		end
-		streams.link(stream, { got = function(data)
-			size = size + #data
-			if size < MOST_ANSWERED then pieces[#pieces + 1] = data end
-		end, ended = function() told(size < MOST_ANSWERED and size > 0 and table.concat(pieces) or nil) end })
-	end }) or nil
+	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list }, is_alive = process.alive, log = log })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)
@@ -419,9 +384,10 @@ return function(opts)
 	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
-		-- poll reads its own socket; this is for the polls of other windows.
-		if connection.fd then socket.watch(connection.fd, function() end) end
-		return connections_to(connection, descriptor.close)
+		local conn = connections_to(connection, descriptor.close)
+		-- A window's poll reads its own socket; this is for the polls of other windows, and for a connection that has outlived its window.
+		if connection.fd then socket.watch(connection.fd, function() conn:serve() end) end
+		return conn
 	end
 	--: is_function(start_connection, {}, { Optional(connections_to.Connection), Optional(String) })
 	local function open_once(conn, o, where, again)
@@ -429,13 +395,11 @@ return function(opts)
 		--: is(o, windows.Options)
 		--: is(where, Optional(places.Where))
 		conn:await()
-		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
-		if again or not signature then signature = find_hyprland() end
 		local compose = compose_files({ locale = locale, read_file = read_file,
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, hyprland = signature and desktop or nil, reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			glyphs = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
@@ -474,7 +438,9 @@ return function(opts)
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 		log = log, name = opts.app_id, id = opts.app_id })
 
-	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms })
+	local own_data = own_path("data")
+	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
+		opts.architecture, own_data and own_data .. "/libraries")
 
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
@@ -492,6 +458,7 @@ return function(opts)
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
+		stands = desktops.stands,
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
@@ -505,9 +472,10 @@ return function(opts)
 			end })
 		end,
 		sound = output,
-		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
-		open_picture = picture.open,
-		read_picture = picture.read,
+		open_film = media.open_film,
+		problem_with_films = media.problem_with_films,
+		open_picture = media.open_picture,
+		read_picture = media.read_picture,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
@@ -550,6 +518,8 @@ return function(opts)
 			end }
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
+		random = random,
+		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		passing = function(directory) return passing.new({ files = on_disk, unix_time = process.unix_time, directory = directory }) end,
 		unix_time = process.unix_time,
 		accessibility_bus = accessibility_bus,

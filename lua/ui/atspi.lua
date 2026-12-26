@@ -1,13 +1,13 @@
--- What UIs say (ui.meaning), over AT-SPI: the protocol of screen readers on Linux, on a D-Bus of its own. Its interfaces
--- are described in at-spi2-core's xml/; who is what follows the W3C's Core Accessibility API Mappings.
+-- Provides the accessible content of UIs (ui.meaning) over AT-SPI: the protocol of screen readers on Linux, on a separate D-Bus. The interfaces
+-- are described in at-spi2-core's xml/; the mapping of roles and states follows the W3C's Core Accessibility API Mappings.
 --
---   atspi.new(conn, name) -> reader. conn: input.dbus' connection to the bus of screen readers; name: the program's
---   reader:add(ui, title): one more window; reader:remove(ui)
---   reader:sync(): after something may have changed: tells what did, if somebody listens
+--   atspi.new(conn, name) -> reader. conn: input.dbus' connection to the accessibility bus; name: the program's
+--   reader:add(ui, title): adds a window; reader:remove(ui)
+--   reader:sync(): has to be called after possible changes; sends events for them if somebody listens
 --   reader:close()
 --
--- Asking comes from outside at any time while a window waits. What is asked for is computed then; only what somebody has
--- asked about before is looked at again in sync, so that they hear of it.
+-- Requests can arrive at any time while a window is idle, and are answered on demand. sync only
+-- checks what has been requested before, to send events when it changes.
 local bars = require("ui.bar")
 local changes = require("things.changes")
 local dbus = require("input.dbus")
@@ -31,7 +31,7 @@ local ROOT, NULL, CACHE = BASE .. "root", "/org/a11y/atspi/null", "/org/a11y/ats
 local REGISTRY, REGISTRY_PATH = "org.a11y.atspi.Registry", "/org/a11y/atspi/registry"
 local SPI, PROPERTIES = "org.a11y.atspi.", "org.freedesktop.DBus.Properties"
 
--- ARIA's roles: the number in AtspiRole, and its name.
+-- For each ARIA role: the number in AtspiRole, and its name.
 --: Role = { number = Number, name = String }
 local ROLES = {
 	alert = { number = 2, name = "alert" }, status = { number = 54, name = "status bar" }, alertdialog = { number = 16, name = "dialog" }, application = { number = 78, name = "embedded" },
@@ -59,18 +59,18 @@ local ACTIVE, CHECKED, COLLAPSED, EDITABLE, ENABLED, EXPANDABLE, EXPANDED = 1, 4
 local FOCUSABLE, FOCUSED, HORIZONTAL, MODAL, MULTI_LINE, MULTISELECTABLE, SELECTABLE, SELECTED = 11, 12, 14, 16, 17, 18, 22, 23
 local SENSITIVE, SHOWING, SINGLE_LINE, VERTICAL, VISIBLE, MANAGES, INDETERMINATE = 24, 25, 26, 29, 30, 31, 32
 local SELECTABLE_TEXT, CHECKABLE, HAS_POPUP, READ_ONLY = 38, 41, 42, 43
--- Those that somebody who has asked is told of.
+-- The states whose changes are sent as events.
 local TOLD = { [CHECKED] = "checked", [ENABLED] = "enabled", [EXPANDED] = "expanded", [SELECTED] = "selected",
 	[SENSITIVE] = "sensitive", [SHOWING] = "showing", [INDETERMINATE] = "indeterminate" }
 --: is(TOLD, Map(Number, String))
 
 --: States = Map(Number, Boolean)
--- What somebody was told: name, the states and children; nil if they haven't asked.
+-- What was last reported about something: name, states and children; nil if it hasn't been requested.
 --: Known = { name = String, value = Optional(String), states = States, children = Optional(List(String)), count = Number }
--- text: of the field that has the focus, as code points, and the caret and other end of the selection in them.
+-- text: of the focused field, as code points; caret and the other end of the selection are counted in those.
 --: Typed = { id = String, text = List(Number), caret = Number, anchor = Number }
--- What was chosen in the view id when last asked: clients ask for one after the other, and there can be 100,000.
--- told: that it is another since.
+-- The cached selection of the view id, because clients request the selected items one by one, and there can be 100,000.
+-- told: whether it has changed since.
 --: Chosen = { id = String, keys = List(String), reader = changes.Reader, told = Boolean }
 --: Window = { number = Number, ui = tree.UI, title = String, meaning = meanings.Meaning, known = Map(String, Known), focus = Optional(String), active = Boolean, typed = Optional(Typed), chosen = Optional(Chosen), said = Map(String, String) }
 --: Object = { window = Window, id = String, about = meanings.About }
@@ -96,7 +96,7 @@ local function object_at(self, path)
 	local number, rest = path:sub(#BASE + 1):match("^(%d+)/?([A-Za-z0-9_]*)$")
 	local window = number and self.windows[tonumber(number) or 0]
 	if not window or not rest then return nil end
-	-- Who chose something and asks at once sees that it is chosen.
+	-- So that a client that has just selected something sees the result.
 	window.ui:update()
 	local id = rest:gsub("_(%x%x)", function(code) return string.char(tonumber(code, 16) or 0) end)
 	local about = window.meaning:about(id)
@@ -123,7 +123,7 @@ local function name_of(object)
 	return object.about.is.name or ""
 end
 
--- What a list is made of.
+-- Whether it's an item of a list or table.
 local function is_item(is)
 	--: is(is, controls.Is)
 	return is.role == "option" or is.role == "row"
@@ -167,7 +167,7 @@ end
 
 -- Text ----------------------------------------------------------------------------------------
 
--- What a field shows, as code points; starts: the byte offset of each. AT-SPI counts in code points.
+-- The displayed text of a field, as code points, which AT-SPI counts in; starts: the byte offset of each.
 --: Shown = { on = edits.Text, ed = editor.Editor, field = fields.Field, points = List(Number), starts = List(Number), text = String }
 
 local function shown_of(object)
@@ -196,7 +196,7 @@ local function piece(shown, first, last)
 end
 --: is_function(piece, { Shown, Number, Number }, { String })
 
--- The code point that begins at or before a byte offset, from 0.
+-- The code point that starts at or before a byte offset, counted from 0.
 local function point_of(shown, byte)
 	--: is(shown, Shown)
 	--: is(byte, Number)
@@ -211,7 +211,7 @@ end
 local function byte_of(shown, point) return shown.starts[max(0, min(point, #shown.points)) + 1] or #shown.text end
 --: is_function(byte_of, { Shown, Number }, { Number })
 
--- From the start of the word at or before a point to that of the next; words by UAX #29.
+-- From the start of the word that contains a point to the start of the next one; words as in UAX #29.
 local function word_at(shown, at, first, last)
 	--: is(shown, Shown)
 	--: is(at, Number)
@@ -236,7 +236,7 @@ local function word_at(shown, at, first, last)
 end
 --: is_function(word_at, { Shown, Number, Number, Number }, { Number, Number })
 
--- unit: "char", "word", "line" or "paragraph"; -> the code points from which to which
+-- unit: "char", "word", "line" or "paragraph"; -> the range of code points
 local function unit_at(shown, at, unit)
 	--: is(shown, Shown)
 	--: is(at, Number)
@@ -282,7 +282,7 @@ local function number_at(args, i)
 	return v.as_number(args[i]) or 0
 end
 
--- sig: the types of values.
+-- sig: the D-Bus signature of the values.
 local function answered(sig, values)
 	--: is(sig, String)
 	--: is(values, Values)
@@ -348,7 +348,7 @@ local function interfaces_of(object)
 	return list
 end
 
--- Notes what somebody asked about, so that sync tells them if it changes. Items that aren't made aren't looked at again.
+-- Remembers that something was requested, so that sync reports its changes. Items that aren't created aren't checked again.
 local function know(object)
 	--: is(object, Object)
 	local window, id = object.window, object.id
@@ -369,7 +369,7 @@ local function children_of(object)
 	return list
 end
 
--- An application must not send its 100,000 songs at once; the interface allows to refuse.
+-- The maximum number of children per reply, since lists can have 100,000 items. The interface allows applications to refuse.
 local MOST = 1000
 
 local ACCESSIBLE = {
@@ -395,7 +395,7 @@ local ACCESSIBLE = {
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.count or 0)
 			local level = o.about.is.level
 			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.level), tostring(level.index), tostring(level.count) end
-		-- Orca reads every item of a list to count them, unless this says it.
+		-- Without this, Orca reads every item of a list to count them.
 		elseif o.about.many then attributes.setsize = tostring(o.about.count) end
 		return answered("a{ss}", { pairs_of(attributes) })
 	end,
@@ -421,7 +421,7 @@ local ACCESSIBLE = {
 }
 --: is(ACCESSIBLE, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
 
--- Wayland tells nobody where a window is, so all is relative to the window, or to the parent if that is asked for (2).
+-- Wayland doesn't reveal the position of windows, so all coordinates are relative to the window, or to the parent if requested (2).
 local function origin(o, kind)
 	--: is(o, Object)
 	--: is(kind, Number)
@@ -460,7 +460,7 @@ local COMPONENT = {
 		local x, y = origin(o, number_at(args, 3))
 		return answered("(so)", { reference(self, path_of(o.window, o.window.meaning:at(number_at(args, 1) + x, number_at(args, 2) + y))) })
 	end,
-	-- Of a window or a widget in it (AtspiComponentLayer).
+	-- The layer of a window or of a widget in it (AtspiComponentLayer).
 	GetLayer = function(_, o) return numbers("u", { o.id == "" and 7 or 3 }) end,
 	GetMDIZOrder = function() return numbers("n", { 0 }) end,
 	GetAlpha = function() return answered("d", { v.number(1) }) end,
@@ -486,7 +486,7 @@ local function selected(shown)
 end
 --: is_function(selected, { Shown }, { Number, Number })
 
--- Where code points from first up to last are, in the window; nil if the field isn't seen.
+-- The bounding box of the code points from first up to last, in the window; nil if the field isn't visible.
 local function range_box(o, shown, first, last)
 	--: is(o, Object)
 	--: is(shown, Shown)
@@ -592,7 +592,7 @@ local function chosen_in(o)
 end
 --: is_function(chosen_in, { Object }, { List(String) })
 
--- on: whether the child at a place, from 0, shall be chosen.
+-- Selects (on) or deselects the child at an index from 0.
 local function choose_child(o, at, on)
 	--: is(o, Object)
 	--: is(at, Number)
@@ -653,8 +653,8 @@ local SELECTION = {
 }
 --: is(SELECTION, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
 
--- Tables. Orca takes one that doesn't speak this interface for mere layout, and says nothing of it. Each row is a child of the
--- table and has the cells, which are counted here as if they were its children one after another. Only rows that are made
+-- Tables. Orca treats tables without this interface as layout only, and doesn't mention them. Each row is a child of the
+-- table and contains its cells, but this interface numbers the cells as if they were children of the table. Only rows that are currently created
 -- have cells.
 local function cells_in(o, row)
 	--: is(o, Object)
@@ -665,7 +665,7 @@ local function cells_in(o, row)
 	for i = 1, about and about.count or 0 do
 		local id = meaning:child(row, i)
 		local cell = id and meaning:about(id)
-		-- A menu can be in it too.
+		-- A row can also contain a menu.
 		if id and cell and is_cell(cell.is) then found[#found + 1] = id end
 	end
 	return found
@@ -687,7 +687,7 @@ local function cell_at(o, row, column)
 	--: is(o, Object)
 	--: is(row, Number)
 	--: is(column, Number)
-	-- Those that a table draws itself are its children.
+	-- Cells that the table draws itself are its direct children.
 	if o.about.is.cells then
 		local count = columns_of(o)
 		if row < 0 or column < 0 or column >= count then return nil end
@@ -698,7 +698,7 @@ local function cell_at(o, row, column)
 end
 --: is_function(cell_at, { Object, Number, Number }, { Optional(String) })
 
--- Of a cell: its table, its row and its column, both from 0.
+-- For a cell: its table, row and column, the latter two from 0.
 local function place_in_table(o)
 	--: is(o, Object)
 	local meaning = o.window.meaning
@@ -730,7 +730,7 @@ local function rows_chosen(o)
 end
 --: is_function(rows_chosen, { Object }, { List(Number) })
 
--- What says how a column of the table with that id is called. column: from 0.
+-- The element with the header of a column in the table with this id. column: from 0.
 local function header_of(o, id, column)
 	--: is(o, Object)
 	--: is(id, Optional(String))
@@ -797,7 +797,7 @@ local CELL = {
 }
 --: is(CELL, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
 
--- Of what has a bar, or how far something is.
+-- The value of a scroll bar or of a progress indicator.
 local function bar_value(is)
 	--: is(is, controls.Is)
 	local bar = is.bar
@@ -806,7 +806,7 @@ local function bar_value(is)
 	return free > 0 and bar.from / free or 0
 end
 
--- Properties: the type and the value.
+-- The type and value of a property.
 --: Property = { String, v.Value }
 local function property(self, o, interface, name)
 	--: is(self, Reader)
@@ -881,7 +881,7 @@ local function variants(names, get)
 end
 --: is_function(variants, { List(String), Function({ String }, { Optional(Property) }) }, { Answered })
 
--- The program itself: its windows are its children.
+-- The root is the program itself, with its windows as children.
 local function root_property(self, interface, name)
 	--: is(self, Reader)
 	--: is(interface, String)
@@ -958,7 +958,7 @@ local function serve(self, call)
 	local of = call.interface or ""
 	if member == "Introspect" then return { signature = "s", body = { v.text("<node/>") } } end
 	if path == CACHE and member == "GetItems" then
-		-- Clients ask for each when they need it, as there can be any number.
+		-- An empty cache: clients request objects when they need them, because there can be any number.
 		return { signature = "a((so)(so)(so)iiassusau)", body = { v.items({}) } }
 	end
 	local o, is_root = nil, path == ROOT
@@ -1032,7 +1032,7 @@ local function object_event(self, window, id, member, what, one, value)
 	emit(self, window, id, "Object", member, what, one, 0, value)
 end
 
--- What is different about something that somebody has asked about.
+-- Sends events for everything that has changed about a requested object.
 local function tell(self, window, id, known)
 	--: is(self, Reader)
 	--: is(window, Window)
@@ -1120,11 +1120,11 @@ local function tell_text(self, window, id)
 	end
 end
 
--- AtspiLive: how soon somebody is told of what these say.
+-- AtspiLive: the priority with which messages in these roles are announced.
 local SOON = { status = 1, alert = 2 }
 --: is(SOON, Map(String, Number))
 
--- What says how something went is read out, wherever the focus is.
+-- Status messages are announced regardless of the focus.
 local function announce(self, window)
 	--: is(self, Reader)
 	--: is(window, Window)
@@ -1149,7 +1149,7 @@ function Reader:sync()
 			window.active = active
 			emit(self, window, "", "Window", active and "Activate" or "Deactivate", "", 0, 0, v.variant("s", v.text(window.title)))
 			object_event(self, window, "", "StateChanged", "active", active and 1 or 0, nil)
-			-- It is said again where one is.
+			-- The focus will be reported again.
 			window.focus = nil
 		end
 		for id, known in pairs(window.known) do tell(self, window, id, known) end
@@ -1178,8 +1178,8 @@ function M.new(conn, name)
 	local windows, order = {}, {}
 	--: is(windows, Map(Number, Window))
 	--: is(order, List(Window))
-	-- number: what the registry calls the program. desktop: what the program is in. listeners: how many events others
-	-- have asked for.
+	-- number: the program's id in the registry. desktop: the parent of the program. listeners: how many events clients
+	-- have registered for.
 	local self = setmetatable({ conn = conn, name = name, windows = windows, order = order, count = 0, number = 0, desktop = nil,
 		listeners = 0 }, Reader)
 	conn:serve(function(call) return serve(self, call) end)

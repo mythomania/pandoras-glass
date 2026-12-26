@@ -1,15 +1,15 @@
--- Finds which of many boxes, in their order, may touch one, without looking at
--- all of them: 16 neighbors have a box around them, 16 of those the next, and
--- so on. That's fast where neighbors in the list lie near each other, as what
--- is written from top to bottom does.
+-- Finds the boxes of a list that may touch a given box, without looking at all of
+-- them. Each group of 16 neighbors has a bounding box, each 16 of those have another
+-- one, and so on. This is fast if neighbors in the list are close to each other, as
+-- in text that is written from top to bottom.
 --
---   boxes(list) -> tree. list: each { x0, y0, x1, y1 }, by these names
---   tree:next(index, x0, y0, x1, y1): the first from index on that may touch
---     this box, or nil
+--   boxes(list) -> tree. list: of tables with x0, y0, x1, y1
+--   tree:next(index, x0, y0, x1, y1): the index of the first box, from index on,
+--     that may touch this one, or nil
 local min, max, huge = math.min, math.max, math.huge
 
 --: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
--- each: how many of the list one of its boxes is around
+-- each: how many entries of the list a box of this level covers
 --: Level = { each = Number, boxes = List(Box) }
 
 local EACH = 16
@@ -39,7 +39,7 @@ end
 
 return function(list)
 	--: is(list, List(Box))
-	-- From the largest boxes to the smallest
+	-- Ordered from the largest boxes to the smallest.
 	local levels, below, each = {}, list, 1
 	--: is(levels, List(Level))
 	--: is(below, List(Box))

@@ -1,8 +1,8 @@
--- One out of a few that are all seen: ARIA's radio group, with the keys of its Authoring Practices. Tab goes to the one that is
--- chosen, arrows to the next one, which is chosen by that. What it looks like isn't its business.
+-- ARIA's radio group, with the keyboard behavior of its Authoring Practices: Tab moves to the selected
+-- radio button; arrow keys move to the next one and select it. It doesn't define the appearance.
 --
---   radios.new() -> radios; make one for each UI, outside its parts
---   radios:is(o): for the group; radios:radio(o, key): for each of them
+--   radios.new() -> radios; create one for each UI, outside of its parts
+--   radios:is(o): for the group; radios:radio(o, key): for each radio button
 local changes = require("things.changes")
 local controls = require("ui.control")
 
@@ -13,7 +13,7 @@ local M = {}
 local Radios = {}
 Radios.__index = Radios
 
--- wants: the one that gets the focus as soon as it can have it.
+-- wants: the key of the radio button that should get the focus as soon as possible.
 function M.new() return setmetatable({ wants = nil, changes = changes.new() }, Radios) end
 
 local STEPS = { up = -1, down = 1, left = -1, right = 1 }

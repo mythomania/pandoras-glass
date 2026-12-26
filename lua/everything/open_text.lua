@@ -4,8 +4,10 @@
 --   open_text.open(around, coloring, join, told): told(text), or told(nil) if it isn't a text, or is too long. coloring: which languages (writing.languages) can be highlighted, and what does that
 --     join(base, mine, theirs) -> what both did to base; or nil if it isn't to be done without a person, and what to say then
 --   text.field: what is typed (ui.field); begun: what the file had when it was opened; saved: what the Way's out() had besides, by name
---     page(sheet) -> the page with the text itself, in a fixed-width font if it's code
+--     page(sheet, more) -> the page with `more` above and the text itself, in a fixed-width font if it's code
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
+--     bytes(), file_bytes(): what the file would have if this were saved, and what it has. now(file, mine): these two, as bytes, are what the file has and what is here now, such as after another view changed them.
+--       is_settled(): nothing is being written, and nobody else has changed the file
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 --   open_text.whole_letters(begins) -> the beginning of a file without a letter that goes on after it. open_text.is_text(bytes)
 local changes = require("things.changes")
@@ -16,16 +18,18 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local languages = require("writing.languages")
 local looks = require("ui.looks")
+local pieces = require("text.pieces")
 local results = require("results")
 local selections = require("window.selections")
 local things = require("ui.things")
+local typing = require("ui.typing")
 local way = require("everything.way")
 
 local M = {}
 
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
 --: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer }
---: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
 local MOST_BYTES = 4 * 2 ^ 20
@@ -124,6 +128,16 @@ local function open(around, coloring, join, told)
 		local applying = nil --: is(applying, Optional(way.Applying))
 		local function typed() return field and field:text() or given end
 		--: is_function(typed, {}, { String })
+		-- given in pieces, which it shares with what is typed as far as possible, so that comparing the two is cheap.
+		local in_file, is_comparing = pieces.of(given), false --: is(is_comparing, Boolean)
+		local function now_given(text, content)
+			--: is(text, String); is(content, Optional(pieces.Pieces))
+			given, in_file = text, content or pieces.of(text)
+			if is_comparing and field then field:compare(in_file) end
+		end
+		--: is_function(now_given, { String, Optional(pieces.Pieces) }, {})
+		local function is_changed() return field ~= nil and not pieces.is_equal(field.on.content, in_file) end
+		--: is_function(is_changed, {}, { Boolean })
 		local function wrong(why)
 			--: is(why, Optional(String))
 			trouble = why
@@ -152,7 +166,7 @@ local function open(around, coloring, join, told)
 			if applying then
 				local ok, why = applying.save(bytes_of(text))
 				if not ok then return wrong(why) end
-				given = text
+				now_given(text, field and field.on.content)
 				wrong(nil)
 				around.note()
 				around.say("Saved")
@@ -160,13 +174,14 @@ local function open(around, coloring, join, told)
 				return
 			end
 			coming = text
+			local content = field and field.on.content
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
 			around.replace(bytes_of(text), function(result)
 				coming = nil
 				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
 				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
-				given = text
+				now_given(text, content)
 				wrong(nil)
 				around.note()
 				if not told_closed then around.say("Saved") end
@@ -203,14 +218,16 @@ local function open(around, coloring, join, told)
 					local text, mine, on = shown_of(now.value), typed(), field
 					if text == mine or mine == given then
 						-- Nothing is here that isn't in the file.
-						given, theirs = text, nil
+						theirs = nil
 						wrong(nil)
 						if on and mine ~= text then replace_with(on, text) end
+						now_given(text, on and on.on.content)
 					elseif text ~= given then
 						local both, said = nil, nil --: is(both, Optional(String)); is(said, Optional(String))
 						if join then both, said = join(given, mine, text) end
 						if both and on then
-							given, theirs = text, nil
+							theirs = nil
+							now_given(text, nil)
 							wrong(nil)
 							replace_with(on, both)
 							around.say("Merged with changes made by another program")
@@ -252,6 +269,10 @@ local function open(around, coloring, join, told)
 		local language, outer = languages.of(coloring.languages, around.thing.name, on:text())
 		if language then on:color(coloring.colorer.open(language.name, function() return on:text() end, outer and outer.name)) end
 		local is_code = language ~= nil and not PROSE[language.name]
+		if language and is_code then
+			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
+			on:write_as(code)
+		end
 		local anchor, caret = own.anchor, own.caret
 		local function is_place(at)
 			--: is(at, Number)
@@ -259,6 +280,25 @@ local function open(around, coloring, join, told)
 		end
 		if type(anchor) == "number" and type(caret) == "number" and is_place(anchor) and is_place(caret) then on.on:select(anchor, caret)
 		elseif own.given == nil then on.on:select(0, 0) end
+		-- What differs from the file, shown in the text itself.
+		local function compare(so)
+			--: is(so, Boolean)
+			is_comparing = so
+			on:compare(so and in_file or nil)
+			local comparison = on.comparison
+			-- What has the caret is never folded.
+			local first = comparison and comparison.regions[1]
+			if first then
+				on.on:select(first.from_after, first.from_after)
+				on:touched()
+			end
+			noted:wrote("unsaved")
+		end
+		--: is_function(compare, { Boolean }, {})
+		if own.compares == true and is_changed() then
+			is_comparing = true
+			on:compare(in_file)
+		end
 		local applied = around.applied
 		if applied then
 			local now = applied.open({ text = typed, set = function(text) replace_with(on, text) end })
@@ -281,13 +321,25 @@ local function open(around, coloring, join, told)
 			return out
 		end
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
-		told({ field = on, begun = given, saved = own, top = top, page = function(sheet)
-			return { title = around.thing.name, look = sheet, top = top(sheet), main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil } }
+		told({ field = on, begun = given, saved = own, top = top, page = function(sheet, more)
+			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
+			local above = top(sheet)
+			for _, one in ipairs(more) do above[#above + 1] = one end
+			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = is_code } }
 		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil
-		end, closing = function()
-			if applying and applying.close(theirs == nil) then given = typed() end
+		end, bytes = function() return bytes_of(typed()) end, file_bytes = function() return bytes_of(given) end, now = function(file, mine)
+			--: is(file, String); is(mine, String)
+			theirs = nil
+			now_given(shown_of(file), nil)
+			local text = mine:sub(1, #MARK) == MARK and mine:sub(#MARK + 1) or mine
+			if ends == "\r\n" then text = text:gsub("\r\n", "\n") end
+			wrong(nil)
+			if text ~= typed() then replace_with(on, text) end
+			noted:wrote("unsaved")
+		end, is_settled = function() return theirs == nil and coming == nil end, closing = function()
+			if applying and applying.close(theirs == nil) then now_given(typed(), on.on.content) end
 			applying = nil
 		end, close = function(tell)
 			told_closed = tell
@@ -296,15 +348,17 @@ local function open(around, coloring, join, told)
 		end, unsaved = function()
 			noted:read("unsaved")
 			noted:read("trouble")
-			return typed() ~= given
+			return is_changed()
 		end, out = function(out)
 			--: is(out, Map(String, json.Json))
 			out.given, out.anchor, out.caret = digest(given), on.on.anchor, on.on.caret
+			if is_comparing then out.compares = true end
 			local now = coming
 			if now then out.coming = digest(now) end
 			return { is = "object", fields = out }
 		end, actions = function()
-			local text, out = theirs, {}
+			noted:read("unsaved")
+			local text, out, is_unsaved = theirs, {}, is_changed()
 			--: is(out, List(invoking.Action))
 			local function add(id, run)
 				--: is(id, String); is(run, Function({}, {}))
@@ -318,8 +372,9 @@ local function open(around, coloring, join, told)
 				local function choose(is_mine)
 					--: is(is_mine, Boolean)
 					local mine = typed()
-					given, theirs = text, nil
+					theirs = nil
 					on.on:set_text(text)
+					now_given(text, on.on.content)
 					if is_mine then on.on:set_text(mine) end
 					on:touched()
 					wrong(nil)
@@ -328,14 +383,17 @@ local function open(around, coloring, join, told)
 				end
 				add("keep_mine", function() choose(true) end)
 				add("take_theirs", function() choose(false) end)
-			elseif typed() ~= given then
+			elseif is_unsaved then
 				add("save", function() write(false) end)
 				add("discard", function()
 					replace_with(on, given)
 					around.note()
 				end)
 			end
-			if applied and typed() ~= given and applied.problem() then
+			if is_comparing then add("hide_changes", function() compare(false) end)
+			elseif is_unsaved then add("show_changes", function() compare(true) end) end
+			for _, one in ipairs(typing.actions(on)) do add(one.id, one.run) end
+			if applied and is_unsaved and applied.problem() then
 				add("copy_changes", function()
 					local lines, gone = applied.copied(given, typed())
 					if not lines then return around.say("Can't copy the changes: the text has an error.") end
@@ -343,7 +401,7 @@ local function open(around, coloring, join, told)
 					around.say(#gone == 0 and "Copied the changes" or "Copied the changes. Also delete there: " .. table.concat(gone, ", "))
 				end)
 			end
-			if typed() ~= given then add("save_copy", function() around.add(around.thing.name, bytes_of(typed())) end) end
+			if is_unsaved then add("save_copy", function() around.add(around.thing.name, bytes_of(typed())) end) end
 			return out
 		end, history = { text = "typing", can = function(is_forth)
 			on:shown()
@@ -359,6 +417,6 @@ local function open(around, coloring, join, told)
 end
 --: is_function(open, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}) }, {})
 
-M.is_text, M.whole_letters, M.open = is_text, whole_letters, open
+M.is_text, M.whole_letters, M.open, M.MOST_BYTES = is_text, whole_letters, open, MOST_BYTES
 
 return M

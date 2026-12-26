@@ -100,7 +100,7 @@ return function(options, kind)
 						by_path[entry.path] = item
 						if #items > archives.MOST_ITEMS then
 							archive.close()
-							return fail(results.failed("there is more in it than can be listed"))
+							return fail(results.failed("it contains too many files to list"))
 						end
 						go_on()
 					end))

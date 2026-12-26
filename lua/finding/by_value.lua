@@ -1,16 +1,16 @@
--- What things say, filed so that those that fit are found without going through the others. For things that have a number: those of a source (finding.filed) and those of our own store (things.kept), each in
--- tables of its own database. docs/finding.md has how, and how it grows.
+-- The index of properties, for finding matching things without checking all of them. Things are identified by numbers: those of a source (finding.filed) and those of our own store (things.kept), each with
+-- tables in its own database. docs/finding.md explains the design and how it scales.
 --
---   by_value.TABLES: the statements that make its tables
+--   by_value.TABLES: the SQL statements that create its tables
 --   by_value.new({ query, name, names, now_ms }) -> values
---     query(sql) -> a rows.Query of the connection that is used right now. name(name, is_new) -> the number of a property's name, nil if it has none and isn't to get one; names() -> all numbers of names
---     values:put(n, properties): what the thing with this number says from now on, instead of before. nil: nothing, so it isn't there. Only inside of a change
---     values:record(n) -> what is filed of it, its texts folded, or nil
---     values:leads(condition) -> Leads: each gives all things that fit this condition, and maybe others. The condition's texts are folded. None if it can't lead
---     values:search(conditions, unread_of) -> a Search: go_on(count, ms) -> numbers, and whether that was all. In no order that means something. unread_of(n): its texts that nobody has read yet
+--     query(sql) -> a rows.Query of the current connection. name(name, is_new) -> the number of a property name; if it has none, one is created if is_new, or else nil is returned. names() -> the numbers of all names
+--     values:put(n, properties): replaces the properties of this thing. nil: removes it. Only within a transaction
+--     values:record(n) -> its indexed properties, with folded texts, or nil
+--     values:leads(condition) -> Leads: each returns all things that match this condition, and possibly others. The condition's texts have to be folded. Empty if the index can't be used for it
+--     values:search(conditions, unread_of) -> a Search: go_on(count, ms) -> numbers, and whether that was all. The order is arbitrary. unread_of(n): its texts that haven't been read yet
 --
--- A text is cut into units: words, which end where a space or a mark is; marks, each for itself; and pairs of characters where words aren't told apart by spaces, or where one is too long to have been
--- written by somebody. Where a unit is, the postings say: an index of SQLite (fts5) of texts such as "12 12n3": unit 12, and that it's in the property with the name 3.
+-- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts without spaces, and for words that are too long to be
+-- natural language. The postings store where units occur: an SQLite index (fts5) of texts such as "12 12n3": unit 12, which occurs in the property with name 3.
 local property = require("finding.property")
 local rows = require("things.rows")
 local telling = require("finding.telling")
@@ -19,19 +19,19 @@ local M = {}
 
 --: Options = { query = Function({ String }, { rows.Query }), name = Function({ String, Boolean }, { Optional(Number) }), names = Function({}, { List(Number) }), now_ms = Function({}, { Number }) }
 --: Search = { go_on = Function({ Number, Number }, { List(Number), Boolean }) }
--- next(count) -> numbers of things, at most so many, and whether that was all. Some can come again. The last: whether all of these fit for sure
+-- next(count) -> at most this many numbers of things, possibly with repetitions; whether that was all; and whether all of these are certain to match
 --: Lead = { next = Function({ Number }, { List(Number), Boolean, Boolean }) }
--- One row of `has`, `texts` or `amounts`, without the thing
+-- A row of `has`, `texts` or `amounts`, without the thing
 --: Row = { table = String, name = Number, value = String, kind = Number, amount = Number }
 --: Units = { list = List(String), names = Map(String, List(Number)) }
 
--- Longer words (bytes) are filed as pairs.
+-- Longer words (in bytes) are indexed as pairs.
 local MOST = 24
--- So much of a text is its value for "text is" (bytes). The rest is looked at in the record.
+-- The length of the prefix that is indexed for "text is" (bytes). The rest is compared with the record.
 local VALUE = 60
--- So many words are asked for at once, and so many things at first.
+-- How many words are combined in one query, and how many things are requested at first.
 local WORDS, FIRST = 48, 64
--- After so many things of a list it's worth counting whether there are fewer in all.
+-- After this many things from a list, it's worth checking whether there are fewer in total.
 local MANY = 2000
 local PAIR = "\1"
 local NUMBER, TIME, YES = 1, 2, 3
@@ -78,14 +78,14 @@ local SQL = {
 }
 --: is(SQL, Map(String, String))
 
--- The first text behind all that begin so.
+-- The upper bound for a range of all texts with this prefix.
 local function behind(start)
 	--: is(start, String)
 	return start:sub(1, -2) .. string.char(math.min(255, (start:byte(-1) or 0) + 1))
 end
 --: is_function(behind, { String }, { String })
 
--- Whether words of the script of this character aren't told apart by spaces: Thai, Lao, Burmese, Khmer, Chinese and Japanese.
+-- Whether the character belongs to a script without spaces between words: Thai, Lao, Burmese, Khmer, Chinese and Japanese.
 local function is_paired(character)
 	--: is(character, String)
 	local a, b = character:byte(1, 2)
@@ -100,7 +100,7 @@ end
 
 local CHARACTER = "[%z\1-\127\194-\244][\128-\191]*"
 
--- f() for each row.
+-- Calls f() for each row.
 local function through(query, values, f)
 	--: is(query, rows.Query); is(values, List(rows.Value)); is(f, Function({}, {}))
 	query:each(values, function()
@@ -110,7 +110,7 @@ local function through(query, values, f)
 end
 --: is_function(through, { rows.Query, List(rows.Value), Function({}, {}) }, {})
 
--- cut(kind, text, from, to) for each piece of a folded text: "word", "mark", or "pairs": characters that are filed as pairs.
+-- Calls cut(kind, text, from, to) for each part of a folded text: "word", "mark", or "pairs": characters that are indexed as pairs.
 local function pieces(text, cut)
 	--: is(text, String); is(cut, Function({ String, String, Number, Number }, {}))
 	for from, token in text:gmatch("()([^ ]+)") do
@@ -152,7 +152,7 @@ local function pieces(text, cut)
 end
 --: is_function(pieces, { String, Function({ String, String, Number, Number }, {}) }, {})
 
--- The last character stands alone as well, so that all that begin with a character are all that have it. is_open: more may follow, so nothing is said about the last one.
+-- The last character is also added alone, so that a prefix search for a character finds every occurrence. is_open: the text may continue, so the last one isn't added.
 local function pairs_of(text, is_open, put)
 	--: is(text, String); is(is_open, Boolean); is(put, Function({ String }, {}))
 	local last = nil
@@ -166,7 +166,7 @@ local function pairs_of(text, is_open, put)
 end
 --: is_function(pairs_of, { String, Boolean, Function({ String }, {}) }, {})
 
--- Of a word of which only a part of a character would be left, that part is no ending.
+-- All suffixes of a word that start at a character boundary.
 local function endings_of(word, f)
 	--: is(word, String); is(f, Function({ String }, {}))
 	if word:sub(1, 1) == PAIR then return end
@@ -200,7 +200,7 @@ function Values:record(n)
 end
 --: is_function(Values.record, { Values, Number }, { Optional(List(property.Property)) })
 
--- The rows for these properties, each once, and their units.
+-- The index rows for these properties, without duplicates, and their units.
 function Values:rows_of(properties)
 	--: is(properties, List(property.Property))
 	local all, units, taken = {}, { list = {}, names = {} }, {}
@@ -239,7 +239,7 @@ function Values:word(word)
 end
 --: is_function(Values.word, { Values, String }, { Optional(Number) })
 
--- What the postings have of a thing. numbers: gets the number of each unit.
+-- The text for a thing in the postings. numbers: is filled with the number of each unit.
 function Values:postings(units, numbers)
 	--: is(units, Units); is(numbers, Map(String, Number))
 	local out = {}
@@ -307,7 +307,7 @@ function Values:put(n, properties)
 end
 --: is_function(Values.put, { Values, Number, Optional(List(property.Property)) }, {})
 
--- A lead of a query whose rows are the things, or something before the thing that the next question goes on from. ask() gets the query each time, as another connection can be used by then.
+-- A Lead from a query that continues after the last thing it returned. ask() gets the query on each call, because the connection may have changed.
 local function lead_of(is_sure, ask)
 	--: is(is_sure, Boolean); is(ask, Function({ Number, Function({ Number }, {}) }, {}))
 	return { next = function(count)
@@ -319,7 +319,7 @@ local function lead_of(is_sure, ask)
 end
 --: is_function(lead_of, { Boolean, Function({ Number, Function({ Number }, {}) }, {}) }, { Lead })
 
--- One after the other. another() -> the next lead, or nil after the last.
+-- Concatenates leads. another() -> the next lead, or nil after the last.
 local function one_by_one(another)
 	--: is(another, Function({}, { Optional(Lead) }))
 	local current = another()
@@ -365,14 +365,14 @@ function Values:postings_lead(is_sure, wanted)
 end
 --: is_function(Values.postings_lead, { Values, Boolean, String }, { Lead })
 
--- For a unit in the property with this name, or in any.
+-- The fts5 term for a unit in the property with this name, or in any.
 local function posting(n, name)
 	--: is(n, Number); is(name, Optional(Number))
 	return name and ('"%dn%d"'):format(n, name) or ('"%d"'):format(n)
 end
 --: is_function(posting, { Number, Optional(Number) }, { String })
 
--- some(count) -> numbers of units, at most so many, none after the last: a lead of all things that have any of them.
+-- A lead of all things that contain any of the units. some(count) -> the next numbers of units, at most this many; empty after the last.
 function Values:words_lead(name, some)
 	--: is(name, Optional(Number)); is(some, Function({ Number }, { List(Number) }))
 	return one_by_one(function()
@@ -405,7 +405,7 @@ function Values:beginning(start)
 end
 --: is_function(Values.beginning, { Values, String }, { Function({ Number }, { List(Number) }) })
 
--- For what is filed as pairs of characters: things that have all of them.
+-- For text that is indexed as character pairs: things that contain all of its pairs.
 function Values:pairs_lead(name, text)
 	--: is(name, Optional(Number)); is(text, String)
 	local wanted, is_missing, count = {}, false, 0
@@ -421,7 +421,7 @@ function Values:pairs_lead(name, text)
 end
 --: is_function(Values.pairs_lead, { Values, Optional(Number), String }, { Lead })
 
--- A piece of what is looked for. goes_left, goes_right: whether the word can go on there, as nothing is said about what is before or behind it.
+-- For one part of the search text. goes_left, goes_right: whether the word may continue on that side, which is the case at the start and the end of the search text.
 function Values:piece_lead(name, kind, text, goes_left, goes_right)
 	--: is(name, Optional(Number)); is(kind, String); is(text, String); is(goes_left, Boolean); is(goes_right, Boolean)
 	if kind == "pairs" then return self:pairs_lead(name, text) end
@@ -452,7 +452,7 @@ function Values:piece_lead(name, kind, text, goes_left, goes_right)
 end
 --: is_function(Values.piece_lead, { Values, Optional(Number), String, String, Boolean, Boolean }, { Lead })
 
--- The leads of a condition, whose texts are folded: each is a list of things that has all that fit. None if it can't lead.
+-- The leads for a condition with folded texts. Each contains all things that match. Empty if the index can't be used for it.
 function Values:leads(one)
 	--: is(one, property.Condition)
 	if one.is == "not" then return {} end
@@ -478,10 +478,10 @@ function Values:leads(one)
 		--: is(found, List({ lead = Lead, size = Number }))
 		pieces(text, function(kind, piece, from, to)
 			local lead = self:piece_lead(name, kind, piece, from == 1, to == #text)
-			-- What stands beside it isn't asked for.
+			-- The index doesn't tell whether the parts are adjacent, so matches are unsure if there are several.
 			found[#found + 1] = { lead = #piece == #text and lead or unsure(lead), size = kind == "mark" and 0 or #piece }
 		end)
-		-- The longest first: within "any of" only that one is taken, and it's the rarest most of the time.
+		-- The longest first, because it's usually the rarest, and "any of" only uses the first.
 		table.sort(found, function(a, b) return a.size > b.size end)
 		local all = {}
 		--: is(all, List(Lead))
@@ -527,7 +527,7 @@ function Values:leads(one)
 	--: is(parts, List(Lead))
 	for _, own_name in ipairs(name and { name } or self.names()) do
 		local amount, after = low, -1
-		-- What happened at the end of a time isn't in it any more, but is among these.
+		-- The query includes the end of the period, which the condition excludes, so matches are unsure.
 		parts[#parts + 1] = lead_of(one.is ~= "time from before", function(count, put)
 			local own = self:query("find_amounts")
 			through(own, { own_name, kind, high, amount, after, count }, function()
@@ -557,7 +557,7 @@ function Values:search(conditions, unread_of)
 	end
 	--: is_function(everything, {}, { Lead })
 	if #leads == 0 then leads[1] = everything() end
-	-- What each has given, until one of them ends: that one is the shortest, and all that fits is in it. A single one is gone through as it comes.
+	-- Reads all leads in turn until one of them ends: that is the shortest, and it contains all matches. If there's only one, its results are checked as they arrive.
 	local given, turn, size, leader = {}, 0, FIRST, #leads == 1 and leads[1] or nil
 	--: is(given, List(List(Number))); is(leader, Optional(Lead))
 	for i = 1, #leads do given[i] = {} end
@@ -572,7 +572,7 @@ function Values:search(conditions, unread_of)
 			if n then
 				if not taken[n] then
 					taken[n] = true
-					-- A text that isn't read yet isn't known, also to "not": whoever asks says how many these are.
+					-- Conditions that depend on an unread text don't match, not even "not". The caller reports how many texts are unread.
 					local known = self:record(n)
 					if known and property.fits_folded(known, wanted, unread_of(n)) then found[#found + 1] = n end
 				end
@@ -582,7 +582,7 @@ function Values:search(conditions, unread_of)
 				if leader then
 					waiting, is_end = leader.next(FIRST)
 					count_led = count_led + #waiting
-					-- One letter is in so many words that their lists together are longer than that of all things. None is told twice.
+					-- The lists for a single letter can be longer in total than the list of all things. `taken` prevents duplicates after switching.
 					if not is_all and count_led > MANY and not is_end then
 						local all = self:query("count_all")
 						if all:one({}) and count_led > (all:number(1) or 0) then leader, is_all = everything(), true end

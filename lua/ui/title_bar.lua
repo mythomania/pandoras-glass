@@ -1,4 +1,4 @@
--- A title bar with a cross, for windows whose compositor draws none. title_bar(person) -> for ui.window's option frame.
+-- A title bar with a close button, for windows whose compositor doesn't draw one. title_bar(person) -> for ui.window's option frame.
 local arrange = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local elements = require("ui.elements")

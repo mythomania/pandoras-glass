@@ -1,14 +1,14 @@
 -- Drawing into a pixel surface: fills, rounded rectangles with borders,
 -- strokes, glyph coverage masks, images and copies within the surface,
--- all clipped to the surface's clip rectangle; and what draw.cover and
--- draw.paint say row by row.
+-- all clipped to the surface's clip rectangle; and the rows calculated by draw.cover
+-- and draw.paint.
 --
--- A surface is made with raster.new: px is the memory of rows of stride pixels,
--- premultiplied 0xAARRGGBB, and [x0, x1) x [y0, y1) the clip rectangle in
--- whole pixels. nearest: what stroke knows of the row it draws: the squared
--- distances from the centers of its pixels to the nearest segment. covers,
--- colors: the row being painted. spares: surfaces of the same size
--- that groups are drawn with (raster.spare). later: as draw.scaled's Where has it. Coordinates are
+-- A surface is created with raster.new. px: rows of stride pixels,
+-- premultiplied 0xAARRGGBB; [x0, x1) x [y0, y1): the clip rectangle in
+-- whole pixels; nearest: used by stroke: for each pixel of the current row, the squared
+-- distance from its center to the nearest segment; covers,
+-- colors: the row being painted; spares: surfaces of the same size
+-- for drawing groups (raster.spare); later: as in draw.scaled's Where. Coordinates are
 -- device pixels. Colors are 0xAARRGGBB with straight (not premultiplied)
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
@@ -29,8 +29,8 @@ local huge = math.huge
 
 local M = {}
 
--- A surface of w x h pixels, clipped to all of it. new: bind.memory's
--- functions.
+-- A surface of w x h pixels, with the clip covering all of it. new: the functions of
+-- bind.memory.
 function M.new(new, w, h)
 	--: is(new, memory.Memory)
 	local spares = {}
@@ -41,7 +41,7 @@ function M.new(new, w, h)
 	return s
 end
 
--- The painters of each memory: what they keep of a paint or an image serves
+-- The Paints for each memory. Their caches of paints and images are shared by
 -- all its surfaces.
 local painters = weak_map()
 --: is(painters, Map(memory.Memory, paints.Paints))
@@ -57,9 +57,9 @@ function M.paints(s)
 end
 --: is_function(M.paints, { Surface }, { paints.Paints })
 
--- The depth-th surface as large as s, with whatever it had before, for as long as
--- a group is drawn that is in depth - 1 others. Its pixels lie at the same places,
--- so that what is drawn there comes out the same to the pixel.
+-- A surface as large as s, for drawing a group with nesting depth `depth`. It still has its
+-- previous content. Pixels have the same positions as in s, so that anything drawn there
+-- looks exactly the same.
 function M.spare(s, depth)
 	--: is(s, Surface)
 	local spare = s.spares[depth]
@@ -82,7 +82,7 @@ function M.clip(s, x0, y0, x1, y1)
 	return a, b, c, d
 end
 
--- a 255ths of pixel c and the rest of pixel d, both premultiplied.
+-- Mixes a/255 of pixel c with the rest of pixel d, both premultiplied.
 local function mix(d, c, a)
 	local ia = 255 - a
 	local rb = band(c, 0xff00ff) * a + band(d, 0xff00ff) * ia + 0x800080
@@ -169,7 +169,7 @@ function M.round_rect(s, x, y, w, h, r, fill, bw, border)
 	--: is(bw, Optional(Number))
 	--: is(border, Optional(Number))
 	bw = (border and bw) or 0
-	-- None is the same as one that nothing is seen of.
+	-- No color is the same as a transparent one.
 	fill, border = fill or 0, border or 0
 	r = max(0, min(r or 0, w / 2, h / 2))
 	local x0, y0 = max(s.x0, floor(x)), max(s.y0, floor(y))
@@ -178,8 +178,8 @@ function M.round_rect(s, x, y, w, h, r, fill, bw, border)
 	local px, stride = s.px, s.stride
 	local fa, ba = alpha(fill), alpha(border)
 	local cx, cy, hx, hy = x + w / 2, y + h / 2, w / 2 - r, h / 2 - r
-	-- Pixels with qx and qy at most lim lie inside the border, wholly
-	-- covered by the fill; the rest take their coverage from the distance.
+	-- Pixels with qx and qy up to lim lie inside the border and are fully
+	-- covered by the fill; the others get their coverage from the distance.
 	local lim = min(0, r - bw - 0.5)
 	local solid = fa == 255 and bor(fill, 0xff000000)
 	for yy = y0, y1 - 1 do
@@ -230,19 +230,19 @@ local function reach(ax, ay, bx, by, r, y)
 	return lo, hi
 end
 
--- top, bottom: of what it covers; first, last: the pixels of the row being
--- drawn.
+-- top, bottom: the vertical extent of the segment; first, last: its pixels in the current
+-- row.
 --: Segment = { ax = Number, ay = Number, bx = Number, by = Number, top = Number, bottom = Number, first = Number, last = Number }
 
 -- An antialiased polyline of width t through points { x1, y1, x2, y2, ... }
--- with round joins and ends. One of no length is a dot.
+-- with round joins and ends. A segment of length 0 is a dot.
 function M.stroke(s, points, t, color)
 	--: is(s, Surface)
 	--: is(points, List(Number))
 	local r = t / 2 + 0.5
 	local ax, ay = points[1], points[2]
 	if not (ax and ay) then return end
-	-- By their tops.
+	-- Sorted by their tops.
 	local segs = {}
 	--: is(segs, List(Segment))
 	local top, bottom = huge, -huge
@@ -309,7 +309,7 @@ function M.stroke(s, points, t, color)
 	end
 end
 
--- A coverage mask of w by h pixels (cov: a byte for each) with its top-left at
+-- Draws a coverage mask of w by h pixels (cov: one byte per pixel) with its top-left at
 -- whole pixel (x, y).
 function M.mask(s, cov, w, h, x, y, color)
 	--: is(s, Surface)
@@ -325,7 +325,7 @@ function M.mask(s, cov, w, h, x, y, color)
 		for xx = ax0, ax1 - 1 do
 			local a = cov:get(src + xx)
 			if a > 0 then
-				-- What it was, if ca is 255.
+				-- Leaves a unchanged if ca is 255.
 				a = rshift(a * ca + 255, 8)
 				px:set(dst + xx, blend(px:get(dst + xx), color, a))
 			end
@@ -357,8 +357,8 @@ function M.image(s, src, w, h, x, y)
 	end
 end
 
--- What source (draw.cover) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, in color, or with rows
--- (draw.paint) in theirs.
+-- Fills what source (draw.cover) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
+-- rows (draw.paint).
 function M.paint(s, source, x0, y0, x1, y1, color, rows)
 	--: is(s, Surface)
 	--: is(source, covers.Source)
@@ -371,7 +371,7 @@ function M.paint(s, source, x0, y0, x1, y1, color, rows)
 		local a, b, m0, m1, v = source:row(y, out, x0, x1)
 		local row = y * stride
 		if a >= b then
-			-- Nothing in this row.
+			-- The row is empty.
 		elseif rows then
 			rows:row(y, colors, a, b)
 			for x = a, b - 1 do
@@ -401,7 +401,7 @@ end
 
 -- Groups -----------------------------------------------------------------------
 
--- Makes the rectangle wholly transparent.
+-- Makes the rectangle fully transparent.
 function M.clear(s, x0, y0, x1, y1)
 	--: is(s, Surface)
 	x0, y0, x1, y1 = max(s.x0, x0), max(s.y0, y0), min(s.x1, x1), min(s.y1, y1)
@@ -409,7 +409,7 @@ function M.clear(s, x0, y0, x1, y1)
 	for y = y0, y1 - 1 do s.px:fill(y * s.stride + x0, x1 - x0, 0) end
 end
 
--- Keeps in the surface `before` what M.lessen needs afterwards. The rectangle lies within the clip.
+-- Saves to the surface `before` what M.lessen needs later. The rectangle must lie within the clip.
 function M.keep(s, before, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(before, Surface)
@@ -426,9 +426,9 @@ function M.keep(s, before, source, solid, x0, y0, x1, y1)
 	end
 end
 
--- Leaves of what was drawn since M.keep only what source covers, `solid` of it, and lets the rest be as
--- it was. That is what drawing it on a surface of its own and that one onto s
--- would come to.
+-- Applies the coverage of source and the opacity `solid` to everything that was drawn since M.keep, and restores the
+-- rest. The result is the same as drawing it on a separate surface and then drawing that
+-- one onto s.
 function M.lessen(s, before, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(before, Surface)
@@ -450,12 +450,12 @@ function M.lessen(s, before, source, solid, x0, y0, x1, y1)
 	end
 end
 
--- A component of the two and of what mode makes of both, each by how much is seen of it.
+-- One component of the result, from the source, the backdrop and the blended color, each weighted by how much of it is visible.
 local function part(only_s, s, only_b, b, both, m)
 	return floor((only_s * s + only_b * b + both * max(0, min(1, m))) * 255 + 0.5)
 end
 
--- Compositing 1, 5.1 and 9: what mode makes of the layer's pixel c, k (0 to 1) of it, over d.
+-- Compositing 1, 5.1 and 9: blends the layer's pixel c, with opacity k (0 to 1), over d.
 local function composed(d, c, k, separable, whole)
 	--: is(separable, Optional(blends.Separable))
 	--: is(whole, Optional(blends.Whole))
@@ -476,8 +476,8 @@ local function composed(d, c, k, separable, whole)
 		lshift(part(only_s, gs, only_b, gb, both, g), 8), part(only_s, bs, only_b, bb, both, b))
 end
 
--- Puts the rectangle of layer onto s, as far as source covers it, `solid` of it. mode: as draw.blend
--- names it, or "normal".
+-- Draws the rectangle of layer onto s where source covers it, with opacity `solid`. mode: a name from draw.blend,
+-- or "normal".
 function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(layer, Surface)
@@ -506,8 +506,8 @@ function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 end
 
 -- Moves the pixels of rectangle (x, y, w, h) (whole pixels, within the
--- surface) by (dx, dy), ignoring the clip; pixels moved outside it are
--- dropped and those it uncovers keep their old values.
+-- surface) by (dx, dy), ignoring the clip. Pixels that are moved outside of it are
+-- dropped, and uncovered ones keep their old values.
 function M.copy(s, x, y, w, h, dx, dy)
 	--: is(s, Surface)
 	local sx0, sy0 = max(x, x - dx), max(y, y - dy)

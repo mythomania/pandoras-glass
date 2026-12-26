@@ -3,8 +3,9 @@
 -- one of those dies or takes too long, that's an error here. docs/media.md has the
 -- reasons.
 --
---   films(opts) -> open; opts: { files, memory, root, socket, start, now_ms }: as linux.system
---     has them; files: linux.files; start: locked.process'
+--   films(opts) -> open; opts: { files, memory, root, socket, start, now_ms, libraries }: as linux.system
+--     has them; files: linux.files; start: locked.process'. libraries: film.libraries', which say which FFmpeg
+--     reads what: the small one everything that is sound alone, the full one the rest. nil: "ffmpeg" in native/ all
 --   open(from, done): from: { path } or { bytes }. done(film, why) gets the Film, or
 --     nil and why. Whoever has one closes it: it has processes and an open file
 --
@@ -55,6 +56,7 @@
 -- Number has 53 bits, so a time that comes from here says exactly which picture
 -- it was.
 local files = require("files.on_disk")
+local libraries_of = require("film.libraries")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local processes = require("locked.process")
@@ -82,7 +84,7 @@ Request.__index = Request
 local function new_request() return setmetatable({ is_cancelled = false }, Request) end
 function Request:cancel() self.is_cancelled = true end
 
---: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
+--: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
 --: From = { path = Optional(String), bytes = Optional(String) }
 --: extends(From, source.From)
 --: Size = { width = Number, height = Number }
@@ -199,7 +201,7 @@ function go_on(self, worker)
 	worker.is_busy = true
 	local process, why = worker.process, nil
 	if not process then
-		local work = { directory = opts.root .. "/lua/", module = "film/work", libraries = { "ffmpeg" }, film = file,
+		local work = { directory = opts.root .. "/lua/", module = "film/work", libraries = { self.library }, film = file,
 			limits = LIMITS, start_ms = START_MS }
 		--: is(work, processes.Work)
 		process, why = opts.start(work)
@@ -678,6 +680,12 @@ end
 local function films(opts)
 	--: is(opts, Options)
 	local memory = opts.memory
+	local function full_of(libraries)
+		--: is(libraries, Optional(libraries_of.Libraries))
+		if not libraries then return "ffmpeg" end
+		return libraries.full()
+	end
+	--: is_function(full_of, { Optional(libraries_of.Libraries) }, { Optional(String), Optional(String) })
 	local function open(from, done)
 		--: is(from, From)
 		--: is(done, Opened)
@@ -686,42 +694,63 @@ local function films(opts)
 			opts.socket.wake(function() done(nil, trouble) end, 0)
 			return
 		end
-		-- start: where the film begins in its own time (seconds). file: open until it's closed. asking: the process that said what
-		-- is in it, which then finds the pictures. looking, covering, indexing, listening, reading: for the pictures, the cover, the
-		-- index, each sound and each of the texts. ticks: when each picture is seen.
-		local self = setmetatable({ opts = opts, file = file, is_closed = false, start = 0, length = nil, format = "", pictures = nil, sounds = {}, texts = {},
-			chapters = {}, about = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
-			looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, ticks = nil }, Film)
-		--: is(self.length, Optional(Number)); is(self.pictures, Optional(Pictures)); is(self.sounds, List(Sound))
-		--: is(self.texts, List(Text)); is(self.chapters, List(Chapter)); is(self.about, Map(String, String)); is(self.problems, List(Problem))
-		--: is(self.cover_size, Optional(Size)); is(self.looking, Optional(Worker)); is(self.covering, Optional(Worker))
-		--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.reading, List(Worker)); is(self.ticks, Optional(memories.Doubles))
-		local asking = self.asking
-		ask(self, asking, new_request(), "about", {}, MOST_MS, function(answer, why)
-			local process = asking.process
-			if answer and process then
-				local size = answer.numbers[2] or 0
-				local is_right = size >= 0 and size <= MOST_TEXT
-				local room = memory.Bytes(is_right and size or 0)
-				is_right = is_right and process:read(0, room)
-				local ok, wrong = attempt(function()
-					if not is_right then error("it doesn't say what is in the film", 0) end
-					read_about(self, room:text(0, size))
-					return true
-				end)
-				local worker = self.looking
-				if ok and worker then
-					-- It has the film open already.
-					worker.process, asking.process = process, nil
-				elseif ok then
-					stop(asking)
+		-- With the small library first, as most of what is opened is sound or no film at all. Without the full one, whatever the small one can do has to be enough.
+		local full, missing = full_of(opts.libraries)
+		local small = opts.libraries and opts.libraries.small
+		local function open_with(library)
+			--: is(library, String)
+			-- start: where the film begins in its own time (seconds). library: which FFmpeg reads it (linux.lua). file: open until it's closed. asking: the process that said what
+			-- is in it, which then finds the pictures. looking, covering, indexing, listening, reading: for the pictures, the cover, the
+			-- index, each sound and each of the texts. ticks: when each picture is seen.
+			local self = setmetatable({ opts = opts, library = library, file = file, is_closed = false, start = 0, length = nil, format = "", pictures = nil, sounds = {}, texts = {},
+				chapters = {}, about = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
+				looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, ticks = nil }, Film)
+			--: is(self.length, Optional(Number)); is(self.pictures, Optional(Pictures)); is(self.sounds, List(Sound))
+			--: is(self.texts, List(Text)); is(self.chapters, List(Chapter)); is(self.about, Map(String, String)); is(self.problems, List(Problem))
+			--: is(self.cover_size, Optional(Size)); is(self.looking, Optional(Worker)); is(self.covering, Optional(Worker))
+			--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.reading, List(Worker)); is(self.ticks, Optional(memories.Doubles))
+			local asking = self.asking
+			local is_small = library == small
+			ask(self, asking, new_request(), "about", { is_small and 1 or 0 }, MOST_MS, function(answer, why)
+				local process, lacks = asking.process, answer and answer.numbers[3] or 0
+				if is_small and full and (not answer or lacks > 0) then
+					self.file = nil
+					self:close()
+					return open_with(full)
 				end
-				if ok then return done(self) end
-				why = wrong
-			end
-			self:close()
-			done(nil, why)
-		end)
+				if lacks == 2 then
+					why = missing
+				elseif not answer and is_small then
+					why = (why or "it can't be read") .. ". " .. (missing or "")
+				elseif answer and process then
+					local size = answer.numbers[2] or 0
+					local is_right = size >= 0 and size <= MOST_TEXT
+					local room = memory.Bytes(is_right and size or 0)
+					is_right = is_right and process:read(0, room)
+					local ok, wrong = attempt(function()
+						if not is_right then error("it doesn't say what is in the film", 0) end
+						read_about(self, room:text(0, size))
+						return true
+					end)
+					local worker = self.looking
+					if ok and worker then
+						-- It has the film open already.
+						worker.process, asking.process = process, nil
+					elseif ok then
+						stop(asking)
+					end
+					if ok then return done(self) end
+					why = wrong
+				end
+				self:close()
+				done(nil, why)
+			end)
+		end
+		--: is_function(open_with, { String }, {})
+		local first = small or full
+		if first then return open_with(first) end
+		file:close()
+		opts.socket.wake(function() done(nil, missing) end, 0)
 	end
 	--: is_function(open, { From, Opened }, {})
 	return open

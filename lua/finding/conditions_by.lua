@@ -1,30 +1,30 @@
--- Which sets of conditions fit a thing, without looking at the others: how something is shown, what makes a sound, what is told to the person. docs/finding.md, "Which conditions fit".
+-- Finds which of many sets of conditions match a thing, without checking all of them: for rules about appearance, sounds and notifications. See docs/finding.md, "Which conditions fit".
 --
 --   conditions_by.new() -> { add, of }
---     add(conditions, what) -> a function that takes them out again
---     of(properties, unread) -> all `what` whose conditions hold for this thing, in no order. unread: its UnreadTexts, or nil. Nothing is read, so what depends on one of them doesn't fit, whichever way
+--     add(conditions, what) -> a function that removes them
+--     of(properties, unread) -> all `what` whose conditions match this thing, in no order. unread: its UnreadTexts, or nil. They aren't read, so conditions that depend on them don't match, not even negated ones
 --
--- Each set is in one place: under one of its conditions, or under each part of an "any of". Those that nothing could lead to are looked at for each thing: only "not", an empty set, or a text that is empty.
--- A text that has to be contained is under a piece of it: that one that the fewest are under. So nothing has to be made anew when one is added.
+-- Each set is indexed under one of its conditions, or under each part of an "any of". Sets that can't be indexed are checked for every thing: those with only "not" conditions or empty texts, and empty sets.
+-- "text has" conditions are indexed under the substring that has the fewest sets so far, so adding a set never requires rebuilding the index.
 local property = require("finding.property")
 local ranges = require("finding.ranges")
 
 local M = {}
 
--- places: what it's filed under. options: how many conditions it could be under
+-- places: where it's indexed. options: under how many of its conditions it could be indexed
 --: function Set_(T) return { conditions = List(property.Condition), what = T, places = List(Place(T)), options = Number } end
 --: function Place(T) return { sets = Map(Set_(T), Boolean), count = Number, next_look = Number, remove = Function({}, {}) } end
 --: function Fitting(T) return { add = Function({ List(property.Condition), T }, { Function({}, {}) }), of = Function({ List(property.Property), Optional(List(property.UnreadText)) }, { List(T) }) } end
--- A place that may not be there yet: how many are in it, and a cost for those kinds of places to which many things lead
+-- A place that may not exist yet. cost: how many sets are in it, plus a penalty for kinds of places that match many things
 --: function Option(T) return { cost = Number, get = Function({}, { List(Place(T)) }) } end
 
--- A piece of a text has the first of these lengths (bytes) that it isn't too short for.
+-- The possible lengths of indexed substrings (bytes). The first one that the text is long enough for is used.
 local LENGTHS = { 8, 4, 3, 2, 1 }
--- So much of a text is compared before the whole set is.
+-- The length of the prefix that is indexed for "text is" (bytes).
 local VALUE = 60
--- Many things have a property, or are or aren't something: as if so many were there already.
+-- The penalty for "has" and "is so" conditions, which match many things.
 local COMMON = 16
--- When so many are in a place, and at twice as many each time, those that can go elsewhere do.
+-- When a place has this many sets, and each time that number doubles, sets that can be indexed elsewhere are moved.
 local CROWDED = 32
 
 function M.new()
@@ -52,7 +52,7 @@ function M.new()
 	local function range(name, from, to)
 		--: is(name, String); is(from, Number); is(to, Number)
 		local count, known = 0, by_range[name]
-		-- Where one of its ends is, as in the middle nobody may be.
+		-- Counts the sets at one end of the range, because there may be none in the middle.
 		if known then known.around(from > -math.huge and from or to, function(place) count = count + place.count end) end
 		return { cost = count + 1, get = function()
 			local own = by_range[name]
@@ -69,7 +69,7 @@ function M.new()
 	--: is_function(range, { String, Number, Number }, { Option(T) })
 
 	local best
-	-- Where a condition could be, or nil. Names begin with "=", so that none is as if there were no name.
+	-- Where a condition can be indexed, or nil. Names get the prefix "=", to distinguish an empty name from none.
 	local function option_of(one)
 		--: is(one, property.Condition)
 		if one.is == "not" then return nil end
@@ -166,7 +166,7 @@ function M.new()
 		for set in pairs(place.sets) do if set.options > 1 then others[#others + 1] = set end end
 		for _, set in ipairs(others) do
 			local own = best(set.conditions)
-			-- Only where it's worth it, so that none goes back and forth.
+			-- Only if the other place is less than half as full, so that sets don't move back and forth.
 			if own and own.cost * 2 < place.count then
 				take_out(set)
 				put_in(set, own)

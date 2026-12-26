@@ -38,7 +38,7 @@ local COLOR_TYPES = {
 }
 --: is(COLOR_TYPES, Map(Number, ColorType))
 
--- x0, y0, dx, dy: the pixels a pass has.
+-- x0, y0, dx, dy: the first pixel of a pass, and the distances between its pixels.
 --: Step = { Number, Number, Number, Number }
 local ADAM7 = {
 	{ 0, 0, 8, 8 }, { 4, 0, 8, 8 }, { 0, 4, 4, 8 }, { 2, 0, 4, 4 },
@@ -48,13 +48,12 @@ local ADAM7 = {
 local WHOLE = { { 0, 0, 1, 1 } }
 --: is(WHOLE, List(Step))
 
--- A pass of w x h pixels, in rows of row_bytes bytes after the filter's.
+-- A pass of w x h pixels. row_bytes: the bytes per row, without the filter byte.
 --: Pass = { w = Number, h = Number, row_bytes = Number, step = Step }
--- size: the bytes of all rows.
+-- size: the total bytes of all rows.
 --: Header = { w = Number, h = Number, depth = Number, color = Number, bits = Number, passes = List(Pass), size = Number }
--- What convert needs of an image: transparent, the gray or red, green and
--- blue samples that stand for transparency, -1 for none; palette, of colors
--- pixels.
+-- What convert needs to know about an image. gray, or r, g and b: the sample values that
+-- stand for transparent, -1 for none; palette: with `colors` pixels.
 --: Samples = { color = Number, depth = Number, gray = Number, r = Number, g = Number, b = Number, palette = Pixels, colors = Number }
 
 -- The number at byte o, or nil when s ends before.
@@ -87,16 +86,16 @@ local function pack(r, g, b, a)
 	return bor(lshift(a, 24), lshift(r, 16), lshift(g, 8), b)
 end
 
--- Reverses the filter on n rows of rb bytes each in p, the first from byte
--- at on (each row preceded by its filter byte), bpp bytes per complete pixel
--- (at least 1). Returns why not, for a filter there isn't.
+-- Reverses the filter of n rows with rb bytes each in p, starting at byte
+-- `at` (each row preceded by its filter byte). bpp: bytes per complete pixel
+-- (at least 1). Returns an error for an unknown filter.
 local function unfilter(p, at, n, rb, bpp)
 	--: is(p, Bytes)
 	for row = 1, n do
 		local f = p:get(at)
-		-- The row's bytes, from its first complete pixel on, and its last.
+		-- The row's first byte, the first byte after its first complete pixel, and the last byte.
 		local first, from, last = at + 1, at + 1 + bpp, at + rb
-		-- How far back the byte above is.
+		-- The distance to the byte above.
 		local up = row > 1 and rb + 1 or 0
 		if f == 1 then
 			for i = from, last do p:set(i, band(p:get(i) + p:get(i - bpp), 255)) end
@@ -139,7 +138,7 @@ local function sample16(r, at)
 end
 
 -- Writes the n pixels of one unfiltered row, whose bytes start at `at` in r,
--- into out at o, o + step, ... Returns why not, for a palette index outside
+-- into out at o, o + step, ... Returns an error for a palette index outside
 -- the palette.
 local function convert(samples, r, at, n, out, o, step)
 	--: is(samples, Samples)
@@ -229,8 +228,8 @@ local function fail(msg)
 	return nil, "PNG: " .. msg
 end
 
--- The chunk at byte at: its type, its data and where the next one is; or nil
--- and why.
+-- The chunk at byte at: its type, its data and the position of the next one; or nil
+-- and an error.
 local function read_chunk(data, at, crc32)
 	--: is(data, String)
 	--: is(crc32, Function({ Number, String }, { Number }))
@@ -280,7 +279,7 @@ return function(new, zlib)
 	--: is(zlib, inflate.inflate)
 	local M = {}
 
-	-- The palette with the alpha of its first colors, if given.
+	-- The palette, with the alpha values that were given for its first colors.
 	local function palette_of(colors, alpha)
 		--: is(colors, String)
 		--: is(alpha, String)
@@ -300,7 +299,7 @@ return function(new, zlib)
 		if data:sub(1, 8) ~= SIGNATURE then return fail("not a PNG file") end
 		local header, colors, transparency = nil, nil, nil
 		--: is(header, Optional(Header))
-		-- The passes' rows, the first filled bytes of them inflated.
+		-- The rows of all passes. filled: how many bytes have been inflated so far.
 		local rows, filled = nil, 0
 		--: is(rows, Optional(Bytes))
 		local decoder = zlib.decoder()

@@ -77,6 +77,7 @@ function Lasting:mirror()
 	local inner = self.inner
 	self.w, self.h, self.scale, self.csd, self.own_edges = inner.w, inner.h, inner.scale, inner.csd, inner.own_edges
 	self.constrained, self.can_blur, self.maximized, self.where = inner.constrained, inner.can_blur, inner.maximized, inner.where
+	self.tag = inner.tag
 	self.is_waiting = inner.is_waiting or self.lost_at ~= nil
 end
 
@@ -270,6 +271,16 @@ function Lasting:blur(w, h, round)
 	return not self.lost_at and self.inner:blur(w, h, round)
 end
 
+function Lasting:shift(left, top)
+	--: is(left, Number); is(top, Number)
+	if not self.lost_at then self.inner:shift(left, top) end
+end
+function Lasting:popups_shown()
+	if self.lost_at then return {} end
+	return self.inner:popups_shown()
+end
+--: is_function(Lasting.popups_shown, { Lasting }, { List(windows.PopupShown) })
+
 function Lasting:begin_move() return not self.lost_at and self.inner:begin_move() end
 
 function Lasting:drag(offered, icon, popup)
@@ -315,6 +326,11 @@ function Lasting:forget() self.inner:forget() end
 function Lasting:tell_place()
 	if not self.lost_at then self.inner:tell_place() end
 end
+function Lasting:reshape(within, cannot)
+	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	if self.lost_at then return cannot() end
+	self.inner:reshape(within, cannot)
+end
 function Lasting:go_to()
 	if not self.lost_at then self.inner:go_to() end
 end
@@ -353,7 +369,7 @@ return function(system, opts, where)
 	local self = setmetatable({ conn = nil, system = system, opts = opts, inner = inner, title = opts.title, named = named, shape = "default", taking = nil,
 		is_edgeless = false, keeps_shape = false, lost_at = nil, back_at = nil, look_at = 0, kept_w = opts.width, kept_h = opts.height, why = nil, dead = nil,
 		w = inner.w, h = inner.h, scale = inner.scale, csd = inner.csd, own_edges = inner.own_edges, constrained = inner.constrained, can_blur = inner.can_blur,
-		maximized = inner.maximized, where = inner.where, is_waiting = inner.is_waiting }, Lasting)
+		maximized = inner.maximized, where = inner.where, tag = inner.tag, is_waiting = inner.is_waiting }, Lasting)
 	--: is(self.shape, Optional(String)); is(self.taking, Optional(List(popups.Rect))); is(self.why, Optional(String)); is(self.dead, Optional(String))
 	--: is(self.conn, Optional(Connection)); is(self.lost_at, Optional(Number)); is(self.back_at, Optional(Number))
 	return self
