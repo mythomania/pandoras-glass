@@ -29,8 +29,9 @@ local words = require("commands.words")
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
 -- directory: where it runs. environment: more than all get. input: whether write is used; without, there's nothing to read.
+-- on_3_and_4: whether the program reads what is written to it from its descriptor 3 and writes its output to 4, as web engines do. What it writes to 1 is lost then.
 -- network: whether it may use it, which only a Wall can refuse. notes_files: whether the Ending says which files changed
---: How = { directory = Place, environment = Optional(List(String)), input = Optional(Boolean), network = Optional(Boolean), notes_files = Optional(Boolean) }
+--: How = { directory = Place, environment = Optional(List(String)), input = Optional(Boolean), on_3_and_4 = Optional(Boolean), network = Optional(Boolean), notes_files = Optional(Boolean) }
 -- name: below its place. is_whole: whether all files could be looked at
 --: Change = { path = String, how = OneOf("new", "changed", "gone") }
 --: Changes = { list = List(Change), is_whole = Boolean }
@@ -272,17 +273,28 @@ return function(opts)
 			return nil, what .. ": " .. (reason and c.strerror(reason) or "no reason given"), refusal(reason)
 		end
 		--: is_function(give_up, { Optional(Number), String }, { Optional(Run), String, Refusal })
+		-- It takes 3 and 4 if they are free. If one of the pipes were these, it would be gone before the program has it.
+		local spare_read, spare_write = nil, nil --: is(spare_read, Optional(libc.Descriptor)); is(spare_write, Optional(libc.Descriptor))
+		if how.on_3_and_4 then
+			local spare_reason
+			spare_read, spare_write, spare_reason = pipe(false)
+			if not spare_read or not spare_write then return give_up(spare_reason, "cannot make a pipe") end
+			opened[1], opened[2] = spare_read, spare_write
+		end
 		local out_read, out_write, reason = pipe(false)
 		if not out_read or not out_write then return give_up(reason, "cannot make a pipe") end
-		opened[1], opened[2] = out_read, out_write
+		opened[#opened + 1] = out_read
+		opened[#opened + 1] = out_write
 		local said_read, said_write, second_reason = pipe(false)
 		if not said_read or not said_write then return give_up(second_reason, "cannot make a pipe") end
-		opened[3], opened[4] = said_read, said_write
+		opened[#opened + 1] = said_read
+		opened[#opened + 1] = said_write
 		local in_read, in_write, third_reason = nil, nil, nil
 		if how.input then
 			in_read, in_write, third_reason = pipe(true)
 			if not in_read or not in_write then return give_up(third_reason, "cannot make a pipe") end
-			opened[5], opened[6] = in_read, in_write
+			opened[#opened + 1] = in_read
+			opened[#opened + 1] = in_write
 		end
 
 		local _, actions = c.posix_spawn_file_actions_init()
@@ -291,14 +303,21 @@ return function(opts)
 		-- this program was started in.
 		local ok, why = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
 		if ok then
-			if in_read then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 0)
+			if in_read and not how.on_3_and_4 then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 0)
 			else ok, why = c.posix_spawn_file_actions_addopen(actions, 0, "/dev/null", c.O_RDONLY, 0) end
 		end
-		if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 1) end
+		if ok then
+			if how.on_3_and_4 then ok, why = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0)
+			else ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 1) end
+		end
 		if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, said_write, 2) end
 		for _, entry in ipairs(open) do
 			local fd = tonumber(entry.name) or 0
 			if ok and fd > 2 then ok, why = c.posix_spawn_file_actions_addclose(actions, fd) end
+		end
+		if how.on_3_and_4 and in_read then
+			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 3) end
+			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 4) end
 		end
 		if ok and not wall then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, how.directory.path) end
 		local began = opts.now_ms()
@@ -308,6 +327,8 @@ return function(opts)
 		c.posix_spawnattr_destroy(attributes)
 		if not pid then return give_up(why, "cannot start " .. self.name) end
 		local id = pid
+		if spare_read then c.close(spare_read) end
+		if spare_write then c.close(spare_write) end
 		c.close(out_write)
 		c.close(said_write)
 		if in_read then c.close(in_read) end
