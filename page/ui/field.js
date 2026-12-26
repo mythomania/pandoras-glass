@@ -65,6 +65,8 @@ export class Field {
 		this.#changed = options.changed;
 		/** @type {import("../colored.js").Colored | undefined} */
 		this.coloring = undefined;
+		/** Nothing if it isn't code. @type {Code | undefined} */
+		this.code = undefined;
 		/** What says what is wrong in the text and how it goes on. @type {import("../helped.js").Helping | undefined} */
 		this.helping = undefined;
 		/** It wants the focus; until it has it. */
@@ -223,9 +225,10 @@ export class Field {
 	}
 	/** All of them are beside the text (page_presentation.js), beginning with the first. */
 	go_to_change() {}
-	/** Indenting is only there in windows so far. */
-	/** @param {unknown} _code */
-	write_as(_code) {}
+	/** Indenting is only there in windows so far. @param {Code} code */
+	write_as(code) {
+		this.code = code;
+	}
 
 	version() {
 		return this.on.text;

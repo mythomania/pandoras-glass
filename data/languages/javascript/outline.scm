@@ -1,0 +1,6 @@
+(function_declaration name: (identifier) @function)
+(generator_function_declaration name: (identifier) @function)
+(class_declaration name: (_) @class)
+(method_definition name: (_) @method)
+(variable_declarator name: (identifier) @function value: [(arrow_function) (function_expression)])
+(field_definition property: (_) @method value: [(arrow_function) (function_expression)])

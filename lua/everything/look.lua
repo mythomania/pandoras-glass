@@ -413,7 +413,7 @@ function M.new(o)
 		elseif key == "controls" then return part and tostring(all.controls[part] ~= false) or nil
 		elseif key == "editor" then
 			local so = all.editor[part or ""]
-			if so == nil and (part == "wrap" or part == "same_word") then so = true elseif so == nil and part == "whitespace" then so = false end
+			if so == nil and (part == "wrap" or part == "same_word") then so = true elseif so == nil and (part == "whitespace" or part == "position_always") then so = false end
 			return so ~= nil and tostring(so) or nil
 		elseif key == "layout" then return all.layout and all.layout[part or ""] or nil
 		elseif key == "blur" then return all.blur ~= nil and tostring(all.blur) or nil end

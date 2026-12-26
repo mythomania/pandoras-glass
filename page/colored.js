@@ -36,7 +36,7 @@ textarea[data-colored] { caret-color: var(--ink); }
 `);
 document.adoptedStyleSheets.push(SHEET);
 /** What makes lines break at the same places. */
-const SAME = /** @type {const} */ (["font", "letterSpacing", "wordSpacing", "lineHeight", "tabSize", "padding", "borderWidth", "direction", "unicodeBidi", "textAlign", "wordBreak"]);
+const SAME = /** @type {const} */ (["font", "letterSpacing", "wordSpacing", "lineHeight", "tabSize", "padding", "borderWidth", "direction", "unicodeBidi", "textAlign", "wordBreak", "whiteSpace"]);
 
 /** By the color, for all texts of the page. @type {Map<number, Highlight>} */
 const highlights = new Map();
@@ -58,6 +58,17 @@ function color_of(colors, name) {
 		if (color !== undefined) return color;
 	}
 	return undefined;
+}
+
+/**
+ * Puts an element behind a field in the page, if it isn't there yet. Others that lie over the field can be between them: to move it would take the ranges of its text away.
+ * @param {HTMLTextAreaElement} node
+ * @param {HTMLElement} over
+ */
+export function put_behind(node, over) {
+	let one = node.nextElementSibling;
+	while (one && one !== over && guests.has(one)) one = one.nextElementSibling;
+	if (one !== over) node.after(over);
 }
 
 /**
@@ -206,7 +217,7 @@ class ColoredField {
 
 	update() {
 		const node = this.#node, { value } = node, before = this.#text.data;
-		if (node.nextElementSibling !== this.#over) node.after(this.#over);
+		put_behind(node, this.#over);
 		if (value !== before) {
 			let from = 0, same = 0;
 			const most = Math.min(value.length, before.length);

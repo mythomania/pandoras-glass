@@ -131,6 +131,7 @@ M.people = {
 	keep_mine = { label = "Overwrite with my version" },
 	take_theirs = { label = "Load the version on disk" },
 	reload = { label = "Reload", is_here = true },
+	go_to_symbol = { label = "Go to symbol…", words = "functions classes methods headings outline table of contents definitions list", is_here = true },
 	show_line_numbers = { label = "Show line numbers", is_here = true },
 	hide_line_numbers = { label = "Hide line numbers", is_here = true },
 	show_wrap = { label = "Wrap lines", words = "word wrap long break", is_here = true },
@@ -142,6 +143,8 @@ M.people = {
 	show_same_word = { label = "Highlight other places with the selected text", words = "same word occurrences matches", is_here = true },
 	hide_same_word = { label = "Don't highlight other places with the selected text", words = "same word occurrences matches", is_here = true },
 	show_position = { label = "Show line and column", words = "position caret cursor count selection", is_here = true },
+	show_position_always = { label = "Always show line and column", words = "position caret cursor count selection status", is_here = true },
+	hide_position_always = { label = "Show line and column on hover only", words = "position caret cursor count selection status", is_here = true },
 	hide_position = { label = "Hide line and column", words = "position caret cursor count selection", is_here = true },
 	more_clear = { label = "Make window more transparent", is_here = true },
 	all_clear = { label = "Make window fully transparent", is_here = true },
@@ -299,6 +302,7 @@ M.bindings = {
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
 	{ id = "hide_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
+	{ id = "go_to_symbol", scope = "thing", keys = { "ctrl+shift+o" }, in_text = true },
 	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
@@ -383,7 +387,7 @@ M.groups = {
 	{ label = "Edit", ids = "undo redo give_up_step edit apply crop copy take put paste_as change_value change_name add_entry remove_entry entry_up entry_down copy_value copy_entry_path" },
 	{ label = "File", ids = "open rename move_to add_folder upload copy_path show_path show_metadata share save save_all save_copy save_without_metadata discard keep_mine take_theirs copy_changes save_as_utf8 change_encoding reload remove" },
 	{ label = "Playback", ids = "play_pause to_start back forward back_short forward_short back_long forward_long previous_picture next_picture mute louder quieter speed usual_speed faster slower sound_track next_sound_track subtitles next_subtitles" },
-	{ label = "View", ids = "as_text as_structure as_table as_graph list_as_table find_entry find_in_files show_changes hide_changes larger smaller reset_zoom layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position" },
+	{ label = "View", ids = "as_text as_structure as_table as_graph list_as_table find_entry find_in_files show_changes hide_changes larger smaller reset_zoom layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
 	{ label = "Appearance", ids = "more_clear less_clear all_clear marking_opacity hide_buttons show_buttons look_dark look_light look_desktop behind_nothing behind_color behind_checkerboard look_for_type look_for_all look_usual edit_look" },
 	{ label = "Program", ids = "find clipboard_history switch_window switch_same index_folder indexed_folders open_with not_open_with close quit" },
 }

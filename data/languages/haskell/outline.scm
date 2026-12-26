@@ -1,0 +1,5 @@
+(function name: (variable) @function)
+(bind name: (variable) @function)
+(data_type name: (_) @type)
+(newtype name: (_) @type)
+(class name: (_) @class)
