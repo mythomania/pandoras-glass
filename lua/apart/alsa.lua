@@ -10,11 +10,12 @@
 --   level(card, is_recording, element) -> { volume, is_on }; set_volume(card, is_recording, element, volume); set_switch(card, is_recording, element, is_on); choose(card, element, item)
 --   hear(hearer): it gets all that is told, each with the number of the hearer that is meant before it. Those come from the other side's own count
 --   follow(hearer), unfollow(hearer): the hearer is told nothing but that something changed
---   open(name, definition, is_recording, channels, delay in ms, hearer) -> { number, rate, most_samples, target_samples, subdevices }. A sample is one number for each channel
---     name: such as "plughw:CARD=PCH,DEV=0". definition: what ALSA's settings would say of it, for a stream of a sound server by one of ALSA's plugins (sounds/alsa_streams.lua); "" for a card
---     The hearer is told, with `at` as CLOCK_MONOTONIC in ms: "room", samples, delay, at, how many were written until then; "samples", bytes, count, delay, at; "missed", samples or None;
+--   open(name, definition, is_recording, channels, delay in ms, hearer, ports) -> { number, rate, most_samples, target_samples, subdevices, process: this one's number }. A sample is one number for each channel
+--     name: such as "plughw:CARD=PCH,DEV=0". definition: what ALSA's settings would say of it, for a stream of a sound server by one of ALSA's plugins (sounds/alsa_streams.lua); "" for a card. ports: JACK's that it is connected with, one in each line of text, or "" if it isn't JACK's. They know
+--     what JACK and its card add to the delay, which the plugin doesn't
+--     The hearer is told, with `at` as CLOCK_MONOTONIC in ms: "room", samples, delay, at, how many were written until then, whether the delay is all of it; "samples", bytes, count, delay, at, whether that is its whole age; "missed", samples or None;
 --     "over", why
---   begin(number), rest(number): it only records in between. write(number, bytes); set_delay(number, ms) -> target_samples; close(number)
+--   begin(number), rest(number): it only records in between. write(number, bytes); be_silent(number): what was written is all until the next write; set_delay(number, ms) -> target_samples; close(number)
 local ffi = ...
 local values = require("apart.values")
 
@@ -24,13 +25,19 @@ local EAGAIN, EPIPE, ESTRPIPE = -11, -32, -86
 -- The first that the card has itself, as nothing here converts rates.
 local RATES = { 48000, 44100, 96000, 88200, 192000, 176400, 32000, 24000, 22050, 16000, 11025, 8000 }
 -- A line whose samples aren't used for so long is over: JACK's plugin (alsa-plugins 1.2.12, jack/pcm_jack.c) isn't told that the server has ended, and only stands still.
--- Only time that this process saw counts, at most SEEN_MS between two looks: it may have waited itself.
+-- Only time that this process saw counts, at most SEEN_MS more between two looks than was meant: it may have waited itself.
 local STUCK_MS, SEEN_MS = 2000, 200
 -- A card's own memory is asked for with more than what is to be in it, so that the delay can be chosen later.
 local LEAST_ROOM_MS = 500
 -- How often a line looks at its card: so many times in its delay, and not more often than each ms.
 local LOOKS = 4
 local TOGETHER_MS = 30
+-- What is written after silence goes so far ahead of where the card is: that goes on meanwhile, and would be past the first samples.
+local AHEAD_MS = 5
+-- How often a line that waits for its owner is looked at, only to see that it's still there.
+local IDLE_LOOK_MS = 1000
+-- jack/types.h: JackNoStartServer, JackCaptureLatency, JackPlaybackLatency
+local ONLY_IF_RUNNING, CAPTURED, PLAYED = 1, 0, 1
 -- In hundredths of dB. ALSA says SND_CTL_TLV_DB_GAIN_MUTE, -9999999, for silence.
 local SILENT, PER_TENFOLD = -999999, 6000
 local CHANNELS = 31
@@ -38,6 +45,8 @@ local CHANNELS = 31
 local LOUDNESS = { [false] = { "Master", "PCM", "Speaker", "Headphone", "Front", "Digital" }, [true] = { "Capture", "Mic", "Digital", "PCM" } }
 
 ffi.cdef([[
+	typedef struct { unsigned min; unsigned max; } JackRange; void *jack_client_open(const char *, int, int *, ...); void *jack_port_by_name(void *, const char *);
+	void jack_port_get_latency_range(void *, int, JackRange *); unsigned jack_last_frame_time(const void *);
 typedef struct AlsaPcm AlsaPcm; typedef struct AlsaInfo AlsaInfo; typedef struct AlsaSoftware AlsaSoftware; typedef struct AlsaControl AlsaControl; typedef struct AlsaCard AlsaCard;
 typedef struct AlsaEvent AlsaEvent; typedef struct AlsaMixer AlsaMixer; typedef struct AlsaElement AlsaElement; typedef struct AlsaSetting AlsaSetting;
 const char *snd_strerror(int);
@@ -60,7 +69,7 @@ AlsaElement *snd_mixer_first_elem(AlsaMixer *); AlsaElement *snd_mixer_elem_next
 int snd_mixer_selem_is_active(AlsaElement *); int snd_mixer_selem_is_enumerated(AlsaElement *); int snd_mixer_selem_is_enum_capture(AlsaElement *); int snd_mixer_selem_get_enum_items(AlsaElement *);
 int snd_mixer_selem_get_enum_item_name(AlsaElement *, unsigned int, size_t, char *); int snd_mixer_selem_get_enum_item(AlsaElement *, int, unsigned int *); int snd_mixer_selem_set_enum_item(AlsaElement *, int, unsigned int);
 int snd_config_update(void); int snd_config_load_string(AlsaSetting **, const char *, size_t); int snd_config_delete(AlsaSetting *); int snd_pcm_open_lconf(AlsaPcm **, const char *, int, int, AlsaSetting *); int snd_config_search(AlsaSetting *, const char *, AlsaSetting **); int snd_config_get_integer(const AlsaSetting *, long *); extern AlsaSetting *snd_config;
-typedef struct { long seconds, nanoseconds; } AlsaTime; int alsa_time(int, AlsaTime *) __asm__("clock_gettime"); int alsa_inotify(int) __asm__("inotify_init1");
+typedef struct { long seconds, nanoseconds; } AlsaTime; int alsa_time(int, AlsaTime *) __asm__("clock_gettime"); int alsa_process(void) __asm__("getpid"); int alsa_inotify(int) __asm__("inotify_init1");
 int alsa_watch(int, const char *, uint32_t) __asm__("inotify_add_watch"); typedef struct { int32_t watch; uint32_t mask, cookie, size; char name[]; } AlsaNote;
 ]])
 -- The same functions for each direction.
@@ -259,13 +268,49 @@ return function(outside)
 	-- Lines ----------------------------------------------------------------------------------------------------------------
 
 	local function tell(line, ...) say_to(line.hearer, ...) end
+	local function missed(line, count) if not line.is_silent then tell(line, "missed", count) end end
 	local function close(line)
 		if lines[line.number] then alsa.snd_pcm_close(line.pcm) end
 		lines[line.number] = nil
 	end
-	local function over(line, code)
-		close(line)
-		tell(line, "over", words(code))
+	-- Told first: to close a line of a server that no longer answers can wait for ever. The same is then true of its other lines, which are of the same server.
+	local function end_with(line, why)
+		local ended = { line }
+		for _, other in pairs(lines) do if other ~= line and not line.is_card then ended[#ended + 1] = other end end
+		for _, one in ipairs(ended) do tell(one, "over", why) end
+		for _, one in ipairs(ended) do close(one) end
+	end
+	local function over(line, code) end_with(line, words(code)) end
+
+	-- JACK -----------------------------------------------------------------------------------------------------------------
+
+	-- A client without ports, by which JACK itself is asked, as nobody else can use the plugin's. The library is the one that the plugin has loaded.
+	local jack, client
+	local range = ffi.new("JackRange[1]")
+	local function ask_jack(line, ports)
+		if not client then
+			local ok, library = pcall(ffi.load, "libjack.so.0")
+			if not ok then return end
+			jack, client = library, library.jack_client_open("everything", ONLY_IF_RUNNING, nil)
+			if client == nil then
+				client = nil
+				return
+			end
+		end
+		line.ports = {}
+		for name in ports:gmatch("[^\n]+") do line.ports[#line.ports + 1] = name end
+	end
+	-- -> how many samples JACK and its card add, and whether that is known. For a line that isn't JACK's, ALSA knows it all.
+	local function added(line)
+		if not line.is_jack then return 0, true end
+		local most = 0
+		for _, name in ipairs(line.ports or {}) do
+			local port = jack.jack_port_by_name(client, name)
+			if port == nil then return 0, false end
+			jack.jack_port_get_latency_range(port, line.is_recording and CAPTURED or PLAYED, range)
+			most = math.max(most, range[0].max)
+		end
+		return most, most > 0
 	end
 	local avail, delay = ffi.new("long[1]"), ffi.new("long[1]")
 	-- -> how many samples the card is waiting for, or has, and how many aren't heard yet or how old the newest is; or nothing if the line is over
@@ -279,7 +324,7 @@ return function(outside)
 			line.is_new = true
 			if code >= 0 and line.is_recording then code = alsa.snd_pcm_start(line.pcm) end
 			if code >= 0 then
-				tell(line, "missed", NONE)
+				missed(line, NONE)
 				code = alsa.snd_pcm_avail_delay(line.pcm, avail, delay)
 			end
 		end
@@ -288,46 +333,50 @@ return function(outside)
 	end
 	-- place: something that only stays the same while no sample is used. Whether that is so for too long, and then the line is over
 	local function is_stuck(line, place)
+		-- JACK counts on whatever its programs do.
+		if line.ports then place = jack.jack_last_frame_time(client) end
 		if line.is_new then line.is_new, line.place = false, place end
 		local time_now = now()
-		line.still_ms = place == line.place and line.still_ms + math.min(time_now - line.looked_at, SEEN_MS) or 0
+		line.still_ms = place == line.place and line.still_ms + math.min(time_now - line.looked_at, line.meant_ms + SEEN_MS) or 0
 		line.place, line.looked_at = place, time_now
 		if line.still_ms < STUCK_MS then return false end
-		close(line)
-		tell(line, "over", "it doesn't go on: the sound server has ended, or the device is gone")
+		end_with(line, "it doesn't go on: the sound server has ended, or the device is gone")
 		return true
 	end
 	-- Goes on where the card is by now.
 	local function skip(line, count)
 		local skipped = tonumber(alsa.snd_pcm_forward(line.pcm, count))
-		if skipped > 0 then tell(line, "missed", skipped) end
+		if skipped > 0 then missed(line, skipped) end
 	end
 	local function quantum(line) return math.max(math.floor(line.target / LOOKS), math.ceil(line.rate / 1000)) end
 
+	local function look_again(line, ms) line.at, line.meant_ms = now() + ms, ms end
 	local function play_on(line)
 		local there, late = look(line)
 		if not there then return end
 		local queued = math.max(line.buffer - there, 0)
-		if queued == 0 then line.still_ms = 0 elseif is_stuck(line, line.written - queued) then return end
+		if queued == 0 and not line.ports then line.still_ms = 0 elseif is_stuck(line, line.written - queued) then return end
 		local room = line.target - queued
-		if room >= quantum(line) then
-			-- The next look is after the next write: whoever has nothing to say isn't asked again.
-			line.at = nil
-			return tell(line, "room", room, late, now(), line.written)
-		end
-		line.at = now() + math.max((quantum(line) - room) / line.rate * 1000, 1)
+		-- Told once: whoever has nothing to say isn't asked again until it has written something.
+		if line.is_answered then return look_again(line, IDLE_LOOK_MS) end
+		if room < quantum(line) then return look_again(line, math.max((quantum(line) - room) / line.rate * 1000, 1)) end
+		line.is_answered = true
+		look_again(line, IDLE_LOOK_MS)
+		local more, is_known = added(line)
+		tell(line, "room", room, queued > 0 and late + more or 0, now(), line.written, is_known)
 	end
 	local function record_on(line)
-		line.at = now() + quantum(line) / line.rate * 1000
+		look_again(line, quantum(line) / line.rate * 1000)
 		local there, age = look(line)
 		if not there then return end
-		if there > 0 then line.still_ms = 0 elseif is_stuck(line, line.place) then return end
+		if there > 0 and not line.ports then line.still_ms = 0 elseif is_stuck(line, line.place) then return end
 		if there > line.buffer then
 			-- What is about to be overwritten isn't read either.
 			skip(line, there - math.floor(line.buffer / 2))
 			there, age = look(line)
 			if not there then return end
 		end
+		local more, is_known = added(line)
 		while there > 0 do
 			local wanted = math.min(there, line.room_samples)
 			local got = tonumber(alsa.snd_pcm_readi(line.pcm, line.room, wanted))
@@ -335,7 +384,7 @@ return function(outside)
 			if got < 0 then return got ~= EPIPE and over(line, got) or nil end
 			there = there - got
 			age = math.max(age - got, 0)
-			tell(line, "samples", ffi.string(line.room, got * line.frame), got, age, now())
+			tell(line, "samples", ffi.string(line.room, got * line.frame), got, age + more, now(), is_known)
 		end
 	end
 
@@ -425,7 +474,7 @@ return function(outside)
 			followers[hearer.id] = nil
 			if next(followers) == nil then hear_cards() end
 		end,
-		open = function(name, definition, is_recording, channels, ms, hearer)
+		open = function(name, definition, is_recording, channels, ms, hearer, ports)
 			local place, way, is_card = ffi.new("AlsaPcm *[1]"), is_recording and 1 or 0, definition == ""
 			if is_card then good(alsa.snd_pcm_open(place, name, way, NONBLOCK), name) else
 				local settings = ffi.new("AlsaSetting *[1]")
@@ -435,7 +484,7 @@ return function(outside)
 				good(code, name)
 			end
 			last = last + 1
-			local line = { number = last, pcm = place[0], is_recording = is_recording, hearer = hearer.id, frame = 4 * channels, is_started = false, written = 0, still_ms = 0, looked_at = now() }
+			local line = { number = last, pcm = place[0], is_recording = is_recording, hearer = hearer.id, frame = 4 * channels, is_started = false, written = 0, is_card = is_card, is_jack = ports ~= "", meant_ms = 0, still_ms = 0, looked_at = now() }
 			lines[last] = line
 			local ok, why = pcall(function()
 				local code
@@ -453,6 +502,7 @@ return function(outside)
 				local buffer, period = ffi.new("unsigned long[1]"), ffi.new("unsigned long[1]")
 				good(alsa.snd_pcm_get_params(line.pcm, buffer, period), name)
 				line.buffer = tonumber(buffer[0])
+				if line.is_jack then ask_jack(line, ports) end
 				-- A server takes as much at a time as it likes, and the plugin knows how much there has to be for that.
 				line.target = is_card and target_of(line, ms) or line.buffer
 				tune(line)
@@ -465,7 +515,7 @@ return function(outside)
 				error(why, 0)
 			end
 			if not is_recording then line.at = now() end
-			return fields({ number = line.number, rate = line.rate, most_samples = line.buffer, target_samples = line.target, subdevices = line.subdevices })
+			return fields({ number = line.number, rate = line.rate, most_samples = line.buffer, target_samples = line.target, subdevices = line.subdevices, process = C.alsa_process() })
 		end,
 		begin = function(number)
 			local line = line_of(number)
@@ -486,7 +536,11 @@ return function(outside)
 			if not line then return end
 			local there = look(line)
 			if not there then return end
-			if line.is_started and there > line.buffer then skip(line, there - line.buffer) end
+			if line.is_started and there > line.buffer then
+				skip(line, there - line.buffer)
+				alsa.snd_pcm_forward(line.pcm, math.min(math.ceil(AHEAD_MS * line.rate / 1000), math.floor(line.target / 2)))
+			end
+			line.is_silent, line.is_answered = false, false
 			local from, count, sent = ffi.cast("const char *", bytes), math.floor(#bytes / line.frame), 0
 			while sent < count do
 				local n = tonumber(alsa.snd_pcm_writei(line.pcm, from + sent * line.frame, count - sent))
@@ -503,6 +557,11 @@ return function(outside)
 				end
 			end
 			line.is_started, line.at, line.written = true, now(), line.written + count
+		end,
+		be_silent = function(number)
+			local line = lines[number]
+			if not line then return end
+			line.is_silent = true
 		end,
 		set_delay = function(number, ms)
 			local line = line_of(number)

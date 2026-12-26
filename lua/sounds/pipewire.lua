@@ -21,10 +21,13 @@ local wpctl = require("commands.made.wpctl")
 -- serial: which one it is, for good. number: how the programs call it for now.
 --: Node = { number = Number, serial = Number, class = String, properties = Fields, params = Fields }
 --: Route = { index = Number, name = String, is_plugged_in = Optional(Boolean), direction = String }
---: State = { nodes = List(Node), usual = Map(String, String), devices = Map(Number, Fields) }
+-- from, to: numbers of nodes. PipeWire links each channel, so there can be several between the same two.
+--: Link = { from = Number, to = Number }
+-- links: those through which something goes now
+--: State = { nodes = List(Node), usual = Map(String, String), devices = Map(Number, Fields), links = List(Link) }
 
 local NONE = {} --: is(NONE, Fields)
-local OUTPUTS, INPUTS, STREAM = { ["Audio/Sink"] = true, ["Audio/Duplex"] = true }, { ["Audio/Source"] = true, ["Audio/Source/Virtual"] = true, ["Audio/Duplex"] = true }, "Stream/Output/Audio"
+local OUTPUTS, INPUTS, STREAM, RECORDING = { ["Audio/Sink"] = true, ["Audio/Duplex"] = true }, { ["Audio/Source"] = true, ["Audio/Source/Virtual"] = true, ["Audio/Duplex"] = true }, "Stream/Output/Audio", "Stream/Input/Audio"
 --: is(OUTPUTS, Set(String)); is(INPUTS, Set(String))
 -- An object with its parameters is deeper than what strangers send.
 local DEEPEST = 64
@@ -39,15 +42,18 @@ return function(options)
 		following.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
 			local read, why = json.read(output, DEEPEST)
 			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
-			local state = { nodes = {}, usual = {}, devices = {} } --: is(state, State)
+			local state = { nodes = {}, usual = {}, devices = {}, links = {} } --: is(state, State)
 			for _, one in ipairs(schema.items(read) or {}) do
 				local fields = schema.fields(one) or NONE
 				local info, kind, number = schema.fields(fields.info) or NONE, schema.text(fields.type), schema.number(fields.id)
 				local properties = schema.fields(info.props) or NONE
 				local serial, class = schema.number(properties["object.serial"]), schema.text(properties["media.class"])
-				if kind == "PipeWire:Interface:Node" and number and serial and class then
-					state.nodes[#state.nodes + 1] = { number = number, serial = serial, class = class, properties = properties, params = schema.fields(info.params) or NONE }
+				if kind == "PipeWire:Interface:Node" and number and serial then
+					state.nodes[#state.nodes + 1] = { number = number, serial = serial, class = class or "", properties = properties, params = schema.fields(info.params) or NONE }
 				elseif kind == "PipeWire:Interface:Device" and number then state.devices[number] = schema.fields(info.params) or NONE
+				elseif kind == "PipeWire:Interface:Link" and schema.text(info.state) == "active" then
+					local from, to = schema.number(info["output-node-id"]), schema.number(info["input-node-id"])
+					if from and to then state.links[#state.links + 1] = { from = from, to = to } end
 				elseif kind == "PipeWire:Interface:Metadata" and schema.text((schema.fields(fields.props) or NONE)["metadata.name"]) == "default" then
 					for _, entry in ipairs(schema.items(fields.metadata) or {}) do
 						local own = schema.fields(entry) or NONE
@@ -72,20 +78,21 @@ return function(options)
 		end)
 	end
 	--: is_function(again, { Steps, Number, Function({ results.Trouble }, {}), Function({ Node }, {}) }, {})
-	-- command(its number for now)
-	local function doing(serial, command)
+	-- command(its number for now), for wpctl or this other runner
+	local function doing(serial, command, runner)
 		--: is(serial, Number)
+		--: is(runner, Optional(running.Runner))
 		--: is(command, Function({ String }, { words.Call }))
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			local steps = results.steps()
 			again(steps, serial, told, function(node)
-				running.run(options.wpctl, steps, command(tostring(node.number)), told, function() told(results.nothing) end)
+				running.run(runner or options.wpctl, steps, command(tostring(node.number)), told, function() told(results.nothing) end)
 			end)
 			return steps.running
 		end
 	end
-	--: is_function(doing, { Number, Function({ String }, { words.Call }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
+	--: is_function(doing, { Number, Function({ String }, { words.Call }), Optional(running.Runner) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
 
 	local function levels_of(serial)
 		--: is(serial, Number)
@@ -196,7 +203,33 @@ return function(options)
 	end
 	--: is_function(list_devices, { Set(String), String }, { Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }) })
 
-	return { list_outputs = list_devices(OUTPUTS, "default.audio.sink"), list_inputs = list_devices(INPUTS, "default.audio.source"), list_playing = function(told)
+	local function list_recording(told)
+		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
+		local steps = results.steps()
+		look(steps, told, function(state)
+			local recording = {} --: is(recording, List(sound_devices.Recording))
+			for _, node in ipairs(state.nodes) do
+				-- Whatever isn't a device itself and gets something from one, as JACK's programs have no class here. A stream for recording can also get what another program plays.
+				if not OUTPUTS[node.class] and not INPUTS[node.class] then
+					for _, from in ipairs(state.nodes) do
+						local is_linked = false
+						for _, link in ipairs(state.links) do is_linked = is_linked or link.from == from.number and link.to == node.number end
+						if is_linked and (OUTPUTS[from.class] or INPUTS[from.class] or node.class == RECORDING) then
+							local properties = node.properties
+							recording[#recording + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), about = schema.text(properties["media.name"]),
+								from_name = schema.text(from.properties["node.description"]) or schema.text(from.properties["node.name"]), is_of_output = not INPUTS[from.class],
+								stop = doing(node.serial, function(number) return pw_cli.itself.call({ pw_cli.itself.raw("destroy"), pw_cli.itself.raw(number) }) end, options.cli) }
+						end
+					end
+				end
+			end
+			told(results.with_losses(recording, { sound_devices.PAST_THE_SERVER }))
+		end)
+		return steps.running
+	end
+	--: is_function(list_recording, { results.Told(results.WithLosses(List(sound_devices.Recording))) }, { results.Running })
+
+	return { list_recording = list_recording, list_outputs = list_devices(OUTPUTS, "default.audio.sink"), list_inputs = list_devices(INPUTS, "default.audio.source"), list_playing = function(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))
 		local steps = results.steps()
 		look(steps, told, function(state)

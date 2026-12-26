@@ -1,43 +1,12 @@
--- Sound devices: the same tests for each impl of lua/sounds/sound_devices.lua, all with one real PipeWire of their own, whose devices are made up and heard by nobody. It reads none of this
--- computer's settings, which can add devices.
+-- Sound devices: the same tests for each impl of lua/sounds/sound_devices.lua, each with a real PipeWire or PulseAudio of its own, whose devices are made up and heard by nobody. They read none of
+-- this computer's settings, which can add devices.
 local neighbors = require("neighbors")
 local running = require("repositories.running")
 local surroundings = require("surroundings")
 local support = ...
 
-local DEVICES = [[
-context.objects = [
-	{ factory = adapter args = { factory.name = support.null-audio-sink node.name = speakers node.description = "Made up speakers" media.class = Audio/Sink audio.position = [ FL FR ] object.linger = true } }
-	{ factory = adapter args = { factory.name = support.null-audio-sink node.name = headphones node.description = "Made up headphones" media.class = Audio/Sink audio.position = [ FL FR ] object.linger = true } }
-	{ factory = adapter args = { factory.name = support.null-audio-sink node.name = microphone node.description = "Made up microphone" media.class = Audio/Source/Virtual audio.position = [ MONO ] object.linger = true } }
-]]
-local NO_HARDWARE = [[
-wireplumber.profiles = { main = { hardware.audio = disabled hardware.bluetooth = disabled hardware.video-capture = disabled support.reserve-device = disabled support.portal-permissionstore = disabled support.logind = disabled } }
-]]
-
--- -> { environment, play(): a program plays, end_it() }
-local function server(world)
-	local own = world.directory()
-	local pipewire, wireplumber = world.need("pipewire", "PIPEWIRE"), world.need("wireplumber", "WIREPLUMBER")
-	local function given(program, name) return assert(support.files.read_file(program:gsub("/bin/[^/]*$", "/share/") .. name)) end
-	for _, name in ipairs({ "client.conf", "pipewire-pulse.conf" }) do own.write(name, given(pipewire, "pipewire/" .. name)) end
-	local configured, count = given(pipewire, "pipewire/pipewire.conf"):gsub("\ncontext%.objects = %[\n", function() return "\n" .. DEVICES end)
-	assert(count == 1)
-	own.write("pipewire.conf", configured)
-	own.write("wireplumber.conf", given(wireplumber, "wireplumber/wireplumber.conf") .. "\n" .. NO_HARDWARE)
-	local environment = { "XDG_RUNTIME_DIR=" .. own.path, "PIPEWIRE_CONFIG_DIR=" .. own.path, "WIREPLUMBER_CONFIG_DIR=" .. own.path, "XDG_STATE_HOME=" .. own.path, "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent", "DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent" }
-	local function there(name) return function() return support.files.stat(own.path .. "/" .. name) end end
-	local first = surroundings.start(world, pipewire, {}, environment, there("pipewire-0"))
-	surroundings.start(world, wireplumber, {}, environment, nil)
-	surroundings.start(world, world.need("pipewire-pulse", "PIPEWIRE_PULSE"), {}, environment, there("pulse/native"))
-	return { environment = environment, control = function(...)
-		local ok, said = support.run(10, "env", environment[1], world.need("pactl", "PACTL"), ...)
-		assert(ok, said)
-		return said
-	end, end_it = first.stop, play = function()
-		return surroundings.start(world, world.need("pacat", "PACAT"), { "--playback", "--client-name=Tests", "--stream-name=Something" }, environment, nil)
-	end }
-end
+local lines_checks = support.made(support.root .. "/tests/sound_line_checks.lua")
+local servers = support.made(support.root .. "/tests/sound_servers.lua")
 
 local function runner(world, environment, program, setting)
 	return running.new({ tools = world.tools, program = assert(world.commands.open(world.need(program, setting))), place = world.commands.place(world.directory().path, "write"), environment = environment, is_busy = function() return false end })
@@ -60,16 +29,21 @@ local function ready(world, own)
 	return own
 end
 function IMPLS.pulse_audio(world)
-	local own = server(world)
-	own.devices = require("sounds.pulse_audio")(runner(world, own.environment, "pactl", "PACTL"))
+	local own = servers.pipewire(world, support)
+	own.devices = require("sounds.pulse_audio")(runner(world, own.environment, "pactl", "PACTL"), own.ending)
 	return ready(world, own)
 end
 function IMPLS.pipewire(world)
-	local own = server(world)
+	local own = servers.pipewire(world, support)
 	own.devices = require("sounds.pipewire")({ wpctl = runner(world, own.environment, "wpctl", "WPCTL"), cli = runner(world, own.environment, "pw-cli", "PW_CLI"), dump = runner(world, own.environment, "pw-dump", "PW_DUMP"), metadata = runner(world, own.environment, "pw-metadata", "PW_METADATA") })
 	return ready(world, own)
 end
-for _, name in ipairs({ "pulse_audio", "pipewire" }) do
+function IMPLS.real_pulse_audio(world)
+	local own = servers.pulse_audio(world, support)
+	own.devices = require("sounds.pulse_audio")(runner(world, own.environment, "pactl", "PACTL"), own.ending)
+	return ready(world, own)
+end
+for _, name in ipairs({ "pulse_audio", "pipewire", "real_pulse_audio" }) do
 	IMPLS[name .. "_watched"] = function(world)
 		local own = IMPLS[name](world)
 		own.devices = require("sounds.sound_devices_watched").SoundDevices(own.devices, world.watcher)
@@ -120,6 +94,74 @@ function CHECKS.what_plays(world, own, eq)
 	program.stop()
 	surroundings.wait(world, function() return #world.value(own.devices.list_playing) == 0 end)
 	eq(world.ask(playing.levels.find_level).is, "failed")
+end
+function CHECKS.who_records(world, own, eq)
+	local function now()
+		local got = world.value(own.devices.list_recording)
+		eq(#got.losses, 1)
+		return got.value
+	end
+	eq(#now(), 0)
+	local said = 0
+	local running_ = own.devices.follow({ started = function() said = 1 end, interrupted = function() end, heard = function() said = said + 1 end })
+	world.run(function() return said > 0 end)
+	local before, listener = said, own.record("microphone")
+	local one = surroundings.wait(world, function() return now()[1] end)
+	world.run(function() return said > before end)
+	running_.stop()
+	eq(one.program_name, "Listener")
+	eq(one.about, "A talk")
+	eq(one.from_name, "Made up microphone")
+	eq(one.is_of_output, false)
+	-- Another one only hears what is played.
+	local other = own.record("speakers.monitor")
+	surroundings.wait(world, function() return #now() == 2 end)
+	local of_output = 0
+	for _, own_ in ipairs(now()) do
+		if own_.is_of_output then of_output = of_output + 1 end
+		eq(own_.from_name:find(own_.is_of_output and "speakers" or "microphone", 1, true) ~= nil, true)
+	end
+	eq(of_output, 1)
+	world.value(one.stop)
+	surroundings.wait(world, function() return #now() == 1 end)
+	eq(now()[1].is_of_output, true)
+	-- Its program was told, and gave up.
+	surroundings.wait(world, function() return not listener.is_running() end)
+	eq(world.ask(one.stop).is, "failed")
+	other.stop()
+	surroundings.wait(world, function() return #now() == 0 end)
+end
+-- One of our own lines is among them, too, and its owner is told when somebody ends it.
+function CHECKS.our_own_recording(world, own, eq)
+	if not own.is_pipewire then support.skip("there are no lines that go through PulseAudio itself") end
+	local reached = require("sounds.pipewire_lines").server({ directory = own.directory, name = "Ours", plugins = (world.need("pipewire", "PIPEWIRE"):gsub("/bin/[^/]*$", "/lib/alsa-lib")), settings = own.directory, home = nil, may_be_open = false })
+	reached.environment.DBUS_SESSION_BUS_ADDRESS, reached.environment.DBUS_SYSTEM_BUS_ADDRESS = "unix:path=/nonexistent", "unix:path=/nonexistent"
+	local lines = require("sounds.pipewire_lines").lines({ alsa = lines_checks.alsa(world, support, reached), name = "Ours", node = "microphone", is_recording = true, tools = world.tools, memory = support.memory })
+	local recorded = lines_checks.record(lines_checks.open(world, lines, 100))
+	local one = surroundings.wait(world, function() return world.value(own.devices.list_recording).value[1] end)
+	eq(one.program_name, "Ours")
+	eq(one.from_name, "Made up microphone")
+	eq(recorded.why, nil)
+	world.value(one.stop)
+	world.run(function() return recorded.why end)
+	eq(#world.value(own.devices.list_recording).value, 0)
+	-- It can begin again.
+	local again = lines_checks.record(lines_checks.open(world, lines, 100))
+	world.run(function() return again.count > 0 end)
+end
+-- PipeWire is a JACK server as well, and what its programs take has no kind there.
+function CHECKS.what_a_program_of_jack_records(world, own, eq)
+	if not own.is_pipewire then support.skip("no program of JACK can reach PulseAudio") end
+	local library = support.program("PIPEWIRE_JACK")
+	if not library then support.skip("PipeWire's library for JACK's programs isn't here (PIPEWIRE_JACK)") end
+	local environment = { "LD_LIBRARY_PATH=" .. library }
+	for _, one in ipairs(own.environment) do environment[#environment + 1] = one end
+	surroundings.start(world, world.need("jack_rec", "JACK_REC"), { "-f", own.directory .. "/recorded", "-d", "60", "-b", "16", "Made up microphone:capture_MONO" }, environment, nil)
+	local one = surroundings.wait(world, function() return world.value(own.devices.list_recording).value[1] end)
+	eq(one.program_name, "jackrec")
+	eq(one.from_name, "Made up microphone")
+	world.value(one.stop)
+	surroundings.wait(world, function() return #world.value(own.devices.list_recording).value == 0 end)
 end
 function CHECKS.following(world, own, eq)
 	local said, count = {}, 0

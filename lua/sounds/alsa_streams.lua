@@ -2,12 +2,15 @@
 --
 --   alsa_streams(options) -> a SoundLines. options:
 --     alsa: a sounds.alsa_library.Alsa, whose process has nothing else to do. name: for people. is_recording, tools, memory
---     find_stream(channels) -> { name, definition }: apart/alsa.lua's "open" has what they are; or nil and why there is none with so many channels
+--     find_stream(channels) -> { name, definition, ports }: apart/alsa.lua's "open" has what they are; or nil and why there is none with so many channels
 --     is_server: others can use it, too, it decides about the delay, and what can't be opened can be there later. Its process ends with the last line, as what it knows of a server that has ended is worth nothing
+--
+--     recordings: a sounds.own_recordings.Recordings that hears of the lines while they record, or nil
 --
 -- After a missed deadline, playing goes on where the device is by then.
 local alsa_library = require("sounds.alsa_library")
 local memories = require("bind.memory")
+local own_recordings = require("sounds.own_recordings")
 local results = require("results")
 local sound_lines = require("sounds.sound_line")
 local values = require("apart.values")
@@ -16,12 +19,15 @@ local max, min = math.max, math.min
 local number_in = alsa_library.number_in
 
 --: local Floats = memories.Floats
---: Stream = { name = String, definition = String }
---: Options = { alsa = alsa_library.Alsa, name = String, find_stream = Function({ Number }, { Optional(Stream), Optional(String) }), is_server = Boolean, is_recording = Boolean, tools = results.Tools, memory = memories.Memory }
+--: Stream = { name = String, definition = String, ports = String }
+
+-- How long a server has to open a line. One that is stuck could need for ever.
+local OPEN_MS = 5000
+--: Options = { alsa = alsa_library.Alsa, name = String, find_stream = Function({ Number }, { Optional(Stream), Optional(String) }), is_server = Boolean, is_recording = Boolean, tools = results.Tools, memory = memories.Memory, recordings = Optional(own_recordings.Recordings) }
 -- begun: whether it was told that it hears from now on
 --: Hearing = { follower = results.Follower(sound_lines.Happening), is_begun = Boolean }
 -- sent: samples given to the process since the beginning. room: what it still takes. delay: how many weren't heard yet, or how old the last one was, at at_ms
---: State = { hearing = List(Hearing), is_over = Boolean, why = String, sent = Number, room = Number, delay = Number, at_ms = Number, is_recording_now = Boolean }
+--: State = { hearing = List(Hearing), is_over = Boolean, why = String, sent = Number, room = Number, delay = Number, at_ms = Number, is_recording_now = Boolean, knows_delay = Boolean, not_listed = Function({}, {}) }
 
 local function number_of(value)
 	--: is(value, Optional(values.Value))
@@ -30,13 +36,14 @@ end
 --: is_function(number_of, { Optional(values.Value) }, { Number })
 
 -- What a line is that was opened: `about` is what apart/alsa.lua's "open" gives.
-local function line_of(options, state, hearer, about, channels, forget)
+local function line_of(options, state, hearer, about, channels, forget, end_it)
 	--: is(options, Options)
 	--: is(state, State)
 	--: is(hearer, values.Hearer)
 	--: is(about, values.Fields)
 	--: is(channels, Number)
 	--: is(forget, Function({}, {}))
+	--: is(end_it, Function({}, {}))
 	local alsa, tools = options.alsa, options.tools
 	local number, rate = number_in(about, "number"), number_in(about, "rate")
 	local function nobody_asks() end --: is(nobody_asks, results.Told(List(values.Value)))
@@ -59,6 +66,10 @@ local function line_of(options, state, hearer, about, channels, forget)
 			alsa.ask("write", { number, samples:part(0, taken * channels):bytes():text(0, taken * channels * 4) }, true, nobody_asks)
 			return taken
 		end
+	end
+	local rest = nil --: is(rest, Optional(Function({}, {})))
+	if not options.is_recording then
+		rest = function() if not state.is_over then alsa.ask("be_silent", { number }, true, nobody_asks) end end
 	end
 	local function choose_delay(ms, told)
 		--: is(ms, Number); is(told, results.Told(results.Nothing))
@@ -85,13 +96,23 @@ local function line_of(options, state, hearer, about, channels, forget)
 			for i, one in ipairs(state.hearing) do if one == own then table.remove(state.hearing, i) break end end
 			if options.is_recording and #state.hearing == 0 and not state.is_over then
 				state.is_recording_now = false
+				state.not_listed()
 				alsa.ask("rest", { number }, true, nobody_asks)
 			end
 		end
 		if options.is_recording and not state.is_over then
 			alsa.ask("begin", { number }, true, function(result)
 				if result.is == "done" then
-					if not is_stopped and not state.is_recording_now then state.is_recording_now, state.delay, state.at_ms = true, 0, tools.now_ms() end
+					if not is_stopped and not state.is_recording_now then
+						state.is_recording_now, state.delay, state.at_ms = true, 0, tools.now_ms()
+						local recordings = options.recordings
+						if recordings then
+							state.not_listed = recordings.begun({ process = number_in(about, "process"), place = options.name, end_it = function()
+								end_it()
+								alsa.ask("close", { number }, true, nobody_asks)
+							end })
+						end
+					end
 					return begin()
 				end
 				if not is_stopped then follower.interrupted(results.why(result)) end
@@ -103,13 +124,14 @@ local function line_of(options, state, hearer, about, channels, forget)
 	local function close()
 		if state.is_over then return end
 		state.is_over, state.why, state.hearing = true, "it was closed", {}
+		state.not_listed()
 		alsa.forget(hearer)
 		alsa.ask("close", { number }, true, nobody_asks)
 		forget()
 	end
-	return { samples_per_second = rate, channels = channels, is_alone = not options.is_server and number_in(about, "subdevices") <= 1, follow = follow, write = write, find_delay_samples = find_delay, choose_delay = not options.is_server and choose_delay or nil, close = close }
+	return { samples_per_second = rate, channels = channels, is_alone = not options.is_server and number_in(about, "subdevices") <= 1, follow = follow, write = write, rest = rest, find_delay_samples = find_delay, knows_delay = function() return state.knows_delay end, choose_delay = not options.is_server and choose_delay or nil, close = close }
 end
---: is_function(line_of, { Options, State, values.Hearer, values.Fields, Number, Function({}, {}) }, { sound_lines.Line })
+--: is_function(line_of, { Options, State, values.Hearer, values.Fields, Number, Function({}, {}), Function({}, {}) }, { sound_lines.Line })
 
 return function(options)
 	--: is(options, Options)
@@ -134,6 +156,7 @@ return function(options)
 		if state.is_over then return end
 		local all = state.hearing
 		state.is_over, state.why, state.hearing = true, why, {}
+		state.not_listed()
 		forget(state)
 		for _, one in ipairs(all) do one.follower.interrupted(why) end
 	end
@@ -150,7 +173,7 @@ return function(options)
 		if not (wanted.delay_ms > 0) then return results.later(tools, told, results.failed("a delay is more than 0 ms")) end
 		local stream, no_stream = options.find_stream(channels)
 		if not stream then return results.later(tools, told, results.failed(no_stream or "there is no such stream")) end
-		local state = { hearing = {}, is_over = false, why = "", sent = 0, room = 0, delay = 0, at_ms = tools.now_ms(), is_recording_now = false } --: is(state, State)
+		local state = { hearing = {}, is_over = false, why = "", sent = 0, room = 0, delay = 0, at_ms = tools.now_ms(), is_recording_now = false, knows_delay = false, not_listed = function() end } --: is(state, State)
 		local floats, is_stopped = nil, false
 		--: is(floats, Optional(Floats))
 		local hearer = alsa.hearer(function(list)
@@ -160,6 +183,7 @@ return function(options)
 				-- What was sent since then is on its way there.
 				local under_way = state.sent - number_of(list[5])
 				state.room, state.delay, state.at_ms = number_of(list[2]) - under_way, number_of(list[3]) + under_way, number_of(list[4])
+				state.knows_delay = list[6] == true
 				if state.room > 0 then tell(state, { is = "room", samples = state.room }) end
 			elseif word == "samples" then
 				local bytes, count = list[2], number_of(list[3])
@@ -170,7 +194,7 @@ return function(options)
 					floats = room
 				end
 				room:bytes():put(0, bytes)
-				state.delay, state.at_ms = number_of(list[4]), number_of(list[5])
+				state.delay, state.at_ms, state.knows_delay = number_of(list[4]), number_of(list[5]), list[6] == true
 				tell(state, { is = "samples", samples = room, count = count })
 			elseif word == "missed" then
 				local lost = list[2]
@@ -178,17 +202,27 @@ return function(options)
 			elseif word == "over" then finish(state, tostring(list[2])) end
 		end)
 		opening = opening + 1
-		alsa.ask("open", { stream.name, stream.definition, options.is_recording, channels, wanted.delay_ms, hearer }, true, function(result)
-			opening = opening - 1
+		local is_answered, is_too_late = false, false
+		local function give_up()
+			if is_answered then return end
+			-- Its process waits, too, with all that it has.
+			is_too_late = true
+			alsa.close()
+		end
+		if options.is_server then tools.wake(give_up, tools.now_ms() + OPEN_MS) end
+		alsa.ask("open", { stream.name, stream.definition, options.is_recording, channels, wanted.delay_ms, hearer, stream.ports }, true, function(result)
+			opening, is_answered = opening - 1, true
+			tools.wake(give_up, nil)
 			if result.is ~= "done" then
 				if options.is_server then tools.wake(end_process, tools.now_ms()) end
 				alsa.forget(hearer)
 				if is_stopped then return told({ is = "stopped" }) end
+				if is_too_late then return told({ is = "not now", why = "the sound server doesn't answer" }) end
 				if options.is_server and result.is == "failed" then return told({ is = "not now", why = result.why }) end
 				return told(result)
 			end
 			open[state] = true
-			local line = line_of(options, state, hearer, alsa_library.fields_of(result.value[1]), channels, function() forget(state) end)
+			local line = line_of(options, state, hearer, alsa_library.fields_of(result.value[1]), channels, function() forget(state) end, function() finish(state, "somebody ended the recording") end)
 			if is_stopped then
 				line.close()
 				return told({ is = "stopped" })

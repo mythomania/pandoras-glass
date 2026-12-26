@@ -74,23 +74,43 @@ So these are four interfaces, and nobody has to know which way is behind them:
 - **`SoundOutput`** plays sounds: several at once, each of its own rate, from any place. It is what `lua/sound/output.lua` has promised all along and what the film player is handed; that file
   is the impl for PulseAudio's protocol. Time goes on without a server, and a sound is heard again from the place where it is by then.
 - **`SoundLine`** is one stream of samples with a fixed rate, to a device or from it. ALSA, JACK and PipeWire give that. `mixed_output(line)` makes a `SoundOutput` of any of them: it adds
-  up the sounds and converts their rates. So that is written once, and none of the three impls knows of sounds, places or volumes. PulseAudio needs no mixer of ours.
+  up the sounds and converts their rates. So that is written once, and none of the three impls knows of sounds, places or volumes. PulseAudio needs no mixer of ours. All three go through ALSA's
+  library in a process of its own (`lua/apart/alsa.lua`), as JACK and PipeWire each have a plugin for it: what has a deadline is their C, and no Lua runs in their threads.
 - **`SoundDevices`** is what there is and how loud, as before. JACK has no volumes and an ALSA card may have none, so a device has `levels` or nil, instead of functions that always fail.
 - **`Connections`** is what gives something, what takes it, and which are connected. JACK's ports and PipeWire's links are the same thing here. MIDI goes the same way in both, so a port has a
   `kind`, "sound" or "midi", and only two of the same kind can be connected. ALSA and PulseAudio have nothing like it, so they don't have the interface.
 
-**What only some have** is on the line that has it, and nil otherwise: `choose_delay`, `follow_missed` for deadlines that were missed. Being the only one to use a device is not a wish but what a way does: ALSA's lines
-have `is_alone = true`, and opening one that is in use is "not now". The rate is told, not chosen, since only ALSA's belongs to the program.
+**What only some have** is on the line that has it, and nil otherwise: `choose_delay` is only ALSA's, as a server decides for all. Being the only one to use a device is not a wish but what a way does: ALSA's lines
+have `is_alone = true`, unless the card plays several streams by itself, and opening one that is in use is "not now". The rate is told, not chosen, since only ALSA's belongs to the program.
 
 **Missed deadlines are told, not hidden.** A line goes on by itself after one. How many samples were lost is told if the way knows it.
 
 **A server that goes away** ends the line with a trouble. Coming back is not the line's matter: `mixed_output` opens another one, once a second, and time goes on meanwhile, as with PulseAudio. A recording has a gap then and says
 how long it was, as samples that nobody heard can't be made up.
 
-**Samples never wait for Lua.** A line has what is to be played some time ahead, as `docs/media.md` found that no pause of LuaJIT may be near a deadline. JACK calls from a thread that may not wait, so nothing of ours runs
-there: that thread only copies from a memory that both have.
+**Samples never wait for Lua.** A line has what is to be played some time ahead, as `docs/media.md` found that no pause of LuaJIT may be near a deadline.
 
-**Recording** is a line in the other direction. Whoever is handed one can listen in the room, and whoever isn't, can't. Whether the person is asked each time is open.
+**A sound that answers a key or a click** has to be heard at once. Best is 20 to 70 ms after the touch (Kaaresoja, Latency guidelines for touchscreen virtual button feedback, Glasgow 2016, https://theses.gla.ac.uk/7075), and
+the key's way to the program is a part of that, so an output that takes up to 50 ms counts as at once. Two things make one later: that it has to be opened first, and what is on its way before the new sound. So a `SoundOutput` has
+`keep_ready`, which opens it now and keeps it open, and `find_wait_ms()`, how long a short sound takes from `play` until it's heard, or nil as long as nobody knows. Whoever chooses compares: nothing is refused, since a late
+sound can still be better than none. A line says with `rest()` that there is nothing to play for now. So the mixer has nothing on its way in silence, and what begins then is heard at once, with 100 ms on their way from then on. While
+something plays, a new sound of the mixer waits for what is on its way. PulseAudio's protocol has a stream for each sound, so there it doesn't.
+
+What is told may be too much, but not much too little, as whoever chooses goes by it. So a line's delay goes up to the loudspeaker: JACK's plugin only knows it until JACK takes the samples, and JACK's ports say what comes after.
+Where nobody says it, `knows_delay()` is false, and `find_wait_ms` nil.
+
+**Recording** is a line in the other direction. Whoever is handed one can listen in the room, and whoever isn't, can't. Nobody is asked each time. Instead, `list_recording` of `SoundDevices` shows who records right now, our own lines
+and other programs alike: the program, from which device, and whether that is a microphone or only what the computer plays. `stop` ends it, and is nil where nobody can. A program that was ended can begin again.
+
+| | who is seen | who can be ended | who isn't seen |
+|---|---|---|---|
+| PulseAudio's protocol | each stream | each | who uses a card past the server |
+| PipeWire | each node that gets something from a device, also JACK's programs on it | each | who uses a card past the server |
+| ALSA | each process that has a card, so of a server only the server | only our own lines: anything else would be to kill the program | who records through a server |
+| JACK | whoever is connected with what a device gives: `Connections` | by disconnecting; it records silence then | who uses another card |
+
+What isn't seen comes with the list as a loss, so that an empty one is never shown as "nobody records" when that isn't known. JACK needs no list of its own: to record is to be connected there, everybody sees that, and everybody can
+undo it. A second list would say the same with less.
 
 ## What only seems to be the same
 

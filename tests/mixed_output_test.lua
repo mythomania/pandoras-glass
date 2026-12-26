@@ -19,7 +19,7 @@ local function made(options)
 			own.opened, own.is_open = own.opened + 1, true
 			local buffer, size = {}, math.floor(wanted.delay_ms * RATE / 1000)
 			local follower
-			local line = { samples_per_second = RATE, channels = wanted.channels, is_alone = true, find_delay_samples = function() return #buffer end, close = function() own.is_open = false end }
+			local line = { samples_per_second = RATE, channels = wanted.channels, is_alone = true, knows_delay = function() return true end, find_delay_samples = function() return #buffer end, close = function() own.is_open = false end }
 			function line.follow(given)
 				follower = given
 				return { stop = function() follower = nil end }

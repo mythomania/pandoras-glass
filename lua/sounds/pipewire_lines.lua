@@ -32,8 +32,8 @@ end
 function M.lines(options)
 	--: is(options, Options)
 	local node = (options.node ?? "-1"):gsub('["\\%c]', "")
-	return alsa_streams({ alsa = options.alsa, name = options.name, is_server = true, is_recording = options.is_recording, tools = options.tools, memory = options.memory, find_stream = function()
-		return { name = "line", definition = ('pcm.line { type pipewire server "pipewire-0" playback_node "%s" capture_node "%s" }'):format(node, node) }, nil
+	return alsa_streams({ alsa = options.alsa, name = options.name, is_server = true, is_recording = options.is_recording, tools = options.tools, memory = options.memory, recordings = nil, find_stream = function()
+		return { name = "line", definition = ('pcm.line { type pipewire server "pipewire-0" playback_node "%s" capture_node "%s" }'):format(node, node), ports = "" }, nil
 	end })
 end
 --: is_function(M.lines, { Options }, { sound_lines.SoundLines })

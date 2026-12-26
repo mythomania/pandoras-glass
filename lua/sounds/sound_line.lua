@@ -9,7 +9,10 @@
 --     follow(follower): a line for recording records only while somebody follows. "room": so many samples can be written now, told again only after something was written. "missed": a deadline was missed, and lost_samples weren't heard, nil if nobody knows. "samples": what was recorded, only valid
 --       during the call. interrupted: the line is over, as the server or the device went away; open another one
 --     write(samples, count) -> how many it took. nil for a line that records. Never waits
+--     rest(): what was written is all for now, so when it has all been heard no deadline is missed, until something is written again. That is then heard at once, and not after silence. nil for a line
+--       that records
 --     find_delay_samples() -> how many of those written aren't heard yet; and for recording, how many were recorded since the last one that was told
+--     knows_delay(): whether that is all of it. False if the server or the device adds something and nobody says how much, and until the line has told of room or samples
 --     choose_delay(ms, told): fails if the device has no room for so much. nil where the delay isn't this program's to choose
 --     close(): nothing is told after it, and what wasn't heard yet isn't played
 --   Who watches is told that a line is opened and closed and what it missed, but neither what is played or recorded nor each time that some of it is.
@@ -23,7 +26,7 @@ local results = require("results")
 --: Missed = { is = "missed", lost_samples = Optional(Number) }
 --: Recorded = { is = "samples", samples = results.Unwatched(Floats), count = Number }
 --: Happening = OneOf(results.Unwatched(Room), Missed, results.Unwatched(Recorded))
---: Line = { samples_per_second = Number, channels = Number, is_alone = Boolean, follow = Function({ results.Follower(Happening) }, { Running }), write = Optional(results.Unwatched(Function({ Floats, Number }, { Number }))), find_delay_samples = results.Unwatched(Function({}, { Number })), choose_delay = Optional(Function({ Number, results.Told(results.Nothing) }, { Running })), close = Function({}, {}) }
+--: Line = { samples_per_second = Number, channels = Number, is_alone = Boolean, follow = Function({ results.Follower(Happening) }, { Running }), write = Optional(results.Unwatched(Function({ Floats, Number }, { Number }))), rest = Optional(results.Unwatched(Function({}, {}))), find_delay_samples = results.Unwatched(Function({}, { Number })), knows_delay = results.Unwatched(Function({}, { Boolean })), choose_delay = Optional(Function({ Number, results.Told(results.Nothing) }, { Running })), close = Function({}, {}) }
 --: SoundLines = { name = String, open = Function({ Wanted, results.Told(Line) }, { Running }) }
 
 return {}

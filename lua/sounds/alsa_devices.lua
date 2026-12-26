@@ -1,12 +1,16 @@
 -- The SoundDevices of the kernel's sound cards, by ALSA alone, without a sound server.
 --
---   alsa_devices({ alsa, files, tools }) -> a SoundDevices. alsa: a sounds.alsa_library.Alsa. files: linux.files
+--   alsa_devices({ alsa, files, tools, recordings }) -> a SoundDevices. alsa: a sounds.alsa_library.Alsa. files: linux.files
+--
+--     recordings: a sounds.own_recordings.Recordings, by which our own lines can be ended, or nil
 --
 -- levels: the card's own control of all that comes out or goes in, for the first device of a card only, as nothing says that its others, such as HDMI, go through it. Loudness is counted as alsamixer does.
 -- plugs: what a card lets choose to record from. ALSA doesn't say which of its other switches are plugs, nor whether something is plugged in in a way that fits their names
 -- make_usual: nil. Which card is usual is only in a file, .asoundrc, that each program reads once when it opens one
 -- What plays has a name, but no volume of its own, and can't be moved. A program in a container can have none
+-- What records is each process that has a card, so of a sound server only the server. Another program's can't be ended, only the program could, which would be more than was asked for
 local alsa_library = require("sounds.alsa_library")
+local own_recordings = require("sounds.own_recordings")
 local results = require("results")
 local sound_devices = require("sounds.sound_devices")
 local values = require("apart.values")
@@ -14,7 +18,10 @@ local values = require("apart.values")
 local number_in, text_in, boolean_in, fields_of, items_of = alsa_library.number_in, alsa_library.text_in, alsa_library.boolean_in, alsa_library.fields_of, alsa_library.items_of
 
 --: local Value = values.Value
---: Options = { alsa = alsa_library.Alsa, files = alsa_library.Files, tools = results.Tools }
+--: Options = { alsa = alsa_library.Alsa, files = alsa_library.Files, tools = results.Tools, recordings = Optional(own_recordings.Recordings) }
+
+-- place: as "PCH, 0", which card and which of its devices
+--: User = { process = String, place = String, name = Optional(String), card_name = Optional(String) }
 
 local AGAIN_MS = 2000
 local PROC = "/proc/asound/"
@@ -108,27 +115,56 @@ return function(options)
 		return all
 	end
 	--: is_function(below, { String, String }, { List(String) })
-	local function name_of(thread)
-		--: is(thread, String)
-		local process = (files.read_file("/proc/" .. thread .. "/status") or ""):match("\nTgid:%s*(%d+)")
-		return process and (files.read_file("/proc/" .. process .. "/comm") or ""):match("^[^\n]+") or nil
+	-- What the kernel says of who uses the streams now, for playing or for recording. process: "" if nobody knows
+	local function list_users(direction)
+		--: is(direction, String)
+		local all = {} --: is(all, List(User))
+		local names = {} --: is(names, Map(String, String))
+		for line in (files.read_file(PROC .. "cards") or ""):gmatch("[^\n]+") do
+			local id, name = line:match("^%s*%d+ %[([^%s%]]+)%s*%]:.- %- (.+)$")
+			if id and name then names[tostring(id)] = tostring(name) end
+		end
+		for _, card in ipairs(below(PROC, "^card%d+$")) do
+			local id = tostring((files.read_file(card .. "id") or ""):match("^%S+") or "")
+			for _, device in ipairs(below(card, "^pcm%d+" .. direction .. "$")) do
+				for _, stream in ipairs(below(device, "^sub%d+$")) do
+					local status = files.read_file(stream .. "status") or ""
+					local state = status:match("^state:%s*(%u+)")
+					if state == "RUNNING" or state == "DRAINING" then
+						local thread = status:match("owner_pid%s*:%s*(%d+)") or "0"
+						local process = (files.read_file("/proc/" .. thread .. "/status") or ""):match("\nTgid:%s*(%d+)") or ""
+						local name = process ~= "" and (files.read_file("/proc/" .. process .. "/comm") or ""):match("^[^\n]+") or nil
+						all[#all + 1] = { process = process, place = id .. ", " .. tostring(device:match("pcm(%d+)") or ""), name = name, card_name = names[id] }
+					end
+				end
+			end
+		end
+		return all
 	end
-	--: is_function(name_of, { String }, { Optional(String) })
+	--: is_function(list_users, { String }, { List(User) })
 
 	local function list_playing(told)
 		--: is(told, results.Told(List(sound_devices.Playing)))
 		local all = {} --: is(all, List(sound_devices.Playing))
-		for _, card in ipairs(below(PROC, "^card%d+$")) do
-			for _, device in ipairs(below(card, "^pcm%d+p$")) do
-				for _, stream in ipairs(below(device, "^sub%d+$")) do
-					local status = files.read_file(stream .. "status") or ""
-					local state = status:match("^state:%s*(%u+)")
-					if state == "RUNNING" or state == "DRAINING" then all[#all + 1] = { program_name = name_of(status:match("owner_pid%s*:%s*(%d+)") or "0"), about = nil, levels = nil, move_to = nil } end
-				end
-			end
-		end
+		for _, one in ipairs(list_users("p")) do all[#all + 1] = { program_name = one.name, about = nil, levels = nil, move_to = nil } end
 		return results.later(tools, told, results.done(all))
 	end
+	local function list_recording(told)
+		--: is(told, results.Told(results.WithLosses(List(sound_devices.Recording))))
+		local all, losses = {}, {} --: is(all, List(sound_devices.Recording)); is(losses, List(results.Loss))
+		for _, one in ipairs(list_users("c")) do
+			local own = options.recordings and options.recordings.find(tonumber(one.process) or 0, one.place)
+			all[#all + 1] = { program_name = one.name, about = nil, from_name = one.card_name, is_of_output = nil, stop = own and function(done)
+				--: is(done, results.Told(results.Nothing))
+				own.end_it()
+				return results.later(tools, done, results.nothing)
+			end or nil }
+			if not own and not losses[1] then losses[1] = { what = "programs that record through one of these, if it is a sound server", why = "the kernel only knows who has the card" } end
+		end
+		if alsa.has_cards() and not files.stat(PROC) then losses[1] = { what = "all programs that record", why = "this kernel doesn't say who uses its sound cards" } end
+		return results.later(tools, told, results.with_losses(all, losses))
+	end
+	--: is_function(list_recording, { results.Told(results.WithLosses(List(sound_devices.Recording))) }, { results.Running })
 
 	local hearing = {} --: is(hearing, Map(Function({ String }, {}), Boolean))
 	alsa.on_gone(function(why)
@@ -167,5 +203,5 @@ return function(options)
 			if has_been and alsa.has_cards() then alsa.ask("unfollow", { hearer }, false, function() end) end
 		end }
 	end
-	return { list_outputs = list(false), list_inputs = list(true), list_playing = list_playing, follow = follow }
+	return { list_outputs = list(false), list_inputs = list(true), list_playing = list_playing, list_recording = list_recording, follow = follow }
 end
