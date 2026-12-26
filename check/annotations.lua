@@ -1,4 +1,4 @@
--- Types as annotations write them, section 1 of docs/types.md.
+-- Types as annotations write them, "Annotations" in docs/types.md.
 --
 -- annotations(types) -> reader. reader(named, report, text?) -> resolve, declare, function_type, declare_constructor
 --   named(node): the type or the constructor of generics.lua that a Name or an Index stands for, unless it is one of the
