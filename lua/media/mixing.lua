@@ -3,6 +3,7 @@
 --   mixing.mix({ tools, memory, mixer }, wanted, told) -> a Running; told gets Samples (media.sounds). wanted: { sound, samples_per_second, channels, first, count }: sample n of
 --     what comes out is at (first + n) / samples_per_second seconds. Taken in pieces, it's the same as at once
 --   mixing.source(options, sound, samples_per_second, channels) -> a SoundSource, which mixes what is read
+--   mixing.with_channels(memory, samples, channels) -> Samples: one channel goes to all, several become their mean
 --   mixing.first_of(tools, mixers) -> a Mixer: for each step the first that can do it
 --
 --   Mixer: what carries out single steps.
@@ -77,7 +78,7 @@ end
 --: is_function(M.cut, { memories.Memory, Samples, Number, Number }, { Samples })
 
 -- With as many channels as wanted: one goes to all, several become their mean.
-local function with_channels(memory, samples, channels)
+function M.with_channels(memory, samples, channels)
 	--: is(memory, memories.Memory)
 	--: is(samples, Samples)
 	--: is(channels, Number)
@@ -91,7 +92,7 @@ local function with_channels(memory, samples, channels)
 	end
 	return out
 end
---: is_function(with_channels, { memories.Memory, Samples, Number }, { Samples })
+--: is_function(M.with_channels, { memories.Memory, Samples, Number }, { Samples })
 
 local function carry_out(job, step, next_)
 	--: is(job, Job)
@@ -282,7 +283,7 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 		if lead == count then return next_(M.new(memory, samples_per_second, channels, count)) end
 		return mix(job, sound, samples_per_second, channels, first + lead, count - lead, function(samples) next_(M.cut(memory, samples, -lead, count)) end)
 	end
-	local function finish(samples) next_(with_channels(memory, samples, channels)) end
+	local function finish(samples) next_(M.with_channels(memory, samples, channels)) end
 	--: is_function(finish, { Samples }, {})
 	if sound.is == "given" then return read(job, sound.source, samples_per_second, first, count, finish)
 	elseif sound.is == "silence" then return next_(M.new(memory, samples_per_second, channels, count))
