@@ -312,7 +312,8 @@ return function(o)
 			now.close()
 			noted:wrote("page")
 			made:ask()
-			around.keep()
+			-- At once, as the program can end right after.
+			around.note()
 			return true
 		end
 		local begin_search, in_files = o.search, around.files
@@ -322,7 +323,7 @@ return function(o)
 			if not begin_search or not in_files then return end
 			searching = begin_search(around, in_files.texts, in_files.path, search_was, function() end_search() end)
 			noted:wrote("page")
-			around.keep()
+			around.note()
 		end
 		local change_look, look_for_folders = around.change_look, around.look_for_folders
 		local function sort_by(f)

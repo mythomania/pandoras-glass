@@ -9,6 +9,7 @@
 --   field:compare(base, how, colored): shows the differences from another Version of the text, also while it's edited. how: text.difference's, exact by default. colored: the colors of the base, from a writing.colorer. nil: ends the comparison
 --     field.comparison: the text.comparison, or nil
 --   field:write_as(code): turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, and lines can be commented out. nil: turns it off. field.code: the current value
+--     field.folding: which lines are folded (text.folding); nil if it isn't code
 --   field:shown() -> a number that changes with each edit; parts that read it are described again
 --   field:ask(): requests the focus; field.asks: true until it has it
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
@@ -22,6 +23,7 @@ local colorings = require("writing.coloring")
 local comparisons = require("text.comparison")
 local difference = require("text.difference")
 local edits = require("text.edit")
+local foldings = require("text.folding")
 local pieces = require("text.pieces")
 
 local M = {}
@@ -59,9 +61,11 @@ function M.new(o, saved)
 	--: is(code, Optional(Code))
 	local comparison = nil
 	--: is(comparison, Optional(comparisons.Comparison))
+	local folding = nil
+	--: is(folding, Optional(foldings.Folding))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, comparison = comparison, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	return setmetatable({ on = on, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
@@ -203,6 +207,13 @@ end
 function Field:write_as(code)
 	--: is(code, Optional(Code))
 	self.code = code
+	local folding = self.folding
+	if code and not folding then
+		self.folding = foldings.new(self.on, function() self:touched() end)
+	elseif folding and not code then
+		folding:close()
+		self.folding = nil
+	end
 	self:touched()
 end
 
