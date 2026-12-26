@@ -152,6 +152,7 @@ local function setup(conn, system, opts, where)
 		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
+	surface.pool:begin_later()
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, nil, function(what, popup)
 		if what == "resize" then
 			push(queue, { type = "resize", w = popup.w, h = popup.h, popup = popup })
@@ -1013,11 +1014,13 @@ function Window:poll(timeout_ms)
 	local stop = timeout_ms >= 0 and now_ms() + timeout_ms or nil
 	self:run_timers()
 	while #queue.events == 0 and #queue.callbacks == 0 and not conn.dead do
-		local at = self:deadline()
+		local at, more = self:deadline(), self.surface:has_more()
+		if more then at = now_ms() end
 		if stop and (not at or stop < at) then at = stop end
 		local _, served = conn:dispatch(at and max(0, ceil(at - now_ms())) or -1)
 		if self.focused and not self.keyboard_on then served = self:drain() or served end
 		self:run_timers()
+		if more and not served then self.surface:go_on(now_ms) end
 		if served or (stop and now_ms() >= stop) then break end
 	end
 	self:drain()

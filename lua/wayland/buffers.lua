@@ -21,6 +21,7 @@ local on_card = require("draw.on_card")
 local pictures = require("wayland.pictures")
 local raster = require("draw.raster")
 local region = require("draw.region")
+local scaled = require("draw.scaled")
 local wire = require("wayland.wire")
 
 local u32 = wire.u32
@@ -38,6 +39,7 @@ Pool.__index = Pool
 
 -- One shown, one the compositor may still read, one to write.
 local MAX_BUFFERS = 3
+local SLICE = 4
 
 function Pool:available(w, h)
 	if #self.list < MAX_BUFFERS then return true end
@@ -106,6 +108,8 @@ function Pool:draw_here(b, list, changed, scale)
 		self.picture = picture
 		rects = region.within({ { 0, 0, w, h } }, w, h)
 	end
+	if self.takes_time then self:forget_later(rects, w, h) end
+	picture.later = self.takes_time and self.later or nil
 	frame(picture, list, rects, scale, self.glyphs, self.translucent)
 	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
 	local bytes, row = picture.px:bytes(), w * 4
@@ -130,7 +134,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		self:leave_card()
 		on = { card = card, writer = writer, id = card:new_id(), w = w, h = h }
 		--: is(on, OnCard)
-		self.on, self.picture = on, nil
+		self.on, self.picture, self.later, self.fresh = on, nil, {}, {}
 		writer:picture(on.id, w, h)
 		rects = region.within({ { 0, 0, w, h } }, w, h)
 	end
@@ -150,6 +154,38 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 	end)
 end
 
+-- What lies in what is drawn anew is asked for again if it's still needed.
+function Pool:forget_later(rects, w, h)
+	--: is(rects, List(region.Rect))
+	--: is(w, Number); is(h, Number)
+	local left = {}
+	--: is(left, List(scaled.Later))
+	for _, one in ipairs(self.later) do
+		local is_in = false
+		for _, r in ipairs(rects) do
+			is_in = is_in or math.max(0, one.x0) >= r[1] and math.max(0, one.y0) >= r[2] and math.min(w, one.x1) <= r[3] and math.min(h, one.y1) <= r[4]
+		end
+		if not is_in then left[#left + 1] = one end
+	end
+	self.later = left
+end
+
+function Pool:begin_later() self.takes_time = true end
+function Pool:has_later() return #self.later > 0 end
+
+function Pool:go_on(now_ms)
+	--: is(now_ms, Function({}, { Number }))
+	local stop = now_ms() + SLICE
+	while now_ms() < stop do
+		local one = table.remove(self.later, 1)
+		if not one then return end
+		one.make()
+		self.fresh[#self.fresh + 1] = { one.x0, one.y0, one.x1, one.y1 }
+	end
+end
+
+function Pool:is_made() return #self.later == 0 and #self.fresh > 0 end
+
 function Pool:leave_card()
 	local on = self.on
 	if not on then return end
@@ -165,7 +201,14 @@ function Pool:draw(list, changed, w, h, scale, done)
 	local b, card = self:take(w, h), self.card
 	if not b then error("the compositor has all buffers", 0) end
 	b.busy = true
-	local rects, writer = region.within(changed, w, h), card and card:writer()
+	local all = {}
+	--: is(all, List(region.Rect))
+	for _, r in ipairs(changed) do all[#all + 1] = r end
+	if #self.later == 0 then
+		for _, r in ipairs(self.fresh) do all[#all + 1] = r end
+		self.fresh = {}
+	end
+	local rects, writer = region.within(all, w, h), card and card:writer()
 	if card and writer then return self:draw_on_card(card, writer, b, list, rects, scale, done) end
 	self:leave_card()
 	done(b.id, self:draw_here(b, list, rects, scale))
@@ -189,6 +232,9 @@ return function(conn, shm, new, shared_memory, glyphs, card, translucent, on_rel
 	--: is(glyphs, images.M)
 	--: is(translucent, Boolean)
 	--: is(shared_memory, Function({ Number }, { Optional(SharedMemory), Optional(String) }))
-	return setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, card = card, translucent = translucent, on_release = on_release,
-		list = {}, picture = nil, on = nil, is_closed = false }, Pool)
+	local pool = setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, card = card, translucent = translucent, on_release = on_release,
+		list = {}, picture = nil, on = nil, is_closed = false, takes_time = false, later = {}, fresh = {} }, Pool)
+	--: is(pool.later, List(scaled.Later))
+	--: is(pool.fresh, List(region.Rect))
+	return pool
 end

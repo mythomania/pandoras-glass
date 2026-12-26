@@ -19,6 +19,8 @@
 --   surface:resize(w, h), surface:resized(), surface:update_scale()
 --   surface:ready(), surface:show(list, changed): as the window's
 --   surface:commit(), surface:close()
+--   surface:has_more(): whether go_on() has something to do now. It makes, for a few ms, what takes the processor
+--     longer, and shows the last list again once all is there
 local buffers = require("wayland.buffers")
 local cards = require("linux.card")
 local connection = require("wayland.connection")
@@ -114,7 +116,7 @@ function Surface:show(list, changed)
 	if self.shared.conn.dead then return end
 	if self.callback or self.is_drawing then error("a frame can only be shown when ready() is true", 0) end
 	local w, h, scale = self.logical_w, self.logical_h, self.scale
-	self.is_drawing = true
+	self.is_drawing, self.last = true, list
 	self.pool:draw(list, changed, self.w, self.h, scale, function(buffer, rects)
 		self.is_drawing = false
 		self.frames.handler("showing")
@@ -155,6 +157,16 @@ function Surface:present(buffer, rects, w, h, scale)
 	conn:send(id, 3, u32(callback)) -- frame
 	self.callback = callback
 	self:commit()
+end
+
+function Surface:has_more()
+	return self.pool:has_later() or self.last ~= nil and self.pool:is_made() and self:ready()
+end
+function Surface:go_on(now_ms)
+	--: is(now_ms, Function({}, { Number }))
+	self.pool:go_on(now_ms)
+	local last = self.last
+	if last and self.pool:is_made() and self:ready() then self:show(last, {}) end
 end
 
 function Surface:commit() self.shared.conn:send(self.id, 6) end
@@ -198,7 +210,8 @@ return function(shared, w, h, scale, translucent)
 	-- buffer_scale: what the compositor was told last.
 	local self = setmetatable({ shared = shared, id = id, fractional_scale = fractional_scale, viewport = viewport,
 		frames = frames, pool = pool, w = w, h = h, logical_w = w, logical_h = h, scale = scale, preferred_scale = nil, entered = {}, last_on = nil,
-		is_drawing = false, callback = nil, shown_w = nil, shown_h = nil, buffer_scale = nil }, Surface)
+		is_drawing = false, last = nil, callback = nil, shown_w = nil, shown_h = nil, buffer_scale = nil }, Surface)
+	--: is(self.last, Optional(lists.DisplayList))
 	conn:adopt(id, function(opcode, m) self:event(opcode, m) end)
 	if fractional_scale then
 		conn:adopt(fractional_scale, function(opcode, m)

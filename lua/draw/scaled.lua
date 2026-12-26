@@ -513,7 +513,7 @@ function Cells:row(y, out, x0, x1)
 				px = known
 			elseif make and instead and later then
 				px = instead:cell(column, row)
-				local one = { x0 = left + column * CELL, y0 = self.y + row * CELL, x1 = left + (column + 1) * CELL, y1 = self.y + (row + 1) * CELL, make = function() make() end }
+				local one = { x0 = left + column * CELL, y0 = self.y + row * CELL, x1 = left + (column + 1) * CELL, y1 = self.y + (row + 1) * CELL, make = function() self:cell(column, row) end }
 				--: is(one, Later)
 				later[#later + 1] = one
 			elseif make then
