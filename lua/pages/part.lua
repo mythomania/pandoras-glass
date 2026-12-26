@@ -1,19 +1,23 @@
--- A document as an element of a window's UI (ui.elements): scrolled piece by piece, so a long one costs no more than what is seen of it.
+-- A document as a part of a UI that is drawn by ourselves (ui.elements), wherever that stands and as often as somebody wants; it scrolls by itself: scrolled piece by piece, so a long one costs no more than what is seen of it.
 --
---   window.new(viewing, options) -> Window. options.name: what it's called. options.kept: ui.kept's, for where it is scrolled to and for time. options.bar: a scroll bar's. options.screen(): the screen's size and
+--   part.new(viewing, options) -> Part. options.name: what it's called. options.kept: ui.kept's, for where it is scrolled to and for time. options.screen(): the screen's size and
 --     density. options.ring: the color around a link that has the focus
---   window:element(key) -> the element. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
+--   part:element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
 --     Home and End go to its beginning and end. Everything else that scrolls comes with the view
---   window:show(key): brings a piece into view, as little as that takes. window:find_next(by) -> whether there is one: goes there
---   window:go(name) -> whether the document has that place: goes there
+--   part.bar: a scroll bar's (ui.bar). ui.shown takes a Part as it is
+--   part:show(key): brings a piece into view, as little as that takes. part.searched: for ui.search, which ui.shown opens with Ctrl+F
+--   options.borrowed: pages.borrowed's, if a web engine may show it: then that is shown as soon as it's there, and Ctrl+F searches there
+--   part:go(name) -> whether the document has that place: goes there
 local arrange = require("ui.arrange")
 local bars = require("ui.bar")
+local borrowing = require("pages.borrowed")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local kept = require("ui.kept")
 local lists = require("draw.list")
 local placed = require("pages.placed")
 local places = require("ui.place")
+local searching = require("ui.search")
 local timers = require("ui.timer")
 local tree = require("pages.tree")
 local viewings = require("pages.viewing")
@@ -28,14 +32,16 @@ local STEP_MS, STEP_PART = 30, 0.2
 local MOST_CELLS = 400
 
 --: Screen = { w = Number, h = Number, density = Number }
---: Options = { name = Function({}, { String }), kept = kept.Kept, place = String, bar = Optional(bars.Bar), screen = Function({}, { Screen }), ring = Number }
+--: Options = { name = Function({}, { String }), kept = kept.Kept, place = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
 --: Spot = { y = Number, h = Number }
 -- Something in a piece that somebody who can't see it is told of, with where it is.
 --: Cell = { name = String, is_heading = Boolean, x = Number, y = Number, w = Number, h = Number }
 --: Row = { cells = List(Cell), x = Number, y = Number, w = Number, h = Number }
 
-local Window = {}
-Window.__index = Window
+local Part = {}
+Part.__index = Part
+
+local searched
 
 function M.new(viewing, options)
 	--: is(viewing, viewings.Viewing); is(options, Options)
@@ -43,8 +49,9 @@ function M.new(viewing, options)
 	--: is(spots, Map(String, Spot)); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, elements.Arrange)); is(fills, Map(String, elements.Fill))
 	local known = {}
 	--: is(known, Map(String, elements.Element))
-	local self = setmetatable({ known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil }, Window)
-	--: is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer))
+	local self = setmetatable({ bar = options.borrowed and options.borrowed.bar or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searched = nil }, Part)
+	--: is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched))
+	self.searched = searched(self)
 	return self
 end
 
@@ -77,7 +84,7 @@ end
 --: extends(Noted, elements.Child)
 
 local function move(self, key, index, offset)
-	--: is(self, Window); is(key, Optional(String)); is(index, Number); is(offset, Number)
+	--: is(self, Part); is(key, Optional(String)); is(index, Number); is(offset, Number)
 	local place, at = self.options.kept:place(self.options.place), { key = key, index = index, offset = offset, x = nil }
 	--: is(at, places.At)
 	place:set(at)
@@ -86,7 +93,7 @@ end
 
 -- All of a piece, or without what is around it.
 local function drawer(self, key, is_behind, is_body)
-	--: is(self, Window); is(key, String); is(is_behind, Boolean); is(is_body, Boolean)
+	--: is(self, Part); is(key, String); is(is_behind, Boolean); is(is_body, Boolean)
 	local name = key .. (is_behind and "b" or "") .. (is_body and "c" or "")
 	local made = self.draws[name]
 	if not made then
@@ -99,12 +106,12 @@ local function drawer(self, key, is_behind, is_body)
 	end
 	return made
 end
---: is_function(drawer, { Window, String, Boolean, Boolean }, { elements.Draw })
+--: is_function(drawer, { Part, String, Boolean, Boolean }, { elements.Draw })
 
 -- Selecting -----------------------------------------------------------------------------------------------------------------------
 
 local function stop_timer(self)
-	--: is(self, Window)
+	--: is(self, Part)
 	local timer = self.timer
 	if timer then
 		self.options.kept:timers():stop(timer)
@@ -114,7 +121,7 @@ end
 
 -- The letter at a height of the view; x: from the piece's edge.
 local function point_at(self, x, y)
-	--: is(self, Window); is(x, Number); is(y, Number)
+	--: is(self, Part); is(x, Number); is(y, Number)
 	local best, nearest, at = nil, huge, 0
 	--: is(best, Optional(String))
 	for key, spot in pairs(self.spots) do
@@ -123,10 +130,10 @@ local function point_at(self, x, y)
 	end
 	return best and self.viewing:point(best, x, at)
 end
---: is_function(point_at, { Window, Number, Number }, { Optional(viewings.Point) })
+--: is_function(point_at, { Part, Number, Number }, { Optional(viewings.Point) })
 
 local function scroll(self, by)
-	--: is(self, Window); is(by, Number)
+	--: is(self, Part); is(by, Number)
 	local place = self.options.kept:place(self.options.place)
 	local at = place:out()
 	at.offset = at.offset - by
@@ -135,7 +142,7 @@ local function scroll(self, by)
 end
 
 local function drag(self, key, d)
-	--: is(self, Window); is(key, String); is(d, controls.Drag)
+	--: is(self, Part); is(key, String); is(d, controls.Drag)
 	stop_timer(self)
 	if d.device == "touch" then return end
 	local spot = self.spots[key]
@@ -164,13 +171,13 @@ local function drag(self, key, d)
 end
 
 local function follow(self, lead)
-	--: is(self, Window); is(lead, viewings.Lead)
+	--: is(self, Part); is(lead, viewings.Lead)
 	local key = self.viewing:press(lead)
 	if key then self:start_at(key) end
 end
 
 local function press(self, key, p)
-	--: is(self, Window); is(key, String); is(p, controls.Press)
+	--: is(self, Part); is(key, String); is(p, controls.Press)
 	local viewing = self.viewing
 	local lead = viewing:link_at(key, p.x, p.y)
 	if lead and p.count == 1 and not p.shift then return follow(self, lead) end
@@ -182,7 +189,7 @@ end
 
 -- One letter or line further, from where the selection ends.
 local function extend(self, how)
-	--: is(self, Window); is(how, String)
+	--: is(self, Part); is(how, String)
 	local viewing = self.viewing
 	local from, to = viewing.from, viewing.to
 	if not from or not to then return false end
@@ -194,15 +201,15 @@ local function extend(self, how)
 	end
 	return true
 end
---: is_function(extend, { Window, String }, { Boolean })
+--: is_function(extend, { Part, String }, { Boolean })
 
-function Window:start_at(key)
+function Part:start_at(key)
 	--: is(key, String)
 	local index = self.viewing:index_of(key)
 	move(self, key, index, 0)
 end
 
-function Window:show(key)
+function Part:show(key)
 	--: is(key, String)
 	local spot = self.spots[key]
 	if spot and spot.y >= 0 and spot.y + spot.h <= self.h then return end
@@ -212,14 +219,93 @@ function Window:show(key)
 	move(self, key, index, offset)
 end
 
-function Window:find_next(by)
-	--: is(by, Number)
-	local key = self.viewing:next(by)
-	if key then self:show(key) end
-	return key ~= nil
-end
+-- What Ctrl+F does with it (ui.search) --------------------------------------------------------------------------------------------
 
-function Window:go(name)
+-- Where one is: at what is selected, or else at the first text that is seen.
+local function here(self)
+	--: is(self, Part)
+	local viewing = self.viewing
+	local point = viewing:begins() or { text = 1, byte = 0 }
+	--: is(point, viewings.Point)
+	if viewing:begins() then return point end
+	local place = self.options.kept:place(self.options.place)
+	local keys, first = viewing:keys(), place.key and viewing:index_of(place.key) or 1
+	for i = first, #keys do
+		local key = keys[i] or ""
+		if viewing:has_text(key) then
+			local piece = viewing:piece(key)
+			if piece then point.text = piece.from end
+			return point
+		end
+	end
+	return point
+end
+--: is_function(here, { Part }, { viewings.Point })
+
+-- Looks through some more of it, now and in what follows, and goes to the first from where one was as soon as that is known.
+local function look(self)
+	--: is(self, Part)
+	self.looking = nil
+	local viewing = self.viewing
+	local is_done, from = viewing:find_more(), self.seeks
+	if from and (is_done or viewing:has_found_from(from)) then
+		self.seeks = nil
+		local key = viewing:next(0, from)
+		if key then self:show(key) end
+	end
+	if not is_done then self.looking = self.options.kept:timers():after(0, function() look(self) end) end
+end
+--: is_function(look, { Part }, {})
+
+function searched(self)
+	--: is(self, Part)
+	local wanted = ""
+	-- What is searched is what is seen: our own, or an engine's.
+	local function engine()
+		local borrowed = self.options.borrowed
+		return borrowed and borrowed:is_shown() and borrowed.searched or nil
+	end
+	--: is_function(engine, {}, { Optional(searching.Searched) })
+	local before = nil
+	--: is(before, Optional(searching.Searched))
+	local function find(text)
+		--: is(text, String)
+		local other = engine()
+		wanted, before = text, other
+		if other then return other.find(text) end
+		-- While somebody types, each letter counts from where they were at the first.
+		local origin = text ~= "" and (self.origin or here(self)) or nil
+		self.origin, self.seeks = origin, origin
+		self.viewing:find(text, true)
+		local looking = self.looking
+		if looking then self.options.kept:timers():stop(looking) end
+		look(self)
+	end
+	--: is_function(find, { String }, {})
+	return { find = find, go = function(by)
+		local other = engine()
+		if other then return other.go(by) end
+		self.origin = nil
+		local key = self.viewing:next(by, here(self))
+		if key then self:show(key) end
+	end, state = function()
+		local borrowed, other = self.options.borrowed, engine()
+		if borrowed then borrowed.changes:read("") end
+		if other ~= before then
+			-- An engine has taken over, or is gone.
+			before = other
+			self.options.kept:timers():after(0, function() find(wanted) end)
+		end
+		if other then return other.state() end
+		local count, at, is_done = self.viewing:found_now()
+		-- The document has changed since.
+		if not is_done and not self.looking then self.looking = self.options.kept:timers():after(0, function() look(self) end) end
+		return { count = count, at = at, is_done = is_done, said = at and self.viewing:around_found(at) or "" }
+	end }
+end
+--: is_function(searched, { Part }, { searching.Searched })
+
+function Part:go(name)
 	--: is(name, String)
 	local key = self.viewing:go(name)
 	if key then self:start_at(key) end
@@ -284,7 +370,7 @@ end
 
 -- One for each, as an element that is given another one is arranged anew.
 local function arranged(self, name, areas)
-	--: is(self, Window); is(name, String); is(areas, Function({}, { List(Area) }))
+	--: is(self, Part); is(name, String); is(areas, Function({}, { List(Area) }))
 	local made = self.arranges[name]
 	if not made then
 		made = at_places(areas)
@@ -292,7 +378,7 @@ local function arranged(self, name, areas)
 	end
 	return made
 end
---: is_function(arranged, { Window, String, Function({}, { List(Area) }) }, { elements.Arrange })
+--: is_function(arranged, { Part, String, Function({}, { List(Area) }) }, { elements.Arrange })
 
 -- What is wider than its room can be moved from side to side by itself.
 local function sideways(wide, high)
@@ -315,6 +401,9 @@ end
 --: is_function(sideways, { Function({}, { Number }), Function({}, { Number }) }, { elements.Fill })
 
 -- For a view of a single thing.
+-- What is in such a view is given to it as `only`.
+local function nobody() return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
+--: is_function(nobody, { String }, { elements.Element })
 local ONE = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function() return "" end }
 --: is(ONE, controls.Source)
 
@@ -329,7 +418,7 @@ end
 --: is_function(around, { Optional(viewings.Lead) }, { Area })
 
 local function item(self, key)
-	--: is(self, Window); is(key, String)
+	--: is(self, Part); is(key, String)
 	local viewing = self.viewing
 	local one = viewing:piece(key)
 	if not one then return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
@@ -354,7 +443,7 @@ local function item(self, key)
 		local inner = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, false, true), args = stamp }
 		--: is(inner, elements.Drawing)
 		children[1] = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, true, false), args = stamp }
-		children[2] = { kind = "view", key = "wide", only = inner, source = ONE, item = function() return inner end, grows = true, fill = across }
+		children[2] = { kind = "view", key = "wide", only = inner, source = ONE, item = nobody, grows = true, fill = across }
 	else children[1] = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, true, true), args = stamp } end
 	local rows = rows_of(one)
 	if rows then
@@ -422,15 +511,16 @@ local function item(self, key)
 	end), is = { role = rows and "group" or one.said.role, name = rows and "" or one.said.name, cursor = one.to >= one.from and "text" or nil,
 		press = function(p) press(self, key, p) end, drag = function(d) drag(self, key, d) end } }
 end
---: is_function(item, { Window, String }, { elements.Element })
+--: is_function(item, { Part, String }, { elements.Element })
 
 local EXTENDS = { left = "before", right = "after", up = "above", down = "below", home = "first", ["end"] = "last" }
 --: is(EXTENDS, Map(String, String))
 
-function Window:element(key)
-	--: is(key, String)
+function Part:element(key, grows)
+	--: is(key, String); is(grows, Boolean)
 	-- Always the same one for a key: what's in it is made anew by itself.
-	local known = self.known[key]
+	local name = key .. (grows and "\0grows" or "")
+	local known = self.known[name]
 	if known then return known end
 	local viewing, options = self.viewing, self.options
 	local source = { count = function() return #viewing:keys() end, key_at = function(i) return viewing:keys()[i] end, index_of = function(name) return viewing:index_of(name) end, name = function() return "" end }
@@ -458,16 +548,17 @@ function Window:element(key)
 			--: is(children, elements.Items); is(room, elements.Room)
 			local screen = options.screen()
 			viewing:fit(room.w, room.h or 0, screen.w, screen.h, screen.density)
-			for i = 1, children.count do
-				local child = children.at(i)
-				child:measure(room.w, room.h or 0)
-				child:put(0, 0)
-			end
-			return room.w, room.h or 0
+			local canvas_of, pieces = children.at(1), children.at(2)
+			local _, high = pieces:measure(room.w, room.h or 0)
+			if not grows then high = room.h or 0 end
+			pieces:put(0, 0)
+			canvas_of:measure(room.w, high)
+			canvas_of:put(0, 0)
+			return room.w, high
 		end,
 	}
 	--: is(fitted, elements.Arrange)
-	local view = { kind = "view", key = "pieces", place = options.kept:place(options.place), bar = options.bar, source = source, fill = lines, item = function(name) return item(self, name) end, is = { role = "document", name = options.name(), focusable = true,
+	local view = { kind = "view", key = "pieces", place = options.kept:place(options.place), bar = self.bar, grows = grows, source = source, fill = lines, item = function(name) return item(self, name) end, is = { role = "document", name = options.name(), focusable = true,
 		copy = function()
 			local text = viewing:selected()
 			return text ~= "" and text or nil
@@ -500,11 +591,25 @@ function Window:element(key)
 		return { kind = "drawing", w = 0, h = 0, draw = canvas, args = { viewing:canvas() } }
 	end, ""), view } }
 	--: is(whole, elements.Group)
-	self.known[key] = whole
-	return whole
+	local borrowed, shown = options.borrowed, whole
+	--: is(shown, elements.Element)
+	if borrowed then
+		local fits = { widths = fitted.widths, place = function(children, room)
+			--: is(children, elements.Items); is(room, elements.Room)
+			local child = children.at(1)
+			borrowed:fit(room.w, room.h or 0, options.screen().density)
+			local _, high = child:measure(room.w, room.h or 0)
+			child:put(0, 0)
+			return room.w, high
+		end }
+		--: is(fits, elements.Arrange)
+		shown = { kind = "group", key = key, arrange = fits, children = { elements.part("way", function() return borrowed:element() or whole end, "") } }
+	end
+	self.known[name] = shown
+	return shown
 end
---: is_function(Window.element, { Window, String }, { elements.Element })
+--: is_function(Part.element, { Part, String, Boolean }, { elements.Element })
 
-M.Window = Window
+M.Part = Part
 
 return M

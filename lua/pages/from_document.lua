@@ -36,7 +36,7 @@ a { color: ACCENT }
 blockquote { padding: 0 0 0 1em; border-left: 3px solid LINE; color: FAINT }
 code, pre { font-family: FIXED; font-size: 0.9em }
 code { background: RAISED; border-radius: 3px; padding: 0.1em 0.3em }
-pre { background: RAISED; border-radius: 6px; padding: 0.8em 1em; overflow-x: auto }
+pre { background: RAISED; border-radius: 6px; padding: 0.8em 1em; overflow-x: auto; direction: ltr; text-align: left }
 pre code { background: none; padding: 0; font-size: 1em }
 table { border-collapse: collapse }
 td, th { border: 1px solid LINE; padding: 0.3em 0.7em; vertical-align: top; text-align: start }

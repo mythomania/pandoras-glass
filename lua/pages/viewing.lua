@@ -1,4 +1,4 @@
--- A document that is shown: what there is to see of it, what is selected in it and what was searched for. It is the same for a window (pages.window) and for a web page (pages.framed), and says `changes`.
+-- A document that is shown: what there is to see of it, what is selected in it and what was searched for. It is the same where we draw it (pages.part) and in a web page (pages.framed), and says `changes`.
 --
 --   viewing.new(options) -> Viewing
 --     options.fonts: pages.fonts'. options.math_families: with letters for formulas
@@ -8,7 +8,8 @@
 --     options.picture: reads the bytes of a picture. nil: none is shown
 --     options.colored: how code is built (from_document)
 --     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a scheme get there
---   viewing:show(source): something else, or the same after it has changed: what was seen stays where it was, as long as it's still there, and so does what is selected.
+--   viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays where it was, as long as it's still there, and so does what is
+--     selected; in a newer one also what was unfolded, and the pictures, until they have been read again
 --     source: { is = "page", html } or { is = "document", document }
 --   viewing:fit(w, h, screen_w, screen_h, density): how much room there is. Whoever shows it says so before it asks for anything
 --   viewing:keys() -> the pieces that it consists of, one below the other, each with a name that it keeps as long as it says the same. viewing:index_of(key) -> index, is_there
@@ -17,7 +18,12 @@
 --   viewing:point(key, x, y) -> Point: the letter there, or the one next to it. viewing:link_at(key, x, y) -> Lead, or nil
 --   viewing:select(from, to), viewing:select_word(point), viewing:select_block(point), viewing:select_all(), viewing:unselect(); viewing:selected() -> the text, "" if nothing is
 --   viewing:beside(point, how) -> Point: one letter or line further. viewing:key_with(number) -> the key of the piece that a text is in. viewing:has_text(key)
---   viewing:find(wanted, ignores_case) -> how many there are. viewing:next(by) -> the key of the piece with the next one, or nil; it is selected then. "" ends it
+--   viewing:find(wanted, ignores_case): from now on this is marked; "" ends it. viewing:find_more() -> whether that was all: looks through some more of the texts, as all of a book can take
+--     longer than a frame. After the document has changed it begins anew
+--   viewing:found_now() -> count, at, is_done: how many by now, and which of them is selected, or nil
+--   viewing:begins(), viewing:has_found_from(point), viewing:around_found(at): where what is selected begins, whether one is known from there on, what is written around one of them
+--   viewing:next(by, from) -> the key of the piece with the one that is so many further, round the end, or nil; it is selected then. by 0: the first from `from` on, a Point.
+--     Otherwise `from` is where to begin if nothing is selected
 --   viewing:go(name) -> the key of the piece in which the element with this id is, or nil
 --   viewing:press(lead): what a link or a summary does; the key of a piece to go to, if it leads there
 --   viewing:outside() -> outside.Report. viewing:missing() -> a line for people on what isn't shown as it is meant to be, or nil
@@ -71,8 +77,8 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: Piece = { h = Number, wide = Number, above = Number, body = Placed, behind = List(Placed), number = Number, leads = List(Lead), said = Said, from = Number, to = Number }
 --: Room = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number }
 --: Found = { text = Number, from = Number, to = Number }
--- image: nil while it is on its way, or if there is none.
---: Held = { image = Optional(paints.Image) }
+-- image, bytes: nil while they are on their way, or if there are none.
+--: Held = { image = Optional(paints.Image), bytes = Optional(String) }
 
 local SELECTED, FOUND = 0x663584E4, 0x66F5C211
 
@@ -85,11 +91,11 @@ function M.new(options)
 	--: is(options, Options)
 	local page = { root = tree.element("html", {}, -1), quirks = "no" }
 	--: is(page, tree.Page)
-	local texts, pieces, held, sheets_held, opened, waiting, old, found = {}, {}, {}, {}, {}, {}, {}, {}
-	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Running)); is(old, List(String)); is(found, List(Found))
+	local texts, pieces, held, former, sheets_held, opened, waiting, old, found, found_in = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+	--: is(texts, Map(Number, String)); is(pieces, Map(String, Piece)); is(held, Map(String, Held)); is(former, Map(String, Held)); is(sheets_held, Map(String, String)); is(opened, Map(Element, Boolean)); is(waiting, List(results.Running)); is(old, List(String)); is(found, List(Found)); is(found_in, Map(Number, List(Found)))
 	local room = { w = 600, h = 400, screen_w = 600, screen_h = 400, density = 1 }
 	--: is(room, Room)
-	local self = setmetatable({ options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, sheets_held = sheets_held, opened = opened, waiting = waiting, old = old, found = found, at = 0,
+	local self = setmetatable({ options = options, page = page, sheets = styles.open(page, {}), sheet = "", changes = changes.new(), texts = texts, pieces = pieces, held = held, former = former, sheets_held = sheets_held, opened = opened, waiting = waiting, old = old, found = found, found_in = found_in, looked = 0,
 		room = room, laid = nil, formula = nil, source = nil, from = nil, to = nil, version = 0, report = nil, wanted = "", ignores_case = true }, Viewing)
 	--: is(self.formula, Optional(Function({ Element, properties.Style }, { laying.Laid }))); is(self.laid, Optional(Laid)); is(self.source, Optional(Source)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.report, Optional(outside.Report))
 	return self
@@ -153,11 +159,16 @@ local function image_of(self, element)
 	local address, read = element.attributes.src or "", self.options.picture
 	local known = self.held[address]
 	if known then return known.image end
-	local own = { image = nil }
+	-- Until it has arrived, the one of the version before, so that nothing jumps.
+	local before = self.former[address]
+	local own = { image = before and before.image, bytes = before and before.bytes }
 	--: is(own, Held)
 	self.held[address] = own
-	if address ~= "" and read then
+	if address ~= "" then
 		ask(self, address, "picture", function(bytes)
+			if self.held[address] ~= own then return end
+			own.bytes = bytes
+			if not read then return wrote(self) end
 			self.waiting[#self.waiting + 1] = read(bytes, function(result)
 				--: is(result, results.Result(paints.Image))
 				if result.is == "done" then
@@ -257,7 +268,7 @@ local function lay(self)
 		return made
 	end
 	--: is_function(formula, { Element, properties.Style }, { laying.Laid })
-	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", formula = formula, picture = function(element)
+	local layer = laid.new(boxed, { fonts = self.options.fonts, is_old = self.page.quirks ~= "no", is_quirky = self.page.quirks == "quirks", formula = formula, picture = function(element)
 		--: is(element, Element)
 		local image = image_of(self, element)
 		if not image then return nil end
@@ -275,8 +286,13 @@ local function lay(self)
 	for i, leaf in ipairs(flow.leaves) do
 		local parts = { leaf.element and leaf.element.name or "" }
 		--: is(parts, List(String))
-		for number = leaf.from, leaf.to do parts[#parts + 1] = text_of(self, number) end
-		local name = sum_of(table.concat(parts, "\n"))
+		-- As it's written, which is there without looking at how lines can be broken.
+		for number = leaf.from, leaf.to do
+			local text = boxed.texts[number]
+			for _, piece in ipairs(text and text.lines.pieces or {}) do if piece.is == "text" then parts[#parts + 1] = piece.text else end end
+			parts[#parts + 1] = "\n"
+		end
+		local name = sum_of(table.concat(parts))
 		local count = (counts[name] or 0) + 1
 		counts[name] = count
 		-- Those that say the same are told apart by their order.
@@ -304,8 +320,17 @@ function Viewing:restyle()
 	if source then self:show(source) end
 end
 
-function Viewing:show(source)
-	--: is(source, Source)
+local function unfolding(self)
+	--: is(self, Viewing)
+	local out = {}
+	--: is(out, List(Element))
+	for _, element in ipairs(tree.all(self.page.root)) do if element.name == "details" then out[#out + 1] = element end end
+	return out
+end
+--: is_function(unfolding, { Viewing }, { List(Element) })
+
+function Viewing:show(source, is_newer)
+	--: is(source, Source); is(is_newer, Optional(Boolean))
 	local before, from, to = self.laid, self.from, self.to
 	-- Where the ends of what is selected were, by what they are in.
 	--: Kept = { key = String, nth = Number, byte = Number, text = String }
@@ -323,9 +348,15 @@ function Viewing:show(source)
 	self.waiting, self.old = {}, before and before.keys or {}
 	local is_same = self.source == source
 	self.source, self.from, self.to = source, nil, nil
-	if not is_same then self.held, self.sheets_held, self.opened = {}, {}, {} end
+	if not is_same then self.former, self.held, self.sheets_held = is_newer and self.held or {}, {}, {} end
+	-- What somebody has opened or closed: by how many of them are before it, as the elements will be others.
+	local opened = {}
+	--: is(opened, Map(Number, Boolean))
+	if is_same or is_newer then for i, one in ipairs(unfolding(self)) do opened[i] = self.opened[one] end end
+	self.opened = {}
 	if source.is == "page" then self.page, self.sheet = html.read(source.html), ""
 	else self.page, self.sheet = from_document.page(source.document, { colored = self.options.colored }), from_document.sheet(self.options.look()) end
+	for i, one in ipairs(unfolding(self)) do self.opened[one] = opened[i] end
 	reopen(self)
 	for _, address in ipairs(self.sheets.missing) do
 		ask(self, address, "style", function(bytes)
@@ -351,6 +382,13 @@ function Viewing:show(source)
 	if self.wanted ~= "" then self:find(self.wanted, self.ignores_case) end
 	wrote(self)
 end
+
+-- What is shown now, as it was given.
+function Viewing:now()
+	self.changes:read("")
+	return self.source
+end
+--: is_function(Viewing.now, { Viewing }, { Optional(Source) })
 
 -- Its pieces ---------------------------------------------------------------------------------------------------------------------
 
@@ -401,13 +439,22 @@ local function shown_in(one, x, y, out, is_whole)
 end
 --: is_function(shown_in, { Placed, Number, Number, List(Shown), Boolean }, {})
 
+-- How far everything in it reaches. A box that would have a scroll bar of its own is made as wide as what's in it, as the whole piece is moved from side to side.
 local function extent(one, x)
 	--: is(one, Placed); is(x, Number)
 	x = x + one.x
-	local right, content = x + one.w, one.content
-	if one.is_cut then return right end
-	if content and content.is == "lines" then right = max(right, x + one.content_x + content.laid.w) else end
-	for _, child in ipairs(one.children) do right = max(right, extent(child, x)) end
+	local right, content, style = x + one.w, one.content, one.style
+	local scrolls = one.is_cut and style ~= nil and style.overflow_x == "auto"
+	if one.is_cut and not scrolls then return right end
+	local reach = 0
+	if content and content.is == "lines" then reach = x + one.content_x + content.laid.w else end
+	for _, child in ipairs(one.children) do reach = max(reach, extent(child, x)) end
+	if not scrolls or not style then return max(right, reach) end
+	local after = placed.at(style.padding_right, one.w) + placed.edge(style.border_right)
+	if reach + after > right + 0.5 then
+		right = reach + after
+		one.w = right - x
+	end
 	return right
 end
 --: is_function(extent, { Placed, Number }, { Number })
@@ -544,7 +591,7 @@ local function ranges(self, number)
 	local out, from, to = {}, self.from, self.to
 	--: is(out, List(paint.Range))
 	if self.wanted ~= "" then
-		for _, one in ipairs(self.found) do if one.text == number then out[#out + 1] = { from = one.from, to = one.to, color = FOUND, ink = nil } end end
+		for _, one in ipairs(self.found_in[number] or {}) do out[#out + 1] = { from = one.from, to = one.to, color = FOUND, ink = nil } end
 	end
 	if from and to then
 		from, to = ordered(from, to)
@@ -693,26 +740,104 @@ end
 
 -- Searching and going -----------------------------------------------------------------------------------------------------------
 
+-- So many texts at once: some milliseconds, also if a common letter is wanted.
+local TEXTS = 64
+
 function Viewing:find(wanted, ignores_case)
 	--: is(wanted, String); is(ignores_case, Boolean)
-	self.wanted, self.ignores_case, self.found, self.at = wanted, ignores_case, {}, 0
-	if wanted ~= "" then
-		local blocks, numbers = {}, {}
-		--: is(blocks, List(documents.Block)); is(numbers, Map(documents.TextBlock, Number))
-		for number in ipairs(lay(self).boxed.texts) do
-			local block = { is = "paragraph", text = text_of(self, number), marks = {} }
-			--: is(block, documents.Paragraph)
-			blocks[number], numbers[block] = block, number
-		end
-		for i, one in ipairs(documents.find(blocks, wanted, ignores_case)) do
-			local place = { text = numbers[one.block] or 0, from = one.from_byte, to = one.to_byte }
-			--: is(place, Found)
-			self.found[i] = place
-		end
-	end
+	local by_text = {}
+	--: is(by_text, Map(Number, List(Found)))
+	self.wanted, self.ignores_case, self.found, self.found_in, self.looked = wanted, ignores_case, {}, by_text, 0
 	wrote(self)
-	return #self.found
 end
+
+function Viewing:find_more()
+	local all, blocks, numbers = lay(self).boxed.texts, {}, {}
+	--: is(blocks, List(documents.Block)); is(numbers, Map(documents.TextBlock, Number))
+	if self.wanted == "" or self.looked >= #all then return true end
+	local last, before = min(self.looked + TEXTS, #all), #self.found
+	for number = self.looked + 1, last do
+		local block = { is = "paragraph", text = text_of(self, number), marks = {} }
+		--: is(block, documents.Paragraph)
+		blocks[#blocks + 1], numbers[block] = block, number
+	end
+	for _, one in ipairs(documents.find(blocks, self.wanted, self.ignores_case)) do
+		local number = numbers[one.block] or 0
+		local place, own = { text = number, from = one.from_byte, to = one.to_byte }, self.found_in[number] or {}
+		--: is(place, Found)
+		self.found[#self.found + 1], own[#own + 1], self.found_in[number] = place, place, own
+	end
+	self.looked = last
+	if #self.found > before or last == #all then wrote(self) end
+	return last == #all
+end
+
+-- How much is said on each side of what was found (bytes).
+local AROUND = 40
+
+-- What is written around it, in whole words.
+function Viewing:around_found(at)
+	--: is(at, Number)
+	local one = self.found[at]
+	if not one then return "" end
+	local text = text_of(self, one.text)
+	local from, to = one.from, one.to
+	if from <= AROUND then from = 0 else from = (text:find("%s", from - AROUND + 1) or from + 1) - 1 end
+	from = min(from, one.from)
+	if #text - to <= AROUND then to = #text else while to > one.to - 1 and to < #text and to < one.to + AROUND and text:find("%s", to + 1) do
+		local space = text:find("%s", to + 1) or #text
+		if space - 1 > one.to + AROUND then break end
+		to = space
+	end end
+	return (readable(self, one.text, from, to, true):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+--: is_function(Viewing.around_found, { Viewing, Number }, { String })
+
+-- Whether one is known that begins there or after it.
+function Viewing:has_found_from(point)
+	--: is(point, Point)
+	local last = self.found[#self.found]
+	return last ~= nil and (last.text > point.text or last.text == point.text and last.from >= point.byte)
+end
+
+-- The first that begins there or after it, which can be one more than there are.
+local function first_from(self, point)
+	--: is(self, Viewing); is(point, Point)
+	local low, high = 1, #self.found + 1
+	while low < high do
+		local middle = floor((low + high) / 2)
+		local one = self.found[middle]
+		if one and (one.text < point.text or one.text == point.text and one.from < point.byte) then low = middle + 1 else high = middle end
+	end
+	return low
+end
+
+-- Where what is selected begins.
+function Viewing:begins()
+	local from, to = self.from, self.to
+	if not from or not to then return nil end
+	return (ordered(from, to))
+end
+--: is_function(Viewing.begins, { Viewing }, { Optional(Point) })
+
+-- Which one is selected.
+local function selected_one(self)
+	--: is(self, Viewing)
+	local from, to = self.from, self.to
+	if not from or not to then return nil end
+	from, to = ordered(from, to)
+	local at = first_from(self, from)
+	local one = self.found[at]
+	return one and one.text == from.text and one.from == from.byte and to.text == one.text and to.byte == one.to and at or nil
+end
+--: is_function(selected_one, { Viewing }, { Optional(Number) })
+
+function Viewing:found_now()
+	self.changes:read("")
+	self.changes:read("selection")
+	return #self.found, selected_one(self), self.wanted == "" or self.looked >= #lay(self).boxed.texts
+end
+--: is_function(Viewing.found_now, { Viewing }, { Number, Optional(Number), Boolean })
 
 local function key_with(self, number)
 	--: is(self, Viewing); is(number, Number)
@@ -790,22 +915,23 @@ function Viewing:beside(point, how)
 end
 --: is_function(Viewing.beside, { Viewing, Point, String }, { Optional(Point) })
 
-function Viewing:next(by)
-	--: is(by, Number)
-	local count, from = #self.found, self.from
+function Viewing:next(by, from)
+	--: is(by, Number); is(from, Optional(Point))
+	local count, own, own_end = #self.found, self.from, self.to
 	if count == 0 then return nil end
-	if self.at == 0 and from then
-		-- From what is selected on.
-		for i, one in ipairs(self.found) do if one.text < from.text or one.text == from.text and one.from < from.byte then self.at = i end end
-		if by < 0 then self.at = self.at + 1 end
-	elseif self.at == 0 and by < 0 then self.at = 1 end
-	self.at = (self.at + by - 1) % count + 1
-	local one = self.found[self.at]
+	if own and own_end and (by ~= 0 or not from) then from = (ordered(own, own_end)) end
+	local at = selected_one(self)
+	if at and by ~= 0 then at = at + by
+	else
+		at = first_from(self, from or { text = 1, byte = 0 })
+		if by > 0 then at = at + by - 1 else at = at + by end
+	end
+	local one = self.found[(at - 1) % count + 1]
 	if not one then return nil end
 	self:select({ text = one.text, byte = one.from }, { text = one.text, byte = one.to })
 	return key_with(self, one.text)
 end
---: is_function(Viewing.next, { Viewing, Number }, { Optional(String) })
+--: is_function(Viewing.next, { Viewing, Number, Optional(Point) }, { Optional(String) })
 
 function Viewing:go(name)
 	--: is(name, String)
@@ -845,7 +971,8 @@ function Viewing:press(lead)
 		if details then
 			self.opened[details] = not lead.is_open
 			self.old, self.laid, self.pieces = lay(self).keys, nil, {}
-			wrote(self)
+			-- There are other texts now.
+			self:find(self.wanted, self.ignores_case)
 		end
 		return nil
 	end
@@ -888,21 +1015,52 @@ function Viewing:unloaded()
 end
 --: is_function(Viewing.unloaded, { Viewing }, { List(outside.Wanted) })
 
+local KINDS = { ["\137PNG"] = "png", ["\255\216\255"] = "jpeg", ["GIF8"] = "gif", ["RIFF"] = "webp", ["BM"] = "bmp" }
+--: is(KINDS, Map(String, String))
+-- An address that has the bytes in it. What isn't one of these kinds isn't given to a browser: SVG could ask for more.
+local function as_address(bytes)
+	--: is(bytes, String)
+	for start, kind in pairs(KINDS) do if bytes:sub(1, #start) == start then return "data:image/" .. kind .. ";base64," .. hash.base64(bytes) end end
+	if bytes:sub(5, 12) == "ftypavif" then return "data:image/avif;base64," .. hash.base64(bytes) end
+	return nil
+end
+--: is_function(as_address, { String }, { Optional(String) })
+
 function Viewing:html()
 	self.changes:read("")
-	if self.sheet == "" then return self.page end
-	local page, is_there = from_document.page, false
-	local source = self.source
-	if not source or source.is ~= "document" then return self.page end
 	-- A tree of its own, as whoever gets it changes it.
-	local own = page(source.document, { colored = self.options.colored })
-	for _, node in ipairs(own.root.nodes) do
-		if node.is == "element" and node.name == "head" and not is_there then
-			local style = tree.element("style", {}, -1)
-			tree.add(style, tree.text(self.sheet))
-			tree.add(node, style)
-			is_there = true
-		else end
+	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
+	--: is(own, tree.Page)
+	if source then
+		if source.is == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored }) end
+	end
+	local head = nil
+	--: is(head, Optional(Element))
+	for _, element in ipairs(tree.all(own.root)) do
+		local attributes = element.attributes
+		if element.name == "head" then head = head or element
+		elseif element.name == "img" then
+			image_of(self, element)
+			local held = self.held[attributes.src or ""]
+			local bytes = held and held.bytes
+			local address = bytes and as_address(bytes)
+			if address then attributes.src = address end
+		elseif element.name == "link" then
+			local text = self.sheets_held[attributes.href or ""]
+			local parent = element.parent
+			if text and parent then
+				local style = tree.element("style", { media = attributes.media or "all" }, -1)
+				-- Nothing in it can end the element early.
+				tree.add(style, tree.text((text:gsub("<", "\\3c "))))
+				tree.insert(parent, style, element)
+				tree.remove(element)
+			end
+		end
+	end
+	if self.sheet ~= "" and head then
+		local style = tree.element("style", {}, -1)
+		tree.add(style, tree.text(self.sheet))
+		tree.add(head, style)
 	end
 	return own
 end

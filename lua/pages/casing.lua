@@ -1,6 +1,6 @@
 -- Capitals and small letters: text-transform of CSS Text 3.
 --
---   casing.changed(text, how, language) -> the text. how: "uppercase", "lowercase", "capitalize" or "none"
+--   casing.changed(text, how, language, before) -> the text. how: "uppercase", "lowercase", "capitalize" or "none". before: the letter before it, or ""
 --   casing.is_known(language) -> whether its letters change as those of most. Greek leaves out accents, Lithuanian keeps dots, and Dutch takes IJ for one letter, which isn't done
 local data = require("pages.casing_data")
 local segment = require("unicode.segment")
@@ -60,15 +60,16 @@ local function lower(text, is_dotted)
 	return (text:gsub("[\194-\244][\128-\191]*", all))
 end
 
-function M.changed(text, how, language)
-	--: is(text, String); is(how, String); is(language, Optional(String))
+function M.changed(text, how, language, before)
+	--: is(before, String); is(text, String); is(how, String); is(language, Optional(String))
 	if how == "none" then return text end
 	local own = main(language)
 	local is_dotted = own == "tr" or own == "az"
 	if how == "uppercase" then return upper(text, is_dotted) end
 	if how == "lowercase" then return lower(text, is_dotted) end
 	local cps, offsets = utf8.decode(text)
-	local ends, out, is_first = segment.word_breaks(cps), {}, true
+	local ends, out, last = segment.word_breaks(cps), {}, utf8.decode(before)
+	local is_first = not (last[1] and segment.wordlike(last[1]))
 	--: is(out, List(String))
 	for i, cp in ipairs(cps) do
 		local from = offsets[i] or 0
@@ -79,6 +80,6 @@ function M.changed(text, how, language)
 	end
 	return table.concat(out)
 end
---: is_function(M.changed, { String, String, Optional(String) }, { String })
+--: is_function(M.changed, { String, String, Optional(String), String }, { String })
 
 return M

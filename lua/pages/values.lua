@@ -25,7 +25,7 @@ local floor, max, min = math.floor, math.max, math.min
 
 -- CSS Values 4, 6: how many of the second one of the first is.
 local UNITS = { px = { "px", 1 }, cm = { "px", 96 / 2.54 }, mm = { "px", 96 / 25.4 }, q = { "px", 96 / 101.6 }, ["in"] = { "px", 96 }, pt = { "px", 96 / 72 }, pc = { "px", 16 },
-	em = { "em", 1 }, rem = { "rem", 1 }, ch = { "ch", 1 }, vw = { "vw", 1 }, vh = { "vh", 1 }, ["%"] = { "%", 1 } }
+	em = { "em", 1 }, __qem = { "em", 1 }, rem = { "rem", 1 }, ch = { "ch", 1 }, vw = { "vw", 1 }, vh = { "vh", 1 }, ["%"] = { "%", 1 } }
 --: is(UNITS, Map(String, { String, Number }))
 -- Those that browsers know besides.
 local OTHER_UNITS = {}

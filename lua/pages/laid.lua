@@ -26,25 +26,39 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 --: local Box = boxes.Box
 --: Two = { Number, Number }
 -- picture: how wide and high the picture of an element is by itself, in CSS pixels; nil: there is none, or not yet.
---: Options = { fonts = fonts.Fonts, is_old = Boolean, picture = Function({ Element }, { Optional(Two) }), formula = Function({ Element, Style }, { laying.Laid }) }
+--: Options = { fonts = fonts.Fonts, is_old = Boolean, is_quirky = Boolean, picture = Function({ Element }, { Optional(Two) }), formula = Function({ Element, Style }, { laying.Laid }) }
 -- A box around leaves. before: from its top to that of the first leaf in it. after: from the bottom of the last one to its own. first, last: of its leaves.
 --: Container = { style = Style, element = Optional(Element), is_own = Boolean, x = Number, w = Number, before = Number, after = Number, first = Number, last = Number }
 -- above: how much room is above it. around: the containers it is in, the outer ones first. from, to: the first and last text in it; from is higher if it has none.
 --: Leaf = { above = Number, x = Number, w = Number, around = List(Container), lay = Function({}, { Placed }), from = Number, to = Number, element = Optional(Element) }
 -- below: the room below the last leaf. lead: the margin above that belongs to what is around it, unless this holds its margins in; trail: the one below.
---: Margin = { more = Number, less = Number }
---: Flow = { leaves = List(Leaf), containers = List(Container), below = Number, lead = Margin, trail = Margin }
+-- usual: the largest that is only the usual one of its element. is_edge: at the edge of an old page or of a cell in one, where those don't count.
+--: Margin = { more = Number, less = Number, usual = Number, is_edge = Boolean }
+--: Flow = { leaves = List(Leaf), containers = List(Container), waiting = List(Waiting), below = Number, lead = Margin, trail = Margin }
 --: Layer = { flow = Function({ Number, Number }, { Flow }), whole = Function({ Flow, Number }, { Placed }), text = Function({ Number }, { inline.Prepared }) }
---: Waiting = { marker = boxes.Marker, edge = Number, is_rtl = Boolean }
+-- What stands before a list item and waits for the first line in there. depth: how many containers are open around what is in the item.
+--: Waiting = { marker = boxes.Marker, edge = Number, is_rtl = Boolean, depth = Number }
 
 local function sum(margin)
 	--: is(margin, Margin)
-	return margin.more + margin.less
+	return (margin.is_edge and margin.more or max(margin.more, margin.usual)) + margin.less
 end
 
-local function join(margin, value)
-	--: is(margin, Margin); is(value, Number)
-	if value > 0 then margin.more = max(margin.more, value) else margin.less = min(margin.less, value) end
+local function none(is_edge)
+	--: is(is_edge, Boolean)
+	return { more = 0, less = 0, usual = 0, is_edge = is_edge }
+end
+--: is_function(none, { Boolean }, { Margin })
+
+local function join_all(margin, other)
+	--: is(margin, Margin); is(other, Margin)
+	margin.more, margin.less = max(margin.more, other.more), min(margin.less, other.less)
+	if not other.is_edge then margin.usual = max(margin.usual, other.usual) end
+end
+
+local function join(margin, value, is_usual)
+	--: is(margin, Margin); is(value, Number); is(is_usual, Boolean)
+	if is_usual and value > 0 then margin.usual = max(margin.usual, value) elseif value > 0 then margin.more = max(margin.more, value) else margin.less = min(margin.less, value) end
 end
 
 function M.behind(flow, number, h)
@@ -152,8 +166,12 @@ function M.new(boxed, options)
 			local w, h = tonumber((own.width or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or ""), tonumber((own.height or ""):match("^%s*([%d.]+)%s*p?x?%s*$") or "")
 			natural = { w or 300, h or what.element.name == "audio" and 54 or 150 }
 		end
-		local width, height = style.width, style.height
+		local width, height, least_width = style.width, style.height, style.least_w
 		if height and height.percent ~= 0 then height = nil end
+		if avail == huge then
+			if width and width.percent ~= 0 then width = nil end
+			if least_width.percent ~= 0 then least_width = properties.ZERO end
+		end
 		local w = width and outer(style, width, avail, across) - across or nil
 		local h = height and outer(style, height, 0, down) - down or nil
 		if not natural then
@@ -169,7 +187,7 @@ function M.new(boxed, options)
 		local has_w, has_h = w ~= nil, h ~= nil
 		if not w then w = h and ratio and h * ratio or natural_w end
 		if not h then h = has_w and ratio and w / ratio or natural_h end
-		local least_w, least_h = outer(style, style.least_w, avail, across) - across, outer(style, style.least_h, 0, down) - down
+		local least_w, least_h = outer(style, least_width, avail, across) - across, outer(style, style.least_h, 0, down) - down
 		local most_w = style.most_w and outer(style, style.most_w, avail, across) - across or huge
 		local most_h = style.most_h and style.most_h.percent == 0 and outer(style, style.most_h, 0, down) - down or huge
 		if ratio and not has_w and not has_h then
@@ -274,12 +292,21 @@ function M.new(boxed, options)
 	end
 	--: is_function(block_widths, { Box }, { Number, Number })
 
+	-- How high the line of a marker is, and where its baseline is in there.
+	local function line_of(style)
+		--: is(style, Style)
+		local size = properties.shown_size(style)
+		local metrics = options.fonts.of(style.families, style.weight, style.is_italic).metrics(size)
+		local tallest = style.line_px or style.line_factor and style.line_factor * size or metrics.ascent + metrics.descent + floor(metrics.gap + 0.5)
+		return tallest, metrics.ascent + floor((tallest - metrics.ascent - metrics.descent) / 2)
+	end
+	--: is_function(line_of, { Style }, { Number, Number })
+
 	-- What stands before list items, beside a leaf.
-	local function put_markers(into, markers)
-		--: is(into, Placed); is(markers, List(Waiting))
+	local function put_markers(into, markers, baseline)
+		--: is(into, Placed); is(markers, List(Waiting)); is(baseline, Number)
 		for _, one in ipairs(markers) do
 			local marker, style = one.marker, one.marker.style
-			local baseline = into.first or into.h
 			if marker.symbol == "" then
 				local text = inline.read({ { is = "text", text = marker.text, style = style, element = nil, is_opaque = false } }, style, { fonts = options.fonts, is_old = false, language = boxes.language })
 				local laid = text.lay(huge)
@@ -351,13 +378,21 @@ function M.new(boxed, options)
 		return style.display == "flow-root" or style.overflow_x ~= "visible" and style.overflow_x ~= "clip" or style.overflow_y ~= "visible" and style.overflow_y ~= "clip" or style.display:find("^table") ~= nil or style.display == "inline-block"
 	end
 
+	local function edge_of(box)
+		--: is(box, Box)
+		local name = options.is_quirky and box.element and box.element.name or ""
+		return name == "body" and name or (name == "td" or name == "th") and "cell" or ""
+	end
+	--: is_function(edge_of, { Box }, { String })
+
 	-- Lays out what is in a box, as a row of leaves in a width; only what comes one after another, not what is in the leaves. tall: how high the box is, if that is known. markers: that stand beside its first line.
-	local function flow_of(all, width, tall, around, markers)
-		--: is(all, List(Box)); is(width, Number); is(tall, Optional(Number)); is(around, Style); is(markers, List(Waiting))
-		local flow = { leaves = {}, containers = {}, below = 0, lead = { more = 0, less = 0 }, trail = { more = 0, less = 0 } }
+	-- edge: what this is the inside of, if usual margins don't count at its edge: "body", "cell", or ""
+	local function flow_of(all, width, tall, around, markers, edge)
+		--: is(edge, String); is(all, List(Box)); is(width, Number); is(tall, Optional(Number)); is(around, Style); is(markers, List(Waiting))
+		local flow = { leaves = {}, containers = {}, waiting = {}, below = 0, lead = none(false), trail = none(false) }
 		--: is(flow, Flow)
 		local leaves = flow.leaves
-		local offset, margin, is_solid = 0, { more = 0, less = 0 }, false
+		local offset, margin, is_solid = 0, none(edge ~= ""), false
 		--: is(margin, Margin)
 		--: Open = { container = Container, top = Optional(Number), has_leaf = Boolean }
 		local open = {}
@@ -365,9 +400,10 @@ function M.new(boxed, options)
 
 		local function settle()
 			if is_solid then offset = offset + sum(margin) else flow.lead = margin end
-			margin, is_solid = { more = 0, less = 0 }, true
+			margin, is_solid = none(false), true
 			for _, one in ipairs(open) do one.top = one.top or offset end
 		end
+		-- If there's no line in it (from is behind to), a marker waits for the next one.
 		local function add_leaf(x, w, from, to, element, lay)
 			--: is(x, Number); is(w, Number); is(from, Number); is(to, Number); is(element, Optional(Element)); is(lay, Function({}, { Placed }))
 			settle()
@@ -380,22 +416,40 @@ function M.new(boxed, options)
 				if not one.has_leaf then own.before, own.first, one.has_leaf = offset - (one.top or 0), number, true end
 				own.last = number
 			end
-			local beside = markers
-			markers = {}
+			local beside = {}
+			--: is(beside, List(Waiting))
+			if from <= to then beside, markers = markers, beside end
 			leaves[number] = { above = offset, x = x, w = w, around = containers, from = from, to = to, element = element, lay = function()
 				local own = known or lay()
 				if not known then
+					local down = 0
+					local first = own.first or own.h
+					for i = #beside, 1, -1 do
+						local one = beside[i]
+						if one then
+							-- What is right in the item goes down until the baselines are the same.
+							local _, ascent = line_of(one.marker.style)
+							local child = containers[one.depth + 1]
+							local more = max(0, ascent - first - down - (child and child.before or 0))
+							down = down + more
+							for k = one.depth + 1, #containers do
+								local inner = containers[k]
+								if inner then inner.before = inner.before - more end
+							end
+						end
+					end
+					if down > 0 then
+						local lower = placed.new(own.x, 0, own.w, own.h + down)
+						lower.children[1], own.x, own.y = own, 0, down
+						lower.first, lower.last = first + down, own.last and own.last + down
+						own, first = lower, first + down
+					end
 					known = own
-					if #beside > 0 then put_markers(own, beside) end
+					if #beside > 0 then put_markers(own, beside, first) end
 				end
 				return own
 			end }
 			offset = 0
-		end
-		local function take_markers()
-			local own = markers
-			markers = {}
-			return own
 		end
 
 		local function add(box, x, wide, high, outside)
@@ -444,10 +498,10 @@ function M.new(boxed, options)
 			if what.is == "replaced" then is_formula = what.kind == "formula" else end
 			if is_formula and is_simple then at = at + max(0, free / 2) end
 
-			join(margin, placed.at(style.margin_top, wide))
+			join(margin, placed.at(style.margin_top, wide), style.has_usual_top)
 			local marker = box.marker
 			if marker then
-				local one = { marker = marker, edge = style.is_rtl and at + w or at, is_rtl = style.is_rtl }
+				local one = { marker = marker, edge = style.is_rtl and at + w or at, is_rtl = style.is_rtl, depth = #open + 1 }
 				--: is(one, Waiting)
 				markers[#markers + 1] = one
 			end
@@ -474,22 +528,27 @@ function M.new(boxed, options)
 					local least, most = outer(style, style.least_h, high or 0, down), style.most_h and (style.most_h.percent == 0 or high) and outer(style, style.most_h, high or 0, down) or huge
 					if not (style.least_h.px > 0 or style.least_h.percent > 0 and high) then least = 0 end
 					local is_holding = holds(style)
-					local beside = take_markers()
-					local inner = flow_of({ bare(box) }, w - across, own_h and max(0, max(least, min(own_h, most)) - down) or nil, style, beside)
-					for _, one in ipairs(beside) do one.edge = one.edge - at - edges.left end
-					if #inner.leaves == 0 and not is_holding and down == 0 and least == 0 and (own_h or 0) == 0 then
+					local beside = {}
+					--: is(beside, List(Waiting))
+					if marker then
+						-- The one that was put there above.
+						table.remove(markers)
+						local own = { marker = marker, edge = (style.is_rtl and w or 0) - edges.left, is_rtl = style.is_rtl, depth = 0 }
+						--: is(own, Waiting)
+						beside[1] = own
+					end
+					local inner = flow_of({ bare(box) }, w - across, own_h and max(0, max(least, min(own_h, most)) - down) or nil, style, beside, edge_of(box))
+					if #inner.leaves == 0 and not marker and not is_holding and down == 0 and least == 0 and (own_h or 0) == 0 then
 						-- Nothing is in it: the margins above and below are one.
 						for _, one in ipairs({ inner.lead, inner.trail }) do
-							join(margin, one.more)
-							join(margin, one.less)
+							join_all(margin, one)
 						end
-						join(margin, placed.at(style.margin_bottom, wide))
+						join(margin, placed.at(style.margin_bottom, wide), style.has_usual_bottom)
 						return
 					end
 					local lead, trail = not is_holding and edges.top == 0, not is_holding and edges.bottom == 0
 					if lead then
-						join(margin, inner.lead.more)
-						join(margin, inner.lead.less)
+						join_all(margin, inner.lead)
 					end
 					add_leaf(at, w, from, to, box.element, function()
 						local content = place(inner, w - across, not lead, not trail)
@@ -499,15 +558,20 @@ function M.new(boxed, options)
 						own.is_cut = style.overflow_x ~= "visible" or style.overflow_y ~= "visible"
 						content.x, content.y = edges.left, edges.top
 						own.children[1] = content
+						if #inner.waiting > 0 then
+							-- There is no line in the item.
+							local line, ascent = line_of(style)
+							if not own_h then own.h = max(own.h, min(line + down, most)) end
+							put_markers(content, inner.waiting, ascent)
+						end
 						own.first, own.last = content.first and content.first + edges.top, content.last and content.last + edges.top
 						return own
 					end)
 					if trail and not own_h then
-						join(margin, inner.trail.more)
-						join(margin, inner.trail.less)
+						join_all(margin, inner.trail)
 					end
 				end
-				join(margin, placed.at(style.margin_bottom, wide))
+				join(margin, placed.at(style.margin_bottom, wide), style.has_usual_bottom)
 				return
 			end
 
@@ -522,6 +586,7 @@ function M.new(boxed, options)
 				settle()
 				offset = offset + edges.top
 			end
+			if not margin.is_edge and edge_of(box) ~= "" then margin.is_edge, margin.usual = true, 0 end
 			local inner_x, inner_w = at + edges.left, w - across
 			if what.is == "lines" then
 				local from, to = numbers(box)
@@ -533,14 +598,30 @@ function M.new(boxed, options)
 			elseif what.is == "blocks" then for _, one in ipairs(what.all) do add(one, inner_x, inner_w, nil, style) end else end
 			if marker and not mine.has_leaf then
 				-- Nothing is in it, but it has its line all the same.
-				local font = options.fonts.of(style.families, style.weight, style.is_italic)
-				local metrics = font.metrics(properties.shown_size(style))
-				local tallest = style.line_px or style.line_factor and style.line_factor * properties.shown_size(style) or metrics.ascent + metrics.descent + floor(metrics.gap + 0.5)
+				local tallest, ascent = line_of(style)
 				add_leaf(inner_x, inner_w, huge, 0, nil, function()
 					local own = placed.new(inner_x, 0, inner_w, tallest)
-					own.first = metrics.ascent + floor((tallest - metrics.ascent - metrics.descent) / 2)
+					own.first = ascent
 					return own
 				end)
+			end
+			if marker then
+				-- Or there is no line in what is in it, and it's as high as one at least.
+				for i, one in ipairs(markers) do
+					if one.marker == marker then
+						table.remove(markers, i)
+						local tallest, ascent = line_of(style)
+						local high = container.before
+						for k = container.first, #leaves do
+							local leaf = leaves[k]
+							if leaf then high = high + (k > container.first and leaf.above or 0) + leaf.lay().h end
+						end
+						offset = offset + max(0, tallest + edges.top - high)
+						local leaf = leaves[container.first]
+						if leaf then put_markers(leaf.lay(), { one }, ascent + edges.top - container.before) end
+						break
+					end
+				end
 			end
 			if edges.bottom > 0 or is_root or edges.top > 0 and not mine.has_leaf then
 				if not mine.has_leaf then add_leaf(inner_x, inner_w, huge, 0, nil, function() return placed.new(inner_x, 0, inner_w, 0) end) else settle() end
@@ -554,16 +635,17 @@ function M.new(boxed, options)
 					break
 				end
 			end
-			join(margin, placed.at(style.margin_bottom, wide))
+			join(margin, placed.at(style.margin_bottom, wide), style.has_usual_bottom)
 		end
 		--: is_function(add, { Box, Number, Number, Optional(Number), Style }, {})
 
 		for _, one in ipairs(all) do add(one, 0, width, tall, around) end
-		flow.below, flow.trail = offset, margin
-		if not is_solid then flow.lead, flow.trail = margin, { more = 0, less = 0 } end
+		flow.below, flow.trail, flow.waiting = offset, margin, markers
+		if edge == "cell" then flow.trail.is_edge = true end
+		if not is_solid then flow.lead, flow.trail = margin, none(false) end
 		return flow
 	end
-	--: is_function(flow_of, { List(Box), Number, Optional(Number), Style, List(Waiting) }, { Flow })
+	--: is_function(flow_of, { List(Box), Number, Optional(Number), Style, List(Waiting), String }, { Flow })
 
 	-- All leaves of a flow in their places. has_lead, has_trail: whether the margins at its top and bottom are in it.
 	function place(flow, width, has_lead, has_trail)
@@ -575,6 +657,8 @@ function M.new(boxed, options)
 		--: is(shown, Map(Container, Placed))
 		for number, leaf in ipairs(flow.leaves) do
 			y = y + leaf.above
+			-- First of all, as it can change where the boxes around it begin.
+			local laid = leaf.lay()
 			for _, one in ipairs(leaf.around) do
 				if one.first == number then
 					local own = placed.new(one.x, y - one.before, one.w, 0)
@@ -583,7 +667,7 @@ function M.new(boxed, options)
 					whole.children[#whole.children + 1] = own
 				end
 			end
-			local own = leaf.lay()
+			local own = laid
 			own.y = y
 			whole.children[#whole.children + 1] = own
 			if own.first and not whole.first then whole.first = y + own.first end
@@ -622,7 +706,7 @@ function M.new(boxed, options)
 		end
 		local all = what.is == "blocks" and what.all or { box }
 		--: is(all, List(Box))
-		return place(flow_of(all, width, nil, box.style, {}), width, true, true)
+		return place(flow_of(all, width, nil, box.style, {}, edge_of(box)), width, true, true)
 	end
 	--: is_function(inside, { Box, Number }, { Placed })
 
@@ -690,7 +774,7 @@ function M.new(boxed, options)
 				w = max(w, outer(style, style.least_w, room, across))
 				local plain = placed.new(0, 0, 0, 0)
 				-- A block that says it holds its margins, as wide as that.
-				local flow = flow_of({ held(box, w) }, w, nil, style, {})
+				local flow = flow_of({ held(box, w) }, w, nil, style, {}, "")
 				local first = flow.leaves[1]
 				own = first and first.lay() or plain
 				is_flat = style.overflow_x ~= "visible" and style.overflow_x ~= "clip" or own.last == nil
@@ -716,7 +800,7 @@ function M.new(boxed, options)
 	return {
 		flow = function(width, height)
 			--: is(width, Number); is(height, Number)
-			return flow_of({ boxed.root }, width, height, boxed.root.style, {})
+			return flow_of({ boxed.root }, width, height, boxed.root.style, {}, "")
 		end,
 		whole = function(flow, width)
 			--: is(flow, Flow); is(width, Number)

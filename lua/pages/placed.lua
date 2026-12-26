@@ -40,7 +40,9 @@ end
 
 function M.at(length, of)
 	--: is(length, Optional(Length)); is(of, Number)
-	return length and length.px + length.percent * of / 100 or 0
+	if not length then return 0 end
+	-- As much room as it wants is no size that something could be a part of.
+	return length.percent == 0 and length.px or length.px + length.percent * of / 100
 end
 
 -- Border and padding. of: what percentages are of.

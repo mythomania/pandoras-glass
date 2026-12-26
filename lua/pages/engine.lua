@@ -14,7 +14,7 @@
 --     ended(why): it's gone, by itself. Nothing comes after that
 --   View: whoever has it closes it. Places are in logical pixels from its upper left corner
 --     resize(Size). point(Pointed): the pointer. key(Pressed). type(text): what an input method made
---     find(wanted, told): how many there are; it goes to the next one after the last. "" ends it
+--     find(wanted, by, told): marks all that has it, and goes so many further or back, round the end; to the first that is seen if by is 0 or it wasn't looked for before. "" ends it
 --     copy(told): what is selected, "" if nothing. select_all()
 --     read(told): what somebody who can't see it is told, as a tree. press(Spoken): as if they had pressed there. show(Spoken): it's scrolled there
 --     place(): how far it is scrolled, 0 to 1. go(place). The engine draws no scroll bar of the page, as whoever shows it can
@@ -37,7 +37,9 @@ local M = {}
 -- role: ARIA's names. x, y, w, h: nil if it isn't seen
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Spoken = { role = String, name = String, value = Optional(String), level = Optional(Number), is_focused = Boolean, box = Optional(Box), nodes = List(Spoken) }
---: View = { resize = Function({ Size }, {}), point = Function({ Pointed }, {}), key = Function({ Pressed }, {}), type = Function({ String }, {}), find = Function({ String, results.Told(Number) }, { results.Running }), copy = Function({ results.Told(String) }, { results.Running }), select_all = Function({}, {}), read = Function({ results.Told(Spoken) }, { results.Running }), press = Function({ Spoken }, {}), show = Function({ Spoken }, {}), place = Function({}, { Number }), go = Function({ Number }, {}), close = Function({}, {}) }
+-- said: what is written around the one that it went to; at: which one that is, 0 if there is none.
+--: Found = { count = Number, at = Number, said = String }
+--: View = { resize = Function({ Size }, {}), point = Function({ Pointed }, {}), key = Function({ Pressed }, {}), type = Function({ String }, {}), find = Function({ String, Number, results.Told(Found) }, { results.Running }), copy = Function({ results.Told(String) }, { results.Running }), select_all = Function({}, {}), read = Function({ results.Told(Spoken) }, { results.Running }), press = Function({ Spoken }, {}), show = Function({ Spoken }, {}), place = Function({}, { Number }), go = Function({ Number }, {}), close = Function({}, {}) }
 --: Engine = { name = String, open = Function({ Source, Hearing, results.Told(View) }, { results.Running }) }
 
 return M

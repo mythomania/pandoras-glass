@@ -87,7 +87,14 @@ iframe { border: 2px inset }
 video { object-fit: contain }
 ]]
 
+-- "__qem": the usual margin of the element, which is nothing at the edge of the page or of a cell ("margin collapsing quirks" of HTML).
 M.QUIRKS = [[
+blockquote, dir, dl, listing, menu, ol, p, plaintext, pre, ul, xmp, h3 { margin-top: 1__qem; margin-bottom: 1__qem }
+h1 { margin-top: 0.67__qem; margin-bottom: 0.67__qem }
+h2 { margin-top: 0.83__qem; margin-bottom: 0.83__qem }
+h4 { margin-top: 1.33__qem; margin-bottom: 1.33__qem }
+h5 { margin-top: 1.67__qem; margin-bottom: 1.67__qem }
+h6 { margin-top: 2.33__qem; margin-bottom: 2.33__qem }
 table { color: -internal-quirk-inherit; font-weight: normal; font-style: normal; font-size: medium; line-height: normal; white-space: normal; text-align: start }
 li { list-style-position: inside }
 li :is(dir, menu, ol, ul) { list-style-position: outside }

@@ -25,7 +25,7 @@ local M = {}
 -- size_word: which word its size comes from, "" if none does. has_own_size: it doesn't go by any size around it. opacity: of all of it. quotes: those that open and close, for each depth; nil: what the language has. canvas: "light" or "dark", what color-scheme came to. pieces: of `content`, for what comes before and after; nil: normal.
 --: Decoration = { line = OneOf("underline", "overline", "line-through"), style = String, color = Number, thickness = Optional(Number), size = Number, offset = Optional(Number) }
 --: Piece = { is = OneOf("text", "open", "close"), text = String }
---: Style = { display = Display, is_rtl = Boolean, margin_top = Optional(Length), margin_right = Optional(Length), margin_bottom = Optional(Length), margin_left = Optional(Length), padding_top = Length, padding_right = Length, padding_bottom = Length, padding_left = Length, border_top = Edge, border_right = Edge, border_bottom = Edge, border_left = Edge, corner_top_left = Corner, corner_top_right = Corner, corner_bottom_right = Corner, corner_bottom_left = Corner, width = Optional(Length), height = Optional(Length), least_w = Length, most_w = Optional(Length), least_h = Length, most_h = Optional(Length), has_border_box = Boolean, color = Number, background = Number, font_size = Number, families = List(String), weight = Number, is_italic = Boolean, line_factor = Optional(Number), line_px = Optional(Number), letter_px = Number, word_px = Number, align = String, indent = Length, transform = String, decorations = List(Decoration), own_lines = List(String), line_style = String, line_color = Optional(Number), line_thickness = Optional(values.Sum), line_offset = Optional(Number), white_space = String, wrap_anywhere = String, word_break = String, tab = Number, tab_px = Optional(Number), vertical_align = String, raised = Length, bullet = String, bullet_text = String, is_bullet_inside = Boolean, is_collapsed = Boolean, spacing_x = Number, spacing_y = Number, is_caption_below = Boolean, hides_empty = Boolean, is_fixed_table = Boolean, is_visible = Boolean, overflow_x = String, overflow_y = String, opacity = Number, shadows = List(Shadow), text_shadows = List(Shadow), pieces = Optional(List(Piece)), quotes = Optional(List(String)), isolates = String, size_word = String, has_own_size = Boolean, canvas = OneOf("light", "dark"), hyphens = String, is_centered_inside = Boolean, float = String, clear = String, is_positioned = Boolean, is_moved = Boolean }
+--: Style = { display = Display, is_rtl = Boolean, margin_top = Optional(Length), margin_right = Optional(Length), margin_bottom = Optional(Length), margin_left = Optional(Length), padding_top = Length, padding_right = Length, padding_bottom = Length, padding_left = Length, border_top = Edge, border_right = Edge, border_bottom = Edge, border_left = Edge, corner_top_left = Corner, corner_top_right = Corner, corner_bottom_right = Corner, corner_bottom_left = Corner, width = Optional(Length), height = Optional(Length), least_w = Length, most_w = Optional(Length), least_h = Length, most_h = Optional(Length), has_border_box = Boolean, color = Number, background = Number, font_size = Number, families = List(String), weight = Number, is_italic = Boolean, line_factor = Optional(Number), line_px = Optional(Number), letter_px = Number, word_px = Number, align = String, indent = Length, transform = String, decorations = List(Decoration), own_lines = List(String), line_style = String, line_color = Optional(Number), line_thickness = Optional(values.Sum), line_offset = Optional(Number), white_space = String, wrap_anywhere = String, word_break = String, tab = Number, tab_px = Optional(Number), vertical_align = String, raised = Length, bullet = String, bullet_text = String, is_bullet_inside = Boolean, is_collapsed = Boolean, spacing_x = Number, spacing_y = Number, is_caption_below = Boolean, hides_empty = Boolean, is_fixed_table = Boolean, is_visible = Boolean, overflow_x = String, overflow_y = String, opacity = Number, shadows = List(Shadow), text_shadows = List(Shadow), pieces = Optional(List(Piece)), quotes = Optional(List(String)), isolates = String, size_word = String, has_own_size = Boolean, canvas = OneOf("light", "dark"), hyphens = String, is_centered_inside = Boolean, float = String, clear = String, is_positioned = Boolean, is_moved = Boolean, has_usual_top = Boolean, has_usual_bottom = Boolean }
 
 -- What a value needs to know of where it is. style: of this element, as far as it is known by now. parent: of the one around it. is_dark: what the person wants.
 --: Making = { style = Style, parent = Style, root_px = Number, w = Number, h = Number, is_dark = Boolean, zero = Number, text_px = Number, body_color = Number, density = Number, is_old = Boolean }
@@ -76,6 +76,7 @@ end
 
 local ZERO = { px = 0, percent = 0 }
 --: is(ZERO, Length)
+M.ZERO = ZERO
 
 -- What Chromium has, light and dark.
 local SYSTEM = { canvas = { 0xFFFFFFFF, 0xFF121212 }, canvastext = { 0xFF000000, 0xFFFFFFFF }, linktext = { 0xFF0000EE, 0xFF9E9EFF } }
@@ -127,9 +128,25 @@ local function margin(name, copy, set)
 	end)
 end
 --: is_function(margin, { String, Copy, Function({ Style, Optional(Length) }, {}) }, {})
-margin("margin-top", function(to, from) to.margin_top = from.margin_top end, function(style, v) style.margin_top = v end)
+-- Above and below, it matters whether it is only the usual one of the element.
+local function is_usual(words)
+	--: is(words, List(css.Word))
+	local first = words[1]
+	return first ~= nil and first.kind == "dimension" and first.unit == "__qem"
+end
+--: is_function(is_usual, { List(css.Word) }, { Boolean })
+local function high_margin(name, copy, set)
+	define(name, PASSED, copy, function(words, is_old)
+		if values.word(words) == "auto" then return function(on) set(on.style, nil, false) end end
+		local sum = values.length(words, { percent = true, negative = true, old = is_old })
+		local usual = is_usual(words)
+		return sum and function(on) set(on.style, at(sum, on), usual) end or nil
+	end)
+end
+--: is_function(high_margin, { String, Copy, Function({ Style, Optional(Length), Boolean }, {}) }, {})
+high_margin("margin-top", function(to, from) to.margin_top, to.has_usual_top = from.margin_top, from.has_usual_top end, function(style, v, is_usual_one) style.margin_top, style.has_usual_top = v, is_usual_one end)
 margin("margin-right", function(to, from) to.margin_right = from.margin_right end, function(style, v) style.margin_right = v end)
-margin("margin-bottom", function(to, from) to.margin_bottom = from.margin_bottom end, function(style, v) style.margin_bottom = v end)
+high_margin("margin-bottom", function(to, from) to.margin_bottom, to.has_usual_bottom = from.margin_bottom, from.has_usual_bottom end, function(style, v, is_usual_one) style.margin_bottom, style.has_usual_bottom = v, is_usual_one end)
 margin("margin-left", function(to, from) to.margin_left = from.margin_left end, function(style, v) style.margin_left = v end)
 
 local function padding(name, copy, set)
@@ -920,7 +937,7 @@ local SQUARE = { across = ZERO, down = ZERO }
 
 function M.initial(text_px, is_dark)
 	--: is(text_px, Number); is(is_dark, Boolean)
-	return { display = "inline", is_rtl = false, margin_top = ZERO, margin_right = ZERO, margin_bottom = ZERO, margin_left = ZERO, padding_top = ZERO, padding_right = ZERO, padding_bottom = ZERO, padding_left = ZERO, border_top = NO_EDGE, border_right = NO_EDGE,
+	return { display = "inline", is_rtl = false, has_usual_top = false, has_usual_bottom = false, margin_top = ZERO, margin_right = ZERO, margin_bottom = ZERO, margin_left = ZERO, padding_top = ZERO, padding_right = ZERO, padding_bottom = ZERO, padding_left = ZERO, border_top = NO_EDGE, border_right = NO_EDGE,
 		border_bottom = NO_EDGE, border_left = NO_EDGE, corner_top_left = SQUARE, corner_top_right = SQUARE, corner_bottom_right = SQUARE, corner_bottom_left = SQUARE, width = nil, height = nil, least_w = ZERO, most_w = nil, least_h = ZERO, most_h = nil,
 		has_border_box = false, color = is_dark and 0xFFFFFFFF or 0xFF000000, background = 0, font_size = text_px, families = { "serif" }, weight = 400, is_italic = false, line_factor = nil, line_px = nil, letter_px = 0, word_px = 0, align = "start", indent = ZERO, transform = "none",
 		decorations = {}, own_lines = {}, line_style = "solid", line_color = nil, line_thickness = nil, line_offset = nil, white_space = "normal", wrap_anywhere = "normal", word_break = "normal", tab = 8, tab_px = nil, vertical_align = "baseline", raised = ZERO,

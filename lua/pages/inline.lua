@@ -140,6 +140,8 @@ function M.read(pieces, root, options)
 	local cps, spans, opens, closes, waiting = {}, {}, {}, {}, {}
 	--: is(cps, List(Number)); is(spans, List(Span)); is(opens, Map(Number, List(InlineBox))); is(closes, Map(Number, List(InlineBox))); is(waiting, List(InlineBox))
 	local box, meets, has_edges = nil, root, false
+	-- The last letter of the text before, as a word can go on in another element.
+	local before = ""
 	--: is(box, Optional(InlineBox))
 	-- Whether a space here would be one more after another, or the first of a line.
 	local is_after_space, start = true, 0
@@ -177,7 +179,8 @@ function M.read(pieces, root, options)
 	for _, piece in ipairs(pieces) do
 		if piece.is == "text" then
 			local style = piece.style
-			local text = casing.changed(piece.text, style.transform, options.language(piece.element))
+			local text = casing.changed(piece.text, style.transform, options.language(piece.element), before)
+			before = piece.text:match("[%z\1-\127\194-\244][\128-\191]*$") or before
 			local has_collapse, keeps_lines = collapses(style), style.white_space ~= "normal" and style.white_space ~= "nowrap"
 			is_opaque = piece.is_opaque
 			local span = span_of(style, piece.element, nil, false)
@@ -235,6 +238,7 @@ function M.read(pieces, root, options)
 				meets = box and box.style or root
 			end
 		elseif piece.is == "atom" then
+			before = ""
 			put(OBJECT, span_of(piece.style, piece.element, piece.atom, false))
 			is_after_space = false
 		else
@@ -504,13 +508,12 @@ function M.read(pieces, root, options)
 			return (i < head or i > tail) and para.cps[i] == SPACE
 		end
 		local rtl_base = para.levels.level % 2 == 1
+		-- Before a line end that somebody wrote, spaces that are kept only stand out as far as they don't fit (CSS Text 3, 4.1.3).
+		local is_end = is_last and tail > hang
 
-		local placed = {}
-		--: is(placed, List(Placed))
-		local function place_all(stretch)
-			--: is(stretch, Number)
-			placed = {}
-			local x, hung = 0, 0
+		local row = {}
+		--: is(row, List({ item = Item, first = Number, last = Number, rtl = Boolean }))
+		do
 			for _, level in ipairs(e >= s and bidi.runs(para.levels, s, e) or {}) do
 				local rtl = level.level % 2 == 1
 				local parts = {}
@@ -525,17 +528,61 @@ function M.read(pieces, root, options)
 					if rtl then table.insert(parts, 1, { item = item, first = at, last = last }) else parts[#parts + 1] = { item = item, first = at, last = last } end
 					at = last + 1
 				end
-				for _, part in ipairs(parts) do
-					local item, first, last = part.item, part.first, part.last
-					local opened, closed = edges(para.opens[first], true, room), edges(para.closes[last], false, room)
+				for _, part in ipairs(parts) do row[#row + 1] = { item = part.item, first = part.first, last = part.last, rtl = rtl } end
+			end
+		end
+		-- Which elements have their left and right edge at which piece: that is said by the direction of the element, not of the text in it (CSS 2.2, 8.6).
+		local lefts, rights = {}, {}
+		--: is(lefts, Map(Number, Set(InlineBox))); is(rights, Map(Number, Set(InlineBox)))
+		if next(para.opens) or next(para.closes) then
+			local begun, done = {}, {}
+			--: is(begun, Set(InlineBox)); is(done, Set(InlineBox))
+			for i = s, e do
+				for _, one in ipairs(para.opens[i] or {}) do if one.is_start then begun[one] = true end end
+				for _, one in ipairs(para.closes[i] or {}) do if one.is_end then done[one] = true end end
+			end
+			local leftmost, rightmost = {}, {}
+			--: is(leftmost, Map(InlineBox, Number)); is(rightmost, Map(InlineBox, Number))
+			for i, part in ipairs(row) do
+				local around = part.item.span.box
+				while around do
+					leftmost[around], rightmost[around] = leftmost[around] or i, i
+					around = around.outer
+				end
+			end
+			local function note(sides, at, one)
+				--: is(sides, Map(Number, Set(InlineBox))); is(at, Number); is(one, InlineBox)
+				local own = sides[at] or {}
+				own[one] = true
+				sides[at] = own
+			end
+			for one, i in pairs(leftmost) do if one.style.is_rtl and done[one] or not one.style.is_rtl and begun[one] then note(lefts, i, one) end end
+			for one, i in pairs(rightmost) do if one.style.is_rtl and begun[one] or not one.style.is_rtl and done[one] then note(rights, i, one) end end
+		end
+		local function edge_of(boxes, is_left)
+			--: is(boxes, Optional(Set(InlineBox))); is(is_left, Boolean)
+			local own = 0
+			if boxes then for one in pairs(boxes) do own = own + (edge(one.style, is_left, room)) end end
+			return own
+		end
+
+		local placed = {}
+		--: is(placed, List(Placed))
+		local function place_all(stretch)
+			--: is(stretch, Number)
+			placed = {}
+			local x, hung = 0, 0
+			for index, part in ipairs(row) do
+				do
+					local item, first, last, rtl = part.item, part.first, part.last, part.rtl
 					local x0 = x
-					x = x + (rtl and closed or opened)
+					x = x + edge_of(lefts[index], true)
 					local glyphs, w = {}, 0
 					--: is(glyphs, List(layouts.Glyph))
 					if item.span.atom then w = advance(para, first, x, room)
 					elseif para.cps[first] == TAB then w = dropped(first) and 0 or advance(para, first, x + indent, room)
 					elseif item.face then glyphs, w = glyphs_of(para, item, first, last, rtl, stretch, dropped, s, e) end
-					if last > hang and first <= hang or first > hang then
+					if (last > hang and first <= hang or first > hang) and not is_end then
 						-- What only stands out.
 						for _, glyph in ipairs(glyphs) do if first + glyph.cp > hang then hung = hung + glyph.adv end end
 						if para.cps[first] == TAB then hung = hung + w end
@@ -550,7 +597,7 @@ function M.read(pieces, root, options)
 						for _, glyph in ipairs(more.glyphs) do table.insert(joined, rtl and 1 or #joined + 1, { gid = glyph.gid, cp = (para.cps[last] == SHY and last or tail) - first, adv = glyph.adv, shift = nil }) end
 						glyphs, w, x = joined, w + more.width, x + more.width
 					end
-					x = x + (rtl and opened or closed)
+					x = x + edge_of(rights[index], false)
 					local made = { item = item, first = first, last = last, rtl = rtl, x = own_x, x0 = x0, w = w, x1 = x, glyphs = glyphs }
 					--: is(made, Placed)
 					placed[#placed + 1] = made
@@ -560,6 +607,11 @@ function M.read(pieces, root, options)
 		end
 		--: is_function(place_all, { Number }, { Number, Number })
 		local all, hung = place_all(0)
+		if is_end and all > width - indent then
+			local kept = 0
+			for i = hang + 1, tail do kept = kept + advance(para, i, 0, room) end
+			hung = min(kept, all - (width - indent))
+		end
 		local wide = all - hung
 		local align, free = root.align, width - indent - wide
 		if align == "justify" then
@@ -756,12 +808,9 @@ function M.read(pieces, root, options)
 			end
 			local x0, x1 = one.x0, one.x1
 			-- From the outer ones to the inner ones, each with its own edges less.
-			local starts, ends = {}, {}
-			--: is(starts, Set(InlineBox)); is(ends, Set(InlineBox))
-			for _, own in ipairs(para.opens[one.first] or {}) do if own.is_start then starts[own] = true end end
-			for _, own in ipairs(para.closes[one.last] or {}) do if own.is_end then ends[own] = true end end
+			local at_left, at_right = lefts[i], rights[i]
 			for depth, own in ipairs(chain) do
-				local is_left, is_right = one.rtl and ends[own] or not one.rtl and starts[own] or false, one.rtl and starts[own] or not one.rtl and ends[own] or false
+				local is_left, is_right = at_left ~= nil and at_left[own] == true, at_right ~= nil and at_right[own] == true
 				local part = open[own]
 				if not part or part.at ~= i - 1 then
 					if part then close_box(own) else order[#order + 1] = own end
@@ -866,7 +915,10 @@ function M.read(pieces, root, options)
 					part, held = part + held + open + own_least + close, 0
 				end
 				least = max(least, part)
-				if para.brk[i] == ALLOWED then part, held = 0, 0 end
+				if para.brk[i] == ALLOWED then
+					if para.cps[i] == SHY and span and not atom then least = max(least, part + hyphen(span).width) end
+					part, held = 0, 0
+				end
 			end
 			most = max(most, x)
 		end
@@ -878,6 +930,9 @@ function M.read(pieces, root, options)
 	return { text = table.concat(whole), is_empty = is_empty, widths = widths, lay = lay }
 end
 --: is_function(M.read, { List(Piece), Style, Options }, { Prepared })
+
+local JOINED = { Arab = true, Syrc = true, Nkoo = true, Mong = true, Mand = true, Phag = true, Rohg = true }
+--: is(JOINED, Set(String))
 
 -- Shapes code points first to last of an item. Letters that are apart get no ligatures.
 function shape_item(para, item, first, last, rtl)
@@ -899,13 +954,15 @@ function shape_item(para, item, first, last, rtl)
 		end)
 	end
 	shape(first, last, glyphs)
-	if style.letter_px ~= 0 or style.word_px ~= 0 then
+	-- Letters that are joined in writing aren't pulled apart (CSS Text 3, 8.2.1).
+	local letter_px = JOINED[item.script or ""] and 0 or style.letter_px
+	if letter_px ~= 0 or style.word_px ~= 0 then
 		-- Whether some glyph stands for several letters.
 		local has, joined = {}, false
 		--: is(has, Set(Number))
 		for _, glyph in ipairs(glyphs) do has[first + glyph.cp] = true end
 		for k = first + 1, last do if para.gb[k - 1] and not has[k] then joined = true end end
-		if joined and style.letter_px ~= 0 then
+		if joined and letter_px ~= 0 then
 			glyphs = {}
 			local from = first
 			for k = first, last do
@@ -923,7 +980,7 @@ function shape_item(para, item, first, last, rtl)
 			local after = glyphs[i + 1]
 			if not after or after.cp ~= glyph.cp then
 				local cp = para.cps[first + glyph.cp]
-				local more = style.letter_px
+				local more = letter_px
 				if cp == ZWSP or cp == SHY then more = 0 end
 				if cp == SPACE or cp == NBSP then more = more + style.word_px end
 				glyphs[i] = { gid = glyph.gid, cp = glyph.cp, adv = glyph.adv + more, shift = glyph.shift }

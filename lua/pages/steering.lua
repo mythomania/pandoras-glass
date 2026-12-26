@@ -107,8 +107,9 @@ const doing = {
 	find: () => {
 		const state = globalThis.found ??= { wanted: "", at: -1 }, marks = CSS.highlights
 		marks?.delete("found")
-		const wanted = value.replace(/\s+/g, " ").toLowerCase()
-		if (wanted === "") { state.wanted = ""; selection.removeAllRanges(); return "0" }
+		// "<by> <wanted>"
+		const by = parseInt(value), wanted = value.slice(value.indexOf(" ") + 1).replace(/\s+/g, " ").toLowerCase()
+		if (wanted === "") { state.wanted = ""; selection.removeAllRanges(); return "0 0 " }
 		// The text as it is seen: white space is one space, and a new block isn't the same line. where[i]: the node and offset of its letter i.
 		let text = "", last = null
 		const nodes = [], offsets = [], seen = new Map()
@@ -129,15 +130,15 @@ const doing = {
 				nodes.push(node); offsets.push(i)
 			}
 		}
-		const ranges = []
+		const ranges = [], places = []
 		for (let at = 0; (at = text.indexOf(wanted, at)) >= 0; at += wanted.length) {
 			const range = new Range(), to = at + wanted.length - 1
 			if (!nodes[at] || !nodes[to]) continue
 			range.setStart(nodes[at], offsets[at]); range.setEnd(nodes[to], offsets[to] + 1)
-			ranges.push(range)
+			ranges.push(range); places.push(at)
 		}
-		if (ranges.length === 0) { state.wanted = ""; selection.removeAllRanges(); return "0" }
-		if (state.wanted === wanted) state.at = (state.at + 1) % ranges.length
+		if (ranges.length === 0) { state.wanted = ""; selection.removeAllRanges(); return "0 0 " }
+		if (state.wanted === wanted && by !== 0) state.at = (((state.at + by) % ranges.length) + ranges.length) % ranges.length
 		else {
 			// Beginning with what can be seen.
 			state.wanted = wanted
@@ -151,7 +152,8 @@ const doing = {
 		const range = ranges[state.at], box = range.getBoundingClientRect()
 		selection.removeAllRanges(); selection.addRange(range)
 		if (box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth) range.startContainer.parentElement.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" })
-		return String(ranges.length)
+		const at = places[state.at], from = Math.max(text.lastIndexOf("\n", at) + 1, at - 40), end = text.indexOf("\n", at)
+		return ranges.length + " " + (state.at + 1) + " " + text.slice(from, Math.min(end < 0 ? text.length : end, at + wanted.length + 40)).trim()
 	},
 }
 return doing[what]()
@@ -286,6 +288,15 @@ function M.view(options, told)
 	end
 	--: is_function(telling, { String, json.Json, results.Told(T), Function({ String }, { Optional(T) }) }, { results.Running })
 
+	local function found_in(text)
+		--: is(text, String)
+		local count, at, said = text:match("^(%d+) (%d+) (.*)$")
+		local many, which = tonumber(count or ""), tonumber(at or "")
+		if not many or not which then return nil end
+		return { count = many, at = which, said = said or "" }
+	end
+	--: is_function(found_in, { String }, { Optional(engine.Found) })
+
 	local function build()
 		return { resize = function(size) if not is_over then hands.resize(size) end end,
 			point = function(pointed)
@@ -299,7 +310,7 @@ function M.view(options, told)
 				order(true, function(done) hands.key(pressed, done) end)
 			end,
 			type = function(text) if not is_over and text ~= "" then order(false, function(done) hands.type(text, done) end) end end,
-			find = function(wanted, hear) return telling("find", wanted, hear, function(text) return tonumber(text) end) end,
+			find = function(wanted, by, hear) return telling("find", ("%d "):format(by) .. wanted, hear, found_in) end,
 			copy = function(hear) return telling("copy", "", hear, function(text) return text end) end,
 			select_all = function() ask("select_all", "", nothing) end,
 			read = function(hear)
