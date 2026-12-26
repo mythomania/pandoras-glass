@@ -1,0 +1,32 @@
+<!-- From RFC6352 by tools/net/extract.lua. -->
+<!ELEMENT addressbook EMPTY>
+<!ELEMENT addressbook-description (#PCDATA)> <!-- property -->
+<!ELEMENT supported-address-data (address-data-type+)> <!-- property -->
+<!ELEMENT address-data-type EMPTY>
+<!ATTLIST address-data-type content-type CDATA "text/vcard" version CDATA "3.0">
+<!ELEMENT max-resource-size (#PCDATA)> <!-- property -->
+<!ELEMENT no-uid-conflict (DAV:href)>
+<!ELEMENT addressbook-home-set (DAV:href*)> <!-- property -->
+<!ELEMENT principal-address (DAV:href)> <!-- property -->
+<!ELEMENT supported-collation-set ( supported-collation supported-collation supported-collation*)> <!-- property -->
+<!ELEMENT supported-collation (#PCDATA)>
+<!ELEMENT supported-filter (prop-filter*, param-filter*)>
+<!ELEMENT addressbook-query ((DAV:allprop | DAV:propname | DAV:prop)?, filter, limit?)>
+<!ELEMENT address-data (allprop | prop*)>
+<!ELEMENT address-data (#PCDATA)>
+<!ATTLIST address-data content-type CDATA "text/vcard" version CDATA "3.0">
+<!ELEMENT allprop EMPTY>
+<!ELEMENT prop EMPTY>
+<!ATTLIST prop name CDATA #REQUIRED novalue (yes | no) "no">
+<!ELEMENT filter (prop-filter*)>
+<!ATTLIST filter test (anyof | allof) "anyof">
+<!ELEMENT prop-filter (is-not-defined | (text-match*, param-filter*))>
+<!ATTLIST prop-filter name CDATA #REQUIRED test (anyof | allof) "anyof">
+<!ELEMENT param-filter (is-not-defined | text-match)?>
+<!ATTLIST param-filter name CDATA #REQUIRED>
+<!ELEMENT is-not-defined EMPTY>
+<!ELEMENT text-match (#PCDATA)>
+<!ATTLIST text-match collation CDATA "i;unicode-casemap" negate-condition (yes | no) "no" match-type (equals|contains|starts-with|ends-with) "contains">
+<!ELEMENT limit (nresults)>
+<!ELEMENT nresults (#PCDATA)>
+<!ELEMENT addressbook-multiget ((DAV:allprop | DAV:propname | DAV:prop)?, DAV:href+)>

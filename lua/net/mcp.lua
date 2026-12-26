@@ -288,7 +288,9 @@ function M.connect(tools, carrier, done)
 	end
 	--: is_function(open, { Function({ Optional(Session), Optional(String) }, {}), Function({ String }, {}) }, { Function({}, {}) })
 
-	local keeper = keeping.keep(tools, open)
+	local keeper = keeping.keep(tools, function(done_opening, lost)
+		return open(function(session, why) done_opening(session, why, nil) end, lost)
+	end)
 	tell = keeper.happened
 
 	local function call(name, arguments, hearing)

@@ -7,6 +7,7 @@
 --   streams.link(stream, hearing) -> a Link, which has the stream from then on. hearing: got(data): what arrived; ended(why): the
 --     other side is done, or it failed, once. why: "closed", or what went wrong. sent(count): so many bytes more were taken
 --   Link: send(data): in order, however much. It waits in memory. waiting() -> how many bytes do. close(): nothing is heard after it
+--     release() -> the stream, which is somebody else's from then on
 local M = {}
 
 --: Stream = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
@@ -99,6 +100,14 @@ function Link:close()
 	self.is_closed = true
 	self.stream:watch(nil)
 	self.stream:close()
+end
+
+-- Hands the stream on to somebody else, who hears everything that comes from now on.
+function Link:release()
+	if self.is_closed then return nil end
+	self.is_closed = true
+	self.stream:watch(nil)
+	return self.stream
 end
 
 return M

@@ -2,9 +2,10 @@
 -- program that is spoken with.
 --
 --   keeping.keep(tools, open) -> { with, follow, happened, close }; tools: { now_ms, wake }
---     open(done, lost) -> cancel(): begins to open one. done(session) once it can be used, or done(nil, why). lost(why): it has ended by
+--     open(done, lost) -> cancel(): begins to open one. done(session) once it can be used, or done(nil, why, outcome), with an
+--       Outcome (net.service) if trying again is no use, such as a wrong password: it isn't by itself, then. lost(why): it has ended by
 --       itself; only after done(session)
---     with(use, fail): use(session) as soon as there is one, which opens it if need be, or fail(why, again_ms). Neither is
+--     with(use, fail): use(session) as soon as there is one, which opens it if need be, or fail(why, again_ms, outcome). Neither is
 --       called before this returns. After a failure, those that ask before it's worth another try are told so at once
 --     follow(hear) -> stop(): hear(Happening) (net.service): "there" and "away", and whatever happened(happening) tells. As long as
 --       somebody follows, it's opened again by itself
@@ -23,6 +24,8 @@ function M.keep(tools, open)
 	local session, cancel, is_opening, is_closed = nil, nil, false, false
 	--: is(cancel, Optional(Function({}, {})))
 	local pause, next_try, last_why = FIRST_MS, 0, ""
+	local last_outcome = nil
+	--: is(last_outcome, Optional(services.Outcome))
 	local waiting, hearers = {}, {}
 	--: is(hearers, Set(Function({ services.Happening }, {})))
 
@@ -35,27 +38,29 @@ function M.keep(tools, open)
 	end
 	local function begin() end
 
-	local function away(why)
+	local function away(why, outcome)
 		--: is(why, String)
+		--: is(outcome, Optional(services.Outcome))
+		last_outcome = outcome
 		session, is_opening, cancel = nil, false, nil
 		last_why, next_try = why, tools.now_ms() + pause
 		local again_ms = pause
 		pause = math.min(MOST_MS, pause * 2)
 		local list = waiting
 		waiting = {}
-		for _, one in ipairs(list) do one.fail(why, again_ms) end
+		for _, one in ipairs(list) do one.fail(why, again_ms, outcome) end
 		if is_closed then return end
-		if next(hearers) ~= nil then tools.wake(begin, next_try) end
-		tell({ is = "away", why = why, again_ms = again_ms })
+		if next(hearers) ~= nil and not outcome then tools.wake(begin, next_try) end
+		tell({ is = "away", why = why, again_ms = not outcome and again_ms or nil })
 	end
 
 	function begin()
 		tools.wake(begin, nil)
 		if session or is_opening or is_closed then return end
 		is_opening = true
-		cancel = open(function(made, why)
+		cancel = open(function(made, why, outcome)
 			if is_closed then return end
-			if not made then return away(why or "it can't be opened") end
+			if not made then return away(why or "it can't be opened", outcome) end
 			session, is_opening, cancel = made, false, nil
 			pause = FIRST_MS
 			local list = waiting
@@ -70,15 +75,15 @@ function M.keep(tools, open)
 
 	return {
 		with = function(use, fail)
-			--: is(fail, Function({ String, Number }, {}))
+			--: is(fail, Function({ String, Number, Optional(services.Outcome) }, {}))
 			local own = session
 			if own then return tools.wake(function()
 				-- It may have ended since.
-				if session == own then use(own) else fail(last_why, math.max(0, next_try - tools.now_ms())) end
+				if session == own then use(own) else fail(last_why, math.max(0, next_try - tools.now_ms()), last_outcome) end
 			end, tools.now_ms()) end
 			local left = next_try - tools.now_ms()
 			if is_closed or left > 0 and not is_opening then
-				return tools.wake(function() fail(is_closed and "it's closed" or last_why, math.max(0, left)) end, tools.now_ms())
+				return tools.wake(function() fail(is_closed and "it's closed" or last_why, math.max(0, left), last_outcome) end, tools.now_ms())
 			end
 			waiting[#waiting + 1] = { use = use, fail = fail }
 			tools.wake(begin, tools.now_ms())

@@ -1,0 +1,51 @@
+<!-- From RFC4791 by tools/net/extract.lua. -->
+<!ELEMENT calendar EMPTY>
+<!ELEMENT calendar-description (#PCDATA)> <!-- property -->
+<!ELEMENT calendar-timezone (#PCDATA)> <!-- property -->
+<!ELEMENT supported-calendar-component-set (comp+)> <!-- property -->
+<!ELEMENT supported-calendar-data (calendar-data+)> <!-- property -->
+<!ELEMENT max-resource-size (#PCDATA)> <!-- property -->
+<!ELEMENT min-date-time (#PCDATA)> <!-- property -->
+<!ELEMENT max-date-time (#PCDATA)> <!-- property -->
+<!ELEMENT max-instances (#PCDATA)> <!-- property -->
+<!ELEMENT max-attendees-per-instance (#PCDATA)> <!-- property -->
+<!ELEMENT mkcalendar (DAV:set)>
+<!ELEMENT mkcalendar-response ANY>
+<!ELEMENT no-uid-conflict (DAV:href)>
+<!ELEMENT read-free-busy EMPTY>
+<!ELEMENT calendar-home-set (DAV:href*)> <!-- property -->
+<!ELEMENT supported-collation-set (supported-collation*)> <!-- property -->
+<!ELEMENT supported-collation (#PCDATA)>
+<!ELEMENT supported-filter (comp-filter*, prop-filter*, param-filter*)>
+<!ELEMENT calendar-query ((DAV:allprop | DAV:propname | DAV:prop)?, filter, timezone?)>
+<!ELEMENT calendar-data EMPTY>
+<!ELEMENT calendar-data (comp?, (expand | limit-recurrence-set)?, limit-freebusy-set?)>
+<!ELEMENT calendar-data (#PCDATA)>
+<!ATTLIST calendar-data content-type CDATA "text/calendar" version CDATA "2.0">
+<!ELEMENT comp ((allprop | prop*), (allcomp | comp*))>
+<!ATTLIST comp name CDATA #REQUIRED>
+<!ELEMENT allcomp EMPTY>
+<!ELEMENT allprop EMPTY>
+<!ELEMENT prop EMPTY>
+<!ATTLIST prop name CDATA #REQUIRED novalue (yes | no) "no">
+<!ELEMENT expand EMPTY>
+<!ATTLIST expand start CDATA #REQUIRED end CDATA #REQUIRED>
+<!ELEMENT limit-recurrence-set EMPTY>
+<!ATTLIST limit-recurrence-set start CDATA #REQUIRED end CDATA #REQUIRED>
+<!ELEMENT limit-freebusy-set EMPTY>
+<!ATTLIST limit-freebusy-set start CDATA #REQUIRED end CDATA #REQUIRED>
+<!ELEMENT filter (comp-filter)>
+<!ELEMENT comp-filter (is-not-defined | (time-range?, prop-filter*, comp-filter*))>
+<!ATTLIST comp-filter name CDATA #REQUIRED>
+<!ELEMENT prop-filter (is-not-defined | ((time-range | text-match)?, param-filter*))>
+<!ATTLIST prop-filter name CDATA #REQUIRED>
+<!ELEMENT param-filter (is-not-defined | text-match?)>
+<!ATTLIST param-filter name CDATA #REQUIRED>
+<!ELEMENT is-not-defined EMPTY>
+<!ELEMENT text-match (#PCDATA)>
+<!ATTLIST text-match collation CDATA "i;ascii-casemap" negate-condition (yes | no) "no">
+<!ELEMENT timezone (#PCDATA)>
+<!ELEMENT time-range EMPTY>
+<!ATTLIST time-range start CDATA #IMPLIED end CDATA #IMPLIED>
+<!ELEMENT calendar-multiget ((DAV:allprop | DAV:propname | DAV:prop)?, DAV:href+)>
+<!ELEMENT free-busy-query (time-range)>
