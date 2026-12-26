@@ -33,6 +33,8 @@ git GIT=bin/git
 jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
+chromedriver CHROMEDRIVER=bin/chromedriver
+ungoogled-chromium CHROMIUM=bin/chromium
 butler BUTLER=bin/butler
 radicale RADICALE=bin/radicale
 sqlite^bin SQLITE=bin/sqlite3
