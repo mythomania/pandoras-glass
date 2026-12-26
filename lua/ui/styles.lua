@@ -48,7 +48,7 @@ M.BASE = [[
 		text-align: inherit;
 	}
 	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
-	pre { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
+	pre, textarea[data-letters="fixed"] { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
 	/* An outline isn't possible here, so there are only lines above and below. */
 	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); text-decoration: underline overline 1px var(--selected-line, transparent); }
 

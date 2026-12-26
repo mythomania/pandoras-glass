@@ -1,7 +1,7 @@
 -- What there is to see where something is handed out (web.server): a link for one more device, the same as a picture to scan,
 -- and which devices were let in, each with a button that ends it. It is a description (ui.things), for a window or a dialog.
 --
---   connecting.new(options) -> connecting; options: { handing: web.server's, invite(): the link, instead of the handing's own; about(gives): what a device can reach, by what web.devices has of it; gives, copy(text), timers: those of the UI, from
+--   connecting.new(options) -> connecting; options: { handing: web.server's, invite(): the link, instead of the handing's own; about(device): what one of web.devices' list can reach; gives, copy(text), timers: those of the UI, from
 --     its ui.kept, memory }
 --     gives: what others can do then, as a sentence, such as "Whoever is connected can see and change your songs."
 --   connecting:things(look) -> a list of things. look: the rules named "scan", "code", "address", "actions", "device" and "about" in
@@ -12,6 +12,7 @@
 -- A link that was used or is too old is replaced by a new one, as long as somebody looks. One that nobody used stays good
 -- for its few minutes also when the window is closed, as it may have been copied.
 local changes = require("things.changes")
+local devices = require("web.devices")
 local looks = require("ui.looks")
 local memories = require("bind.memory")
 local paints = require("draw.paint")
@@ -28,7 +29,7 @@ local WIDE = 264
 local QUIET = 4
 local MINUTE_MS = 60000
 
---: Options = { handing = servers.Handing, invite = Optional(Function({}, { String })), about = Optional(Function({ String }, { String })), gives = String, copy = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
+--: Options = { handing = servers.Handing, invite = Optional(Function({}, { String })), about = Optional(Function({ devices.Listed }, { String })), gives = String, copy = Function({ String }, {}), timers = timers.Timers, memory = memories.Memory }
 
 local Connecting = {}
 Connecting.__index = Connecting
@@ -58,12 +59,7 @@ local function code_of(memory, link)
 end
 --: is_function(code_of, { memories.Memory, String }, { paints.Image })
 
--- Whether a link leads every device to itself, so that only a browser on this computer gets here by it.
-local function is_here(link)
-	--: is(link, String)
-	local host = link:match("^%l+://(%[[^%]]*%])") or link:match("^%l+://([^:/]+)") or ""
-	return host == "localhost" or host:sub(-10) == ".localhost" or host == "[::1]" or host:find("^127%.%d+%.%d+%.%d+$") ~= nil
-end
+local is_here = servers.is_here
 M.is_here = is_here
 
 -- The link that works at the moment.
@@ -135,7 +131,7 @@ end
 function Connecting:things(look)
 	--: is(look, looks.Sheet)
 	local o, noted = self.o, self.noted
-	local devices, link = o.handing.devices:list(), current(self)
+	local connected, link = o.handing.devices:list(), current(self)
 	noted:read("copied")
 	local scan = {
 		{ kind = "text", key = "how", text = self.code and "Scan this code with the other device, or open the link there. The link connects one device and expires after five minutes."
@@ -153,12 +149,12 @@ function Connecting:things(look)
 		{ kind = "heading", key = "title", text = "Connect a device" },
 		{ kind = "text", key = "gives", text = o.gives },
 		{ kind = "group", key = "scan", look = look.scan, children = scan },
-		{ kind = "heading", key = "devices", text = #devices == 0 and "No devices connected" or #devices == 1 and "1 device" or ("%d devices"):format(#devices) },
+		{ kind = "heading", key = "devices", text = #connected == 0 and "No devices connected" or #connected == 1 and "1 device" or ("%d devices"):format(#connected) },
 	}
 	--: is(all, List(things.Thing))
-	for _, device in ipairs(devices) do
+	for _, device in ipairs(connected) do
 		local name, pages = name_of(device.says), o.handing:pages(device.id)
-		local reaches = o.about and device.gives and o.about(device.gives) .. ", " or ""
+		local reaches = o.about and o.about(device) .. ", " or ""
 		all[#all + 1] = { kind = "group", key = device.id, look = look.device, label = name, children = {
 			{ kind = "text", key = "name", text = name },
 			{ kind = "text", key = "about", look = look.about, text = reaches .. (reaches == "" and "Connected " or "connected ") .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },

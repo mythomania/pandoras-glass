@@ -4,6 +4,7 @@ import * as changes from "./things/changes.js";
 import * as markup from "./ui/markup.js";
 import * as menus from "./ui/menu.js";
 import steps from "./ui/steps.js";
+import { ColoredTexts } from "./colored.js";
 import { leave, match, match_all, origin } from "./match.js";
 import { Planes, has_way, key_on, listen_to_planes, plane_at, press_on } from "./planes.js";
 import { Rows } from "./rows.js";
@@ -99,6 +100,9 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	const reader = changes.reader(soon);
 	const planes = new Planes(root, prefix, signal, kept, soon, { stepped, share });
 
+	const colored = new ColoredTexts();
+	signal?.addEventListener("abort", () => colored.close());
+
 	function update() {
 		is_due = false;
 		if (signal?.aborted) return;
@@ -118,6 +122,11 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
 			give_focus(node);
 		}
+		colored.update([...root.querySelectorAll("textarea, :is(main, section) > :is(p, pre)")].flatMap((node) => {
+			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
+			const coloring = thing?.kind === "field" ? thing.field.coloring : thing?.kind === "text" ? thing.coloring : undefined;
+			return coloring ? [{ node, coloring }] : [];
+		}));
 		focus_again();
 		for (const node of root.querySelectorAll("iframe")) fit(node);
 		for (const node of root.querySelectorAll("dialog")) {
