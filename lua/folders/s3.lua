@@ -47,7 +47,8 @@ return function(options)
 	function M.placed(key, found)
 		--: is(key, String)
 		--: is(found, Found)
-		return places.placed(key, { is = "file", name = found.name, file = objects.file(key, found), is_same_place = places_of.never, count_places = 1, remove = function(told) return objects.delete(key, found, told) end })
+		local latest = { found = found } --: is(latest, s3_objects.Latest)
+		return places.placed(key, { is = "file", name = found.name, file = objects.file(key, found, latest), is_same_place = places_of.never, count_places = 1, remove = function(told) return objects.delete(key, latest.found, told) end })
 	end
 	--: is_function(M.placed, { String, Found }, { folders.PlacedFile })
 

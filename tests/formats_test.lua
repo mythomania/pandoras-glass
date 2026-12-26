@@ -318,6 +318,23 @@ M.in_each_other = on_folder(function(world)
 	eq(read(world, list(world, outer)["all.tar.zst"]), "something else")
 end)
 
+-- Whoever changes something in it has changed the file, and knows its place still.
+M.changed_inside_and_then_renamed = on_folder(function(world)
+	world.own.write("a", "one")
+	world.shell([["$1" -q all.zip a]], world.need("zip", "ZIP_PROGRAM"))
+	local folder = world.folder(world.own.path)
+	local placed = list(world, folder)["all.zip"]
+	local first = list(world, world.inside("ZIP", placed.file).folder).a
+	local second = world.value(function(told) return first.file.replace("and two", told) end)
+	world.value(function(told) return second.replace("three", told) end)
+	local renamed = world.value(function(told) return first.rename("b", told) end)
+	eq(read(world, renamed), "three")
+	local other = world.value(function(told) return placed.rename("other.zip", told) end)
+	eq(names(world, world.inside("ZIP", other.file).folder), "file b")
+	world.value(other.remove)
+	eq(names(world, folder), "file a")
+end)
+
 -- What can't be written can still hold what could be: then that can't be changed either.
 M.what_cannot_be_written_around_it = on_folder(function(world)
 	world.own.write("a", "1")

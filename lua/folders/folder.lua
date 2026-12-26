@@ -11,10 +11,11 @@
 --       steps can be told several times. What is told as added can be a name that a Writing has until it's finished
 --   What is in it is an Entry, by `is`. Each is as it was when it was told, and isn't changed by what happens later:
 --     "file" and "folder": is_same_place(other): whether both are at the same place, whatever is there by now
---       rename(name, told), move_to(place, told): in one step: there is no time at which it's neither here nor there. Fails if something has that name already, or if the
---         file isn't the one that was told any more. move_to fails for a folder of another place, such as another server; move_by_copying is for that
---     "file": a PlacedFile. file: what is there
---       remove(told): takes it out of this folder. The file is gone if it had no other place. Fails if it isn't the one that was told any more
+--       rename(name, told), move_to(place, told): in one step: there is no time at which it's neither here nor there. Fails if something has that name already, or if
+--         somebody else has changed the file since. move_to fails for a folder of another place, such as another server; move_by_copying is for that
+--     "file": a PlacedFile. file: what is there. What was changed through this very `file`, or through what came of it, isn't somebody else's change: remove, rename and
+--         move_to go on with it, and what they tell has the file as it is by then
+--       remove(told): takes it out of this folder. The file is gone if it had no other place. Fails if somebody else has changed it since
 --       count_places: how many it has, in this folder and in others; nil if nobody knows. If it has several, file.replace is nil, as it could only be replaced at one
 --       make_separate(told): this place gets a copy, and so a file of its own
 --     "folder": a Folder itself. remove_if_empty(told): fails if there is something in it. rename, move_to: with all that is in it. is_same_as(other): the same folder, also
@@ -34,6 +35,7 @@
 --   folder.leads_out(path, leads_to): whether a link in the folder `path` of something, "" or "a/b", leads out of it
 -- For impls:
 --   folder.problem_of_name(name) -> why nothing can be called that, or nil
+--   An impl of `file` lets its PlacedFile know what each change has made of it.
 --   folder.subfolder(name, folder, own) -> a Subfolder. own: what a Folder doesn't have
 local files = require("files.file")
 local results = require("results")

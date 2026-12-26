@@ -46,7 +46,7 @@ M.places.in_xandikos = served(function(world, own, port)
 end)
 function M.places.in_a_folder(world, support, kind)
 	local own, ending = world.directory(), kind == "calendar" and ".ics" or ".vcf"
-	return { cards = require("cards.in_folder")({ folder = world.folder(own.path), ending = ending }), put = function(name, text) own.write(name .. ending, text) end }
+	return { cards = require("cards.in_folder")({ tools = world.tools, folder = world.folder(own.path), ending = ending }), put = function(name, text) own.write(name .. ending, text) end }
 end
 function M.places.in_a_file(world, support, kind)
 	local own = world.directory()

@@ -43,7 +43,7 @@ return function(options)
 			local items = {} --: is(items, List(files.File))
 			for _, one in ipairs(answer.Contents or {}) do
 				local key = one.Key or ""
-				if fits(key) then items[#items + 1] = objects.file(key, { name = key, size = one.Size or 0, changed_at = times.seconds(one.LastModified or ""), tag = one.ETag or "" }) end
+				if fits(key) then items[#items + 1] = objects.file(key, { name = key, size = one.Size or 0, changed_at = times.seconds(one.LastModified or ""), tag = one.ETag or "" }, nil) end
 			end
 			local next_token = answer.NextContinuationToken
 			told(results.part(items, next_token and function(more) return list(fits, next_token, more) end))
@@ -60,7 +60,7 @@ return function(options)
 		return { key = key, about = wanted.about }
 	end
 	--: is_function(placed, { List(property.Property) }, { Optional({ key = String, about = s3_objects.About }), Optional(String) })
-	local function making(key) return function(found) return objects.file(key, found) end end
+	local function making(key) return function(found) return objects.file(key, found, nil) end end
 	--: is_function(making, { String }, { Function({ Found }, { files.File }) })
 
 	local own = { find = function(wanted, told)

@@ -1,52 +1,36 @@
 -- Cards as files in a folder, one for each, as vdirsyncer, khal and khard have them.
 --
---   in_folder({ folder, ending, remove_all }) -> card.Cards. ending: ".ics" or ".vcf"; others are left alone. remove_all: removes the folder itself, or nil if that can't be
+--   in_folder({ tools, folder, ending, remove_all }) -> card.Cards. ending: ".ics" or ".vcf"; others are left alone. remove_all: removes the folder itself, or nil if that can't be
 local card = require("cards.card")
 local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 
---: Options = { folder = folders.Folder, ending = String, remove_all = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: Options = { tools = results.Tools, folder = folders.Folder, ending = String, remove_all = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
 
--- A place whose file was replaced isn't the one that was told any more, so it's looked for again, and only removed with the text that is known.
-local function remove_again(folder, name, text)
-	--: is(folder, folders.Folder)
-	--: is(name, String)
-	--: is(text, String)
-	return function(told)
-		--: is(told, results.Told(results.Nothing))
-		local steps = results.steps()
-		steps.now(folders.find(folder, name, function(found)
-			if found.is ~= "done" then return told(found) end
-			local entry = found.value
-			if entry.is ~= "file" then return told(results.failed(name .. " was changed since")) end
-			steps.now(entry.file.read(function(read)
-				if read.is ~= "done" then return told(read) end
-				local remove = entry.remove
-				if read.value == text and remove then steps.now(remove(told)) else told(results.failed(name .. " was changed since")) end
-			end))
-		end))
-		return steps.running
-	end
-end
---: is_function(remove_again, { folders.Folder, String, String }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
-
-local function make(folder, placed, file, text, remove)
-	--: is(folder, folders.Folder)
+local function make(tools, placed, file, text)
+	--: is(tools, results.Tools)
 	--: is(placed, folders.PlacedFile)
 	--: is(file, files.File)
 	--: is(text, String)
-	--: is(remove, Optional(Function({ results.Told(results.Nothing) }, { results.Running })))
-	local replace = file.replace
+	local replace, remove, is_replaced = file.replace, placed.remove, false
 	return { key = placed.name, text = text, replace = replace and function(new, told)
-		return replace(new, function(result) if result.is == "done" then told(results.done(make(folder, placed, result.value, new, remove and remove_again(folder, placed.name, new)))) else told(result) end end)
-	end, remove = remove }
+		return replace(new, function(result)
+			if result.is ~= "done" then return told(result) end
+			is_replaced = true
+			told(results.done(make(tools, placed, result.value, new)))
+		end)
+	end, remove = remove and function(told)
+		-- The place goes on with what was made of its file, but this card is the text it was read with.
+		if is_replaced then return results.later(tools, told, results.failed(placed.name .. " was changed since")) end
+		return remove(told)
+	end }
 end
---: is_function(make, { folders.Folder, folders.PlacedFile, files.File, String, Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }, { card.Card })
+--: is_function(make, { results.Tools, folders.PlacedFile, files.File, String }, { card.Card })
 
 local function in_folder(options)
 	--: is(options, Options)
-	local folder, ending = options.folder, options.ending
+	local tools, folder, ending = options.tools, options.folder, options.ending
 	local add_file = folder.add_file
 	return { list = function(_, told)
 		local steps, all = results.steps(), {}
@@ -64,7 +48,7 @@ local function in_folder(options)
 				steps.now(placed.file.read(function(read)
 					if read.is ~= "done" then return told(read) end
 					left[#left] = nil
-					all[#all + 1] = make(folder, placed, placed.file, read.value, placed.remove)
+					all[#all + 1] = make(tools, placed, placed.file, read.value)
 					go_on()
 				end))
 			end
@@ -74,7 +58,7 @@ local function in_folder(options)
 		return steps.running
 	end, add = add_file and function(new, told)
 		return add_file({ name = new.uid:gsub("[^%w@._-]", "-"):gsub("^%.", "-"):sub(1, 200) .. ending, content = new.text }, function(result)
-			if result.is == "done" then told(results.done(make(folder, result.value, result.value.file, new.text, result.value.remove))) else told(result) end
+			if result.is == "done" then told(results.done(make(tools, result.value, result.value.file, new.text))) else told(result) end
 		end)
 	end, remove_all = options.remove_all }
 end

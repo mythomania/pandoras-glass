@@ -30,6 +30,7 @@ local sockets = require("linux.sockets")
 --: local Value = apart_values.Value
 --: local Status = linux_files.Status
 --: Known = { path = String, identity = String, status = Status }
+--: Latest = { status = Status }
 
 -- Bytes of one message.
 local PIECE = 4 * 2 ^ 20
@@ -263,11 +264,16 @@ return function(options)
 		end
 		--: is_function(move, { String, Optional(Status), folders.NewPlace, Function({ results.Trouble }, {}), Function({ String, Status }, {}) }, { Running })
 
-		function M.file(full, name, status)
+		-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+		function M.file(full, name, status, latest)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(status, Status)
-			local function changed(now) return M.file(full, name, now) end
+			--: is(latest, Latest)
+			local function changed(now)
+				latest.status = now
+				return M.file(full, name, now, latest)
+			end
 			--: is_function(changed, { Status }, { files.File })
 			local known = { path = full, identity = identities.of(full), status = status } --: is(known, Known)
 			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, is_program = status.rights % 128 >= 64,
@@ -320,13 +326,14 @@ return function(options)
 			known_files[own] = known
 			return own
 		end
-		--: is_function(M.file, { String, String, Status }, { files.File })
+		--: is_function(M.file, { String, String, Status, Latest }, { files.File })
 
 		function M.placed(full, name, status)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(status, Status)
-			local beside, file = full:sub(1, #full - #name), M.file(full, name, status)
+			local latest = { status = status } --: is(latest, Latest)
+			local beside, file = full:sub(1, #full - #name), M.file(full, name, status, latest)
 			local make_separate = nil
 			--: is(make_separate, Optional(Function({ results.Told(folders.PlacedFile) }, { Running })))
 			if status.places > 1 then
@@ -338,16 +345,16 @@ return function(options)
 			local own = { is = "file", name = name, file = file, count_places = status.places, make_separate = make_separate,
 				is_same_place = function(other) return known_places[other] == full end,
 				remove = function(told)
-					ask("remove", { full, status_value(status) }, true, told, function()
+					ask("remove", { full, status_value(latest.status) }, true, told, function()
 						identities.removed(full)
 						told(results.nothing)
 					end)
 					return { stop = function() end }
 				end,
 				rename = function(to, told)
-					return checked(to, told, function() return rename(full, status, beside .. to, told, function(now) told(results.done(M.placed(beside .. to, to, now))) end) end)
+					return checked(to, told, function() return rename(full, latest.status, beside .. to, told, function(now) told(results.done(M.placed(beside .. to, to, now))) end) end)
 				end,
-				move_to = function(place, told) return move(full, status, place, told, function(to, now) told(results.done(M.placed(to, place.name, now))) end) end } --: is(own, folders.PlacedFile)
+				move_to = function(place, told) return move(full, latest.status, place, told, function(to, now) told(results.done(M.placed(to, place.name, now))) end) end } --: is(own, folders.PlacedFile)
 			known_places[own] = full
 			return own
 		end

@@ -27,6 +27,7 @@ local services = require("net.service")
 --: local Outcome = services.Outcome
 -- name: for people. tag: the store's mark for this content (ETag)
 --: Found = { name = String, size = Number, changed_at = Optional(Number), tag = String }
+--: Latest = { found = Found }
 --: About = { tags = List(s3.Tag), metadata = Map(String, String), content_type = Optional(String) }
 --: Headers = { tagging = Optional(String), metadata = Optional(Map(String, String)), content_type = Optional(String) }
 
@@ -318,10 +319,15 @@ function S.new(options)
 	end
 	--: is_function(changing, { String, Found, named_texts.How }, { Function({ property.Property, results.Told(Nothing) }, { Running }) })
 
-	function M.file(key, found)
+	-- latest: is told what was made of the file here, for a PlacedFile; or nil
+	function M.file(key, found, latest)
 		--: is(key, String)
 		--: is(found, Found)
-		local function make(now) return M.file(key, now) end
+		--: is(latest, Optional(Latest))
+		local function make(now)
+			if latest then latest.found = now end
+			return M.file(key, now, latest)
+		end
 		--: is_function(make, { Found }, { files.File })
 		return places.file(key, {
 			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, loses_if_changed = {},
@@ -363,7 +369,7 @@ function S.new(options)
 			remove_detail = changing(key, found, "remove"),
 		})
 	end
-	--: is_function(M.file, { String, Found }, { files.File })
+	--: is_function(M.file, { String, Found, Optional(Latest) }, { files.File })
 
 	return M
 end

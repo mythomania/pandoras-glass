@@ -113,6 +113,11 @@ printer or a picture viewer, depends on this and nothing else.
 **Taking away and deleting.** `file.remove_detail(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
 `file.delete_everywhere` deletes the file, whatever has it. It isn't there where that can't be done, as for a file with several names on a disk: nobody knows the others.
 
+**Changing a file and then its place.** `file.replace` tells a new File, and knows nothing of places. `placed.rename`, `placed.move_to` and `placed.remove` still work after it,
+as they fail only for what somebody else has changed: a change through this very `placed.file` is one's own, also if it was made further inside, in an archive that the file is. So
+whoever is handed only the File can change it, and whoever has the place needn't be told. Another PlacedFile of the same place, told by listing once more, knows nothing of that and fails,
+as before.
+
 **One file, several names.** On a disk a file can be at several places (hard links). `is_same_as` asks for the same file, `is_same_place` for the same place: after
 renaming it's the same file at another place, and after deleting it and making a new one another file at the same place. `folder.add_same_file` gives a file one more place.
 Such a file can't be replaced: the disk can only do that at one of its places, in one step. So `replace` is nil then, and `placed.make_separate` gives that place a
