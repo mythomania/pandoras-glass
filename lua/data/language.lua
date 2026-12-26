@@ -2,7 +2,7 @@
 -- A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 are what is written there.
 --
 -- Places are in bytes from 0, up to and without `to`.
---   Language: read(text) -> Doc. pieces(text, needs_names) -> what was pasted, as New, or nil and why not. source_of(typed, kind) -> what is written for something that a person has typed as that kind ("" for any), or nil and why not. typed_of(entry) -> what they see and
+--   Language: read(text) -> Doc. pieces(text, needs_names) -> what was pasted, as New, or nil and why not. copied(text, entries) -> what `pieces` reads again. source_of(typed, kind) -> what is written for something that a person has typed as that kind ("" for any), or nil and why not. typed_of(entry) -> what they see and
 --     type instead of its source, and whether that is the source itself, as no line of text could say it
 --   Doc: inside(at, key) -> what is in the list or record whose value begins there; WHOLE: of the file itself. around(byte) -> the entries that this byte is in, from the outside in
 --     mistakes() -> all that can't be read as it should, in the order of the text
@@ -29,6 +29,6 @@ M.WHOLE = -1
 --: New = { name = Optional(String), source = String }
 --: Mistake = { at = Number, why = String }
 --: Doc = { text = String, inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({}, { List(Mistake) }), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
---: Language = { read = Function({ String }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ String, Entry }, { String, Boolean }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+--: Language = { read = Function({ String }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ String, Entry }, { String, Boolean }), copied = Function({ String, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
 
 return M

@@ -490,8 +490,9 @@ function M.open(program, first, saved, told)
 		-- What is just being done with a tool isn't a step yet.
 		local function put_away()
 			if not editing then return end
-			editing.give_up()
-			edit(false)
+			local tool = editing
+			tool.give_up()
+			if not tool.stays then edit(false) end
 		end
 		if step_of(false) then add("undo", now(function()
 			put_away()
@@ -555,7 +556,8 @@ function M.open(program, first, saved, told)
 	local function label_of(id)
 		--: is(id, String)
 		local person = people[id]
-		local label = person and person.label or id
+		local own_label = view and view.label
+		local label = own_label and own_label(id) or person and person.label or id
 		-- What is taken back has to be seen before it is.
 		local what = id == "undo" and step_of(false) or id == "redo" and step_of(true) or id == "give_up_step" and failed and "“" .. failed.text .. "”" or nil
 		return what and label .. " " .. what or label
@@ -856,6 +858,7 @@ function M.open(program, first, saved, told)
 				if not near:key(key) and name then press("thing", name, true, event) end
 				return true
 			end
+			if not given.input:field() and given.input:uses(key) then return false end
 			-- Who types wants to see what is typed.
 			if key.text and not key.ctrl then stands:hide() end
 			return name ~= nil and press("thing", name, given.input:field() ~= nil, event)
@@ -1138,7 +1141,7 @@ function M.open(program, first, saved, told)
 			end)
 		end
 		--: is_function(read_again, { results.Told(String) }, {})
-		by.open({ thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save,
+		by.open({ thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, replace = function(bytes, hear)
 				local at = exact_at
 				if not at then return hear(results.failed("It wasn't read.")) end

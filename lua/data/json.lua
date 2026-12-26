@@ -695,6 +695,19 @@ return function(o)
 		-- What looks like more than a word was meant as more.
 		if OPENS[byte(bare) or 0] or byte(bare) == QUOTE then return nil, one and one.why or "This can't be read as JSON." end
 		return quoted(typed), nil
+	end, copied = function(text, all)
+		--: is(text, String); is(all, List(Entry))
+		local step, lines, have_names = step_in(text), {}, #all > 0
+		--: is(lines, List(String))
+		for _, one in ipairs(all) do have_names = have_names and one.name ~= nil end
+		for i, one in ipairs(all) do
+			local name, value = one.name, put_at(sub(text, one.value_from + 1, one.value_to), have_names and step or "", step)
+			lines[i] = have_names and name and quoted(name) .. ": " .. value or value
+		end
+		if not have_names then return table.concat(lines, "\n") end
+		local only = lines[1]
+		if only and #lines == 1 and not only:find("\n", 1, true) then return "{ " .. only .. " }" end
+		return "{\n" .. step .. table.concat(lines, ",\n" .. step) .. "\n}"
 	end, pieces = function(pasted, needs_names)
 		--: is(pasted, String); is(needs_names, Boolean)
 		pasted = pasted:gsub("\r\n", "\n")
