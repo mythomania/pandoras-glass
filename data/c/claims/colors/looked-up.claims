@@ -1,7 +1,7 @@
 -- Claims about libcolors.so, which is tools/colors.c and tree-sitter. Both files here are ours, so whoever changes them looks here, too.
 
 --: needs_no_start()
---:   seen_in_code("colors 2", "tools/colors.c:208")
+--:   seen_in_code("colors 2", "tools/colors.c:215")
 --    all->parser = ts_parser_new();
 --: takes_any_order(colors)
 --:   documented("colors 2", "data/c/colors/colors.h:1")
@@ -12,64 +12,64 @@
 --:     documented("colors 2", "data/c/colors/colors.h:9")
 --      "colors-2". Another number as soon as anything here changes.
 --:   is_string(result)
---:     seen_in_code("colors 2", "tools/colors.c:113")
+--:     seen_in_code("colors 2", "tools/colors.c:120")
 --      return "colors-2";
 --:   is_static(result)
---:     seen_in_code("colors 2", "tools/colors.c:113")
+--:     seen_in_code("colors 2", "tools/colors.c:120")
 --      return "colors-2";
 --:   never_fails()
---:     seen_in_code("colors 2", "tools/colors.c:113")
+--:     seen_in_code("colors 2", "tools/colors.c:120")
 --      return "colors-2";
 --: end
 
 --: function c.colors_new()
 --:   is_new(result)
---:     seen_in_code("colors 2", "tools/colors.c:206")
+--:     seen_in_code("colors 2", "tools/colors.c:213")
 --      colors *all = calloc(1, sizeof *all);
 --:   is_failure(NULL)
---:     seen_in_code("colors 2", "tools/colors.c:207")
+--:     seen_in_code("colors 2", "tools/colors.c:214")
 --      if (!all) return NULL;
 --:   is_released_by(result, colors_free)
---:     seen_in_code("colors 2", "tools/colors.c:536")
+--:     seen_in_code("colors 2", "tools/colors.c:566")
 --      free(all->text), free(all->layers), free(all->pieces), free(all);
 --: end
 
 --: function c.colors_free(all)
 --:   releases(all)
---:     seen_in_code("colors 2", "tools/colors.c:536")
+--:     seen_in_code("colors 2", "tools/colors.c:566")
 --      free(all->text), free(all->layers), free(all->pieces), free(all);
 --: end
 
 --: function c.colors_language(all, path, symbol, names)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:327")
+--:     seen_in_code("colors 2", "tools/colors.c:357")
 --      all->languages[all->language_count] = language;
 --:   is_string(path)
---:     seen_in_code("colors 2", "tools/colors.c:320")
+--:     seen_in_code("colors 2", "tools/colors.c:350")
 --      void *library = load(path);
 --:   takes_any(path)
---:     seen_in_code("colors 2", "tools/colors.c:320")
+--:     seen_in_code("colors 2", "tools/colors.c:350")
 --      void *library = load(path);
 --:   keeps_nothing(path)
---:     seen_in_code("colors 2", "tools/colors.c:320")
+--:     seen_in_code("colors 2", "tools/colors.c:350")
 --      void *library = load(path);
 --:   is_string(symbol)
---:     seen_in_code("colors 2", "tools/colors.c:320")
+--:     seen_in_code("colors 2", "tools/colors.c:350")
 --      void *library = load(path);
 --:   takes_any(symbol)
---:     seen_in_code("colors 2", "tools/colors.c:320")
+--:     seen_in_code("colors 2", "tools/colors.c:350")
 --      void *library = load(path);
 --:   keeps_nothing(symbol)
---:     seen_in_code("colors 2", "tools/colors.c:320")
+--:     seen_in_code("colors 2", "tools/colors.c:350")
 --      void *library = load(path);
 --:   is_string(names)
---:     seen_in_code("colors 2", "tools/colors.c:325")
+--:     seen_in_code("colors 2", "tools/colors.c:355")
 --      if (!language || !(language->names = strdup(names))) return -1;
 --:   takes_any(names)
---:     seen_in_code("colors 2", "tools/colors.c:325")
+--:     seen_in_code("colors 2", "tools/colors.c:355")
 --      if (!language || !(language->names = strdup(names))) return -1;
 --:   keeps_nothing(names)
---:     seen_in_code("colors 2", "tools/colors.c:325")
+--:     seen_in_code("colors 2", "tools/colors.c:355")
 --      if (!language || !(language->names = strdup(names))) return -1;
 --:   is_failure(-1)
 --:     documented("colors 2", "data/c/colors/colors.h:22")
@@ -78,25 +78,25 @@
 
 --: function c.colors_query(all, language, is_inner, first_wins, text, length)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:490")
+--:     seen_in_code("colors 2", "tools/colors.c:520")
 --      struct language *language = language_of(all, number);
 --:   takes_any(language)
---:     seen_in_code("colors 2", "tools/colors.c:332")
+--:     seen_in_code("colors 2", "tools/colors.c:362")
 --      return number >= 0 && number < all->language_count ? all->languages[number] : NULL;
 --:   takes_any(is_inner)
---:     seen_in_code("colors 2", "tools/colors.c:497")
+--:     seen_in_code("colors 2", "tools/colors.c:527")
 --      struct query *own = is_inner ? &language->inner : &language->colors;
 --:   takes_any(first_wins)
---:     seen_in_code("colors 2", "tools/colors.c:499")
+--:     seen_in_code("colors 2", "tools/colors.c:529")
 --      *own = (struct query){ .query = query, .content = UINT32_MAX, .name = UINT32_MAX, .first_wins = first_wins != 0 };
 --:   is_length_of(length, text)
---:     seen_in_code("colors 2", "tools/colors.c:494")
+--:     seen_in_code("colors 2", "tools/colors.c:524")
 --      TSQuery *query = ts_query_new(language->grammar, (const char *)text, length, &wrong_at, &error);
 --:   takes_any(text)
 --:     documented("colors 2", "data/c/colors/colors.h:3")
 --      can be given, and any bytes: what isn't there gives nothing, or fails.
 --:   keeps_nothing(text)
---:     seen_in_code("colors 2", "tools/colors.c:494")
+--:     seen_in_code("colors 2", "tools/colors.c:524")
 --      TSQuery *query = ts_query_new(language->grammar, (const char *)text, length, &wrong_at, &error);
 --:   is_failure_below(0)
 --:     documented("colors 2", "data/c/colors/colors.h:27")
@@ -105,19 +105,19 @@
 
 --: function c.colors_names(all, language, room, size)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:541")
+--:     seen_in_code("colors 2", "tools/colors.c:571")
 --      if (!language || !language->colors.query) return 0;
 --:   takes_any(language)
---:     seen_in_code("colors 2", "tools/colors.c:332")
+--:     seen_in_code("colors 2", "tools/colors.c:362")
 --      return number >= 0 && number < all->language_count ? all->languages[number] : NULL;
 --:   is_length_of(size, room)
 --:     documented("colors 2", "data/c/colors/colors.h:29")
 --      Writes the names that a language's query gives, each with a zero byte after it, as much of them as fits. Returns their length.
 --:   only_writes(room)
---:     seen_in_code("colors 2", "tools/colors.c:548")
+--:     seen_in_code("colors 2", "tools/colors.c:578")
 --      memcpy(room + to, name, length);
 --:   keeps_nothing(room)
---:     seen_in_code("colors 2", "tools/colors.c:548")
+--:     seen_in_code("colors 2", "tools/colors.c:578")
 --      memcpy(room + to, name, length);
 --:   never_fails()
 --:     documented("colors 2", "data/c/colors/colors.h:29")
@@ -126,19 +126,19 @@
 
 --: function c.colors_text(all, language, text, length)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:527")
+--:     seen_in_code("colors 2", "tools/colors.c:557")
 --      forget_layers(all, 0);
 --:   takes_any(language)
---:     seen_in_code("colors 2", "tools/colors.c:332")
+--:     seen_in_code("colors 2", "tools/colors.c:362")
 --      return number >= 0 && number < all->language_count ? all->languages[number] : NULL;
 --:   is_length_of(length, text)
---:     seen_in_code("colors 2", "tools/colors.c:593")
+--:     seen_in_code("colors 2", "tools/colors.c:623")
 --      memcpy(all->text + 4096, text, length);
 --:   takes_any(text)
---:     seen_in_code("colors 2", "tools/colors.c:593")
+--:     seen_in_code("colors 2", "tools/colors.c:623")
 --      memcpy(all->text + 4096, text, length);
 --:   keeps_nothing(text)
---:     seen_in_code("colors 2", "tools/colors.c:593")
+--:     seen_in_code("colors 2", "tools/colors.c:623")
 --      memcpy(all->text + 4096, text, length);
 --:   is_failure(-1)
 --:     documented("colors 2", "data/c/colors/colors.h:32")
@@ -147,19 +147,19 @@
 
 --: function c.colors_edit(all, count, edits, length)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:605")
+--:     seen_in_code("colors 2", "tools/colors.c:635")
 --      uint32_t place = numbers[0], removed = numbers[1], added = numbers[2];
 --:   takes_any(count)
---:     seen_in_code("colors 2", "tools/colors.c:601")
+--:     seen_in_code("colors 2", "tools/colors.c:631")
 --      if (at > length) return -1;
 --:   is_length_of(length, edits)
---:     seen_in_code("colors 2", "tools/colors.c:601")
+--:     seen_in_code("colors 2", "tools/colors.c:631")
 --      if (at > length) return -1;
 --:   takes_any(edits)
---:     seen_in_code("colors 2", "tools/colors.c:606")
+--:     seen_in_code("colors 2", "tools/colors.c:636")
 --      if (place > all->length || removed > all->length - place || added > length - at || !give_room(all, place, added)) return -1;
 --:   keeps_nothing(edits)
---:     seen_in_code("colors 2", "tools/colors.c:611")
+--:     seen_in_code("colors 2", "tools/colors.c:641")
 --      memcpy(all->text + all->gap, edits + at, added);
 --:   is_failure(-1)
 --:     documented("colors 2", "data/c/colors/colors.h:35")
@@ -168,7 +168,7 @@
 
 --: function c.colors_read(all)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:641")
+--:     seen_in_code("colors 2", "tools/colors.c:671")
 --      return all->layer_count > 0 && read_layer(all, &all->layers[0]) ? 0 : -1;
 --:   is_failure(-1)
 --:     documented("colors 2", "data/c/colors/colors.h:37")
@@ -177,22 +177,22 @@
 
 --: function c.colors_find(all, from, to, room, size)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:900")
+--:     seen_in_code("colors 2", "tools/colors.c:930")
 --      if (to > all->length) to = all->length;
 --:   takes_any(from)
---:     seen_in_code("colors 2", "tools/colors.c:901")
+--:     seen_in_code("colors 2", "tools/colors.c:931")
 --      if (from >= to || all->layer_count == 0 || !all->layers[0].tree) return 0;
 --:   takes_any(to)
---:     seen_in_code("colors 2", "tools/colors.c:900")
+--:     seen_in_code("colors 2", "tools/colors.c:930")
 --      if (to > all->length) to = all->length;
 --:   is_length_of(size, room)
---:     seen_in_code("colors 2", "tools/colors.c:899")
+--:     seen_in_code("colors 2", "tools/colors.c:929")
 --      size_t most = size / 12;
 --:   only_writes(room)
---:     seen_in_code("colors 2", "tools/colors.c:939")
+--:     seen_in_code("colors 2", "tools/colors.c:969")
 --      memcpy(room + (size_t)(count - 1) * 12, last, sizeof last);
 --:   keeps_nothing(room)
---:     seen_in_code("colors 2", "tools/colors.c:939")
+--:     seen_in_code("colors 2", "tools/colors.c:969")
 --      memcpy(room + (size_t)(count - 1) * 12, last, sizeof last);
 --:   is_failure(-1)
 --:     documented("colors 2", "data/c/colors/colors.h:41")
@@ -201,13 +201,13 @@
 
 --: function c.colors_shut(files)
 --:   is_string(files)
---:     seen_in_code("colors 2", "tools/colors.c:245")
+--:     seen_in_code("colors 2", "tools/colors.c:273")
 --      for (const char *end; done && (end = strchr(files, '\n')); files = end + 1) {
 --:   takes_any(files)
---:     seen_in_code("colors 2", "tools/colors.c:245")
+--:     seen_in_code("colors 2", "tools/colors.c:273")
 --      for (const char *end; done && (end = strchr(files, '\n')); files = end + 1) {
 --:   keeps_nothing(files)
---:     seen_in_code("colors 2", "tools/colors.c:246")
+--:     seen_in_code("colors 2", "tools/colors.c:274")
 --      char *path = strndup(files, end - files);
 --:   is_failure(-1)
 --:     documented("colors 2", "data/c/colors/colors.h:19")
@@ -216,16 +216,16 @@
 
 --: function c.colors_missing(all, room, size)
 --:   keeps_nothing(all)
---:     seen_in_code("colors 2", "tools/colors.c:361")
+--:     seen_in_code("colors 2", "tools/colors.c:391")
 --      all->missing_length = 0;
 --:   is_length_of(size, room)
---:     seen_in_code("colors 2", "tools/colors.c:359")
+--:     seen_in_code("colors 2", "tools/colors.c:389")
 --      if (length > size) return -1;
 --:   only_writes(room)
---:     seen_in_code("colors 2", "tools/colors.c:360")
+--:     seen_in_code("colors 2", "tools/colors.c:390")
 --      memcpy(room, all->missing, length);
 --:   keeps_nothing(room)
---:     seen_in_code("colors 2", "tools/colors.c:360")
+--:     seen_in_code("colors 2", "tools/colors.c:390")
 --      memcpy(room, all->missing, length);
 --:   is_failure(-1)
 --:     documented("colors 2", "data/c/colors/colors.h:44")

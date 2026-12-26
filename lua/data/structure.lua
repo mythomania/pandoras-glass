@@ -12,16 +12,19 @@
 --     shown(entry): a value as it's seen in a line, a text only in quotes where it could be taken for something else. can_be(entry, kind): whether make(kind) can do it. typed_of(entry): as the language has it. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
 --     change(what): the "name" or the "value" is typed; yes becomes no. make(kind): "text" or "number" of what is there. add(), move(by), find(text), next_mistake(). remove(), removing(): what that does, in
 --     words, or nil if there's nothing to remove
+--     doc() -> the text as it's read now (data.language). entry_of(key). put(parts, after, kind): changes the text, and nobody is taken there. go_to(key): opens what it's in
 --     mistakes() -> how many there are, or nil if that would take long; wrong() -> what is wrong with the file as a whole, or nil
 local asking = require("ui.asking")
 local changes = require("things.changes")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local descriptions = require("data.description")
+local edits = require("text.edit")
 local fields = require("ui.field")
 local language = require("data.language")
 local lists = require("ui.list")
 local parts = require("data.parts")
+local pieces = require("text.pieces")
 local types = require("net.types")
 
 local M = {}
@@ -30,17 +33,24 @@ local M = {}
 --: local Doc = language.Doc
 --: local Edit = language.Edit
 --: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.Choice, asking = asking.Asking, name = String, now_ms = Function({}, { Number }), say = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}) }
--- count: how many are beside it, with it. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
+-- count: how many are beside it, with it. over: the line of what it's in, by its number, or 0. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
 -- holds: what counts instead, if that is known.
 --: Unset = { names = List(String), holds = Optional(String) }
---: Line = { entry = Entry, level = Number, count = Number, is_open = Optional(Boolean), in_at = Number, in_key = String, type = Optional(types.Type), about = Optional(String), why = Optional(String), unset = Optional(Unset) }
+--: Line = { entry = Entry, level = Number, count = Number, over = Number, is_open = Optional(Boolean), in_at = Number, in_key = String, type = Optional(types.Type), about = Optional(String), why = Optional(String), unset = Optional(Unset) }
 -- What is being typed: the name or the value of the one at key. of it: is_new: it isn't in the text yet, and comes behind `after` others into what begins at in_at.
 --: Typing = { key = String, what = String, field = fields.Field, entry = Optional(Entry), new = Optional(Draft), unset = Optional(Line) }
 --: Draft = { in_at = Number, in_key = String, after = Number, name = Optional(String), needs_name = Boolean, level = Number }
 
+-- What is seen of a list or record that is open: a line for each of its items, but for some that are more. As there can be a million, a line is only made when somebody asks. start: how many lines are above its first one.
+--: Block = { inside = language.Inside, level = Number, type = Optional(types.Type), start = Number, has_draft = Boolean, more = List(More), size = Number }
+-- An item with others below it. index: its line in the block. own: how many lines it has itself: 0 for what is only shown as what is in it. then_: how many lines come after its own before those of the next item.
+--: More = { item = Number, index = Number, own = Number, then_ = Number, inner = Optional(Block) }
+-- made, by_key: those lines that somebody has asked for. open: the keys of what is open, and where it begins.
+--: Lines = { root = Block, made = Map(Number, Line), by_key = Map(String, Number), open = List(String), opened = List(Number) }
+
 -- What is seen at once of a small file, in lines, so that nobody has to open what would fit anyway; only looked at up to so many bytes.
 local ALL_OPEN, SMALL_BYTES = 30, 16384
--- Up to so many bytes, mistakes are looked for by itself after each change; that took 0.2 s for a megabyte.
+-- Up to so many bytes, mistakes are looked for by itself, which takes 0.2 s for a megabyte; above, once somebody asks. Then they stay known, where the language can carry them on.
 local MOST_FOR_MISTAKES = 2 ^ 19
 -- The key of what isn't in the text yet; no key of an entry begins so.
 local NEW = "new"
@@ -76,22 +86,23 @@ function M.new(o)
 	--: is(o, Options)
 	local field, choice, noted = o.field, o.choice, changes.new()
 	-- Read once somebody looks: the file may be shown as text, and be large.
-	local doc = o.language.read("")
-	local lines, by_key, order = {}, {}, {}
-	--: is(lines, List(Line)); is(by_key, Map(String, Number)); is(order, List(String))
+	local doc, is_begun = o.language.read(pieces.of(""), nil), false
+	-- Where the text was changed since `doc` was read: what was there from `from` to `to`, which is longer by `by` now.
+	--: Edited = { from = Number, to = Number, by = Number }
+	local edited = nil --: is(edited, Optional(Edited))
 	-- Where what is open begins, which goes along with what is typed before it; and by key, what is to be open once the text is read again.
 	local opened, to_open = {}, {}
 	--: is(opened, Set(Number)); is(to_open, Set(String))
 	local is_read, can_change, is_all_open = false, false, false
 	local typing = nil --: is(typing, Optional(Typing))
-	local list = nil --: is(list, Optional(lists.ListBox))
+	local list, now_seen = nil, nil --: is(list, Optional(lists.ListBox)); is(now_seen, Optional(Lines))
 	for _, key in ipairs(o.opened or {}) do to_open[key] = true end
 	local described = o.description
 	-- By key, as what isn't set begins nowhere.
 	local unset_open = {} --: is(unset_open, Set(String))
 	for _, key in ipairs(o.opened or {}) do if key:sub(1, #UNSET) == UNSET then unset_open[key] = true end end
 	for _, name in ipairs(not o.opened and described and described.opens or {}) do unset_open[UNSET .. "/" .. name], to_open["/0/" .. name] = true, true end
-	is_all_open = o.opened == nil and #field:text() <= SMALL_BYTES
+	is_all_open = o.opened == nil and pieces.length(field.on.content) <= SMALL_BYTES
 
 	-- The lines -----------------------------------------------------------------------------------
 
@@ -99,124 +110,271 @@ function M.new(o)
 	local function top_of(now)
 		--: is(now, Doc)
 		local whole = now.inside(language.WHOLE, "")
-		local one = whole.entries[1]
-		return whole, #whole.entries == 1 and one and holds_others(one) and one or nil
+		local one = whole.entry(1)
+		return whole, whole.count == 1 and one and holds_others(one) and one or nil
 	end
 	--: is_function(top_of, { Doc }, { language.Inside, Optional(Entry) })
-	-- everything: what is closed, too. Then nothing is remembered of it.
-	local function gather(everything)
+	-- Where the entry with this key is, or nil.
+	local function entry_of(key)
+		--: is(key, String)
+		local inside = doc.inside(language.WHOLE, "")
+		while true do
+			local one = inside.item(inside.item_of(key) or 0)
+			if not one or one.key == key then return one end
+			if not holds_others(one) then return nil end
+			inside = doc.inside(one.value_from, one.key)
+		end
+	end
+	--: is_function(entry_of, { String }, { Optional(Entry) })
+	-- everything: what is closed, too.
+	local function lay_out(everything)
 		--: is(everything, Boolean)
 		local whole, top = top_of(doc)
-		local out = {} --: is(out, List(Line))
-		local now_open = {} --: is(now_open, Set(Number))
 		local draft = typing and typing.new
-		local function put(line)
-			--: is(line, Line)
-			out[#out + 1] = line
-		end
-		local function put_new(inside, level)
-			--: is(inside, language.Inside); is(level, Number)
-			local entry = blank(NEW, draft and draft.name)
-			put({ entry = entry, level = level, count = #inside.entries + 1, is_open = nil, in_at = inside.at, in_key = inside.key })
-		end
-		-- What the description has besides, at the place that `path` leads to; `names` of it aren't in the file.
-		local function rest(inside, level, type_, path, names, is_there)
-			--: is(inside, language.Inside); is(level, Number); is(type_, Optional(types.Type)); is(path, List(String)); is(names, List(String)); is(is_there, Set(String))
-			local all = descriptions.fields(type_)
-			for i, one in ipairs(all) do
-				if is_there[one.name] then continue end
-				local own, missing = { unpack(path) }, { unpack(names) } --: is(own, List(String)); is(missing, List(String))
-				own[#own + 1], missing[#missing + 1] = one.name, one.name
-				local key, is_open = UNSET .. "/" .. table.concat(own, "/"), nil --: is(is_open, Optional(Boolean))
-				if #descriptions.fields(one.type) > 0 then is_open = everything or unset_open[key] == true end
-				local entry = blank(key, one.name)
-				entry.index, entry.count = i, #descriptions.fields(one.type)
-				put({ entry = entry, level = level, count = #all, is_open = is_open, in_at = inside.at, in_key = inside.key, type = one.type, about = one.about, unset = { names = missing, holds = described and described.holds(own) } })
-				if is_open then rest(inside, level + 1, one.type, own, missing, {}) end
+		local made, by_key, open, opened_now = {}, {}, {}, {}
+		--: is(made, Map(Number, Line)); is(by_key, Map(String, Number)); is(open, List(String)); is(opened_now, List(Number))
+		local places = {} --: is(places, List(Number))
+		for at in pairs(opened) do places[#places + 1] = at end
+		table.sort(places)
+		-- The items that have others below them: those that are open, what the file is as a whole, and what something new comes behind.
+		local function with_more(inside)
+			--: is(inside, language.Inside)
+			local out, seen = {}, {} --: is(out, List(Number)); is(seen, Set(Number))
+			local function put(i)
+				--: is(i, Number)
+				if not seen[i] then seen[i], out[#out + 1] = true, i end
 			end
-		end
-		--: is_function(rest, { language.Inside, Number, Optional(types.Type), List(String), List(String), Set(String) }, {})
-		local function all_in(inside, level, type_, path)
-			--: is(inside, language.Inside); is(level, Number); is(type_, Optional(types.Type)); is(path, List(String))
-			local is_there = {} --: is(is_there, Set(String))
-			local is_here = draft and draft.in_at == inside.at
-			if is_here and draft and draft.after == 0 then put_new(inside, level) end
-			for _, one in ipairs(inside.items) do
-				if one == top then
-					all_in(doc.inside(one.value_from, one.key), level, type_, path)
-					continue
+			if everything or is_all_open then
+				for i = 1, inside.size do
+					local one = inside.item(i)
+					if one and holds_others(one) then put(i) end
 				end
-				local is_open = nil --: is(is_open, Optional(Boolean))
-				if holds_others(one) then is_open = opened[one.value_from] == true or to_open[one.key] == true or is_all_open or everything end
-				local own, own_type, about, why = { unpack(path) }, nil, nil, one.why --: is(own, List(String)); is(own_type, Optional(types.Type)); is(about, Optional(String))
-				local name = one.name
-				if name and type_ then
-					is_there[name], own[#own + 1] = true, name
-					own_type, about = descriptions.of_name(type_, name)
-					if not why then why = not own_type and "Unknown name." or own_type and one.kind ~= "mistake" and descriptions.wrong(own_type, one.kind, (o.language.typed_of(doc.text, one))) or nil end
+			else
+				local low, high = 1, #places + 1
+				while low < high do
+					local middle = math.floor((low + high) / 2)
+					if (places[middle] or 0) <= inside.at then low = middle + 1 else high = middle end
 				end
-				put({ entry = one, level = level, count = #inside.entries, is_open = is_open, in_at = inside.at, in_key = inside.key, type = own_type, about = about, why = why })
-				if is_open then
-					now_open[one.value_from] = true
-					all_in(doc.inside(one.value_from, one.key), level + 1, own_type, own)
+				while (places[low] or math.huge) <= inside.ends do
+					local at = places[low] or 0
+					local i = inside.item_at(at)
+					local one = inside.item(i)
+					local is_it = one and holds_others(one) and one.value_from == at
+					if is_it then put(i) end
+					low = low + 1
+					-- What is open further in is asked for there.
+					while is_it and one and (places[low] or math.huge) < one.value_to do low = low + 1 end
 				end
-				if is_here and draft and draft.after == one.index and one.index > 0 then put_new(inside, level) end
 			end
-			if inside.kind == "record" and type_ then rest(inside, level, type_, path, {}, is_there) end
+			if top and inside == whole then put(whole.item_at(top.from)) end
+			if draft and draft.in_at == inside.at and draft.after > 0 then
+				local after = inside.entry(draft.after)
+				if after then put(inside.item_at(after.from)) end
+			end
+			table.sort(out)
+			return out
 		end
-		--: is_function(all_in, { language.Inside, Number, Optional(types.Type), List(String) }, {})
-		all_in(whole, 1, described and described.type, {})
-		return out, now_open
-	end
-	--: is_function(gather, { Boolean }, { List(Line), Set(Number) })
-	local function read_lines()
-		local new, now_open = gather(false)
-		if is_all_open and #new > ALL_OPEN then
-			is_all_open = false
-			return read_lines()
+		--: is_function(with_more, { language.Inside }, { List(Number) })
+		local function put(index, line)
+			--: is(index, Number); is(line, Line)
+			made[index], by_key[line.entry.key] = line, index
 		end
-		lines, by_key, order = new, {}, {}
-		for i, line in ipairs(new) do by_key[line.entry.key], order[i] = i, line.entry.key end
-		-- What is open in something that is closed stays so for when that opens.
-		for at in pairs(now_open) do opened[at] = true end
-		is_all_open, to_open, is_read = false, {}, true
+		local function block_of(inside, level, type_, path, start)
+			--: is(inside, language.Inside); is(level, Number); is(type_, Optional(types.Type)); is(path, List(String)); is(start, Number)
+			local is_here = draft ~= nil and draft.in_at == inside.at
+			local function put_new(index)
+				--: is(index, Number)
+				put(index, { entry = blank(NEW, draft and draft.name), level = level, count = inside.count + 1, over = start, is_open = nil, in_at = inside.at, in_key = inside.key })
+			end
+			local before = is_here and draft and draft.after == 0 and 1 or 0
+			if before == 1 then put_new(start + 1) end
+			local more = {} --: is(more, List(More))
+			for _, i in ipairs(with_more(inside)) do
+				local one = inside.item(i)
+				if not one then break end
+				local index, own, inner = before + i, one == top and 0 or 1, nil --: is(inner, Optional(Block))
+				local is_open = holds_others(one) and (everything or is_all_open or opened[one.value_from] == true)
+				if own == 0 then inner = block_of(doc.inside(one.value_from, one.key), level, type_, path, start + index - 1)
+				elseif is_open then
+					open[#open + 1], opened_now[#opened_now + 1] = one.key, one.value_from
+					local own_path, name = { unpack(path) }, one.name --: is(own_path, List(String))
+					if name and type_ then own_path[#own_path + 1] = name end
+					inner = block_of(doc.inside(one.value_from, one.key), level + 1, name and type_ and descriptions.of_name(type_, name) or nil, own_path, start + index)
+				end
+				local then_ = inner and inner.size or 0
+				if own == 1 and is_here and draft and draft.after == one.index and one.index > 0 then
+					then_ = then_ + 1
+					put_new(start + index + then_)
+				end
+				more[#more + 1] = { item = i, index = index, own = own, then_ = then_, inner = inner }
+				before = before + own - 1 + then_
+			end
+			local size = before + inside.size
+			-- What the description has besides, at the place that `path` leads to; `names` of it aren't in the file.
+			local function rest(level_, own_type, own_path, names, is_there, over)
+				--: is(level_, Number); is(own_type, Optional(types.Type)); is(own_path, List(String)); is(names, List(String)); is(is_there, Set(String)); is(over, Number)
+				local all = descriptions.fields(own_type)
+				for i, one in ipairs(all) do
+					if is_there[one.name] then continue end
+					local own, missing = { unpack(own_path) }, { unpack(names) } --: is(own, List(String)); is(missing, List(String))
+					own[#own + 1], missing[#missing + 1] = one.name, one.name
+					local key, is_open = UNSET .. "/" .. table.concat(own, "/"), nil --: is(is_open, Optional(Boolean))
+					if #descriptions.fields(one.type) > 0 then is_open = everything or unset_open[key] == true end
+					local entry = blank(key, one.name)
+					entry.index, entry.count = i, #descriptions.fields(one.type)
+					size = size + 1
+					put(start + size, { entry = entry, level = level_, count = #all, over = over, is_open = is_open, in_at = inside.at, in_key = inside.key, type = one.type, about = one.about, unset = { names = missing, holds = described and described.holds(own) } })
+					if is_open then rest(level_ + 1, one.type, own, missing, {}, start + size) end
+				end
+			end
+			--: is_function(rest, { Number, Optional(types.Type), List(String), List(String), Set(String), Number }, {})
+			if inside.kind == "record" and type_ then
+				local is_there = {} --: is(is_there, Set(String))
+				for _, one in ipairs(language.entries(inside)) do is_there[one.name or ""] = true end
+				rest(level, type_, path, {}, is_there, start)
+			end
+			return { inside = inside, level = level, type = type_, start = start, has_draft = is_here and draft ~= nil and draft.after == 0, more = more, size = size }
+		end
+		--: is_function(block_of, { language.Inside, Number, Optional(types.Type), List(String), Number }, { Block })
+		return { root = block_of(whole, 1, described and described.type, {}, 0), made = made, by_key = by_key, open = open, opened = opened_now }
 	end
-	--: is_function(read_lines, {}, {})
+	--: is_function(lay_out, { Boolean }, { Lines })
+	-- The last of them that begins at this line or before; is_item: at this item.
+	local function more_at(block, i, is_item)
+		--: is(block, Block); is(i, Number); is(is_item, Boolean)
+		local low, high = 0, #block.more
+		while low < high do
+			local middle = math.floor((low + high + 1) / 2)
+			local one = block.more[middle]
+			if one and (is_item and one.item or one.index) <= i then low = middle else high = middle - 1 end
+		end
+		return block.more[low]
+	end
+	--: is_function(more_at, { Block, Number, Boolean }, { Optional(More) })
+	local function line_in(all, index)
+		--: is(all, Lines); is(index, Number)
+		local there, block = all.made[index], all.root
+		if there or index < 1 or index > block.size then return there end
+		while true do
+			-- Drafts and what isn't set are made already, so it's an item.
+			local i = index - block.start
+			local more = more_at(block, i, false)
+			local item, inner, is_open = i - (block.has_draft and 1 or 0), nil, nil --: is(inner, Optional(Block)); is(is_open, Optional(Boolean))
+			if more then
+				local further = i - more.index + 1 - more.own
+				item = more.item
+				if further > more.then_ then item = item + further - more.then_ elseif further > 0 then inner = more.inner else is_open = more.inner ~= nil end
+			end
+			if inner then
+				block = inner
+				continue
+			end
+			local inside, type_ = block.inside, block.type
+			local one = inside.item(item)
+			if not one then return nil end
+			local own_type, about, why, name = nil, nil, one.why, one.name --: is(own_type, Optional(types.Type)); is(about, Optional(String))
+			if name and type_ then
+				own_type, about = descriptions.of_name(type_, name)
+				if not why then why = not own_type and "Unknown name." or own_type and one.kind ~= "mistake" and descriptions.wrong(own_type, one.kind, (o.language.typed_of(doc, one))) or nil end
+			end
+			local line = { entry = one, level = block.level, count = inside.count, over = block.start, is_open = nil, in_at = inside.at, in_key = inside.key, type = own_type, about = about, why = why } --: is(line, Line)
+			if holds_others(one) then line.is_open = is_open == true end
+			all.made[index], all.by_key[one.key] = line, index
+			return line
+		end
+	end
+	--: is_function(line_in, { Lines, Number }, { Optional(Line) })
+	local function index_in(all, key)
+		--: is(all, Lines); is(key, String)
+		local there, block = all.by_key[key], all.root
+		if there then return there end
+		while true do
+			local item = block.inside.item_of(key)
+			local one = item and block.inside.item(item)
+			if not item or not one then return nil end
+			local more = more_at(block, item, true)
+			local inner = more and more.item == item and more.inner or nil
+			if one.key == key then
+				if inner and more and more.own == 0 then return nil end
+				local index = item + (block.has_draft and 1 or 0)
+				if more then index = more.item == item and more.index or more.index + more.own - 1 + more.then_ + item - more.item end
+				all.by_key[key] = block.start + index
+				return block.start + index
+			end
+			if not inner then return nil end
+			block = inner
+		end
+	end
+	--: is_function(index_in, { Lines, String }, { Optional(Number) })
+	local function all_lines()
+		local out, all = {}, lay_out(true) --: is(out, List(Line))
+		for i = 1, all.root.size do out[i] = line_in(all, i) end
+		return out
+	end
+	--: is_function(all_lines, {}, { List(Line) })
+
+	-- The lines as they are now.
 	local function up_to_date()
 		noted:read("lines")
 		field:shown()
-		if field.on:text() ~= doc.text then doc, is_read = o.language.read(field.on:text()), false end
-		if not is_read then read_lines() end
+		local content, was = field.on.content, now_seen
+		if content ~= doc.content and not (is_begun and pieces.is_equal(content, doc.content)) then
+			local before, change = nil, edited --: is(before, Optional(language.Before))
+			if is_begun and change then
+				if pieces.length(content) == pieces.length(doc.content) + change.by then before = { doc = doc, from = change.from, to = change.to, by = change.by } end
+			end
+			doc, is_begun, is_read, edited = o.language.read(content, before), true, false, nil
+		end
+		if is_read and was then return was end
+		for key in pairs(to_open) do
+			local one = entry_of(key)
+			if one and holds_others(one) then opened[one.value_from] = true end
+		end
+		to_open = {}
+		local new = lay_out(false)
+		if is_all_open and new.root.size > ALL_OPEN then
+			is_all_open = false
+			new = lay_out(false)
+		end
+		for _, at in ipairs(new.opened) do opened[at] = true end
+		is_all_open, now_seen, is_read = false, new, true
+		return new
 	end
+	--: is_function(up_to_date, {}, { Lines })
 	local function again()
 		is_read = false
 		noted:wrote("lines")
 	end
 	field.on:follow(function(a, b, s)
-		local by, then_ = #s - (b - a), {}
+		local by, then_, all = #s - (b - a), {}, edited
 		--: is(then_, Set(Number))
 		for at in pairs(opened) do
 			if at < a then then_[at] = true elseif at >= b then then_[at + by] = true end
 		end
 		opened = then_
+		if not all then
+			edited = { from = a, to = b, by = by }
+			return
+		end
+		local further = math.max(0, b - all.to - all.by)
+		edited = { from = math.min(a, all.from), to = all.to + further, by = all.by + by }
 	end)
+	local function key_at(i)
+		--: is(i, Number)
+		local line = line_in(up_to_date(), i)
+		return line and line.entry.key
+	end
+	--: is_function(key_at, { Number }, { Optional(String) })
 	local function line_of(key)
 		--: is(key, String)
-		up_to_date()
-		return lines[by_key[key] or 0]
+		local all = up_to_date()
+		return line_in(all, index_in(all, key) or 0)
 	end
 	--: is_function(line_of, { String }, { Optional(Line) })
 
 	local last_index = 1
-	local source = { count = function()
-		up_to_date()
-		return #order
-	end, key_at = function(i)
-		up_to_date()
-		return order[i]
-	end, index_of = function(key)
-		up_to_date()
-		local index = by_key[key]
+	local source = { count = function() return up_to_date().root.size end, key_at = key_at, index_of = function(key)
+		local index = index_in(up_to_date(), key)
 		if index then
 			last_index = index
 			return index, true
@@ -227,7 +385,7 @@ function M.new(o)
 		if not line then return "" end
 		local one = line.entry
 		if one.name then return one.name end
-		if one.kind == "comment" or not holds_others(one) then return (o.language.typed_of(doc.text, one)) end
+		if one.kind == "comment" or not holds_others(one) then return (o.language.typed_of(doc, one)) end
 		return tostring(one.index - 1)
 	end } --: is(source, controls.Source)
 
@@ -250,7 +408,7 @@ function M.new(o)
 		local key = choice.active
 		local line = key and line_of(key) or nil
 		if line then return line end
-		local there = key and order[math.min((source.index_of(key)) or 1, #order)]
+		local there = key and key_at(math.min((source.index_of(key)) or 1, source.count()))
 		return there and line_of(there) or nil
 	end
 	--: is_function(active, {}, { Optional(Line) })
@@ -351,7 +509,7 @@ function M.new(o)
 			return false
 		end
 		local names = unset.names
-		local pieces = { { name = names[1], source = source } } --: is(pieces, List(language.New))
+		local new = { { name = names[1], source = source } } --: is(new, List(language.New))
 		if #names > 1 then
 			-- What it has to be in is given as JSON, which every language takes.
 			local inner, ends = (kind == "text" or not (tonumber(text) or text == "true" or text == "false")) and parts.quoted(text) or text, ""
@@ -362,9 +520,9 @@ function M.new(o)
 				o.say(no or "")
 				return false
 			end
-			pieces = wrapped
+			new = wrapped
 		end
-		local edit, no = doc.add(line.in_at, line.in_key, #doc.inside(line.in_at, line.in_key).entries, pieces)
+		local edit, no = doc.add(line.in_at, line.in_key, doc.inside(line.in_at, line.in_key).count, new)
 		local now_open, key = {}, edit and edit.key --: is(now_open, Set(String))
 		for i = 2, #names do
 			if not key then break end
@@ -397,7 +555,7 @@ function M.new(o)
 		if one.kind == "comment" then return o.say(only_as_text("edited")) end
 		local options = descriptions.choices(line.type)
 		if options and what == "value" then
-			local now = unset and unset.holds or not unset and o.language.typed_of(doc.text, one) or ""
+			local now = unset and unset.holds or not unset and o.language.typed_of(doc, one) or ""
 			local at = 0
 			for i, each in ipairs(options) do if each == now then at = i end end
 			return pick(line, options[at % #options + 1] or "")
@@ -414,12 +572,12 @@ function M.new(o)
 		end
 		if holds_others(one) then return toggle(line, not line.is_open) end
 		if one.kind == "yes or no" then
-			local said = o.language.typed_of(doc.text, one)
+			local said = o.language.typed_of(doc, one)
 			local edit, why = doc.set(one, said:lower() == "true" and "false" or "true")
 			apply(edit, why, "edit " .. title(one), nil)
 			return
 		end
-		local said = o.language.typed_of(doc.text, one)
+		local said = o.language.typed_of(doc, one)
 		if one.kind == "same" then o.say("Replaces the reference " .. said .. " here only.") end
 		type_at(one.key, "value", said, one, nil)
 	end
@@ -446,7 +604,7 @@ function M.new(o)
 			local edit, no = doc.rename(one, text)
 			return apply(edit, no, "rename " .. title(one), nil)
 		end
-		local said, is_source = o.language.typed_of(doc.text, one)
+		local said, is_source = o.language.typed_of(doc, one)
 		if text == said then return true end
 		local typed_source, why = o.language.source_of(text, one.kind == "text" and is_source and "" or one.kind)
 		if not typed_source then
@@ -464,13 +622,13 @@ function M.new(o)
 		local new, text = now.new, now.field:text()
 		if how == "escape" then
 			stop_typing()
-			if new then choice:activate(order[math.min(last_index, #order)]) end
+			if new then choice:activate(key_at(math.min(last_index, source.count()))) end
 			return ask_list()
 		end
 		if new and now.what == "name" then
 			-- Somebody went elsewhere before there was anything.
 			if how == "left" then return stop_typing() end
-			for _, other in ipairs(doc.inside(new.in_at, new.in_key).entries) do
+			for _, other in ipairs(language.entries(doc.inside(new.in_at, new.in_key))) do
 				if other.name == text then
 					o.say("“" .. text .. "” already exists.")
 					now.field:ask()
@@ -496,15 +654,15 @@ function M.new(o)
 		local line = active()
 		if line then
 			local one, inside = line.entry, doc.inside(line.in_at, line.in_key)
-			if line.unset then return inside, #inside.entries, line.level - #line.unset.names + 1 end
+			if line.unset then return inside, inside.count, line.level - #line.unset.names + 1 end
 			if holds_others(one) and (line.is_open or one.count == 0) then
 				opened[one.value_from] = true
 				inside = doc.inside(one.value_from, one.key)
-				return inside, #inside.entries, line.level + 1
+				return inside, inside.count, line.level + 1
 			end
 			if one.index > 0 then return inside, one.index, line.level end
 			local before = 0
-			for _, other in ipairs(inside.entries) do if other.from < one.from then before = other.index end end
+			for _, other in ipairs(language.entries(inside)) do if other.from < one.from then before = other.index end end
 			return inside, before, line.level
 		end
 		local whole, top = top_of(doc)
@@ -523,9 +681,9 @@ function M.new(o)
 		--: is(text, String)
 		if not may() then return end
 		local inside, after = place()
-		local pieces, why = o.language.pieces(text, inside.kind == "record")
-		if not pieces then return o.say(why or "") end
-		local edit, no = doc.add(inside.at, inside.key, after, pieces)
+		local new, why = o.language.pieces(text, inside.kind == "record")
+		if not new then return o.say(why or "") end
+		local edit, no = doc.add(inside.at, inside.key, after, new)
 		apply(edit, no, "paste entries", nil)
 	end
 	local function names_of(all)
@@ -561,12 +719,10 @@ function M.new(o)
 		if not line or not is_real(line) or not may() then return end
 		local one, inside = line.entry, doc.inside(line.in_at, line.in_key)
 		if one.kind == "comment" then return o.say(only_as_text("moved")) end
-		local other = inside.entries[one.index + by]
+		local other = inside.entry(one.index + by)
 		if not other then return end
 		local now_open = {} --: is(now_open, Set(String))
-		for _, each in ipairs(lines) do
-			if not each.is_open then continue end
-			local key = each.entry.key
+		for _, key in ipairs(up_to_date().open) do
 			for _, pair in ipairs({ { one.key, other.key }, { other.key, one.key } }) do
 				local from, to = pair[1] or "", pair[2] or ""
 				if key == from or key:sub(1, #from + 1) == from .. "/" then now_open[one.name and key or to .. key:sub(#from + 1)] = true end
@@ -581,7 +737,7 @@ function M.new(o)
 		local line = active()
 		if not line or not is_real(line) or not may() then return end
 		local one = line.entry
-		local said = o.language.typed_of(doc.text, one)
+		local said = o.language.typed_of(doc, one)
 		local new_source, why = o.language.source_of(said, kind)
 		if not new_source then return o.say(why or "") end
 		local edit, no = doc.set(one, new_source)
@@ -606,18 +762,10 @@ function M.new(o)
 		elseif key == "insert" then add()
 		elseif not line then return false
 		elseif key == "right" then
-			if line.is_open == false and line.entry.count > 0 then toggle(line, true)
-			elseif line.is_open then choose(order[(by_key[line.entry.key] or 0) + 1]) end
+			if line.is_open == false and (line.unset or line.entry.count > 0) then toggle(line, true)
+			elseif line.is_open then choose(key_at((source.index_of(line.entry.key) or 0) + 1)) end
 		elseif key == "left" then
-			if line.is_open then toggle(line, false) else
-				for i = (by_key[line.entry.key] or 1) - 1, 1, -1 do
-					local other = lines[i]
-					if other and other.level < line.level then
-						choose(other.entry.key)
-						break
-					end
-				end
-			end
+			if line.is_open then toggle(line, false) else choose(key_at(line.over)) end
 		elseif key == "f2" or key == "enter" then
 			if not e.again then
 				if holds_others(line.entry) then toggle(line, not line.is_open) else change("value") end
@@ -641,7 +789,7 @@ function M.new(o)
 		local all = {} --: is(all, List(Entry))
 		for _, one in ipairs(chosen()) do if one.kind ~= "comment" then all[#all + 1] = one end end
 		if #all == 0 then return nil end
-		local text = o.language.copied(doc.text, all)
+		local text = o.language.copied(doc, all)
 		local said = names_of(all)
 		if cut then
 			local gone = remove(all)
@@ -654,7 +802,7 @@ function M.new(o)
 		local line = line_of(key)
 		if not line then return nil, nil end
 		local level, is_open = { level = line.level, index = math.max(1, line.entry.index), count = line.count }, line.is_open --: is(level, controls.Level)
-		if line.entry.count == 0 then is_open = nil end
+		if line.entry.count == 0 and not line.unset then is_open = nil end
 		return level, is_open
 	end, pressed = nil })
 	list = made
@@ -663,21 +811,21 @@ function M.new(o)
 	local function wrong_lines()
 		if not described then return {} end
 		local out = {} --: is(out, List(Line))
-		for _, line in ipairs((gather(true))) do if line.why and not line.entry.why then out[#out + 1] = line end end
+		for _, line in ipairs(all_lines()) do if line.why and not line.entry.why then out[#out + 1] = line end end
 		return out
 	end
 	--: is_function(wrong_lines, {}, { List(Line) })
 	-- The next line with that in its name, its value, or what is said of it, whether it's set and open or not.
 	local function find_line(wanted)
 		--: is(wanted, String)
-		local all, now, from = gather(true), choice.active, 0
+		local all, now, from = all_lines(), choice.active, 0
 		for i, line in ipairs(all) do if line.entry.key == now then from = i end end
 		for i = 1, #all do
 			local at = (from + i - 1) % #all + 1
 			local line = all[at]
 			if not line then break end
 			local one, unset = line.entry, line.unset
-			local said = (one.name or "") .. "\n" .. (line.about or "") .. "\n" .. (unset and unset.holds or not unset and not holds_others(one) and doc.text:sub(one.value_from + 1, one.value_to) or "")
+			local said = (one.name or "") .. "\n" .. (line.about or "") .. "\n" .. (unset and unset.holds or not unset and not holds_others(one) and doc.between(one.value_from, one.value_to) or "")
 			if not said:lower():find(wanted, 1, true) then continue end
 			local level = line.level
 			for j = at - 1, 1, -1 do
@@ -695,7 +843,25 @@ function M.new(o)
 	end
 	--: is_function(find_line, { String }, { Boolean })
 
-	return { about = function()
+	return { doc = function()
+		up_to_date()
+		return doc
+	end, entry_of = function(key)
+		up_to_date()
+		return entry_of(key)
+	end, put = function(all, after, kind)
+		--: is(all, List(edits.Part)); is(after, Number); is(kind, String)
+		field.on:change(all, kind, { { anchor = after, caret = after } })
+		field:touched()
+		again()
+	end, go_to = function(key)
+		--: is(key, String)
+		up_to_date()
+		local one = entry_of(key)
+		if not one then return end
+		reveal(one.from)
+		choose(key)
+	end, about = function()
 		local line = active()
 		return line and line.about
 	end, pick = function(key, text)
@@ -722,7 +888,7 @@ function M.new(o)
 	end, toggle = function(key)
 		--: is(key, String)
 		local line = line_of(key)
-		if line and holds_others(line.entry) then toggle(line, not line.is_open) end
+		if line and line.is_open ~= nil then toggle(line, not line.is_open) end
 	end, press = function(key)
 		--: is(key, String)
 		choose(key)
@@ -757,7 +923,7 @@ function M.new(o)
 	end, find = function(text)
 		--: is(text, String)
 		if text == "" then return end
-		local line, all, wanted = active(), doc.text:lower(), text:lower()
+		local line, all, wanted = active(), doc.whole():lower(), text:lower()
 		local from = line and line.entry.key ~= NEW and (holds_others(line.entry) and line.entry.value_from or line.entry.to) or 0
 		local at = all:find(wanted, from + 1, true) or all:find(wanted, 1, true)
 		if described and find_line(wanted) then return end
@@ -785,7 +951,7 @@ function M.new(o)
 		o.say(first.why)
 	end, mistakes = function()
 		up_to_date()
-		if #doc.text > MOST_FOR_MISTAKES then return nil end
+		if not doc.found() and pieces.length(doc.content) > MOST_FOR_MISTAKES then return nil end
 		return #doc.mistakes() + #wrong_lines()
 	end, wrong = function()
 		up_to_date()
@@ -793,25 +959,24 @@ function M.new(o)
 		return top and top.why
 	end, typed_of = function(one)
 		--: is(one, Entry)
-		return o.language.typed_of(doc.text, one)
+		return o.language.typed_of(doc, one)
 	end, can_be = function(one, kind)
 		--: is(one, Entry); is(kind, String)
-		return o.language.source_of((o.language.typed_of(doc.text, one)), kind) ~= nil
+		return o.language.source_of((o.language.typed_of(doc, one)), kind) ~= nil
 	end, shown = function(one)
 		--: is(one, Entry)
-		if holds_others(one) then return begin_of(o.language.glimpse(doc.text, one), SHORT) end
-		local source = begin_of(doc.text:sub(one.value_from + 1, one.value_to), LONG)
+		if holds_others(one) then return begin_of(o.language.glimpse(doc, one), SHORT) end
+		local source = begin_of(doc.between(one.value_from, one.value_to), LONG)
 		if one.kind ~= "text" then return source end
-		local said, is_source, lines = o.language.typed_of(doc.text, one)
+		local said, is_source, lines = o.language.typed_of(doc, one)
 		if lines and not lines:find("[%z\1-\8\11-\31]") then return begin_of(lines:gsub("\n+$", ""), LONG) end
 		if is_source or said == "" or said:find("^%s") or said:find("%s$") then return source end
 		local _, would_be = o.language.source_of(said, "")
 		return would_be == "text" and begin_of(said, LONG) or source
 	end, out = function()
-		up_to_date()
 		local out = {} --: is(out, List(String))
-		for _, line in ipairs(lines) do if line.is_open then out[#out + 1] = line.entry.key end end
-		for key in pairs(unset_open) do if not by_key[key] then out[#out + 1] = key end end
+		for _, key in ipairs(up_to_date().open) do out[#out + 1] = key end
+		for key in pairs(unset_open) do out[#out + 1] = key end
 		return out
 	end }
 end

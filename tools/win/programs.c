@@ -10,7 +10,79 @@
 // Containers --------------------------------------------------------------------------------------
 
 // https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation
-GIVEN win_container *win_shut(const char *name, int has_network)
+// What is written down about each container, as a crash leaves it on the computer: the paths in whose access lists it is, UTF-16, a zero after each. The file has the name of the container, and nobody else can open it while its program runs.
+static bool begin_note(win_container *container, const char *notes)
+{
+	if (!*notes || !container->name)
+		return true;
+	wchar_t *folder = own_path(notes), *path = NULL;
+	size_t size = folder ? wcslen(folder) + wcslen(container->name) + 2 : 0;
+	if (folder && (path = malloc(size * sizeof *path)))
+		swprintf(path, size, L"%ls\\%ls", folder, container->name);
+	free(folder);
+	HANDLE note = path ? CreateFileW(path, GENERIC_WRITE | DELETE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
+	DWORD code = GetLastError();
+	free(path);
+	if (note != INVALID_HANDLE_VALUE)
+		container->note = note;
+	SetLastError(code);
+	return container->note != NULL;
+}
+
+static void end_note(HANDLE note)
+{
+	FILE_DISPOSITION_INFO gone = { TRUE };
+	SetFileInformationByHandle(note, FileDispositionInfo, &gone, sizeof gone);
+	CloseHandle(note);
+}
+
+static bool is_name(const wchar_t *name)
+{
+	size_t length = wcslen(name);
+	if (wcsncmp(name, L"everything.", 11) || length < 43)
+		return false;
+	const wchar_t *random = name + length - 32;
+	return wcsspn(random, L"0123456789abcdef") == 32 && (random == name + 11 || (length == 49 && !wcsncmp(name + 11, L"reads.", 6)));
+}
+
+GIVEN int win_clear_shut(const char *path)
+{
+	wchar_t *wide = own_path(path);
+	if (!wide)
+		return own_failure();
+	const wchar_t *name = wcsrchr(wide, L'\\') ? wcsrchr(wide, L'\\') + 1 : wide;
+	PSID sid = NULL;
+	wchar_t *paths = NULL;
+	DWORD size = 0, got = 0, code = is_name(name) ? 0 : ERROR_INVALID_NAME;
+	HANDLE note = code ? INVALID_HANDLE_VALUE : CreateFileW(wide, GENERIC_READ | DELETE, 0, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+	if (!code && note == INVALID_HANDLE_VALUE)
+		code = GetLastError();
+	if (!code) {
+		size = GetFileSize(note, NULL);
+		if (size > 1 << 20 || !(paths = calloc(size / sizeof *paths + 1, sizeof *paths)) || !ReadFile(note, paths, size / sizeof *paths * sizeof *paths, &got, NULL))
+			code = ERROR_INVALID_DATA;
+	}
+	if (!code && FAILED(DeriveAppContainerSidFromAppContainerName(name, &sid)))
+		code = ERROR_NOT_SUPPORTED;
+	if (!code) {
+		// The last one may be cut off, and then it was never given.
+		for (wchar_t *at = paths, *end = paths + got / sizeof *paths; at < end && at + wcslen(at) < end; at += wcslen(at) + 1)
+			own_change_access(at, sid, REVOKE_ACCESS, 0);
+		if (FAILED(DeleteAppContainerProfile(name)))
+			code = ERROR_CANNOT_MAKE;
+		else
+			end_note(note);
+	}
+	if (code && note != INVALID_HANDLE_VALUE)
+		CloseHandle(note);
+	if (sid)
+		FreeSid(sid);
+	free(paths);
+	free(wide);
+	return -(int)code;
+}
+
+GIVEN win_container *win_shut(const char *name, int has_network, const char *notes)
 {
 	win_container *container = calloc(1, sizeof *container);
 	if (!container)
@@ -24,14 +96,22 @@ GIVEN win_container *win_shut(const char *name, int has_network)
 			container->rights[container->count++].Attributes = SE_GROUP_ENABLED;
 		}
 	}
-	return own_new_container(container);
+	return own_new_container(container, notes);
 }
 
-win_container *own_new_container(win_container *container)
+win_container *own_new_container(win_container *container, const char *notes)
 {
+	if (!begin_note(container, notes)) {
+		DWORD code = GetLastError();
+		free(container->name);
+		free(container);
+		return own_nothing(code);
+	}
 	HRESULT result = container->name ? CreateAppContainerProfile(container->name, container->name, container->name, container->count ? container->rights : NULL, container->count, &container->sid)
 		: E_INVALIDARG;
 	if (FAILED(result) || !container->sid) {
+		if (container->note)
+			end_note(container->note);
 		free(container->name);
 		free(container);
 		return own_nothing(FAILED(result) && HRESULT_FACILITY(result) == FACILITY_WIN32 ? (DWORD)HRESULT_CODE(result) : ERROR_NOT_SUPPORTED);
@@ -66,6 +146,13 @@ GIVEN int win_let_at(win_container *container, const char *path, int can_write)
 		return -(int)ERROR_NOT_ENOUGH_MEMORY;
 	}
 	container->paths = more;
+	DWORD length = (DWORD)((wcslen(wide) + 1) * sizeof *wide), written;
+	// Before it's given, or a crash in between would leave it there for good.
+	if (container->note && (!WriteFile(container->note, wide, length, &written, NULL) || !FlushFileBuffers(container->note))) {
+		DWORD failed = GetLastError();
+		free(wide);
+		return -(int)failed;
+	}
 	DWORD code = own_change_access(wide, container->sid, GRANT_ACCESS, can_write ? GENERIC_READ | GENERIC_WRITE | GENERIC_EXECUTE | DELETE : GENERIC_READ | GENERIC_EXECUTE);
 	if (code) {
 		free(wide);
@@ -83,6 +170,8 @@ GIVEN void win_unshut(win_container *container)
 	}
 	free(container->paths);
 	DeleteAppContainerProfile(container->name);
+	if (container->note)
+		end_note(container->note);
 	FreeSid(container->sid);
 	free(container->name);
 	free(container);

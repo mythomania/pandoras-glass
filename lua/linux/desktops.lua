@@ -6,6 +6,7 @@
 --     stands() -> window.stands' Stands of the one that runs, or nil
 local connections = require("linux.connections")
 local path = require("path")
+local gnome_desktop = require("linux.gnome_desktop")
 local hyprland = require("wayland.hyprland")
 local kwin_desktop = require("linux.kwin_desktop")
 local libc = require("c.libc")
@@ -111,7 +112,7 @@ local function desktops(o)
 		end, ended = function() told(nil) end })
 	end }) or nil
 
-	-- Whoever wants to know this asks up to 60 times a second, which is too much for desktops where each question is a script.
+	-- Whoever wants to know this asks up to 60 times a second. That is too much for KWin, where each question is a script, and hasn't been tried on GNOME.
 	local other_stands = other and placing.stands(other) or nil
 
 	-- "Desktop Entry Specification", OnlyShowIn: names separated by colons.
@@ -121,6 +122,8 @@ local function desktops(o)
 		if script then
 			other = scripted.new({ name = "KWin", keeps_press = false, popups_above = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.wake, now_ms = o.now_ms }) })
 		else o.log(why or "") end
+	elseif not other and names:find(":GNOME:", 1, true) then
+		other = scripted.new({ name = "GNOME", keeps_press = false, popups_above = false, log = o.log, ask = gnome_desktop({ bus = o.bus() }) })
 	end
 
 	return { hyprland = function(again)
