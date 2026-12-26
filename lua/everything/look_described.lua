@@ -36,7 +36,7 @@ return function(ids)
 		--: is(format, String)
 		local one = { is = "text", format = format } --: is(one, Type)
 		return record({
-			field("family", one, "Name of an installed font, or the path of a font file."),
+			field("family", one, "Name of an installed font, sans-serif, serif or monospace for the system's default, or the path of a font file."),
 			field("fallback", { is = "list", of = one }, "Fonts for characters that the font doesn't have, in this order. The system's order comes after them."),
 			field("size", number(0.5, 4), "Size of this font, relative to normal, for fonts that look small or large."),
 			field("weight", number(1, 1000), "400: regular, 700: bold."),

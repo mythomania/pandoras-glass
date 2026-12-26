@@ -3,10 +3,13 @@
  * @import { Choice } from "../text/font_choice.js"
  */
 
+// These aren't names of fonts, so they aren't quoted.
+const GENERIC = new Set(["sans-serif", "serif", "monospace", "system-ui", "cursive", "fantasy", "math", "emoji"]);
+
 /** @param {Choice | undefined} choice @param {string} usual */
 function families(choice, usual) {
 	const names = [choice?.family, ...choice?.fallback ?? []].filter((name) => name !== undefined && !/^~?\//.test(name));
-	return names.length > 0 ? `${names.map((name) => JSON.stringify(name)).join(", ")}, ${usual}` : "";
+	return names.length > 0 ? `${names.map((name) => GENERIC.has(name) ? name : JSON.stringify(name)).join(", ")}, ${usual}` : "";
 }
 
 /** @param {Map<string, number> | undefined} all */

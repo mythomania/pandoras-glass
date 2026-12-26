@@ -179,10 +179,26 @@ local function fonts_for(choice, letters)
 end
 local function letters_of(letters)
 	if lettered[letters] == nil then
-		local face = sys.fonts.lettered_face(letters)
-		lettered[letters] = face and sys.fonts.list({ face }, { system = true }) or false
+		local choice = choices.none()
+		choice.family = letters == "fixed" and "monospace" or letters
+		lettered[letters] = fonts_for(choice, letters == "fixed" and letters or nil) or false
 	end
 	return lettered[letters] or nil
+end
+-- What can be chosen as a font: first the program's own, and those that the system's settings (fontconfig) have for the general names.
+local font_choices
+local function font_families()
+	if font_choices then return font_choices end
+	local shipped_name = sys.fonts.family(shipped_face)
+	font_choices = { { name = shipped_name, label = shipped_name .. " (app default)", is_fixed = false, is_general = true } }
+	for _, name in ipairs({ "sans-serif", "serif", "monospace" }) do
+		local face = sys.fonts.preferred_face({ name }, nil, nil)
+		if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. sys.fonts.family(face) .. ")", is_fixed = name == "monospace", is_general = true } end
+	end
+	for _, one in ipairs(sys.fonts.families()) do
+		if one.name ~= shipped_name then font_choices[#font_choices + 1] = { name = one.name, label = one.name, is_fixed = one.is_fixed, is_general = false } end
+	end
+	return font_choices
 end
 local is_still_now, all_persons = false, setmetatable({}, { __mode = "k" })
 -- Whoever reads text with the fonts of a look, whatever it currently says.
@@ -239,8 +255,7 @@ look = require("everything.look").new({ first = shipped.look, ids = { "folder", 
 	local _, why = look_target()
 	return why
 end, usual_font = function(is_code)
-	local face = is_code and sys.fonts.lettered_face("fixed") or shipped_face
-	return (sys.fonts.name(face))
+	return is_code and "monospace" or sys.fonts.family(shipped_face)
 end, now_ms = sys.now_ms, wake = sys.wake, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
 	log(why)
 	if program then program.say(why) end
@@ -435,7 +450,7 @@ local function subtitles_beside(path)
 end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
-local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, sys.fonts.families)
+local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })

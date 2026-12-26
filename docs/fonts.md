@@ -6,14 +6,16 @@
 
 For each grapheme cluster, the first that has glyphs for it:
 
-1. `family` of the settings. Without one: the font of the program (M PLUS 1p), or for code fontconfig's monospace font.
+1. `family` of the settings. Its default value is `M PLUS 1p`, which comes with the program, and for code `monospace`.
 2. The fonts of `fallback`, in their order.
 3. The system's fonts, by: whether colors (emoji) are wanted, the families that fontconfig prefers strongly for the user's families and the language, the languages that a font declares, the families that it prefers weakly, how much of the following text the font covers, weight and width.
 4. The font of the program. If that doesn't have it either, the missing glyph of the first font.
 
-What the user has chosen counts more than the language of the text. A font that the program chose is skipped for a script where it's made for another language, such as a Japanese font for Chinese text.
+**The system's own order** is `"family": "sans-serif"`. General names (`sans-serif`, `serif`, `monospace`, `system-ui` and others that fontconfig knows) aren't fonts: fontconfig says which font they mean, which can depend on the language. So with a general name and no `fallback`, only the rules in 3 decide, for every character. With a `fallback`, the font that fontconfig names first for it is used as `family`, and the user's list comes after it.
 
-Without settings, there are only the program's font and the system's order. With `family`, fontconfig is asked for the user's families, so its aliases apply, also for a family that isn't installed: its replacement is used, such as a font with the same widths for Helvetica.
+What the user has named counts more than the language of the text. The program's font and those of a general name are skipped for a script where they're made for another language, such as a Japanese font for Chinese text.
+
+With `family`, fontconfig is asked for the user's families, so its aliases apply, also for a family that isn't installed: its replacement is used, such as a font with the same widths for Helvetica.
 
 ## Settings
 
@@ -27,14 +29,14 @@ In every part of `look.json` (`all`, `light`, `dark`, `types`, `things`), later 
 ```
 
 - `font` is for everything, and `code_font` for code and other text that is fixed-width by default. It doesn't have to be fixed-width.
-- `family`, and each entry of `fallback`: the name of an installed family, or the path of a font file (from `/` or `~/`; `#2` at the end is the third font in a collection).
+- `family`, and each entry of `fallback`: the name of an installed family, a general name, or the path of a font file (from `/` or `~/`; `#2` at the end is the third font in a collection).
 - `size` is a factor from 0.5 to 4, because fonts of the same size look differently large. The size of all text is `letters`, and zooming multiplies both.
 - `weight`: 1 to 1000. The nearest one that the family has, or exactly that for variable fonts. Bold text is 700, or 200 more than the weight.
 - `features`: OpenType features by their four letters; 0 turns one off. `axes`: variation axes by their four letters. They belong to one font, so a layer that sets another `family` starts without those of the layers below.
 - `types.interface` applies to what belongs to no file: toolbars, menus, names beside windows, search.
 - A family that isn't installed, or a file that can't be read, is reported once and skipped.
 
-While editing, the settings window offers the installed families, each written in itself; for `code_font`, fixed-width ones come first. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/person.lua`), so a change shows at once.
+While editing, the settings window offers the default font of the program, the general names with the fonts they currently mean, and the installed families, each written in itself; for `code_font`, fixed-width ones come first. "Fixed-width only" leaves out the others. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/person.lua`), so a change shows at once.
 
 **Costs:** the installed fonts are read once per start, from a cache. A changed setting only opens the fonts that it names. Whether a font has a character is kept, so for each further font in `fallback` a character costs one more lookup in a table.
 

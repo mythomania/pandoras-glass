@@ -374,7 +374,8 @@ function FontList:itemize(cps, scripts, gb, language)
 			return kept
 		end
 		local rec = best_system(self, cluster, cps, scripts, after, langs)
-		local found = rec and self.system_face(rec, self.weight)
+		local primary = self.primary
+		local found = rec and (#self.faces == 0 and rec.file == primary.file and rec.index == primary.index and primary or self.system_face(rec, self.weight))
 		-- Nothing suits: anything that has the glyphs, else the primary
 		-- face's missing glyph.
 		for _, face in ipairs(self.faces) do
@@ -426,7 +427,7 @@ function FontList:holds(face)
 end
 
 -- Why a list draws a character with a face of its own. by: "own": the user's. "program": one of the list that isn't. "system": found among all. "none": no font has a glyph. n: which one of the user's. rules: by what the system's
--- was chosen, in this order: "only" (no other has it), "color", "strong", "language", "weak" (what fontconfig prefers), "rest" (it has more of the text after it), "style"
+-- was chosen, in this order: "only" (no other has it), "color", "strong", "language", "weak" (what fontconfig prefers), "rest" (it has more of the text after it), "style"; or only "default": the one that fontconfig names first
 --: Reason = { by = String, n = Number, rules = List(String) }
 
 -- Why cp is drawn with face. language: that of the text, or nil. What is drawn with the font of the letters before it has their reason, which isn't known here; then rules is empty.
@@ -439,9 +440,14 @@ function FontList:reason(cp, face, language)
 	end
 	for _, one in ipairs(self.faces) do
 		if self.own[one] then n = n + 1 end
-		if one == face then return { by = not has_glyph(face, cp) and "none" or self.own[one] and "own" or "program", n = n, rules = {} } end
+		if one == face then
+			if not has_glyph(face, cp) then return { by = "none", n = n, rules = {} } end
+			if self.own[one] then return { by = "own", n = n, rules = {} } end
+			if not self.last or one.file == self.last.file then return { by = "program", n = 0, rules = {} } end
+			return { by = "system", n = 0, rules = { "default" } }
+		end
 	end
-	if face == self.last then return { by = "program", n = 0, rules = {} } end
+	if self.last and face.file == self.last.file then return { by = "program", n = 0, rules = {} } end
 	local rules, kind, wanted = {}, presentation_of(cp), script.of(cp) --: is(rules, List(String))
 	local cluster = { needs = { cp }, color = kind % 2 == EMOJI_PRESENTATION or nil, script = wanted } --: is(cluster, Cluster)
 	local rec = best_system(self, cluster, { cp }, {}, 2, languages(self, language), function(rule) rules[#rules + 1] = rule end)
@@ -634,15 +640,12 @@ return function(opts)
 		--: is(letters, String)
 		local system = opts.system
 		if letters ~= "fixed" or not system then return M.family_face(letters) end
-		for _, one in ipairs(system.preferred(nil, { "monospace" })) do
-			local face = M.family_face(one[1])
-			if face then return face end
-		end
-		return nil
+		return M.preferred_face({ "monospace" }, nil, nil)
 	end
 
-	-- An ordered font list from faces (at least one); the first is primary:
+	-- An ordered font list from faces; the first is primary:
 	-- it gives the metrics of empty lines. more (optional):
+	--   primary: if there are no faces, so that the system's order decides about every character
 	--   system: true to fall back on the system's faces (scanned when first
 	--     needed)
 	--   last: the face of last resort, after the system's
@@ -652,12 +655,12 @@ return function(opts)
 	-- Text is drawn with the list's faces in order where they suit it,
 	-- falling back to the system's faces that suit it best, then to last.
 	-- all:emphasized(kind) -> the list for "bold", "italic" or "bold italic" text of the same families.
-	--: More = { system = Optional(Boolean), last = Optional(Face), weight = Optional(Number), own = Optional(Map(Face, Boolean)), families = Optional(List(String)) }
+	--: More = { primary = Optional(Face), system = Optional(Boolean), last = Optional(Face), weight = Optional(Number), own = Optional(Map(Face, Boolean)), families = Optional(List(String)) }
 	function M.list(list, more)
 		--: is(list, List(Face))
 		--: is(more, Optional(More))
-		local primary = assert(list[1], "a font list needs a face")
-		more = more or { system = false, last = nil, weight = nil, own = nil, families = nil }
+		local primary = assert(list[1] or more and more.primary, "a font list needs a face")
+		more = more or { primary = nil, system = false, last = nil, weight = nil, own = nil, families = nil }
 		local system, uses_system = more.system and opts.system, more.system
 		local own_faces, families, usual = more.own or {}, more.families, more.weight or 400
 		local by_kind = {}
@@ -677,7 +680,7 @@ return function(opts)
 					emphasized[i] = new
 					if own_faces[face] then own_too[new] = true end
 				end
-				local as_here = { system = uses_system, last = own.last, weight = is_bold and bolder(usual) or usual, own = own_too, families = families }
+				local as_here = { primary = #list == 0 and emphasized_face(primary, is_bold, is_italic, usual) or nil, system = uses_system, last = own.last, weight = is_bold and bolder(usual) or usual, own = own_too, families = families }
 				--: is(as_here, More)
 				found = M.list(emphasized, as_here)
 				found.is_emphasized = true
@@ -724,9 +727,45 @@ return function(opts)
 	end
 	--: is_function(M.name, { Face }, { String })
 
+	-- Names that fontconfig has an installed font for, instead of being the name of one.
+	local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC, Set(String))
+
+	function M.family(face)
+		--: is(face, Face)
+		return describe.names(face.hb, face.hb:table("OS/2"))[1] or ""
+	end
+	--: is_function(M.family, { Face }, { String })
+
+	-- The installed font that fontconfig names first for these families.
+	function M.preferred_face(families, weight, wanted)
+		--: is(families, List(String)); is(weight, Optional(Number)); is(wanted, Optional(choices.Choice))
+		for _, one in ipairs(opts.system and opts.system.preferred(nil, families) or {}) do
+			local face = M.family_face(one[1], weight, wanted)
+			if face then return face end
+		end
+		return nil
+	end
+	--: is_function(M.preferred_face, { List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) })
+
+	-- The program's font in this weight and with these features.
+	local function styled(usual, weight, wanted)
+		--: is(usual, Face); is(weight, Number); is(wanted, choices.Choice)
+		local axes = usual.hb:axes()
+		local bold = { bold = SYNTHETIC_BOLD, slant = 0 } --: is(bold, harfbuzz.Synthetic)
+		local face = M.face(usual.file, usual.index, placed(axes, weight, wanted), weight >= 600 and #axes == 0 and bold or nil, wanted.features)
+		if not face then return usual end
+		face.wanted = wanted
+		return face
+	end
+	--: is_function(styled, { Face, Number, choices.Choice }, { Face })
+
 	-- The font that one entry of the user's names, or nil and why.
-	local function named_face(name, weight, wanted)
-		--: is(name, String); is(weight, Number); is(wanted, choices.Choice)
+	local function named_face(name, weight, wanted, usual)
+		--: is(name, String); is(weight, Number); is(wanted, choices.Choice); is(usual, Face)
+		if GENERIC[name] then
+			local face = M.preferred_face({ name }, weight, wanted)
+			return face, face and "" or "“" .. name .. "” has no installed font"
+		elseif name == M.family(usual) then return styled(usual, weight, wanted), "" end
 		if not name:find("^~?/") then
 			local face = M.family_face(name, weight, wanted)
 			if face then return face, "" end
@@ -742,57 +781,36 @@ return function(opts)
 		face.wanted = wanted
 		return face, ""
 	end
-	--: is_function(named_face, { String, Number, choices.Choice }, { Optional(Face), String })
-
-	local function in_place_of(family, letters, weight)
-		--: is(family, String); is(letters, Optional(String)); is(weight, Number)
-		for _, one in ipairs(opts.system and opts.system.preferred(nil, { family, letters and "monospace" or "sans-serif" }) or {}) do
-			local face = M.family_face(one[1], weight, nil)
-			if face then return face end
-		end
-		return nil
-	end
-	--: is_function(in_place_of, { String, Optional(String), Number }, { Optional(Face) })
+	--: is_function(named_face, { String, Number, choices.Choice, Face }, { Optional(Face), String })
 
 	-- The fonts for what the user has chosen, and why some of them can't be used. letters: "fixed" for code, nil for other text. usual: the program's font, for text.
-	-- nil: nothing is chosen that would make them others than usual.
+	-- nil: nothing is chosen.
 	function M.chosen(choice, letters, usual)
 		--: is(choice, choices.Choice); is(letters, Optional(String)); is(usual, Face)
-		local family, faults = choice.family, {} --: is(faults, List(String))
-		if choices.key(choice) == choices.key(choices.none()) then return nil, faults end
-		local weight, faces, own, names = choice.weight or 400, {}, {}, {} --: is(faces, List(Face)); is(own, Map(Face, Boolean)); is(names, List(String))
-		local nothing = choices.none()
-		local function add(face)
-			--: is(face, Optional(Face))
-			if not face or own[face] then return end
-			faces[#faces + 1], own[face] = face, true
+		local faults, nothing = {}, choices.none() --: is(faults, List(String))
+		if choices.key(choice) == choices.key(nothing) then return nil, faults end
+		local general = letters and "monospace" or "sans-serif"
+		local family, more = choice.family or letters and general or M.family(usual), choice.fallback or {}
+		local weight, faces, own, names, has = choice.weight or 400, {}, {}, {}, {} --: is(faces, List(Face)); is(own, Map(Face, Boolean)); is(names, List(String)); is(has, Set(Face))
+		local first = nil --: is(first, Optional(Face))
+		for i = 0, #more do
+			local name = i == 0 and family or more[i] or ""
+			local face, why = named_face(name, weight, i == 0 and choice or nothing, usual)
+			local is_program = name == M.family(usual)
+			if not name:find("^~?/") and not is_program then names[#names + 1] = name end
+			if not face then faults[#faults + 1] = why
+			elseif not has[face] then
+				-- Which font a general name stands for can depend on the language, so without others after it, the system's order decides alone.
+				if i == 0 and GENERIC[name] and #more == 0 then first = face
+				else faces[#faces + 1], has[face] = face, true end
+				-- The user has only said which font it is if they've named one.
+				own[face] = not GENERIC[name] and not is_program or nil
+			end
 		end
-		local function add_named(name, wanted)
-			--: is(name, String); is(wanted, choices.Choice)
-			local face, why = named_face(name, weight, wanted)
-			add(face)
-			if not name:find("^~?/") then names[#names + 1] = name end
-			if not face then faults[#faults + 1] = why end
-			return face ~= nil
-		end
-		--: is_function(add_named, { String, choices.Choice }, { Boolean })
-		if family then add_named(family, choice) end
-		if not family then
-			-- The font that there would be, in this weight and with these features.
-			local base = letters and M.lettered_face(letters) or usual
-			local rec = nil --: is(rec, Optional(Record))
-			for _, one in ipairs(opts.system and letters and opts.system.database().faces or {}) do if one.file == base.file and one.index == base.index then rec = one end end
-			local bold = { bold = weight >= 600 and #base.hb:axes() == 0 and SYNTHETIC_BOLD or 0, slant = 0 } --: is(bold, harfbuzz.Synthetic)
-			local styled = rec and rec.families[1] and M.family_face(rec.families[1], weight, choice) or M.face(base.file, base.index, placed(base.hb:axes(), weight, choice), bold.bold > 0 and bold or nil, choice.features)
-			if styled then styled.wanted = choice end
-			faces[1] = styled or base
-			names[1] = rec and rec.families[1]
-		end
-		for _, name in ipairs(choice.fallback or {}) do add_named(name, nothing) end
 		-- Fontconfig has another in the place of one that isn't installed, such as one with the same widths. The system's order then says which.
-		if #faces == 0 then faces[1] = family and in_place_of(family, letters, weight) or letters and M.lettered_face(letters) or usual end
-		names[#names + 1] = letters and "monospace" or "sans-serif"
-		return M.list(faces, { system = true, last = usual, weight = weight, own = own, families = family and names or nil }), faults
+		if #faces == 0 and not first then first = M.preferred_face({ family, general }, weight, nil) or usual end
+		if #names > 0 and names[#names] ~= general then names[#names + 1] = general end
+		return M.list(faces, { primary = first, system = true, last = usual, weight = weight, own = own, families = #names > 0 and names or nil }), faults
 	end
 	--: is_function(M.chosen, { choices.Choice, Optional(String), Face }, { Optional(FontList), List(String) })
 

@@ -9,8 +9,9 @@ local utf8 = require("unicode.utf8")
 --: Asked = { question = String, about = String, yes = String, no = Optional(String), run = Function({}, {}) }
 --: Options = { confirm = Function({ Asked }, {}), say = Function({ String }, {}), name_of = Function({ fonts.Face }, { String }), shown = Function({ String }, { String }) }
 
--- By the rule that decided last.
+-- By the rule that decided.
 local RULES = {
+	default = "It's the system's default font.",
 	only = "It's the only installed font with this character.",
 	color = "It has the character in color, or without, as the text needs it.",
 	strong = "The system's font settings (fontconfig) prefer it.",
@@ -25,7 +26,9 @@ local function why(reason)
 	if reason.by == "none" then return "No installed font has this character." end
 	if reason.by == "own" then return ("Chosen by your settings: font %d in your order."):format(reason.n) end
 	if reason.by == "program" then return "The default font of this app." end
-	local rule = reason.rules[#reason.rules]
+	local rules = reason.rules
+	-- The style only decides between the fonts of a family.
+	local rule = #rules > 1 and rules[#rules] == "style" and rules[#rules - 1] or rules[#rules]
 	return "Chosen by the system's order. " .. (rule and RULES[rule] or "The characters before it use the same font.")
 end
 --: is_function(why, { fonts.Reason }, { String })
