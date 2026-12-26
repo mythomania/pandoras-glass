@@ -1,11 +1,12 @@
 # 3D models
 
-A design from 2026-12-27, written by an LLM before anything was built. **Nothing here is built or measured.** What the user said is in
+A design from 2026-12-27, written by an LLM. **Built so far:** the card draws triangles with depth (`lua/gpu/solid.lua`, the step "solid" of `lua/gpu/card.lua`), tried
+with made-up meshes and measured. The reader is being built. The drawer, the Way and all of "In the app" aren't begun. What the user said is in
 everything.md: a "3d model preview" is wanted, after GPU rendering; and on the two ways of drawing: "we'd need to support both software and hardware
 rendering anyway right? although if hardware rendering is easier software can go in backlog, idk up to u". The coordinator decided from that: drawing
 through the app's own Vulkan code comes first, on a software Vulkan driver (lavapipe) only, and drawing without Vulkan comes later.
 
-Marks: [R] read in the code or a specification, [E] estimated from sizes and known rates, not measured.
+Marks: [R] read in the code or a specification, [E] estimated from sizes and known rates, not measured. Times without a mark were measured here.
 
 ## In short
 
@@ -176,24 +177,25 @@ design, and vendoring one is asked first.
   an order without an answer for 6 s ends the whole process [R], and a large model on a software driver may come near that. So a model can't take
   the windows' painter down, and the other way round. It's a second instance of `lua/linux/card.lua`, reached through one new function of
   `linux.system`. On Windows the same interface applies and nothing is built.
-- **Only a driver that calculates on the processor is taken**, by Vulkan's device type (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which `gpu/start.lua` checks
-  when `is_software` is set [R]. The device's name is also compared with "llvmpipe" before the first order. A real card is a
-  setting that exists and can't be turned on until the user allows our renderer on their cards (everything.md: "still unanswered").
+- **Which card:** the user allowed models on their card, and wants the app not to end if it fails. Which card the app uses is one setting for windows
+  and models, which the card agent is building; this design only asks for "the card's process for models". Until that is there, the software driver is
+  taken, by Vulkan's device type (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which `gpu/start.lua` checks when `is_software` is set [R].
 
 ### What changes in the card's files
 
 Agreed in outline with the agent for drawing on the card (`a6a0a0f7087cf110f`): the shape is right, I make the changes on `models`, and they read
 them before a merge.
 
-1. **A picture of the kind "solid":** a color picture that has a depth picture of its own (32-bit float, or 16-bit where that's missing). Nobody
+1. **A picture of the kind "solid":** a color picture that has a depth picture of its own (32-bit float; a card without it draws everything but models). Nobody
    outside `card.lua` sees or names the depth; `card.lua` derives its layout and waits as for the others.
-2. **A step "solid":** `{ kind = "solid", into, clear, draws = { { records, table, first, count, pictures, culls, blends } } }`. One render pass with
-   color and depth; triangles; depth compared and written, or only compared for see-through materials.
+2. **A step "solid":** `{ kind = "solid", into, clear, draws = { { records, count, picture, blends, constants } } }`. One render pass with
+   color and depth; triangles; depth compared and written, or only compared for see-through materials. Color and depth are emptied by one triangle
+   over everything, and the back of a face is left out by the fragment shader, so neither clear values nor a cull mode had to be added to what can be said.
 3. **Vertices are pulled from the records,** by `gl_VertexIndex`: the vertex shader reads the index and the attributes from the storage buffer that
    holds the file's bytes. So there's no vertex input state and no vertex or index buffer, and of Vulkan's calls only `vkCmdDraw` changes, from a
    fixed count of 4 to one that `card.lua` compares with the records' size. Push constants stay within 128 bytes: one word that says where the
    draw's table is.
-4. **A second pair of shaders,** `data/shaders/mesh.vert` and `mesh.frag`, described by `lua/model/mesh.lua` beside `gpu/interface.lua` and compiled
+4. **A second pair of shaders,** `data/shaders/solid.vert` and `solid.frag`, described by `lua/gpu/solid.lua` beside `gpu/interface.lua` and compiled
    and compared by `tools/card/shaders.lua`. They have no loops in step 1. Skinning has one that counts to 4, which `gpu/loops.lua` accepts.
 5. **Each new rule of Vulkan** that these calls bring gets its line in `data/vulkan/held`, read by hand, as `tools/card/rules.lua` demands. That is
    the main cost of this step.
@@ -230,7 +232,8 @@ a setting (1, 2 or 3).
 - **At opening** the camera looks at the middle of all that is there, from the front and a little above, far enough to see all of it. If the file
   has cameras, the first is used, and "Camera" beside the window chooses another or "Free".
 - **Turning:** dragging turns the model around its middle with up staying up. Shift and dragging, or the middle button, moves it. Zoom is what pictures
-  have: Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel, through `View.zoom` [R]. The arrow keys turn it too, as actions with bindings, so that nothing needs
+  have, toward the pointer: Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel, through `View.zoom` [R]. Each of these is a pointer binding that can be replaced
+  (`pointer` in `open.json`, as for films), and the window still moves by its handle. The arrow keys turn it too, as actions with bindings, so that nothing needs
   a drag (WCAG 2.5.7). "Reset view" is an action and a visible button. All bindings are data in `shipped.lua`, like the others.
 - **Dragging a picture moves its window or drags the file** when all of it is visible [R]. On a model the drag turns it, and the file is dragged by its
   name beside the window. That differs from pictures, and the user hasn't seen it.
@@ -252,7 +255,7 @@ In look.json, for all, per type (`types.model`), or per file (`things`), like th
 
 | | default |
 |---|---|
-| what draws models | "software": a Vulkan driver on the processor. "card" can't be chosen yet |
+| what draws models | the card that the app is set to use; which one that is, is one setting for windows and models, and the card agent's to build. Without a card or if it fails: a Vulkan driver on the processor, and the window says so |
 | background (`behind`) | nothing |
 | where the light comes from, how strong it and the light from around are | from behind the left shoulder, above |
 | the camera at opening: the file's first, or free | the file's |
@@ -265,7 +268,7 @@ In look.json, for all, per type (`types.model`), or per file (`things`), like th
 
 ## What a model with a million triangles costs
 
-Nothing is measured. A closed mesh has about half as many vertices as triangles; I take 600,000, each with position, normal and one texture
+A closed mesh has about half as many vertices as triangles; I take 600,000, each with position, normal and one texture
 coordinate (32 bytes), and 32-bit indices: **31 MB of geometry**. Without indices it would be 3 million vertices and 96 MB.
 
 **Memory**
@@ -282,25 +285,44 @@ coordinate (32 bytes), and 32-bit indices: **31 MB of geometry**. Without indice
 So about 110 MB with the software driver, where the card's memory is ordinary memory, plus textures; and at no time a second copy of the geometry.
 Converting the file into arrays of our own would have cost that second copy, and Lua tables many times more.
 
-**Time**
+**Time,** measured on 2026-12-27 with a made-up torus of 1,002,528 triangles (502,681 vertices, 32-bit indices, one texture), each frame with reading it
+back, in a process limited to four cores. `lavapipe` is Mesa's software driver; the built-in graphics is that of a Ryzen 9 9900X (two compute units,
+which the user wants taken as a model of a constrained computer).
 
-| | |
+| One frame | lavapipe, 4 cores | built-in graphics |
+|---|---|---|
+| a million triangles at 1920×1080 | 145 to 180 ms | 10 to 13 ms |
+| a million triangles at 3840×2160 | 230 to 250 ms | 25 to 30 ms |
+| a million triangles at 480×270 | 95 to 125 ms | |
+| the same without indices (3 million vertices, 96 MB) at 1920×1080 | 130 to 175 ms | |
+| 100,000 triangles at 1920×1080 | 58 to 65 ms | 5 to 8 ms |
+| the first frame, in which the driver compiles the shaders | 100 to 200 ms more | 10 to 60 ms more |
+
+| Besides | |
 |---|---|
-| starting the reader's process, reading a description of some kilobytes | 30 to 60 ms [E], from 27 ms for the start [R] |
-| reading 31 MB that the system has in memory, checking 3 million indices and 600,000 positions | 30 to 60 ms [E], in pieces, the window stays responsive |
-| sending them to the card's process | two orders of 16 MB; each is written to a memory file in our thread, a few ms [E] |
-| **one frame with the software driver** | **0.2 to 0.6 s [E]**: 3 million runs of the vertex shader and a million small triangles on four cores. That's 2 to 5 frames a second while turning |
-| reading a frame of 1920×1080 back | about 1 ms, from what copying a film's frame costs (media.md) [R] |
-| a small preview, all together | 0.5 to 1 s [E] |
-| one frame on a real card | not known here, and nothing may run there. Milliseconds elsewhere |
+| making the records in LuaJIT and handing 28 MB to the card | 35 ms + 4 to 8 ms |
+| **reading a frame back** inside the card's process, 1920×1080 and 3840×2160 | 0.6 to 1.7 ms and 2.8 ms on lavapipe. Then the pixels are written to shared memory and read from it by our process, 0.3 to 0.7 ms each way at 1920×1080 (media.md). **So 2 to 3 ms a frame at 1920×1080** |
+| starting the reader's process | 27 ms (media.md) |
+| checking 3 million indices and 500,000 positions in our process | 10 to 30 ms [E] |
+| a small preview, all together | 0.3 s on lavapipe [E], from the numbers above |
 
-**What follows from the frame time, and is measured first:**
+**What follows:**
 
-- If turning a large model is too slow with the software driver, the first thing to change is drawing with indices (`vkCmdDrawIndexed`), which runs
-  the vertex shader once for each vertex instead of three times for each triangle: 600,000 runs instead of 3 million. It adds an index buffer and
-  its rules, and only helps files whose indices are 16 or 32 bits wide, which is nearly all.
-- If one frame can come near the 6 s after which an order counts as hung, a frame is split into several orders of a bounded number of triangles.
-  The depth stays in the picture between them, which is why it belongs to the picture and not to the step.
+- **The software driver turns a million triangles at 4 to 7 frames a second, the built-in graphics at 60 and more.** About 100 ms of lavapipe's frame is
+  the vertex stage, which a smaller picture doesn't shorten.
+- **While the model turns, it's drawn at a smaller size** if the last frame took longer than the time between two of the screen's, and at the full
+  size when the pointer rests, as letters are soft while they move and sharp at rest (screens.md, section 7). On lavapipe that is the difference between 240 ms
+  (twice the size, for smooth edges) and 100 ms for a million triangles; on a card it's rarely needed. The window never waits for a frame: one order is
+  on its way, the newest view replaces the one that waits, and the last frame stays on the screen meanwhile.
+- **Drawing with real indices** (`vkCmdDrawIndexed`) would run the vertex shader once for each vertex instead of three times for each triangle. Both
+  ways measured here run it 3 million times; an index buffer would run it 500,000 times, which could take most of lavapipe's 100 ms away. It adds an
+  index buffer and its rules, and isn't built: the built-in graphics doesn't need it, and lavapipe is the fallback.
+- **Nothing comes near the 6 s** after which an order counts as hung: some 30 million triangles would on lavapipe. Splitting a frame into several orders
+  isn't built. The depth belongs to the picture, so it can stay between orders if that is needed.
+- **Reading back isn't needed where the window is painted on the same card.** The drawer's result is `{ image, picture }`: the pixels, and the number of
+  the picture on the card. A painter on the same card's process can show the picture and skip the 2 to 3 ms and the copy; today models have a process of
+  their own, and a picture can't pass between two. When the window's painter is the card, the model should be drawn in that process. That needs the
+  time limit of an order to be per order and not for the whole process, which is the card agent's to say.
 - A drawer on the processor in Lua would be slower than lavapipe, which compiles shaders to machine code for all cores. It's for machines without
   any Vulkan, and stays in the backlog as the user allowed.
 
@@ -310,32 +332,34 @@ make a frame depend on what is seen; each primitive has its box for that, and it
 
 ## In which order
 
-1. **The reader and the `Scene`,** with models written by hand or generated. Nothing of the app is touched.
-2. **The step "solid" on lavapipe,** into memory: a cube, then a generated mesh of a million triangles. The frame time decides about indices and
-   about splitting, before anything else is built on it. Khronos' validation layers run along.
-3. **The Way:** opening, turning, zoom, cameras, messages for what is missing, small previews, settings. Tried in a private compositor.
-4. Then materials (step 2), then animations and skins (step 3).
+1. **The reader and the `Scene`,** with models written by hand or generated. Nothing of the app is touched. *Being built.*
+2. **The step "solid",** into memory. *Built and measured* (above); Khronos' validation layers, with synchronization, were silent on lavapipe.
+3. **The drawer and the Way:** `lua/model/on_card.lua`, a card process for models, opening, turning, zoom, cameras, messages for what is missing, small previews,
+   settings. Tried in a private compositor.
+4. Then materials (step 2 of "Light and materials"), then animations and skins.
 
 ## Open
 
+**Answered** (everything.md has the user's words): the app may draw models on a real card; if the card fails, the model is drawn another way or the app
+says so. Dragging turns the model, "makes sense, how pan though": Shift and dragging or the middle button. Models with textures we can't read are shown
+in plain colors with a message. Draco, meshopt and KTX2 aren't read for now, and no C++ is vendored for them.
+
 **For the user:**
 
-1. **May our renderer run on a real card?** Until then models are drawn by the software driver, which is slow for large ones.
-2. **Dragging on a model turns it**, and doesn't move the window or drag the file as on a picture.
-3. **A model whose textures we can't read** is shown in plain colors with a message, and not refused.
-4. **How it looks:** the light, the background and the opening view are to be tried, not read.
-5. **Draco, meshopt, KTX2:** wanted at all? Draco and KTX2 mean vendored C++ or a large port.
+1. **How it looks:** the light, the background and the opening view are to be tried, not read. Nothing can be tried yet.
 
 **For other agents:**
 
-- `a6a0a0f7087cf110f` reads the changes to `lua/gpu/card.lua`, `lua/gpu/orders.lua`, `tools/card/chosen.lua`, `data/vulkan/held` and
-  `tools/card/shaders.lua` before a merge. They have uncommitted changes in `gpu/interface.lua` and `item.frag` on `fonts`, which this doesn't touch.
-- `a73b444c073794419` owns windows and controls. This adds entries to `shipped.lua` (labels, bindings, menu positions), a Way to `start.lua`'s
-  list and an id to the look's types, and uses `controls.Is` as it is. Not asked yet.
+- `a6a0a0f7087cf110f` reads the changes to `lua/gpu/card.lua`, `lua/gpu/orders.lua`, `lua/gpu/spirv.lua`, `tools/card/` and `data/vulkan/held` before a merge. In
+  `held`, 22 rules that were "constant" now rest on `card.lua` or on the calls at the start. They were found by searching the constant rules for depth,
+  aspect and layout words, not by reading all 1,800 again, and `rules.lua` wasn't run with the layers' source. The same agent is changing how an order's
+  bytes travel and which card is used, on `fonts`; this branch leaves both alone.
+- `a73b444c073794419` owns windows and controls, and is changing `shipped.lua` and `start.lua`'s list. The Way adds entries to both and an id to the look's
+  types. Not asked yet, as the Way isn't begun.
 
 **Not known:**
 
-- The frame time with the software driver, and with it everything in "What follows from the frame time".
-- Whether lavapipe has a 32-bit float depth format that can be an attachment (expected, not tried here).
+- A real card other than the built-in graphics of one Ryzen 9900X, and any card of another maker.
+- A window drawn with `DRAWS_ON=software` since `card.lua` changed. Its passes and pipelines say the same as before, through fields that were constants.
 - How fast `web/json.lua` is without LuaJIT's compiler, for a `.gltf` that has its buffers as base64 in the JSON.
 - Focus of a `document` element that takes keys.
