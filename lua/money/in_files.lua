@@ -56,7 +56,7 @@ return function(options)
 				if not entry then return told(results.with_losses(all, losses)) end
 				if entry.is ~= "file" then return go_on() end
 				local name = entry.name
-				steps.now(entry.read(function(content)
+				steps.now(entry.file.read(function(content)
 					if content.is == "stopped" then return told(content) end
 					local list, why = nil, nil
 					--: is(list, Optional(List(statements.Statement))); is(why, Optional(String))

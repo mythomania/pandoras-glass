@@ -66,7 +66,7 @@ return function(options)
 		--: is(format, String)
 		--: is(ending, String)
 		--: is(place, folders.NewPlace)
-		--: is(told, results.Told(folders.File))
+		--: is(told, results.Told(folders.PlacedFile))
 		local steps, line = results.steps_with_progress(), ""
 		count = count + 1
 		local name = ("%d.%s"):format(count, ending)
@@ -80,26 +80,30 @@ return function(options)
 			line = line:match("[^\n]*$") or ""
 		end, function(result)
 			local function clean(outcome)
-				--: is(outcome, results.Result(folders.File))
+				--: is(outcome, results.Result(folders.PlacedFile))
 				steps.now(results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.is ~= "done" then return told(outcome) end
-					for _, one in ipairs(listed.value) do if one.is == "file" and one.name == name then return one.remove(function() told(outcome) end) end end
+					for _, one in ipairs(listed.value) do 						if one.is == "file" and one.name == name then
+							local remove = one.remove
+							if remove then return remove(function() told(outcome) end) end
+						else continue end
+					end
 					told(outcome)
 				end))
 			end
-			--: is_function(clean, { results.Result(folders.File) }, {})
+			--: is_function(clean, { results.Result(folders.PlacedFile) }, {})
 			if result.is ~= "done" then return clean(result) end
 			steps.now(folders.find(options.folder, name, function(found)
 				if found.is ~= "done" then return told(found) end
 				local file = found.value
 				if file.is ~= "file" then return told(results.failed("yt-dlp wrote no file")) end
-				steps.now(folders.copy_file(file, place, function(copied) if copied.is == "done" then clean(results.done(copied.value.value)) else clean(copied) end end))
+				steps.now(folders.add_copy(file.file, place, function(copied) if copied.is == "done" then clean(results.done(copied.value.value)) else clean(copied) end end))
 			end))
 		end))
 		return steps.running
 	end
-	--: is_function(save, { String, String, String, folders.NewPlace, results.Told(folders.File) }, { Running })
+	--: is_function(save, { String, String, String, folders.NewPlace, results.Told(folders.PlacedFile) }, { Running })
 
 	-- item: which one of those at the address, if there are several and it has no address of its own.
 	local function media_of(address, item, told)

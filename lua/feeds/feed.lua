@@ -18,7 +18,7 @@ local M = {}
 
 --: local Running = results.Running
 --: About = { title = String, text = results.Content(String), page_address = String }
---: Medium = { is = OneOf("sound", "film", "other"), label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.NewPlace, results.Told(folders.File) }, { Running }) }
+--: Medium = { is = OneOf("sound", "film", "other"), label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.NewPlace, results.Told(folders.PlacedFile) }, { Running }) }
 --: Entry = { title = String, text = results.Content(String), page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = Function({ results.Told(List(Medium)) }, { Running }) }
 --: Feed = { read_about = Function({ results.Told(About) }, { Running }), list_entries = Function({ results.Told(results.Part(Entry)) }, { Running }), follow_new_entries = Function({ results.Follower(Entry) }, { Running }) }
 

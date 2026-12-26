@@ -117,13 +117,13 @@ local function desktop_entries(options)
 					return next_folder()
 				end
 				local files = {}
-				--: is(files, List(folders.File))
+				--: is(files, List(folders.PlacedFile))
 				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
 				local function next_file()
 					local file = table.remove(files)
 					if not file then return next_folder() end
 					known[file.name] = true
-					steps.now(file.read(function(got)
+					steps.now(file.file.read(function(got)
 						if got.is == "done" then
 							local entry, why = entry_of(file.name, got.value)
 							if entry then all[#all + 1] = entry elseif why then losses[#losses + 1] = { what = file.name, why = why } end

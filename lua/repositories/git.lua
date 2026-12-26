@@ -1,7 +1,8 @@
 -- A folder that git keeps the versions of.
 --
---   git_repository({ tools, program, place, folder, author }) -> a repository.Repository. program: git, as linux.commands opens it. place: where to
+--   git_repository({ tools, program, place, folder, author, ssh }) -> a repository.Repository. program: git, as linux.commands opens it. place: where to
 --     run it, with write access, and folder: the same as a folder.Folder. It's the outermost of the repository. author: { name, address }
+--     ssh: for sources that are reached with SSH (git_login.over_ssh), or nil
 --
 -- What is staged and what isn't is all the same here: a version has everything, or what is chosen. Hooks and signing are as the repository has them set
 -- up. Of a merge only the side that this folder was on is told, with the merge itself as one version. save_some and save_parts leave a file called
@@ -19,7 +20,7 @@ local running = require("repositories.running")
 local words = require("commands.words")
 
 --: Author = { name = String, address = String }
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author }
+--: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, ssh = Optional(git_login.Ssh) }
 --: local Steps = results.Steps
 
 -- The folder that git runs in, which is all files.
@@ -56,9 +57,11 @@ end
 return function(options)
 	--: is(options, Options)
 	local author, folder = options.author, options.folder
-	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, is_busy = function(said) return said:find("%.lock': File exists") ~= nil end, environment = {
+	local environment = git_login.over_ssh(options.ssh)
+	for _, one in ipairs({
 		"GIT_AUTHOR_NAME=" .. author.name, "GIT_AUTHOR_EMAIL=" .. author.address, "GIT_COMMITTER_NAME=" .. author.name, "GIT_COMMITTER_EMAIL=" .. author.address,
-		"GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_OPTIONAL_LOCKS=0", "GIT_LITERAL_PATHSPECS=1" } })
+		"GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_OPTIONAL_LOCKS=0", "GIT_LITERAL_PATHSPECS=1" }) do environment[#environment + 1] = one end
+	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, is_busy = function(said) return said:find("%.lock': File exists") ~= nil end, environment = environment })
 	local function look(steps, call, fail, next_)
 		--: is(steps, Steps)
 		--: is(call, words.Call)

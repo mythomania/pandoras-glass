@@ -1,6 +1,6 @@
 -- Something on the web, straight into a file. For what should go on after a pause, there is downloads.download.
 --
---   saving(tools, visitor, address, place, told) -> a Running with progress. address: an addresses' Address. place: a folder.NewPlace. tells the File there
+--   saving(tools, visitor, address, place, told) -> a Running with progress. address: an addresses' Address. place: a folder.NewPlace. tells the PlacedFile
 -- What comes faster than the folder takes it is held until then.
 local addresses = require("net.addresses")
 local folders = require("folders.folder")
@@ -12,9 +12,9 @@ return function(tools, visitor, address, place, told)
 	--: is(visitor, visiting.Visitor)
 	--: is(address, addresses.Address)
 	--: is(place, folders.NewPlace)
-	--: is(told, results.Told(folders.File))
+	--: is(told, results.Told(folders.PlacedFile))
 	local waiting, count, total, status, ended, writing, is_over, is_writing, hearing = {}, 0, nil, "", false, nil, false, false, {}
-	--: is(waiting, List(String)); is(total, Optional(Number)); is(writing, Optional(folders.Writing)); is(hearing, List(Function({ results.Progress }, {})))
+	--: is(waiting, List(String)); is(total, Optional(Number)); is(writing, Optional(folders.NewFileWriting)); is(hearing, List(Function({ results.Progress }, {})))
 	local running = nil
 	--: is(running, Optional(results.Running))
 	local function fail(result)
@@ -33,7 +33,7 @@ return function(tools, visitor, address, place, told)
 			local in_pieces = place.folder.add_file_in_pieces
 			if in_pieces then
 				is_writing = true
-				in_pieces(place.name, function(begun)
+				in_pieces({ name = place.name, size_bytes = total }, function(begun)
 					is_writing = false
 					if begun.is ~= "done" then return fail(begun) end
 					writing = begun.value
@@ -41,8 +41,10 @@ return function(tools, visitor, address, place, told)
 					go_on()
 				end)
 			elseif ended then
+				local add_file = place.folder.add_file
+				if not add_file then return fail(results.failed("nothing can be added there")) end
 				is_over = true
-				place.folder.add_file({ name = place.name, content = table.concat(waiting) }, told)
+				add_file({ name = place.name, content = table.concat(waiting) }, told)
 			end
 			return
 		end

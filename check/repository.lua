@@ -67,6 +67,7 @@ return {
 		["lua/apart/start.lua"] = "starts a program, with the FFI, dofile and loadfile",
 		["lua/apart/inside.lua"] = "takes the FFI, in the process of a library",
 		["lua/apart/lock.lua"] = "takes the FFI, in the process of a library",
+		["lua/apart/archives.lua"] = "calls C, whose values have no types, in the process of a library",
 		["lua/apart/gir.lua"] = "calls C, whose values have no types, in the process of a library",
 		["lua/apart/headers.lua"] = "calls C, whose values have no types, in the process of a library",
 	},

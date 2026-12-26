@@ -50,9 +50,9 @@ local function copy_all(steps, from, to, fail, next_)
 			at = at + 1
 			local one = listed.value[at]
 			if not one then return next_() end
-			if one.is == "file" then steps.now(folders.copy_file(one, { folder = to, name = one.name }, function(result) if result.is == "done" then next_one() else fail(result) end end))
+			if one.is == "file" then steps.now(folders.add_copy(one.file, { folder = to, name = one.name }, function(result) if result.is == "done" then next_one() else fail(result) end end))
 			elseif one.is == "folder" then
-				steps.now(folders.copy_folder(one, { folder = to, name = one.name }, function(result)
+				steps.now(folders.copy_folder(one, { folder = to, name = one.name }, nil, function(result)
 					if result.is ~= "done" then return fail(result) end
 					if #result.value.losses > 0 then return fail(results.failed("something in " .. one.name .. " can't be copied")) end
 					next_one()
@@ -74,7 +74,9 @@ local function back_up(tools, steps, entry, backups, name, fail, next_)
 	--: is(fail, Fail)
 	--: is(next_, Function({ folders.Folder, folders.Subfolder }, {}))
 	check(tools, steps, entry, fail, function(saves)
-		steps.now(backups.add_folder(name, function(added)
+		local add_folder = backups.add_folder
+		if not add_folder then return fail(results.failed("nothing can be added to the backups")) end
+		steps.now(add_folder(name, function(added)
 			if added.is ~= "done" then return fail(added) end
 			copy_all(steps, saves, added.value, fail, function() next_(saves, added.value) end)
 		end))
@@ -118,7 +120,9 @@ function M.restore(tools, entry, backup, backups, name, told)
 				at = at + 1
 				local one = listed.value[at]
 				if not one then return copy_all(steps, backup, saves, broke_off, function() told(results.done(copy)) end) end
-				if one.is == "folder" then steps.now(folders.remove_with_contents(one, next_one)) else steps.now(one.remove(next_one)) end
+				if one.is == "folder" then return steps.now(folders.remove_with_contents(one, next_one)) end
+				local remove = one.remove
+				if remove then steps.now(remove(next_one)) else next_one(results.failed(one.name .. " can't be removed")) end
 			end
 			--: is(next_one, results.Told(results.Nothing))
 			next_one(results.nothing)

@@ -8,6 +8,7 @@
 -- different files are worse than none. While the pieces are put together, there has to be room for it twice.
 local addresses = require("net.addresses")
 local downloads = require("downloads.download")
+local files = require("files.file")
 local folders = require("folders.folder")
 local http = require("net.http")
 local json = require("web.json")
@@ -20,10 +21,11 @@ local M = {}
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: Options = { tools = results.Tools, visitor = visiting.Visitor, folder = folders.Folder, kept = folders.Folder, piece_bytes = Number, retry_ms = Number }
---: Piece = { at = Number, file = folders.File }
+--: Piece = { at = Number, file = folders.PlacedFile }
 --: Record = { address = String, name = String, tag = Optional(String), total = Optional(Number), is_paused = Boolean, is_complete = Boolean, failure = String }
 
 local RECORD = "download.json"
+local NOTHING_ADDED = "nothing can be added there"
 local LONGEST_WAIT_MS = 3600000
 -- Not more often than this it's told how far it is.
 local TELL_MS = 200
@@ -64,11 +66,11 @@ function M.open(options, told)
 	local function make(sub, record, record_file, pieces)
 		--: is(sub, folders.Subfolder)
 		--: is(record, Record)
-		--: is(record_file, folders.File)
+		--: is(record_file, files.File)
 		--: is(pieces, List(Piece))
 		local kept_bytes, buffer, buffered, loading, is_loading = 0, {}, 0, nil, false
 		--: is(buffer, List(String)); is(loading, Optional(Running))
-		for _, one in ipairs(pieces) do kept_bytes = kept_bytes + one.file.size_bytes end
+		for _, one in ipairs(pieces) do kept_bytes = kept_bytes + (one.file.file.size_bytes or 0) end
 		local followers, why, tries, last_told, is_removed, round = {}, "", 0, 0, false, 0
 		--: is(followers, Map(results.Follower(downloads.State), Boolean))
 		local is_me = function(_) return false end --: is_function(is_me, { downloads.Download }, { Boolean })
@@ -110,7 +112,12 @@ function M.open(options, told)
 			--: is(is_done, Function({ results.Result(Nothing) }, {}))
 			then_(function(next_)
 				local fields = { address = record.address, name = record.name, tag = record.tag, total = record.total, is_paused = record.is_paused, is_complete = record.is_complete, failure = record.failure } --: is(fields, schema.Fields)
-				record_file.replace(json.write({ is = "object", fields = fields }), function(result)
+				local replace = record_file.replace
+				if not replace then
+					is_done(results.failed("it can't be written down how far it is"))
+					return next_()
+				end
+				replace(json.write({ is = "object", fields = fields }), function(result)
 					if result.is == "done" then
 						record_file = result.value
 						is_done(results.nothing)
@@ -134,16 +141,20 @@ function M.open(options, told)
 			buffer, buffered, kept_bytes = {}, 0, kept_bytes + #content
 			then_(function(next_)
 				if is_removed then return next_() end
-				sub.add_file({ name = ("%015d"):format(at), content = content }, function(result)
+				local function added(result)
+					--: is(result, results.Result(folders.PlacedFile))
 					if result.is == "done" then pieces[#pieces + 1] = { at = at, file = result.value }
 					else
 						-- What came after it is of no use without it.
 						kept_bytes = 0
-						for _, one in ipairs(pieces) do kept_bytes = kept_bytes + one.file.size_bytes end
+						for _, one in ipairs(pieces) do kept_bytes = kept_bytes + (one.file.file.size_bytes or 0) end
 						fail("it can't be kept: " .. results.why(result))
 					end
 					next_()
-				end)
+				end
+				--: is(added, results.Told(folders.PlacedFile))
+				local add_file = sub.add_file
+				if add_file then add_file({ name = ("%015d"):format(at), content = content }, added) else added(results.failed(NOTHING_ADDED)) end
 			end)
 		end
 		local function start_over()
@@ -151,7 +162,8 @@ function M.open(options, told)
 			then_(function(next_)
 				local function go(_)
 					local one = table.remove(pieces)
-					if one then one.file.remove(go) else next_() end
+					local remove = one and one.file.remove
+					if remove then remove(go) elseif one then go(results.nothing) else next_() end
 				end
 				--: is(go, results.Told(Nothing))
 				go(results.nothing)
@@ -162,7 +174,7 @@ function M.open(options, told)
 			then_(function(next_)
 				if is_removed or record.failure ~= "" then return next_() end
 				local function finish(result, name)
-					--: is(result, results.Result(folders.File))
+					--: is(result, results.Result(folders.PlacedFile))
 					--: is(name, String)
 					if result.is ~= "done" then
 						fail("it can't be put into the folder: " .. results.why(result))
@@ -176,7 +188,7 @@ function M.open(options, told)
 					end)
 					next_()
 				end
-				--: is_function(finish, { results.Result(folders.File), String }, {})
+				--: is_function(finish, { results.Result(folders.PlacedFile), String }, {})
 				results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
 					if listed.is ~= "done" then return finish(listed, "") end
@@ -195,8 +207,12 @@ function M.open(options, told)
 						local function collect(i)
 							--: is(i, Number)
 							local one = pieces[i]
-							if not one then return options.folder.add_file({ name = name, content = table.concat(parts) }, function(result) finish(result, name) end) end
-							one.file.read(function(content)
+							local add_file = options.folder.add_file
+							if not one then
+								if not add_file then return finish(results.failed(NOTHING_ADDED), name) end
+								return add_file({ name = name, content = table.concat(parts) }, function(result) finish(result, name) end)
+							end
+							one.file.file.read(function(content)
 								if content.is ~= "done" then return finish(content, name) end
 								parts[i] = content.value
 								collect(i + 1)
@@ -205,7 +221,7 @@ function M.open(options, told)
 						--: is_function(collect, { Number }, {})
 						return collect(1)
 					end
-					in_pieces(name, function(begun)
+					in_pieces({ name = name, size_bytes = kept_bytes }, function(begun)
 						if begun.is ~= "done" then return finish(begun, name) end
 						local writing = begun.value
 						local function copy(i)
@@ -215,7 +231,7 @@ function M.open(options, told)
 								if result.is ~= "done" then return writing.give_up(function() finish(result, name) end) end
 								finish(result, name)
 							end) end
-							one.file.read(function(content)
+							one.file.file.read(function(content)
 								if content.is ~= "done" then return writing.give_up(function() finish(content, name) end) end
 								writing.write(content.value, function(written)
 									if written.is ~= "done" then return writing.give_up(function() finish(written, name) end) end
@@ -363,7 +379,7 @@ function M.open(options, told)
 		tools.wake(run, tools.now_ms())
 		return own
 	end
-	--: is_function(make, { folders.Subfolder, Record, folders.File, List(Piece) }, { downloads.Download })
+	--: is_function(make, { folders.Subfolder, Record, files.File, List(Piece) }, { downloads.Download })
 
 	local steps = results.steps()
 	local function finish()
@@ -371,13 +387,16 @@ function M.open(options, told)
 			local read = addresses.read(address)
 			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return results.later(tools, told_it, results.failed("only addresses on the web can be loaded")) end
 			local record = { address = address, name = name_of(read, nil), tag = nil, total = nil, is_paused = false, is_complete = false, failure = "" } --: is(record, Record)
-			local own = results.steps()
+			local own, add_folder = results.steps(), options.kept.add_folder
+			if not add_folder then return results.later(tools, told_it, results.failed(NOTHING_ADDED)) end
 			last_number = last_number + 1
-			own.now(options.kept.add_folder(("%06d"):format(last_number), function(added)
+			own.now(add_folder(("%06d"):format(last_number), function(added)
 				if added.is ~= "done" then return told_it(added) end
-				own.now(added.value.add_file({ name = RECORD, content = json.write({ is = "object", fields = { address = address, name = record.name } }) }, function(kept)
+				local add_file = added.value.add_file
+				if not add_file then return told_it(results.failed(NOTHING_ADDED)) end
+				own.now(add_file({ name = RECORD, content = json.write({ is = "object", fields = { address = address, name = record.name } }) }, function(kept)
 					if kept.is ~= "done" then return told_it(kept) end
-					told_it(results.done(make(added.value, record, kept.value, {})))
+					told_it(results.done(make(added.value, record, kept.value.file, {})))
 				end))
 			end))
 			return own.running
@@ -405,18 +424,18 @@ function M.open(options, told)
 				--: is(inner, results.Result(List(folders.Entry)))
 				if inner.is ~= "done" then return told(inner) end
 				local pieces, record_file = {}, nil
-				--: is(pieces, List(Piece)); is(record_file, Optional(folders.File))
+				--: is(pieces, List(Piece)); is(record_file, Optional(files.File))
 				for _, each in ipairs(inner.value) do
 					if each.is ~= "file" then continue end
 					local at = tonumber(each.name:match("^%d+$") or "")
-					if each.name == RECORD then record_file = each elseif at then pieces[#pieces + 1] = { at = at, file = each } end
+					if each.name == RECORD then record_file = each.file elseif at then pieces[#pieces + 1] = { at = at, file = each } end
 				end
 				table.sort(pieces, function(a, b) return a.at < b.at end)
 				-- One that is missing makes those behind it useless.
 				local at = 0
 				for i = 1, #pieces do
 					local each = pieces[i]
-					if each and each.at == at then at = at + each.file.size_bytes else pieces[i] = nil end
+					if each and each.at == at then at = at + (each.file.file.size_bytes or 0) else pieces[i] = nil end
 				end
 				local found = record_file
 				-- It ended before anything was known of it.

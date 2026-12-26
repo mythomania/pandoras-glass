@@ -279,7 +279,7 @@ function tests.inviting_by_mail()
 		local options = { tools = world.tools, cards = place(world, support, "calendar", "VEVENT").cards, format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), name = address, poll_ms = 50, my_addresses = { address } }
 		own.calendar = kept.calendar(options)
 		own.invitations = require("calendars.invitations").of(options, { send_mail = function(mail, told)
-			local bytes = message.write(mail, { name = "", address = address }, { unix_time = MONDAY, unique = "x" })
+			local bytes = message.write(mail, { name = "", address = address }, { unix_time = MONDAY, unique = "x", message_id = "<x@example.org>", shows_hidden = false })
 			assert(bytes:find("Content%-Type: text/calendar; method=%u+; charset=utf%-8"))
 			last = { to = mail.recipients[1].address, content = message.read(bytes) }
 			world.tools.wake(function() told({ is = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())

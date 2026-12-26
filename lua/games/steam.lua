@@ -47,7 +47,7 @@ local function steam(options)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
 			for _, one in ipairs(listed.value) do
-				if one.name == name and one.is == "file" then return steps.now(one.read(function(got) if got.is == "done" then next_(got.value) else fail(got) end end)) end
+				if one.name == name and one.is == "file" then return steps.now(one.file.read(function(got) if got.is == "done" then next_(got.value) else fail(got) end end)) end
 			end
 			next_(nil)
 		end))
@@ -222,12 +222,12 @@ local function steam(options)
 					return look(places, at + 1)
 				end
 				local files = {}
-				--: is(files, List(folders.File))
+				--: is(files, List(folders.PlacedFile))
 				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("^appmanifest_%d+%.acf$") then files[#files + 1] = one end else continue end end
 				local function next_file()
 					local file = table.remove(files)
 					if not file then return look(places, at + 1) end
-					steps.now(file.read(function(got)
+					steps.now(file.file.read(function(got)
 						if got.is == "done" then add(got.value, file.name) else losses[#losses + 1] = { what = file.name, why = results.why(got) } end
 						next_file()
 					end))

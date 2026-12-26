@@ -1,10 +1,11 @@
 -- The mailboxes on a server that speaks IMAP (net.imap).
 --
 --   imap.account({ tools, connect, from }) -> a mail.MailAccount, and close(), after which nothing of it can be used. connect() -> a new connection to the server, as only
---     one mailbox can be open in each: there is one for the account, and one more for each mailbox that is used. from: a mail.Person, who the drafts are
---     from; nil: no drafts
---   imap.mailbox({ tools, connection, name }) -> a mail.Mailbox by itself. name: of the mailbox on the server, such as "INBOX". connection: that nobody
---     else uses. It knows of no others, so its mails can't be moved
+--     one mailbox can be open in each: there is one for the account, and one more for each mailbox that is used. from: a mail.Person, who the drafts and
+--     the copies of what was sent are from; nil: neither can be added
+--   imap.mailbox({ tools, connect, name }) -> a mail.Mailbox by itself. name: of the mailbox on the server, such as "INBOX". It knows of no others, so its mails
+--     can't be moved
+--   Both also take close_after_ms: a connection that nobody has used for so long is closed, unless a follower hears by it, and opened again when it's needed. nil: a minute
 --
 -- What a mail can do depends on the server and on the mailbox: UIDPLUS (RFC 4315) to remove it, as without it a server would also remove what others
 -- have marked to be; MOVE (RFC 6851); and PERMANENTFLAGS for flags and labels. All are part of RFC 9051 but the last. Labels are its keywords, but for
@@ -23,13 +24,17 @@ local services = require("net.service")
 
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
 --: extends(Tools, results.Tools)
---: Options = { tools = results.Tools, connection = services.Connection, name = String }
---: AccountOptions = { tools = Tools, connect = Function({}, { services.Connection }), from = Optional(mails.Person) }
+--: Options = { tools = results.Tools, connect = Function({}, { services.Connection }), name = String, close_after_ms = Optional(Number) }
+--: AccountOptions = { tools = Tools, connect = Function({}, { services.Connection }), from = Optional(mails.Person), close_after_ms = Optional(Number) }
 --: Purpose = OneOf("ordinary", "inbox", "drafts", "sent", "trash", "junk", "archive")
 -- What the server says of a mail that was added: message_id, and with UIDPLUS also where it is.
 --: Added = { message_id = String, validity = Optional(Number), number = Optional(Number) }
+-- sent: nil for a draft.
+--: ToAdd = { name = String, mail = mails.NewMail, sent = Optional(mails.SentMail) }
 -- What a mailbox has to know of the account that it is in.
---: Surroundings = { is_for = Purpose, name_of = Function({ mails.Mailbox }, { Optional(String) }), trash = Function({}, { Optional(String) }), add_draft = Optional(Function({ String, mails.NewMail, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: Surroundings = { is_for = Purpose, name_of = Function({ mails.Mailbox }, { Optional(String) }), trash = Function({}, { Optional(String) }), add = Optional(Function({ ToAdd, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), rename = Optional(Function({ String, results.Told(mails.Mailbox) }, { results.Running })) }
+-- close(why): for good. hold(is_held): while it's held, it isn't closed by itself.
+--: Resting = { connection = services.Connection, hold = Function({ Boolean }, {}), close = Function({ String }, {}) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Mail = mails.Mail
@@ -40,6 +45,7 @@ local services = require("net.service")
 local PART, AGAIN_MS = 50, 60000
 -- When a follower looks by itself: after something was new, and after nothing was.
 local SOON_MS, RARELY_MS = 1000, 300000
+local CLOSE_AFTER_MS = 60000
 
 local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
 --: is(MONTHS, Map(String, Number))
@@ -169,11 +175,72 @@ local function add_all(set, list)
 	for _, one in ipairs(each(list)) do set[text(one):lower()] = true end
 end
 
+-- A connection that is open only as long as somebody needs it. happened: nil if nobody wants to hear of anything; "away", too, when it closes by itself.
+local function resting(tools, connect, close_after_ms, happened)
+	--: is(tools, results.Tools)
+	--: is(connect, Function({}, { services.Connection }))
+	--: is(close_after_ms, Number)
+	--: is(happened, Optional(Function({ services.Happening }, {})))
+	-- Opens nothing as long as nothing is called.
+	local first, current = connect(), nil
+	--: is(first, Optional(services.Connection)); is(current, Optional(services.Connection))
+	local about = first and first.about or connect().about
+	local count, is_held, closed_why = 0, false, nil
+	--: is(closed_why, Optional(String))
+	local function let_go(why)
+		--: is(why, String)
+		local own = current
+		current = nil
+		local close = own and own.close
+		if close then close() end
+		if own and happened then happened({ is = "away", why = why, again_ms = nil }) end
+	end
+	local function rest() if count == 0 and not is_held then let_go("nobody needed the connection") end end
+	local function rest_later() if count == 0 and not is_held then tools.wake(rest, tools.now_ms() + close_after_ms) end end
+	local function opened()
+		local own = current
+		if own then return own end
+		local new = first or connect()
+		first, current = nil, new
+		local follow = new.follow
+		if happened and follow then follow(function(happening) if current == new then happened(happening) end end) end
+		return new
+	end
+	--: is_function(opened, {}, { services.Connection })
+	return { connection = { about = about, call = function(name, arguments, hearing)
+		local why = closed_why
+		if why then
+			local is_over = false
+			local function ended(outcome)
+				--: is(outcome, services.Outcome)
+				if not is_over then is_over = true hearing.ended(outcome) end
+			end
+			tools.wake(function() ended({ is = "refused", code = "CLOSED", why = why, value = { is = "null" } }) end, tools.now_ms())
+			return { stop = function() ended({ is = "stopped", was_sent = false }) end }
+		end
+		count = count + 1
+		tools.wake(rest, nil)
+		return opened().call(name, arguments, { part = hearing.part, progress = hearing.progress, ended = function(outcome)
+			count = count - 1
+			rest_later()
+			hearing.ended(outcome)
+		end })
+	end }, hold = function(is_wanted)
+		is_held = is_wanted
+		if is_wanted then tools.wake(rest, nil) else rest_later() end
+	end, close = function(why)
+		closed_why = why
+		tools.wake(rest, nil)
+		let_go(why)
+	end }
+end
+--: is_function(resting, { results.Tools, Function({}, { services.Connection }), Number, Optional(Function({ services.Happening }, {})) }, { Resting })
+
 -- surroundings: nil for one by itself.
 local function mailbox_of(options, surroundings)
 	--: is(options, Options)
 	--: is(surroundings, Optional(Surroundings))
-	local tools, connection, name = options.tools, options.connection, options.name
+	local tools, name = options.tools, options.name
 	local M = {}
 	-- What the server can do, and which flags stay in the mailbox, in lower case: nil if it didn't say, which means that all do.
 	local can, stays = {}, nil
@@ -181,7 +248,7 @@ local function mailbox_of(options, surroundings)
 	-- Of the mailbox that is open now: what its numbers are worth (UIDVALIDITY), nil if none is; and the number that the next mail gets.
 	local validity, next_number = nil, nil
 	--: is(validity, Optional(Number)); is(next_number, Optional(Number))
-	local followers, is_watched = {}, false
+	local followers = {}
 	--: is(followers, Set(Function({ services.Happening }, {})))
 	local function tell(happening)
 		--: is(happening, services.Happening)
@@ -190,6 +257,12 @@ local function mailbox_of(options, surroundings)
 		for hear in pairs(followers) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do if followers[hear] then hear(happening) end end
 	end
+	local kept = resting(tools, options.connect, options.close_after_ms or CLOSE_AFTER_MS, function(happening)
+		local is_same_session = happening.is == "changed"
+		if not is_same_session then validity = nil end
+		tell(happening)
+	end)
+	local connection = kept.connection
 	-- What a server tells of new mails while it answers something else comes with that answer, and nobody else hears it.
 	local function notice(data)
 		--: is(data, List(Json))
@@ -212,15 +285,6 @@ local function mailbox_of(options, surroundings)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Number }, {}))
-		local follow = connection.follow
-		if follow and not is_watched then
-			is_watched = true
-			follow(function(happening)
-				local is_same_session = happening.is == "changed"
-				if not is_same_session then validity = nil end
-				tell(happening)
-			end)
-		end
 		local own = validity
 		if own then return next_(own) end
 		steps.now(imap.capability(connection, {}, function(about, asked)
@@ -337,6 +401,35 @@ local function mailbox_of(options, surroundings)
 		end)
 	end
 
+	-- Puts a mail here, and tells it as it's here then. fail: also with what is "unclear" as it was added, but can't be found.
+	local function add(steps, mail, sent, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(mail, mails.NewMail)
+		--: is(sent, Optional(mails.SentMail))
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ Mail }, {}))
+		local put = surroundings and surroundings.add
+		if not put then return end
+		steps.now(put({ name = name, mail = mail, sent = sent }, fail, function(added)
+			local function unclear(why) fail({ is = "unclear", why = "it was added, but can't be found: " .. results.why(why) }) end
+			--: is_function(unclear, { results.Trouble }, {})
+			open(steps, unclear, function(own)
+				local number, key = added.number, object({ HEADER = object({ ["header-fld-name"] = "Message-ID", astring = added.message_id }) })
+				if number and added.validity == own then key = object({ UID = ("%d"):format(number) }) end
+				search(steps, { key }, unclear, function(numbers)
+					mails_of(steps, own, numbers, unclear, function(all)
+						for _, one in ipairs(all) do
+							local reference = one.reference
+							if reference and reference.message_id == added.message_id then return next_(one) end
+						end
+						unclear(results.failed("the server doesn't show it"))
+					end)
+				end)
+			end)
+		end))
+	end
+	--: is_function(add, { results.Steps, mails.NewMail, Optional(mails.SentMail), Function({ results.Trouble }, {}), Function({ Mail }, {}) }, {})
+
 	-- Which each is that was given out.
 	local known = weak_map() --: is(known, Map(Mail, String))
 	function M.mail(own, number, about)
@@ -429,22 +522,29 @@ local function mailbox_of(options, surroundings)
 			local trash = around.trash()
 			if trash and trash ~= name then move_to_trash = function(told) return move(trash, told) end end
 		end
+		local function raw(steps, fail, next_)
+			--: is(steps, results.ProgressingSteps)
+			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(next_, Function({ String }, {}))
+			open_again(steps, own, fail, function()
+				fetch(steps, { number }, { object({ ["BODY.PEEK"] = object({ section = object({}) }) }) }, fail, function(found)
+					local bytes = schema.text(field(found[number] and found[number].BODY, "nstring"))
+					if bytes then next_(bytes) else fail(results.failed("the mail isn't there any more")) end
+				end, function(done, all) steps.tell_progress({ done = done, total = all, unit = "bytes" }) end)
+			end)
+		end
+		--: is_function(raw, { results.ProgressingSteps, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 		local flagged = nil
 		--: is(flagged, Optional(Boolean))
 		if can_flag then flagged = is_flagged end
-		local place = own .. "/" .. number
+		local place, id, answers = own .. "/" .. number, text(field(envelope, "env-message-id")), text(field(envelope, "env-in-reply-to")):match("<[^<>%s]+>") or ""
 		local made = { is_same_as = function(other) return known[other] == place end, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
-			subject = message.words(text(field(envelope, "env-subject"))), message_id = text(field(envelope, "env-message-id")), arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
+			subject = message.words(text(field(envelope, "env-subject"))), reference = id ~= "" and { message_id = id, earlier_message_ids = answers ~= "" and { answers } or {} } or nil, arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
 			is_flagged = flagged, labels = labels,
 			set_labels = can_label and set_labels or nil, move_to = move_to, move_to_trash = move_to_trash,
 			read = function(told)
 				local steps = results.steps_with_progress()
-				open_again(steps, own, told, function()
-					fetch(steps, { number }, { object({ ["BODY.PEEK"] = object({ section = object({}) }) }) }, told, function(found)
-						local bytes = schema.text(field(found[number] and found[number].BODY, "nstring"))
-						if bytes then told(results.done(message.read(bytes))) else told(results.failed("the mail isn't there any more")) end
-					end, function(done, all) steps.tell_progress({ done = done, total = all, unit = "bytes" }) end)
-				end)
+				raw(steps, told, function(bytes) told(results.done(message.read(bytes))) end)
 				return steps.running
 			end,
 			mark_as_read = marked("+", "\\Seen"), mark_as_unread = marked("-", "\\Seen"),
@@ -465,6 +565,35 @@ local function mailbox_of(options, surroundings)
 				end)
 				return steps.running
 			end or nil } --: is(made, Mail)
+		if around and around.is_for == "drafts" and around.add then
+			local remove = made.remove_for_good
+			local draft = { read = function(told)
+				local steps = results.steps_with_progress()
+				raw(steps, told, function(bytes)
+					local new, losses = message.draft(bytes, made)
+					told(results.with_losses(new, losses))
+				end)
+				return steps.running
+			end, replace = remove and function(mail, told)
+				--: is(mail, mails.NewMail)
+				--: is(told, results.Told(results.WithLosses(Mail)))
+				local steps = results.steps()
+				open_again(steps, own, told, function()
+					mails_of(steps, own, { number }, told, function(all)
+						if #all == 0 then return told(results.failed("the draft isn't there any more")) end
+						if steps.is_stopped() then return told({ is = "stopped" }) end
+						add(steps, mail, nil, told, function(new)
+							-- Stopping it now would only leave both.
+							remove(function(removed)
+								told(results.with_losses(new, removed.is ~= "done" and { { what = "that the draft before is gone", why = results.why(removed) } } or {}))
+							end)
+						end)
+					end)
+				end)
+				return steps.running
+			end or nil } --: is(draft, mails.Draft)
+			made.draft = draft
+		end
 		known[made] = place
 		return made
 	end
@@ -507,9 +636,10 @@ local function mailbox_of(options, surroundings)
 	--: is_function(find, { List(Json), mails.Search, results.Told(results.Part(Mail)) }, { Running })
 
 	local around = surroundings
-	local add_draft = around and around.add_draft
+	local is_for = around and around.is_for or name:upper() == "INBOX" and "inbox" or "ordinary"
+	local can_add = around ~= nil and around.add ~= nil
 	return {
-		name = name_for_people(name), is_for = around and around.is_for or name:upper() == "INBOX" and "inbox" or "ordinary",
+		name = name_for_people(name), is_for = is_for,
 		list_mails = function(told) return find({ "ALL" }, {}, told) end,
 		search = function(wanted, told)
 			--: is(wanted, mails.Search)
@@ -532,28 +662,21 @@ local function mailbox_of(options, surroundings)
 			if wanted.is_read ~= nil then keys[#keys + 1] = wanted.is_read and "SEEN" or "UNSEEN" end
 			return find(keys, wanted, told)
 		end,
-		add_draft = add_draft and function(mail, told)
+		add_draft = can_add and is_for == "drafts" and function(mail, told)
 			--: is(mail, mails.NewMail)
 			--: is(told, results.Told(Mail))
 			local steps = results.steps()
-			steps.now(add_draft(name, mail, told, function(added)
-				--: is(added, Added)
-				local function unclear(trouble) told({ is = "unclear", why = "it was added, but can't be found: " .. results.why(trouble) }) end
-				--: is_function(unclear, { results.Trouble }, {})
-				open(steps, unclear, function(own)
-					local number, key = added.number, object({ HEADER = object({ ["header-fld-name"] = "Message-ID", astring = added.message_id }) })
-					if number and added.validity == own then key = object({ UID = ("%d"):format(number) }) end
-					search(steps, { key }, unclear, function(numbers)
-						mails_of(steps, own, numbers, unclear, function(all)
-							--: is(all, List(Mail))
-							for _, one in ipairs(all) do if one.message_id == added.message_id then return told(results.done(one)) end end
-							unclear(results.failed("the server doesn't show it"))
-						end)
-					end)
-				end)
-			end))
+			add(steps, mail, nil, told, function(one) told(results.done(one)) end)
 			return steps.running
 		end or nil,
+		add_sent_mail = can_add and is_for == "sent" and function(copy, told)
+			--: is(copy, mails.SentCopy)
+			--: is(told, results.Told(Mail))
+			local steps = results.steps()
+			add(steps, copy.mail, copy.sent, told, function(one) told(results.done(one)) end)
+			return steps.running
+		end or nil,
+		rename = around and around.rename,
 		remove_with_all_mails = around and around.remove,
 		follow_new_mails = function(given)
 			--: is(given, results.Follower(Mail))
@@ -614,22 +737,26 @@ local function mailbox_of(options, surroundings)
 				else look() end
 			end
 			followers[hear] = true
+			kept.hold(true)
 			look()
 			return { stop = function()
 				is_over = true
 				followers[hear] = nil
 				tools.wake(check, nil)
 				steps.running.stop()
+				if next(followers) == nil then kept.hold(false) end
 			end }
 		end,
-	}
+	}, kept.close
 end
---: is_function(mailbox_of, { Options, Optional(Surroundings) }, { Mailbox })
+--: is_function(mailbox_of, { Options, Optional(Surroundings) }, { Mailbox, Function({ String }, {}) })
 
 local function account(options)
 	--: is(options, AccountOptions)
-	local tools, own = options.tools, options.connect()
-	--: Known = { mailbox = Mailbox, connection = services.Connection, is_for = Purpose }
+	local tools = options.tools
+	local kept = resting(tools, options.connect, options.close_after_ms or CLOSE_AFTER_MS, nil)
+	local own = kept.connection
+	--: Known = { mailbox = Mailbox, close = Function({ String }, {}), is_for = Purpose }
 	local names, known, trash = weak_map(), {}, nil
 	--: is(names, Map(Mailbox, String)); is(known, Map(String, Known)); is(trash, Optional(String))
 	local M = {}
@@ -641,28 +768,42 @@ local function account(options)
 		return all
 	end
 	--: is_function(known_names, {}, { List(String) })
-	local function forget(name)
+	local function forget(name, why)
 		--: is(name, String)
+		--: is(why, String)
 		local one = known[name]
 		known[name] = nil
-		local close = one and one.connection.close
-		if one then names[one.mailbox] = nil end
-		if close then close() end
+		if one then
+			names[one.mailbox] = nil
+			one.close(why)
+		end
 	end
-	local function add_draft(from, name, mail, fail, next_)
+	local GONE = "the mailbox isn't there any more"
+	local function add(from, given, fail, next_)
 		--: is(from, mails.Person)
-		--: is(name, String)
-		--: is(mail, mails.NewMail)
+		--: is(given, ToAdd)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Added }, {}))
-		local bytes = message.write(mail, from, { unix_time = tools.unix_time(), unique = hash.hex(tools.random(16)), shows_hidden = true })
-		return imap.append(own, { mailbox = name, ["flag-list"] = { "\\Draft", "\\Seen" }, ["date-time"] = nil, literal = bytes }, outcomes.expect(true, fail, function(answer)
+		local sent = given.sent
+		local reference = sent and sent.reference
+		local id = reference and reference.message_id or message.new_id(from, hash.hex(tools.random(16)))
+		local bytes = message.write(given.mail, from, { unix_time = sent and sent.sent_at_unix_seconds or tools.unix_time(), message_id = id, shows_hidden = true })
+		return imap.append(own, { mailbox = given.name, ["flag-list"] = sent and { "\\Seen" } or { "\\Draft", "\\Seen" }, ["date-time"] = nil, literal = bytes }, outcomes.expect(true, fail, function(answer)
 			--: is(answer, imap.Append_gives)
 			local at = field(answer.said["resp-text-code"], "APPENDUID")
-			next_({ message_id = bytes:match("\r\nMessage%-ID: (%S+)\r\n") or "", validity = schema.number(field(at, "nz-number")), number = schema.number(field(at, "append-uid")) })
+			next_({ message_id = id, validity = schema.number(field(at, "nz-number")), number = schema.number(field(at, "append-uid")) })
 		end))
 	end
-	--: is_function(add_draft, { mails.Person, String, mails.NewMail, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { Running })
+	--: is_function(add, { mails.Person, ToAdd, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { Running })
+
+	-- The name on the server, or nil if there can't be one.
+	local function new_name(name)
+		--: is(name, String)
+		if not name:find("%S") or name:find("%c") then return nil end
+		return name_for_server(name)
+	end
+	--: is_function(new_name, { String }, { Optional(String) })
+	local NO_NAME = results.failed("no mailbox can be called that")
 
 	-- The same as long as nothing is different, so that its connection stays.
 	function M.mailbox(name, is_for)
@@ -670,32 +811,49 @@ local function account(options)
 		--: is(is_for, Purpose)
 		local before = known[name]
 		if before and before.is_for == is_for then return before.mailbox end
-		forget(name)
-		local connection = options.connect()
+		forget(name, GONE)
 		local function remove(told)
 			--: is(told, results.Told(Nothing))
 			return imap.delete(own, { mailbox = name }, outcomes.expect(true, told, function()
-				forget(name)
+				forget(name, GONE)
 				told(results.nothing)
 			end))
 		end
 		--: is_function(remove, { results.Told(Nothing) }, { Running })
+		local function rename(to, told)
+			--: is(to, String)
+			--: is(told, results.Told(Mailbox))
+			local encoded = new_name(to)
+			if not encoded then return results.later(tools, told, NO_NAME) end
+			local steps = results.steps()
+			steps.now(imap.rename(own, { mailbox = { name, encoded } }, outcomes.expect(true, told, function()
+				forget(name, "the mailbox is called " .. to .. " now")
+				-- Those inside of it have other names now, too.
+				M.list(steps, function(why) told({ is = "unclear", why = "it was renamed, but can't be found: " .. results.why(why) }) end, function()
+					local new = known[encoded]
+					if new then told(results.done(new.mailbox)) else told({ is = "unclear", why = "it was renamed, but the server doesn't show it" }) end
+				end)
+			end)))
+			return steps.running
+		end
+		--: is_function(rename, { String, results.Told(Mailbox) }, { Running })
 		local from = options.from
-		local mailbox = mailbox_of({ tools = tools, connection = connection, name = name }, { is_for = is_for, name_of = function(other) return names[other] end, trash = function() return trash end,
-			add_draft = is_for == "drafts" and from and function(where, mail, fail, next_) return add_draft(from, where, mail, fail, next_) end or nil, remove = is_for == "ordinary" and remove or nil })
-		names[mailbox], known[name] = name, { mailbox = mailbox, connection = connection, is_for = is_for }
+		local mailbox, close = mailbox_of({ tools = tools, connect = options.connect, name = name, close_after_ms = options.close_after_ms }, { is_for = is_for, name_of = function(other) return names[other] end, trash = function() return trash end,
+			add = from and function(given, fail, next_) return add(from, given, fail, next_) end or nil, remove = is_for == "ordinary" and remove or nil, rename = is_for ~= "inbox" and rename or nil })
+		names[mailbox], known[name] = name, { mailbox = mailbox, close = close, is_for = is_for }
 		return mailbox
 	end
 	--: is_function(M.mailbox, { String, Purpose }, { Mailbox })
 
-	return { list_mailboxes = function(told)
-		--: is(told, results.Told(List(Mailbox)))
-		local steps = results.steps()
-		local function list(returns, fail)
+	function M.list(steps, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ List(Mailbox) }, {}))
+		local function ask(returns, refused)
 			--: is(returns, Optional(List(Json)))
-			--: is(fail, Function({ services.Outcome }, {}))
+			--: is(refused, Function({ services.Outcome }, {}))
 			steps.now(imap.list(own, { ["list-select-opts"] = nil, mailbox = "", ["mbox-or-pat"] = "*", ["list-return-opts"] = returns and { RETURN = returns } or nil }, function(answer, outcome)
-				if not answer then return fail(outcome) end
+				if not answer then return refused(outcome) end
 				local all, found, is_there = {}, {}, {}
 				--: Found = { name = String, is_for = Purpose }
 				--: is(all, List(Mailbox)); is(found, List(Found)); is(is_there, Set(String))
@@ -713,29 +871,35 @@ local function account(options)
 						found[#found + 1], is_there[name] = { name = name, is_for = is_for }, true
 					end
 				end
-				for _, name in ipairs(known_names()) do if not is_there[name] then forget(name) end end
+				for _, name in ipairs(known_names()) do if not is_there[name] then forget(name, GONE) end end
 				for i, one in ipairs(found) do all[i] = M.mailbox(one.name, one.is_for) end
-				told(results.done(all))
+				next_(all)
 			end))
 		end
 		-- A server without RFC 6154 refuses that; others say what each is for only if they are asked.
-		list({ "SPECIAL-USE" }, function(first)
-			if first.is ~= "refused" then return told(outcomes.trouble(first, false)) end
-			list(nil, function(outcome) told(outcomes.trouble(outcome, false)) end)
+		ask({ "SPECIAL-USE" }, function(first)
+			if first.is ~= "refused" then return fail(outcomes.trouble(first, false)) end
+			ask(nil, function(outcome) fail(outcomes.trouble(outcome, false)) end)
 		end)
+	end
+	--: is_function(M.list, { results.Steps, Function({ results.Trouble }, {}), Function({ List(Mailbox) }, {}) }, {})
+
+	return { list_mailboxes = function(told)
+		--: is(told, results.Told(List(Mailbox)))
+		local steps = results.steps()
+		M.list(steps, told, function(all) told(results.done(all)) end)
 		return steps.running
 	end, add_mailbox = function(name, told)
 		--: is(name, String)
 		--: is(told, results.Told(Mailbox))
-		if not name:find("%S") or name:find("%c") then return results.later(tools, told, results.failed("no mailbox can be called that")) end
-		local encoded = name_for_server(name)
+		local encoded = new_name(name)
+		if not encoded then return results.later(tools, told, NO_NAME) end
 		return imap.create(own, { mailbox = encoded }, outcomes.expect(true, told, function() told(results.done(M.mailbox(encoded, "ordinary"))) end))
 	end }, function()
-		for _, name in ipairs(known_names()) do forget(name) end
-		local close = own.close
-		if close then close() end
+		for _, name in ipairs(known_names()) do forget(name, "it was closed") end
+		kept.close("it was closed")
 	end
 end
 --: is_function(account, { AccountOptions }, { mails.MailAccount, Function({}, {}) })
 
-return { mailbox = function(options) return mailbox_of(options, nil) end, account = account }
+return { mailbox = function(options) return (mailbox_of(options, nil)) end, account = account }

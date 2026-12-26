@@ -82,10 +82,15 @@ function M.remove_file(folder, path, told)
 			if one.is == "folder" and below then
 				return steps.now(M.remove_file(one, below, function(result)
 					if result.is ~= "done" then return told(result) end
-					steps.now(one.remove_if_empty(function() told(results.nothing) end))
+					local remove_if_empty = one.remove_if_empty
+					if remove_if_empty then steps.now(remove_if_empty(function() told(results.nothing) end)) else told(results.nothing) end
 				end))
 			end
-			if one.is == "file" and not below then return steps.now(one.remove(told)) end
+			if one.is == "file" and not below then
+				local remove = one.remove
+				if remove then return steps.now(remove(told)) end
+				return told(results.failed("nothing can be removed there"))
+			end
 		end
 		told(results.nothing)
 	end))

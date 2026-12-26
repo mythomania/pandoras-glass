@@ -17,7 +17,7 @@ local function text_file(folder, name)
 	local function look(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Function({ results.Trouble }, {}))
-		--: is(next_, Function({ Optional(folders.File), String }, {}))
+		--: is(next_, Function({ Optional(folders.PlacedFile), String }, {}))
 		steps.now(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
@@ -25,13 +25,13 @@ local function text_file(folder, name)
 				if one.name == name then
 					if one.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
 					local file = one
-					return steps.now(file.read(function(read) if read.is == "done" then next_(file, read.value) else fail(read) end end))
+					return steps.now(file.file.read(function(read) if read.is == "done" then next_(file, read.value) else fail(read) end end))
 				end
 			end
 			next_(nil, "")
 		end))
 	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ Optional(folders.File), String }, {}) }, {})
+	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ Optional(folders.PlacedFile), String }, {}) }, {})
 	local own = { read = function(told)
 		local steps = results.steps()
 		look(steps, told, function(_, text) told(results.done(text)) end)
@@ -42,17 +42,23 @@ local function text_file(folder, name)
 			local content, why = edit(text)
 			if not content then return told(results.failed(why or "it can't be changed like that")) end
 			if content == text then return told(results.done(text)) end
-			local function written(result)
-				--: is(result, results.Result(folders.File))
-				if result.is == "done" then told(results.done(content)) else told(result) end
+			if not file then
+				local add_file = folder.add_file
+				if not add_file then return told(results.failed("nothing can be added there")) end
+				return steps.now(add_file({ name = name, content = content }, function(result) if result.is == "done" then told(results.done(content)) else told(result) end end))
 			end
-			--: is(written, results.Told(folders.File))
-			steps.now(file and file.replace(content, written) or folder.add_file({ name = name, content = content }, written))
+			local replace = file.file.replace
+			if not replace then return told(results.failed((file.count_places or 1) > 1 and name .. " has several places, and can only be changed at one" or name .. " can't be changed there")) end
+			steps.now(replace(content, function(result) if result.is == "done" then told(results.done(content)) else told(result) end end))
 		end)
 		return steps.running
 	end, remove = function(told)
 		local steps = results.steps()
-		look(steps, told, function(file) if file then steps.now(file.remove(told)) else told(results.nothing) end end)
+		look(steps, told, function(file)
+			if not file then return told(results.nothing) end
+			local remove = file.remove
+			if remove then steps.now(remove(told)) else told(results.failed("nothing can be removed there")) end
+		end)
 		return steps.running
 	end } --: is(own, TextFile)
 	return own

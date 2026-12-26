@@ -25,10 +25,10 @@ local PAGE = { address = "https://example.org/?a=1&b=\"2\"" }
 local IMPLS, CHECKS = {}, {}
 local function shelf_in(form, kind_of, file_name) return function(world)
 	local own, games = world.directory(), { GAMES[1] }
-	return { own = own, games = games, file_name = file_name, shelf = in_file.open({ tools = world.tools, folder = world.folder(own.path), file_name = file_name, name = "Mine", kind = kind_of(world, games), form = require(form) }) }
+	return { own = own, games = games, file_name = file_name, shelf = in_file.open({ tools = world.tools, folder = world.folder(own.path), file_name = file_name, name = "Mine", kind = kind_of(world, games), form = form }) }
 end end
-IMPLS.as_lines = shelf_in("marks.lines", kinds, "marks.jsonl")
-IMPLS.as_browsers_do = shelf_in("marks.netscape", function(world)
+IMPLS.as_lines = shelf_in(require("marks.lines"), kinds, "marks.jsonl")
+IMPLS.as_browsers_do = shelf_in(require("marks.netscape"), function(world)
 	return { name = "page", note = function(thing) return thing.address end, find = function(note, told) return async(world, { address = note })(told) end }
 end, "bookmarks.html")
 
