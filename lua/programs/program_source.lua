@@ -5,7 +5,7 @@
 --     search(words, told): what can be had. No words: everything, if it can be listed
 --     plan_updates(told): newer versions of all that is installed
 --     list_earlier(told): how it was before, the newest first, with a plan to go back. nil where nothing is kept
---   Installed: version: nil if nobody knows. size_bytes: with what only it needs, nil if nobody knows. plan_update: of this one alone, nil if that can't be
+--   Installed: version: nil if nobody knows. size_bytes: with what only it needs, nil if nobody knows. plan_update: of this one alone, nil if that can't be. If it was removed since, its plan_removal has nothing to do
 --   Available: is_installed: nil if nobody knows
 local plans = require("plans.plan")
 local results = require("results")

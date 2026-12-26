@@ -22,4 +22,17 @@ return {
 	sl = { help = "help", lists = "help commands", also = { "init" }, writes = { { command = "", form = "json", words = { "--template", "json" }, from = "--template" } } },
 	-- svn_error_codes.h, SVN_ERR_WC_LOCKED
 	svn = { help = "help", busy = { "E155004" } },
+	-- The pages of its newer commands begin with one that is about "nix". These are of nix3-profile-*(1), nix3-store-*(1) and nix3-path-info(1).
+	nix = { says = {
+		["profile add"] = "Options:\n  --profile PATH  Profile\n",
+		["profile remove"] = "Options:\n  --profile PATH  Profile\n",
+		["profile upgrade"] = "Options:\n  --profile PATH  Profile\n  --all  All\n",
+		["profile list"] = "Options:\n  --profile PATH  Profile\n  --json  JSON\n",
+		["profile history"] = "Options:\n  --profile PATH  Profile\n",
+		["profile rollback"] = "Options:\n  --profile PATH  Profile\n  --to NUMBER  Version\n",
+		["store cat"] = "Options:\n  --help  Help\n",
+		["store diff-closures"] = "Options:\n  --help  Help\n",
+	} },
+	-- nix-env(1), "Operations"
+	["nix-env"] = { says = { [""] = "Options:\n  --profile PATH  Profile\n  --set PACKAGE  Set\n  --list-generations  List\n  --switch-generation NUMBER  Switch\n" } },
 }
