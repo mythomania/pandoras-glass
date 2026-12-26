@@ -226,7 +226,7 @@ local function changed(self, owner)
 	local function tell(given, program)
 		--: is(given, Optional(selections.Given)); is(program, Optional(String))
 		local hear = self.hear
-		if hear and mine == self.changed then hear({ given = given, program = program, is_guess = false }) end
+		if hear and mine == self.changed then hear({ given = given, find_program = function(told) told(program, false) end }) end
 	end
 	--: is_function(tell, { Optional(selections.Given), Optional(String) }, {})
 	if owner == 0 then return tell(nil, nil) end

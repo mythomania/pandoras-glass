@@ -4,7 +4,7 @@
 --     history: for `special`, copies.special has to be given to it. reach, path_of, shown, read_file, file_with: as in everything.program
 --     open_list(listed) -> the finder with this list. open(at, name): a window. confirm(asked): asks first (everything.confirm). settings(): opens the settings. say(text): next to the window in front
 --     front(): the path of what the window in front shows, or nil. place_of(path): whether it's on an encrypted or a removable disk
---     mark: a type that only this run of the program offers. others: whether copies from other programs are remembered: is_on(), set(is_on). leaves_out(id): whether nothing from this program is remembered; leave_out(id, is_so). name_of(id): what people call it. The two that change something say themselves what goes wrong; nil: this system can't tell
+--     mark: a type that only this run of the program offers. others: whether copies from other programs are remembered: is_on(), set(is_on). needs_x11(): whether that only works through XWayland here. leaves_out(id): whether nothing from this program is remembered; leave_out(id, is_so). name_of(id): what people call it. The two that change something say themselves what goes wrong; nil: this system can't tell
 --     clear_clipboard(). small(at): how the thing at an address looks in a list, or nil. time_text(unix_time): such as "14:05" or "December 24, 14:05". now_ms, wake, unix_time
 --   Copies:
 --     tools: for every window: "clipboard_history" and "paste_as"
@@ -39,7 +39,7 @@ local M = {}
 --: local Copy = shelves.Copy
 --: local Json = json.Json
 --: Tool = { id = String, run = Function({ ui_windows.Inside }, {}) }
---: Others = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
+--: Others = { is_on = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
 --: Options = { history = histories.History, reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.Place }),
 --:   mark = String, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
@@ -269,7 +269,7 @@ function M.new(o)
 			out[#out + 1] = item("others", "Stop remembering copies from other programs", "all applications system desktop off", function() others.set(false) end)
 		elseif others then
 			out[#out + 1] = item("others", "Remember copies from other programs…", "all applications system desktop on", function()
-				o.confirm({ question = "Remember copies from other programs?", about = "Whatever you copy in any program will be saved in the clipboard history, without encryption. Passwords are only left out if the program marks them as secret.",
+				o.confirm({ question = "Remember copies from other programs?", about = "Whatever you copy in any program will be saved in the clipboard history, without encryption. Passwords are only left out if the program marks them as secret." .. (others.needs_x11() and " On this desktop, XWayland will also keep running, which takes about 50 MB of memory." or ""),
 					yes = "Remember", run = function() others.set(true) end })
 			end)
 		end
@@ -387,9 +387,18 @@ function M.new(o)
 				local types = {} --: is(types, List(String))
 				for type_ in pairs(given.types) do types[#types + 1] = type_ end
 				table.sort(types)
-				return history.heard({ types = types, keeps = nil, origin = rules.ANOTHER, program = change.program, is_guess = change.is_guess, is_encrypted = false, is_removable = false, read = function(type_, fn)
-					if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
-				end })
+				local function heard(program, is_guess)
+					--: is(program, Optional(String)); is(is_guess, Boolean)
+					-- What has been replaced since then can't be read anymore.
+					if mine ~= changed then return end
+					history.heard({ types = types, keeps = nil, origin = rules.ANOTHER, program = program, is_guess = is_guess, is_encrypted = false, is_removable = false, read = function(type_, fn)
+						if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
+					end })
+				end
+				--: is_function(heard, { Optional(String), Boolean }, {})
+				-- While these copies aren't remembered, nobody has to be asked.
+				if not (o.others and o.others.is_on()) then return heard(nil, false) end
+				return change.find_program(heard)
 			end
 			if was_put_back then return end
 			o.wake(function()
