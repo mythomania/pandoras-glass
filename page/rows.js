@@ -4,9 +4,9 @@
 // that it's in, which shows its lines once it has all of them.
 import * as changes from "./things/changes.js";
 import { match, match_all } from "./match.js";
-import { header_height } from "./still.js";
 /** @import { Element as Wanted } from "./ui/markup.js" */
 /** @import { Table } from "./ui/things.js" */
+/** @import { Port } from "./port.js" */
 
 // About as many lines in a group.
 const SIZE = 100;
@@ -54,14 +54,17 @@ export class Rows {
 	#make;
 	#soon;
 	#sight;
+	#port;
 
 	/**
 	 * @param {HTMLElement} table
+	 * @param {Port} port
 	 * @param {Table} el
 	 * @param {(id: string, index: number) => Wanted} make the elements of a line
 	 * @param {() => void} soon has update() called, as something in a line is different
 	 */
-	constructor(table, el, make, soon) {
+	constructor(table, port, el, make, soon) {
+		this.#port = port;
 		this.#table = table;
 		this.#el = el;
 		this.#make = make;
@@ -76,7 +79,7 @@ export class Rows {
 			this.#fill();
 			// The active one may have come with them.
 			soon();
-		}, { rootMargin: "200% 0px" });
+		}, { rootMargin: "200% 0px", scrollMargin: "200% 0px" });
 		for (const node of table.querySelectorAll("tbody")) this.#add(node);
 		// Whoever scrolls by hand doesn't want to go anywhere else any more.
 		for (const type of ["wheel", "touchmove"]) table.addEventListener(type, () => this.#held = this.#stood = undefined, { passive: true });
@@ -99,14 +102,14 @@ export class Rows {
 
 	/** How many are in sight, without the last. */
 	seen() {
-		const top = header_height();
+		const top = this.#port.below_header, { bottom } = this.#port;
 		let count = 0;
 		for (const { node, lines } of this.#groups) {
 			if (!lines || node.getBoundingClientRect().bottom <= top) continue;
 			for (const line of node.children) {
 				const box = line.getBoundingClientRect();
 				// Browsers put what is scrolled on whole pixels.
-				if (box.bottom > top + 1 && box.top < innerHeight - 1) count++;
+				if (box.bottom > top + 1 && box.top < bottom - 1) count++;
 			}
 		}
 		return Math.max(1, count - 1);
@@ -133,13 +136,13 @@ export class Rows {
 			&& ![...this.#lines.values()].some(({ reader }) => reader.changed)) return;
 		const place = this.#held ?? this.place(active);
 		// Otherwise the browser holds on to something, too.
-		document.documentElement.style.overflowAnchor = "none";
+		this.#port.node.style.overflowAnchor = "none";
 		this.#groups.forEach((group, at) => {
 			if (group.lines || group.is_near) this.#show(group, at);
 		});
 		this.#measure();
 		this.go(place);
-		document.documentElement.style.overflowAnchor = "";
+		this.#port.node.style.overflowAnchor = "";
 	}
 
 	/**
@@ -175,7 +178,7 @@ export class Rows {
 	 */
 	place(active) {
 		if (this.#held) return this.#held;
-		const top = header_height();
+		const top = this.#port.below_header, { bottom } = this.#port;
 		/**
 		 * @param {string} id
 		 * @param {number} [first]
@@ -184,7 +187,7 @@ export class Rows {
 		const place_of = (id, first) => {
 			const node = this.node(id), line = this.#lines.get(id);
 			const box = node?.getBoundingClientRect();
-			if (!line || !box || box.top <= top - 1 || box.bottom >= innerHeight + 1) return undefined;
+			if (!line || !box || box.top <= top - 1 || box.bottom >= bottom + 1) return undefined;
 			return { id, index: line.index, top: box.top - top, first: first ?? line.index };
 		};
 		/** @returns {Place | undefined} */
@@ -231,15 +234,15 @@ export class Rows {
 		if (!group.lines) {
 			// So that what is seen there is asked for. Its lines come to where they were as soon as they are here.
 			const { top, bottom } = group.node.getBoundingClientRect();
-			if (bottom < header_height() || top > innerHeight) group.node.scrollIntoView();
+			if (bottom < this.#port.below_header || top > this.#port.bottom) group.node.scrollIntoView();
 			this.#held = place;
 			return;
 		}
 		const id = source.key_at(index);
 		const node = id === undefined ? undefined : this.node(id);
-		const by = node ? node.getBoundingClientRect().top - header_height() - place.top : 0;
+		const by = node ? node.getBoundingClientRect().top - this.#port.below_header - place.top : 0;
 		// Parts of pixels would add up.
-		if (Math.abs(by) >= 1) scrollBy(0, by);
+		if (Math.abs(by) >= 1) this.#port.by(by);
 	}
 
 	/**
@@ -261,13 +264,13 @@ export class Rows {
 		if (!group.lines) {
 			// Its lines come later, and are as high as here is room for them.
 			const { top, bottom } = group.node.getBoundingClientRect();
-			if (bottom < header_height() || top > innerHeight) group.node.scrollIntoView();
+			if (bottom < this.#port.below_header || top > this.#port.bottom) group.node.scrollIntoView();
 			return undefined;
 		}
 		const node = this.node(id);
 		this.mark(node);
 		const box = node?.getBoundingClientRect();
-		node?.scrollIntoView({ block: box && first && index > first && box.bottom <= header_height() ? "end" : "nearest" });
+		node?.scrollIntoView({ block: box && first && index > first && box.bottom <= this.#port.below_header ? "end" : "nearest" });
 		return node;
 	}
 
@@ -283,7 +286,7 @@ export class Rows {
 		}
 		if (node instanceof HTMLElement) {
 			node.tabIndex = 0;
-			node.style.scrollMarginBlockStart = `${header_height()}px`;
+			node.style.scrollMarginBlockStart = `${this.#port.below_header - this.#port.top}px`;
 		}
 		this.#table.tabIndex = node ? -1 : 0;
 		this.#marked = node;

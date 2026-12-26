@@ -161,7 +161,7 @@ local function open_window(o, options)
 		if not now or not on or not done then return nothing() end
 		local style, colors = person.style(15), colors_now()
 		local ed = typing.wear(on, style)
-		local field = { kind = "text", key = "field", text = on.on:text(), style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = on:shown(), selection = colors.marked, caret = colors.ink,
+		local field = { kind = "text", key = "field", text = on.on:text(), style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = on:shown(), selection = colors.marked, selection_line = colors.marked_line, caret = colors.ink,
 			is = typing.edit({ name = now.label, field = on, done = function(how)
 				if how == "left" then return end
 				local text = on:text()
@@ -426,7 +426,7 @@ local function open_window(o, options)
 	for i, tool in ipairs(o.tools) do tools[i] = { id = tool.id, run = function() if inside then tool.run(inside) end end } end
 	return { close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
 		clipboard = function() return inside and inside.win:given("clipboard") end, at = function(x, y) return inside and inside.at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
-		open_menu = function(x, y, is_held, items, chosen)
+		open_menu = function(x, y, is_held, items, _, chosen)
 			if beside then beside:hide() end
 			if menu then menu:open(x, y, is_held, items, chosen) end
 		end, hide_controls = function()

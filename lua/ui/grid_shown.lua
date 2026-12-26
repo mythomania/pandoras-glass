@@ -23,6 +23,7 @@ local dresses = require("ui.dress")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local grids = require("ui.grid")
+local highlights = require("ui.highlight")
 local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local property = require("finding.property")
@@ -38,7 +39,8 @@ local M = {}
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local abs = math.abs
 
---: Colors = { ink = Number, ground = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
+-- chosen: for selected cells where nobody knows what is behind them; nil: the accent, seen through.
+--: Colors = { chosen = Optional(highlights.Highlight), ink = Number, ground = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
 -- size: of its letters. high: of all of it, round: its corners; logical pixels
 --: Small = { size = Number, high = Number, round = Number }
 --: Options = { person = elements.Person, kept = keeping.Kept, colors = Function({}, { Colors }), name = String, small = Optional(Small), size = Optional(Number) }
@@ -354,6 +356,22 @@ local function place_of(self, one, region)
 end
 --: is_function(place_of, { Shown, grids.SeenColumn, Region }, { Number, Number })
 
+-- Which sides of a selected cell have none beside it.
+--: Sides = { above = Boolean, below = Boolean, left = Boolean, right = Boolean }
+local EVERYWHERE = { above = true, below = true, left = true, right = true } --: is(EVERYWHERE, Sides)
+
+local function fill_chosen(list, colors, x, y, w, h, sides)
+	--: is(list, display.DisplayList); is(colors, Colors); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(sides, Sides)
+	local chosen = colors.chosen
+	if not chosen then return list:fill(x, y, w, h, thin(colors.accent, 0.16)) end
+	list:fill(x, y, w, h, chosen.fill)
+	if sides.above then list:fill(x, y, w, 1, chosen.edge) end
+	if sides.below then list:fill(x, y + h - 1, w, 1, chosen.edge) end
+	if sides.left then list:fill(x, y, 1, h, chosen.edge) end
+	if sides.right then list:fill(x + w - 1, y, 1, h, chosen.edge) end
+end
+--: is_function(fill_chosen, { display.DisplayList, Colors, Number, Number, Number, Number, Sides }, {})
+
 local function draw_names(self, list, region)
 	--: is(self, Shown); is(list, display.DisplayList); is(region, Region)
 	local m, colors, h = self.measures, self.colors, region.h
@@ -361,7 +379,7 @@ local function draw_names(self, list, region)
 	for _, one in ipairs(region.columns) do
 		local x, w = place_of(self, one, region)
 		if self.is_rtl then x = region.w - x - w end
-		if one.is_chosen then list:fill(x, 0, w, h, thin(colors.accent, 0.16)) end
+		if one.is_chosen then fill_chosen(list, colors, x, 0, w, h, EVERYWHERE) end
 		local name, letter = one.column.name, one.column.letter
 		local room = w - 2 * m.gap
 		if one.order then
@@ -391,7 +409,7 @@ local function draw_numbers(self, list, region)
 	for _, one in ipairs(region.rows) do
 		local y, number = one.y * m.line - region.dy, one.line.row.number
 		local high = one.h * m.line
-		if grid:is_row_chosen(one.line) then list:fill(0, y, region.w, high, thin(colors.accent, 0.16)) end
+		if grid:is_row_chosen(one.line) then fill_chosen(list, colors, 0, y, region.w, high, EVERYWHERE) end
 		if number and high >= m.line * 0.6 then
 			local layout = laid_in(self.laid, m, ("%d"):format(number), false, nil)
 			list:text(layout, self.is_rtl and m.gap or region.w - m.gap - layout.width, y + high / 2 + m.base - base_of(layout), thin(colors.ink, colors.halo and 0.8 or 0.5), nil, colors.halo)
@@ -433,7 +451,36 @@ local function draw_cells(self, list, region, is_focused)
 	--: is_function(place, { Number, Number }, { Number })
 	local active, box = seen.active, nil
 	--: is(box, Optional(Function({}, {})))
-	for _, row in ipairs(region.rows) do
+	local function sides_of(k, i)
+		--: is(k, Number); is(i, Number)
+		local row, one = region.rows[k], region.columns[i]
+		if not row or not one then return nil end
+		local above, below, before, after = region.rows[k - 1], region.rows[k + 1], region.columns[i - 1], region.columns[i + 1]
+		local x, w = place_of(self, one, region)
+		local y = row.y * m.line - region.dy
+		-- Without a neighbor it's the first or the last of all, or nobody knows here whether the selection goes on beyond what is seen.
+		local function ends(neighbor, is_outermost)
+			--: is(neighbor, Optional(Boolean)); is(is_outermost, Boolean)
+			if neighbor == nil then return is_outermost end
+			return not neighbor
+		end
+		--: is_function(ends, { Optional(Boolean), Boolean }, { Boolean })
+		local is_first, is_last = ends(before and grid:is_chosen(row.line, before.index), one.x == 0), ends(after and grid:is_chosen(row.line, after.index), x + w < region.w)
+		return { above = ends(above and grid:is_chosen(above.line, one.index), row.y == 0), below = ends(below and grid:is_chosen(below.line, one.index), y + row.h * m.line < region.h),
+			left = self.is_rtl and is_last or not self.is_rtl and is_first, right = self.is_rtl and is_first or not self.is_rtl and is_last }
+	end
+	--: is_function(sides_of, { Number, Number }, { Optional(Sides) })
+	-- What is opaque goes first, as a text can go on over the empty cells behind it.
+	if colors.chosen then
+		for k, row in ipairs(region.rows) do
+			for i, one in ipairs(region.columns) do
+				local sides = grid:is_chosen(row.line, one.index) and sides_of(k, i)
+				local x, w = place_of(self, one, region)
+				if sides then fill_chosen(list, colors, place(x, w), row.y * m.line - region.dy, w, row.h * m.line, sides) end
+			end
+		end
+	end
+	for k, row in ipairs(region.rows) do
 		local y, line, high = row.y * m.line - region.dy, row.line, row.h * m.line
 		local open = {}
 		--: is(open, Set(Number))
@@ -454,8 +501,10 @@ local function draw_cells(self, list, region, is_focused)
 			end
 			local value, look, text = value_at(from, index)
 			local own_fill = look and look.fill
-			if own_fill then list:fill(place(x, w), top, w, h, own_fill) end
-			if grid:is_chosen(line, one.index) then list:fill(place(x, w), top, w, h, thin(colors.accent, 0.16)) end
+			local is_chosen = grid:is_chosen(line, one.index)
+			if own_fill and not (is_chosen and colors.chosen) then list:fill(place(x, w), top, w, h, own_fill) end
+			-- The others are filled already.
+			if is_chosen and (area or not colors.chosen) then fill_chosen(list, colors, place(x, w), top, w, h, EVERYWHERE) end
 			-- A text goes on over the empty cells behind it.
 			local room = w
 			if text ~= "" and area == nil and side_of(value, look, one.column) == "start" and not is_measured(value, one.column) and not (look and look.is_wrapped) then
@@ -471,6 +520,7 @@ local function draw_cells(self, list, region, is_focused)
 			end
 			if not open[i] then list:fill(self.is_rtl and place(x, w) or x + w - 1, top, 1, h, rule) end
 			list:fill(place(x, w), top + h - 1, w, 1, rule)
+
 			if text ~= "" then
 				local at = self.is_rtl and region.w - x - room or x
 				draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, self.is_rtl and room or w, h, room)
@@ -1086,7 +1136,7 @@ local function make(self)
 	--: is(children, List(elements.Element))
 	for i, _ in ipairs(self.regions) do
 		-- A drawing right in a group isn't cut off by it.
-		local inner = { kind = "group", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = draw_region(self, i), args = { grid.changes.version, colors.ink, colors.solid, colors.accent, m.letter } } } }
+		local inner = { kind = "group", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = draw_region(self, i), args = { grid.changes.version, colors.ink, colors.solid, colors.accent, colors.chosen and colors.chosen.fill or 0, m.letter } } } }
 		--: is(inner, elements.Element)
 		children[i] = { kind = "group", arrange = WHOLE, clip = { border = 0, round = 0 }, children = { inner } }
 	end

@@ -1,8 +1,8 @@
 -- The style sheet of a look (ui.looks), as somebody would write it by hand: what ui.dress does in a window, said in CSS.
 -- tests/page_test.lua compares both. Get it from ui.page.
 --
---   styles.css(page, pictures) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
---     pictures that the look names
+--   styles.css(page, pictures, within) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
+--     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)
 --   styles.BASE: what is the same for all pages, to be loaded before that
 local lays = require("ui.lays")
 local looks = require("ui.looks")
@@ -49,7 +49,8 @@ M.BASE = [[
 	}
 	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
 	pre { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
-	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); }
+	/* An outline isn't possible here, so there are only lines above and below. */
+	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); text-decoration: underline overline 1px var(--selected-line, transparent); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
 	:focus-visible, input:not([type="checkbox"], [type="radio"]):focus, textarea:focus, [role^="menuitem"]:focus {
@@ -57,7 +58,7 @@ M.BASE = [[
 		outline-offset: -2px;
 	}
 
-	header, main, aside, nav, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
+	header, main, section, aside, nav, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
 		display: grid;
 		grid-template-columns: 100%;
 	}
@@ -73,9 +74,9 @@ M.BASE = [[
 	}
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
 	iframe { display: block; width: 100%; height: 10em; max-height: 20em; border: 0; }
-	body:has(> main > :is(textarea, figure, iframe)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
-	main > :is(textarea, figure) { height: auto; }
-	main > iframe { height: 100%; max-height: none; }
+	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
+	:is(main, section) > :is(textarea, figure) { height: auto; }
+	:is(main, section) > iframe { height: 100%; max-height: none; }
 	body:has(> header + main + aside) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
 	body:has(> aside) > header { grid-column: 1 / -1; }
 	aside { overflow: auto; align-content: start; }
@@ -210,7 +211,7 @@ M.BASE = [[
 
 	table, td { display: block; }
 	table { flex: 0 1 20rem; max-height: 20rem; overflow: auto; contain: inline-size; contain-intrinsic-inline-size: 20rem; }
-	main > table { max-height: none; overflow: visible; contain: none; }
+	:is(main, section) > table { max-height: none; overflow: visible; contain: none; }
 	thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 	tr { cursor: default; }
 }
@@ -267,7 +268,7 @@ local function about(w)
 	--: is(w, looks.When)
 	return { lay = w.lay ~= nil, across = (w.across or w.before or w.after) ~= nil, down = (w.down or w.top or w.bottom) ~= nil,
 		least_w = w.least_w ~= nil, most_w = w.most_w ~= nil, least_h = w.least_h ~= nil, most_h = w.most_h ~= nil, size = w.size ~= nil,
-		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, selected = w.selected ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
+		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, selected = (w.selected or w.selected_line) ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
 		round = w.round ~= nil, ring = w.ring ~= nil, behind = w.behind ~= nil, front = w.front ~= nil, shadows = w.shadows ~= nil,
 		solid = w.solid ~= nil, turned = w.turned ~= nil, scaled = w.scaled ~= nil, blend = w.blend ~= nil, cut = w.cut ~= nil }
 end
@@ -769,7 +770,7 @@ local function said(on, w, name, kind, first)
 	if w.most_h then
 		local high = "max-height: " .. rem(w.most_h)
 		-- What the page is about is as long as it is.
-		if kind == "table" then blocks[#blocks + 1] = "&:where(:not(main > *)) {\n\t" .. high .. ";\n}"
+		if kind == "table" then blocks[#blocks + 1] = "&:where(:not(:is(main, section) > *)) {\n\t" .. high .. ";\n}"
 		else
 			out[#out + 1] = high
 			if kind ~= "field" then out[#out + 1] = SCROLLS[kind] and "overflow: auto" or "overflow: clip" end
@@ -786,6 +787,7 @@ local function said(on, w, name, kind, first)
 		out[#out + 1] = "text-shadow: " .. (halo.wide > 0 and times(one .. ", ", 3) .. one or "none")
 	end
 	if w.selected then out[#out + 1] = "--selected: " .. color(on, w.selected) end
+	if w.selected_line then out[#out + 1] = "--selected-line: " .. color(on, w.selected_line) end
 	if w.align then
 		-- CSS's own start and end go by the language of each text. The direction counts no more than the rule itself, as
 		-- another rule may say something else later.
@@ -1002,8 +1004,9 @@ local function leaves_room(top)
 end
 
 -- What the page is about is scrolled behind the top, also where that doesn't reach.
+-- After the selector of the page.
 local COVER = [=[
-body {
+ {
 	display: grid;
 	grid-template: auto 1fr / 100%;
 
@@ -1024,9 +1027,10 @@ header {
 local function no_pictures() return nil end
 --: is(no_pictures, Pictures)
 
-function M.css(page, pictures)
+function M.css(page, pictures, within)
 	--: is(page, things.Page)
 	--: is(pictures, Optional(Pictures))
+	--: is(within, Optional(String))
 	local uses, has = uses_of(page)
 	local sheet, used = looks.sheet(page.look), {}
 	--: is(used, Map(String, Boolean))
@@ -1047,6 +1051,7 @@ function M.css(page, pictures)
 	local on = { look = look, colors = {}, known = {}, areas = {}, fits = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
 		layered = false, framed = false, page_layers = most_layers(look.page), under = false }
 	--: is(on, Sheet)
+	if within then on.elements.page = "&" end
 	on.under = on.page_layers > 0 and most_layers(look.top) > 0 and not (look.top and look.top.fill)
 	for name, rule in pairs(look) do
 		if ELEMENTS[name] then looks.check(name, rule) end
@@ -1157,10 +1162,12 @@ function M.css(page, pictures)
 		if all then rules[#rules + 1] = written(on, kind, kind, all) end
 	end
 	for _, use in ipairs(uses) do rules[#rules + 1] = written(on, use.name, use.kinds[1] or "", conditions[use.name] or {}) end
-	if leaves_room(look.top) then rules[#rules + 1] = page.side and (COVER:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or COVER end
-	if #on.colors > 0 then table.insert(rules, 1, block(":root", on.colors, {})) end
+	if leaves_room(look.top) then rules[#rules + 1] = (within and "&" or "body") .. (page.side and (COVER:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or COVER) end
+	if #on.colors > 0 then table.insert(rules, 1, block(within and "&" or ":root", on.colors, {})) end
+	-- `:where` doesn't count, so what wins in BASE and in the look stays the same.
+	if within then return block(":where(" .. within .. ")", {}, rules) .. "\n" end
 	return table.concat(rules, "\n\n") .. "\n"
 end
---: is_function(M.css, { things.Page, Optional(Pictures) }, { String })
+--: is_function(M.css, { things.Page, Optional(Pictures), Optional(String) }, { String })
 
 return M
