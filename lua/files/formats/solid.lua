@@ -1,0 +1,130 @@
+-- 7z and RAR archives, also those that a program is before, which unpacks them: Formats of lua/files/inside.lua. libarchive reads them, and nothing here writes them.
+--
+--   solid({ tools, libarchive }, "7z"), solid({ tools, libarchive }, "RAR") -> the Format. libarchive: files.libarchive
+--
+-- To get at one file, those before it can have to be unpacked, as such archives pack many files as one. How many isn't told by the archive, so unpacks_before_bytes is
+-- as much as it can be. What libarchive can't unpack is there, but fails when it's read: encrypted files, RAR archives in several parts, and some rare ways to pack.
+-- A name that isn't valid is told as it's there, and one file under several names in RAR5 has them all.
+local archives = require("files.archive")
+local entries = require("files.entries")
+local files = require("files.file")
+local libarchives = require("files.libarchive")
+local results = require("results")
+local unpacked = require("files.unpacked")
+
+--: Kind = OneOf("7z", "RAR")
+--: Options = { tools = results.Tools, libarchive = libarchives.Libarchive }
+-- index: which one it is. first: whose content it has, if it has none of its own
+--: Entry = { index = Number, before_bytes = Number, first = Optional(archives.Item), is_encrypted = Boolean }
+
+-- 7zFormat.txt of the LZMA SDK; RAR 5.0 and RAR 4.x, whose last byte tells them apart
+local BEGINNINGS, FORMATS = { ["7z"] = "7z\188\175\39\28", RAR = "Rar!\26\7" }, { ["7z"] = { "7zip" }, RAR = { "rar", "rar5" } }
+--: is(BEGINNINGS, Map(String, String)); is(FORMATS, Map(String, List(String)))
+-- How far into a program its archive is looked for. What unpacks them has some hundred kilobytes.
+local PROGRAM = 2 ^ 21
+
+-- The file from that byte on.
+local function tail_of(file, from_byte, size)
+	--: is(file, files.File)
+	--: is(from_byte, Number)
+	--: is(size, Number)
+	local tail = { is_same_as = function() return false end, size_bytes = size - from_byte, unpacks_before_bytes = file.unpacks_before_bytes and file.unpacks_before_bytes + from_byte, loses_if_changed = {}, read = function() error("it's set below") end, read_part = function(range, told)
+		return file.read_part({ from_byte = from_byte + range.from_byte, count_bytes = math.max(0, math.min(range.count_bytes, size - from_byte - range.from_byte)) }, told)
+	end } --: is(tail, files.File)
+	tail.read = function(told) return files.read_whole(tail, told) end
+	return tail
+end
+--: is_function(tail_of, { files.File, Number, Number }, { files.File })
+
+return function(options, kind)
+	--: is(options, Options)
+	--: is(kind, Kind)
+	local tools, beginning = options.tools, BEGINNINGS[kind] or ""
+	local streams = weak_map() --: is(streams, Map(archives.Item, Function({ Number }, { unpacked.Stream })))
+	local known = weak_map() --: is(known, Map(archives.Item, Entry))
+
+	-- next_ gets where the archive begins, or nil if there is none.
+	local function find_beginning(steps, file, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(file, files.File)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ Optional(Number) }, {}))
+		steps.now(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
+			if head.is ~= "done" then return fail(head) end
+			if head.value:sub(1, #beginning) == beginning then return next_(0) end
+			if head.value:sub(1, 2) ~= "MZ" and head.value:sub(1, 4) ~= "\127ELF" then return next_(nil) end
+			steps.now(file.read_part({ from_byte = 0, count_bytes = PROGRAM }, function(got)
+				if got.is ~= "done" then return fail(got) end
+				local found = got.value:find(beginning, 1, true)
+				next_(found and found - 1)
+			end))
+		end))
+	end
+
+	local function list(steps, file, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(file, files.File)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ archives.Listing }, {}))
+		find_beginning(steps, file, fail, function(from_byte)
+			if not from_byte then return fail(results.failed("it isn't a " .. kind .. " archive")) end
+			steps.now(files.find_size(file, function(size)
+				if size.is ~= "done" then return fail(size) end
+				local tail = tail_of(file, from_byte, size.value)
+				local function open() return options.libarchive.read(tail, tail.size_bytes, FORMATS[kind] or {}, {}) end
+				--: is_function(open, {}, { libarchives.Archive })
+				local archive, stream, before, by_path = open(), entries(tools, open), 0, {}
+				--: is(by_path, Map(String, archives.Item))
+				local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
+				local items = listing.items
+				local function go_on()
+					steps.now(archive.next_entry(function(result)
+						if result.is ~= "done" then
+							archive.close()
+							return fail(result)
+						end
+						local entry = result.value.entry
+						if not entry then
+							archive.close()
+							return next_(listing)
+						end
+						local item = { path = entry.path, is = entry.is, size_bytes = entry.size_bytes, changed_at_unix_seconds = entry.seconds, is_program = nil, leads_to = entry.leads_to, file_id = nil } --: is(item, archives.Item)
+						local own = { index = #items + 1, before_bytes = before, first = nil, is_encrypted = entry.is_encrypted } --: is(own, Entry)
+						items[#items + 1], known[item], streams[item] = item, own, stream
+						if item.is == "file" then
+							item.is_program, item.file_id = math.floor(entry.mode / 64) % 2 == 1, tostring(#items)
+							before = before + (entry.size_bytes or 0)
+							local other = entry.same_as and by_path[entry.same_as]
+							if other then own.first, item.file_id, item.size_bytes = known[other] and known[other].first or other, other.file_id, other.size_bytes end
+						elseif item.is == "link" and not item.leads_to then item.is = "other" end
+						by_path[entry.path] = item
+						if #items > archives.MOST_ITEMS then
+							archive.close()
+							return fail(results.failed("there is more in it than can be listed"))
+						end
+						go_on()
+					end))
+				end
+				--: is_function(go_on, {}, {})
+				go_on()
+			end))
+		end)
+	end
+
+	local function content(file, item)
+		--: is(file, files.File)
+		--: is(item, archives.Item)
+		local entry = assert(known[item])
+		local held = entry.first or item
+		local own, stream = known[held] or entry, assert(streams[held])
+		if own.is_encrypted then return { unpacks_before_bytes = own.before_bytes, read_part = function(_, told) return results.later(tools, told, results.failed("it's encrypted")) end } end
+		return { unpacks_before_bytes = own.before_bytes + (file.unpacks_before_bytes or 0), read_part = unpacked.reader(tools, function() return stream(own.index) end, held.size_bytes) }
+	end
+	--: is_function(content, { files.File, archives.Item }, { archives.Content })
+
+	return archives.format({ tools = tools, codec = { name = kind, needs_size = true, takes_pieces = false, has_links = false, has_programs = false, has_same_files = false, write = nil, list = list, content = content, recognize = function(file, told)
+		local steps = results.steps()
+		find_beginning(steps, file, told, function(found) told(results.done(found ~= nil)) end)
+		return steps.running
+	end } })
+end

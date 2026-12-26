@@ -81,7 +81,7 @@ function IMPLS.with_pijul(world, _, environment)
 	run(world, all.program, pijul.init.call({}), all.place, environment)
 	-- Pijul begins with one of its own.
 	assert(support.run(5, "rm", own.path .. "/.ignore"))
-	local function again() return require("repositories.pijul")({ tools = world.tools, program = all.program, place = all.place, folder = all.folder, identity = "ann", environment = environment }) end
+	local function again() return require("repositories.pijul")({ tools = world.tools, program = all.program, place = all.place, folder = all.folder, identity = "ann", environment = environment, gzip = world.format("gzip"), tar = world.format("tar") }) end
 	return { repository = again(), again = again, path = own.path, ignore = ".ignore", begun = 0, can = "branches lines remove sources switch_to", keeps_both = true, other = function() return IMPLS.with_pijul(world, nil, environment) end, place_for_source = function()
 		local there = world.directory()
 		run(world, all.program, pijul.init.call({}), world.commands.place(there.path, "write"), environment)

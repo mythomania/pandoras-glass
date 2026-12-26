@@ -7,14 +7,19 @@
 --     read(path, status, from, count): fails if the file isn't as in status. status NONE: whatever it is now
 --     begin(path): starts a file beside this one, ".NAME.part-...": its path. write(part, bytes). give_up(part)
 --     finish(part, path, before): puts it there -> Status. before: the Status of what it replaces; NONE: nothing may be there
---     remove(path, status), remove_folder(path), add_folder(path), add_link(leads_to, path)
+--     remove(path, status), delete(path, status): the same, but fails if the file has another place; remove_folder(path), add_folder(path), add_link(leads_to, path)
+--     add_name(from, status, to): a second name for the file -> Status
 --     rename(from, status, to): status NONE: of a folder -> Status
 --     set_is_program(path, status, whether) -> Status
+--     details(path, status): Items of Fields: name, text, as files.named_texts has them. change_details(path, status, how, name, text): how: "set", "add another" or "remove"; a
+--       detail with this name and text
 local apart_values = require("apart.values")
 local files = require("linux.files")
 local hash = require("web.hash")
 local memories = require("bind.memory")
 local paths = require("path")
+local named_texts = require("files.named_texts")
+local property = require("finding.property")
 
 --: local Value = apart_values.Value
 --: local Status = files.Status
@@ -36,14 +41,14 @@ local KINDS = { file = "file", dir = "dir", link = "link", other = "other" }
 
 local function to_value(status)
 	--: is(status, Status)
-	return { kind = "fields", fields = { kind = status.kind, rights = status.rights, number = status.number, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns } }
+	return { kind = "fields", fields = { kind = status.kind, rights = status.rights, number = status.number, device = status.device, places = status.places, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns } }
 end
 --: is_function(to_value, { Status }, { apart_values.Fields })
 local function to_status(value)
 	--: is(value, Optional(Value))
 	if type(value) ~= "table" or value.kind ~= "fields" then return nil end
 	local own = value.fields
-	return { kind = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns) }
+	return { kind = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), places = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns) }
 end
 --: is_function(to_status, { Optional(Value) }, { Optional(Status) })
 
@@ -74,7 +79,7 @@ local function work(disk, memory, random)
 		--: is(path, String)
 		--: is(before, Status)
 		local now = disk.status(path)
-		return now ~= nil and now.kind == before.kind and now.number == before.number and (now.kind ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_ns == before.mtime_ns)
+		return now ~= nil and now.kind == before.kind and now.number == before.number and now.device == before.device and (now.kind ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_ns == before.mtime_ns)
 	end
 	local function changed(path) return nil, name_of(path) .. " was changed since" end
 	--: is_function(changed, { String }, { Optional(List(Value)), Optional(String) })
@@ -166,9 +171,17 @@ local function work(disk, memory, random)
 		if not own then return nil, "it isn't being written" end
 		local ok, why = own:sync()
 		if ok then ok, why = disk.set_rights(part, before and before.rights or 420) end -- 0644
-		if ok and before and not is_still(path, before) then
+		-- With another name since, it could only be replaced at this one.
+		local now = before and disk.status(path)
+		if ok and before and (not is_still(path, before) or now and now.places ~= before.places) then
 			give_up(part)
 			return changed(path)
+		end
+		-- It stays the same file, so what is known about it stays, too.
+		if ok and before then
+			local known, trouble = disk.attributes(path)
+			ok, why = known ~= nil, trouble
+			for _, one in ipairs(known or {}) do if ok then ok, why = disk.set_attribute(part, one.name, one.text) end end
 		end
 		if ok then
 			if before then ok, why = disk.rename(part, path) else ok, why = disk.rename_to_free(part, path) end
@@ -182,12 +195,21 @@ local function work(disk, memory, random)
 		writing[part] = nil
 		return kept(path, nil)
 	end
-	function does.remove(given)
+	local function remove(given)
+		--: is(given, List(Value))
 		local path, before = text(given[1]), to_status(given[2])
 		if before and not is_still(path, before) then return changed(path) end
 		local ok, why = disk.remove(path)
 		if not ok then return nil, why end
 		return {}, nil
+	end
+	does.remove = remove
+	-- Only if that's all of it.
+	function does.delete(given)
+		local path = text(given[1])
+		local now = disk.status(path)
+		if now and now.places > 1 then return nil, path .. " is in several places, and only this one is known" end
+		return remove(given)
 	end
 	function does.remove_folder(given)
 		local ok, why = disk.remove_dir(text(given[1]))
@@ -207,6 +229,13 @@ local function work(disk, memory, random)
 		if not ok and disk.status(path) then return there(path) end
 		return kept(path, not ok and (why or "it can't be made") or nil)
 	end
+	function does.add_name(given)
+		local from, before, to = text(given[1]), to_status(given[2]), text(given[3])
+		if not before or not is_still(from, before) then return changed(from) end
+		local ok, why = disk.add_name(from, to)
+		if not ok and disk.status(to) then return there(to) end
+		return kept(to, not ok and (why or "it can't have another name") or nil)
+	end
 	function does.rename(given)
 		local from, before, to = text(given[1]), to_status(given[2]), text(given[3])
 		if before and not is_still(from, before) then return changed(from) end
@@ -222,6 +251,37 @@ local function work(disk, memory, random)
 		local ok, why = disk.set_rights(path, with_program(before.rights, given[3] == true))
 		if not ok then return nil, why end
 		return kept(path, nil)
+	end
+
+	function does.details(given)
+		local path, before = text(given[1]), to_status(given[2])
+		if not before or not is_still(path, before) then return changed(path) end
+		local known, why = disk.attributes(path)
+		if not known then return nil, why end
+		local items = {}
+		--: is(items, List(Value))
+		for i, one in ipairs(known) do items[i] = { kind = "fields", fields = { name = one.name, text = one.text } } end
+		return { { kind = "items", items = items } }, nil
+	end
+	function does.change_details(given)
+		local path, before, how = text(given[1]), to_status(given[2]), text(given[3])
+		local detail = { is = "text", name = text(given[4]), text = text(given[5]) } --: is(detail, property.Text)
+		if not before or not is_still(path, before) then return changed(path) end
+		local known, why = disk.attributes(path)
+		if not known then return nil, why end
+		local all = {} --: is(all, List(named_texts.NamedText))
+		for i, one in ipairs(known) do all[i] = { name = one.name, text = one.text } end
+		local change, problem = named_texts.change(all, how == "set" and "set" or how == "remove" and "remove" or "add another", detail)
+		if not change then return nil, problem end
+		for _, one in ipairs(change.put) do
+			local ok, trouble = disk.set_attribute(path, one.name, one.text)
+			if not ok then return nil, trouble end
+		end
+		for _, name in ipairs(change.take) do
+			local ok, trouble = disk.remove_attribute(path, name)
+			if not ok then return nil, trouble end
+		end
+		return {}, nil
 	end
 
 	return function(name, given)

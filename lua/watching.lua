@@ -52,6 +52,8 @@ M.boolean = { wrap = same, unwrap = same, note = same } --: is(M.boolean, Kind(B
 M.nothing = { wrap = same, unwrap = same, note = same } --: is(M.nothing, Kind(results.Nothing, results.Nothing))
 M.login = { wrap = same, unwrap = same, note = function(login) return { user_name = login.user_name } end } --: is(M.login, Kind(results.Login, SeenLogin))
 
+M.loss = { wrap = same, unwrap = same, note = same } --: is(M.loss, Kind(results.Loss, results.Loss))
+
 function M.content(is_kept)
 	--: is(is_kept, Boolean)
 	return { wrap = same, unwrap = same, note = function(text)
@@ -216,6 +218,10 @@ function M.boolean_text(value)
 end
 function M.nothing_text() return "" end
 --: is_function(M.nothing_text, { results.Nothing }, { String })
+function M.loss_text(value)
+	--: is(value, results.Loss)
+	return M.quoted(value.what .. ": " .. value.why)
+end
 function M.login_text(value)
 	--: is(value, SeenLogin)
 	return "Login { user_name = " .. M.quoted(value.user_name) .. " }"
@@ -232,6 +238,19 @@ function M.list_text(to_text) return function(value)
 	return "{ " .. table.concat(all, ", ") .. " }"
 end end
 --: is_function(M.list_text, { Function({ N }, { String }) }, { Function({ List(N) }, { String }) })
+-- What isn't there, and an empty list, aren't told. text: of the value, where only nil gives "nil" and only an empty list "{  }"
+function M.field(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "nil" or text == "{  }" then return "" end
+	return ", " .. name .. " = " .. text
+end
+function M.fields(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "" then return name end
+	return name .. " { " .. text:sub(3) .. " }"
+end
 function M.optional_text(to_text) return function(value)
 	if value == nil then return "nil" end
 	return to_text(value)

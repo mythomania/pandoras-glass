@@ -32,7 +32,9 @@ return function(tools, folder)
 					number = number + 1
 					name = ("%s %d.pdf"):format(title, number)
 				end
-				steps.now(folder.add_file({ name = name, content = document.content }, function(added)
+				local add_file = folder.add_file
+				if not add_file then return told(results.failed("nothing can be put into that folder")) end
+				steps.now(add_file({ name = name, content = document.content }, function(added)
 					if added.is == "done" then return told(results.nothing) end
 					-- Somebody can have taken the name since. If they haven't, it's the same again.
 					if added.is == "failed" and before ~= name then return try(name) end

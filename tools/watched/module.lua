@@ -1,7 +1,7 @@
 -- Makes the wrapper of an interface (lua/watching.lua, which says what is in it) from its annotations, for the checker to check like all other code.
 --
---   module.write(parse, name, source) -> the text of the module. parse: that of check/syntax.lua. name: what the interface is required as, such as
---     "folders.folder", and source: the text of that file. In it is a function for each type with functions that no other type of the file has in it,
+--   module.write(parse, name, read) -> the text of the module. parse: that of check/syntax.lua. name: what the interface is required as, such as
+--     "folders.folder". read(name): the text of that file, and of each interface whose types this one uses; those are wrapped by their own module. In it is a function for each type with functions that no other type of the file has in it,
 --     named as the type: folder_watched.Folder(folder, watcher). An error if the interface has something that can't be watched yet
 --
 -- What an interface is made of is a table with functions, each { Told(T) }, { some value, Told(T) } or { Follower(T) } -> { Running }, or { some value } -> { Boolean }
@@ -18,14 +18,30 @@ local function call_of(node, aliases)
 	return callee.object.name .. "." .. callee.key.value, node.args
 end
 
-function M.write(parse, name, source)
+-- A type with a parameter that is written out, as each use of it is a thing of its own.
+local WRITING = "{ write = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), finish = Function({ results.Told(T) }, { results.Running }), give_up = Function({ results.Told(results.Nothing) }, { results.Running }) }"
+
+-- What an interface declares, and that of the interfaces it uses in `others`, by the local that has them.
+local function declared(parse, name, read, seen)
+	if seen[name] then return seen[name] end
+	local source = read(name)
 	local chunk = assert(parse(source))
-	local types, aliases, order, used, extended = {}, {}, {}, {}, {}
+	local types, aliases, order, extended, others = {}, {}, {}, {}, {}
+	seen[name] = { name = name, short = name:match("[^.]*$"), source = source, types = types, aliases = aliases, order = order, extended = extended, others = others }
 	for _, annotation in ipairs(chunk.body) do
+		if annotation.type == "Local" then
+			for i, value in ipairs(annotation.values) do
+				if value.type == "Call" and value.callee.name == "require" and value.args[1].value ~= "results" then others[annotation.names[i].name] = value.args[1].value end
+			end
+		end
 		for _, one in ipairs(annotation.type == "Annotation" and annotation.statements or {}) do
 			if one.type == "Local" then aliases[one.names[1].name] = one.values[1]
 			elseif one.type == "Assign" and one.targets[1].type == "Name" then
-				types[one.targets[1].name] = one.values[1]
+				local value = one.values[1]
+				if value.type == "Call" and value.callee.type == "Index" and value.callee.object.name == "results" and value.callee.key.value == "Writing" then
+					value = assert(parse("--: W = " .. WRITING:gsub("%(T%)", function() return "(" .. source:sub(value.args[1].from, value.args[1].to) .. ")" end) .. "\n")).body[1].statements[1].values[1]
+				end
+				types[one.targets[1].name] = value
 				order[#order + 1] = one.targets[1].name
 			elseif one.type == "CallStatement" and one.call.callee.name == "extends" and one.call.args[1].type == "Name" and one.call.args[2].type == "Name" then
 				local own = one.call.args[1].name
@@ -34,13 +50,35 @@ function M.write(parse, name, source)
 			end
 		end
 	end
-	local short = name:match("[^.]*$")
-	local out = {}
-	local function put(text, ...) out[#out + 1] = select("#", ...) > 0 and text:format(...) or text end
-	local function fail(node, what) error(("%s: %s can't be watched yet: %s"):format(name, what, source:sub(node.from, node.to)), 0) end
+	-- Only those with types in them that are used, and no others. What a type also counts as says nothing about what is in it.
+	local used = source:gsub("%-%-: extends%b()", "")
+	for own, other in pairs(others) do
+		if used:find("%-%-:[^\n]*%f[%w_]" .. own .. "%.") then others[own] = declared(parse, other, read, seen) else others[own] = nil end
+	end
+	return seen[name]
+end
 
+local analyzed
+-- What there is to know of the types of an interface, and what can be used of others.
+function analyzed(own_declared)
+	if own_declared.analysis then return own_declared.analysis end
+	local types, aliases, source, name = own_declared.types, own_declared.aliases, own_declared.source, own_declared.name
+	local self = { types = types, declared = own_declared }
+	own_declared.analysis = self
+	local function fail(node, what) error(("%s: %s can't be watched yet: %s"):format(name, what, source:sub(node.from, node.to)), 0) end
+	-- Of a type of another interface: its analysis and the name it has there.
+	local function other_of(node)
+		if node.type == "Name" and aliases[node.name] then node = aliases[node.name] end
+		local other = node.type == "Index" and node.object.type == "Name" and own_declared.others[node.object.name]
+		if not other then return nil end
+		if not other.types[node.key.value] then fail(node, "this type") end
+		return analyzed(other), node.key.value
+	end
+	local has_functions, places_in
 	-- Whether a type has functions in it, however deep.
-	local function has_functions(node, seen)
+	function has_functions(node, seen)
+		local other, other_name = other_of(node)
+		if other then return other.has_functions(other.types[other_name], { [other_name] = true }) end
 		if node.type == "Name" then
 			local own = types[node.name]
 			if not own or seen[node.name] then return false end
@@ -81,10 +119,12 @@ function M.write(parse, name, source)
 		return false
 	end
 	-- Where content or a password is that comes with a value, and isn't behind a function: { ["Message.text"] = true }
-	local function places_in(node, where, found, seen)
+	function places_in(node, where, found, seen)
 		node = named(node)
 		local special = of_results(node)
-		if special == "Content" or special == "Password" or special == "Login" then found[special == "Content" and where or ""] = true
+		local other, other_name = other_of(node)
+		if other then other.places_in(other.types[other_name], other_name, found, { [other_name] = true })
+		elseif special == "Content" or special == "Password" or special == "Login" then found[special == "Content" and where or ""] = true
 		elseif node.type == "Name" and types[node.name] and not seen[node.name] then
 			seen[node.name] = true
 			places_in(types[node.name], node.name, found, seen)
@@ -94,61 +134,8 @@ function M.write(parse, name, source)
 	end
 	local function has_content(own) return next(places_in(types[own], own, {}, { [own] = true })) ~= nil end
 
-	-- A type as this module writes it, unchanged.
-	local function full(node)
-		if node.type == "Name" then
-			if aliases[node.name] then return full(aliases[node.name]) end
-			return types[node.name] and short .. "." .. node.name or node.name
-		elseif node.type == "Index" then return node.object.name .. "." .. node.key.value
-		elseif node.type == "String" then return ("%q"):format(node.value)
-		elseif node.type == "Table" then
-			local all = {}
-			for i, item in ipairs(node.items) do all[i] = (item.key and item.key.value .. " = " or "") .. full(item.value) end
-			return "{ " .. table.concat(all, ", ") .. " }"
-		end
-		local all = {}
-		for i, one in ipairs(node.args) do all[i] = full(one) end
-		return full(node.callee) .. "(" .. table.concat(all, ", ") .. ")"
-	end
-	-- And as a watcher gets it.
-	local function noted(node)
-		local special = of_results(node)
-		if special == "Content" then return "watching.Content" elseif special == "Login" then return "watching.SeenLogin" end
-		node = named(node)
-		if node.type == "Name" then return types[node.name] and has_content(node.name) and node.name or full(node) end
-		if node.type == "Call" and not function_of(node) then
-			local called, args = call_of(node, aliases)
-			local all = {}
-			for i, one in ipairs(args) do all[i] = noted(one) end
-			return called .. "(" .. table.concat(all, ", ") .. ")"
-		end
-		return full(node)
-	end
-
-	-- For each kind of type what lua/watching.lua has for it: `by`: "kind", "text" or "walk"
-	local OWN = { kind = "kinds.%s(watcher)", text = "texts.%s", walk = "walks.%s" }
-	local GIVEN = { kind = { String = "watching.text", Number = "watching.number", Boolean = "watching.boolean", Nothing = "watching.nothing", Login = "watching.login" },
-		text = { String = "watching.quoted", Number = "watching.number_text", Boolean = "watching.boolean_text", Nothing = "watching.nothing_text", Login = "watching.login_text", Content = "watching.content_text" }, walk = {} }
-	local AROUND = { kind = { List = "watching.list", Optional = "watching.optional", ["results.WithLosses"] = "watching.with_losses" },
-		text = { List = "watching.list_text", Optional = "watching.optional_text", ["results.WithLosses"] = "watching.losses_text" },
-		walk = { List = "watching.walk_list", Optional = "watching.walk_optional", ["results.WithLosses"] = "watching.walk_losses" } }
-	-- where: of content. For "walk", nil if there can be no thing in it.
-	local function what_for(by, node, where)
-		if by == "walk" and not has_functions(node, {}) then return nil end
-		local special = of_results(node)
-		if special == "Content" and by == "kind" then return ("watching.content(keeps(watcher, %q))"):format(where) end
-		if special and GIVEN[by][special] then return GIVEN[by][special] end
-		node = named(node)
-		if node.type == "Name" then
-			if GIVEN[by][node.name] then return GIVEN[by][node.name] end
-			if types[node.name] then return OWN[by]:format(node.name) end
-		elseif node.type == "Call" then
-			local called, args = call_of(node, aliases)
-			if AROUND[by][called] then return ("%s(%s)"):format(AROUND[by][called], what_for(by, args[1], where)) end
-		end
-		fail(node, "this type")
-	end
-
+	self.fail, self.other_of, self.has_functions, self.named, self.of_results, self.function_of, self.is_thing, self.places_in, self.has_content = fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content
+	local order = own_declared.order
 	-- What a function is: { does, type, given = node, gives = node, way = "called", "listed", "followed" or "compared", takes = node }
 	local calls = {}
 	local function describe(own, field, node)
@@ -158,7 +145,7 @@ function M.write(parse, name, source)
 		local result = args[2].items[1]
 		if #takes == 1 and result and result.value.type == "Name" and result.value.name == "Boolean" then return { way = "compared", takes = last } end
 		local called, inner = call_of(last, aliases)
-		local call = { does = short .. "." .. own .. "." .. field, type = own .. "_" .. field, own = own, field = field, where = own .. "." .. field, given = #takes == 2 and takes[1].value or nil }
+		local call = { does = own_declared.short .. "." .. own .. "." .. field, type = own .. "_" .. field, own = own, field = field, where = own .. "." .. field, given = #takes == 2 and takes[1].value or nil }
 		if called == "results.Follower" and #takes == 1 then call.way, call.gives = "followed", inner[1]
 		elseif called ~= "results.Told" or #takes > 2 then fail(node, "this function")
 		else
@@ -188,14 +175,124 @@ function M.write(parse, name, source)
 		places_in(call.gives, call.where, places, {})
 	end
 	places[""] = nil
+	-- The interfaces that this one uses, and those that they use, each before those that use it.
+	local seen, transitive = {}, {}
+	local direct = {}
+	for _, other in pairs(own_declared.others) do direct[#direct + 1] = analyzed(other) end
+	table.sort(direct, function(a, b) return a.declared.short < b.declared.short end)
+	for _, other in ipairs(direct) do
+		for _, one in ipairs(other.others) do
+			if not seen[one] then
+				seen[one] = true
+				transitive[#transitive + 1] = one
+			end
+		end
+		if not seen[other] then
+			seen[other] = true
+			transitive[#transitive + 1] = other
+		end
+		for _, place in ipairs(other.all_places) do places[place] = true end
+	end
+	self.others = transitive
 	local all_places = {}
 	for place in pairs(places) do all_places[#all_places + 1] = place end
 	table.sort(all_places)
+	self.calls, self.by_field, self.all_places = calls, by_field, all_places
+	return self
+end
+
+function M.write(parse, name, read)
+	local all_of_it = declared(parse, name, read, {})
+	local types, aliases, order, extended, short = all_of_it.types, all_of_it.aliases, all_of_it.order, all_of_it.extended, all_of_it.short
+	local out = {}
+	local function put(text, ...) out[#out + 1] = select("#", ...) > 0 and text:format(...) or text end
+	local own_analysis = analyzed(all_of_it)
+	local fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content = own_analysis.fail, own_analysis.other_of, own_analysis.has_functions, own_analysis.named, own_analysis.of_results, own_analysis.function_of, own_analysis.is_thing,
+		own_analysis.places_in, own_analysis.has_content
+
+	-- A type as this module writes it, unchanged.
+	local function full(node)
+		if node.type == "Name" then
+			if aliases[node.name] then return full(aliases[node.name]) end
+			return types[node.name] and short .. "." .. node.name or node.name
+		elseif node.type == "Index" then
+			local other, other_name = other_of(node)
+			return (other and other.declared.short or node.object.name) .. "." .. (other_name or node.key.value)
+		elseif node.type == "String" then return ("%q"):format(node.value)
+		elseif node.type == "Table" then
+			local all = {}
+			for i, item in ipairs(node.items) do all[i] = (item.key and item.key.value .. " = " or "") .. full(item.value) end
+			return "{ " .. table.concat(all, ", ") .. " }"
+		end
+		local all = {}
+		for i, one in ipairs(node.args) do all[i] = full(one) end
+		return full(node.callee) .. "(" .. table.concat(all, ", ") .. ")"
+	end
+	-- And as a watcher gets it.
+	local function noted(node)
+		local special = of_results(node)
+		if special == "Content" then return "watching.Content" elseif special == "Login" then return "watching.SeenLogin" end
+		node = named(node)
+		local other, other_name = other_of(node)
+		if other and other.has_content(other_name) then return other.declared.short .. "_watched." .. other_name end
+		if node.type == "Name" then return types[node.name] and has_content(node.name) and node.name or full(node) end
+		if node.type == "Call" and not function_of(node) then
+			local called, args = call_of(node, aliases)
+			local all = {}
+			for i, one in ipairs(args) do all[i] = noted(one) end
+			return called .. "(" .. table.concat(all, ", ") .. ")"
+		end
+		return full(node)
+	end
+
+	-- For each kind of type what lua/watching.lua has for it: `by`: "kind", "text" or "walk"
+	local OWN = { kind = "kinds.%s(watcher)", text = "texts.%s", walk = "walks.%s" }
+	local GIVEN = { kind = { String = "watching.text", Number = "watching.number", Boolean = "watching.boolean", Nothing = "watching.nothing", Login = "watching.login", Loss = "watching.loss" },
+		text = { String = "watching.quoted", Number = "watching.number_text", Boolean = "watching.boolean_text", Nothing = "watching.nothing_text", Login = "watching.login_text", Content = "watching.content_text", Loss = "watching.loss_text" }, walk = {} }
+	local AROUND = { kind = { List = "watching.list", Optional = "watching.optional", ["results.WithLosses"] = "watching.with_losses" },
+		text = { List = "watching.list_text", Optional = "watching.optional_text", ["results.WithLosses"] = "watching.losses_text" },
+		walk = { List = "watching.walk_list", Optional = "watching.walk_optional", ["results.WithLosses"] = "watching.walk_losses" } }
+	-- The locals that each module makes of another one.
+	local OF_OTHERS = { kind = "kind_%s_%s(watcher)", text = "%s_watched.texts.%s", walk = "walk_%s_%s" }
+	-- where: of content. For "walk", nil if there can be no thing in it.
+	local function what_for(by, node, where)
+		if by == "walk" and not has_functions(node, {}) then return nil end
+		local special = of_results(node)
+		if special == "Content" and by == "kind" then return ("watching.content(keeps(watcher, %q))"):format(where) end
+		if special and GIVEN[by][special] then return GIVEN[by][special] end
+		node = named(node)
+		local other, other_name = other_of(node)
+		if other then return OF_OTHERS[by]:format(other.declared.short, other_name) end
+		if node.type == "Name" then
+			if GIVEN[by][node.name] then return GIVEN[by][node.name] end
+			if types[node.name] then return OWN[by]:format(node.name) end
+		elseif node.type == "Call" then
+			local called, args = call_of(node, aliases)
+			if AROUND[by][called] then return ("%s(%s)"):format(AROUND[by][called], what_for(by, args[1], where)) end
+		end
+		fail(node, "this type")
+	end
+
+	-- Whether a type of another interface is in one of these.
+	local used_ones = {}
+	local function find_used(node)
+		local other, other_name = other_of(node)
+		if other then used_ones[other.declared.short .. "." .. other_name] = true end
+		if node.type == "Table" then for _, item in ipairs(node.items) do find_used(item.value) end
+		elseif node.type == "Call" then for _, one in ipairs(node.args) do find_used(one) end end
+	end
+	for _, own in ipairs(order) do find_used(types[own]) end
+	local function uses(other, own) return used_ones[other.declared.short .. "." .. own] end
+	local calls, by_field, all_places, others_used = own_analysis.calls, own_analysis.by_field, own_analysis.all_places, own_analysis.others
 
 	put("-- From lua/%s.lua. Made by tools/watched/write.lua: don't change it here.", (name:gsub("%.", "/")))
 	put("local %s = require(%q)", short, name)
 	put('local results = require("results")')
 	put('local watching = require("watching")')
+	for _, other in ipairs(others_used) do
+		put("local %s = require(%q)", other.declared.short, other.declared.name)
+		put('local %s_watched = require("%s_watched")', other.declared.short, other.declared.name)
+	end
 	put("")
 	local place_type = "Place"
 	if #all_places > 0 then
@@ -226,11 +323,22 @@ function M.write(parse, name, source)
 				or (", result = Optional(results.Result(%s))"):format(gives))
 		union[i] = call.type
 	end
-	put("--: Call = %s", #union > 1 and "OneOf(" .. table.concat(union, ", ") .. ")" or union[1])
-	put("--: Watcher = { began = watching.Began(Call)%s }", #all_places > 0 and (", keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
+	for _, other in ipairs(others_used) do for _, call in ipairs(other.calls) do union[#union + 1] = other.declared.short .. "_watched." .. call.type end end
+	-- Without anything to call, it only says what is content in what the calls of others are given.
+	local has_calls = #union > 0
+	if has_calls then put("--: Call = %s", #union > 1 and "OneOf(" .. table.concat(union, ", ") .. ")" or union[1]) end
+	put("--: Watcher = { %s%s }", has_calls and "began = watching.Began(Call)" .. (#all_places > 0 and ", " or "") or "", #all_places > 0 and ("keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
 	local things = {}
 	for _, own in ipairs(order) do if is_thing(types[own]) then things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(own, has_content(own) and own or short .. "." .. own) end end
-	put("--: Visitor = { %s }", table.concat(things, ", "))
+	local function things_of(other)
+		local all = {}
+		for _, own in ipairs(other.declared.order) do
+			if other.is_thing(other.types[own]) then all[#all + 1] = { name = own, type = other.declared.short .. (other.has_content(own) and "_watched." or ".") .. own } end
+		end
+		return all
+	end
+	for _, other in ipairs(others_used) do for _, one in ipairs(things_of(other)) do things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(one.name, one.type) end end
+	if #things > 0 then put("--: Visitor = { %s }", table.concat(things, ", ")) end
 	put("")
 	put("local kinds, texts, walks, M = {}, {}, {}, {}")
 	put("-- What each wrapped one was, for when it's given back.")
@@ -248,6 +356,51 @@ function M.write(parse, name, source)
 		put("\tlocal keeps_content = watcher.keeps_content")
 		put("\treturn keeps_content ~= nil and keeps_content(place)")
 		put("end")
+	end
+
+	local function has_any_calls(other)
+		if #other.calls > 0 then return true end
+		for _, one in ipairs(other.others) do if has_any_calls(one) then return true end end
+		return false
+	end
+	-- What the modules of others want: watchers and visitors that know no more than theirs.
+	for _, other in ipairs(others_used) do
+		local own, visited = other.declared.short, {}
+		for _, more in ipairs(other.others) do for _, one in ipairs(things_of(more)) do visited[#visited + 1] = ("%s = visitor.%s"):format(one.name, one.name) end end
+		for _, one in ipairs(things_of(other)) do visited[#visited + 1] = ("%s = visitor.%s"):format(one.name, one.name) end
+		put("")
+		put("local function %s_watcher(watcher)", own)
+		put("\t--: is(watcher, Watcher)")
+		local handed = {}
+		if has_any_calls(other) then handed[1] = "began = watcher.began" end
+		if #other.all_places > 0 then handed[#handed + 1] = "keeps_content = watcher.keeps_content" end
+		put("\treturn { %s }", table.concat(handed, ", "))
+		put("end")
+		put("--: is_function(%s_watcher, { Watcher }, { %s_watched.Watcher })", own, own)
+		if #visited > 0 then
+			put("local function %s_visitor(visitor)", own)
+			put("\t--: is(visitor, Visitor)")
+			put("\treturn { %s }", table.concat(visited, ", "))
+			put("end")
+			put("--: is_function(%s_visitor, { Visitor }, { %s_watched.Visitor })", own, own)
+		end
+		for _, name_there in ipairs(other.declared.order) do
+			-- Only those that are used here.
+			if uses(other, name_there) then
+				local noted_type = own .. (other.has_content(name_there) and "_watched." or ".") .. name_there
+				if other.has_functions(other.types[name_there], { [name_there] = true }) then
+					put("local function walk_%s_%s(value, visitor)", own, name_there)
+					put("\t--: is(value, %s)", noted_type)
+					put("\t--: is(visitor, Visitor)")
+					put("\t%s_watched.walks.%s(value, %s_visitor(visitor))", own, name_there, own)
+					put("end")
+				end
+				put("local function kind_%s_%s(watcher)", own, name_there)
+				put("\t--: is(watcher, Watcher)")
+				put("\treturn %s_watched.kinds.%s(%s_watcher(watcher))", own, name_there, own)
+				put("end")
+			end
+		end
 	end
 
 	-- The function of the wrapper. `value`: the wrapped one; on(): the wrapper itself, as the watcher gets it
@@ -391,15 +544,16 @@ function M.write(parse, name, source)
 			for _, item in ipairs(node.items) do
 				local field, value = item.key.value, item.value
 				if not function_of(value) and value.type ~= "String" and of_results(value) ~= "Password" then
-					shown[#shown + 1] = ('"%s%s = " .. %s(value.%s)'):format(#shown > 0 and ", " or "", field, what_for("text", value), field)
+					shown[#shown + 1] = ('"%s", %s(value.%s)'):format(field, what_for("text", value), field)
 					local walk = what_for("walk", value)
 					if walk then walked[#walked + 1] = ("\t%s(value.%s, visitor)"):format(walk, field) end
 				end
 			end
 			put("function texts.%s(%s)", own, #shown > 0 and "value" or "_")
 			put("\t--: is(%s, %s)", #shown > 0 and "value" or "_", seen)
-			local text = #shown > 0 and ('"%s { " .. %s .. " }"'):format(own, table.concat(shown, " .. ")) or ("%q"):format(own)
-			put("\treturn %s", (text:gsub('" %.%. "', ""):gsub("%%", "%%%%")))
+			local text = {}
+			for i, one in ipairs(shown) do text[i] = "watching.field(" .. one .. ")" end
+			put("\treturn %s", #text > 0 and ('watching.fields("%s", %s)'):format(own, table.concat(text, " .. ")) or ("%q"):format(own))
 			put("end")
 			if has then
 				put("function walks.%s(value, visitor)", own)
@@ -415,17 +569,8 @@ function M.write(parse, name, source)
 		end
 	end
 
-	-- What another has in it is wrapped where it comes from.
-	local function mark(node)
-		if node.type == "Name" then used[node.name] = true
-		elseif node.type == "Table" then for _, item in ipairs(node.items) do mark(item.value) end
-		elseif node.type == "Call" then for _, one in ipairs(node.args) do mark(one) end end
-	end
-	for _, own in ipairs(order) do mark(types[own]) end
-	-- What others extend can also come by itself, though it's a part of something, such as the Folder that a File is moved to.
-	for _, list in pairs(extended) do for _, more in ipairs(list) do used[more] = nil end end
 	for _, own in ipairs(order) do
-		if not used[own] and has_functions(types[own], {}) then
+		if is_thing(types[own]) then
 			put("")
 			put("function M.%s(value, watcher)", own)
 			put("\t--: is(value, %s.%s)", short, own)
@@ -446,42 +591,49 @@ function M.write(parse, name, source)
 		end
 	end
 	-- One branch for each function; the last is what is left.
-	local function each_call(way)
-		if #calls == 1 then return way(calls[1], "\t") end
-		for i, call in ipairs(calls) do
-			if i == #calls then put("\telse") else put("\t%s call.does == %q then", i == 1 and "if" or "elseif", call.does) end
-			way(call, "\t\t")
+	local function each_call(of_other, way)
+		local all = {}
+		for _, other in ipairs(others_used) do for _, call in ipairs(other.calls) do all[#all + 1] = { does = call.does, other = other } end end
+		for _, call in ipairs(calls) do all[#all + 1] = { does = call.does, own = call } end
+		if #all == 1 then return way(calls[1], "\t") end
+		for i, one in ipairs(all) do
+			if i == #all then put("\telse") else put("\t%s call.does == %q then", i == 1 and "if" or "elseif", one.does) end
+			if one.other then put(of_other, one.other.declared.short, one.other.declared.short) else way(one.own, "\t\t") end
 		end
 		put("\tend")
 	end
+	if has_calls then
+		put("")
+		put("function M.visit(call, visitor)")
+		put("\t--: is(call, Call)")
+		put("\t--: is(visitor, Visitor)")
+		each_call("\t\t%s_watched.visit(call, %s_visitor(visitor))", function(call, tabs)
+			put("%swalks.%s(call.on, visitor)", tabs, call.own)
+			local given, gives = call.given and what_for("walk", call.given), what_for("walk", call.gives)
+			if given then put("%s%s(call.given, visitor)", tabs, given) end
+			if gives then
+				if call.way == "followed" then put("%swatching.walk_heard(%s)(call.heard, visitor)", tabs, gives)
+				else put("%swatching.walk_result(%s)(call.result, visitor)", tabs, call.way == "listed" and "watching.walk_some(" .. gives .. ")" or gives) end
+			end
+		end)
+		put("end")
+		put("")
+		put("function M.to_text(call)")
+		put("\t--: is(call, Call)")
+		each_call("\t\treturn %s_watched.to_text(call)", function(call, tabs)
+			local gives = what_for("text", call.gives)
+			put('%sreturn texts.%s(call.on) .. ": %s(" .. %s%s", part " .. call.part .. ")" .. %s', tabs, call.own, call.field, call.given and what_for("text", call.given) .. "(call.given) .. " or "", "\1",
+				call.way == "followed" and ("watching.heard_text(%s)(call.heard)"):format(gives) or ("watching.result_text(%s)(call.result)"):format(call.way == "listed" and "watching.some_text(" .. gives .. ")" or gives))
+			if call.way ~= "listed" then out[#out] = out[#out]:gsub('\1", part " %.%. call%.part %.%. "%)"', '")"')
+			else out[#out] = out[#out]:gsub('\1", part "', call.given and '", part "' or '"part "') end
+			out[#out] = out[#out]:gsub('%("" %.%. ', '("'):gsub('" %.%. "', "")
+		end)
+		put("end")
+		put("--: is_function(M.to_text, { Call }, { String })")
+	end
 	put("")
-	put("function M.visit(call, visitor)")
-	put("\t--: is(call, Call)")
-	put("\t--: is(visitor, Visitor)")
-	each_call(function(call, tabs)
-		put("%swalks.%s(call.on, visitor)", tabs, call.own)
-		local given, gives = call.given and what_for("walk", call.given), what_for("walk", call.gives)
-		if given then put("%s%s(call.given, visitor)", tabs, given) end
-		if gives then
-			if call.way == "followed" then put("%swatching.walk_heard(%s)(call.heard, visitor)", tabs, gives)
-			else put("%swatching.walk_result(%s)(call.result, visitor)", tabs, call.way == "listed" and "watching.walk_some(" .. gives .. ")" or gives) end
-		end
-	end)
-	put("end")
-	put("")
-	put("function M.to_text(call)")
-	put("\t--: is(call, Call)")
-	each_call(function(call, tabs)
-		local gives = what_for("text", call.gives)
-		put('%sreturn texts.%s(call.on) .. ": %s(" .. %s%s", part " .. call.part .. ")" .. %s', tabs, call.own, call.field, call.given and what_for("text", call.given) .. "(call.given) .. " or "", "\1",
-			call.way == "followed" and ("watching.heard_text(%s)(call.heard)"):format(gives) or ("watching.result_text(%s)(call.result)"):format(call.way == "listed" and "watching.some_text(" .. gives .. ")" or gives))
-		if call.way ~= "listed" then out[#out] = out[#out]:gsub('\1", part " %.%. call%.part %.%. "%)"', '")"')
-		else out[#out] = out[#out]:gsub('\1", part "', call.given and '", part "' or '"part "') end
-		out[#out] = out[#out]:gsub('%("" %.%. ', '("'):gsub('" %.%. "', "")
-	end)
-	put("end")
-	put("--: is_function(M.to_text, { Call }, { String })")
-	put("")
+	put("-- For the wrappers of interfaces that have these types in them.")
+	put("M.kinds, M.texts, M.walks = kinds, texts, walks")
 	put("return M")
 	return table.concat(out, "\n") .. "\n"
 end

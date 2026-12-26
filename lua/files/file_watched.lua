@@ -1,0 +1,310 @@
+-- From lua/files/file.lua. Made by tools/watched/write.lua: don't change it here.
+local file = require("files.file")
+local results = require("results")
+local watching = require("watching")
+local property = require("finding.property")
+local property_watched = require("finding.property_watched")
+
+--: Place = OneOf("File.read", "File.read_part", "File.replace", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
+--: Writing_write = { does = "file.Writing.write", on = file.Writing, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
+--: Writing_finish = { does = "file.Writing.finish", on = file.Writing, result = Optional(results.Result(file.File)) }
+--: Writing_give_up = { does = "file.Writing.give_up", on = file.Writing, result = Optional(results.Result(results.Nothing)) }
+--: File_read = { does = "file.File.read", on = file.File, result = Optional(results.Result(watching.Content)) }
+--: File_read_part = { does = "file.File.read_part", on = file.File, given = file.Range, result = Optional(results.Result(watching.Content)) }
+--: File_replace = { does = "file.File.replace", on = file.File, given = watching.Content, result = Optional(results.Result(file.File)) }
+--: File_replace_in_pieces = { does = "file.File.replace_in_pieces", on = file.File, given = file.Coming, result = Optional(results.Result(file.Writing)) }
+--: File_set_is_program = { does = "file.File.set_is_program", on = file.File, given = Boolean, result = Optional(results.Result(file.File)) }
+--: File_delete_everywhere = { does = "file.File.delete_everywhere", on = file.File, result = Optional(results.Result(results.Nothing)) }
+--: File_list_details = { does = "file.File.list_details", on = file.File, result = Optional(results.Result(List(property_watched.Property))) }
+--: File_set_detail = { does = "file.File.set_detail", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
+--: File_add_another_detail = { does = "file.File.add_another_detail", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
+--: File_remove_detail = { does = "file.File.remove_detail", on = file.File, given = property_watched.Property, result = Optional(results.Result(results.Nothing)) }
+--: Call = OneOf(Writing_write, Writing_finish, Writing_give_up, File_read, File_read_part, File_replace, File_replace_in_pieces, File_set_is_program, File_delete_everywhere, File_list_details, File_set_detail, File_add_another_detail, File_remove_detail)
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
+
+local kinds, texts, walks, M = {}, {}, {}, {}
+-- What each wrapped one was, for when it's given back.
+local Writing_originals = weak_map() --: is(Writing_originals, Map(file.Writing, file.Writing))
+local File_originals = weak_map() --: is(File_originals, Map(file.File, file.File))
+
+local function keeps(watcher, place)
+	--: is(watcher, Watcher)
+	--: is(place, Place)
+	local keeps_content = watcher.keeps_content
+	return keeps_content ~= nil and keeps_content(place)
+end
+
+local function property_watcher(watcher)
+	--: is(watcher, Watcher)
+	return { keeps_content = watcher.keeps_content }
+end
+--: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+local function kind_property_Property(watcher)
+	--: is(watcher, Watcher)
+	return property_watched.kinds.Property(property_watcher(watcher))
+end
+
+function kinds.Coming(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Coming, { Watcher }, { watching.Kind(file.Coming, file.Coming) })
+function texts.Coming(value)
+	--: is(value, file.Coming)
+	return watching.fields("Coming", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
+end
+
+function kinds.Range(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Range, { Watcher }, { watching.Kind(file.Range, file.Range) })
+function texts.Range(value)
+	--: is(value, file.Range)
+	return watching.fields("Range", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("count_bytes", watching.number_text(value.count_bytes)))
+end
+
+function kinds.Writing(watcher)
+	--: is(watcher, Watcher)
+	local function unwrap(value)
+		--: is(value, file.Writing)
+		return Writing_originals[value] or value
+	end
+	--: is_function(unwrap, { file.Writing }, { file.Writing })
+	local function wrap(value)
+		--: is(value, file.Writing)
+		local own_write = value.write
+		local own_finish = value.finish
+		local own_give_up = value.give_up
+		local kept = {} --: is(kept, List(file.Writing))
+		local function on() return kept[1] or value end
+		local wrapped = {
+			write = function(given, told)
+			local given_noted = watching.content(keeps(watcher, "Writing.write")).note(given)
+			return watching.called(function(own_told) return own_write(watching.content(keeps(watcher, "Writing.write")).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.Writing.write", on = on(), given = given_noted, result = result } --: is(call, Writing_write)
+				return call
+			end)(told)
+		end,
+			finish = watching.called(own_finish, kinds.File(watcher), watcher.began, function(result)
+				local call = { does = "file.Writing.finish", on = on(), result = result } --: is(call, Writing_finish)
+				return call
+			end),
+			give_up = watching.called(own_give_up, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.Writing.give_up", on = on(), result = result } --: is(call, Writing_give_up)
+				return call
+			end),
+		} --: is(wrapped, file.Writing)
+		kept[1] = wrapped
+		Writing_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { file.Writing }, { file.Writing })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+end
+--: is_function(kinds.Writing, { Watcher }, { watching.Kind(file.Writing, file.Writing) })
+function texts.Writing(_)
+	--: is(_, file.Writing)
+	return "Writing"
+end
+function walks.Writing(value, visitor)
+	--: is(value, file.Writing)
+	--: is(visitor, Visitor)
+	local take = visitor.Writing
+	if take then take(value) end
+end
+
+function kinds.File(watcher)
+	--: is(watcher, Watcher)
+	local function unwrap(value)
+		--: is(value, file.File)
+		return File_originals[value] or value
+	end
+	--: is_function(unwrap, { file.File }, { file.File })
+	local function wrap(value)
+		--: is(value, file.File)
+		local own_read = value.read
+		local own_read_part = value.read_part
+		local own_replace = value.replace
+		local own_replace_in_pieces = value.replace_in_pieces
+		local own_set_is_program = value.set_is_program
+		local own_delete_everywhere = value.delete_everywhere
+		local own_list_details = value.list_details
+		local own_set_detail = value.set_detail
+		local own_add_another_detail = value.add_another_detail
+		local own_remove_detail = value.remove_detail
+		local kept = {} --: is(kept, List(file.File))
+		local function on() return kept[1] or value end
+		local wrapped = {
+			is_same_as = watching.compared(value.is_same_as, kinds.File(watcher)),
+			size_bytes = value.size_bytes,
+			changed_at_unix_seconds = value.changed_at_unix_seconds,
+			is_program = value.is_program,
+			unpacks_before_bytes = value.unpacks_before_bytes,
+			loses_if_changed = value.loses_if_changed,
+			read = watching.called(own_read, watching.content(keeps(watcher, "File.read")), watcher.began, function(result)
+				local call = { does = "file.File.read", on = on(), result = result } --: is(call, File_read)
+				return call
+			end),
+			read_part = function(given, told)
+			local given_noted = kinds.Range(watcher).note(given)
+			return watching.called(function(own_told) return own_read_part(kinds.Range(watcher).unwrap(given), own_told) end, watching.content(keeps(watcher, "File.read_part")), watcher.began, function(result)
+				local call = { does = "file.File.read_part", on = on(), given = given_noted, result = result } --: is(call, File_read_part)
+				return call
+			end)(told)
+		end,
+			replace = own_replace and function(given, told)
+			local given_noted = watching.content(keeps(watcher, "File.replace")).note(given)
+			return watching.called(function(own_told) return own_replace(watching.content(keeps(watcher, "File.replace")).unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+				local call = { does = "file.File.replace", on = on(), given = given_noted, result = result } --: is(call, File_replace)
+				return call
+			end)(told)
+		end or nil,
+			replace_in_pieces = own_replace_in_pieces and function(given, told)
+			local given_noted = kinds.Coming(watcher).note(given)
+			return watching.called(function(own_told) return own_replace_in_pieces(kinds.Coming(watcher).unwrap(given), own_told) end, kinds.Writing(watcher), watcher.began, function(result)
+				local call = { does = "file.File.replace_in_pieces", on = on(), given = given_noted, result = result } --: is(call, File_replace_in_pieces)
+				return call
+			end)(told)
+		end or nil,
+			is_size_needed_first = value.is_size_needed_first,
+			set_is_program = own_set_is_program and function(given, told)
+			local given_noted = watching.boolean.note(given)
+			return watching.called(function(own_told) return own_set_is_program(watching.boolean.unwrap(given), own_told) end, kinds.File(watcher), watcher.began, function(result)
+				local call = { does = "file.File.set_is_program", on = on(), given = given_noted, result = result } --: is(call, File_set_is_program)
+				return call
+			end)(told)
+		end or nil,
+			delete_everywhere = own_delete_everywhere and watching.called(own_delete_everywhere, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.File.delete_everywhere", on = on(), result = result } --: is(call, File_delete_everywhere)
+				return call
+			end) or nil,
+			list_details = own_list_details and watching.called(own_list_details, watching.list(kind_property_Property(watcher)), watcher.began, function(result)
+				local call = { does = "file.File.list_details", on = on(), result = result } --: is(call, File_list_details)
+				return call
+			end) or nil,
+			set_detail = own_set_detail and function(given, told)
+			local given_noted = kind_property_Property(watcher).note(given)
+			return watching.called(function(own_told) return own_set_detail(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.File.set_detail", on = on(), given = given_noted, result = result } --: is(call, File_set_detail)
+				return call
+			end)(told)
+		end or nil,
+			add_another_detail = own_add_another_detail and function(given, told)
+			local given_noted = kind_property_Property(watcher).note(given)
+			return watching.called(function(own_told) return own_add_another_detail(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.File.add_another_detail", on = on(), given = given_noted, result = result } --: is(call, File_add_another_detail)
+				return call
+			end)(told)
+		end or nil,
+			remove_detail = own_remove_detail and function(given, told)
+			local given_noted = kind_property_Property(watcher).note(given)
+			return watching.called(function(own_told) return own_remove_detail(kind_property_Property(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "file.File.remove_detail", on = on(), given = given_noted, result = result } --: is(call, File_remove_detail)
+				return call
+			end)(told)
+		end or nil,
+		} --: is(wrapped, file.File)
+		kept[1] = wrapped
+		File_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { file.File }, { file.File })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+end
+--: is_function(kinds.File, { Watcher }, { watching.Kind(file.File, file.File) })
+function texts.File(value)
+	--: is(value, file.File)
+	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
+end
+function walks.File(value, visitor)
+	--: is(value, file.File)
+	--: is(visitor, Visitor)
+	local take = visitor.File
+	if take then take(value) end
+end
+
+function M.Writing(value, watcher)
+	--: is(value, file.Writing)
+	--: is(watcher, Watcher)
+	return kinds.Writing(watcher).wrap(value)
+end
+--: is_function(M.Writing, { file.Writing, Watcher }, { file.Writing })
+
+function M.File(value, watcher)
+	--: is(value, file.File)
+	--: is(watcher, Watcher)
+	return kinds.File(watcher).wrap(value)
+end
+--: is_function(M.File, { file.File, Watcher }, { file.File })
+
+function M.visit(call, visitor)
+	--: is(call, Call)
+	--: is(visitor, Visitor)
+	if call.does == "file.Writing.write" then
+		walks.Writing(call.on, visitor)
+	elseif call.does == "file.Writing.finish" then
+		walks.Writing(call.on, visitor)
+		watching.walk_result(walks.File)(call.result, visitor)
+	elseif call.does == "file.Writing.give_up" then
+		walks.Writing(call.on, visitor)
+	elseif call.does == "file.File.read" then
+		walks.File(call.on, visitor)
+	elseif call.does == "file.File.read_part" then
+		walks.File(call.on, visitor)
+	elseif call.does == "file.File.replace" then
+		walks.File(call.on, visitor)
+		watching.walk_result(walks.File)(call.result, visitor)
+	elseif call.does == "file.File.replace_in_pieces" then
+		walks.File(call.on, visitor)
+		watching.walk_result(walks.Writing)(call.result, visitor)
+	elseif call.does == "file.File.set_is_program" then
+		walks.File(call.on, visitor)
+		watching.walk_result(walks.File)(call.result, visitor)
+	elseif call.does == "file.File.delete_everywhere" then
+		walks.File(call.on, visitor)
+	elseif call.does == "file.File.list_details" then
+		walks.File(call.on, visitor)
+	elseif call.does == "file.File.set_detail" then
+		walks.File(call.on, visitor)
+	elseif call.does == "file.File.add_another_detail" then
+		walks.File(call.on, visitor)
+	else
+		walks.File(call.on, visitor)
+	end
+end
+
+function M.to_text(call)
+	--: is(call, Call)
+	if call.does == "file.Writing.write" then
+		return texts.Writing(call.on) .. ": write(" .. watching.content_text(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "file.Writing.finish" then
+		return texts.Writing(call.on) .. ": finish()" .. watching.result_text(texts.File)(call.result)
+	elseif call.does == "file.Writing.give_up" then
+		return texts.Writing(call.on) .. ": give_up()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "file.File.read" then
+		return texts.File(call.on) .. ": read()" .. watching.result_text(watching.content_text)(call.result)
+	elseif call.does == "file.File.read_part" then
+		return texts.File(call.on) .. ": read_part(" .. texts.Range(call.given) .. ")" .. watching.result_text(watching.content_text)(call.result)
+	elseif call.does == "file.File.replace" then
+		return texts.File(call.on) .. ": replace(" .. watching.content_text(call.given) .. ")" .. watching.result_text(texts.File)(call.result)
+	elseif call.does == "file.File.replace_in_pieces" then
+		return texts.File(call.on) .. ": replace_in_pieces(" .. texts.Coming(call.given) .. ")" .. watching.result_text(texts.Writing)(call.result)
+	elseif call.does == "file.File.set_is_program" then
+		return texts.File(call.on) .. ": set_is_program(" .. watching.boolean_text(call.given) .. ")" .. watching.result_text(texts.File)(call.result)
+	elseif call.does == "file.File.delete_everywhere" then
+		return texts.File(call.on) .. ": delete_everywhere()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "file.File.list_details" then
+		return texts.File(call.on) .. ": list_details()" .. watching.result_text(watching.list_text(property_watched.texts.Property))(call.result)
+	elseif call.does == "file.File.set_detail" then
+		return texts.File(call.on) .. ": set_detail(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "file.File.add_another_detail" then
+		return texts.File(call.on) .. ": add_another_detail(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	else
+		return texts.File(call.on) .. ": remove_detail(" .. property_watched.texts.Property(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	end
+end
+--: is_function(M.to_text, { Call }, { String })
+
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
+return M
