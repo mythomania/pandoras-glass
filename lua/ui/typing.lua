@@ -7,6 +7,7 @@
 --   typing.actions(field) -> those with a label that this field has: id, label, run()
 --   typing.edit(options): what the field is for the person; it has to wear a style by then
 local bindings = require("ui.bindings")
+local changes_said = require("ui.changes_said")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local edits = require("text.edit")
@@ -148,6 +149,7 @@ function M.edit(o)
 			of:touched()
 			return true
 		end,
+		inner = of.comparison and function() return changes_said.of(ed, ed.width or 0) end or nil,
 		keeps = of.code and function(e) return e.key == "tab" and not e.ctrl and on.can_change end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end

@@ -1535,11 +1535,12 @@ local function draw_row(list, node, el, row, left, mild)
 	end
 	list:fill(0, row.y, node.w, row.h, mild.removed)
 	for _, r in ipairs(row.words) do list:fill(r.x + left, row.y + r.y, r.w, r.h, mild.removed_words) end
-	local minus, seen = sign_layout(el.style, "−"), row.sub.seen
+	local minus, seen, wanted = sign_layout(el.style, "−"), row.sub.seen, el.colors
+	local colors = wanted and el.editor and el.editor:row_colors(row, wanted) or {}
 	for i = row.first, row.last do
 		local line = seen.lines[i]
 		if line then
-			list:text_line(seen, line, line.x + left, row.y + line.top, el.color, nil, nil, el.halo)
+			list:text_line(seen, line, line.x + left, row.y + line.top, el.color, nil, colors[i], el.halo)
 			list:text(minus, sign_x(el, minus, left), row.y + line.top, el.color, nil, el.halo)
 		end
 	end
