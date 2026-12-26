@@ -6,8 +6,8 @@
 --     (optional): metadata (11.3.3.2, tEXt), each as "Name\0text", in ASCII
 local bit = require("bit")
 local deflates = require("deflate")
-local inflates = require("inflate")
 local memories = require("bind.memory")
+local png_chunk = require("draw.png_chunk")
 local raster = require("draw.raster")
 
 local band, rshift = bit.band, bit.rshift
@@ -20,18 +20,13 @@ local PART = 16384
 
 return function(memory)
 	--: is(memory, memories.Memory)
-	local pack, crc32 = deflates(memory).pack, inflates(memory).crc32
+	local pack, chunk = deflates(memory).pack, png_chunk(memory)
 
 	local function four(value)
 		--: is(value, Number)
 		return string.char(floor(value / 2 ^ 24) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
 	end
 
-	local function chunk(kind, data)
-		--: is(kind, String)
-		--: is(data, String)
-		return four(#data) .. kind .. data .. four(crc32(crc32(0, kind), data) % 2 ^ 32)
-	end
 
 	local function adler(bytes, count)
 		--: is(bytes, memories.Bytes)

@@ -9,7 +9,7 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 `lua/picture/metadata/` works in two steps, each with a list that others can be added to:
 
 1. **Containers** (`containers.lua`) find metadata in a file and return it as **blocks**: EXIF, XMP, IPTC, color profile, text with a keyword, or something unknown with its name and size. There is one for each of PNG, JPEG, WebP, GIF, TIFF, and HEIC and AVIF.
-2. **Readers** (`readers.lua`) turn blocks into named values. Each gets all blocks and returns sections for those it recognizes: sd-webui, ComfyUI, NovelAI, character cards, then what cameras and editors write. Text that no reader recognizes is shown as it is.
+2. **Readers** (in `interpreting.lua`) turn blocks into named values. Each gets all blocks and adds a section for what it recognizes: sd-webui, ComfyUI, NovelAI, character cards, then what cameras and editors write. Text that no reader recognizes is shown as it is. Programs that generate images are a list of their own, in `generators.lua`.
 
 | Source | Where it's found |
 |---|---|
