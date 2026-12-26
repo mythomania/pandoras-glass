@@ -301,6 +301,21 @@ return function(outside)
 		end), store)
 	end
 
+	-- `keep` is that of ids.lua there.
+	tools.needs = cells.keep
+
+	-- The same for memory that Lua may write to, too.
+	function tools.mapping(layout, address, size, owner)
+		--: is(layout, Layout); is(address, Address); is(size, Number); is(owner, Cell)
+		local store = cells.new(address)
+		cells.keep(store, owner)
+		return raw.memory_at(layout, address, size, raw.guard(function()
+			-- As if a handle of it went.
+			store.count, store.is_held = 1, true
+			cells.note_gone(store)
+		end), store)
+	end
+
 	-- That a parameter is a memory with at least so many elements.
 	function tools.memory(label, layout, value, least)
 		--: is(label, String); is(layout, Layout); is(value, Memory); is(least, Number)

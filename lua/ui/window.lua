@@ -15,14 +15,13 @@ local controls = require("ui.control")
 local editor = require("text.editor")
 local elements = require("ui.elements")
 local fields = require("ui.field")
-local images = require("text.glyphs")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
 local places = require("window.places")
 local popped = require("ui.popped")
 local popups = require("window.popup")
-local raster = require("draw.raster")
+local display = require("draw.list")
 local selections = require("window.selections")
 local text_input = require("window.text_input")
 local things = require("ui.things")
@@ -37,7 +36,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -60,11 +59,12 @@ local M = {}
 --: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
 -- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
 -- Inside: what it has of the window. at(x, y): the paths of what lies there, from the inside out, in logical pixels. field(): whether a text is being typed.
+--   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
 --   drag(offered, popup): as window.window's, with a small picture of the whole window. cursor(shape): the pointer's over the window, until it moves
 -- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.near.
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, glyphs = images.M, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }) }
+--: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
 --: Size = { w = Number, h = Number }
 --: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
@@ -90,42 +90,20 @@ local function edge_at(x, y, w, h)
 	return edge ~= "" and edge or nil
 end
 
--- A smaller picture of x, y, w, h in image (its pixels), at most ALONG pixels of a surface with `scale` large -> its size, and a function that draws it.
-local function along_of(image, x, y, w, h, scale)
-	--: is(image, raster.Image)
+-- What of a list lies in x, y, w, h, at most ALONG large.
+local function along_of(list, x, y, w, h)
+	--: is(list, display.DisplayList)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(scale, Number)
-	x, y = max(0, floor(x)), max(0, floor(y))
-	w, h = min(ceil(w), image.w - x), min(ceil(h), image.h - y)
-	if w < 1 or h < 1 then return nil end
-	local smaller = max(1, w / (ALONG * scale), h / (ALONG * scale))
-	local out_w, out_h = max(1, floor(w / smaller)), max(1, floor(h / smaller))
-	return { w = out_w / scale, h = out_h / scale, draw = function(s)
-		--: is(s, raster.Surface)
-		local from, to = image.px, s.px
-		for row = 0, min(out_h, s.h) - 1 do
-			local y0 = y + floor(row * smaller)
-			local y1 = max(y0 + 1, y + floor((row + 1) * smaller))
-			for column = 0, min(out_w, s.w) - 1 do
-				local x0 = x + floor(column * smaller)
-				local x1 = max(x0 + 1, x + floor((column + 1) * smaller))
-				local a, r, g, b, count = 0, 0, 0, 0, (x1 - x0) * (y1 - y0)
-				for v = y0, y1 - 1 do
-					for u = x0, x1 - 1 do
-						local c = from:get(v * image.w + u)
-						a, r, g, b = a + rshift(c, 24), r + band(rshift(c, 16), 255), g + band(rshift(c, 8), 255), b + band(c, 255)
-					end
-				end
-				to:set(row * s.stride + column, bor(lshift(floor(a / count), 24), lshift(floor(r / count), 16), lshift(floor(g / count), 8), floor(b / count)))
-			end
-		end
-	end }
+	if w <= 0 or h <= 0 then return nil end
+	local by = 1 / max(1, w / ALONG, h / ALONG)
+	local small = display.new()
+	small:group(list, { within = { x = x, y = y, w = w, h = h }, map = { by, 0, 0, by, -x * by, -y * by } })
+	return { w = ceil(w * by), h = ceil(h * by), list = small }
 end
---: extends(raster.Surface, raster.Image)
---: is_function(along_of, { raster.Image, Number, Number, Number, Number, Number }, { Optional(windows.Icon) })
+--: is_function(along_of, { display.DisplayList, Number, Number, Number, Number }, { Optional(windows.Icon) })
 
 -- The editor's own tables for what an input method says.
 local function update_of(e)
@@ -207,8 +185,11 @@ local function open_one(system, o, where)
 	end
 	local passing = o.passing
 	local with = nil --: is(with, Optional(With))
-	local ui = tree.new({ clear = o.bare, opens = true, person = o.person, glyphs = system.glyphs, kept = o.kept, root = root,
+	local ui = tree.new({ opens = true, person = o.person, kept = o.kept, root = root,
 		w = win.w / win.scale, h = win.h / win.scale, scale = win.scale })
+	-- What was shown last
+	local seen = nil
+	--: is(seen, Optional(display.DisplayList))
 	local input = inputs.new(ui, system.now_ms, {
 		set = function(which, text) win:set_clipboard(which, text) end,
 		get = function(which, fn) win:get_clipboard(which, fn) end,
@@ -217,11 +198,10 @@ local function open_one(system, o, where)
 		if what.text then return win:drag(selections.text(what.text), nil) end
 		local offered, path = passing.lifted(what.paths)
 		if not offered then return false end
-		local node, picture = path and path ~= "" and ui.hub.by_path[path], win:picture()
+		local node = path and path ~= "" and ui.hub.by_path[path]
 		local x, y, w, h = 0, 0, ui.w, ui.h
 		if node then x, y, w, h = tree.box_of(node) end
-		local scale = win.scale
-		return win:drag(offered, picture and along_of(picture, x * scale, y * scale, w * scale, h * scale, scale) or nil)
+		return win:drag(offered, seen and along_of(seen, x, y, w, h) or nil)
 	end or nil)
 	local function paths_at(x, y)
 		--: is(x, Number)
@@ -245,7 +225,7 @@ local function open_one(system, o, where)
 		if not asked then return end
 		close_menu()
 		local problem
-		menu, problem = popped.open({ win = win, person = o.person, glyphs = system.glyphs, now_ms = system.now_ms, look = asked.look, name = title,
+		menu, problem = popped.open({ win = win, person = o.person, now_ms = system.now_ms, look = asked.look, name = title,
 			items = asked.items, place = { x = x, y = y, w = 1, h = 1 } })
 		if problem then o.log(problem) end
 	end
@@ -297,7 +277,7 @@ local function open_one(system, o, where)
 		local hovered = ui.hub.hovered
 		local node = hovered and ui.hub.by_path[hovered]
 		local is = node and node.el.is
-		local edge = win.csd and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
+		local edge = (win.csd or win.own_edges) and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
 		local wanted = edge and edge .. "_resize" or is and (is.cursor or is.edit and "text") or "default"
 		if wanted ~= shape then
 			shape = wanted
@@ -309,11 +289,11 @@ local function open_one(system, o, where)
 		--: is(e, windows.PointerButton)
 		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
 		if not name then return end
-		if win.csd and e.down then
+		if (win.csd or win.own_edges) and e.down then
 			local edge = name == "left" and not win.maximized and edge_at(x, y, ui.w, ui.h)
 			if edge then
 				pulled = #edge == 1 and edge or ""
-				return win:begin_resize(edge)
+				return win:begin_resize(edge, o.shape and o.shape() or nil)
 			end
 			local under = input:at(x, y)[1]
 			local is = under and under.el.is
@@ -324,7 +304,8 @@ local function open_one(system, o, where)
 				if name ~= "left" then return end
 				if before and (e.time - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:maximize(not win.maximized) end
 				title_pressed = { x = x, y = y, time = e.time }
-				return win:begin_move()
+				win:begin_move()
+				return
 			end
 		end
 		if e.down then
@@ -388,12 +369,15 @@ local function open_one(system, o, where)
 			-- A frame can be drawn again, or a resize follows.
 		end
 	end
+	local drawn = 0
 	local function show()
 		if menu and menu.gone then close_menu() end
 		if menu then menu:show() end
 		if with then with.show() end
 		resize()
 		ui:update()
+		local shape = o.shape
+		if shape then win:keep_shape(shape() ~= nil) end
 		local behind = o.behind
 		if behind then
 			local round = behind(win.can_blur, is_free())
@@ -401,10 +385,11 @@ local function open_one(system, o, where)
 			if win:blur(round and ui.w or nil, ui.h, round or 0) then ui.hub.stale = true end
 		end
 		if ui.hub.stale and win:ready() then
-			local surface = win:buffer()
-			if surface then
-				local rects = ui:draw(surface)
-				win:present(rects)
+			local list, changed = ui:frame()
+			if list then
+				seen = list
+				win:show(list, changed)
+				drawn = drawn + 1
 				-- Another element may lie under the pointer now.
 				input:hover()
 				show_cursor()
@@ -444,7 +429,7 @@ local function open_one(system, o, where)
 	--: is(shown, Shown)
 	local add = o.with
 	if add then
-		with = add({ win = win, ui = ui, input = input, glyphs = system.glyphs, now_ms = system.now_ms, at = paths_at, box = function(is_it)
+		with = add({ win = win, ui = ui, input = input, now_ms = system.now_ms, at = paths_at, box = function(is_it)
 			local best = nil --: is(best, Optional(String))
 			for path in pairs(ui.hub.by_path) do if (not best or #path < #best) and is_it(path) then best = path end end
 			local node = best and ui.hub.by_path[best]
@@ -455,9 +440,8 @@ local function open_one(system, o, where)
 			if wanted == shape then return end
 			shape = wanted
 			win:set_cursor(wanted)
-		end, drag = function(offered, popup)
-			local picture = win:picture()
-			return win:drag(offered, picture and along_of(picture, 0, 0, picture.w, picture.h, win.scale) or nil, popup)
+		end, drawn = function() return drawn end, list = function() return seen end, drag = function(offered, popup)
+			return win:drag(offered, seen and along_of(seen, 0, 0, ui.w, ui.h) or nil, popup)
 		end })
 	end
 	return shown, nil

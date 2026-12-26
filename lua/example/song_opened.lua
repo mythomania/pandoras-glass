@@ -1,5 +1,5 @@
 -- What is open in the windows of each place that somebody uses the songs in, for the next start, in the program's own store
--- (docs/store.md, section 8): on a thing for the place, one for each window.
+-- (docs/store.md, "A program's own store"): on a thing for the place, one for each window.
 --
 --   song_opened.new(own) -> song_handing's Opened, for the places of others
 --   song_opened.windows(own) -> what keep_windows was given last, or nil: which windows this program has open, and what in them

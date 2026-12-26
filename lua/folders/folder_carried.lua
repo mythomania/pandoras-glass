@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "8c766086"
+local VERSION = "77a4bab8"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local NewFileWriting_of = weak.create() --: is(NewFileWriting_of, weak.Weak(carried.Entry, folder.NewFileWriting))
@@ -205,7 +205,7 @@ function M.PlacedFile(side)
 				return carried.give(own_make_separate, M.PlacedFile(side), own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.PlacedFile", carried.join({ carried.field("is", "\"file\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("count_places", carried.optional(carried.number).write(value.count_places, way .. "/count_places")) }), calls)
+		local entry = side.add(way, "folders.folder.PlacedFile", carried.join({ carried.field("is", "\"file\""), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("count_places", carried.optional(carried.number).write(value.count_places, way .. "/count_places")) }), calls)
 		PlacedFile_of.set(entry, value)
 		return entry.text
 	end
@@ -221,6 +221,7 @@ function M.PlacedFile(side)
 		local can = carried.names(f.can)
 		local own = {
 			is = "file",
+			told_by = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
 			file = file_carried.File(side).read(f.file),
 			is_same_place = function(other) return carried.is_same(at, PlacedFile_at.get(other)) end,
@@ -409,7 +410,7 @@ function M.Subfolder(side)
 		if own_follow_changes then
 			calls["follow_changes"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, carried.text, own_way, hear) end }
 		end
-		local entry = side.add(way, "folders.folder.Subfolder", carried.join({ carried.field("is", "\"folder\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.add(way, "folders.folder.Subfolder", carried.join({ carried.field("is", "\"folder\""), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		Subfolder_of.set(entry, value)
 		Folder_of.set(entry, value)
 		return entry.text
@@ -426,6 +427,7 @@ function M.Subfolder(side)
 		local can = carried.names(f.can)
 		local own = {
 			is = "folder",
+			told_by = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
 			is_same_as = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
 			is_same_place = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
@@ -469,7 +471,7 @@ function M.Link(side)
 				return carried.give(own_remove, carried.nothing, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.Link", carried.join({ carried.field("is", "\"link\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("leads_to", carried.text.write(value.leads_to, way .. "/leads_to")) }), calls)
+		local entry = side.add(way, "folders.folder.Link", carried.join({ carried.field("is", "\"link\""), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("leads_to", carried.text.write(value.leads_to, way .. "/leads_to")) }), calls)
 		Link_of.set(entry, value)
 		return entry.text
 	end
@@ -485,6 +487,7 @@ function M.Link(side)
 		local can = carried.names(f.can)
 		local own = {
 			is = "link",
+			told_by = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
 			leads_to = carried.text.read(f.leads_to),
 			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.nothing, told) end or nil,
@@ -516,7 +519,7 @@ function M.Other(side)
 				return carried.give(own_remove, carried.nothing, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.Other", carried.join({ carried.field("is", "\"other\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.add(way, "folders.folder.Other", carried.join({ carried.field("is", "\"other\""), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		Other_of.set(entry, value)
 		return entry.text
 	end
@@ -532,6 +535,7 @@ function M.Other(side)
 		local can = carried.names(f.can)
 		local own = {
 			is = "other",
+			told_by = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
 			remove = can["remove"] and function(told) return carried.ask(side, at, "remove", "can repeat", nil, carried.nothing, told) end or nil,
 		} --: is(own, folder.Other)
@@ -609,7 +613,7 @@ function M.InAnother(side)
 				return carried.give(function(told) return own_move_to(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.InAnother", carried.join({  }), calls)
+		local entry = side.add(way, "folders.folder.InAnother", carried.join({ carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")) }), calls)
 		InAnother_of.set(entry, value)
 		return entry.text
 	end
@@ -624,6 +628,7 @@ function M.InAnother(side)
 		end
 		local can = carried.names(f.can)
 		local own = {
+			told_by = carried.text.read(f.told_by),
 			is_same_as = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
 			is_same_place = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
 			remove_if_empty = can["remove_if_empty"] and function(told) return carried.ask(side, at, "remove_if_empty", "can repeat", nil, carried.nothing, told) end or nil,

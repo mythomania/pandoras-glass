@@ -70,6 +70,13 @@ function checks.boolean(label, value)
 	end
 end
 
+function checks.some(label, value, least, most)
+	--: is(label, String); is(least, Number); is(most, Number)
+	if type(value) ~= "table" or #value < least or #value > most then
+		refuse(label, ("a List of %d to %d"):format(least, most), value)
+	end
+end
+
 -- A String that C reads up to the first zero.
 function checks.text(label, value)
 	--: is(label, String); is(value, String)

@@ -119,6 +119,11 @@ as they fail only for what somebody else has changed: a change through this very
 whoever is handed only the File can change it, and whoever has the place needn't be told. Another PlacedFile of the same place, told by listing once more, knows nothing of that and fails,
 as before.
 
+**What was listed, and nothing else.** What a person does with an entry is done to the very thing that they saw, and fails if another one has its name by then. So an impl is told
+what was listed with every question, for folders, links and others as well as for files, and there is no way to leave it out. `told_by` says which thing it is, for whoever has only the
+values: it's `""` where a server says nothing that tells one folder from another, as SFTP and most WebDAV servers do. Looking and doing are two steps on nearly every system, so what is
+removed is given a name that nobody else knows first, and is looked at under that. What still can't be noticed is at the top of each impl (`lua/linux/disk_work.lua` for the disk).
+
 **One file, several names.** On a disk a file can be at several places (hard links). `is_same_as` asks for the same file, `is_same_place` for the same place: after
 renaming it's the same file at another place, and after deleting it and making a new one another file at the same place. `folder.add_same_file` gives a file one more place.
 Such a file can't be replaced: the disk can only do that at one of its places, in one step. So `replace` is nil then, and `placed.make_separate` gives that place a
@@ -200,7 +205,7 @@ TypeScript. The page is a client of the HTTP one like any other.
 | a thing in an answer | its values, `at`: its address, `can`: the functions it has | **new,** below |
 | a thing that is given back, as in `move_to` | its `at` | **new** |
 | `list_more` | the address of the next part | their `cursor`, but whole |
-| a follower | `follow` and `leave` over the page's one WebSocket. For others the same address as server-sent events | theirs is one stream for each call; `web.md`, section 5, has why a page can't: six connections |
+| a follower | `follow` and `leave` over the page's one WebSocket. For others the same address as server-sent events | theirs is one stream for each call; `web.md`, "Connecting other devices", has why a page can't: six connections |
 | `follow_progress` | over the same WebSocket, from when something takes longer than 5 s | theirs is in the answer |
 | `stop` | a GET is hung up. Else `POST calls/{key}/stop`, as a phone that loses its network doesn't mean "stop" | theirs always hangs up |
 
@@ -230,7 +235,6 @@ As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **wha
 | `lua/web/kept.lua`, `page/web/kept.js` | `both`: the old answer, then the new one; in a window only the new one |
 | `lua/picture/tiles.lua`, `page/web/pictures.js`, `page/tiles.js` | pictures as small files or in tiles of fixed steps |
 | `lua/picture/looks.lua`, `lua/picture/thumbnails.lua` | small looks of files, kept on disk with those of other programs |
-| `lua/picture/small.lua` | pictures in the size that they're shown in; the tiles take its place |
 
 ### Things that give out things
 
@@ -243,7 +247,7 @@ Neither project has this: their functions are fixed, and a thing is an id among 
 - **Nothing is overwritten that nobody has seen.** `at` ends in a short hash of the values that the thing was told with. If the way leads to one with other values, the call fails: "it was changed since". A list has no such values, so it's always as it is now.
 - **What a change gives** can't be reached a second time by doing it again. Its address begins with the call's, `calls/{key}/…`, and it's kept until the page has been gone for an hour. A Writing that isn't finished by then is given up. After a restart of the program: "look again".
 
-**An address alone gives no right.** It begins at what this device was handed, and counts only with the device's own path and key (`web.md`, section 7). So nobody can guess themselves to more than they were given, and what usually gives such addresses away, a history, a referrer, a log or a
+**An address alone gives no right.** It begins at what this device was handed, and counts only with the device's own path and key (`web.md`, "Authorization"). So nobody can guess themselves to more than they were given, and what usually gives such addresses away, a history, a referrer, a log or a
 copied link, gives nothing away. *Not chosen:* a random address for each thing. It would be another one after each start, so nothing kept could be used again, and the computer would have to remember all of them. To show somebody a single folder, it's handed out as a new beginning of its own, with a path of its own.
 
 ### When the line breaks

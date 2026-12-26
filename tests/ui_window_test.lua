@@ -97,7 +97,7 @@ function T.a_title_bar_where_the_compositor_draws_none()
 		step()
 		return true
 	end
-	local system = { now_ms = function() return comp.now end, glyphs = support.glyphs(),
+	local system = { now_ms = function() return comp.now end,
 		open_window = function() return comp:open({ width = 300, height = 200 }), nil end }
 	--: is(system, shows.System)
 	local shown, closed = shows.new(system), 0
@@ -191,7 +191,7 @@ function T.a_wheel_with_ctrl_and_shift()
 		return true
 	end
 	local person = persons.new(support.style(16).fonts, 1, false)
-	local system = { now_ms = function() return comp.now end, glyphs = support.glyphs(), open_window = function()
+	local system = { now_ms = function() return comp.now end, open_window = function()
 		return comp:open({ width = 300, height = 800, read_keymap = function(text) return keyboards.from_text(text, function() return nil end) end }), nil
 	end }
 	--: is(system, shows.System)

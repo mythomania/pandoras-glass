@@ -11,7 +11,7 @@ local passings = require("windows.passing")
 local places = require("window.places")
 local popups = require("window.popup")
 local popups_of = require("windows.popup")
-local raster = require("draw.raster")
+local lists = require("draw.list")
 local region = require("draw.region")
 local selections = require("window.selections")
 local win = require("c.win")
@@ -44,6 +44,10 @@ Window.__index = Window
 
 -- How far a step of a wheel goes, in logical pixels: three lines, as Windows has it unless somebody changes it
 local STEP = 48
+-- The part of a screen that a window has at most, where the program chooses.
+local MOST = 0.9
+-- What lets a window come to the front: Windows asks for none, only that this program is the one that was just used, or was let by it (AllowSetForegroundWindow).
+local TOKEN = "windows"
 
 -- https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes
 local NAMES = {
@@ -52,6 +56,8 @@ local NAMES = {
 }
 for i = 1, 24 do NAMES[0x6F + i] = "f" .. i end
 
+-- Any two lengths, for sizes of different shapes.
+local WIDE, NARROW = 20000, 10000
 -- As win_window_grab has them.
 local EDGES = { w = 1, e = 2, n = 3, nw = 4, ne = 5, s = 6, sw = 7, se = 8 }
 local KEPT = { left = 1, top = 2, right = 3, bottom = 4 } --: is(KEPT, Map(String, Number))
@@ -97,15 +103,15 @@ function M.open(sys, opts, where)
 	end
 	--: is(later, passings.Later)
 	local fingers = opts.touch and sys.c.WIN_FINGERS or 0
-	-- logical_w, logical_h: how large it is or, while it's pinned, was as an ordinary one. keyboard_on: the number of the pane that has the keyboard. icon: what goes along with
+	-- logical_w, logical_h: how large it is or, while it's pinned or fills the screen, was as an ordinary one. place: where it was told to be, as Session's id has it; nil: Windows says. keyboard_on: the number of the pane that has the keyboard. icon: what goes along with
 	-- something dragged. is_composing: whether an input method shows something that isn't done. kept: the place that a bar got, and what the screen was like then
 	local hear = function() end --: is(hear, Function({ String, Popup }, {}))
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
-		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, maximized = false, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
-		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_sized = false, is_closed = false, can_blur = false, constrained = false }, Window)
+		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.id, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
+		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_sized = false, is_closed = false }, Window)
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
-	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen))
+	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(String))
 	local function tell(what, popup)
 		--: is(what, String); is(popup, Popup)
 		if what == "open" then
@@ -120,6 +126,8 @@ function M.open(sys, opts, where)
 	end
 	--: is_function(tell, { String, Popup }, {})
 	hear = tell
+	local size = opts.size
+	if size then self.logical_w, self.logical_h = size(self:room()) end
 	local why = self:take_place()
 	if why then return nil, why end
 	sys.windows[self] = function() self:screens_changed() end
@@ -150,6 +158,7 @@ function Window:take_place()
 		local size = opts.size
 		if size and not self.is_sized then self.logical_w, self.logical_h = size(self:room()) end
 		self.is_sized = true
+		self:be_where_it_was()
 		self:be_so_large(self.logical_w, self.logical_h)
 		self:tell_least()
 	else self:lie(where) end
@@ -159,6 +168,31 @@ function Window:take_place()
 	return nil
 end
 --: is_function(Window.take_place, { Window }, { Optional(String) })
+
+-- As Session has it: its corner, in pixels of all screens.
+function Window:be_where_it_was()
+	local pane, x, y = self.pane, (self.place or ""):match("^(-?%d+) (-?%d+)$")
+	local left, top = tonumber(x or ""), tonumber(y or "")
+	if not pane or not left or not top then return end
+	-- The screen may be gone.
+	for _, one in ipairs(self.sys.desk.screens()) do
+		local free = one.free
+		if left >= free.x and top >= free.y and left < free.x + free.w and top < free.y + free.h then
+			pane:put(left, top, pane.w, pane.h)
+			pane:look()
+			return
+		end
+	end
+end
+
+function Window:tell_place()
+	local pane, session = self.pane, self.opts.session
+	if not pane or not session or self.where.is ~= "ordinary" or pane.state ~= 0 then return end
+	local place = ("%d %d"):format(pane.x, pane.y)
+	if place == self.place then return end
+	self.place = place
+	session.began(place)
+end
 
 function Window:tell_least()
 	local pane, opts = self.pane, self.opts
@@ -177,7 +211,6 @@ function Window:be_so_large(w, h)
 	if screen then wide, high = math.min(wide, screen.free.w - (pane.outer_w - pane.w)), math.min(high, screen.free.h - (pane.outer_h - pane.h)) end
 	pane:put(pane.x, pane.y, wide, high)
 end
-
 
 function Window:room()
 	local pane = self.pane
@@ -320,7 +353,11 @@ function Window:measure(is_first)
 	if not pane then return end
 	local is_new = pane:look() or is_first
 	-- One that is minimized comes back as it was.
-	if pane.state ~= 1 then self.maximized = pane.state == 2 end
+	if pane.state ~= 1 then
+		local is_full = pane.state == 2
+		if is_full ~= self.constrained then push(self.queue, { type = "decoration", csd = self.csd }) end
+		self.maximized, self.constrained = is_full, is_full
+	end
 	if pane.scale ~= self.scale then
 		self.scale, is_new = pane.scale, true
 		push(self.queue, { type = "scale", scale = pane.scale })
@@ -359,15 +396,43 @@ function Window:set_title(title)
 	if pane then self.sys.c.win_window_name(pane.window, title) end
 end
 
-function Window:begin_move()
-	local pane = self.pane
-	if pane and self.where.is == "ordinary" then self.sys.c.win_window_grab(pane.window, 0) end
+-- TODO: these three can be done here, too; until then the pointer is had everywhere, and what the system draws around it stays.
+function Window:takes(rects)
+	--: is(rects, Optional(List(popups.Rect)))
+	return
 end
 
-function Window:begin_resize(edge)
+function Window:edgeless(whether)
+	--: is(whether, Boolean)
+	return
+end
+
+function Window:keep_shape(whether)
+	--: is(whether, Boolean)
+	return
+end
+
+function Window:begin_move()
+	local pane = self.pane
+	if not pane or self.where.is ~= "ordinary" then return false end
+	self.sys.c.win_window_grab(pane.window, 0)
+	return true
+end
+
+function Window:begin_resize(edge, kept)
 	--: is(edge, String)
+	--: is(kept, Optional(Number))
 	local own, pane = EDGES[edge] or error("a window has no edge " .. edge), self.pane
-	if pane and self.where.is == "ordinary" then self.sys.c.win_window_grab(pane.window, own) end
+	if not pane or self.where.is ~= "ordinary" then return end
+	-- Windows asks for each step at once, on another thread, so it's told beforehand what `fit` makes of any.
+	local fit, shape = self.opts.fit, kept or 0
+	if fit and not kept then
+		local w, h = fit(WIDE, NARROW)
+		local other_w, other_h = fit(NARROW, WIDE)
+		if w ~= WIDE or h ~= NARROW or other_w ~= NARROW or other_h ~= WIDE then shape = w / h end
+	end
+	self.sys.c.win_window_shape(pane.window, shape)
+	self.sys.c.win_window_grab(pane.window, own)
 end
 
 function Window:maximize(whether)
@@ -424,6 +489,7 @@ function Window:happened(event, pane, popup)
 	elseif kind == c.WIN_WENT then
 		pane:look()
 		self.popups:follow()
+		self:tell_place()
 	elseif kind == c.WIN_CLOSED then push(queue, { type = "close" }) end
 end
 
@@ -564,35 +630,19 @@ function Window:drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	local picture = along and along:buffer()
-	if along and icon and picture then
-		icon.draw(picture)
-		along:present({ { 0, 0, picture.w, picture.h } })
-	end
+	if along and icon then along:show(icon.list, {}) end
 	return true
 end
-
-function Window:picture()
-	local pane = self.pane
-	return pane and pane:picture() or nil
-end
---: is_function(Window.picture, { Window }, { Optional(raster.Surface) })
 
 function Window:ready()
 	local pane = self.pane
 	return pane ~= nil and pane:ready()
 end
 
-function Window:buffer()
+function Window:show(list, changed)
+	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	local pane = self.pane
-	return pane and pane:buffer() or nil
-end
---: is_function(Window.buffer, { Window }, { Optional(raster.Surface) })
-
-function Window:present(rects)
-	--: is(rects, List(region.Rect))
-	local pane = self.pane
-	if pane then pane:present(rects) end
+	if pane then pane:show(list, changed) end
 end
 
 function Window:poll(timeout_ms)

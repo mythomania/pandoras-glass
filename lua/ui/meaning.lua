@@ -4,6 +4,7 @@
 --   meaning.new(ui) -> meaning. An id is a text: "" for the whole UI, else the path of an element. What can be chosen in a
 --   view with an `is` has the path of its item, whether it is made or not. The name of a column has that of its table, # and
 --   its number; the table is its parent, but doesn't count it.
+--   A cell of a table that draws its cells itself has the path of the table, ##, its column, # and the key of its row.
 --   meaning:about(id) -> About, or nil if there is no such element any more
 --   meaning:child(id, i) -> id, or nil if it isn't here yet; meaning:parent(id) -> id, index
 --   meaning:focus() -> the id of what has the focus; in a view that of the active item
@@ -135,8 +136,34 @@ local function column_in(self, id)
 end
 --: is_function(column_in, { Meaning, String }, { Optional(String), Optional(String) })
 
+-- A cell that a table draws itself: the table, its cells, how many columns it has, the column and the key of the row.
+--: Drawn = { path = String, node = tree.Node, cells = controls.Cells, columns = Number, column = Number, key = String }
+local function drawn(self, id)
+	--: is(self, Meaning)
+	--: is(id, String)
+	local above, number, key = id:match("^(.-)##(%d+)#(.*)$")
+	local node = above and self.ui.hub.by_path[above]
+	local is = node and node.el.is
+	local cells = is and is.cells
+	if not above or not node or not is or not cells or not key then return nil end
+	return { path = above, node = node, cells = cells, columns = #(is.columns or {}), column = tonumber(number) or 0, key = key }
+end
+--: is_function(drawn, { Meaning, String }, { Optional(Drawn) })
+local function cell_id(path, column, key) return ("%s##%d#%s"):format(path, column, key) end
+--: is_function(cell_id, { String, Number, String }, { String })
+
 function Meaning:about(id)
 	--: is(id, String)
+	local own = drawn(self, id)
+	if own then
+		local said, box = own.cells.cell(own.key, own.column), box_of(own.node)
+		if not said then return nil end
+		local at, is = said.box, { role = "gridcell", name = said.name, selected = said.is_chosen }
+		--: is(is, controls.Is)
+		local about = { is = is, focused = self:focus() == id, box = box and at and { x = box.x + at.x, y = box.y + at.y, w = at.w, h = at.h } or nil, count = 0, many = false }
+		--: is(about, About)
+		return about
+	end
 	local column = column_in(self, id)
 	if column then
 		local about = { is = { role = "columnheader", name = column }, focused = false, box = nil, count = 0, many = false }
@@ -167,6 +194,8 @@ function Meaning:about(id)
 	local el, view = said.el, view_of(said)
 	local is = el.is or { role = "text", name = el.kind == "text" and el.text or nil }
 	--: is(is, controls.Is)
+	local cells = is.cells
+	if cells then return { is = is, focused = focused, box = box_of(node), many = true, count = (cells.count_rows() or 0) * #(is.columns or {}) } end
 	return { is = is, focused = focused, box = box_of(node), many = view ~= nil,
 		count = view and changes.aside(function() return view.source.count() end) or #below(said) }
 end
@@ -178,7 +207,12 @@ function Meaning:child(id, i)
 	local node = node_of(self, id)
 	if not node then return nil end
 	if id ~= "" and is_item(node) then node = tree.speaker(node) or node end
-	local view = view_of(node)
+	local is, view = node.el.is, view_of(node)
+	local cells, columns = is and is.cells, is and is.columns
+	if cells and columns then
+		local key = cells.key_at(math.floor((i - 1) / #columns) + 1)
+		return key and cell_id(id, (i - 1) % #columns + 1, key) or nil
+	end
 	if view then
 		local key = changes.aside(function() return view.source.key_at(i) or "" end)
 		return key ~= "" and node.path .. "/" .. tree.step(key) or nil
@@ -190,6 +224,8 @@ end
 function Meaning:parent(id)
 	--: is(id, String)
 	if id == "" then return nil, 0 end
+	local own = drawn(self, id)
+	if own then return own.path, ((own.cells.row(own.key) or 0) - 1) * own.columns + own.column end
 	local column, table_path = column_in(self, id)
 	if column then return table_path, 0 end
 	local node = node_of(self, id)
@@ -222,6 +258,11 @@ function Meaning:focus()
 	local path = self.ui.hub.focus
 	local node = path and self.ui.hub.by_path[path]
 	local is = node and node.el.is
+	local cells = is and is.cells
+	if path and cells then
+		local key, column = cells.active()
+		if key and column then return cell_id(path, column, key) end
+	end
 	if path and is and is.active and node and node.seen then return path .. "/" .. tree.step(is.active) end
 	return path
 end
@@ -261,6 +302,13 @@ function Meaning:at(x, y)
 		end
 	end
 	if id == "" then into(self.ui.root) end
+	local table_node = self.ui.hub.by_path[id]
+	local cells = table_node and table_node.el.is and table_node.el.is.cells
+	if table_node and cells then
+		local left, top = tree.box_of(table_node)
+		local key, column = cells.at(x - left, y - top)
+		if key and column then return cell_id(id, column, key) end
+	end
 	-- What speaks for an item goes by its name, and so do the texts in it, unless it is a row, whose cells speak for themselves.
 	local innermost = self.ui.hub.by_path[id]
 	local node, speaks = innermost, innermost ~= nil and innermost.el.is ~= nil

@@ -284,7 +284,7 @@ function CHECKS.with_an_engine(world, source, eq)
 	own.viewing:show({ is = "page", html = "<div style='display: grid'>a</div>" })
 	own.trial:settle()
 	eq(opened ~= nil, true, "now it is")
-	eq(own.viewing:missing(), "Not shown as it is meant to be: display: grid", "what is missing")
+	eq(own.viewing:missing(), "Not fully supported on this page: display: grid", "what is missing")
 end
 
 -- What is wider than its room is moved from side to side by itself.
@@ -307,9 +307,9 @@ function CHECKS.wide(world, source, eq)
 	eq(differing(before, pixels(own)), 0, "and back")
 end
 
--- Ctrl+F in a window with two documents, of which one is long: our own docs/ui.md.
+-- Ctrl+F in a window with two documents, of which one is long: our own docs/ui.md, eight times.
 function CHECKS.searched(world, source, eq)
-	local ours, long = shown(world, source, {}), shown(world, KINDS.document(world, support.read(support.root .. "/docs/ui.md")), {})
+	local ours, long = shown(world, source, {}), shown(world, KINDS.document(world, support.read(support.root .. "/docs/ui.md"):rep(8)), {})
 	local by_name = { bulbs = ours.part, long = long.part }
 	local all = support.fonts("C")
 	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
@@ -349,7 +349,7 @@ function CHECKS.searched(world, source, eq)
 	-- Another text; what isn't there.
 	trial:key("f", "ctrl")
 	trial:type("nowhere")
-	eq(status(), "Nothing found")
+	eq(status(), "No results")
 	trial:key("f", "ctrl")
 	trial:type("longest")
 	eq(status():match("^1 of 1") ~= nil, true, status())
@@ -371,10 +371,10 @@ function CHECKS.searched(world, source, eq)
 	trial:key("f", "ctrl")
 	trial:need("textbox", "Find in The UI")
 	trial:type("screen reader")
-	eq(status():find("so far") ~= nil or status() == "Searching", true, "in parts: " .. status())
+	eq(status():find("so far") ~= nil or status() == "Searching…", true, "in parts: " .. status())
 	for _ = 1, 200 do trial:wait(1) end
 	local count = tonumber(status():match("of (%d+):"))
-	local text = support.read(support.root .. "/docs/ui.md"):lower():gsub("%s+", " ")
+	local text = support.read(support.root .. "/docs/ui.md"):rep(8):lower():gsub("%s+", " ")
 	local _, wanted = text:gsub("screen reader", "")
 	eq(count, wanted, status())
 	eq(status():match("^1 of") ~= nil, true, status())

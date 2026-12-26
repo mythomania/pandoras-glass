@@ -297,7 +297,7 @@ function M.new(o)
 			end
 			values, looks = own_values, looks and own_looks or nil
 		end
-		return { key = row.key, at = at, number = row.number, values = values, looks = looks, is_hidden = row.is_hidden }
+		return { key = row.key, at = at, number = row.number, values = values, looks = looks, is_hidden = row.is_hidden, high = row.high, is_high_fixed = row.is_high_fixed }
 	end
 	--: is_function(sliced, { Row, Number, Number, Number }, { Row })
 

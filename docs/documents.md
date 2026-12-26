@@ -79,11 +79,22 @@ Built: the interface and what is behind it; the control in a window for looking,
 
 | | the end | sorting and filtering |
 |---|---|---|
-| **SQLite** | without reading what is between: the last 200 by key take 2 ms, most of which is starting the program, and by `OFFSET` 11 [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere |
+| **SQLite** | without reading what is between: the last 40 by key of a million take 1 ms, and the first question 3 ms, with starting the process [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere. A million rows are sorted in 1.5 s, and searched for a text in all their columns in 7 [T] |
 | **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/walked.lua`) |
 | **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
 
 A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
+
+### A database of somebody else
+
+SQLite is C, and the file can come from anybody. So it's opened by the `librows.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
+
+- **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
+- **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
+- **Two lanes:** what somebody who moves through a table waits for, and what can go through all rows, such as counting and sorting. Each has a process, which ends 5 s after its last question. SQLite can't be told anything while it works, so stopping ends the process. [T]
+- **A write-ahead log** needs files beside the database even for reading. If another program has it open, they are there. If nobody has, it's read without them; if there's a log that a stopped program has left, with it. Nothing is written in either case. [T] If a program begins meanwhile, a new process is started, once, and then it's "not now".
+- **Not there:** tables of the modules FTS3, FTS4 and R*Tree, which our SQLite is built without; they say so when they are opened. The content of more than 16 KB of bytes: only their size is read, and such a cell can be replaced, but not copied. After a program was stopped in the middle of a change without a write-ahead log, only one that may write can take that back, so it's said, and not done by looking. Encrypted databases. On Windows nothing can lock a process in yet, so databases don't open there.
+- Foreign keys are kept while something is changed, as the database says so: a row that others belong to can't be removed, or they go with it.
 
 ### Changing: beside the table, until Ctrl+S
 
@@ -97,12 +108,16 @@ Tables.change(changes, told)         -- all or nothing; tells how rows are calle
 ```
 
 - **If somebody else has changed the file or the database,** the rows that are still as they were seen don't mind. For those that aren't, nothing at all is written, both values are shown, and one chooses.
+  All that was seen of a row is compared, not only the cells that were changed. Where a key says only where a row is (CSV, sheets), the row is looked for by what was in it, so a line that somebody put before it isn't a conflict.
+- **What isn't saved is seen:** a bar beside the row, a corner in the cell, a line through a row that will be removed; it stays there until it's saved. The bar and the corner have another color where somebody else has written.
+- **A loss is known soon after the change that brings it,** and said from then on (`changed.lost`). If saving finds one that hasn't been said, it says it and writes nothing; done again, it writes.
+- **Who writes needn't be this.** The control gives what is typed to `tables.Writes`: these cells, these rows, each call one step to undo. `changed:writes()` is one; a file of JSON has its own.
 - **A database: the same.** All changes of all its tables are one transaction on Ctrl+S. Until then nothing is locked and nobody else sees anything of it. DB Browser for SQLite works that way for the person, too, but inside an open transaction
   ([R](https://github.com/sqlitebrowser/sqlitebrowser/wiki/Transactions)), which keeps other programs from writing [M]. Undo after Ctrl+S makes the opposite change, which again waits for Ctrl+S.
 - **What a cell can't hold is refused while typing,** with the reason beside it: a formula that other cells share, a calculated column, a value of another kind. What a database refuses by itself, such as a number that is there already, is only known on Ctrl+S.
 - **Rows of a sheet can't be removed or put in between,** as formulas would have to change with them; they can be emptied, and new ones go to the end. CSV and SQLite can.
 
-**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are marked as perhaps old: which ones depend on it isn't known without calculating.
+**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are pale and slanted, as they may be old: which ones depend on it isn't known without calculating.
 In the file they have to go. If they stay beside the request to calculate all again (`fullCalcOnLoad`), LibreOffice 26.8 shows the old ones as if they were right; without them it calculates. [T] So `xlsx` stays as it is there, and from the first change on
 it's said under the name: "Saving removes 214 results until Excel or LibreOffice has opened the file". A formula without a result is shown as its source, pale.
 
@@ -121,9 +136,10 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 
 - **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
   ([R](https://github.com/glideapps/glide-data-grid)). In a page it's a `table` with the rows and columns around what is in sight.
-- **Scrolling** holds on to a row and a column. All rows have one height, a line of text. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
+- **Scrolling** holds on to a row and a column. Rows can differ in height (`rows.ht`, wrapped texts), and nobody goes through those before to know where one is: heights are only added up for the up to 800 rows that are here, and where these are in the whole is
+  a part of the whole, by rows, as the source says. So a jump is as quick as with one height, and the thumb is off by as much as the rows before differ. A wrapped text is as high as its lines in the width that its column has; that is only measured for rows that are here. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
   position beyond that write "it will never feel natural" ([R](https://deephaven.io/blog/2022/01/24/displaying-a-quadrillion-rows/)). So a page of more than 500,000 rows has a bar of ours. *Not tried.*
-- **Too long for its cell:** it goes on over empty cells beside it, as titles in sheets rely on that; else it's cut, and the active cell shows all of it.
+- **Too long for its cell:** a text goes on over empty cells beside it, as titles in sheets rely on that; else it's cut. A number or a date is never cut, as a part of it is another one: it shows as "####", or with fewer digits behind the point where a sheet doesn't say how it's to be written, as spreadsheets do. The active cell shows all of it.
 - **Widths** are those that the file says, or by the names and the first rows read, up to 40 letters. A column gets wider if what comes needs it, as a number that is cut is another number, and never narrower by itself. By hand at the edge of a column's name; a double click fits it to what is in sight. They belong to the window, not to the file.
 - **Staying in sight:** the names of the columns, and what the sheet says. "Keep in sight" does it for all above and before the active cell. If that takes more than half of the window, it scrolls along.
 - **Chosen** are areas, each from one row and column to another, so a million rows are as quick as one. Sorting or filtering leaves only the active cell chosen, as the same area would have other rows in it.
@@ -148,8 +164,11 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
+What is copied and pasted in the same table stays the kind that it was. *Not built:* HTML, and our own form for other windows; so between two windows what looks like a number is one.
 
-**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, value, whether it's a formula, chosen, or can't be changed. Cells aren't made for that. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`).
+**Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
+
+**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, text, whether it's chosen, and what isn't saved about it (`controls.Cells`). Cells aren't made for that; those that are here are asked for when a reader wants them. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`). *Not there:* whether a cell is a formula or can't be changed. *Not tried* with a real reader, only as AT-SPI answers.
 
 ### Between the tables of a file
 
@@ -164,7 +183,7 @@ chosen; what is larger than the table adds rows if it can, and else says so and 
 Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
 A dark look keeps a cell's own color and picks letters that can be read on it.
 
-**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes, heights of rows; groups that fold; fractions as such. They stay in the
+**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes of letters; groups that fold; fractions as such. They stay in the
 file untouched. Also not there: adding, removing and moving columns, joining tables, sums by group in the window.
 
 ### Small, in a folder
@@ -385,7 +404,7 @@ with each edit.
 
 ### How it's broken into lines
 
-**Only what is in sight, and a screen more on each side.** All else is a stretch with a guessed height, in a tree of heights. What is seen holds on to its first line, as lists do (ui.md, "Scrolling without a jump"), so nothing moves when a
+**Only what is in sight, and a screen more on each side.** All else is a stretch with a guessed height, in a tree of heights. What is seen holds on to its first line, as lists do (ui.md, "Layout"), so nothing moves when a
 guess turns out wrong; only the thumb of the scroll bar does. Where lines aren't wrapped and have one height, nothing is guessed. What is far away is forgotten again.
 
 **A paragraph of more than 8 KB is laid out in pieces,** cut where a line may break. In a wrapped text one line in about a hundred may end early there, and what is written from right to left is only put in order within a piece.
@@ -395,7 +414,7 @@ In return all of it is seen: VS Code stops drawing a line after 10,000 letters (
 
 ### Where the colors come from
 
-**An interface, `writing.colorer`:** `open(language, text)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
+**An interface, `writing.colorer`:** `open(language, read, around)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
 impl; a language server's semantic tokens can be a second, laid over the first. The same reader tells what is around a place: for folding, for selecting more, for the other bracket.
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
@@ -405,7 +424,7 @@ impl; a language server's semantic tokens can be a second, laid over the first. 
   wall goes up (`colors_shut`), which already refuses network, programs and all files but these libraries; then comes the second. Where the kernel can't do that, only those that ship are loaded.
 - **One question at a time:** what was typed since the last one, through memory that both have, and which lines are in sight. The answer has the marks for these. While it calculates, edits are collected, so it's never behind by more than one.
   A first reading is never begun again because somebody types: on a long text it would never end.
-- **If it takes too long or too much memory, it's ended,** and the text stays plain until it's opened again. That's the limit, besides 32 MB: 5 seconds for what was typed, 2 and a bit more for each MB for a whole text.
+- **If it takes too long or too much memory, it's ended,** and the text is plain. Once it has changed it's tried again, after 2 seconds, and after twice as long each time that fails, up to a minute. That's the limit, besides 32 MB: 5 seconds for what was typed, 2 and a bit more for each MB for a whole text.
 
 | tried with grammar and queries for C, shut in [T] | 0.2 MB | 3.7 MB | one list of 250,000 numbers, 1.2 MB |
 |---|---|---|---|
@@ -420,31 +439,46 @@ So it does **not** read only what changed: what a letter costs still grows with 
 **Which pattern counts:** of several for the same node the last, as tree-sitter's own highlighter has it ([R](https://github.com/tree-sitter/tree-sitter/blob/master/crates/highlight/src/highlight.rs)). Conditions such as `#match?` aren't
 done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
 
-**What a language costs** is its library, two or three files with queries, and a line in `writing/languages.lua`. Nothing is loaded before a text needs it. For all below the source is as its authors publish it, and the
-license is MIT, for the queries too. "By hand": lines of `ours.scm`, which has what their queries leave out or get wrong. [T]
+**What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
+A text whose language has no library here is plain, and nothing else happens. So it is with seven large grammars that aren't in the repository (agda, d, fsharp, hlsl, lean, tlaplus, verilog), and with all of them on aarch64, where
+none has been run yet: `tools/native.sh DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
 
-| | library, for x86-64 | has a scanner written by hand in C | by hand | first colors of a page of it | a letter in 1 MB |
+**Where they come from:** [arborium](https://github.com/bearcove/arborium), which looks after about a hundred grammars and their queries, from version 2.17.0 of its packages; only the C sources and the queries are taken. Three don't: Rust, as
+its grammar there is twice as large and comes from a source that says nothing about its license; Markdown, as there is none there for what is within a line; and Jinja2, whose grammar is from normalize, with queries written here.
+Each license is beside the queries, as `LICENSE`: nearly all MIT, some Apache-2.0, BSD, ISC, CC0 or public domain; that of Uiua is MPL-2.0, which asks for the source of its own files alone.
+
+**Not all that is there is good.** Each was looked at in the colors of the program, on a real piece of code. Left out: SCSS, KDL and batch files, which their grammars often misread; COBOL, whose scanner never ends on a text such as `x`; zsh, which
+lacks its scanner; nginx (GPL), Prolog (AGPL at its source, whatever its package says), Visual Basic and Styx (no license found). Go, GraphQL, HCL, HLSL, GLSL, Dot, D, MATLAB, Typst, Verilog, Starlark and
+device trees want the first pattern to count, and say so nowhere.
+
+**On disk each is compressed** (`NAME.so.gz`), and decompressed into a memfd by the process that needs it: 12.6 MB instead of 152 for all of them on one architecture, 8.7 for those that are committed. That takes 1 ms, and 20 for the largest.
+`gzip -n` keeps the file the same when the library is; another version of the compiler gives another library, so rebuild only what changed.
+
+| | library, for x86-64 | packed | by hand (`ours.scm`) | first colors of a page of it, with starting the process [T] | a letter in 1 MB [T] |
 |---|---|---|---|---|---|
-| Lua | 72 KB | yes | 2 | 16 ms | 6 ms |
-| C | 624 KB | no | 13: many keywords, operators, brackets | 22 ms | 20 ms |
-| JavaScript | 424 KB | yes | 5 | 22 ms | 14 ms |
-| TypeScript, and with elements | 1,405 and 1,437 KB | yes | 3, on top of JavaScript's | 28 ms | 4 ms |
-| Python | 476 KB | yes | 13: brackets, parameters, methods | 14 ms | 10 ms |
-| Rust | 1,109 KB | yes | 7: a stray `'` in the pattern for constants | 22 ms | 10 ms |
-| Nix | 99 KB | yes | 2; its queries want the first pattern to count | 30 ms | 21 ms |
-| shell | 1,336 KB | yes | 9: many keywords, operators | 19 ms | 53 ms |
-| HTML | 36 KB | yes | 2 | 26 ms | 4 ms |
-| CSS | 128 KB | yes | 7: the general name came last | 10 ms | 7 ms |
-| JSON | 15 KB | no | 3: likewise | 13 ms | 3 ms |
-| Markdown | 370 and 350 KB | yes | 9 | 79 ms, as it loads all others | 53 ms |
+| Lua | 70 KB | 16 KB | 2 lines | 11 ms | 6 ms |
+| C | 640 KB | 80 KB | 13: many keywords, operators, brackets | 15 ms | 20 ms |
+| JavaScript | 435 KB | 55 KB | 5 | 19 ms | 14 ms |
+| TypeScript, and with elements | 1,471 and 1,529 KB | 143 and 150 KB | 3, on top of JavaScript's | 32 ms | 4 ms |
+| Python | 488 KB | 70 KB | 13: brackets, parameters, methods | 17 ms | 10 ms |
+| Rust | 1,136 KB | 121 KB | 7: a stray `'` in the pattern for constants | 28 ms | 10 ms |
+| Nix | 99 KB | 19 KB | 2; its queries want the first pattern to count | 19 ms | 21 ms |
+| shell | 1,393 KB | 195 KB | 9: many keywords, operators | 18 ms | 53 ms |
+| HTML | 37 KB | 12 KB | 2 | 21 ms | 4 ms |
+| CSS | 132 KB | 27 KB | 7: the general name came last | 12 ms | 7 ms |
+| JSON | 20 KB | 4 KB | 3: likewise | 10 ms | 3 ms |
+| Markdown | 380 and 359 KB | 66 and 66 KB | 9 | 16 ms, and 50 for what is in other languages | 53 ms |
+| the slowest to start: Haskell, Swift, SQL | 3.9, 3.3 and 9.7 MB | 300, 326 and 749 KB | | 126, 75 and 56 ms, mostly for their queries | |
 
-All of them take 7.8 MB. The first colors include starting the process. 1 MB is a text of about 25 lines, written again and again.
+1 MB is a text of about 25 lines, written again and again, measured with the grammars as their authors publish them; those of arborium are the same but for the version they were generated with.
 
 **With a bad text** nothing waits, but its colors come late or not at all. 0.25 MB of brackets, quotes and words by chance: 2 to 300 ms after each letter, and for Lua none, as it took too long. 0.2 MB of `({[` that never close: 90 to 380 ms, and
 none for Lua, JavaScript, TypeScript, Python, Rust and shell. In Nix, 1 MB that isn't one expression takes 5 seconds for each letter.
 
-**Languages within others** (`injections.scm`): the same process reads each part with its own grammar, up to four deep, so JavaScript and CSS in HTML, shell in Nix and all in Markdown have their colors. What can occur in a language is part of its line in
-`writing/languages.lua`, as its grammar has to be there before the process locks itself.
+**Languages within others** (`injections.scm`): the same process reads each part with its own grammar, up to four deep, so JavaScript and CSS in HTML, shell in Nix and all in Markdown have their colors. A grammar has to be there before the process locks itself, so what nearly
+every text has is part of the line of its language, such as JavaScript for HTML. What a text only names, such as Go after `` ``` `` in Markdown, the process asks for, and another one begins with it, while the colors that are there stay.
+
+**Templates:** a file like `page.html.j2` is in Jinja2, and its name tells what is around that. What lies between the statements is read as one text in that language, as if the statements weren't there.
 
 ### How colors move along
 
@@ -539,7 +573,7 @@ the system's fixed-width letters. These are settings by type, thing and spot, as
 
 Documents come from strangers, so LibreOffice and language servers only start as programs that are shut in (`program.is_shut_in`, linux.commands): no network, and only the files that they are given.
 Whoever needs more hands it in: a place in the `call` of a language server. What LibreOffice does with links to elsewhere depends on its version: 26.8 follows none when it converts, whether shut in or not. pandoc is always run with
-`--sandbox`, sqlite3 with `-safe`.
+`--sandbox`.
 
 ## Not built
 

@@ -1,5 +1,5 @@
 -- The only file that uses the FFI for checked code, and the only one of lua/bind that no type checker reads: its values are
--- C's, which have no types (docs/c.md, section 6). A mistake here can corrupt memory. So it only has what can't be done
+-- C's, which have no types (docs/c.md, "Security"). A mistake here can corrupt memory. So it only has what can't be done
 -- without them, and decides nothing: core.lua says when, and tests/bind attacks both.
 --
 -- raw(outside) -> what core.lua calls Raw, with its types. outside: see core.lua
@@ -28,6 +28,31 @@ return function(outside)
 		for name, value in pairs(give()) do
 			tools[name] = value
 		end
+	end
+
+	local function weak() return setmetatable({}, { __mode = "k" }) end
+	-- What the functions of data/c/kept/vulkan.lua know of the card, by cell. pending: which fences wait for it. sizes: of
+	-- memory that wasn't mapped. memories: how many there are. devices: which device each comes from, as a number
+	tools.card = { memories = 0, devices = weak(), pending = weak(), sizes = weak() }
+
+	-- The device that all of these come from, as Vulkan wants it: nil for what comes before there is one.
+	function tools.card.whose(label, held)
+		local whose
+		for i = 1, #held do
+			local own = tools.card.devices[held[i]]
+			if own and whose and own ~= whose then error(label .. ": these come from two devices", 3) end
+			whose = own or whose
+		end
+		return whose
+	end
+	local count = 0
+	function tools.card.belongs(handle, whose)
+		if not whose then
+			count = count + 1
+			whose = count
+		end
+		tools.card.devices[handle.cell] = whose
+		return handle
 	end
 
 	-- Addresses --------------------------------------------------------------------------------------------------------
@@ -309,6 +334,84 @@ return function(outside)
 		cell.anchor = value
 	end
 
+	-- Structs that C only reads or fills during one call ---------------------------------------------------------------
+
+	-- They are in blocks of ours, one after the other, until the next call starts. An address in one of them to another one
+	-- keeps nothing alive, so the blocks are kept here instead.
+	local BLOCK = 65536
+	local blocks, block, used = {}, nil, 0
+	function tools.scratch_start()
+		blocks, used = { block or ffi.new("uint64_t[?]", BLOCK / 8) }, 0
+		block = blocks[1]
+	end
+	local function room_for(size)
+		if size > BLOCK / 4 then
+			local own = ffi.new("uint64_t[?]", math.ceil(size / 8))
+			blocks[#blocks + 1] = own
+			return cast("uint8_t *", own)
+		elseif used + size > BLOCK then
+			block, used = ffi.new("uint64_t[?]", BLOCK / 8), 0
+			blocks[#blocks + 1] = block
+		end
+		local place = cast("uint8_t *", block) + used
+		used = used + math.ceil(size / 8) * 8
+		return place
+	end
+	function tools.struct(library, name)
+		local own_type = library.type(name)
+		return { size = ffi.sizeof(own_type), pointer = ffi.typeof("$ *", own_type) }
+	end
+	-- `count` of them, all zeros.
+	function tools.scratch(struct, count)
+		local place = room_for(struct.size * count)
+		ffi.fill(place, struct.size * count)
+		return cast(struct.pointer, place)
+	end
+	-- An address in such a struct, as that of one or more others.
+	function tools.structs(struct, address)
+		return cast(struct.pointer, address)
+	end
+	function tools.scratch_text(text)
+		local place = room_for(#text + 1)
+		copy(place, text, #text + 1)
+		return place
+	end
+	function tools.scratch_bytes(memory)
+		local place = room_for(memory.length)
+		copy(place, memory.p, memory.length)
+		return place
+	end
+
+	-- A function of Vulkan's, which gives the addresses of its functions itself, most of them only for an instance. A driver
+	-- has a function of its own for that, which it wants to be told first what is spoken with it:
+	-- https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderDriverInterface.md. library.root: the instance, or nil
+	local DRIVER_INTERFACE = 5
+	local function finder(library)
+		local is_driver, find = pcall(library.find, "get_from_driver")
+		if not is_driver then
+			return library.find("get_from_loader")
+		end
+		local can_agree, agree = pcall(library.find, "agree_on_version")
+		if can_agree and agree(ffi.new("uint32_t[1]", DRIVER_INTERFACE)) ~= 0 then
+			error("this driver needs another version of Vulkan's loader", 0)
+		end
+		return find
+	end
+	function tools.through(library, name, own_type)
+		local f
+		return function(...)
+			if not f then
+				library.finder = library.finder or finder(library)
+				local address = library.finder(library.root, name)
+				if address == nil then
+					error("this driver has no " .. name, 0)
+				end
+				f = cast(own_type, address)
+			end
+			return f(...)
+		end
+	end
+
 	-- Floating-point numbers -------------------------------------------------------------------------------------------
 
 	local words_at, float_at, double_at = ffi.typeof("const int32_t *"), ffi.typeof("const float *"), ffi.typeof("const double *")
@@ -489,6 +592,9 @@ return function(outside)
 	end
 	for _, layout in pairs(plain) do
 		add_plain(layout.class, layout, plain.Bytes)
+	end
+	function plain.UInt32s.class:floats()
+		return new_memory(plain.Floats, cast(plain.Floats.pointer, self.p), self.length, self, self.store)
 	end
 	-- `count` numbers of 32 bits from the start of a memory, for records.lua.
 	function raw.words(memory, count, store)

@@ -1,4 +1,4 @@
--- Made by tools/claims/keep.lua from the headers and claims of colors 1: the types of all that can be
+-- Made by tools/claims/keep.lua from the headers and claims of colors 2: the types of all that can be
 -- called, and of its constants, for the type checker. Why another function can't be called says
 --   bin/luajit tools/claims/keep.lua why colors <function>...
 --
@@ -21,6 +21,7 @@ local memory = require("bind.memory")
 --: 	colors_find = Function({ colors, Number, Number, Bytes }, { Optional(Number) }),
 --: 	colors_free = Function({ colors }, {}),
 --: 	colors_language = Function({ colors, String, String, String }, { Optional(Number) }),
+--: 	colors_missing = Function({ colors, Bytes }, { Optional(Number) }),
 --: 	colors_names = Function({ colors, Number, Bytes }, { Number }),
 --: 	colors_new = Function({}, { Optional(colors) }),
 --: 	colors_query = Function({ colors, Number, Number, Number, View }, { Optional(Number), Optional(Number) }),
@@ -28,6 +29,7 @@ local memory = require("bind.memory")
 --: 	colors_shut = Function({ String }, { Optional(Number) }),
 --: 	colors_text = Function({ colors, Number, View }, { Optional(Number) }),
 --: 	colors_version = Function({}, { Optional(String) }),
+--: 	COLORS_MISSING = Number,
 --: 	INT16_MAX = Number,
 --: 	INT16_MIN = Number,
 --: 	INT32_MAX = Number,

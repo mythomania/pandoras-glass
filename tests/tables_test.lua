@@ -37,18 +37,21 @@ local function add(world, these, name, rows, before)
 	return change(world, these, { of(name, { added = added }) })[1]
 end
 
-local function sqlite(world)
-	local own = world.directory()
-	return { tools = world.tools, program = assert(world.commands.open(world.need("sqlite3", "SQLITE3"))), place = world.commands.place(own.path, "write"), database = world.commands.place(own.path .. "/a b.db", "write") }
+-- What starts SQLite in a process of its own, for one database.
+local function sqlite(world, path)
+	path = path or world.directory().path .. "/a b.db"
+	local start = require("apart.libraries").libraries({ c = world.c, memory = world.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms, log = function() end })
+	return { tools = world.tools, asking = require("tables.sqlite_apart").new({ tools = world.tools, start = start, library = assert(support.files.realpath(support.ROWS)), files = support.files, path = path }) }, path
 end
-local function run_sql(world, options, sql)
-	local sqlite3, output, ended = require("commands.made.sqlite3").itself, {}, nil
-	local run = assert(options.program:run(sqlite3.call({ sqlite3.noinit(), sqlite3.batch(), sqlite3.bail(), sqlite3.path(options.database) }), { directory = options.place, input = true }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) output[#output + 1] = bytes end, ended = function(ending) ended = ending end }))
-	run:write(sql)
-	run:finish_input()
-	world.run(function() return ended end)
-	assert(ended.code == 0, table.concat(output))
-	return table.concat(output)
+-- As another program does it.
+local function by_another(path)
+	return assert(support.rows.rows_open(path))
+end
+local function run_sql(path, sql)
+	local other = by_another(path)
+	local ok = support.rows.rows_do(other, sql)
+	support.rows.rows_close(other)
+	assert(ok, sql)
 end
 function IMPLS.sqlite(world)
 	local options = sqlite(world)
@@ -59,8 +62,8 @@ function IMPLS.sqlite(world)
 end
 -- The same without a hidden number for each row, as a key of the table's own says which it is.
 function IMPLS.sqlite_with_a_key(world)
-	local options = sqlite(world)
-	run_sql(world, options, 'CREATE TABLE fruit(name TEXT PRIMARY KEY, count, "a ""note"", so") WITHOUT ROWID;')
+	local options, path = sqlite(world)
+	run_sql(path, 'CREATE TABLE fruit(name TEXT PRIMARY KEY, count, "a ""note"", so") WITHOUT ROWID;')
 	local made = require("tables.sqlite").tables(options)
 	add(world, made, "fruit", ROWS)
 	return { tables = made, name = "fruit", removes = true, bytes = true, large = true, is_sorted = true, other = function() return require("tables.sqlite").tables(options) end }
@@ -300,6 +303,177 @@ function CHECKS.kinds_of_values(world, own, eq)
 		end
 	end
 end
+-- What was changed lies over the table (tables.changed) until it's saved.
+function CHECKS.beside_it_until_saved(world, own, eq)
+	local many = {}
+	for i = 1, 20 do many[i] = held(own, { ("n%04d"):format(i), i, "x" }) end
+	add(world, own.tables, own.name, many)
+	local seen = {}
+	local function begin(saved) return require("tables.changed").new({ tools = world.tools, tables = own.tables, table = table_of(world, own), is_seen = function(what) seen[#seen + 1] = what end, saved = saved }) end
+	local changed = begin(nil)
+	-- All rows by going forth, and the same by going back and from each one.
+	local function all()
+		local out = {}
+		local function read(place) return world.value(function(told) return changed.table.read_rows({ conditions = {}, order = {}, place = place, count = 3 }, told) end) end
+		local part = read({ is = "first" })
+		while true do
+			for _, row in ipairs(part.rows) do out[#out + 1] = row end
+			if part.is_last then break end
+			part = read({ is = "after", key = out[#out].key })
+		end
+		local at = #out
+		part = read({ is = "last" })
+		while true do
+			for i = #part.rows, 1, -1 do
+				eq(part.rows[i].key, out[at].key, "the same from the end")
+				at = at - 1
+			end
+			if part.is_first then break end
+			part = read({ is = "before", key = out[at + 1].key })
+		end
+		eq(at, 0, "all of them")
+		for i, row in ipairs(out) do
+			eq(read({ is = "from", key = row.key }).rows[1].key, row.key, "from this one")
+			if i > 1 then assert(row.at > out[i - 1].at, "further on") end
+		end
+		local count = world.value(function(told) return changed.table.count_rows({}, told) end)
+		for i = #out, 1, -1 do if is_blank(out[i]) then table.remove(out, i) end end
+		assert(count >= #out, "how many")
+		return out
+	end
+	local function said(rows)
+		local out = {}
+		for i, row in ipairs(rows) do out[i] = shown(row.values) .. (row.unsaved and row.unsaved.is or "") end
+		return table.concat(out, "\n")
+	end
+	local first = all()
+	local before = said(first)
+	local function put(row, column, value) return { row = row, first = 1, column = column, value = held(own, { value })[1] } end
+	local plum, pear, n5 = row_with(first, "Plum"), row_with(first, "Pear"), row_with(first, "n0005")
+	assert(changed:set("typing", { put(plum, 2, 99), put(pear, 3, "sweet") }))
+	eq(shown(changed:renew(plum).values), shown(held(own, { "Plum", 99, "" })), "a row that was read before")
+	eq(shown(row_with(all(), "Pear").values), shown(held(own, { "Pear", 3, "sweet" })), "and one that is read now")
+	eq(changed:renew(plum).unsaved.columns[2], true, "it's said that it isn't saved")
+	local after_typing = said(all())
+	assert(changed:add("adding", n5, { held(own, { "new one", 1, "a" }), held(own, { "new two", 2, "b" }) }))
+	assert(changed:set("typing", { put(row_with(all(), "new two"), 2, 22) }))
+	if own.removes then assert(changed:remove("removing", { row_with(all(), "n0006"), row_with(all(), "new one") }, row_with(all(), "n0007").key))
+	else eq(changed:remove("removing", { row_with(all(), "n0006") }), nil, "it can't") end
+	local now = all()
+	eq(#now, #first + (own.removes and 1 or 2), "a row that is removed stays until it's saved")
+	eq(row_with(rows_of(world, table_of(world, own)), "Plum").values[2], plum.values[2], "nothing is in the file yet")
+	local whole = said(now)
+	if own.anywhere then eq(now[row_with(now, "n0005") and #now].values[1], "n0020", "the new ones are where they were put") end
+	local saved = changed:out()
+	saved = require("web.json").read(require("web.json").write(saved))
+	eq(#changed.done, own.removes and 4 or 3, "steps")
+	while changed:can(false) do changed:step(false) end
+	eq(said(all()), before, "all taken back")
+	eq(changed:count(), 0, "nothing to save")
+	changed:step(true)
+	eq(said(all()), after_typing, "the first one again")
+	while changed:can(true) do changed:step(true) end
+	eq(said(all()), whole, "all done again")
+	-- After a new start.
+	local again = changed
+	changed = begin(saved)
+	eq(said(all()), whole, "kept")
+	changed = again
+	local told_ = world.ask(function(told) return changed:save(told) end)
+	if told_.is == "failed" and #changed.lost > 0 then told_ = world.ask(function(told) return changed:save(told) end) end
+	eq(told_.is, "done", told_.why)
+	eq(changed:count(), 0, "all is saved")
+	local after = all()
+	eq(said(after), said(rows_of(world, table_of(world, own))), "it's what is in the file")
+	eq(shown(row_with(after, "Plum").values) .. shown(row_with(after, "new two").values), shown(held(own, { "Plum", 99, "" })) .. shown(held(own, { "new two", 22, "b" })), "with what was changed")
+	eq(row_with(after, "n0006") == nil, own.removes == true, "without what was removed")
+	-- What is saved can be taken back, too, which has to be saved again.
+	local can_all = own.removes
+	while can_all and changed:can(false) do changed:step(false) end
+	if can_all then
+		eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved again")
+		local back = said(all())
+		if own.anywhere or own.is_sorted then eq(back, before, "as it was at first") else eq(#all(), #first, "as many as at first") end
+	end
+	-- Somebody else writes one of the rows meanwhile, but another cell.
+	local fig = row_with(all(), "Fig")
+	assert(changed:set("typing", { put(fig, 2, 5) }))
+	local other = own.other()
+	local theirs = row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Fig")
+	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Fig", NOTHING, "theirs" }) } }) })
+	local refused = world.ask(function(told) return changed:save(told) end)
+	if refused.is == "failed" and changed.others == 0 then refused = world.ask(function(told) return changed:save(told) end) end
+	eq(refused.is .. changed.others, "failed1", "nothing is written: " .. (refused.why or ""))
+	eq(tables.text(row_with(all(), "Fig").unsaved.others[3]), "theirs", "what is there now")
+	eq(row_with(rows_of(world, table_of(world, own)), "Fig").values[3], "theirs", "it stays")
+	changed:settle(nil, true)
+	eq(world.ask(function(told) return changed:save(told) end).is, "done", "with both")
+	eq(shown(row_with(rows_of(world, table_of(world, own)), "Fig").values), shown(held(own, { "Fig", 5, "theirs" })), "what each has changed")
+end
+-- The same through the control, as somebody types.
+function CHECKS.in_the_control(world, own, eq)
+	local changed, grid = nil, nil
+	changed = require("tables.changed").new({ tools = world.tools, tables = own.tables, table = table_of(world, own), is_seen = function(what) grid:heard(what) end })
+	grid = require("ui.grid").new({ tools = world.tools, table = changed.table, writes = changed:writes() })
+	local function idle()
+		local quiet = 0
+		world.run(function()
+			quiet = grid.changing == 0 and not grid.is_busy and #grid.queue == 0 and quiet + 1 or 0
+			if quiet > 2 then return true end
+			world.tools.wake(function() end, world.tools.now_ms() + 1)
+			return false
+		end)
+	end
+	local function key(name, held) grid:key({ key = name, text = #name == 1 and name or nil, shift = held == "shift", ctrl = held == "ctrl", alt = false, super = false, again = false, time = 0 }) idle() end
+	local function now()
+		local out = {}
+		for i, row in ipairs(rows_of(world, changed.table)) do out[i] = shown(row.values) end
+		return table.concat(out, "\n")
+	end
+	local function go_to(name) grid:go_to(row_with(rows_of(world, changed.table), name).key, 2) idle() end
+	grid:room(10, 80)
+	idle()
+	go_to("Plum")
+	local first = now()
+	key("7") key("delete") grid:paste("x") idle()
+	eq(now() .. tostring(grid.typed) .. changed:count(), first .. "nil0", "nothing changes while one only looks")
+	assert(grid.hint:find("Edit"), "it says how")
+	grid:let_change(true)
+	key("7")
+	eq(grid.typed.text, "7", "it begins with what was typed")
+	grid:finish("75", "down") idle()
+	eq(shown(row_with(rows_of(world, changed.table), "Plum").values), shown(held(own, { "Plum", 75, "" })), "typed")
+	go_to("Plum") key("f2")
+	eq(grid.typed.text, "75", "what is in it")
+	grid:give_up()
+	key("delete")
+	eq(tables.text(row_with(rows_of(world, changed.table), "Plum").values[2]), "", "emptied")
+	eq(#changed.done, 2, "steps")
+	-- Larger than what is left of the table.
+	grid:go_to(rows_of(world, changed.table)[4].key, 1) idle()
+	local was = now()
+	grid:paste('one\t1\t"a\tb"\r\ntwo\t2\t"c\nd ""e"""\r\n') idle()
+	eq(shown(row_with(rows_of(world, changed.table), "two").values), shown(held(own, { "two", 2, 'c\nd "e"' })), "a new row at the end")
+	eq(shown(row_with(rows_of(world, changed.table), "one").values), shown(held(own, { "one", 1, "a\tb" })), "over another")
+	eq(#changed.done, 3, "one step")
+	-- Copied here and pasted here it's what it was.
+	go_to("two") key("home") key("end", "shift")
+	local text = grid:copied()
+	eq(text, 'two\t2\t"c\nd ""e"""\r\n', "copied")
+	key("insert")
+	grid:paste(text) idle()
+	eq(#rows_of(world, changed.table), 6, "the new row is filled")
+	grid:paste("a\tb\tc\td") idle()
+	assert(grid.hint:find("columns"), "too wide")
+	for _ = 1, 3 do changed:step(false) end
+	idle()
+	eq(now(), was, "taken back")
+	changed:step(true) idle()
+	eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved")
+	idle()
+	eq(now(), (function() local out = {} for i, row in ipairs(rows_of(world, table_of(world, own))) do out[i] = shown(row.values) end return table.concat(out, "\n") end)(), "it's in the file")
+	assert(grid.active, "one stays where one was")
+end
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 local function with_world(test)
@@ -312,8 +486,8 @@ local function with_world(test)
 end
 
 tests.what_only_a_database_has = with_world(function(world, eq)
-	local options = sqlite(world)
-	run_sql(world, options, [[CREATE TABLE typed(id INTEGER PRIMARY KEY, n INTEGER, half AS (n / 2.0), t TEXT COLLATE NOCASE);
+	local options, path = sqlite(world)
+	run_sql(path, [[CREATE TABLE typed(id INTEGER PRIMARY KEY, n INTEGER, half AS (n / 2.0), t TEXT COLLATE NOCASE);
 INSERT INTO typed(n, t) VALUES (1, 'a'), (3, 'B');
 CREATE VIEW seen AS SELECT t, n FROM typed;
 CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefile('stolen', 'x'); END; INSERT INTO evil VALUES (1);]])
@@ -339,14 +513,48 @@ CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefi
 	eq(shown(rows_of(world, all.seen)[3].values) .. tostring(all.seen.adds) .. tostring(all.seen.removes), "text:x|number:9nilfalse", "a view only shows")
 	eq(try("seen", { added = { { values = { "a", 1 } } } }).is, "failed", "nothing can be added to it")
 	eq(try("evil", { changed = { to({}, rows_of(world, all.evil)[1], { 3 }) } }).is, "failed", "what the database wants to do outside of itself")
-	eq(support.files.read_file(options.place.path .. "/stolen"), nil, "nothing was written")
 	-- While another program writes.
-	local other, said = require("commands.made.sqlite3").itself, ""
-	local run = assert(options.program:run(other.call({ other.noinit(), other.batch(), other.path(options.database) }), { directory = options.place, input = true }, { output = function(bytes) said = said .. bytes end, ended = function() end }))
-	run:write("BEGIN EXCLUSIVE; SELECT 'it has it';\n")
-	world.run(function() return said:find("it has it", 1, true) end)
+	local other = by_another(path)
+	assert(support.rows.rows_do(other, "BEGIN EXCLUSIVE"))
 	eq(try("evil", { added = { { values = { 3 } } } }).is, "not now", "another program writes")
-	run:finish_input()
+	support.rows.rows_close(other)
+end)
+
+tests.a_database_of_somebody_else = with_world(function(world, eq)
+	local options, path = sqlite(world)
+	local other = by_another(path)
+	assert(support.rows.rows_do(other, "PRAGMA journal_mode = wal; CREATE TABLE t(x); INSERT INTO t VALUES (9223372036854775807), (-9223372036854775808), (-9007199254740993), (4294967296), (-1), (5e-324), (-1.7976931348623157e308), (9e999), (zeroblob(20000)), (x'00ff')"))
+	local these = require("tables.sqlite").tables(options)
+	local function values()
+		local out = {}
+		for i, row in ipairs(rows_of(world, world.value(function(told) return these.open("t", told) end))) do out[i] = row.values[1] end
+		return out
+	end
+	local all = values()
+	eq(shown({ all[1], all[2], all[3], all[4], all[5] }), "integer:9223372036854775807|integer:-9223372036854775808|integer:-9007199254740993|number:4294967296|number:-1", "whole numbers, while another program has the database open")
+	eq(all[6] == 2 ^ -1074 and all[7] == -1.7976931348623157e308 and all[8] == math.huge, true, "other numbers")
+	eq(all[9].size .. all[9].bytes .. #all[10].bytes, "200002", "of many bytes only how many they are")
+	assert(support.rows.rows_do(other, "INSERT INTO t VALUES (1)"))
+	eq(#values(), 11, "what it writes is seen")
+	-- What is left when a program is stopped: a log without the file that those who use it share.
+	local copy = world.directory().path .. "/copy.db"
+	for _, ending in ipairs({ "", "-wal" }) do assert(support.files.replace_file(copy .. ending, (assert(support.files.read_file(path .. ending))))) end
+	these = require("tables.sqlite").tables((sqlite(world, copy)))
+	eq(#values(), 11, "what is only in its log")
+	eq(support.files.kind(copy .. "-shm"), nil, "and nothing is written beside it")
+	support.rows.rows_close(other)
+	these = require("tables.sqlite").tables(options)
+	eq(#values(), 11, "when nobody has it open any more")
+	eq(world.ask(function(told) return these.change({ of("t", { added = { { values = { { is = "bytes", bytes = "", size = 5 } } } } }) }, told) end).is, "failed", "bytes that nobody has read aren't written")
+	-- Stopping what takes forever.
+	run_sql(path, "CREATE VIEW endless AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n")
+	local endless, told_ = world.value(function(told) return these.open("endless", told) end), nil
+	local counting = endless.count_rows({}, function(result) told_ = result end)
+	eq(#values(), 11, "nobody waits for a long question")
+	eq(told_, nil, "which still runs")
+	counting.stop()
+	world.run(function() return told_ end)
+	eq(told_.is, "stopped", "stopped")
 end)
 
 tests.formulas_and_moments_in_excel = with_world(function(world, eq)

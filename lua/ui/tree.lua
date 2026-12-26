@@ -21,14 +21,11 @@ local elements = require("ui.elements")
 local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
-local images = require("text.glyphs")
 local layouts = require("text.layout")
 local place = require("ui.place")
 local states = require("ui.state")
-local raster = require("draw.raster")
 local region = require("draw.region")
 local shapes = require("draw.shape")
-local shifted = require("ui.shifted")
 
 --: extends(layouts.Layout, display.Layout)
 
@@ -43,7 +40,7 @@ Node.__index = Node
 -- pixels in one of them.
 -- opens: it is a window that has just been opened, so somebody in it has the focus from the start, as if they had come there by a key.
 -- clear: what is behind the window shows where nothing is drawn.
---: Options = { clear = Optional(Boolean), opens = Optional(Boolean), person = elements.Person, glyphs = images.M, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
+--: Options = { opens = Optional(Boolean), person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
 
 --: Twins = { one = Node, other = Node }
 -- What all elements of one UI share.
@@ -465,7 +462,7 @@ local function settle_text(node, el, old)
 	--: is(old, Optional(elements.Element))
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
-	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors then node.list = nil end
+	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
 	if other or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection then
 		node.list = nil
 		if el.editor and el.editor.on.multiline then unfit(node) end
@@ -1027,7 +1024,7 @@ function M.new(o)
 	--: is(hub, Hub)
 	hub.state:resize(o.w)
 	local root = node_for(hub, nil, nil, "", elements.part("", o.root))
-	return setmetatable({ clear = o.clear == true, hub = hub, root = root, glyphs = o.glyphs, w = o.w, h = o.h }, UI)
+	return setmetatable({ hub = hub, root = root, w = o.w, h = o.h }, UI)
 end
 
 function UI:resize(w, h, scale)
@@ -1402,6 +1399,13 @@ local function status_of(hub, owner)
 	return status
 end
 
+local function draw_caret(list, el, x, y, h, color)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(x, Number); is(y, Number); is(h, Number); is(color, Number)
+	if el.halo then list:fill(x - 1, y - 1, CARET + 2, h + 2, el.halo.color) end
+	list:fill(x, y, CARET, h, color)
+end
+--: is_function(draw_caret, { display.DisplayList, elements.Text, Number, Number, Number, Number }, {})
+
 -- Only the lines from node.top to node.bottom, as a text can be as long as it likes.
 local function draw_lines(list, node, el, on)
 	--: is(list, display.DisplayList)
@@ -1415,12 +1419,12 @@ local function draw_lines(list, node, el, on)
 	local colors = wanted and on:colors(shown.first, shown.last, wanted) or nil
 	for i = shown.first, shown.last do
 		local line = layout.lines[i]
-		if line then list:text_line(layout, line, line.x, line.top, el.color, nil, colors and colors[i]) end
+		if line then list:text_line(layout, line, line.x, line.top, el.color, nil, colors and colors[i], el.halo) end
 	end
 	for _, r in ipairs(shown.underline) do list:fill(r.x, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x, r.y + r.h - 3, r.w, 2, el.color) end
 	local x, y, h = on:caret_rect()
-	if x and y and h and el.caret and node.hub.active and node.hub.focus == node.path then list:fill(x, y, CARET, h, el.caret) end
+	if x and y and h and el.caret and node.hub.active and node.hub.focus == node.path then draw_caret(list, el, x, y, h, el.caret) end
 end
 
 local function draw_text(list, node, el)
@@ -1429,7 +1433,7 @@ local function draw_text(list, node, el)
 	--: is(el, elements.Text)
 	local layout, on = text_layout(node, el), el.editor
 	if not on then
-		if #layout.lines > 0 then list:text(layout, 0, 0, el.color) end
+		if #layout.lines > 0 then list:text(layout, 0, 0, el.color, nil, el.halo) end
 		return
 	end
 	if on.on.multiline then return draw_lines(list, node, el, on) end
@@ -1446,11 +1450,11 @@ local function draw_text(list, node, el)
 	typing.slide = slide
 	local shown = on:visible(0, huge)
 	for _, r in ipairs(shown.selection) do list:fill(r.x - slide, r.y, r.w, r.h, el.selection or el.color) end
-	list:text(layout, -slide, 0, el.color)
+	list:text(layout, -slide, 0, el.color, nil, el.halo)
 	for _, r in ipairs(shown.underline) do list:fill(r.x - slide, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x - slide, r.y + r.h - 3, r.w, 2, el.color) end
 	if x and y and h and el.caret and node.hub.active and node.hub.focus == node.path then
-		list:fill(x - slide, y, CARET, h, el.caret)
+		draw_caret(list, el, x - slide, y, h, el.caret)
 	end
 end
 
@@ -1700,13 +1704,13 @@ local function walk_whole(hub, on, l, as)
 		if under then
 			local all, moved = display.new(), display.new()
 			under.draw(all, root.w, root.h, under.args, status_of(hub, nil))
-			shifted(moved, all, -x, -y)
+			moved:group(all, { at = { -x, -y } })
 			inside:group(moved, { cut = { x = 0, y = 0, w = w, h = h } })
 		end
 		for _, leaf in ipairs(leaves) do
 			local into, some = inside, leaf.x0 > -FAR or leaf.y0 > -FAR or leaf.x1 < FAR or leaf.y1 < FAR
 			if some then into = display.new() end
-			shifted(into, leaf.list, leaf.x, leaf.y)
+			into:group(leaf.list, { at = { leaf.x, leaf.y } })
 			if some then
 				inside:group(into, { cut = { x = leaf.x0 / scale, y = leaf.y0 / scale, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
 			end
@@ -1737,14 +1741,14 @@ function finish(hub, on)
 end
 --: is_function(finish, { Hub, Canvas }, {})
 
-function UI:draw(s)
-	--: is(s, raster.Surface)
+-- What it shows now, as one list, and where that is other than what the last one showed, in device pixels; nil if nothing is.
+function UI:frame()
 	self:update()
 	place_tops(self)
 	local hub, rects, leaves = self.hub, {}, {}
 	--: is(rects, List(region.Rect))
 	--: is(leaves, List(Leaf))
-	if not hub.stale then return rects end
+	if not hub.stale then return nil, rects end
 	local w, h, scale = ceil(self.w * hub.scale), ceil(self.h * hub.scale), hub.scale
 	local on = canvas(leaves, false)
 	walk(hub, on, self.root, nil, 0, 0, 0, 0, w, h, false)
@@ -1755,24 +1759,16 @@ function UI:draw(s)
 		walk(hub, over, top, owner, 0, 0, 0, 0, w, h, false)
 		finish(hub, over)
 	end
-	for _, r in ipairs(hub.damage) do
-		local x0, y0, x1, y1 = max(0, r[1]), max(0, r[2]), min(w, r[3]), min(h, r[4])
-		if x0 < x1 and y0 < y1 then
-			rects[#rects + 1] = { x0, y0, x1, y1 }
-			if self.clear then
-				raster.clip(s, 0, 0, w, h)
-				raster.clear(s, x0, y0, x1, y1)
-			end
-			for _, leaf in ipairs(leaves) do
-				raster.clip(s, max(x0, leaf.x0), max(y0, leaf.y0), min(x1, leaf.x1), min(y1, leaf.y1))
-				if s.x0 < s.x1 and s.y0 < s.y1 then leaf.list:replay(s, leaf.x, leaf.y, scale, self.glyphs) end
-			end
-		end
+	for _, r in ipairs(region.within(hub.damage, w, h)) do rects[#rects + 1] = r end
+	local all = display.new()
+	for _, leaf in ipairs(leaves) do
+		local x, y = leaf.x, leaf.y
+		all:group(leaf.list, { at = { x, y }, within = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
 	end
-	raster.clip(s, 0, 0, w, h)
 	hub.damage, hub.spoiled, hub.stale = {}, 0, false
-	return rects
+	return all, rects
 end
+--: is_function(UI.frame, { UI }, { Optional(display.DisplayList), List(region.Rect) })
 
 -- Scrolling -----------------------------------------------------------------------------
 

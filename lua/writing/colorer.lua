@@ -1,9 +1,10 @@
 -- What stands where in a text, for who draws it: this is a comment, that is a function. It knows no colors: a look has these (ui.code_colors), by the names given here.
 --
---   Colorer: open(language, text) -> a Colored, or nil if it knows nothing about this language (writing.languages)
+--   Colorer: open(language, read, around) -> a Colored, or nil if it knows nothing about this language (writing.languages). read() -> the text as it is by then, with all that change was told of: it's called now, and
+--       later if the colorer has to begin anew, never within change. around: the name of the language that the text is in besides, as languages.of finds it for a template, or nil
 --   Colored: change(edits): what was done to the text, one after the other, each speaking of the text as the one before left it. It's cheap, and nothing waits for it
 --     ask(from_byte, to_byte, told): told(marks) runs later, as often as something becomes known of this part, until somebody asks again: with the marks as they are in the text by then.
---       Never within ask, change or close. Nothing comes if it can't be known, such as of a text that takes too long
+--       Never within ask, change or close. Nothing comes while it can't be known, such as of a text that takes too long, until it has become another one
 --     close()
 --   Mark: from_byte (0 is the first) to before to_byte. name: such as "comment", "keyword" or "function.call": who has nothing for "function.call" takes "function". Those of a list are in the order
 --     of the text, and none lies in another
@@ -18,7 +19,7 @@ local M = {}
 --: Edit = { at = Number, removed = Number, added = String }
 --: Told = Function({ List(Mark) }, {})
 --: Colored = { change = Function({ List(Edit) }, {}), ask = Function({ Number, Number, Told }, {}), close = Function({}, {}) }
---: Colorer = { open = Function({ String, String }, { Optional(Colored) }) }
+--: Colorer = { open = Function({ String, Function({}, { String }), Optional(String) }, { Optional(Colored) }) }
 
 function M.first(marks, byte)
 	--: is(marks, List(Mark)); is(byte, Number)

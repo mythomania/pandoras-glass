@@ -121,7 +121,7 @@ local function begin(self, key, question, is_patient, hear, start)
 	local count = 0
 	for _, one in pairs(self.all) do if not one.answer then count = count + 1 end end
 	if count >= MOST then
-		hear(not_now("Too much is under way."))
+		hear(not_now("Too many requests at once."))
 		return function() end
 	end
 	local call = { key = key, question = question, is_late = false, running = nil, answer = nil, hearers = {}, waiting = {}, forgets_at = nil }
@@ -181,7 +181,7 @@ function Calls:find(key, is_patient, hear)
 	if before then return listen(self, before, is_patient, hear) end
 	local now = self.now_ms()
 	-- It may still be on its way, and whoever hears of this takes it as not done.
-	self.all[key] = { key = key, question = nil, is_late = false, running = nil, answer = not_now("It came too late."), hearers = {}, waiting = {}, forgets_at = now + KNOWN_MS }
+	self.all[key] = { key = key, question = nil, is_late = false, running = nil, answer = not_now("The request arrived too late."), hearers = {}, waiting = {}, forgets_at = now + KNOWN_MS }
 	self.soon()
 	hear(said(404, '{"is":"unknown","knows_ms":' .. ("%d"):format(math.min(now - self.began_ms, KNOWN_MS)) .. "}"))
 	return function() end

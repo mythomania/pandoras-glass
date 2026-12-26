@@ -12,6 +12,7 @@
 --     things: for one that has others in it: at(paths): which of them is there, and chosen(), choose(thing); came(names): these have just been brought here by the person: they are chosen as soon as they are there; over(paths or nil): something is held over it; renamed(from, to): one is called otherwise now
 --     history: for one that remembers what was done in it by itself, as a text does
 --     behind(): what is seen where the thing lets something through, as of everything.look; nil: it doesn't. is_shaped(): it has a shape of its own now, so that its window has no corners
+--     takes(w, h): where in its room, w by h logical pixels, the pointer finds something; what lies behind the window has it elsewhere. nil: everywhere
 --     label(id): what an action of its own is called now, where that says more than its usual label; nil: it doesn't
 --     zoom(by): how large it's shown: more than 1 is larger; nil if what is in the page does that by itself
 --     is_paper: it's something on a plain ground, which needs a line to be told from another behind it; a picture ends where it ends
@@ -31,6 +32,7 @@ local results = require("results")
 local seens = require("everything.seen")
 local selections = require("window.selections")
 local shown = require("ui.shown")
+local popups = require("window.popup")
 local thing = require("everything.thing")
 local things = require("ui.things")
 
@@ -53,7 +55,10 @@ local M = {}
 --: Tool = { stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Things = { at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, {}), text = String }
---: View = { page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({}, {}) }, {}), unsaved = Optional(Function({}, { Boolean })), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), actions = Function({}, { List(invoking.Action) }), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), again = Optional(Function({ Json }, { Optional(Change) })), label = Optional(Function({ String }, { Optional(String) })), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Number }, {})), behind = Optional(Function({}, { String })), is_shaped = Optional(Function({}, { Boolean })), looked = Function({}, {}), reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_paper = Optional(Boolean) }
+-- rects(): the area that takes the pointer, in whole logical pixels.
+-- says: a key that changes whenever rects would. If both are nil, the region is computed from what the window shows.
+--: Takes = { says = Optional(String), rects = Optional(Function({}, { Optional(List(popups.Rect)) })) }
+--: View = { page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({}, {}) }, {}), unsaved = Optional(Function({}, { Boolean })), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), actions = Function({}, { List(invoking.Action) }), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), again = Optional(Function({ Json }, { Optional(Change) })), label = Optional(Function({ String }, { Optional(String) })), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Number }, {})), behind = Optional(Function({}, { String })), is_shaped = Optional(Function({}, { Boolean })), takes = Optional(Function({ Number, Number }, { Optional(Takes) })), looked = Function({}, {}), reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_paper = Optional(Boolean) }
 --: Way = { id = String, shows = String, open = Function({ Around, Function({ Optional(View) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Small) }, {}) }, {})) }
 
 -- So much is read of a file to find out what it is.

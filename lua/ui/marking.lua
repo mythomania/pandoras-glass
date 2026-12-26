@@ -2,13 +2,14 @@
 -- the button is let go, without waiting for anything to be seen; whoever hesitates sees the menu; let go near the point, it stays open like any menu. As in ~/git/interact, packages/menus
 -- (radialMenu), but for the hesitating, which isn't built there.
 --
---   marking.new({ person, colors, open }) -> menu; colors(): marked: of what is selected of a text. round: how round what stands beside a thing is, logical pixels; the entries of the menu are three times as round. open(root, x, y, pointer) -> a ui.near with its middle at that point of the window, or nil
+--   marking.new({ person, colors, open }) -> menu; colors(): marked: of what is selected of a text. halo: what is around letters, or nil. round: how round what stands beside a thing is, logical pixels; the entries of the menu are three times as round. open(root, x, y, pointer) -> a ui.near with its middle at that point of the window, or nil
 --   menu:open(x, y, is_held, slots, chosen): slots: by number, 1 at the top and on clockwise, each an Item or nil. chosen(what, id, slot): what: "run", or "place": it was dragged to that slot
 --   menu:is_open(); menu:close(); menu:move(x, y); menu:press(x, y); menu:release(x, y): of the pointer that is over the window or the menu, in the window's logical pixels
 --   menu:commands() -> what its keys can do, for ui.bindings: "menu 1" to "menu 8" go toward a slot, "menu next", "menu before", "menu run", "menu close". It reads no key itself
 --   menu.near: what shows it, or nil; menu:next_ms(); menu:wait(): shows it once somebody has hesitated
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
+local display = require("draw.list")
 local elements = require("ui.elements")
 local nears = require("ui.near")
 
@@ -23,7 +24,7 @@ local DEAD, FAR, WAIT_MS = 16, 104, 333
 
 -- hint: how else it's called, such as a key.
 --: Item = { id = String, label = String, hint = Optional(String) }
---: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, marked = Number, round = Number }
+--: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, marked = Number, round = Number, halo = Optional(display.Halo) }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: Chosen = Function({ String, String, Number }, {})
 --: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
@@ -100,8 +101,8 @@ local function element(self)
 		local item = shown.slots[slot]
 		if item then
 			local is_active, hint = shown.active == slot, item.hint
-			local texts = { { kind = "text", key = "label", text = item.label, style = person.style(15), color = colors.ink, whole = true } } --: is(texts, List(elements.Element))
-			if hint then texts[2] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, whole = true } end
+			local texts = { { kind = "text", key = "label", text = item.label, style = person.style(15), color = colors.ink, halo = colors.halo, whole = true } } --: is(texts, List(elements.Element))
+			if hint then texts[2] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, halo = colors.halo, whole = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
 				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, colors.line, colors.round } },
@@ -141,7 +142,7 @@ local function element(self)
 		end
 		return half * 2, high * 2
 	end } --: is(around, elements.Arrange)
-	return { kind = "group", key = "menu", arrange = around, is = { role = "menu", name = "What can be done" }, children = children }
+	return { kind = "group", key = "menu", arrange = around, is = { role = "menu", name = "Actions" }, children = children }
 end
 --: is_function(element, { Menu }, { elements.Element })
 

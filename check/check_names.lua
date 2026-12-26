@@ -8,7 +8,7 @@ local syntax = require("syntax")
 
 local files = {}
 for path in outside.input():gmatch("[^%z]+") do
-	files[#files + 1] = path
+	if path:find("%.lua$") then files[#files + 1] = path end
 end
 local check = checker(repository, outside.names, files)
 

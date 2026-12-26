@@ -1,7 +1,7 @@
 -- Starts the program, and hands it what it uses of the computer. This is the only file of it that has the computer, and that knows which impls there are.
 --
 --   bin/everything           finds, if it runs already: something for a key of the desktop
---   bin/everything state=DIR where it keeps what is open, instead of $XDG_STATE_HOME/everything
+--   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -12,11 +12,14 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
-local home = os.getenv("HOME") or "/"
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
+local home = sys.home
 local state
 for _, one in ipairs(arg) do state = one:match("^state=(.+)$") or state end
-if state then assert(sys.files.make_private(state)) else state = assert(sys.own_directory("state")) end
+if state then
+	state = assert(sys.files.written(state), "no folder can be called that")
+	assert(sys.files.make_private(state))
+else state = assert(sys.own_directory("state")) end
 
 local program
 local free, why = sys.only_one("everything " .. state, function() if program then program.find() end end)
@@ -66,11 +69,10 @@ local types = described.with({}, { require("folders.folder_types"), require("fil
 
 local function made(path)
 	local ok, trouble = sys.files.make_private(path)
-	if not ok then return nil, path .. " can't be made: " .. tostring(trouble) end
+	if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 	return path
 end
-local data = os.getenv("XDG_DATA_HOME") or home .. "/.local/share"
-local function own() return made(data .. "/everything/things") end
+local function own() return made(assert(sys.own_path("data")) .. "/things") end
 
 local clock = sys.zone()
 local zone = clock and zones.read("here", clock) or zones.utc
@@ -86,36 +88,6 @@ local reach = require("everything.reach").here(require("web.reaching").new({ beg
 	count = count + 1
 	return session .. "-" .. count
 end }), types)
--- Trash 1.0, "Trash directories": what is on another disk goes to a trash there, as nothing can be moved from one to another in one step.
-local uid = (sys.files.read_file("/proc/self/status") or ""):match("\nUid:%s*(%d+)") or "0"
-local function top_of(path)
-	local own, device = sys.files.status(home), nil
-	repeat
-		path = path:match("^(.*)/[^/]*$") or ""
-		local there = sys.files.status(path == "" and "/" or path)
-		device = there and there.device
-	until device or path == ""
-	if not own or not device or device == own.device then return nil end
-	while path ~= "" do
-		local up = path:match("^(.*)/[^/]*$") or ""
-		local above = sys.files.status(up == "" and "/" or up)
-		if not above or above.device ~= device then break end
-		path = up
-	end
-	return path
-end
-local function bin(path, told)
-	local top = top_of(path)
-	local trash = top and top .. "/.Trash-" .. uid or data .. "/Trash"
-	local files, why = made(trash .. "/files")
-	local info, trouble = made(trash .. "/info")
-	if not files or not info then return told(nil, nil, why or trouble, "") end
-	told(on_disk.folder_at(reach, files), on_disk.folder_at(reach, info), "", top or "")
-end
-local function is_in_bin(path)
-	local own = data .. "/Trash/files/"
-	return path:sub(1, #own) == own or path:find("/.Trash-" .. uid .. "/files/", 1, true) ~= nil
-end
 -- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
 local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
 given = given and made(given .. "/given")
@@ -156,19 +128,18 @@ end
 -- How it looks -----------------------------------------------------------------------------------------
 --
 -- What the person has otherwise is a file for them to read and change. It's made when they first change something.
-local settings = (os.getenv("XDG_CONFIG_HOME") or home .. "/.config") .. "/everything"
+local settings = assert(sys.own_path("settings"))
 local look_path = settings .. "/look.json"
 local look
 local function write_look(bytes)
 	-- Such as one that Home Manager has put there: what is changed here would be gone with the next switch.
-	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Change it where that comes from." end
+	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Edit that file instead." end
 	local there, why = sys.files.make_private(settings)
-	if not there then return false, settings .. " can't be made: " .. tostring(why) end
+	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
 	local ok, trouble = sys.replace_file(look_path, bytes)
-	return ok == true, trouble and "The look can't be written: " .. trouble or ""
+	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
 end
 look = require("everything.look").new({ first = shipped.look, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
-	why = "The look stays as it was. " .. why
 	log(why)
 	if program then program.say(why) end
 end })
@@ -193,7 +164,7 @@ local function follow_look()
 	end)
 end
 follow_look()
-require("ui.desktop_shade")(sys.bus("session").service("org.freedesktop.portal.Desktop"), look.by_desktop)
+sys.hear_shade(look.by_desktop)
 local ways = {
 	require("everything.ways.folder")({ blank = blank }),
 	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
@@ -203,9 +174,14 @@ local ways = {
 }
 
 program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	picture_of = function(list, w, h, scale)
+		local surface = require("draw.raster").new(sys.memory, w, h)
+		list:replay(surface, 0, 0, scale, sys.glyphs)
+		return surface
+	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file,
-	bin = bin, is_in_bin = is_in_bin, shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
 -- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).

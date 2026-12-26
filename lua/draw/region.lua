@@ -78,4 +78,17 @@ function M.add_all(region, other)
 	for _, r in ipairs(other) do M.add(region, r) end
 end
 
+-- What of these rectangles lies in w x h pixels, all pixels that they touch.
+function M.within(rects, w, h)
+	--: is(rects, List(Rect))
+	--: is(w, Number)
+	--: is(h, Number)
+	local out = {}
+	--: is(out, List(Rect))
+	for _, r in ipairs(rects) do
+		M.add(out, { max(0, math.floor(r[1])), max(0, math.floor(r[2])), min(w, math.ceil(r[3])), min(h, math.ceil(r[4])) })
+	end
+	return out
+end
+
 return M

@@ -152,7 +152,7 @@ function M.with(form, answers)
 		--: is(own, Optional(pages.Field))
 		for _, field in ipairs(form.fields) do if field == one.field then own = field end end
 		if not own then return nil, ("%q isn't a field of this form"):format(one.field.name) end
-		if own.is == "file" then return nil, "sending files isn't possible here" end
+		if own.is == "file" then return nil, "uploading files isn't supported" end
 		if #one.values > 1 and not own.can_be_several then return nil, ("only one answer fits %q"):format(own.name) end
 		for _, value in ipairs(one.values) do
 			local is_fine = own.is == "text" or own.is == "secret" or own.is == "yes or no" and value == own.value

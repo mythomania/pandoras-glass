@@ -1,7 +1,7 @@
 -- The types of the memory that lua/bind/core.lua makes, for everything that computes on pixels and bytes. A memory knows
 -- its size, and each access is checked: one outside of it is an error that says where. Indexes count elements from 0.
 -- There's no pointer and no pointer arithmetic: a function is given a memory and an index, or a `part`. LuaJIT frees it
--- when nothing has it any more. docs/c.md, section 3, says what this costs.
+-- when nothing has it any more. docs/c.md, "Performance", says what this costs.
 --
 -- memory(made) -> what core.lua made, with these types. made: its `memory`
 -- memory.UInt32s(size) and so on -> a new one, all zeros. memory.view(s) -> the bytes of a String, not copied, to read
@@ -12,6 +12,7 @@
 --   m:copy(to, source, from, count): from another memory of the same type, or from itself, where they may overlap
 --   m:part(from, count) -> the same memory, seen from `from` on. It keeps the whole alive
 --   m:bytes() -> the same memory as Bytes, the lowest byte of an element first
+--   u:floats() -> the same memory of a UInt32s as Floats
 --   b:text(from, count) -> a String; b:put(to, s): writes one; b:view(from, count): a part, only to read
 -- While C has a memory, writing to it is an error.
 --: Int16s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
@@ -25,7 +26,7 @@
 --:     part = Method({ Number, Number }, { Int32s }), bytes = Method({}, { Bytes }) }
 --: UInt32s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, UInt32s, Number, Number }, {}),
---:     part = Method({ Number, Number }, { UInt32s }), bytes = Method({}, { Bytes }) }
+--:     part = Method({ Number, Number }, { UInt32s }), bytes = Method({}, { Bytes }), floats = Method({}, { Floats }) }
 --: Int64s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Int64s, Number, Number }, {}),
 --:     part = Method({ Number, Number }, { Int64s }), bytes = Method({}, { Bytes }) }

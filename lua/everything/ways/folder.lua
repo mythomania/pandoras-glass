@@ -86,6 +86,7 @@ return function(o)
 		--: is_function(rule, { String }, { looks.Rule })
 		local function row(key)
 			--: is(key, String)
+			noted:read("entry " .. key)
 			local one, seen = by_name[key], nil
 			--: is(seen, Optional(things.Cell))
 			local small = one and around.small(one)
@@ -128,8 +129,14 @@ return function(o)
 		end
 		local function came(all)
 			--: is(all, Map(String, Thing))
+			local before = by_name
 			by_name, order = all, {}
-			for name in pairs(all) do order[#order + 1] = name end
+			for name, one in pairs(all) do
+				order[#order + 1] = name
+				local old = before[name]
+				-- Another one with the same name, or another content.
+				if old and old.seen ~= one.seen then noted:wrote("entry " .. name) end
+			end
 			table.sort(order, is_before)
 			noted:wrote("all")
 			choose_brought()
@@ -137,9 +144,9 @@ return function(o)
 		local view = { page = function()
 			noted:read("page")
 			noted:read("all")
-			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = { over == "" and "over" or nil }, name = around.thing.name, columns = { { name = "What it is" }, { name = "Name" } },
+			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = { over == "" and "over" or nil }, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
 				source = source, row = row, row_states = function(key) return { over == key and "over" or nil } end, list = made } --: is(main, things.Thing)
-			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Nothing is in here.", live = "status" } end
+			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true

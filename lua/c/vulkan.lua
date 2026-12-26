@@ -1,0 +1,245 @@
+-- Made by tools/card/write.lua from Khronos' description of Vulkan 1.4.363 and tools/card/chosen.lua: the types of all of
+-- it that can be called. A function whose result can be nil gives VkResult's number after it. Those that end something only say
+-- that it isn't needed any more: it ends as soon as nothing needs it, the card included.
+--
+-- types(library) -> library, as a Library
+local memory = require("bind.memory")
+
+--: local Bytes = memory.Bytes
+--: local View = memory.View
+-- How a picture lies in memory, in the two halves of 64 bits.
+--: Modifier = { high = Number, low = Number }
+--: VkBuffer = { is_open = Method({}, { Boolean }) }
+--: VkCommandBuffer = { is_open = Method({}, { Boolean }) }
+--: VkCommandPool = { is_open = Method({}, { Boolean }) }
+--: VkDescriptorPool = { is_open = Method({}, { Boolean }) }
+--: VkDescriptorSet = { is_open = Method({}, { Boolean }) }
+--: VkDescriptorSetLayout = { is_open = Method({}, { Boolean }) }
+--: VkDevice = { is_open = Method({}, { Boolean }) }
+--: VkDeviceMemory = { is_open = Method({}, { Boolean }) }
+--: VkFence = { is_open = Method({}, { Boolean }) }
+--: VkFramebuffer = { is_open = Method({}, { Boolean }) }
+--: VkImage = { is_open = Method({}, { Boolean }) }
+--: VkImageView = { is_open = Method({}, { Boolean }) }
+--: VkInstance = { is_open = Method({}, { Boolean }) }
+--: VkPhysicalDevice = { is_open = Method({}, { Boolean }) }
+--: VkPipeline = { is_open = Method({}, { Boolean }) }
+--: VkPipelineLayout = { is_open = Method({}, { Boolean }) }
+--: VkQueue = { is_open = Method({}, { Boolean }) }
+--: VkRenderPass = { is_open = Method({}, { Boolean }) }
+--: VkSampler = { is_open = Method({}, { Boolean }) }
+--: VkShaderModule = { is_open = Method({}, { Boolean }) }
+--: VkApplicationInfo = {}
+--: VkAttachmentDescription = { format = Number, loadOp = Number }
+--: VkAttachmentReference = {}
+--: VkBufferCreateInfo = { size = Number, usage = Number }
+--: VkBufferImageCopy = { bufferOffset = Number, imageOffset = VkOffset3D, imageExtent = VkExtent3D }
+--: VkBufferMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, buffer = VkBuffer }
+--: VkCommandBufferAllocateInfo = { commandPool = VkCommandPool }
+--: VkCommandBufferBeginInfo = {}
+--: VkCommandPoolCreateInfo = { queueFamilyIndex = Number }
+--: VkDescriptorBufferInfo = { buffer = VkBuffer, range = Number }
+--: VkDescriptorImageInfo = { imageView = VkImageView }
+--: VkDescriptorPoolCreateInfo = { pPoolSizes = List(VkDescriptorPoolSize) }
+--: VkDescriptorPoolSize = { type = Number, descriptorCount = Number }
+--: VkDescriptorSetAllocateInfo = { descriptorPool = VkDescriptorPool, pSetLayouts = List(VkDescriptorSetLayout) }
+--: VkDescriptorSetLayoutBinding = { binding = Number, descriptorType = Number, stageFlags = Number }
+--: VkDescriptorSetLayoutCreateInfo = { pBindings = List(VkDescriptorSetLayoutBinding) }
+--: VkDeviceCreateInfo = { pQueueCreateInfos = List(VkDeviceQueueCreateInfo), pEnabledFeatures = VkPhysicalDeviceFeatures, ppEnabledExtensionNames = List(String) }
+--: VkDeviceQueueCreateInfo = { queueFamilyIndex = Number, pQueuePriorities = List(Number) }
+--: VkDrmFormatModifierPropertiesEXT = { drmFormatModifier = Modifier, drmFormatModifierPlaneCount = Number, drmFormatModifierTilingFeatures = Number }
+--: VkDrmFormatModifierPropertiesListEXT = { pDrmFormatModifierProperties = List(VkDrmFormatModifierPropertiesEXT) }
+--: VkExportMemoryAllocateInfo = {}
+--: VkExtensionProperties = { extensionName = String }
+--: VkExtent2D = { width = Number, height = Number }
+--: VkExtent3D = { width = Number, height = Number }
+--: VkExternalImageFormatProperties = { externalMemoryProperties = VkExternalMemoryProperties }
+--: VkExternalMemoryImageCreateInfo = {}
+--: VkExternalMemoryProperties = { externalMemoryFeatures = Number }
+--: VkFenceCreateInfo = {}
+--: VkFormatProperties = { optimalTilingFeatures = Number }
+--: VkFormatProperties2 = { VkDrmFormatModifierPropertiesListEXT = VkDrmFormatModifierPropertiesListEXT }
+--: VkFramebufferCreateInfo = { renderPass = VkRenderPass, pAttachments = List(VkImageView), width = Number, height = Number }
+--: VkGraphicsPipelineCreateInfo = { pStages = List(VkPipelineShaderStageCreateInfo), pVertexInputState = VkPipelineVertexInputStateCreateInfo, pInputAssemblyState = VkPipelineInputAssemblyStateCreateInfo, pViewportState = VkPipelineViewportStateCreateInfo, pRasterizationState = VkPipelineRasterizationStateCreateInfo, pMultisampleState = VkPipelineMultisampleStateCreateInfo, pColorBlendState = VkPipelineColorBlendStateCreateInfo, pDynamicState = VkPipelineDynamicStateCreateInfo, layout = VkPipelineLayout, renderPass = VkRenderPass }
+--: VkImageCopy = { srcOffset = VkOffset3D, dstOffset = VkOffset3D, extent = VkExtent3D }
+--: VkImageCreateInfo = { format = Number, extent = VkExtent3D, usage = Number, tiling = Number, VkExternalMemoryImageCreateInfo = Optional(VkExternalMemoryImageCreateInfo), VkImageDrmFormatModifierListCreateInfoEXT = Optional(VkImageDrmFormatModifierListCreateInfoEXT) }
+--: VkImageDrmFormatModifierListCreateInfoEXT = { pDrmFormatModifiers = List(Modifier) }
+--: VkImageDrmFormatModifierPropertiesEXT = { drmFormatModifier = Modifier }
+--: VkImageFormatProperties = { maxExtent = VkExtent3D }
+--: VkImageFormatProperties2 = { imageFormatProperties = VkImageFormatProperties, VkExternalImageFormatProperties = VkExternalImageFormatProperties }
+--: VkImageMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, oldLayout = Number, newLayout = Number, srcQueueFamilyIndex = Number, dstQueueFamilyIndex = Number, image = VkImage }
+--: VkImageSubresource = {}
+--: VkImageViewCreateInfo = { image = VkImage, format = Number }
+--: VkInstanceCreateInfo = { pApplicationInfo = VkApplicationInfo }
+--: VkMemoryAllocateInfo = { allocationSize = Number, memoryTypeIndex = Number, VkMemoryDedicatedAllocateInfo = Optional(VkMemoryDedicatedAllocateInfo), VkExportMemoryAllocateInfo = Optional(VkExportMemoryAllocateInfo) }
+--: VkMemoryDedicatedAllocateInfo = { image = VkImage }
+--: VkMemoryGetFdInfoKHR = { memory = VkDeviceMemory }
+--: VkMemoryHeap = { size = Number }
+--: VkMemoryRequirements = { size = Number, alignment = Number, memoryTypeBits = Number }
+--: VkMemoryType = { propertyFlags = Number, heapIndex = Number }
+--: VkOffset2D = { x = Number, y = Number }
+--: VkOffset3D = { x = Number, y = Number }
+--: VkPhysicalDeviceDrmPropertiesEXT = { hasPrimary = Boolean, hasRender = Boolean, primaryMajor = Number, primaryMinor = Number, renderMajor = Number, renderMinor = Number }
+--: VkPhysicalDeviceExternalImageFormatInfo = {}
+--: VkPhysicalDeviceFeatures = {}
+--: VkPhysicalDeviceImageDrmFormatModifierInfoEXT = { drmFormatModifier = Modifier }
+--: VkPhysicalDeviceImageFormatInfo2 = { format = Number, usage = Number, VkPhysicalDeviceExternalImageFormatInfo = Optional(VkPhysicalDeviceExternalImageFormatInfo), VkPhysicalDeviceImageDrmFormatModifierInfoEXT = Optional(VkPhysicalDeviceImageDrmFormatModifierInfoEXT) }
+--: VkPhysicalDeviceLimits = { maxImageDimension2D = Number, maxStorageBufferRange = Number, maxMemoryAllocationCount = Number, maxFramebufferWidth = Number, maxFramebufferHeight = Number }
+--: VkPhysicalDeviceMemoryProperties = { memoryTypes = List(VkMemoryType), memoryHeaps = List(VkMemoryHeap) }
+--: VkPhysicalDeviceProperties = { apiVersion = Number, driverVersion = Number, vendorID = Number, deviceID = Number, deviceType = Number, deviceName = String, limits = VkPhysicalDeviceLimits }
+--: VkPhysicalDeviceProperties2 = { VkPhysicalDeviceDrmPropertiesEXT = VkPhysicalDeviceDrmPropertiesEXT }
+--: VkPipelineColorBlendAttachmentState = { blendEnable = Boolean }
+--: VkPipelineColorBlendStateCreateInfo = { pAttachments = List(VkPipelineColorBlendAttachmentState) }
+--: VkPipelineDynamicStateCreateInfo = { pDynamicStates = List(Number) }
+--: VkPipelineInputAssemblyStateCreateInfo = {}
+--: VkPipelineLayoutCreateInfo = { pSetLayouts = List(VkDescriptorSetLayout), pPushConstantRanges = List(VkPushConstantRange) }
+--: VkPipelineMultisampleStateCreateInfo = {}
+--: VkPipelineRasterizationStateCreateInfo = {}
+--: VkPipelineShaderStageCreateInfo = { stage = Number, module = VkShaderModule }
+--: VkPipelineVertexInputStateCreateInfo = {}
+--: VkPipelineViewportStateCreateInfo = {}
+--: VkPushConstantRange = { size = Number }
+--: VkQueueFamilyProperties = { queueFlags = Number, queueCount = Number }
+--: VkRect2D = { offset = VkOffset2D, extent = VkExtent2D }
+--: VkRenderPassBeginInfo = { renderPass = VkRenderPass, framebuffer = VkFramebuffer, renderArea = VkRect2D }
+--: VkRenderPassCreateInfo = { pAttachments = List(VkAttachmentDescription), pSubpasses = List(VkSubpassDescription) }
+--: VkShaderModuleCreateInfo = { pCode = View }
+--: VkSubmitInfo = { pCommandBuffers = List(VkCommandBuffer) }
+--: VkSubpassDescription = { pColorAttachments = List(VkAttachmentReference) }
+--: VkSubresourceLayout = { offset = Number, rowPitch = Number }
+--: VkViewport = { width = Number, height = Number }
+--: VkWriteDescriptorSet = { dstSet = VkDescriptorSet, dstBinding = Number, descriptorType = Number, pBufferInfo = Optional(List(VkDescriptorBufferInfo)), pImageInfo = Optional(List(VkDescriptorImageInfo)) }
+--: Library = { vkAllocateCommandBuffers = Function({ VkDevice, VkCommandBufferAllocateInfo }, { Optional(VkCommandBuffer), Optional(Number) }),
+--: 	vkAllocateDescriptorSets = Function({ VkDevice, VkDescriptorSetAllocateInfo }, { Optional(VkDescriptorSet), Optional(Number) }),
+--: 	vkAllocateMemory = Function({ VkDevice, VkMemoryAllocateInfo }, { Optional(VkDeviceMemory), Optional(Number) }),
+--: 	vkBeginCommandBuffer = Function({ VkCommandBuffer, VkCommandBufferBeginInfo }, { Number }),
+--: 	vkBindBufferMemory = Function({ VkDevice, VkBuffer, VkDeviceMemory }, { Number }),
+--: 	vkBindImageMemory = Function({ VkDevice, VkImage, VkDeviceMemory }, { Number }),
+--: 	vkCmdBeginRenderPass = Function({ VkCommandBuffer, VkRenderPassBeginInfo }, {}),
+--: 	vkCmdBindDescriptorSets = Function({ VkCommandBuffer, VkPipelineLayout, Number, List(VkDescriptorSet) }, {}),
+--: 	vkCmdBindPipeline = Function({ VkCommandBuffer, VkPipeline }, {}),
+--: 	vkCmdCopyBufferToImage = Function({ VkCommandBuffer, VkBuffer, VkImage, List(VkBufferImageCopy) }, {}),
+--: 	vkCmdCopyImage = Function({ VkCommandBuffer, VkImage, VkImage, List(VkImageCopy) }, {}),
+--: 	vkCmdCopyImageToBuffer = Function({ VkCommandBuffer, VkImage, VkBuffer, List(VkBufferImageCopy) }, {}),
+--: 	vkCmdDraw = Function({ VkCommandBuffer, Number, Number }, {}),
+--: 	vkCmdEndRenderPass = Function({ VkCommandBuffer }, {}),
+--: 	vkCmdPipelineBarrier = Function({ VkCommandBuffer, Number, Number, List(VkBufferMemoryBarrier), List(VkImageMemoryBarrier) }, {}),
+--: 	vkCmdPushConstants = Function({ VkCommandBuffer, VkPipelineLayout, View }, {}),
+--: 	vkCmdSetScissor = Function({ VkCommandBuffer, List(VkRect2D) }, {}),
+--: 	vkCmdSetViewport = Function({ VkCommandBuffer, List(VkViewport) }, {}),
+--: 	vkCreateBuffer = Function({ VkDevice, VkBufferCreateInfo }, { Optional(VkBuffer), Optional(Number) }),
+--: 	vkCreateCommandPool = Function({ VkDevice, VkCommandPoolCreateInfo }, { Optional(VkCommandPool), Optional(Number) }),
+--: 	vkCreateDescriptorPool = Function({ VkDevice, VkDescriptorPoolCreateInfo }, { Optional(VkDescriptorPool), Optional(Number) }),
+--: 	vkCreateDescriptorSetLayout = Function({ VkDevice, VkDescriptorSetLayoutCreateInfo }, { Optional(VkDescriptorSetLayout), Optional(Number) }),
+--: 	vkCreateDevice = Function({ VkPhysicalDevice, VkDeviceCreateInfo }, { Optional(VkDevice), Optional(Number) }),
+--: 	vkCreateFence = Function({ VkDevice, VkFenceCreateInfo }, { Optional(VkFence), Optional(Number) }),
+--: 	vkCreateFramebuffer = Function({ VkDevice, VkFramebufferCreateInfo }, { Optional(VkFramebuffer), Optional(Number) }),
+--: 	vkCreateGraphicsPipelines = Function({ VkDevice, List(VkGraphicsPipelineCreateInfo) }, { Optional(VkPipeline), Optional(Number) }),
+--: 	vkCreateImage = Function({ VkDevice, VkImageCreateInfo }, { Optional(VkImage), Optional(Number) }),
+--: 	vkCreateImageView = Function({ VkDevice, VkImageViewCreateInfo }, { Optional(VkImageView), Optional(Number) }),
+--: 	vkCreateInstance = Function({ VkInstanceCreateInfo }, { Optional(VkInstance), Optional(Number) }),
+--: 	vkCreatePipelineLayout = Function({ VkDevice, VkPipelineLayoutCreateInfo }, { Optional(VkPipelineLayout), Optional(Number) }),
+--: 	vkCreateRenderPass = Function({ VkDevice, VkRenderPassCreateInfo }, { Optional(VkRenderPass), Optional(Number) }),
+--: 	vkCreateShaderModule = Function({ VkDevice, VkShaderModuleCreateInfo }, { Optional(VkShaderModule), Optional(Number) }),
+--: 	vkDestroyBuffer = Function({ VkBuffer }, {}),
+--: 	vkDestroyCommandPool = Function({ VkCommandPool }, {}),
+--: 	vkDestroyDescriptorPool = Function({ VkDescriptorPool }, {}),
+--: 	vkDestroyDescriptorSetLayout = Function({ VkDescriptorSetLayout }, {}),
+--: 	vkDestroyDevice = Function({ VkDevice }, {}),
+--: 	vkDestroyFence = Function({ VkFence }, {}),
+--: 	vkDestroyFramebuffer = Function({ VkFramebuffer }, {}),
+--: 	vkDestroyImage = Function({ VkImage }, {}),
+--: 	vkDestroyImageView = Function({ VkImageView }, {}),
+--: 	vkDestroyInstance = Function({ VkInstance }, {}),
+--: 	vkDestroyPipeline = Function({ VkPipeline }, {}),
+--: 	vkDestroyPipelineLayout = Function({ VkPipelineLayout }, {}),
+--: 	vkDestroyRenderPass = Function({ VkRenderPass }, {}),
+--: 	vkDestroyShaderModule = Function({ VkShaderModule }, {}),
+--: 	vkEndCommandBuffer = Function({ VkCommandBuffer }, { Number }),
+--: 	vkEnumerateDeviceExtensionProperties = Function({ VkPhysicalDevice }, { Optional(List(VkExtensionProperties)), Optional(Number) }),
+--: 	vkEnumeratePhysicalDevices = Function({ VkInstance }, { Optional(List(VkPhysicalDevice)), Optional(Number) }),
+--: 	vkFreeCommandBuffers = Function({ VkCommandBuffer }, {}),
+--: 	vkFreeMemory = Function({ VkDeviceMemory }, {}),
+--: 	vkGetBufferMemoryRequirements = Function({ VkDevice, VkBuffer }, { VkMemoryRequirements }),
+--: 	vkGetDeviceQueue = Function({ VkDevice, Number }, { VkQueue }),
+--: 	vkGetImageDrmFormatModifierPropertiesEXT = Function({ VkDevice, VkImage }, { Optional(VkImageDrmFormatModifierPropertiesEXT), Optional(Number) }),
+--: 	vkGetImageMemoryRequirements = Function({ VkDevice, VkImage }, { VkMemoryRequirements }),
+--: 	vkGetImageSubresourceLayout = Function({ VkDevice, VkImage, VkImageSubresource }, { VkSubresourceLayout }),
+--: 	vkGetMemoryFdKHR = Function({ VkDevice, VkMemoryGetFdInfoKHR }, { Optional(Number), Optional(Number) }),
+--: 	vkGetPhysicalDeviceFormatProperties = Function({ VkPhysicalDevice, Number }, { VkFormatProperties }),
+--: 	vkGetPhysicalDeviceFormatProperties2 = Function({ VkPhysicalDevice, Number }, { VkFormatProperties2 }),
+--: 	vkGetPhysicalDeviceImageFormatProperties = Function({ VkPhysicalDevice, Number, Number }, { Optional(VkImageFormatProperties), Optional(Number) }),
+--: 	vkGetPhysicalDeviceImageFormatProperties2 = Function({ VkPhysicalDevice, VkPhysicalDeviceImageFormatInfo2 }, { Optional(VkImageFormatProperties2), Optional(Number) }),
+--: 	vkGetPhysicalDeviceMemoryProperties = Function({ VkPhysicalDevice }, { VkPhysicalDeviceMemoryProperties }),
+--: 	vkGetPhysicalDeviceProperties = Function({ VkPhysicalDevice }, { VkPhysicalDeviceProperties }),
+--: 	vkGetPhysicalDeviceProperties2 = Function({ VkPhysicalDevice }, { VkPhysicalDeviceProperties2 }),
+--: 	vkGetPhysicalDeviceQueueFamilyProperties = Function({ VkPhysicalDevice }, { List(VkQueueFamilyProperties) }),
+--: 	vkMapMemory = Function({ VkDevice, VkDeviceMemory, Number }, { Optional(Bytes), Optional(Number) }),
+--: 	vkQueueSubmit = Function({ VkQueue, List(VkSubmitInfo), VkFence }, { Number }),
+--: 	vkUpdateDescriptorSets = Function({ VkDevice, List(VkWriteDescriptorSet) }, {}),
+--: 	vkWaitForFences = Function({ VkDevice, List(VkFence), Number }, { Number }),
+--: 	VK_ACCESS_COLOR_ATTACHMENT_READ_BIT = Number,
+--: 	VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT = Number,
+--: 	VK_ACCESS_HOST_READ_BIT = Number,
+--: 	VK_ACCESS_SHADER_READ_BIT = Number,
+--: 	VK_ACCESS_TRANSFER_READ_BIT = Number,
+--: 	VK_ACCESS_TRANSFER_WRITE_BIT = Number,
+--: 	VK_ATTACHMENT_LOAD_OP_DONT_CARE = Number,
+--: 	VK_ATTACHMENT_LOAD_OP_LOAD = Number,
+--: 	VK_BUFFER_USAGE_STORAGE_BUFFER_BIT = Number,
+--: 	VK_BUFFER_USAGE_TRANSFER_DST_BIT = Number,
+--: 	VK_BUFFER_USAGE_TRANSFER_SRC_BIT = Number,
+--: 	VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE = Number,
+--: 	VK_DESCRIPTOR_TYPE_STORAGE_BUFFER = Number,
+--: 	VK_DYNAMIC_STATE_SCISSOR = Number,
+--: 	VK_DYNAMIC_STATE_VIEWPORT = Number,
+--: 	VK_ERROR_DEVICE_LOST = Number,
+--: 	VK_ERROR_FORMAT_NOT_SUPPORTED = Number,
+--: 	VK_ERROR_OUT_OF_DEVICE_MEMORY = Number,
+--: 	VK_ERROR_OUT_OF_HOST_MEMORY = Number,
+--: 	VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT = Number,
+--: 	VK_FORMAT_B8G8R8A8_UNORM = Number,
+--: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = Number,
+--: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT = Number,
+--: 	VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT = Number,
+--: 	VK_FORMAT_FEATURE_TRANSFER_DST_BIT = Number,
+--: 	VK_FORMAT_FEATURE_TRANSFER_SRC_BIT = Number,
+--: 	VK_FORMAT_R8_UNORM = Number,
+--: 	VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL = Number,
+--: 	VK_IMAGE_LAYOUT_GENERAL = Number,
+--: 	VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL = Number,
+--: 	VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL = Number,
+--: 	VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL = Number,
+--: 	VK_IMAGE_LAYOUT_UNDEFINED = Number,
+--: 	VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT = Number,
+--: 	VK_IMAGE_TILING_OPTIMAL = Number,
+--: 	VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT = Number,
+--: 	VK_IMAGE_USAGE_SAMPLED_BIT = Number,
+--: 	VK_IMAGE_USAGE_TRANSFER_DST_BIT = Number,
+--: 	VK_IMAGE_USAGE_TRANSFER_SRC_BIT = Number,
+--: 	VK_INCOMPLETE = Number,
+--: 	VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT = Number,
+--: 	VK_MEMORY_PROPERTY_HOST_CACHED_BIT = Number,
+--: 	VK_MEMORY_PROPERTY_HOST_COHERENT_BIT = Number,
+--: 	VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT = Number,
+--: 	VK_NOT_READY = Number,
+--: 	VK_PHYSICAL_DEVICE_TYPE_CPU = Number,
+--: 	VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT = Number,
+--: 	VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT = Number,
+--: 	VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT = Number,
+--: 	VK_PIPELINE_STAGE_HOST_BIT = Number,
+--: 	VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT = Number,
+--: 	VK_PIPELINE_STAGE_TRANSFER_BIT = Number,
+--: 	VK_PIPELINE_STAGE_VERTEX_SHADER_BIT = Number,
+--: 	VK_QUEUE_FAMILY_FOREIGN_EXT = Number,
+--: 	VK_QUEUE_FAMILY_IGNORED = Number,
+--: 	VK_QUEUE_GRAPHICS_BIT = Number,
+--: 	VK_SHADER_STAGE_FRAGMENT_BIT = Number,
+--: 	VK_SHADER_STAGE_VERTEX_BIT = Number,
+--: 	VK_SUCCESS = Number,
+--: 	VK_TIMEOUT = Number }
+
+return function(library)
+	--: is(library, Library)
+	return library
+end

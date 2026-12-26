@@ -14,6 +14,7 @@ typedef struct win_watch win_watch;
 typedef struct win_container win_container;
 typedef struct win_program win_program;
 typedef struct win_window win_window;
+typedef struct win_trashing win_trashing;
 
 // "win-1". Another number as soon as anything here changes.
 const char *win_version(void);
@@ -40,17 +41,22 @@ int win_about(int what, unsigned char *room, size_t size);
 #define WIN_LANGUAGE 5 // such as "de-DE"
 #define WIN_TEMPORARY 6
 #define WIN_CERTIFICATES 8 // whom this user trusts to say who a server is, in PEM
+#define WIN_SHARED_DATA 9 // where programs keep what goes along with this user to other computers (FOLDERID_RoamingAppData)
 #define WIN_ZONE 7 // how clocks change here, as POSIX writes it, with "<" and ">" around names
 // Takes a name for this user. 1: nobody had it, 0: somebody has. It's free again when this process ends. Whoever takes it after that wakes this process: win_was_called.
 int win_only_one(const char *name);
 // Whether somebody has called for the one that is there, since this was asked last.
 int win_was_called(void);
+// Whether programs are to be dark: 1 or 0. After the first call, a change of it wakes this process.
+int win_is_dark(void);
 
 // Files -------------------------------------------------------------------------------------------
 
 win_file *win_open(const char *path, int how);
 #define WIN_READ 0
 #define WIN_CREATE 1 // to read and write; fails if there is something
+#define WIN_HOLD 2 // a file, a folder or a link, whose name and that of all folders around it stay until it's closed
+#define WIN_HOLD_TARGET 3 // the same with what a link leads to
 // What a program has written about a file: a stream of its own beside the content (NTFS). name: "" for a list of all, which is only read: names, each with a zero after it.
 win_file *win_open_note(const char *path, const char *name, int how);
 void win_close(win_file *file);
@@ -62,9 +68,11 @@ int win_seek(win_file *file, long long at);
 // Waits until the disk has it.
 int win_sync(win_file *file);
 // about: WIN_ABOUT numbers: kind (WIN_FILE and so on), whether it can be written, size, when it changed (seconds since 1970, and nanoseconds), the number of its disk, its own number
-// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before). follows: whether a link leads on
+// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before), when it was made (as before), whether Windows encrypts it by itself, with a key of its user's. follows: whether a link leads on
 int win_look(const char *path, int follows, double *about);
-#define WIN_ABOUT 11
+// The same of what is open.
+int win_look_open(win_file *file, double *about);
+#define WIN_ABOUT 14
 #define WIN_FILE 0
 #define WIN_FOLDER 1
 #define WIN_LINK 2
@@ -87,6 +95,13 @@ int win_do(int what, const char *from, const char *to);
 #define WIN_FREEZE 8 // nobody can write it until WIN_THAW
 #define WIN_THAW 9
 #define WIN_MAKE_OWN_FOLDER 10 // only this user, and who administers the computer, can look into it
+// Whether this user may write into it, by its rights and as it's marked: 1 or 0. Whether another program has it now makes no difference
+int win_can_write(const char *path);
+// Puts something into the Recycle Bin, which goes on by itself. Fails if Windows could only delete it for good.
+win_trashing *win_trash(const char *path);
+// WIN_NOT_YET, or writes where it is now, and returns the length.
+int win_trash_result(win_trashing *trashing, unsigned char *room, size_t size);
+void win_trash_close(win_trashing *trashing);
 // Writes where a link leads, as it's written, or where a path really is. Returns the length, which is larger than size if it doesn't fit.
 int win_read_link(const char *path, unsigned char *room, size_t size);
 int win_real_path(const char *path, unsigned char *room, size_t size);
@@ -175,6 +190,8 @@ int win_window_number(win_window *window);
 int win_window_name(win_window *window, const char *title);
 int win_window_put(win_window *window, int x, int y, int w, int h);
 int win_window_least(win_window *window, int w, int h);
+// While an edge of it is pulled, it stays so many times as wide as it's high; 0: as it's pulled.
+int win_window_shape(win_window *window, double shape);
 // How much at its edges isn't a part of it for the pointer.
 int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 // about: WIN_WINDOW_ABOUT numbers: x, y, w, h; the same with a title bar and borders; device pixels for each logical one; 1 if it's minimized, 2 if it's as large as the screen, or 0
@@ -184,6 +201,7 @@ int win_window_about(win_window *window, double *about);
 int win_window_draw(win_window *window, const unsigned int *pixels, size_t count, int w, int h, int x0, int y0, int x1, int y1);
 // Shows what was drawn, and the window itself if it wasn't seen yet. WIN_FRAME says when the screen can take the next picture.
 int win_window_present(win_window *window);
+// In front of the others, if Windows lets this program do that now, or else the taskbar points at it. One that is minimized comes back.
 int win_window_take_keyboard(win_window *window);
 // The pointer, whose button is pressed, moves it, or an edge. edge: 0 to move, or 1 left, 2 right, 3 top, 4 top-left, 5 top-right, 6 bottom, 7 bottom-left, 8 bottom-right
 int win_window_grab(win_window *window, int edge);
