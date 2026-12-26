@@ -24,6 +24,12 @@ function SAVERS.of_ffmpeg(world)
 	return require("media.ffmpeg_saver")({ workshop = own, memory = memory, painter = painter(world), mixer = mixer(world) }), place
 end
 
+function CUTTERS.of_our_own(world) return wav.cutter(world.tools) end
+function CUTTERS.of_ffmpeg(world)
+	local own, place = shop(world, "ffmpeg", "FFMPEG")
+	return require("media.ffmpeg_cutter")({ workshop = own, looking = workshops.new({ tools = world.tools, program = assert(world.commands.open(world.need("ffprobe", "FFPROBE"))), place = world.commands.place(place.path, "write"), folder = world.folder(place.path), environment = {} }) })
+end
+
 local function open(world, file)
 	local own = world.directory()
 	local opener = require("media.ffmpeg_opener")({ tools = world.tools, memory = memory, ffmpeg = assert(world.commands.open(world.need("ffmpeg", "FFMPEG"))), ffprobe = assert(world.commands.open(world.need("ffprobe", "FFPROBE"))),
@@ -190,6 +196,62 @@ function ONLY.sound_smaller(world)
 	end
 end
 
+local function new_place(world, name) return { folder = world.folder(world.directory().path), name = name } end
+function CUTS.sound(world, cutter)
+	local film = sound_film(7, changing(7), { title = "T" })
+	local file = save(world, SAVERS.of_our_own(world), film, { format = { name = "WAV", ending = "wav", most_sounds = 1, can_be_exact = true }, quality = { is = "exact" } }, "all.wav").value
+	local first = world.value(function(told) return cutter.cut(file, 0, 2.3, new_place(world, "a.wav"), told) end)
+	eq(#first.losses, 0)
+	local cut = first.value
+	eq(cut.from_seconds, 0)
+	assert(cut.to_seconds >= 2.3 and cut.to_seconds < 2.4, cut.to_seconds)
+	local second = world.value(function(told) return cutter.cut(file, cut.to_seconds, 5.7, new_place(world, "b.wav"), told) end).value
+	near(second.from_seconds, cut.to_seconds, 1e-6)
+	local count = math.floor((second.to_seconds - second.from_seconds) * 48000 + 0.5)
+	local opened = open(world, second.file)
+	near(opened.seconds, count / 48000, 1e-6, cutter.name)
+	local function same(got, wanted, size) for i = 0, size * 2 - 1, 7 do if got:get(i) ~= wanted:get(i) then error(("%s: sample %d is %g and not %g"):format(cutter.name, i, got:get(i), wanted:get(i))) end end end
+	same(samples(world, opened.sounds[1].sound, 48000, 2, 0, count), samples(world, film.sounds[1].sound, 48000, 2, math.floor(second.from_seconds * 48000 + 0.5), count), count)
+	-- Joined again, it's as it was.
+	local both = world.value(function(told) return cutter.join({ cut.file, second.file }, new_place(world, "c.wav"), told) end)
+	count = math.floor(second.to_seconds * 48000 + 0.5)
+	same(samples(world, open(world, both.value).sounds[1].sound, 48000, 2, 0, count), samples(world, film.sounds[1].sound, 48000, 2, 0, count), count)
+	-- What can't be.
+	local other = save(world, SAVERS.of_our_own(world), film, { format = { name = "WAV", ending = "wav", most_sounds = 1, can_be_exact = true }, quality = { is = "exact" }, samples_per_second = 8000 }, "other.wav").value
+	eq(world.ask(function(told) return cutter.join({ file, other }, new_place(world, "no.wav"), told) end).is, "failed")
+	eq(world.ask(function(told) return cutter.join({}, new_place(world, "no.wav"), told) end).is, "failed")
+	eq(world.ask(function(told) return cutter.cut(file, 3, 3, new_place(world, "no.wav"), told) end).is, "failed")
+	eq(world.ask(function(told) return cutter.cut(file, 20, 30, new_place(world, "no.wav"), told) end).is, "failed")
+end
+function ONLY.cutting_films(world)
+	local cutter, film = CUTTERS.of_ffmpeg(world), { seconds = 13, picture = moving(128, 36), pictures_per_second = 10, sounds = { { sound = changing(13) } }, subtitles = {}, chapters = { { at_seconds = 0, title = "A" }, { at_seconds = 7, title = "B" } }, about = { title = "T" } }
+	local saver = SAVERS.of_ffmpeg(world)
+	for _, name in ipairs({ "H.264 in MP4", "VP9 in WebM" }) do
+		local format = format_of(saver, name)
+		local file = save(world, saver, film, { format = format, quality = { is = "bits per second", pictures = 300000, each_sound = 64000 } }, "all." .. format.ending).value
+		local whole = open(world, file)
+		local both = world.value(function(told) return cutter.cut(file, 6, 8, new_place(world, "cut." .. format.ending), told) end)
+		local cut = both.value
+		-- Every 5 s there's one to begin with.
+		near(cut.from_seconds, 5, 0.03, name)
+		near(cut.to_seconds, 10, 0.03, name)
+		eq(#both.losses, 1)
+		local opened = open(world, cut.file)
+		near(opened.seconds, 5, 0.06, name)
+		eq(opened.about.title, "T")
+		for _, at in ipairs({ 0, 1.3, 4.9 }) do near(images.difference(paint(world, opened.picture, at + 0.05), paint(world, whole.picture, cut.from_seconds + at + 0.05)).largest, 0, 0, name .. ", " .. at) end
+		-- The sound still belongs to its picture: the tone changes with each whole second.
+		local got, crossings = samples(world, opened.sounds[1].sound, 48000, 2, 52800, 38400), 0
+		for i = 1, 38399 do if got:get(i * 2 - 2) < 0 and got:get(i * 2) >= 0 then crossings = crossings + 1 end end
+		near(crossings, 0.8 * 900, 1, name)
+		local rest = world.value(function(told) return cutter.cut(file, 10.5, 99, new_place(world, "rest." .. format.ending), told) end).value
+		near(rest.from_seconds, 10, 0.03, name)
+		local joined = open(world, world.value(function(told) return cutter.join({ rest.file, cut.file }, new_place(world, "joined." .. format.ending), told) end).value)
+		near(joined.seconds, 8, 0.1, name)
+		assert(images.difference(paint(world, joined.picture, 4.05), paint(world, whole.picture, 6.05)).largest < 0.35, name)
+	end
+end
+
 local tests = {}
-for _, one in ipairs({ { SAVERS, SAVES }, { { with_ffmpeg = function() end }, ONLY } }) do for name, test in pairs(neighbors.each(support, one[1], one[2])) do tests[name] = test end end
+for _, one in ipairs({ { SAVERS, SAVES }, { CUTTERS, CUTS }, { { with_ffmpeg = function() end }, ONLY } }) do for name, test in pairs(neighbors.each(support, one[1], one[2])) do tests[name] = test end end
 return tests
