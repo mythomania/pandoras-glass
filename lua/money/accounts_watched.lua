@@ -9,7 +9,7 @@ local days_watched = require("times.days_watched")
 
 --: Account_read_balances = { does = "accounts.Account.read_balances", on = accounts.Account, result = Optional(results.Result(List(accounts.Balance))) }
 --: Account_list_bookings = { does = "accounts.Account.list_bookings", on = accounts.Account, part = Number, result = Optional(results.Result(watching.SomeOf(accounts.Booking))) }
---: Accounts_list_accounts = { does = "accounts.Accounts.list_accounts", on = accounts.Accounts, result = Optional(results.Result(results.WithLosses(List(accounts.Account)))) }
+--: Accounts_list_accounts = { does = "accounts.Accounts.list_accounts", on = accounts.Accounts, result = Optional(results.Result(watching.SeenWithLosses(List(accounts.Account)))) }
 --: Call = OneOf(Account_read_balances, Account_list_bookings, Accounts_list_accounts)
 --: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Account = Optional(Function({ accounts.Account }, {})), Accounts = Optional(Function({ accounts.Accounts }, {})) }

@@ -24,7 +24,7 @@ local repeats_watched = require("times.repeats_watched")
 --: Event_change = { does = "calendar.Event.change", on = Event, given = EventChanges, result = Optional(results.Result(Event)) }
 --: Event_remove = { does = "calendar.Event.remove", on = Event, result = Optional(results.Result(results.Nothing)) }
 --: Event_answer = { does = "calendar.Event.answer", on = Event, given = calendar.Answer, result = Optional(results.Result(Event)) }
---: Calendar_list_events = { does = "calendar.Calendar.list_events", on = calendar.Calendar, given = calendar.Period, result = Optional(results.Result(results.WithLosses(List(Event)))) }
+--: Calendar_list_events = { does = "calendar.Calendar.list_events", on = calendar.Calendar, given = calendar.Period, result = Optional(results.Result(watching.SeenWithLosses(List(Event)))) }
 --: Calendar_add_event = { does = "calendar.Calendar.add_event", on = calendar.Calendar, given = NewEvent, result = Optional(results.Result(Event)) }
 --: Calendar_follow_changes = { does = "calendar.Calendar.follow_changes", on = calendar.Calendar, heard = Optional(watching.Heard(EventHappening)) }
 --: Calendar_remove_with_all_events = { does = "calendar.Calendar.remove_with_all_events", on = calendar.Calendar, result = Optional(results.Result(results.Nothing)) }
