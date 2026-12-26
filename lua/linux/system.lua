@@ -21,6 +21,7 @@
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
 --     glyphs: text.glyphs, for draw.list's replay
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
+--     stands() -> window.stands' Stands, or nil where the desktop doesn't tell where windows are
 --     problem_with_window(where) -> why no window can be there, by window.places, or nil
 --     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
@@ -73,6 +74,8 @@ local compose_files = require("input.compose_files")
 local companions = require("linux.companions")
 local connections = require("linux.connections")
 local hyprland = require("wayland.hyprland")
+local stands = require("window.stands")
+local sway = require("wayland.sway")
 local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
@@ -371,9 +374,10 @@ return function(opts)
 	-- Hyprland's own socket: one question each, and its answer until it closes.
 	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
 	local connect_stream = connections(opts.c, memory, socket)
-	local desktop = runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
-		--: is(text, String); is(told, Function({ Optional(String) }, {}))
-		local own = signature and socket.connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", false)
+	-- size_of(so far): how long the answer is as a whole, nil: unknown, until the other side closes.
+	local function ask_at(path, text, size_of, told)
+		--: is(path, String); is(text, String); is(size_of, Function({ String }, { Optional(Number) })); is(told, Function({ Optional(String) }, {}))
+		local own = socket.connect(path, false)
 		local fd = own and own.fd
 		if not fd then return told(nil) end
 		opts.c.fcntl_F_SETFL(fd, opts.c.O_NONBLOCK)
@@ -384,11 +388,35 @@ return function(opts)
 			stream:close()
 			return told(nil)
 		end
-		streams.link(stream, { got = function(data)
+		local link, whole = nil, nil --: is(link, Optional(streams.Link)); is(whole, Optional(Number))
+		link = streams.link(stream, { got = function(data)
 			size = size + #data
 			if size < MOST_ANSWERED then pieces[#pieces + 1] = data end
-		end, ended = function() told(size < MOST_ANSWERED and size > 0 and table.concat(pieces) or nil) end })
+			if not whole then whole = size_of(table.concat(pieces)) end
+			if whole and size >= whole and link then
+				link:close()
+				told(size < MOST_ANSWERED and table.concat(pieces) or nil)
+			end
+		end, ended = function() told(size < MOST_ANSWERED and size > 0 and not whole and table.concat(pieces) or nil) end })
+	end
+	--: is_function(ask_at, { String, String, Function({ String }, { Optional(Number) }), Function({ Optional(String) }, {}) }, {})
+	local function until_closed() return nil end
+	--: is_function(until_closed, { String }, { Optional(Number) })
+	local desktop = runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
+		--: is(text, String); is(told, Function({ Optional(String) }, {}))
+		if not signature then return told(nil) end
+		ask_at(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", text, until_closed, told)
 	end }) or nil
+	local sway_socket = env("SWAYSOCK")
+	local in_sway = sway_socket and sway.new({ pid = opts.c.getpid(), log = log, ask = function(message, size_of, told)
+		--: is(message, String); is(size_of, sway.Size); is(told, Function({ Optional(String) }, {}))
+		ask_at(sway_socket, message, size_of, told)
+	end }) or nil
+	local function stands_now()
+		if signature and desktop then return desktop.stands end
+		return in_sway
+	end
+	--: is_function(stands_now, {}, { Optional(stands.Stands) })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)
@@ -494,6 +522,7 @@ return function(opts)
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
+		stands = stands_now,
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,

@@ -200,7 +200,7 @@ local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do
 	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
-	tools[i] = require("lens.in_window")(kind)
+	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, log = log }, kind)
 end
 
 program = require("everything.program").new({ tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,

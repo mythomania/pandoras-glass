@@ -203,6 +203,7 @@ return function(opts)
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
+		stands = function() return nil end,
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		open_index = index.open,

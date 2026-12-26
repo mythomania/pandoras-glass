@@ -13,6 +13,7 @@
 --     own.place(told): told(place) where it is, by window.placed; nil: it can't be read, or it fills the screen
 --     own.prepare(place): reads the monitors and workspaces, before the window is shown, so that it's not seen elsewhere first. own.put(done, told): puts it to that place, once it is shown.
 --       done(): it's there. told(workspace): the one that it's on, if that isn't visible. The visible workspaces stay as they are
+--   hyprland.stands: window.stands' Stands
 --     own.go_to(): the workspace of the window becomes visible, and the window gets the keyboard
 --
 -- It's only asked for windows, monitors and workspaces, and only told what to do with those of this program; its settings stay as they are. What isn't understood is said in the log once, and then nothing happens.
@@ -21,6 +22,7 @@
 -- (ViewHitTester.cpp). So a press on something beside it can't move it.
 local json = require("web.json")
 local placed = require("window.placed")
+local stands = require("window.stands")
 local values = require("web.values")
 
 local M = {}
@@ -43,7 +45,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 -- on: the names of the workspaces, as Hyprland is told them, with the name of the monitor that each is on.
 -- seen: those that are shown on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
---: Hyprland = { window = Function({ String }, { Own }) }
+--: Hyprland = { stands = stands.Stands, window = Function({ String }, { Own }) }
 
 
 -- AGAIN: polls between two checks of whether the window's workspace is visible. RESTING: polls without movement until polling slows down.
@@ -542,7 +544,66 @@ function M.new(o)
 	end
 	--: is_function(go_to, { String }, {})
 
-	return { window = function(tag)
+	-- Where it's drawn among those of its workspace: tiled ones, those that float, the one that fills the screen, those that may lie over that, and pinned ones. A special workspace lies over the others.
+	local function rank_of(f, is_filled)
+		--: is(f, Map(String, Json)); is(is_filled, Boolean)
+		-- These were booleans before 0.42.
+		local fills = f.fullscreen ~= 0 and f.fullscreen ~= false
+		local rank = fills and 2 or f.pinned == true and 4 or is_filled and f.allowedOverFullscreen == true and 3 or f.floating == true and 1 or 0
+		return rank + (values.text(values.fields(f.workspace).name):find("^special") and 5 or 0)
+	end
+	--: is_function(rank_of, { Map(String, Json), Boolean }, { Number })
+	local function standing_in(clients, monitors)
+		--: is(clients, Json); is(monitors, Json)
+		local standing, seen, filled = { screens = {}, windows = {} }, {}, {} --: is(standing, stands.Standing); is(seen, Set(String)); is(filled, Set(String))
+		for _, each in ipairs(values.items(monitors)) do
+			local screen, f = screen_from(each), values.fields(each)
+			standing.screens[#standing.screens + 1] = { name = screen.name, x = screen.x, y = screen.y, w = screen.w, h = screen.h }
+			for _, shown in ipairs({ f.activeWorkspace, f.specialWorkspace }) do seen[values.text(values.fields(shown).name)] = true end
+		end
+		local shown = {} --: is(shown, List(Map(String, Json)))
+		for _, each in ipairs(values.items(clients)) do
+			local f = values.fields(each)
+			local workspace = values.text(values.fields(f.workspace).name)
+			-- hidden: behind another one of its group.
+			if f.mapped == true and f.hidden == false and (f.pinned == true or workspace ~= "" and seen[workspace]) then
+				shown[#shown + 1] = f
+				if f.fullscreen ~= 0 and f.fullscreen ~= false then filled[workspace] = true end
+			end
+		end
+		-- Within a rank, its list has them from back to front.
+		for rank = 0, 9 do
+			for _, f in ipairs(shown) do
+				if rank_of(f, filled[values.text(values.fields(f.workspace).name)] or false) == rank then
+					local at, size, tag = values.items(f.at), values.items(f.size), nil --: is(tag, Optional(String))
+					if f.pid == o.pid and type(f.xdgTag) == "string" and f.xdgTag ~= "" then tag = f.xdgTag end
+					standing.windows[#standing.windows + 1] = { tag = tag, x = values.number(at[1]), y = values.number(at[2]), w = values.number(size[1]), h = values.number(size[2]) }
+				end
+			end
+		end
+		return standing
+	end
+	--: is_function(standing_in, { Json, Json }, { stands.Standing })
+	local all_stands = { keeps_press = false, popups_above = false, look = function(told)
+		-- In one batch, so that both are from the same moment. Neither has empty lines in it, as strings are escaped.
+		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
+			--: is(answer, Optional(String))
+			local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
+			local clients, monitors = first and json.is_utf8(first) and json.read(first) or nil, second and json.is_utf8(second) and json.read((second:gsub("%s+$", ""))) or nil
+			local standing = clients ~= nil and monitors ~= nil and attempt(function() return standing_in(clients, monitors) end) or nil
+			if not standing then complain("where the windows are can't be read") end
+			told(standing)
+		end)
+	end, focus = function(tag, x, y)
+		find(tag, function(found)
+			-- It would put the pointer in the middle of the window.
+			if found then say("giving a window the keyboard", { ("[[BATCH]]/dispatch hl.dsp.focus({ window = \"address:%s\" });/dispatch hl.dsp.cursor.move({ x = %d, y = %d })"):format(found.address, rounded(x), rounded(y)),
+				("[[BATCH]]/dispatch focuswindow address:%s;/dispatch movecursor %d %d"):format(found.address, rounded(x), rounded(y)) }, nothing) end
+		end)
+	end }
+	--: is(all_stands, stands.Stands)
+
+	return { stands = all_stands, window = function(tag)
 		--: is(tag, String)
 		-- What prepare() has read; waiting: put() goes on once it's there.
 		local wanted, now, is_reading, waiting = nil, nil, false, nil
