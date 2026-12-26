@@ -51,6 +51,12 @@ export class Field {
 			select_all() {
 				this.is_selected = true;
 			},
+			/** Of the window's text, whose places are bytes: as many UTF-16 units from there, which is enough for guessing its size. @param {number} from @param {number} to */
+			between(from, to) {
+				return this.text.slice(from, to);
+			},
+			/** For whom keeps what is typed. @type {((how: string, edit: undefined) => void) | undefined} */
+			heard: undefined,
 			/** @param {string} text */
 			set_text(text) {
 				this.text = text;
@@ -125,6 +131,8 @@ export class Field {
 
 	/** @param {boolean} _is_forth */
 	step(_is_forth) {}
+	/** Nothing before this can be taken back. */
+	start_over() {}
 
 	text() {
 		this.#changes.read("");
@@ -176,6 +184,7 @@ export class Field {
 		const { text } = this.on;
 		if (text === this.before) return;
 		this.before = text;
+		this.on.heard?.("typed", undefined);
 		this.#changed?.(() => text);
 	}
 
