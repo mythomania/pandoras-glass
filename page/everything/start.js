@@ -374,7 +374,7 @@ function find(from, got, list) {
 	 * @param {Ask} ask
 	 * @returns {Source}
 	 */
-	const always = (id, ask) => ({ id, label: shipped.sources.get(id)?.label ?? id, scope: shipped.sources.get(id)?.scope ?? [], asked: "always", open: () => [{ ask }, undefined] });
+	const always = (id, ask) => ({ id, label: shipped.sources.get(id)?.label ?? id, scope: shipped.sources.get(id)?.scope ?? [], asked: "always", is_at_once: id !== "files", open: () => [{ ask }, undefined] });
 	/** As everything.program has them on the computer. @type {Source[]} */
 	const searched = [];
 	if (!got) searched.push(always("actions", (typed, add, ended) => {
@@ -418,7 +418,7 @@ function find(from, got, list) {
 			ended();
 		}, got ? "names" : reads_all ? "all" : "indexed");
 	}));
-	if (!got) for (const id of search?.sources ?? []) searched.push({ ...always(id, () => undefined), open: ({ copy }) => [{ ask: (words, add, ended) => asked_of(id, words, copy, add, ended) }, undefined] });
+	if (!got) for (const id of search?.sources ?? []) searched.push({ ...always(id, () => undefined), is_at_once: false, open: ({ copy }) => [{ ask: (words, add, ended) => asked_of(id, words, copy, add, ended) }, undefined] });
 	const [mine, why] = finders.open({
 		list, show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched,
 		open: go, picked: (at) => got?.(at), small: small_of,
