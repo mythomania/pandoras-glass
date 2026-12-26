@@ -42,6 +42,19 @@ local function begin_of(text, most)
 end
 --: is_function(begin_of, { String, Number }, { String })
 
+local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
+-- A rule in the place of another one. Each is made once, as another table is another rule.
+local placed = {} --: is(placed, Map(looks.Rule, looks.Rule))
+local function seen_as(name, rule)
+	--: is(name, String); is(rule, looks.Rule)
+	local known = placed[rule]
+	if known then return known end
+	local new = { name = name, before = rule.before, color = rule.color, size = rule.size, weight = rule.weight } --: is(new, looks.Rule)
+	placed[rule] = new
+	return new
+end
+--: is_function(seen_as, { String, looks.Rule }, { looks.Rule })
+
 -- Rules that are the same at each level but for how far in they are.
 local by_level = {} --: is(by_level, Map(String, looks.Rule))
 local function at_level(name, level, color)
@@ -111,9 +124,9 @@ return function()
 				if typed and typed.what == "name" then out[1] = field_cell(typed, name_look)
 				else
 					local children = {} --: is(children, List(things.Thing))
-					if holds and one.count > 0 then children[1] = { kind = "group", key = "mark", look = { name = "mark" }, children = { { kind = "text", key = "sign", look = rule(line.is_open and "open" or "closed"), text = "" } } } end
+					if holds and one.count > 0 then children[1] = { kind = "group", key = "mark", look = MARKED, children = { { kind = "text", key = "sign", look = rule(line.is_open and "open" or "closed"), text = "" } } } end
 					local said = one.name
-					children[#children + 1] = { kind = "text", key = "said", look = said and rule("said") or { name = "said", color = rule("much").color }, text = said or one.index > 0 and tostring(one.index - 1) or "" }
+					children[#children + 1] = { kind = "text", key = "said", look = said and rule("said") or seen_as("said", rule("number")), text = said or one.index > 0 and tostring(one.index - 1) or "" }
 					out[1] = { look = name_look, thing = { kind = "group", key = "in", look = rule("in"), children = children } }
 				end
 				-- The value.
@@ -123,14 +136,14 @@ return function()
 				elseif holds then
 					local much = one.count == 0 and (one.kind == "record" and "{ }" or "[ ]") or one.count == 1 and "1 entry" or one.count .. " entries"
 					if not line.is_open and one.count > 0 then much = begin_of(structure.source(one):sub(1, 4 * SHORT):gsub("%s+", " "), SHORT) .. "  " .. much end
-					out[2] = { look = { name = "value", color = rule("much").color }, text = much }
+					out[2] = { look = seen_as("value", rule("much")), text = much }
 				elseif one.kind == "yes or no" and structure.can_change() then
 					local said = structure.source(one)
 					out[2] = { look = look, thing = { kind = "check", key = "yes", text = said, checked = said == "true" and "true" or "false", set = function() structure.press(key) end } }
 				elseif one.kind == "nothing" or one.kind == "yes or no" or one.kind == "number" then out[2] = { look = look, text = structure.source(one) }
 				else out[2] = { look = look, text = value_text(one) } end
 				local why, behind = one.why, one.behind
-				if why or behind then out[3] = { look = why and { name = "note", size = rule("wrong").size, weight = rule("wrong").weight } or rule("note"), text = why or behind or "" } end
+				if why or behind then out[3] = { look = why and seen_as("note", rule("wrong")) or rule("note"), text = why or behind or "" } end
 				return out
 			end
 			--: is_function(row, { String }, { List(things.Cell) })
@@ -161,7 +174,7 @@ return function()
 				local top, path, wrong, many = text.top(sheet), structure.path(), structure.wrong(), structure.mistakes()
 				--: is(top, List(things.Thing))
 				if now then
-					top[#top + 1] = { kind = "field", key = "search", look = sheet.search, label = "Find in this", field = now, search = true, done = function(how)
+					top[#top + 1] = { kind = "field", key = "search", label = "Find in this", field = now, search = true, done = function(how)
 						if how == "enter" then
 							structure.find(now:text())
 							now:ask()
@@ -170,13 +183,18 @@ return function()
 					end }
 				end
 				top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "The whole file" or path }
-				if wrong then top[#top + 1] = { kind = "text", key = "wrong", look = sheet.wrong, text = wrong } end
+				if wrong then top[#top + 1] = { kind = "text", key = "wrong", look = sheet.trouble, text = wrong } end
 				if many and many > 0 then top[#top + 1] = { kind = "button", key = "next_mistake", look = sheet.choice, text = (many == 1 and "1 mistake" or many .. " mistakes") .. ": show the next", press = structure.next_mistake } end
 				return { title = around.thing.name, look = sheet, top = top, main = { kind = "table", key = "all", look = sheet.table, row_look = sheet.row, name = around.thing.name, columns = { { name = "Name" }, { name = "Value" }, { name = "Note" } }, source = list.o.source, row = row, list = list } }
 			end
 			--: is_function(structure_page, {}, { things.Page })
 
-			local tool = { id = "structure", stays = true, says = "Enter: change the value · Insert: add · Delete: remove · Alt+↑ ↓: move", begin = function() structure.let_change(true) end, finish = function() structure.let_change(false) end, give_up = structure.give_up } --: is(tool, way.Tool)
+			local tool = { id = "structure", stays = true, says = "Enter: change the value · Insert: add · Delete: remove · Alt+↑ ↓: move", begin = function() structure.let_change(true) end, finish = function() structure.let_change(false) end, give_up = function()
+				if structure.give_up() then return true end
+				if not searched then return false end
+				end_search()
+				return true
+			end } --: is(tool, way.Tool)
 			local tools = { tool } --: is(tools, List(way.Tool))
 			local history = { text = "typing", can = text.history.can, step = text.history.step } --: is(history, way.History)
 			local view = nil --: is(view, Optional(way.View))
@@ -218,8 +236,13 @@ return function()
 				local sheet = around.seen("text", around.thing).text(scale)
 				return { title = around.thing.name, look = sheet, top = text.top(sheet), main = { kind = "field", key = "text", label = around.thing.name, field = text.field } }
 			end, size = function()
-				local lines = 0
-				for _ in text.begun:gmatch("\n") do lines = lines + 1 end
+				local lines, source = 1, list.o.source
+				for i = 1, math.min(source.count(), 40) do
+					local key = source.key_at(i)
+					local line = key and structure.line(key)
+					lines = lines + (line and (line.entry.why or line.entry.behind) and 1.75 or 1)
+				end
+				if structure.mistakes() ~= 0 then lines = lines + 2 end
 				local high = lines * around.person.style(16).size * 1.75 + AROUND
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = text.close, unsaved = text.unsaved, out = function()

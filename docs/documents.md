@@ -78,7 +78,7 @@ only told if no text that it is about has changed since. That of Lua says nothin
 
 ## Data files, and settings
 
-**Designed, not built.** JSON (also with comments, and with one value on each line), YAML and TOML. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the
+**JSON is built** (also with comments, and with one value on each line), up to 4 MB; YAML, TOML and all else here is designed. What differs from the design is said at the first step below. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the
 source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
 That settings are data with a description of what is allowed, and so need no editor of their own, is an LLM's conclusion. The user hasn't confirmed it.
@@ -86,19 +86,22 @@ That settings are data with a description of what is allowed, and so need no edi
 ### What one sees and does
 
 **A data file opens as what is in it:** a line for each entry, its name on the left and its value on the right, further in for each level. Lists and records open and close; a closed one shows how it begins and how many are in it. Comments stand
-where they are in the file, pale. A list of records is a table (`ui/grid.lua`). "As text" and "As structure" change to the other in the same window, at the same entry. Both can also be open side by side.
+where they are in the file, pale. A list of records is a table (`ui/grid.lua`). "Show as text" and "Show as structure" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
 
 **While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
-as that; "As text" and "As number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as JSON, YAML or TOML and written as this file writes it.
+as that; "Make the value a text" and "a number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as JSON, YAML or TOML and written as this file writes it.
 
 | key | |
 |---|---|
 | Up, Down, Home, End, Right, Left | as in ARIA's [treegrid](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/): to the next, the ends, open, close or to the one that it's in |
 | F2, Enter; Escape | type into the value, done; as it was |
 | Alt+Up, Alt+Down | moves the entry |
+| Insert | adds one: its name, Enter, its value. Into what is open or empty, else behind where one is |
+| F8 | the next mistake |
+| Ctrl+E, Escape | done editing |
 | Delete; Ctrl+C, X, V; Ctrl+F; Ctrl+Z; Ctrl+S | as everywhere |
 
-F2 and Enter are taken for the window now ("Rename", "Done editing"); a table needs them first, too. Where one is, `services.web.ports[0]`, stands above and can be copied. A screen reader hears name, value, kind, level, which of how many, what is
+F2, Enter, Delete and copying are the tree's as long as it has the keys, and not the window's: Delete would otherwise put the file in the trash (`Input:uses`). While it's only looked at, they say so. Where one is, `services.web.ports[0]`, stands above and can be copied. A screen reader hears name, value, kind, level, which of how many, what is
 wrong and the explanation.
 
 **With a description,** what isn't set is there as well, pale, with what holds then; typing into it sets it. An explanation shows at the entry one is on. What is wrong or missing is marked at its place, and "Next problem" goes there.
@@ -198,7 +201,9 @@ its name. *Not tried.*
 
 ### In which order
 
-1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. For this, what `ways/text.lua` does with a file becomes a part that both use.
+1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
+   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. *Missing:* which view comes first is the structure, and what was chosen is kept with the window; the setting for all, a type or a function of the file's size isn't there yet.
 2. **The look as settings:** its description, trying, writing once, joining, the file that can't be written.
 3. **YAML and TOML,** and the three readers become one.
 4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
@@ -214,7 +219,7 @@ It would do what stands first. Only 1 to 3 matter before the second step is done
 
 1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
    when the program ends?
-2. **Does a data file open as structure,** with the text one key away, and what was chosen for it is remembered? Or as text?
+2. **From what size on does a data file open as text?** It opens as structure, which they agreed to, "or depends on size". Now it never opens as text by itself.
 3. **Is their `look.json` made by Home Manager?** Then the lines to put in could be Nix as well. JSON until they say.
 4. **May SchemaStore's list ship with the program?** It says which description belongs to which name of a file, so `package.json` has one without being told. The descriptions themselves would still only be fetched after a yes. It doesn't ship until they say so.
 5. **What else is "etc"?** After these three: `.env`, INI and `.desktop`. Or XML or others first?

@@ -130,16 +130,16 @@ function M.new(look, is_blurred)
 		local known = datas[size] or looks.sheet({
 			page = { fill = ground, color = inked, size = letters * size, across = 0.5 * space, down = 0.5 * space },
 			top = { across = 0.5, bottom = 0.375 },
-			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, search = {},
+			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, field = { across = 0.25 },
 			choice = { fill = over, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
 			table = { when = { { active = true, ring = looks.NONE } } },
-			row = { lay = { kind = "places", gap = 0.75, columns = { { kind = "share", of = 2 }, { kind = "share", of = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, across = 0.5, down = 0.1875, round = 0.375 * round,
+			row = { lay = { kind = "places", columns = { { kind = "share", of = 2 }, { kind = "share", of = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, across = 0.5, down = 0.1875, round = 0.375 * round,
 				when = { { hovered = true, fill = over }, { chosen = true, fill = soft }, { active = true, ring = accented } } },
 			["in"] = { lay = { kind = "places", gap = 0.375, columns = { { kind = "fixed", size = 0.625 }, { kind = "share", of = 1 } }, lines = { { "mark", "said" } } } },
 			-- Triangles, as only what the row says of itself is read to those who can't see it.
 			closed = { least_h = 0.625, most_h = 0.625, fill = color("pale", window_pale), cut = { kind = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
 			open = { least_h = 0.625, most_h = 0.625, fill = color("pale", window_pale), cut = { kind = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
-			said = {}, value = {}, comment = { color = palest }, note = { color = palest, size = 0.875 }, much = { color = palest }, wrong = { size = 0.875, weight = 600 },
+			said = {}, number = { color = palest }, value = { before = 0.75 }, comment = { color = palest }, note = { before = 0.75, color = palest, size = 0.875 }, much = { before = 0.75, color = palest }, wrong = { before = 0.75, size = 0.875 },
 		})
 		datas[size] = known
 		return known

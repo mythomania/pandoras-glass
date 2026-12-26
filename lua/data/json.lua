@@ -452,15 +452,10 @@ return function(o)
 				while low < high do
 					local middle = math.floor((low + high + 1) / 2)
 					local one = now.items[middle]
-					if one and one.first <= place then low = middle else high = middle - 1 end
+					if one and one.from <= place then low = middle else high = middle - 1 end
 				end
 				local one = now.items[low]
 				if not one then return out end
-				-- A comment that belongs to the next.
-				if one.kind == "comment" and place >= one.to then
-					local next_ = now.items[low + 1]
-					if next_ and next_.first <= place then one = next_ end
-				end
 				out[#out + 1] = one
 				if not is_open_kind(one.kind) or place <= one.value_from or place >= one.value_to then return out end
 				now = inside(one.value_from, one.key)

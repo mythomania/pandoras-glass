@@ -584,9 +584,14 @@ function M.new(o)
 		reveal(at - 1)
 	end, next_mistake = function()
 		up_to_date()
-		local line, all = active(), doc.mistakes()
+		local line, all, _, top = active(), {}, top_of(doc)
+		--: is(all, List(language.Mistake))
+		-- What is wrong with the whole is said by wrong(), and has no line to go to.
+		for _, one in ipairs(doc.mistakes()) do if not top or one.at ~= top.value_from then all[#all + 1] = one end end
 		local from, first = line and line.entry.value_from or -1, all[1]
-		if not first then return o.say("Nothing is wrong with how this is written.") end
+		if not first then
+			if top and top.why then return o.say(top.why) end 			return o.say("Nothing is wrong with how this is written.")
+		end
 		for _, one in ipairs(all) do
 			if one.at > from then
 				first = one
