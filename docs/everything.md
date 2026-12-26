@@ -176,9 +176,20 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 
 ## Status, December 27, 2026
 
-There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files: folders, images, texts, code with colors, tables, and JSON as a tree.
-Merged into the branch together, but not in that version yet: finding and replacing in files, sharing with a browser on another device (off by default), and the fixed lens on Hyprland.
-Being built: metadata of images, a view for films, editing in the browser, and the search index in the app. Documents, terminals and notes can be read by the code and have no view yet.
+There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files (evening state). It
+updates itself: it runs from a copy of its files and offers "Restart to update". What it shows and edits: folders, images (crop, drawing
+tools, metadata, exact JPEG crops), texts and code, tables, JSON as a tree, films, 3D models (glTF), symlinks. Around that: the search
+as launcher (files, actions, calculator, units, applications, open windows, notes and their tasks), the clipboard history, a color
+picker that reads alpha, dropping in from other programs, Delete permanently, sharing with a browser on another device (off by default),
+and drawing on a graphics card (off by default: `graphics_card` is "none").
+
+Merged into the branch together, but not in the user's version yet: limits and actions for model settings, the search index kept by its
+own process, notes found by their titles, links in shared folders. Being built: moving between file systems, comparing two things, edge
+smoothing for models, a faster index build.
+
+Not started, from what the user has named: converting between formats and automation (not designed), the diff view, language support
+of our own, documents, terminals, the magnifier and lenses, layered and interactive images, GNOME, KDE and Windows tried for real, macOS,
+the compositor. Open questions that work didn't wait for are in docs/questions.md.
 
 Defaults that Claude chose and the user was told about, but hasn't answered. All of them are to be adjustable: devices can only change files over encrypted connections; a folder is
 only indexed for search after a click; a cropped image keeps its location.
