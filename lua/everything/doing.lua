@@ -131,7 +131,7 @@ function M.new(o)
 				if found.is ~= "done" then return told("“" .. name .. "” isn't there any more.") end
 				local from, to = o.path_of(at), o.path_of(to_folder_at)
 				if from and to and o.trash.is_in(from) then
-					return o.trash.put_back(from, to .. "/" .. to_name, function(trouble)
+					return o.trash.put_back(from, to .. "/" .. to_name, nil, function(trouble)
 						if trouble then return why_not(to_folder_at, to_name, name .. ": " .. trouble, told) end
 						moved_there()
 					end)
@@ -152,7 +152,7 @@ function M.new(o)
 		local at = thing.in_folder(reach, folder_at, name)
 		local path = o.path_of(at)
 		if not path then return told(nil, "Only what is in a folder of this computer can go to the trash.") end
-		o.trash.put(path, function(now, why)
+		o.trash.put(path, nil, function(now, why)
 			local place, to_name = (now or ""):match("^(.*)/([^/]+)$")
 			if not place or not to_name then return told(nil, why) end
 			local to_folder_at = o.folder_at(place)

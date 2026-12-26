@@ -40,6 +40,8 @@ local sockets = require("linux.sockets")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local texts = require("windows.texts")
+local indexed = require("finding.indexed")
+local staying = require("files.staying")
 local thumbnails = require("picture.thumbnails")
 local trash = require("windows.trash")
 local turns_of = require("windows.turns")
@@ -176,15 +178,19 @@ return function(opts)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
-	-- On the same disk it's as well protected as what it's of, and gone with it.
-	local function may_keep(from, root)
-		--: is(from, String); is(root, String)
-		while not disk.kind(root) and path.dirname(root) ~= root do root = path.dirname(root) end
-		local real, own = disk.realpath(from), disk.realpath(root)
+	-- On the same disk it's as well protected as what it's of, and gone with it. TODO: what another disk is: BitLocker, a stick, a server
+	local function place_of(from, directory, _)
+		--: is(from, String); is(directory, String); is(_, Optional(staying.Staying))
+		local real, own = disk.realpath(from), disk.realpath(directory)
 		local one, other = real and disk.status(real), own and disk.status(own)
-		return one ~= nil and other ~= nil and one.device == other.device
+		local place = { is_encrypted = nil, is_removable = nil, needs_password = nil, disk = nil } --: is(place, indexed.Place)
+		if not one or not other or one.device ~= other.device then return place end
+		place.is_removable, place.needs_password = false, false
+		local is_encrypted = disk.is_encrypted(from)
+		if is_encrypted ~= nil then place.is_encrypted = is_encrypted and not disk.is_encrypted(directory) end
+		return place
 	end
-	--: is_function(may_keep, { String, String }, { Boolean })
+	--: is(place_of, indexed.PlaceOf)
 
 	return {
 		now_ms = now_ms,
@@ -198,6 +204,14 @@ return function(opts)
 		replace_file = disk.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		place_of = place_of,
+		staying = function(at)
+			--: is(at, String)
+			return staying.new({ read = function() return (disk.read_file(at)) end, replace = function(text)
+				local ok, why = disk.replace_file(at, text)
+				return not ok and (why or "it can't be written") or nil
+			end })
+		end,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms }),
 		open_picture = picture.open,
@@ -225,12 +239,12 @@ return function(opts)
 			end)
 		end,
 		zone = zone,
-		small_looks = function(most_bytes)
-			--: is(most_bytes, Function({}, { Number }))
+		small_looks = function(o)
+			--: is(o, { staying = staying.Staying, most_bytes = Function({}, { Number }) })
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = disk, may_keep = may_keep, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
-				name = opts.app_id, most_bytes = most_bytes, log = log })
+			return thumbnails.new({ files = disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
+				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
 		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
 		only_one = function(name, asked)
