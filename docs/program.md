@@ -82,7 +82,7 @@ All fields are in the header of `look.lua`. Without `as` it's dark or light as t
 Things go through the clipboard or by the hand (`everything/handed.lua`): in the program as themselves, to other programs as files. "Take" and "put" move, "copy" and "put" copy, pulling moves. Into a folder it goes there. Nowhere in particular it goes
 into `$XDG_DATA_HOME/everything/things` and is there as a window. From other programs it's always a copy.
 
-Nothing is written over: a name that is taken gets a number, and the system's own call makes sure of it. A file whose rights say it's only for reading isn't replaced. What is removed goes to the desktop's bin (freedesktop.org, Trash).
+Nothing is written over: a name that is taken gets a number, and the system's own call makes sure of it. A file whose rights say it's only for reading isn't replaced. What is removed goes to the trash of the desktop (`files/trash.lua`: freedesktop.org's on Linux, the Recycle Bin on Windows).
 
 ## Windows
 
