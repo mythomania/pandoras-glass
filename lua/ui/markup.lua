@@ -123,7 +123,7 @@ end
 
 -- look: all rules. asks: the attributes of the last field that wants the focus. before: what the ids of what is written now
 -- begin with. thing: makes the elements of a thing, which may be in any other.
---: Writing = { look = looks.Sheet, options = Options, asks = Optional(Attributes), before = String, thing = Function({ Writing, things.Thing }, { List(Piece) }) }
+--: Writing = { look = looks.Sheet, options = Options, asks = Optional(Attributes), before = String, is_in_list = Boolean, thing = Function({ Writing, things.Thing }, { List(Piece) }) }
 
 local function field_of(on, el, id)
 	--: is(on, Writing)
@@ -265,12 +265,14 @@ local function row_of(on, el, id, index)
 	local cells, list, states, before = {}, el.list, el.row_states, on.before
 	--: is(cells, List(Piece))
 	local own = before .. id_of(el.key) .. "/" .. id_of(id)
+	-- Tab gets to the active row, not to each link in all of them.
+	on.is_in_list = list ~= nil
 	for i, cell in ipairs(el.row(id)) do
 		local inside = cell.thing
 		on.before = own .. "/" .. id_of(cell.look.name or "") .. "/"
 		cells[i] = element("td", attributes():add("class", class(cell.look, cell.states)).list, inside and on.thing(on, inside) or { words(cell.text or "") })
 	end
-	on.before = before
+	on.before, on.is_in_list = before, false
 	local all = attributes():add("id", own):add("class", class(el.row_look, states and states(id))):add("aria-rowindex", ("%d"):format(index + 1))
 	if list then
 		local level = list.o.level
@@ -380,11 +382,11 @@ local function thing(on, el)
 		if done then
 			all:add("role", "progressbar"):add("aria-label", el.label):add("aria-valuenow", ("%d"):format(math.floor(done * 100))):add("aria-valuetext", el.text)
 		else all:add("role", el.live) end
-		return { element("p", all.list, { words(el.text) }, from) }
+		return { element(el.letters == "fixed" and "pre" or "p", all.list, { words(el.text) }, from) }
 	elseif el.kind == "picture" then return { picture_of(on, el.picture, all, el.label, from) }
 	elseif el.kind == "link" then
 		if not things.is_address(el.to) then error("a link can't lead to " .. el.to, 0) end
-		return { element("a", all:add("href", el.to):add("aria-label", el.label ~= el.text and el.label or nil).list, written_on(on, el.text, el.picture, false), from) }
+		return { element("a", all:add("tabindex", on.is_in_list and "-1" or nil):add("href", el.to):add("aria-label", el.label ~= el.text and el.label or nil).list, written_on(on, el.text, el.picture, false), from) }
 	elseif el.kind == "button" then
 		local keys, items, opens, closes = shortcuts(el.keys), el.menu, el.opens, el.closes
 		all:add("type", "button"):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
@@ -414,7 +416,7 @@ local function thing(on, el)
 			if menu then error("a group with a menu needs a key", 0) end
 			all, before = attributes():add("class", class(el.look, el.states)), on.before
 		end
-		return with_menu(on, element("div", all:add("role", (el.label or menu) and "group" or nil):add("aria-label", el.label):add("tabindex", menu and "0" or nil).list,
+		return with_menu(on, element(el.is_navigation and "nav" or "div", all:add("role", (el.label or menu) and not el.is_navigation and "group" or nil):add("aria-label", el.label):add("tabindex", menu and "0" or nil).list,
 			all_of(on, el.children, before), from), menu, el.label or "", id)
 	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
 	elseif el.kind == "document" then
@@ -434,7 +436,7 @@ local function writing(page, o, before)
 	--: is(page, things.Page)
 	--: is(o, Options)
 	--: is(before, String)
-	return { look = page.look, options = o, asks = nil, before = before, thing = thing }
+	return { look = page.look, options = o, asks = nil, before = before, is_in_list = false, thing = thing }
 end
 --: is_function(writing, { things.Page, Options, String }, { Writing })
 

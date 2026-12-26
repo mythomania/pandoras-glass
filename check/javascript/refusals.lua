@@ -136,6 +136,12 @@ end
 function refusals.module_result()
 	return "a file must return a table, a class or a function", "end the file with: return M"
 end
+function refusals.module_function()
+	return "a file that returns a function by its name", "return the function itself: return function(...) ... end"
+end
+function refusals.part_of_list()
+	return "'table.concat' of only a part of a list", "make a list that has only that part"
+end
 function refusals.define_here()
 	return "a function can't be defined as a field here", "define it in the table constructor: { name = function() ... end }"
 end

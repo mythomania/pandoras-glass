@@ -20,11 +20,9 @@ M.BASE, M.css = styles.BASE, styles.css
 -- first: JSON for them, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
 --: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures), documents = Optional(Function({ String }, { String })) }
 
-local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }
---: is(ESCAPED, Map(String, String))
-local function escape(text) return (text:gsub("[&<>]", ESCAPED)) end
+local function escape(text) return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
 --: is_function(escape, { String }, { String })
-local function quoted(text) return (text:gsub('[&"]', ESCAPED)) end
+local function quoted(text) return (text:gsub("&", "&amp;"):gsub('"', "&quot;")) end
 --: is_function(quoted, { String }, { String })
 
 local function element(tag, attributes, children)
@@ -38,7 +36,7 @@ end
 local VOID = { input = true, meta = true, link = true, img = true }
 --: is(VOID, Map(String, Boolean))
 -- Those whose children stand on lines of their own: room between them doesn't count there.
-local BLOCK = { html = true, head = true, body = true, header = true, main = true, aside = true, table = true, thead = true, tbody = true, div = true, menu = true, search = true,
+local BLOCK = { html = true, head = true, body = true, header = true, main = true, aside = true, table = true, thead = true, tbody = true, nav = true, div = true, menu = true, search = true,
 	fieldset = true, details = true, dialog = true, select = true, figure = true }
 --: is(BLOCK, Map(String, Boolean))
 

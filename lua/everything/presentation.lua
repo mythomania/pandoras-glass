@@ -1,0 +1,47 @@
+-- How the windows of things (everything.thing_window) are shown and reached: what a desktop and a web page do differently. everything.desktop_presentation is the one for the desktop.
+--
+--   presentation.open(options) -> a Window, or nil and why there is none
+--   presentation.REMEMBERED: the names of what it wants to have again after a new start (options.remembered), such as the position on the screen
+--   Options: view: what is shown. page(): its content, with what the layout puts around it. seen(): how it looks at the moment. first: its size to begin with
+--     controls(): what there is besides the content. Which side it's on, when it's visible, and which gesture does what is up to the presentation
+--     press(name, is_in_text, event) -> whether that was bound to something (ui.bindings' scope "thing"). name: of a key, or a control and a gesture, such as "handle:drag"
+--     picks(paths) -> whether that click was the answer to a question, so that it does nothing else
+--     remember(name, value): one of REMEMBERED is another now. restored(workspace): the desktop put the window there. used(): something was done in it: a good time to save
+--     closed(is_lost): the window is gone, by the person or because the desktop is
+--   Control: id: "name", "said", "typed", "handle" (for moving the window and for its menu) or "apply" (puts the tool away). label, lines: its text. more: shown while it's pointed at
+--     is_kept: it stays visible wherever the pointer is
+--     Of "typed": field, is_wide, done(text), nil if it was canceled. at: a box in the window that it belongs to
+--   Window: open_menu(x, y, is_held, items, chosen): as ui.marking has it. hide_controls() -> whether any were visible
+--     at(x, y): the paths of what lies there, from the inside out. box(is_it): the box of the element with such a path. size() -> w, h. All in logical pixels
+--     move(): from now on the pointer moves the window -> whether there is one. drag(offered, control) -> whether something is being dragged. control: the id of what was pressed, if it's one
+--     clipboard(): what is in it, or nil
+--     tools: actions that only this presentation has
+local bindings = require("ui.bindings")
+local controls = require("ui.control")
+local fields = require("ui.field")
+local json = require("web.json")
+local keeping = require("ui.kept")
+local markings = require("ui.marking")
+local planes = require("ui.plane")
+local seens = require("everything.seen")
+local selections = require("window.selections")
+local things = require("ui.things")
+local way = require("everything.way")
+
+local M = {}
+
+--: local Json = json.Json
+--: Box = { x = Number, y = Number, w = Number, h = Number }
+--: extends(Box, controls.Box)
+--: Size = { w = Number, h = Number }
+--: Control = { id = String, label = String, lines = List(String), more = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
+--: Tool = { id = String, run = Function({}, {}) }
+-- What is dragged and dropped, as ui.window's Passing.
+--: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
+--: Options = { title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
+--:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
+--: Window = { close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), clipboard = Function({}, { Optional(selections.Given) }),
+--:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
+--: Presentation = { REMEMBERED = List(String), open = Function({ Options }, { Optional(Window), Optional(String) }) }
+
+return M

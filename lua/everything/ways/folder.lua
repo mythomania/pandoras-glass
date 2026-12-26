@@ -1,34 +1,37 @@
 -- A folder is the things in it, each as it looks itself, and not a table of what they're called.
 --
---   folder({ blank, tools }) -> a Way. blank: a picture with nothing on it
+--   folder({ blank, draw_table }) -> a Way. blank: a picture with nothing on it. draw_table(table, options): the first rows of one, drawn small; nil: tables aren't drawn here
 local changes = require("things.changes")
 local controls = require("ui.control")
-local grid_shown = require("ui.grid_shown")
-local grids = require("ui.grid")
+local elements = require("ui.elements")
 local json = require("web.json")
+local keeping = require("ui.kept")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local paints = require("draw.paint")
-local results = require("results")
+local percent = require("web.percent")
+local texts = require("unicode.texts")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
+local tables = require("tables.table")
 local thing = require("everything.thing")
 local things = require("ui.things")
-local tree = require("ui.tree")
 local way = require("everything.way")
 
 --: local Thing = thing.Thing
---: extends(grid_shown.Shown, shown.Shown)
---: Options = { blank = paints.Image, tools = results.Tools }
+-- key: its name in kept. high: logical pixels, as is the size of the letters
+--: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
+--: Options = { blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
 -- Logical pixels.
 local WIDE, HIGH, CELLS = 760, 540, 8.5
 local NONE = {} --: is(NONE, looks.Rule)
+local OVER, NO_STATES = { "over" }, {} --: is(OVER, List(String)); is(NO_STATES, List(String))
 
 local function is_before(a, b)
 	--: is(a, String)
 	--: is(b, String)
-	local one, other = a:lower(), b:lower()
+	local one, other = texts.fold(a), texts.fold(b)
 	-- A name comes before the same with more behind it, whatever their endings are.
 	local stem, other_stem = one:match("^(.+)%.[^.]*$") or one, other:match("^(.+)%.[^.]*$") or other
 	if stem ~= other_stem then return stem < other_stem end
@@ -74,7 +77,7 @@ return function(o)
 			return out
 		end
 		--: is_function(chosen, {}, { List(Thing) })
-		local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, open = function(keys)
+		local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, opens = around.opens, open = function(keys)
 			local all = {} --: is(all, List(Thing))
 			for _, key in ipairs(keys) do
 				local one = by_name[key]
@@ -91,18 +94,17 @@ return function(o)
 		end
 		--: is_function(rule, { String }, { looks.Rule })
 		-- The grids of small tables, by name; one that shows another table by now is made anew.
-		local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = grid_shown.Shown }))
+		local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = shown.Shown }))
 		local function cells_of(key, small)
 			--: is(key, String); is(small, way.Small)
-			local known, first = drawn[key], small.table
+			local known, first, draw = drawn[key], small.table, o.draw_table
 			if known and known.small == small and known.size == scale then return known.shown end
-			if not first then return nil end
-			local grid = grids.new({ tools = o.tools, table = first, is_small = true })
-			local new = grid_shown.new(grid, { person = around.person, kept = kept, name = key, small = { size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, round = around.seen("folder", around.thing).round.control * 0.5 }, colors = function() return around.seen("table", around.thing).cells end })
+			if not first or not draw then return nil end
+			local new = draw(first, { person = around.person, kept = kept, key = key, size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, seen = function() return around.seen("table", around.thing) end })
 			drawn[key] = { small = small, size = scale, shown = new }
 			return new
 		end
-		--: is_function(cells_of, { String, way.Small }, { Optional(grid_shown.Shown) })
+		--: is_function(cells_of, { String, way.Small }, { Optional(shown.Shown) })
 		local function row(key)
 			--: is(key, String)
 			noted:read("entry " .. key)
@@ -111,13 +113,15 @@ return function(o)
 			local small = one and around.small(one)
 			if small and small.picture then
 				local whose = small.way
-				local own = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or rule("seen")
-				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule("middle"), children = { { kind = "picture", key = "picture", look = own, picture = key, label = "" } } } }
+				local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
+				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", look = rounded or rule("seen"), picture = key, label = "" } } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
-			elseif small and small.table then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
+			elseif small and small.table and o.draw_table then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
 			elseif small and small.text then seen = { look = rule("words"), text = small.text }
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
-			return { seen, { look = rule("title"), text = key } }
+			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
+			if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
+			return { seen, title }
 		end
 		--: is_function(row, { String }, { List(things.Cell) })
 
@@ -165,8 +169,8 @@ return function(o)
 		local view = { page = function()
 			noted:read("page")
 			noted:read("all")
-			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = { over == "" and "over" or nil }, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
-				source = source, row = row, row_states = function(key) return { over == key and "over" or nil } end, list = made } --: is(main, things.Thing)
+			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
+				source = source, row = row, row_states = function(key) return over == key and OVER or NO_STATES end, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
@@ -206,7 +210,7 @@ return function(o)
 					now = ""
 					for _, path in ipairs(paths) do
 						for part in path:gmatch("[^/]+") do
-							local one = by_name[tree.key_of(part)]
+							local one = by_name[percent.decoded(part)]
 							if one and thing.part(types, one, "folders.folder.Folder") then now = one.name end
 						end
 					end
@@ -217,7 +221,7 @@ return function(o)
 			end, at = function(paths)
 				for _, path in ipairs(paths) do
 					for part in path:gmatch("[^/]+") do
-						local one = by_name[tree.key_of(part)]
+						local one = by_name[percent.decoded(part)]
 						if one then return one end
 					end
 				end
@@ -232,7 +236,7 @@ return function(o)
 				local all = {} --: is(all, Map(String, Thing))
 				trouble = not listed and why or nil
 				-- As file managers have it: what begins with a dot is for programs.
-				for _, one in ipairs(listed or {}) do if one.name:sub(1, 1) ~= "." then all[one.name] = one end end
+				for _, one in ipairs(listed or {}) do if not texts.starts(one.name, ".") then all[one.name] = one end end
 				came(all)
 				local heard = hearers
 				hearers = {}

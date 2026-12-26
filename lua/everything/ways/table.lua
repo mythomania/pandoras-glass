@@ -22,6 +22,7 @@ local results = require("results")
 local shown = require("ui.shown")
 local sqlite = require("tables.sqlite")
 local tables = require("tables.table")
+local text_files = require("everything.text_files")
 local things = require("ui.things")
 local values = require("web.values")
 local way = require("everything.way")
@@ -62,7 +63,7 @@ local function kind_of(name, begins)
 	--: is(name, String); is(begins, String)
 	local ending = ending_of(name)
 	if WORKBOOKS[ending] and begins:sub(1, 2) == "PK" then return "xlsx" end
-	if SEPARATORS[ending] and open_text.is_text(open_text.whole_letters(begins)) then return "csv" end
+	if SEPARATORS[ending] and text_files.is_text(text_files.whole_letters(begins, way.BEGINS)) then return "csv" end
 	if begins:sub(1, 16) == "SQLite format 3\0" then return "sqlite" end
 	return nil
 end
