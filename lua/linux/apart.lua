@@ -1,5 +1,6 @@
--- Starts a program that goes on by itself, on Linux: in a session of its own, with nothing to read and nowhere to write, and it stays when this program ends.
--- What it writes to its standard outputs fails: they are /dev/null opened for reading, as the binding opens nothing else for a new program (docs/c.md, "Files that lead into memory").
+-- Starts a program that goes on by itself, on Linux: in a session of its own, with nothing to read, and it stays when this program ends.
+-- Its standard outputs are this program's own, as with anything that a launcher starts: the journal or nothing where a desktop started this program, the terminal where a person did.
+-- Nothing is opened for it to write to: the binding opens files for a new program only for reading (docs/c.md, "Files that lead into memory"), and nothing here needs more.
 -- Nothing is run through a shell: the words reach the program as they are.
 --
 --   apart(c, memory, tools) -> start(path, words, environment, directory) -> true, or nil and why
@@ -35,8 +36,6 @@ local function apart(c, memory, tools)
 		local _, attributes = c.posix_spawnattr_init()
 		local ok, why = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
 		if ok then ok, why = c.posix_spawn_file_actions_addopen(actions, 0, "/dev/null", c.O_RDONLY, 0) end
-		if ok then ok, why = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0) end
-		if ok then ok, why = c.posix_spawn_file_actions_addopen(actions, 2, "/dev/null", c.O_RDONLY, 0) end
 		for _, entry in ipairs(open) do
 			local fd = tonumber(entry.name) or 0
 			if ok and fd > 2 then ok, why = c.posix_spawn_file_actions_addclose(actions, fd) end
