@@ -273,14 +273,14 @@ local function ask(self, at, name, given, change_way, hear)
 		if name == "" then return hear({ is = "done", value = entry.text, holds = entry.holds }, false) end
 		local call = entry.calls[name]
 		if not call then return fail(results.failed("This isn't supported.")) end
-		local way = way_of(entry.at, name, given)
-		if call.does ~= "reads" then
-			if not change_way then return fail(results.failed("This device can only read.")) end
-			way = change_way
-		end
+		local way = change_way
+		-- What a change is given can be a whole file, and isn't in its address.
+		if call.does == "reads" then way = way_of(entry.at, name, given) end
+		local own_way = way
+		if not own_way then return fail(results.failed("This device can only read.")) end
 		local ok, why = attempt(function()
 			local thing = entry.at:match("^[^#]*") or ""
-			local running = call.call(given, way, function(told)
+			local running = call.call(given, own_way, function(told)
 				local is_over = told.is == "done" and (name == "finish" or name == "give_up")
 				if is_over then self.writing[thing] = nil end
 				hear(told, call.lasts == true and is_dated)

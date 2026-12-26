@@ -111,6 +111,11 @@ local function own() return made(assert(sys.own_path("data")) .. "/things") end
 
 local clock = sys.zone()
 local zone = clock and zones.read("here", clock) or zones.utc
+local function clock_now()
+	local now = sys.unix_time()
+	local _, hour, minute, second = days.parts(zones.clock(zone, now))
+	return { now = now, midnight = now - (hour * 3600 + minute * 60 + second) }
+end
 local function date_text()
 	local day, hour, minute, second = days.parts(zones.clock(zone, sys.unix_time()))
 	return ("%04d-%02d-%02dT%02d:%02d:%02d"):format(day.year, day.month, day.day, hour, minute, second)
@@ -205,11 +210,24 @@ local function look_file()
 	-- What is opened is never a link.
 	return sys.files.realpath(look_path) or look_path, ""
 end
+-- look.json can be a link, and other programs change the file that it leads to.
+local target, stop_target
+local function follow_target()
+	local now = sys.files.realpath(look_path)
+	if now == target then return end
+	if stop_target then stop_target() end
+	target, stop_target = now, nil
+	if now and now ~= look_path then stop_target = follow(on_disk.at_of(reach, (now:match("^(.*)/"))), now:match("[^/]+$"), look.again) end
+end
 -- The folder may not be there yet.
 local function follow_look()
 	if sys.files.kind(settings) == "dir" then
 		follow(on_disk.at_of(reach, settings), "sharing.json", function() if sharing then sharing.again() end end)
-		return follow(on_disk.at_of(reach, settings), "look.json", look.again)
+		follow_target()
+		return follow(on_disk.at_of(reach, settings), "look.json", function()
+			look.again()
+			follow_target()
+		end)
 	end
 	local stop
 	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
@@ -226,7 +244,7 @@ sys.hear_stillness(function(is_still)
 	person.still = is_still
 	look.redress()
 end)
-local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale }
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
 local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"
@@ -313,7 +331,7 @@ local function write_sharing(text)
 	local ok, trouble = sys.replace_file(sys.files.realpath(sharing_path) or sharing_path, text)
 	return ok == true, trouble and "Can't save sharing.json: " .. trouble or ""
 end
-sharing = sharings.new({ read = function() return (sys.files.read_file(sharing_path)) end, write = write_sharing, read_devices = function() return (sys.files.read_file(devices_path)) end, write_devices = function(text)
+sharing = sharings.new({ read = function() return shipped.shares and (sys.files.read_file(sharing_path)) or nil end, write = write_sharing, read_devices = function() return (sys.files.read_file(devices_path)) end, write_devices = function(text)
 	local ok, trouble = sys.replace_file(devices_path, text)
 	if not ok then log("Can't save which devices are connected: " .. tostring(trouble)) end
 end, prepare = prepare, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
@@ -342,21 +360,21 @@ for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = ending
 
 program = require("everything.program").new({ open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
-		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
+		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
 			local surface = require("draw.raster").new(sys.memory, w, h)
 			list:replay(surface, 0, 0, scale, sys.glyphs)
 			return surface
 		end })
 	end,
-	share = function(path, bound)
+	share = shipped.shares and function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, open_settings = function()
 			local ok, why = keep_sharing()
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
-	end,
+	end or nil,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
-	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
 local page
@@ -379,8 +397,9 @@ repeat
 	ok, was_shown = xpcall(function()
 		if not is_started then
 			is_started = true
-			program.start()
+			-- Before the start, so that the search window isn't opened beside it.
 			hear_asked(true)
+			program.start()
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat

@@ -6,9 +6,9 @@
 	const isOwn = w => w.pid === asked.pid;
 	// From back to front; KWin 5 doesn't tell scripts the order.
 	const windows = (isNew ? workspace.stackingOrder : workspace.clientList()).filter(w => w.normalWindow);
+	const idOf = w => String(isNew ? w.internalId : w.windowId || w.internalId);
 	const own = id => windows.find(w => isOwn(w) && idOf(w) === id);
 	const box = r => ({x: r.x, y: r.y, w: r.width, h: r.height});
-	const idOf = w => String(isNew ? w.internalId : w.windowId || w.internalId);
 	const nameOf = d => isNew ? d.name : workspace.desktopName(d);
 	const desktops = () => isNew ? Array.from(workspace.desktops) : Array.from({length: workspace.desktops}, (_, i) => i + 1);
 	const areaOf = (what, screen) => workspace.clientArea(what, screen, workspace.currentDesktop);
