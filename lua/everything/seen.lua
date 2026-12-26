@@ -198,6 +198,9 @@ function M.new(look, is_blurred)
 		return new
 	end
 	--: is_function(seen_in, { Number }, { looks.Rule })
+	-- What opens over something else is solid.
+	local over_all = { fill = color("solid", paper), line = lined, round = INNER * round, down = 0.25, shadows = around } --: is(over_all, looks.Rule)
+	local item = { across = 0.625, down = 0.25, when = { { active = true, fill = soft } } } --: is(item, looks.Rule)
 	-- What is around the cells of a table, which are drawn in `cells`.
 	local function table_(size)
 		--: is(size, Number)
@@ -206,8 +209,7 @@ function M.new(look, is_blurred)
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.375 * space, down = 0.375 * space },
 			top = { across = 0.375, bottom = 0.375 }, trouble = { size = 0.875 }, both = { lay = { kind = "across", gap = 0.375 } }, note = { color = palest, size = 0.875 },
 			choice = button, button = button, field = { fill = color("field", thin(paper, 0.5)), line = lined, across = 0.375, down = 0.125, round = 0.375 * round },
-			-- It opens over the table, so it's solid.
-			menu = { fill = color("solid", paper), line = lined, round = INNER * round, down = 0.25, shadows = around }, item = { across = 0.625, down = 0.25, when = { { active = true, fill = soft } } },
+			menu = over_all, item = item,
 		})
 		grids[size] = known
 		return known
@@ -287,6 +289,7 @@ function M.new(look, is_blurred)
 			button = own_button, choice = own_button, box = { line = lined, round = 0.1875 * round }, about = { color = palest, size = 0.875 },
 			scan = { lay = { kind = "down", gap = 0.5 * space } }, address = { color = palest, size = 0.875 },
 			actions = { lay = { kind = "across", gap = 0.5 * space } }, device = { lay = { kind = "down", gap = 0.25 * space } },
+			menu = over_all, item = item,
 		}),
 		palette = looks.sheet({
 			page = { fill = color("ground", thin(paper, finder)), color = inked, halo = finder_edge, size = letters },

@@ -17,6 +17,8 @@ const NO_CONNECTION = "The computer can't be reached.", AGAIN_MS = 1000;
 const MOST = 8000;
 /** What it takes at once with a change (bytes). */
 const MOST_SENT = 32 * 1024 * 1024;
+/** This computer, or a tunnel to another: reached without any network, too. */
+const IS_HERE = ["localhost", "127.0.0.1"].includes(location.hostname);
 /** For so long it's asked how a change ended, when nobody answers, and by so much both clocks can differ. */
 const LONGEST_MS = 60000, CLOCKS_MS = 5000;
 
@@ -126,7 +128,7 @@ async function change(address, given, key, progress) {
 	// A text that is all of it goes as its bytes, like one that comes.
 	const body = typeof value === "string" ? bytes_of(value) : given ?? "";
 	if (body.length > MOST_SENT) return { is: "failed", why: "This is too much to be sent at once." };
-	if (!navigator.onLine) return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
+	if (!navigator.onLine && !IS_HERE) return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
 	const sent = Date.now();
 	try {
 		const heard = await heard_in(await fetch(address, { method: "POST", body,

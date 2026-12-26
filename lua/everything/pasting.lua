@@ -1,0 +1,208 @@
+-- Cutting, copying and pasting things, and adding files, from any window: the same on the desktop and in a page.
+--
+--   pasting.new(options) -> Pasting. options:
+--     work: everything.doing's Doing. key(at): the same for all addresses of a thing
+--     cancel_key(): how the shortcut for canceling is shown, or nil. busy(by): that many more things are being done, or fewer, for which the program goes on
+--     own_folder(told): the address of the folder for what is pasted without a target: told(address, ""), or told(nil, why). open(at, name, told): in a window
+--   Pasting: cut: thing_window's Cutting. stop_copying(from): what was started in that window -> whether there was anything
+--     add(name, content, folder_at, from, told, said, properties): a new file. Without a folder, it's added to own_folder and opened. told: its window, if it was opened, or why not; or nil. said: as in thing_window's Program
+--     copy(things, folder_at, from, told): with the progress shown in that window
+--     put(text, folder_at, from): what was cut or copied in this program, as everything.handed wrote it
+local changes = require("things.changes")
+local described = require("web.described")
+local doing = require("everything.doing")
+local handed = require("everything.handed")
+local property = require("finding.property")
+local reaching = require("everything.reach")
+local results = require("results")
+local thing = require("everything.thing")
+local thing_windows = require("everything.thing_window")
+
+local M = {}
+
+--: local Thing = thing.Thing
+--: local Own = thing_windows.Own
+--: Opened = Function({ Optional(Own), String }, {})
+--: Options = { reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened }, {}) }
+--: Pasting = { cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, String, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own) }, {}) }
+--: Cut = { all = List(Thing), is_in = Set(String) }
+
+local PROGRESS_MS = 500
+
+function M.new(o)
+	--: is(o, Options)
+	local reach, work, own_folder = o.reach, o.work, o.own_folder
+
+	-- What was cut and hasn't been pasted yet, by its key.
+	local cut, cut_noted = nil, changes.new() --: is(cut, Optional(Cut))
+	local cutting = { has = function(at)
+		cut_noted:read("all")
+		return cut ~= nil and cut.is_in[o.key(at)] == true
+	end, begin = function(what)
+		local new = { all = what, is_in = {} } --: is(new, Cut)
+		for _, one in ipairs(what) do new.is_in[o.key(one.at)] = true end
+		cut = new
+		cut_noted:wrote("all")
+		return function()
+			if cut ~= new then return end
+			cut = nil
+			cut_noted:wrote("all")
+		end
+	end, stop = function()
+		local was = cut
+		if not was then return nil end
+		cut = nil
+		cut_noted:wrote("all")
+		return was.all
+	end } --: is(cutting, thing_windows.Cutting)
+
+	-- told: its window, if it was opened, or why not. said: as in thing_window's Program.
+	local function add(name, content, folder_at, from, told, said, properties)
+		--: is(said, Optional(String)); is(properties, Optional(List(property.Text)))
+		--: is(name, String); is(content, String)
+		--: is(folder_at, Optional(String))
+		--: is(from, Optional(Own))
+		--: is(told, Optional(Function({ Optional(Own), String }, {})))
+		local function tell(own, why)
+			--: is(own, Optional(Own)); is(why, String)
+			if told then told(own, why) end
+		end
+		--: is_function(tell, { Optional(Own), String }, {})
+		local function put(to, is_open)
+			--: is(to, String); is(is_open, Boolean)
+			o.busy(1)
+			work.add(name, content, to, function(change, why, at)
+				o.busy(-1)
+				if not change then
+					o.log(why)
+					if from then from.say(why) end
+					return tell(nil, why)
+				end
+				if not is_open then
+					if from then from.did(change, said or "") end
+					return tell(nil, "")
+				end
+				local _, own_name = thing.place_of(at)
+				o.open(at, own_name or name, function(own, trouble)
+					if own then own.did(change, said or "") end
+					tell(own, trouble)
+				end)
+			end, properties)
+		end
+		--: is_function(put, { String, Boolean }, {})
+		if folder_at then return put(folder_at, false) end
+		own_folder(function(own, why)
+			if own then return put(own, true) end
+			o.log(why)
+			tell(nil, why)
+		end)
+	end
+	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String), Optional(List(property.Text)) }, {})
+	-- What is being copied, and the window that says so.
+	local copying = {} --: is(copying, List({ from = Optional(Own), running = results.Running, told = doing.Done }))
+	-- Large copies take a while, so progress is shown, and the program goes on until they're finished.
+	local function copy(things, folder_at, from, told)
+		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
+		o.busy(1)
+		local files, percent, is_over = 0, nil, false --: is(percent, Optional(Number))
+		local name, is_said = doing.called("Copying", things), false
+		local running = work.copy(things, folder_at, function(change, why)
+			is_over = true
+			o.busy(-1)
+			for i, one in ipairs(copying) do if one.told == told then table.remove(copying, i) break end end
+			if is_said and why == "" and from then from.say("") end
+			told(change, why)
+		end)
+		if is_over then return end
+		copying[#copying + 1] = { from = from, running = running, told = told }
+		local follow = running.follow_progress
+		if follow then follow(function(progress)
+			local total = progress.total
+			if progress.unit == "files" then files = progress.done elseif total and total > 0 then percent = math.floor(math.min(progress.done / total, 1) * 100) end
+		end) end
+		local function show()
+			if is_over or not from then return end
+			is_said = true
+			local key = o.cancel_key()
+			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or percent and ": " .. percent .. "%" or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
+			o.wake(show, o.now_ms() + PROGRESS_MS)
+		end
+		o.wake(show, o.now_ms() + PROGRESS_MS)
+	end
+	--: is_function(copy, { List(Thing), String, Optional(Own), doing.Done }, {})
+	local function stop_copying(from)
+		--: is(from, Own)
+		local is_any = false
+		for _, one in ipairs(copying) do
+			if one.from == from then
+				one.running.stop()
+				is_any = true
+			end
+		end
+		return is_any
+	end
+	--: is_function(stop_copying, { Own }, { Boolean })
+	local function put_things(text, folder_at, from)
+		--: is(text, String)
+		--: is(folder_at, Optional(String))
+		--: is(from, Optional(Own))
+		local verb, addresses = handed.read(text)
+		if not verb then return end
+		local found, lost = {}, {} --: is(found, List(Thing)); is(lost, List(String))
+		local function put()
+			local function told(change, why)
+				if from then from.did(change, why) elseif why ~= "" then o.log(why) end
+			end
+			--: is(told, doing.Done)
+			if folder_at then
+				if verb == "take" then cutting.stop() end
+				if verb == "copy" then copy(found, folder_at, from, told) else work.move(found, folder_at, "move", told) end
+			elseif verb == "copy" then
+				own_folder(function(own_at, trouble)
+					if not own_at then return told(nil, trouble) end
+					for _, one in ipairs(found) do
+						copy({ one }, own_at, from, function(change, why)
+							local brought = change and change.brought
+							local new = brought and brought(true)[1]
+							if not change or not new then return told(change, why) end
+							o.open(thing.in_folder(reach, new.folder_at, new.name), new.name, function(own, not_opened)
+								if own then own.did(change, why) else told(change, not_opened) end
+							end)
+						end)
+					end
+				end)
+			elseif verb == "take" then told(nil, "Files can only be moved into a folder.") end
+			if #lost > 0 then told(nil, table.concat(lost, " ")) end
+		end
+		local function ask(i)
+			--: is(i, Number)
+			local at = addresses[i]
+			if not at then return put() end
+			local place = thing.place(at)
+			-- Copying uses the current content. Moving only applies to the version that was cut.
+			reach.find(verb == "copy" and place or at, function(there)
+				if there.is == "done" then
+					local one = thing.read(o.types, there.value.type, there.value.value)
+					if one then found[#found + 1] = { at = place, seen = there.value.at, type = one.type, name = one.name, value = one.value, can = one.can } end
+					return ask(i + 1)
+				end
+				local _, name = thing.place_of(place)
+				reach.find(place, function(other)
+					local called = "“" .. (name or "It") .. "”"
+					lost[#lost + 1] = other.is == "done" and called .. " was changed or replaced after it was cut, so it wasn't moved." or called .. " no longer exists."
+					ask(i + 1)
+				end)
+			end)
+		end
+		--: is_function(ask, { Number }, {})
+		ask(1)
+	end
+
+	--: is_function(put_things, { String, Optional(String), Optional(Own) }, {})
+
+	local pasting = { cut = cutting, stop_copying = stop_copying, add = add, copy = copy, put = put_things } --: is(pasting, Pasting)
+	return pasting
+end
+--: is_function(M.new, { Options }, { Pasting })
+
+return M
