@@ -140,6 +140,7 @@ function CHECKS.what_does_not_come(world, own)
 	assert(result == "not now" or own.runs_scripts, result)
 end
 
+neighbors.add_watched(IMPLS, "as_sent", "pages.page", "Web", "web")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.reading_html_that_is_wrong()

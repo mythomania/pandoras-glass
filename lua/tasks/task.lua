@@ -34,7 +34,8 @@ local M = {}
 --: Task = { title = results.Content(String), notes = results.Content(String), due = Optional(Due), priority = Optional(Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, parts = List(Task), finish = Optional(Function({ results.Told(Task) }, { Running })), reopen = Optional(Function({ results.Told(Task) }, { Running })), change = Optional(Function({ TaskChanges, results.Told(Task) }, { Running })), add_part = Optional(Function({ NewTask, results.Told(Task) }, { Running })), remove = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: TaskChanges = { title = Optional(results.Content(String)), notes = Optional(results.Content(String)), due = Optional(Due), is_without_due = Optional(Boolean), priority = Optional(Priority), is_without_priority = Optional(Boolean), labels = Optional(List(String)) }
 --: NewTask = { title = results.Content(String), notes = results.Content(String), due = Optional(Due), priority = Optional(Priority), labels = List(String), comes_back_after = Optional(ComesBack) }
---: ComesBack = { unit = OneOf("day", "week", "month", "year"), every = Number }
+--: TimeUnit = OneOf("day", "week", "month", "year")
+--: ComesBack = { unit = TimeUnit, every = Number }
 --: TaskAdded = { is = "added", task = Task }
 --: TaskChanged = { is = "changed", task = Task }
 --: TaskRemoved = { is = "removed", task = Task }

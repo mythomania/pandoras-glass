@@ -21,7 +21,8 @@ local M = {}
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: LoadedFile = { path = String, size_bytes = Number, done_bytes = Number }
---: State = { is = OneOf("waiting", "loading", "paused", "complete", "failed"), why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
+--: Stage = OneOf("waiting", "loading", "paused", "complete", "failed")
+--: State = { is = Stage, why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
 --: Download = { read_state = Function({ results.Told(State) }, { Running }), follow = Function({ results.Follower(State) }, { Running }), pause = Function({ results.Told(Nothing) }, { Running }), go_on = Function({ results.Told(Nothing) }, { Running }),
 --:   remove = Function({ results.Told(Nothing) }, { Running }) }
 --: Downloads = { start = Function({ String, results.Told(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.Told(Download) }, { Running })), list = Function({ results.Told(List(Download)) }, { Running }),

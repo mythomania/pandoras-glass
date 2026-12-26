@@ -226,6 +226,17 @@ function M.new(support)
 	return world
 end
 
+-- One more of `impls`, as "name_watched": the same, but own[field], a `type` of the interface `module`, is wrapped (lua/watching.lua). So a wrapper is seen to be what
+-- it wraps.
+function M.add_watched(impls, name, module, type, field)
+	local make = impls[name]
+	impls[name .. "_watched"] = function(world)
+		local own = make(world)
+		own[field] = require(module .. "_watched")[type](own[field], world.watcher)
+		return own
+	end
+end
+
 -- The tests of a file: each of `checks` for each of `impls`, as "check_name_of_impl". make(world) gives what the checks get after the world.
 function M.each(support, impls, checks)
 	local tests = {}

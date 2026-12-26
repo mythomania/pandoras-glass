@@ -16,7 +16,8 @@ local results = require("results")
 --: local Running = results.Running
 --: Link = { text = String, address = String, relation = String, open = Function({ results.Told(Page) }, { Running }) }
 --: Choice = { text = String, value = String }
---: Field = { is = OneOf("text", "choice", "yes or no", "secret", "file"), name = String, label = String, value = String, choices = List(Choice), can_be_several = Boolean, is_required = Boolean, is_chosen = Boolean }
+--: FieldType = OneOf("text", "choice", "yes or no", "secret", "file")
+--: Field = { is = FieldType, name = String, label = String, value = String, choices = List(Choice), can_be_several = Boolean, is_required = Boolean, is_chosen = Boolean }
 --: Answer = { field = Field, values = List(results.Content(String)) }
 --: Form = { name = String, fields = List(Field), button = String, send = Function({ List(Answer), results.Told(Page) }, { Running }) }
 --: Feed = { title = String, address = String }

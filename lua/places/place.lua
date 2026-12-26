@@ -2,7 +2,7 @@
 --
 --   Position: in degrees, north and east of zero (WGS 84). A place on the map, and nothing that has to be looked up
 --   Place: name: what it's called, such as "Tea House", or "". address: how people write where it is. tags: what it is, such as "cafe"
---   Places: find(words, near, told): the ones that fit best first. near: nil, or where to look first
+--   Places: find(search, told): the ones that fit best first. near: nil, or where to look first
 --     find_at(position, told): what is there; "failed" if nobody knows anything there
 --   Ways: find_ways(trip, told): the best first; at least one, or "failed". How somebody goes is up to whoever made it, as it has only roads for that: `by`
 --     Way: seconds: how long it takes, without a stop. line: where it goes along. steps: each with the name of the road, or "", and how far to go on it
@@ -17,12 +17,15 @@ local M = {}
 --: local Running = results.Running
 --: Position = { latitude = Number, longitude = Number }
 --: Place = { name = String, address = String, position = Position, tags = List(String) }
---: Places = { find = Function({ String, Optional(Position), results.Told(results.Part(Place)) }, { Running }), find_at = Function({ Position, results.Told(Place) }, { Running }) }
+--: PlaceSearch = { words = String, near = Optional(Position) }
+--: Places = { find = Function({ PlaceSearch, results.Told(results.Part(Place)) }, { Running }), find_at = Function({ Position, results.Told(Place) }, { Running }) }
 --: Trip = { from = Position, to = Position }
 --: Step = { road = String, meters = Number, seconds = Number, from = Position }
 --: Way = { meters = Number, seconds = Number, line = List(Position), steps = List(Step) }
---: Ways = { by = OneOf("foot", "bicycle", "car"), find_ways = Function({ Trip, results.Told(List(Way)) }, { Running }) }
---: Hour = { at_unix_seconds = Number, celsius = Number, rain_millimeters = Optional(Number), wind_meters_per_second = Optional(Number), sky = OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown") }
+--: By = OneOf("foot", "bicycle", "car")
+--: Ways = { by = By, find_ways = Function({ Trip, results.Told(List(Way)) }, { Running }) }
+--: Sky = OneOf("clear", "cloudy", "fog", "rain", "snow", "thunder", "unknown")
+--: Hour = { at_unix_seconds = Number, celsius = Number, rain_millimeters = Optional(Number), wind_meters_per_second = Optional(Number), sky = Sky }
 --: Forecast = { made_by = String, hours = List(Hour) }
 --: Weather = { read_forecast = Function({ Position, results.Told(Forecast) }, { Running }) }
 

@@ -269,6 +269,7 @@ function CHECKS.which_calendars_there_are(world, own)
 	eq(world.ask(function(told) return own.calendar.list_events(MARCH, told) end).is, "failed")
 end
 
+neighbors.add_watched(IMPLS, "in_a_folder", "calendars.calendar", "Calendar", "calendar")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 -- Ann, whose calendar is a file, invites Bob, whose is a folder. What is sent is written as a mail and read as one, but goes through no server; tests/mails_test.lua does that.

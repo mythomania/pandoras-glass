@@ -14,13 +14,16 @@ local M = {}
 --: local Running = results.Running
 --: Text = { is = "text", text = results.Content(String) }
 --: Picture = { is = "picture", content_type = String, content = results.Content(String) }
---: Message = { by = OneOf("person", "model"), parts = List(OneOf(Text, Picture)) }
+--: Speaker = OneOf("person", "model")
+--: MessagePart = OneOf(Text, Picture)
+--: Message = { by = Speaker, parts = List(MessagePart) }
 --: Question = { instructions = results.Content(String), messages = List(Message), most_tokens = Optional(Number) }
---: End = { is = "end", why = OneOf("finished", "too long", "refused") }
+--: Why = OneOf("finished", "too long", "refused")
+--: End = { is = "end", why = Why }
 --: Piece = OneOf(Text, End)
 --: Model = { name = String, ask = Function({ Question, results.Told(results.Part(Piece)) }, { Running }) }
 --: Models = { list_models = Function({ results.Told(List(Model)) }, { Running }) }
---: Answer = { text = String, why = OneOf("finished", "too long", "refused") }
+--: Answer = { text = String, why = Why }
 
 function M.whole(ask, told)
 	--: is(ask, Function({ results.Told(results.Part(Piece)) }, { Running }))

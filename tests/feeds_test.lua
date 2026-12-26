@@ -148,4 +148,5 @@ function CHECKS.finding_in_it(world, own)
 	eq(found.items[1].title, "Black")
 end
 
+neighbors.add_watched(IMPLS, "as_atom", "feeds.feed", "Feed", "feed")
 return neighbors.each(support, IMPLS, CHECKS)

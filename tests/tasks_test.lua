@@ -118,6 +118,7 @@ function CHECKS.removing_all(world, own)
 	world.value(remove)
 end
 
+neighbors.add_watched(IMPLS, "in_a_todo_txt", "tasks.task", "TaskList", "tasks")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 -- The examples of its description, and that nobody else's lines change.

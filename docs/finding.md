@@ -17,6 +17,10 @@ ask for things by it, whether the thing is a file, a mail, a game or a person, a
   is a function of the thing.
 
 What each has to know: a shelf has to come back to the thing later. How that goes is the matter of whoever knows the kind of thing, who hands in
-two functions: `note(thing)`, a text to keep, and `find(note, told)`. No caller sees the text.
+two functions: `note(thing, told)`, a text to keep, and `find(note, told)`. No caller sees the text. `lua/marks/kinds.lua` has them for pages, games, mails, messages and files,
+and `marks.one_of` makes one shelf for all.
+
+Games, people, events, tasks, mails, entries of feeds, bookings and offers can be found this way (`findable` of each interface). Mostly that lists all and looks at each; mail
+servers look for the words themselves.
 
 What a folder adds to that is names and places: it isn't needed to find anything.

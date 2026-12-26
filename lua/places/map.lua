@@ -83,7 +83,8 @@ end
 function M.places(options)
 	--: is(options, PlacesOptions)
 	local tools, map = options.tools, options.map
-	return { find = function(text, near, told)
+	return { find = function(search, told)
+		local text, near = search.words, search.near
 		local all, order = {}, {}
 		--: is(all, List(places.Place)); is(order, Map(places.Place, Number))
 		local whole = folding(text)

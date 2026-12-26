@@ -109,6 +109,7 @@ function CHECKS.nobody_there(world, own)
 	eq(world.ask(function(told) return own.store.search("tea", told) end).is, "not now")
 end
 
+neighbors.add_watched(IMPLS, "itch", "stores.store", "Store", "store")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.what_somebody_has_on_steam()

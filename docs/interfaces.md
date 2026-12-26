@@ -177,3 +177,38 @@ isn't known fails: whether to trust it isn't asked yet.
 **Printer** (IPP; PDF files in any Folder). `print_pdf` tells `done` when the paper is there, not when the printer has taken it, and stopping it
 cancels the job. That can take long, so `list_problems` says what somebody has to see to. Copies, sides, paper, trays and pages are values to
 choose from, as far as the printer says that it has them.
+
+**Game** (`lua/games/game.lua`: Steam, run-game, itch through its butler, desktop entries, and games of this program such as minesweeper). `game.launch()` starts
+it, and all that takes, such as Steam's number, a path or nothing at all, is in the function. Nothing is there that games are handed to. What is known about a game (`About`)
+is something else than the game: one can know a cover and a playtime without having it, so `entry.game` is nil until it's installed. `launch` is `unclear` where nobody can see
+whether it runs, as with a program from the menu that hands over to another one. Its saves are a Folder, so copying them is what copying folders is; `games.saves` only sees to it
+that the game isn't running, and that what was there is kept.
+
+**Calendar**, **TaskList** and **AddressBook** (CalDAV, CardDAV, one file, a folder of files, todo.txt; birthdays as a calendar; people from mails as an address book). An event that
+repeats is told as each time that it happens, and what is about all of them is in `event.series`: `event.change` is for this one, `series.change_all` and
+`series.change_from_here` for the others, so nobody is asked "this one or all" by a question that a program has to answer. A time says how it was planned: by the clocks of a place, by those on the wall wherever
+one is, or whole days. Free times and conflicts are functions over any calendars. An invitation is a mail with a calendar in it (`lua/calendars/invitations.lua`): made of a calendar and a sender, and
+no interface of its own.
+
+**Web** (`lua/pages/page.lua`: as the server sent it; in Chromium). A page is text, links, forms and facts, which is what it says for programs. A service on the web isn't
+one more page to its users: mail on the web is a Mailbox, and a shop a Store. This is what such an impl is made of where there is nothing better.
+
+**Downloads** (own; aria2; Transmission). They outlive the program, so they're a list and not a Running. For something that is only wanted now, there is `downloads.saving`.
+
+**Feed** (Atom, RSS, JSON Feed; yt-dlp). A blog, a podcast and a channel with videos are the same: entries, some with media that can be saved.
+
+**Store** (Steam; itch.io; any shop whose pages say what they sell). It finds and shows, and tells where a person can buy. Games one has are a Library, not a store.
+
+**Accounts** (statements of banks as CAMT.053, MT940, OFX and tables; hledger). Read only. An Amount has its currency and no fraction, and amounts of two currencies don't add up.
+
+**What costs something** isn't built, as no program here may pay. If it ever is: a function tells an Offer with its Amount and `go_on(amount, told)`, as with all that has to be asked in
+between, and it fails unless exactly that amount is given back, also if the price has changed since. So no code pays without having been told a price, and who
+answers is up to whoever calls.
+
+**Places**, **Ways** and **Weather** (a map in a file; Nominatim, OSRM; Open-Meteo, MET Norway). Three interfaces, as one can have each without the others. A Position is
+two numbers. Weather services learn it only to two digits, about a kilometer.
+
+**Model** (`lua/language_models/model.lua`: OpenAI's way of asking, which llama.cpp and others have, too; Anthropic's). A question with all that was said before, and an answer in parts. It says why it ended,
+since one that is too long or refused reads like a whole one. It can do nothing: what it writes is text, and no function of this program is called because of it.
+
+**Finding and bookmarks** are the same for all of these: docs/finding.md.

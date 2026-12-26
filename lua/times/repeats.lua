@@ -16,7 +16,6 @@ local M = {}
 --: Unit = OneOf("second", "minute", "hour", "day", "week", "month", "year")
 --: RepeatedDay = { weekday = Number, nth = Optional(Number) }
 --: Repeats = { unit = Unit, every = Number, times = Optional(Number), last_clock = Optional(Number), months = List(Number), weeks_of_year = List(Number), days_of_year = List(Number), days_of_month = List(Number), weekdays = List(RepeatedDay), hours = List(Number), minutes = List(Number), seconds = List(Number), positions = List(Number), week_starts_on = Number }
---: Is = Function({ Number }, { Boolean })
 
 M.MOST = 10000
 -- After so many periods in a row without anything there won't be anything: February 29 comes within 8 years, and one that is a certain weekday within 40.
@@ -98,7 +97,7 @@ local function day_test(rule, first)
 		return false
 	end
 end
---: is_function(day_test, { Repeats, Number }, { Is })
+--: is_function(day_test, { Repeats, Number }, { Function({ Number }, { Boolean }) })
 
 local function sorted(list)
 	--: is(list, List(Number))

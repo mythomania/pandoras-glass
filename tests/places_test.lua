@@ -46,14 +46,14 @@ function PLACES.places_by_nominatim(world)
 	return require("places.nominatim")({ connection = connect(world, site.port, "nominatim.json"), language = "en" })
 end
 function FIND.finding(world, own)
-	local all = world.value(function(told) return own.find("tea", nil, told) end).items
+	local all = world.value(function(told) return own.find({ words = "tea" }, told) end).items
 	eq(#all, 2)
 	eq(all[1].name, "Tea House")
 	eq(all[1].tags[1], "cafe")
 	assert(all[1].address:find("South Street", 1, true), all[1].address)
 	assert(math.abs(all[1].position.latitude - 50.0001) < 1e-9)
-	eq(world.value(function(told) return own.find("tea", { latitude = 50.01, longitude = 8 }, told) end).items[1].name, "Old Tea House")
-	eq(#world.value(function(told) return own.find("nowhere", nil, told) end).items, 0)
+	eq(world.value(function(told) return own.find({ words = "tea", near = { latitude = 50.01, longitude = 8 } }, told) end).items[1].name, "Old Tea House")
+	eq(#world.value(function(told) return own.find({ words = "nowhere" }, told) end).items, 0)
 end
 function FIND.what_is_there(world, own)
 	eq(world.value(function(told) return own.find_at({ latitude = 50.0001, longitude = 8.0099 }, told) end).name, "Tea House")
@@ -131,6 +131,8 @@ function LOOK.forecast(world, own)
 	own.site.close()
 	eq(world.ask(function(told) return own.weather.read_forecast(position, told) end).is, "not now")
 end
+
+neighbors.add_watched(WEATHER, "weather_by_open_meteo", "places.place", "Weather", "weather")
 
 local tests = {}
 for _, pair in ipairs({ { PLACES, FIND }, { WAYS, GO }, { WEATHER, LOOK } }) do for name, test in pairs(neighbors.each(support, pair[1], pair[2])) do tests[name] = test end end

@@ -140,6 +140,7 @@ function STORY.a_story(world, model)
 	assert(whole(world, model, asked).is ~= "done")
 end
 
+neighbors.add_watched(IMPLS, "anthropic", "language_models.model", "Models", "models")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 for name, test in pairs(neighbors.each(support, REAL, STORY)) do tests[name] = test end
 return tests

@@ -28,7 +28,9 @@ end
 
 return function(options)
 	--: is(options, Options)
-	return { find = function(text, near, told)
+	return { find = function(search, told)
+		--: is(search, places.PlaceSearch)
+		local text, near = search.words, search.near
 		local box = near and ("%.5f,%.5f,%.5f,%.5f"):format(near.longitude - AROUND, near.latitude + AROUND, near.longitude + AROUND, near.latitude - AROUND) or nil
 		return nominatim.search(options.connection, { q = text, format = "jsonv2", limit = 40, viewbox = box, ["accept-language"] = options.language }, function(answer, outcome)
 			if not answer then return told(outcomes.trouble(outcome, false)) end

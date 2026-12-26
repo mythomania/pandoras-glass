@@ -1,0 +1,181 @@
+-- From lua/money/accounts.lua. Made by tools/watched/write.lua: don't change it here.
+local accounts = require("money.accounts")
+local results = require("results")
+local watching = require("watching")
+local amount = require("money.amount")
+local amount_watched = require("money.amount_watched")
+local days = require("times.days")
+local days_watched = require("times.days_watched")
+
+--: Account_read_balances = { does = "accounts.Account.read_balances", on = accounts.Account, result = Optional(results.Result(List(accounts.Balance))) }
+--: Account_list_bookings = { does = "accounts.Account.list_bookings", on = accounts.Account, part = Number, result = Optional(results.Result(watching.SomeOf(accounts.Booking))) }
+--: Accounts_list_accounts = { does = "accounts.Accounts.list_accounts", on = accounts.Accounts, result = Optional(results.Result(results.WithLosses(List(accounts.Account)))) }
+--: Call = OneOf(Account_read_balances, Account_list_bookings, Accounts_list_accounts)
+--: Watcher = { began = watching.Began(Call) }
+--: Visitor = { Account = Optional(Function({ accounts.Account }, {})), Accounts = Optional(Function({ accounts.Accounts }, {})) }
+
+local kinds, texts, walks, M = {}, {}, {}, {}
+-- What each wrapped one was, for when it's given back.
+local Account_originals = weak_map() --: is(Account_originals, Map(accounts.Account, accounts.Account))
+local Accounts_originals = weak_map() --: is(Accounts_originals, Map(accounts.Accounts, accounts.Accounts))
+
+local function amount_watcher(watcher)
+	--: is(watcher, Watcher)
+	return {  }
+end
+--: is_function(amount_watcher, { Watcher }, { amount_watched.Watcher })
+local function kind_amount_Amount(watcher)
+	--: is(watcher, Watcher)
+	return amount_watched.kinds.Amount(amount_watcher(watcher))
+end
+
+local function days_watcher(watcher)
+	--: is(watcher, Watcher)
+	return {  }
+end
+--: is_function(days_watcher, { Watcher }, { days_watched.Watcher })
+local function kind_days_Day(watcher)
+	--: is(watcher, Watcher)
+	return days_watched.kinds.Day(days_watcher(watcher))
+end
+
+function kinds.Booking(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Booking, { Watcher }, { watching.Kind(accounts.Booking, accounts.Booking) })
+function texts.Booking(value)
+	--: is(value, accounts.Booking)
+	return watching.fields("Booking", watching.field("on", days_watched.texts.Day(value.on)) .. watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("with", watching.quoted(value.with)) .. watching.field("text", watching.quoted(value.text)) .. watching.field("is_pending", watching.boolean_text(value.is_pending)) .. watching.field("categories", watching.list_text(watching.quoted)(value.categories)))
+end
+
+function kinds.Balance(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Balance, { Watcher }, { watching.Kind(accounts.Balance, accounts.Balance) })
+function texts.Balance(value)
+	--: is(value, accounts.Balance)
+	return watching.fields("Balance", watching.field("amount", amount_watched.texts.Amount(value.amount)) .. watching.field("on", watching.optional_text(days_watched.texts.Day)(value.on)))
+end
+
+function kinds.Account(watcher)
+	--: is(watcher, Watcher)
+	local function unwrap(value)
+		--: is(value, accounts.Account)
+		return Account_originals[value] or value
+	end
+	--: is_function(unwrap, { accounts.Account }, { accounts.Account })
+	local function wrap(value)
+		--: is(value, accounts.Account)
+		local own_read_balances = value.read_balances
+		local own_list_bookings = value.list_bookings
+		local kept = {} --: is(kept, List(accounts.Account))
+		local function on() return kept[1] or value end
+		local wrapped = {
+			name = value.name,
+			read_balances = watching.called(own_read_balances, watching.list(kinds.Balance(watcher)), watcher.began, function(result)
+				local call = { does = "accounts.Account.read_balances", on = on(), result = result } --: is(call, Account_read_balances)
+				return call
+			end),
+			list_bookings = watching.listed(own_list_bookings, kinds.Booking(watcher), watcher.began, function(part, result)
+				local call = { does = "accounts.Account.list_bookings", on = on(), part = part, result = result } --: is(call, Account_list_bookings)
+				return call
+			end, 1),
+		} --: is(wrapped, accounts.Account)
+		kept[1] = wrapped
+		Account_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { accounts.Account }, { accounts.Account })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+end
+--: is_function(kinds.Account, { Watcher }, { watching.Kind(accounts.Account, accounts.Account) })
+function texts.Account(value)
+	--: is(value, accounts.Account)
+	return watching.fields("Account", watching.field("name", watching.quoted(value.name)))
+end
+function walks.Account(value, visitor)
+	--: is(value, accounts.Account)
+	--: is(visitor, Visitor)
+	local take = visitor.Account
+	if take then take(value) end
+end
+
+function kinds.Accounts(watcher)
+	--: is(watcher, Watcher)
+	local function unwrap(value)
+		--: is(value, accounts.Accounts)
+		return Accounts_originals[value] or value
+	end
+	--: is_function(unwrap, { accounts.Accounts }, { accounts.Accounts })
+	local function wrap(value)
+		--: is(value, accounts.Accounts)
+		local own_list_accounts = value.list_accounts
+		local kept = {} --: is(kept, List(accounts.Accounts))
+		local function on() return kept[1] or value end
+		local wrapped = {
+			list_accounts = watching.called(own_list_accounts, watching.with_losses(watching.list(kinds.Account(watcher))), watcher.began, function(result)
+				local call = { does = "accounts.Accounts.list_accounts", on = on(), result = result } --: is(call, Accounts_list_accounts)
+				return call
+			end),
+		} --: is(wrapped, accounts.Accounts)
+		kept[1] = wrapped
+		Accounts_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { accounts.Accounts }, { accounts.Accounts })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+end
+--: is_function(kinds.Accounts, { Watcher }, { watching.Kind(accounts.Accounts, accounts.Accounts) })
+function texts.Accounts(_)
+	--: is(_, accounts.Accounts)
+	return "Accounts"
+end
+function walks.Accounts(value, visitor)
+	--: is(value, accounts.Accounts)
+	--: is(visitor, Visitor)
+	local take = visitor.Accounts
+	if take then take(value) end
+end
+
+function M.Account(value, watcher)
+	--: is(value, accounts.Account)
+	--: is(watcher, Watcher)
+	return kinds.Account(watcher).wrap(value)
+end
+--: is_function(M.Account, { accounts.Account, Watcher }, { accounts.Account })
+
+function M.Accounts(value, watcher)
+	--: is(value, accounts.Accounts)
+	--: is(watcher, Watcher)
+	return kinds.Accounts(watcher).wrap(value)
+end
+--: is_function(M.Accounts, { accounts.Accounts, Watcher }, { accounts.Accounts })
+
+function M.visit(call, visitor)
+	--: is(call, Call)
+	--: is(visitor, Visitor)
+	if call.does == "accounts.Account.read_balances" then
+		walks.Account(call.on, visitor)
+	elseif call.does == "accounts.Account.list_bookings" then
+		walks.Account(call.on, visitor)
+	else
+		walks.Accounts(call.on, visitor)
+		watching.walk_result(watching.walk_losses(watching.walk_list(walks.Account)))(call.result, visitor)
+	end
+end
+
+function M.to_text(call)
+	--: is(call, Call)
+	if call.does == "accounts.Account.read_balances" then
+		return texts.Account(call.on) .. ": read_balances()" .. watching.result_text(watching.list_text(texts.Balance))(call.result)
+	elseif call.does == "accounts.Account.list_bookings" then
+		return texts.Account(call.on) .. ": list_bookings(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Booking))(call.result)
+	else
+		return texts.Accounts(call.on) .. ": list_accounts()" .. watching.result_text(watching.losses_text(watching.list_text(texts.Account)))(call.result)
+	end
+end
+--: is_function(M.to_text, { Call }, { String })
+
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
+return M
