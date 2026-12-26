@@ -24,7 +24,7 @@ local derive = require("bind.derive")
 local resolve = expressions.resolve
 
 -- What a function that ends an object is called, the most usual first: libraries that count references have both "free" and "unref" rarely.
-local ENDINGS = { "free", "destroy", "unref", "delete", "release", "dispose", "close", "finish", "cleanup", "Free", "Destroy", "Unref", "Delete", "Release", "Close" }
+local ENDINGS = { "free", "destroy", "unref", "delete", "release", "dispose", "close", "finish", "finalize", "deinit", "fini", "cleanup", "Free", "Destroy", "Unref", "Delete", "Release", "Close" }
 -- Words in the name of a function that makes something new, and gives it away.
 local MAKING = { "new", "create", "alloc", "init", "open", "dup", "copy", "clone", "parse", "load", "lookup", "from", "make", "start", "New", "Create", "Open", "Alloc" }
 -- Those of one that goes on using what it was given.
@@ -42,6 +42,12 @@ local function named(type)
 	return type.kind == "pointer" and to and to.kind == "name" and to.name or nil
 end
 --: is_function(named, { Type }, { Optional(String) })
+
+-- Whether a function is called so: git_index_free, XML_ParserFree, xmlFreeDoc. Not sqlite3_db_release_memory.
+local function ends_with(name, ending)
+	--: is(name, String); is(ending, String)
+	return name:sub(-#ending) == ending or ending:find("^%u") ~= nil and name:find("%l" .. ending .. "%u") ~= nil
+end
 
 -- Whether one of the words is in the name: as a part between underscores, or as one that begins with a capital letter.
 local function has_word(name, words)
@@ -162,7 +168,7 @@ return function(library)
 			for _, name in ipairs(names) do
 				local fn = functions[name]
 				local only = fn and #fn.params == 1 and fn.params[1]
-				if only and object_of(only.type) == object and name:sub(-#ending) == ending then
+				if only and object_of(only.type) == object and ends_with(name, ending) then
 					local same = 0
 					while maker and same < #name and name:byte(same + 1) == maker:byte(same + 1) do same = same + 1 end
 					if same > most then best, most = name, same end
@@ -193,7 +199,7 @@ return function(library)
 		local usual = param and #fn.params == 1 and object_of(param.type) and releaser(param.type)
 		if not usual then return false end
 		for _, ending in ipairs(ENDINGS) do
-			if usual:sub(-#ending) == ending then return fn.name:sub(-#ending) == ending or fn.name:find(ending .. "_v%d+$") ~= nil end
+			if ends_with(usual, ending) then return ends_with(fn.name, ending) or fn.name:find(ending .. "_v%d+$") ~= nil end
 		end
 		return false
 	end
@@ -214,6 +220,10 @@ return function(library)
 		if not next_ or resolve(next_.type).kind ~= "integer" then return nil end
 		local own, its = fn.params[index], next_.name ?? ""
 		if own and is_text(own.type) and is_const(own.type) and ((own.name ?? ""):lower():find("name") or (own.name ?? ""):lower():find("path") or fn.name:lower():find("file")) or its:find("block") then return nil end
+		if own and is_text(own.type) and is_const(own.type) then
+			-- Most of these are texts, so it has to say that it is one.
+			return (has_word(its, LENGTHS) or its:find("^n%u") or its:find("[Ll]en$") or its:find("[Ss]ize$")) and index + 1 or nil
+		end
 		-- A size_t behind a pointer is one, whatever it's called.
 		local name = next_.name
 		return (not name or has_word(name, LENGTHS) or next_.type.name == "size_t" or name:find("len$") or name:find("size$") or name:find("^n")) and index + 1 or nil
@@ -276,6 +286,7 @@ return function(library)
 		elseif question:find("has to end", 1, true) or question:find("nothing says that it ends", 1, true) then
 			return "releases(p1)", "a function called free ends its object"
 		end
+		if subject == "result" and question:find("which numbers are safe", 1, true) then return "takes_any(result)", "a number that a library gives is any" end
 		if not param then return nil end
 		local general = question:match("nothing says which values of `([%w_.]+)` are safe")
 		if general and general:find(".", 1, true) and not general:find("^p%d+%.") then return "takes_any(" .. general .. ")", "a library looks at the numbers it's given" end
@@ -305,6 +316,9 @@ return function(library)
 		elseif question:find("fails", 1, true) then return "is_answer_after_error(" .. subject .. ", -1)", "a callback says -1 for a failure"
 		elseif question:find("who ends the text", 1, true) then
 			local free = text_releaser()
+			local place = pointee(param.type)
+			local text = place and place.to
+			if text and (text.const or resolve(text).const) then return "is_static(" .. subject .. ")", "a const text stays the library's" end
 			return free and "is_released_by(" .. subject .. ", " .. free .. ")" or nil, "a text that a function made is ended by the library's free, or else by C's"
 		elseif question:find("who ends", 1, true) and to then
 			return owner(fn, subject, to, index)
@@ -333,7 +347,7 @@ return function(library)
 				return said[fn.name .. " " .. own] and "is_one(" .. subject .. ")" or own, "a place for a pointer to a struct gets an object"
 			end
 			local length = length_of(fn, index)
-			if length and not (is_text(param.type) and is_const(param.type) and not (fn.params[length] or param).type.name) then
+			if length then
 				return (to.kind == "void" and "is_size_of(p" or "is_length_of(p") .. length .. ", " .. subject .. ")", "a length stands behind its memory"
 			elseif is_text(param.type) and is_const(param.type) then return "is_string(" .. subject .. ")", "const char * is a text"
 			elseif to.kind == "void" then return nil end
@@ -397,7 +411,7 @@ return function(library)
 		local fn = functions[name]
 		for index, param in ipairs(fn and fn.params or {}) do
 			local to = pointee(param.type)
-			if fn and index > 1 and index ~= first_object(fn, 0) and to and (to.kind == "record" and object_of(param.type) or is_text(param.type) and is_const(param.type) and not length_of(fn, index))
+			if fn and (index > 1 or object_of(fn.result)) and (index ~= first_object(fn, 0) or has_word(fn.name, MAKING) and releaser(fn.result) ~= nil) and to and (to.kind == "record" and object_of(param.type) or is_text(param.type) and is_const(param.type) and not length_of(fn, index))
 				and not looked_up[name] then
 				local own = by_function[name] ?? {}
 				own[#own + 1] = "--:   from(\"convention\", \"what comes after the object can be left out\")\n--:   may_be_null(p" .. index .. ")"

@@ -2792,7 +2792,8 @@ function Deriver:results(type, params, failure)
 				result.how, result.nullable, text = "string", true, "Optional(String)"
 				if release then
 					result.freed = self:released_by(release.text, to, subject)
-				else
+				elseif not lives or lives.word ~= "is_static" then
+					-- It's copied at once, so what is always there needs nothing.
 					self:lack("nothing says who ends the text in `" .. param.label .. "`", "is_released_by(it, ...)", subject, nil)
 				end
 			elseif resolve(to).kind == "pointer" then
