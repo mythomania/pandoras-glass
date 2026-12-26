@@ -47,7 +47,7 @@ function M.new(picture, told)
 	--: is_function(add, { pictures.Image }, {})
 	local function read(number)
 		--: is(number, Number)
-		local wanted = { size = size, number = number } --: is(wanted, pictures.Wanted)
+		local wanted = { size = size, number = number, is_mean = true } --: is(wanted, pictures.Wanted)
 		self.request = picture:read(wanted, function(image)
 			self.request = nil
 			if self.is_over then return end

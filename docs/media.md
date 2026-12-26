@@ -124,7 +124,7 @@ sys.read_picture(from, { fit = ... }, done) -- opens, reads once, closes: for a 
 
 - **Two ways to ask**, as there are two needs. Who shows or edits one picture asks for it again and again, and its process keeps it decoded. A list wants each one once.
 - **One file, one process**, so that a stranger's picture can't touch another one. At most four work at once, and the rest wait their turn. A picture that
-  stays open longer than there are processes loses its process and gets a new one when it's asked again.
+  stays open longer than there are processes loses its process and gets a new one when it's asked again. Animations keep theirs, up to 12 in all, since a new one starts from the first picture.
 - **What FFmpeg does and what we do:**
 
 | | FFmpeg | here |
@@ -135,7 +135,7 @@ sys.read_picture(from, { fit = ... }, done) -- opens, reads once, closes: for a 
 | ICC profiles | only hands them over | those with a matrix and curves, and gray: `lua/picture/colors.lua`. 11 profiles, 17,129 pixels each: at most one step of 255 beside lcms2 [T] |
 | Profiles with tables, and for CMYK (printing) | nothing | not used, and `picture.problem` says so. FFmpeg makes RGB of CMYK by a simple rule |
 | Colors that are only named (Display P3, BT.2020, PQ, HLG, linear) | converts them to sRGB if told to | told to. What names nothing is sRGB, but numbers with a point are light |
-| Making it smaller | also from the colors of transparent pixels, which gives edges a wrong color | with transparency, we do it, by how opaque each pixel is |
+| Making it smaller | also from the colors of transparent pixels, which gives edges a wrong color | with transparency, we do it, by how opaque each pixel is. Tiles that come out without partly transparent pixels stay as FFmpeg made them, which is much faster |
 | The alpha of AVIF | a second picture | put together |
 
 - **8 bits for a color.** Files with more are rounded. An editor that needs all of them gets them together with writing. Brighter than white is cut off, or, for PQ and HLG, as FFmpeg does it.
@@ -143,6 +143,9 @@ sys.read_picture(from, { fit = ... }, done) -- opens, reads once, closes: for a 
   can't say more: its documentation warns that good parts can be taken for broken ones. TIFF isn't decoded strictly, as FFmpeg refused good files from ImageMagick then. Of an animation, only the
   first picture is tried that way. A changed byte that still makes a picture is never noticed in most formats.
 - **How often an animation repeats** isn't known, as FFmpeg doesn't say it.
+- **Animations keep to a clock** (`lua/picture/large.lua`): each picture is due at a time counted from the first one. The next 300 ms of them are fetched ahead, up to 32 MB, and those whose time has passed are left out. More than 1 s late, it goes on from where it is. Nothing
+  is fetched or drawn while the window can't be seen. Lengths of up to 10 ms count as 100 ms, as in Firefox and Chromium.
+- **A process only decodes forward,** so asking for an earlier picture of an animation starts again from the first one. It keeps up to 32 MB of the last ones for that, and whoever else reads all pictures, such as `lua/picture/solid.lua`, does it in a process of its own.
 
 What it costs, with times that contain starting the process [T]:
 
