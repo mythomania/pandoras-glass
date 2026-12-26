@@ -162,7 +162,9 @@ function CHECKS.paused_and_going_on(world, own)
 	assert(paused.done_bytes >= 300000 and paused.done_bytes < #content, paused.done_bytes)
 	eq(world.value(download.read_state).is, "paused")
 	own.restart()
-	local again = world.value(own.downloads.list)
+	-- Transmission answers before it has read its torrents.
+	local again, last = {}, world.tools.now_ms() + 5000
+	repeat again = world.value(own.downloads.list) until #again > 0 or own.is_own or world.tools.now_ms() > last
 	eq(#again, 1)
 	heard.running.stop()
 	heard = follow(world, again[1])
