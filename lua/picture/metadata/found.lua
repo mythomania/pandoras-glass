@@ -30,8 +30,8 @@ function M.add(found, kind, name, bytes)
 	--: is(found, Found); is(kind, String); is(name, String); is(bytes, String)
 	if #found.blocks >= M.MOST_BLOCKS then error("it has too many parts", 0) end
 	if kind == "iptc" then bytes = bytes:gsub("%z+$", "") end
-	-- Some programs write the same twice, in different ways.
-	for _, one in ipairs((kind == "iptc" or kind == "xmp" or kind == "exif") and found.blocks or {}) do if one.kind == kind and one.bytes == bytes then return end end
+	-- Some programs write the same metadata in two places, or the same comment for every frame of a GIF.
+	for _, one in ipairs((kind == "iptc" or kind == "xmp" or kind == "exif" or kind == "text") and found.blocks or {}) do if one.kind == kind and one.bytes == bytes and (kind ~= "text" or one.name == name) then return end end
 	found.blocks[#found.blocks + 1] = { kind = kind, name = name, bytes = kind == "other" and "" or bytes, size = #bytes }
 end
 --: is_function(M.add, { Found, String, String, String }, {})

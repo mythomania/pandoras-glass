@@ -1,6 +1,7 @@
 -- Shows the metadata of an image as a tree. It's converted to JSON, which the Way for data files displays (docs/metadata.md).
 --
 --   metadata({ reading, data }) -> a Way. reading: picture.metadata.reading's. data: everything.ways.data's Way
+local entries = require("picture.metadata.entries")
 local interpreting = require("picture.metadata.interpreting")
 local json = require("web.json")
 local readings = require("picture.metadata.reading")
@@ -9,11 +10,36 @@ local results = require("results")
 local thing = require("everything.thing")
 local way = require("everything.way")
 
+--: local Entry = entries.Entry
 --: Options = { reading = readings.Reading, data = way.Way }
 
 -- For files in a folder, whose content hasn't been read yet.
 local ENDINGS = {} --: is(ENDINGS, Set(String))
 for one in ("png apng jpg jpeg jpe jfif webp gif tif tiff heic heif avif"):gmatch("%S+") do ENDINGS[one] = true end
+
+-- About as many as the window has room for.
+local LINES = 22
+
+-- The sections to expand at first: always the most common ones, with their children, or the first one if there are none of these; then others, as long as there's room for all their lines.
+local function expanded(sections)
+	--: is(sections, List(Entry))
+	local out, is_common, left, has_any = {}, {}, LINES - #sections, false --: is(out, List(json.Json)); is(is_common, Set(String))
+	for _, name in ipairs(interpreting.MOST_COMMON) do is_common[name] = true end
+	for _, one in ipairs(sections) do
+		if not is_common[one.name] then continue end
+		has_any = true
+		for _, name in ipairs({ "", "/Settings", "/Character 1", "/Character 2" }) do out[#out + 1] = "/0/" .. one.name .. name end
+		left = left - #(one.entries or {})
+	end
+	for _, one in ipairs(sections) do
+		local count = #(one.entries or {})
+		if is_common[one.name] or has_any and count > left then continue end
+		has_any, left = true, left - count
+		out[#out + 1] = "/0/" .. one.name
+	end
+	return out
+end
+--: is_function(expanded, { List(Entry) }, { List(json.Json) })
 
 return function(o)
 	--: is(o, Options)
@@ -21,23 +47,23 @@ return function(o)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		around.begins(function(begins)
 			if begins.is ~= "done" or not recognizing.picture(begins.value) then return told(nil) end
+			local sections = {} --: is(sections, List(Entry))
 			local function read_with(read, hear)
 				--: is(read, Function({ results.Told(String) }, {})); is(hear, results.Told(String))
 				read(function(content)
 					if content.is ~= "done" then return hear(content) end
-					o.reading.read(content.value, function(found) hear(results.done(readings.json(found))) end)
+					o.reading.read(content.value, function(found)
+						sections = found.sections
+						hear(results.done(readings.json(found)))
+					end)
 				end)
 			end
 			--: is_function(read_with, { Function({ results.Told(String) }, {}), results.Told(String) }, {})
 			read_with(around.read, function(first)
 				if first.is ~= "done" then return told(nil) end
 				local text = first.value
-				-- The most common sections are expanded at first, including their children.
-				local opened, saved = {}, around.saved --: is(opened, List(json.Json)); is(saved, Optional(json.Json))
-				for _, name in ipairs(interpreting.MOST_COMMON) do
-					for _, one in ipairs({ "", "/Settings", "/Character 1", "/Character 2" }) do opened[#opened + 1] = "/0/" .. name .. one end
-				end
-				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = opened } } } end
+				local saved = around.saved --: is(saved, Optional(json.Json))
+				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = expanded(sections) } } } end
 				local function part_of(one)
 					--: is(one, thing.Thing)
 					return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }
