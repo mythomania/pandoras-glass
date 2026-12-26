@@ -808,6 +808,8 @@ return function(vk, memory, shaders)
 		for index, one in ipairs(step.draws) do
 			if one.count < 3 or one.count % 3 ~= 0 then error("triangles have three corners each", 3) end
 			if #one.constants ~= solid.CONSTANTS then error("these aren't the constants of a draw", 3) end
+			-- The third constant is `first`.
+			if (one.constants[3] or 0) % 3 ~= 0 then error("a draw begins at a triangle", 3) end
 			uses(order, one.records)
 			local set = card:bind(order, into, one.records, mask, one.picture or color, color)
 			if not set then return "no memory for what is drawn" end
@@ -837,8 +839,9 @@ return function(vk, memory, shaders)
 			vk.vkCmdDraw(commands, count, 1, 0)
 		end
 		if empty then
-			-- at, and then clears.
+			-- at, clears, first.
 			constants:set(1, 1)
+			constants:set(2, 0)
 			draw(card.solid_clears, empty, 3)
 		end
 		for index, one in ipairs(step.draws) do

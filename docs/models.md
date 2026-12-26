@@ -336,8 +336,7 @@ which the user wants taken as a model of a constrained computer).
   ways measured here run it 3 million times; an index buffer would run it 500,000 times, which could take most of lavapipe's 100 ms away. It adds an
   index buffer and its rules, and isn't built: the built-in graphics doesn't need it, and lavapipe is the fallback.
 - **The measured model is far from the 6 s** after which an order counts as hung, but a file can be made that isn't: the same mesh under many
-  nodes, or large triangles behind each other. Splitting a frame into several orders isn't built, and is needed before a real card draws models
-  ("In which order", step 3). The depth belongs to the picture, so it stays between orders.
+  nodes, or large triangles behind each other. So a frame is split into several orders ("In which order", step 3).
 - **Reading back isn't needed where the window is painted on the same card.** The drawer's result is `{ image, picture }`: the pixels, and the number of
   the picture on the card. A painter on the same card's process can show the picture and skip the 2 to 3 ms and the copy; today models have a process of
   their own, and a picture can't pass between two. When the window's painter is the card, the model should be drawn in that process. That needs the
@@ -364,16 +363,17 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    - `lua/everything/ways/model.lua` is the Way. Its drags are bindings: "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
      `content:middle+drag` (`Around.drag_of`). Reset view, the turns by keys and the file's cameras are actions and a chooser like any other.
 
-   **The work of one frame has no limit yet,** so models are drawn by the software driver whatever card draws windows
-   (`lua/linux/models.lua`; `MODELS_ON` in the environment names a card for trials). `most_bytes` limits the geometry, not how often it's
-   drawn: a thousand nodes can name one mesh of three million indices, and large triangles behind each other do the same to the pixels. Ending
-   the process doesn't take back an order that the card has, and one that runs into the kernel's timeout resets the card for every program on
-   it. To come, as the card agent proposed: a frame in several orders (clearing only in the first; the depth stays with the picture) and large
-   draws in parts (a first vertex for each), each order at most twice as large as the last while that took under about 50 ms and smaller
-   after a slower one, and a limit in seconds for the frame after which the window says that the model takes too long to draw. That isn't a
-   strict bound: a small order can be followed by one with far more pixels drawn over each other.
+   **A frame is drawn in several orders** (`lua/model/card_drawer.lua`), so that none stays on a card for long: an order that runs into
+   the kernel's timeout resets the card for every program on it, and ending the process doesn't take the order back. The first order
+   empties the picture, the depth stays with the picture between them, and the last one reads it back. A large draw is made in parts (the
+   constant `first` of `gpu.solid`). An order has 3,000 vertices at first; after each, the number follows how long it took, toward 50 ms,
+   at most doubled. A draw counts as 300 vertices more, so many small ones are limited too. A frame that isn't done after 10 s is given
+   up, and the window says that the model takes too long to draw. That isn't a strict bound: a small order can be followed by one with
+   far more pixels drawn over each other; then the 4 s after which the card's process gives up on an order is what's left. With this,
+   models are drawn by the card that draws windows, and by the software driver if none does (`lua/linux/models.lua`; `MODELS_ON` in the
+   environment names another for trials).
 
-   Not there yet: small previews; settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
+   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;
