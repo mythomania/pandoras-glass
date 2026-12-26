@@ -2,12 +2,14 @@
 --
 --   wav.saver({ tools, memory, mixer }) -> a FilmSaver (media.saving), for sound alone. mixer: what mixes it
 --   wav.cutter(tools) -> a FilmCutter. It can cut at every sample
+--   wav.recorder(tools, memory) -> a Recorder (media.recording), for sound alone. The piece that is being recorded is in memory
 --   A file can't have 4 GB or more: six hours in stereo
 local films = require("media.films")
 local files = require("files.file")
 local memories = require("bind.memory")
 local mixing = require("media.mixing")
 local pieces = require("media.pieces")
+local recording = require("media.recording")
 local results = require("results")
 local saving = require("media.saving")
 local sounds = require("media.sounds")
@@ -111,6 +113,37 @@ function M.saver(options)
 	end }
 end
 --: is_function(M.saver, { Options }, { saving.FilmSaver })
+
+function M.recorder(tools, memory)
+	--: is(tools, results.Tools)
+	--: is(memory, memories.Memory)
+	return { name = "our own WAV", has_pictures = false, record = function(wanted, told)
+		return recording.record(tools, memory, wanted, { ending = "wav", has_pictures = false, begin = function(piece)
+			local parts, size, sounding = {}, 0, piece.sounding
+			--: is(parts, List(String))
+			return { add_picture = function() end, is_full = function() return false end, add_samples = function(samples)
+				local bytes = samples.values:bytes():text(0, samples.count * samples.channels * 4)
+				parts[#parts + 1], size = bytes, size + #bytes
+			end, finish = function(finished)
+				local none, i = {}, 0
+				--: is(none, films.About)
+				if not sounding then return end
+				local first = head(form_of(sounding.channels, sounding.samples_per_second), none, size)
+				pieces.write(pieces.in_folder(piece.place), { size_bytes = #first + size }, function(give)
+					i = i + 1
+					if i == 1 then return give(first, nil) end
+					local part = parts[i - 1]
+					parts[i - 1] = ""
+					give(part, nil)
+				end, finished)
+			end, give_up = function(left)
+				parts = {}
+				results.later(tools, left, results.nothing)
+			end }
+		end }, told)
+	end }
+end
+--: is_function(M.recorder, { results.Tools, memories.Memory }, { recording.Recorder })
 
 local function files_size(steps, file, fail, next_)
 	--: is(steps, results.Steps)
