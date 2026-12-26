@@ -57,6 +57,41 @@ function IMPLS.from_steam(world)
 	return { library = library, title = "Made \"Up\" ä", count = 4, losses = { "/nowhere", "appmanifest_14.acf" }, asked = asked }
 end
 
+-- butler is the real one, but its server is an address where nobody is, and what somebody would have installed is put into its database.
+function IMPLS.from_itch(world)
+	local own, at = world.directory(), nil
+	local sqlite = world.need("sqlite3", "SQLITE")
+	make_folders(own, "games/made-up")
+	make_program(own, "games/made-up/game.sh", playing(world))
+	local program, words = assert(world.commands.open(world.need("butler", "BUTLER"))), require("commands.words")
+	local list = {}
+	for i, one in ipairs({ "--json", "--address", "http://127.0.0.1:9", "--dbpath", own.path .. "/butler.db", "daemon", "--keep-alive" }) do list[i] = words.raw(one) end
+	local json, push = require("web.json"), nil
+	push = require("net.rpc").lines(function(line)
+		local value = json.read(line)
+		if value and value.fields.type == "butlerd/listen-notification" then at = value.fields end
+	end)
+	local is_over = false
+	local run = assert(program:run(words.call("butler", {}, list), { directory = world.commands.place(own.path, "write") }, { output = push, ended = function() is_over = true end }))
+	local function leave()
+		if not is_over then run:stop() end
+		world.run(function() return is_over end)
+	end
+	world.at_close(leave)
+	world.run(function() return at end)
+	local ok, said = support.run(10, sqlite, own.path .. "/butler.db", ([[pragma busy_timeout=5000; insert into profiles(id,api_key,user_id,last_connected) values(1,'made-up',1,'2026-01-02 03:04:05+00:00');
+		insert into install_locations(id,path) values('a','%s/games'); insert into uploads(id,filename,display_name,size,type,linux) values(70,'m.zip','Linux',10,'default','all');
+		insert into games(id,url,title,short_text,type,classification,min_price,can_be_bought) values(7,'https://example.itch.io/made-up','Made up','a game','default','game',0,1),(8,'https://example.itch.io/gone','Gone','','default','game',0,1);
+		insert into caves(id,game_id,upload_id,installed_at,last_touched_at,seconds_run,installed_size,install_location_id,install_folder_name)
+			values('c1',7,70,'2026-01-02T03:04:05Z','2026-01-02T03:04:05Z',120,10,'a','made-up'),('c2',8,70,'2026-01-02 03:04:05+00:00','2026-01-02 03:04:05+00:00',0,10,'a','gone');]]):format(own.path))
+	assert(ok, said)
+	local butlerd = require("net.butlerd")
+	local about = butlerd.read(json.read(support.read(support.root .. "/data/net/butlerd.json")))
+	local reach = world.to(tonumber(at.tcp.fields.address:match(":(%d+)$")))
+	local library = require("games.itch")({ tools = world.tools, accept_license = function() return false end, connect = function(answer, hear) return butlerd.connect(world.tools, reach, about, { secret = at.secret, answer = answer, hear = hear }) end })
+	return { library = library, title = "Made up", count = 2, losses = {}, leave = leave }
+end
+
 function IMPLS.from_run_game(world)
 	local path = world.need("run-game", "RUN_GAME")
 	local own, tools_path = world.directory(), assert(world.need("uname", "UNAME"):match("^(.*)/"))
@@ -162,6 +197,21 @@ function tests.what_steam_knows()
 	eq(#found, 1)
 	eq(vdf.read('"a" "b" // c\n"D"\n{\n"e" "\\\\"\n}\n').blocks.d.texts.e, "\\")
 	for _, text in ipairs({ "}", '"a"', '"a" {', '"a" "b', "{" }) do eq(vdf.read(text), nil, text) end
+	world.close()
+end
+
+function tests.what_itch_knows()
+	local world = neighbors.new(support)
+	local own = IMPLS.from_itch(world)
+	local all = list(world, own)
+	eq(all["Made up"].about.played_seconds, 120)
+	eq(all["Made up"].about.last_played_unix_seconds, 1767323045)
+	eq(all["Made up"].about.description, "a game")
+	eq(world.ask(all.Gone.game.launch).is, "failed")
+	world.value(all.Gone.uninstall)
+	eq(list(world, own).Gone, nil)
+	own.leave()
+	eq(world.ask(own.library.list_games).is, "not now")
 	world.close()
 end
 

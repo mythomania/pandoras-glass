@@ -180,6 +180,8 @@ function M.new(support)
 		if result.is ~= "done" then error(result.is .. ": " .. (result.why or ""), 2) end
 		return result.value
 	end
+	-- What has to be done at the end besides, the last first.
+	function world.at_close(finish) closing[#closing + 1] = finish end
 	function world.close()
 		for i = #closing, 1, -1 do closing[i]() end
 		closing = {}

@@ -9,12 +9,13 @@ set -eu
 # Without "get" nothing is built either.
 [ "${1:-}" = get ] && how= || how="--offline --max-jobs 0"
 while read -r package variables; do
+	case $package in *^*) ;; *) package=$package^out ;; esac
 	missing=
 	for one in $variables; do
 		eval "[ -n \"\${${one%%=*}:-}\" ]" || missing="$missing $one"
 	done
 	[ -n "$missing" ] || continue
-	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$package^out" 2>/dev/null) || {
+	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$package" 2>/dev/null) || {
 		echo "tests/servers: there is no $package here" >&2
 		continue
 	}
@@ -32,7 +33,9 @@ git GIT=bin/git
 jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
+butler BUTLER=bin/butler
 radicale RADICALE=bin/radicale
+sqlite^bin SQLITE=bin/sqlite3
 xandikos XANDIKOS=bin/xandikos
 tzdata ZONEINFO=share/zoneinfo
 zip ZIP_PROGRAM=bin/zip
