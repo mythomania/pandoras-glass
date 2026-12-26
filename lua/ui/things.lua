@@ -25,8 +25,8 @@ local M = {}
 -- rule arranges them, by the names "picture" and "text".
 --: Link = { kind = "link", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), to = String }
 -- What can be chosen in a menu. checked: "true" or "false", for one that is on or off. line: a line above it. items: a menu of
--- its own. opens: as for buttons.
---: Item = { key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
+-- its own. opens: as for buttons. keys: as for buttons, for an item of the menu of a page.
+--: Item = { keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
 -- label: what it is called, if that isn't what is written on it. off: it does nothing at the moment.
 -- keys: such as "ctrl+shift+z"; they press it wherever the focus is, unless a text that is being typed has a use for them.
 -- menu: it opens that instead of doing anything itself. opens, closes: the key of the dialog that `press` opens or closes, so
@@ -71,8 +71,9 @@ local M = {}
 
 -- look: all rules, by name. top: stays in sight. main: what the page is about; if it is longer than the page, that scrolls. A
 -- field of several lines or a plane as main fills the page. side: stands beside such a main, or below it in a page that is narrower than 48 heights of the
--- text, and scrolls by itself.
---: Page = { title = String, look = looks.Sheet, top = List(Thing), main = Thing, side = Optional(Group), dialogs = Optional(List(Dialog)) }
+-- text, and scrolls by itself. menu(): what can be done with all that it shows. The keys of its items work without it being opened; opening it is up to who shows the page, as
+-- there can be more room beside it than in it.
+--: Page = { menu = Optional(Function({}, { List(Item) })), title = String, look = looks.Sheet, top = List(Thing), main = Thing, side = Optional(Group), dialogs = Optional(List(Dialog)) }
 
 
 -- What a page has beside its main, or nil.

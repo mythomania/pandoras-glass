@@ -104,7 +104,10 @@ function M.edit(o)
 			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
 			elseif done and e.key == "escape" then finish("escape")
 			elseif e.ctrl and not e.alt and not e.super and (e.key == "z" or e.key == "y") then
-				if e.shift or e.key == "y" then on:redo() else on:undo() end
+				-- With nothing left, it's about what is around the field.
+				local forth = e.shift or e.key == "y"
+				if #(forth and on.undone or on.done) == 0 then return false end
+				if forth then on:redo() else on:undo() end
 			elseif not edit_key(ed, e) then return false end
 			of:touched()
 			return true

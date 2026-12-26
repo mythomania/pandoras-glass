@@ -138,6 +138,7 @@ function Plane:give(done, area)
 	self.giving = giving
 	if area then self.sight = area end
 	self.changes:wrote("area")
+	self.changes:wrote("asks")
 	self:ask()
 end
 
@@ -147,6 +148,7 @@ local function finish(self, area)
 	local giving = self.giving
 	self.giving = nil
 	self.changes:wrote("area")
+	self.changes:wrote("asks")
 	if giving then giving.done(area) end
 end
 
@@ -461,6 +463,12 @@ function Plane:is(on)
 					return
 				end
 			end
+		end,
+		cursor = self.giving and "crosshair" or nil,
+		can_drag = function()
+			local scale, room = self.shown or 1, self.room
+			-- All of it is seen: there is nowhere to move it.
+			return self.giving ~= nil or self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
 		end,
 		drag = function(d)
 			local held, giving = self.held, self.giving

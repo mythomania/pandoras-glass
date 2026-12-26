@@ -6,8 +6,10 @@
 -- So whoever is scrolled was not pressed. What the gesture
 -- belongs to is a path and not a node: the UI can be made again in between. If that element is gone, the gesture is over.
 --
---   input.new(ui, now_ms, clipboard) -> input; coordinates are logical pixels in the UI
---   input:down(x, y, button, how), input:move(x, y), input:up(x, y), input:cancel(), input:leave()
+--   input.new(ui, now_ms, clipboard, dragged) -> input; coordinates are logical pixels in the UI
+--     dragged(what): the pointer that is down has moved, and nobody here has a use for that; or it was put down on a selected text. what: { text } of
+--     that, or { paths } of what it was put down on. True if the system has the pointer from here on. nil: nobody asks
+--   input:down(x, y, button, how) -> whether somebody opened a menu for the right button; input:move(x, y), input:up(x, y), input:cancel(), input:leave()
 --   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether somebody took it
 --   input:hover(): after drawing, as another element may lie under the pointer now; -> whether one does
 --   input:field() -> the field that has the focus, and where its text starts on the screen; or nil
@@ -29,6 +31,8 @@ local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 --: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}) }
 -- time: as for keys.
 --: How = { device = String, shift = Boolean, ctrl = Boolean, time = Number }
+-- paths: from the inside out.
+--: Dragged = { text = Optional(String), paths = List(String) }
 
 local Input = {}
 Input.__index = Input
@@ -36,13 +40,15 @@ Input.__index = Input
 -- paths: what lay under the pointer, from the inside out. selecting: the field; scrolling: the view; dragging: who has drag.
 -- was: where what was pressed was then, nil if it wasn't there. is_loose: it can go elsewhere among others like it, as an item can;
 -- it is held only as long as it is at `at`, where the press itself has moved it.
---: Gesture = { how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
+-- lifting: the field whose selected text was pressed, which only a press that doesn't move does something to.
+--: Gesture = { lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
 
-function M.new(ui, now_ms, clipboard)
+function M.new(ui, now_ms, clipboard, dragged)
 	--: is(ui, tree.UI)
 	--: is(now_ms, Function({}, { Number }))
 	--: is(clipboard, Clipboard)
-	return setmetatable({ ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
+	--: is(dragged, Optional(Function({ Dragged }, { Boolean })))
+	return setmetatable({ dragged = dragged, ui = ui, now_ms = now_ms, clipboard = clipboard, gesture = nil, last_at = -huge, last_x = 0,
 		last_y = 0, last_count = 0, scroll_path = nil, scroll_at = -huge, inside = false, x = 0, y = 0, over = nil, held = nil }, Input)
 end
 
@@ -276,6 +282,19 @@ local function press_field(node, field, x, y, count, extend)
 	field:touched()
 end
 
+-- Whether a selected text lies there.
+local function is_on_selected(node, field, x, y)
+	--: is(node, tree.Node)
+	--: is(field, fields.Field)
+	--: is(x, Number)
+	--: is(y, Number)
+	local from, to = field.on:selection()
+	if from == to or field.on.password then return false end
+	x, y = tree.place_in(node, x, y)
+	local at = typing.of(field):position_at(x - node.sx + tree.slide_of(node), y - node.sy)
+	return at >= from and at < to
+end
+
 -- Tells those above the others that something outside of them was pressed, from the newest on. Whether the press goes on.
 local function leave_tops(self, x, y)
 	--: is(self, Input)
@@ -349,7 +368,7 @@ function Input:down(x, y, button, how)
 		end
 		return
 	end
-	if button == "right" then ask_menu(self:at(x, y)[1], x, y, how.device) end
+	if button == "right" then return ask_menu(self:at(x, y)[1], x, y, how.device) end
 	if button ~= "left" then return end
 	local again = now >= self.last_at and now - self.last_at < AGAIN_MS and abs(x - self.last_x) < 4 and abs(y - self.last_y) < 4
 	self.last_count = again and self.last_count + 1 or 1
@@ -367,8 +386,9 @@ function Input:down(x, y, button, how)
 	local path, is = pressable(self, paths)
 	local node = node_of(self, path)
 	local field = is and is.edit
-	if node and field then press_field(node, field, x, y, self.last_count, how.shift) end
-	local gesture = { how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
+	local lifts = node and field and self.dragged and self.last_count == 1 and not how.shift and is_on_selected(node, field, x, y)
+	if node and field and not lifts then press_field(node, field, x, y, self.last_count, how.shift) end
+	local gesture = { lifting = lifts and path or nil, how = how, x = x, y = y, last_y = y, paths = paths, selecting = nil, scrolling = nil,
 		dragging = is and is.drag and not is.press and not is.disabled and path or nil, over = false,
 		count = self.last_count, was = before, at = nil, is_loose = false }
 	--: is(gesture, Gesture)
@@ -389,7 +409,19 @@ local function claim(self, gesture, x, y)
 	--: is(gesture, Gesture)
 	--: is(x, Number)
 	--: is(y, Number)
-	local touch = gesture.how.device == "touch"
+	local touch, dragged = gesture.how.device == "touch", self.dragged
+	local lifted, lifting = node_of(self, gesture.lifting), gesture.lifting
+	local field = lifted and lifted.el.is and lifted.el.is.edit
+	if lifting and lifted and field and dragged then
+		gesture.lifting = nil
+		local what = { text = field.on:selected_text(), paths = gesture.paths }
+		--: is(what, Dragged)
+		if dragged(what) then
+			self.gesture = nil
+			return
+		end
+		press_field(lifted, field, gesture.x, gesture.y, 1, false)
+	end
 	for _, path in ipairs(gesture.paths) do
 		local node = node_of(self, path)
 		local is = is_of(node)
@@ -402,9 +434,13 @@ local function claim(self, gesture, x, y)
 		end
 	end
 	local path, is = pressable(self, gesture.paths)
-	if is and is.drag and not is.disabled then
+	local can, what = is and is.can_drag, { text = nil, paths = gesture.paths }
+	--: is(what, Dragged)
+	if is and is.drag and not is.disabled and not (can and not can()) then
 		gesture.dragging = path
 		drag(node_of(self, path), gesture.x, gesture.y, true, gesture.how.device)
+	elseif dragged and not touch and dragged(what) then
+		self.gesture = nil
 	end
 end
 
@@ -435,6 +471,8 @@ function Input:move(x, y)
 	if not gesture.selecting and not gesture.scrolling and not gesture.dragging
 		and max(abs(x - gesture.x), abs(y - gesture.y)) >= (SLOP[gesture.how.device] or 4) then
 		claim(self, gesture, x, y)
+		-- What is dragged elsewhere is no business of this UI any more.
+		if not self.gesture then return self:leave() end
 	end
 	if gesture.dragging then
 		drag(node_of(self, gesture.dragging), x, y, false, gesture.how.device)
@@ -471,6 +509,7 @@ function Input:up(x, y)
 	local path, is = pressable(self, gesture.paths)
 	local node, press, copy = node_of(self, path), is and is.press, is and is.copy
 	if is and is.edit then
+		if node and gesture.lifting then press_field(node, is.edit, x, y, 1, false) end
 		local text = copy and copy(false)
 		if text then self.clipboard.set("primary", text) end
 	elseif node and is and press and not is.disabled and holds(node, gesture, x, y) then

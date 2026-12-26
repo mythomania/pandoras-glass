@@ -1248,6 +1248,12 @@ function M.new(o)
 				end
 				--: is_function(ok, { things.Button }, { Boolean })
 				local found = button_of(page.top, ok) or button_of({ main, side }, ok)
+				for _, item in ipairs(not found and page.menu and page.menu() or {}) do
+					if has(item.keys, keys) then
+						if item.press and not item.off and not e.again then item.press() end
+						return true
+					end
+				end
 				if not found then return false end
 				if found.press and not found.off and not e.again then found.press() end
 				return true

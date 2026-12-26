@@ -13,7 +13,7 @@
 --   kept:put(thing, field, source, item, value): value nil ends what was said. Only inside of a change
 --   kept:valid(thing, field, source, item, at) -> value, made: what was said after the change `at`; at nil: now
 --   kept:notice() -> whether another process wrote something. kept.changes is told of all that is written, here or there:
---     the id of the thing, "parts/" and its id when something was put on it or taken off, "doing/" and a name
+--     the id of the thing, "parts/" and its id when something was put on it or taken off, "doing/" and a name, "doing/any" for all of those
 --   What isn't done at once, as somebody would notice: kept:tidy() does a small piece of it -> whether there is more, and whether another process
 --     is writing, so that nothing was done
 --     the words of what was changed go into the index of words. Until then, kept:is_unread(thing)
@@ -138,6 +138,8 @@ local SQL = {
 	until_time = "select n from changes where time <= ? order by n desc limit 1",
 	back = "select n from changes where doing = ? and undone = 0 order by n desc limit 1",
 	forth = "select n from changes where doing = ? and undone = 1 order by n limit 1",
+	all_back = "select doing, n from changes where doing is not null and undone = 0 order by n desc",
+	all_forth = "select doing, undone_by from changes where doing is not null and undone = 1 order by undone_by desc",
 	mark = "update changes set undone = ?, undone_by = ? where n = ?",
 	no_forth = "update changes set undone = 2 where doing = ? and undone = 1",
 	add_sorted = "insert or ignore into sorted values (?, ?, ?, ?)",
@@ -1170,6 +1172,7 @@ function Kept:notice()
 	for _, one in ipairs(new) do tell(self, one.n, one.wrote) end
 	-- Their undo, too: which one isn't written down.
 	self.changes:wrote("doing/*")
+	self.changes:wrote("doing/any")
 	return true
 end
 
@@ -1338,7 +1341,10 @@ function Kept:change(making, f, is_again, ms)
 		if self.is_helped then shorten_log(self) end
 		self.seen = n
 		if #wrote > MUCH then self.changes:wrote_much() else tell(self, n, wrote) end
-		if making.doing ~= "" then self.changes:wrote("doing/" .. making.doing) end
+		if making.doing ~= "" then
+			self.changes:wrote("doing/" .. making.doing)
+			self.changes:wrote("doing/any")
+		end
 		return true
 	end
 	--: is_function(finish, {}, { Boolean })
@@ -1576,6 +1582,27 @@ function Kept:has_written()
 	local current = self.current
 	return current ~= nil and (current.wrote[1] ~= nil or current.chunks[1] ~= nil)
 end
+
+-- Whose change undo (or, if forth, doing it again) would be about next, of all names for which fits(doing) says so; and the change that
+-- did it, or that took it back.
+function Kept:last_doing(fits, forth)
+	--: is(fits, Function({ String }, { Boolean }))
+	--: is(forth, Boolean)
+	local query, known, found, change = self:query(forth and "all_forth" or "all_back"), {}, nil, nil
+	--: is(known, Map(Number, Boolean))
+	--: is(found, Optional(String))
+	--: is(change, Optional(Number))
+	query:each({}, function()
+		local name = query:number(1) or 0
+		if known[name] then return false end
+		known[name] = true
+		local text = self:text(name)
+		if fits(text) then found, change = text, query:number(2) end
+		return found ~= nil
+	end)
+	return found, change
+end
+--: is_function(Kept.last_doing, { Kept, Function({ String }, { Boolean }), Boolean }, { Optional(String), Optional(Number) })
 
 -- What can be done about the change n from here on: "again", as this change takes it back; "back", as it was done again; "nothing". Only
 -- inside of a change.

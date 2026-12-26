@@ -21,7 +21,7 @@
 --     glyphs: text.glyphs, for draw.list's replay
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
 --     open_window(opts) -> window.window, or nil and why; opts: { title,
---       width, height, min_width, min_height } (logical pixels), and touch, as
+--       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
@@ -41,6 +41,9 @@
 --     wake(f, time): f is called once when now_ms has reached time, while the program waits for something; nil: it isn't.
 --       A function has one time: a new one replaces it
 --     web: web.server, which hands things to pages on other devices; it listens only once something is handed out
+--     files: linux.files
+--     only_one(name, asked): linux.only_one, for a program that runs once
+--     passing(directory): linux.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
@@ -66,8 +69,10 @@ local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
 local memories = require("bind.memory")
+local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
+local passing = require("linux.passing")
 local path = require("path")
 local pictures = require("picture.picture")
 local png = require("draw.png")
@@ -85,7 +90,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local BUS_MS = 250
 
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
---: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
+--: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(listeners.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)
@@ -262,7 +267,7 @@ return function(opts)
 				}, callbacks)
 			end,
 		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height,
-			touch = o.touch, app_id = opts.app_id, shm_name = opts.shm_name })
+			touch = o.touch, bare = o.bare, floats = o.floats, app_id = opts.app_id, shm_name = opts.shm_name })
 	end
 
 	local listen = listeners(opts.c, memory, socket, log)
@@ -298,6 +303,10 @@ return function(opts)
 		wait = socket.wait,
 		wake = socket.wake,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
+		files = file,
+		only_one = only_one(opts.c, memory, socket, log),
+		passing = function(directory) return passing.new({ files = file, unix_time = process.unix_time, directory = directory }) end,
+		unix_time = process.unix_time,
 		accessibility_bus = accessibility_bus,
 	}
 end
