@@ -1074,7 +1074,7 @@ T["nothing is read any more once C was called"] = function()
 	load(libraries.libc, "getpid").getpid()
 	bind.core.state.is_in_use = true
 	eq(bind.load(libraries.libc, { "getpid", "fcntl.F_GETFL", "O_CREAT" }) ~= nil, true)
-	local TOO_LATE = "libraries have to be loaded before the first call of C, which may change files that are trusted"
+	local TOO_LATE = "libraries must be loaded before the first call into C, because C code could change trusted files"
 	local functions, problems = bind.load(libraries.libc, { "mprotect" })
 	eq(functions, nil)
 	eq(problems[1].message, TOO_LATE)
@@ -1113,7 +1113,7 @@ T["another file than the library is refused"] = function()
 	eq(try(support.root .. "/native/linux-" .. support.architecture .. "/libz.so"),
 		"it doesn't have hb_version_string, which the header declares")
 	eq(try(support.root .. "/lua/linux.lua"), "it isn't a library for a 64-bit machine")
-	eq(try(support.root .. "/nothing"), "the library isn't there")
+	eq(try(support.root .. "/nothing"), "the library wasn't found")
 end
 
 -- Inflating ------------------------------------------------------------------------------------------------------------
