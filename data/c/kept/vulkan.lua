@@ -126,6 +126,7 @@ return function(device, pAllocateInfo)
 		a2 = one
 	end
 	local a3 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkAllocateCommandBuffers", held)
 	local code = call_vkAllocateCommandBuffers(a1, a2, a3)
 	if code < 0 then return nil, code end
 	local pool = pAllocateInfo.commandPool.cell.pointer
@@ -133,6 +134,7 @@ return function(device, pAllocateInfo)
 		call_vkFreeCommandBuffers(a1, pool, 1, core.placed(object))
 	end }
 	local result = core.made(kind_VkCommandBuffer, a3[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -178,9 +180,10 @@ return function(device, pAllocateInfo)
 		a2 = one
 	end
 	local a3 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkAllocateDescriptorSets", held)
 	local code = call_vkAllocateDescriptorSets(a1, a2, a3)
 	if code < 0 then return nil, code end
-	return core.made(kind_VkDescriptorSet, a3[0], nil, held)
+	return core.card.belongs(core.made(kind_VkDescriptorSet, a3[0], nil, held), whose)
 end
 ]==],
 vkAllocateMemory = [==[
@@ -215,6 +218,7 @@ return function(device, pAllocateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkAllocateMemory", held)
 	core.right(core.card.memories < 4096, "vkAllocateMemory", "there are too many already")
 	local code = call_vkAllocateMemory(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
@@ -223,6 +227,7 @@ return function(device, pAllocateInfo)
 		core.card.memories = core.card.memories - 1
 	end }
 	local result = core.made(kind_VkDeviceMemory, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	core.card.sizes[result.cell] = pAllocateInfo.allocationSize core.card.memories = core.card.memories + 1
 	return result
 end
@@ -250,6 +255,7 @@ return function(commandBuffer, pBeginInfo)
 		put_VkCommandBufferBeginInfo(one[0], pBeginInfo, held)
 		a2 = one
 	end
+	local whose = core.card.whose("vkBeginCommandBuffer", held)
 	local code = call_vkBeginCommandBuffer(a1, a2)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 	return code
@@ -278,6 +284,7 @@ return function(device, buffer, memory)
 	held[#held + 1] = memory.cell
 	a3 = memory.cell.pointer
 	local a4 = 0
+	local whose = core.card.whose("vkBindBufferMemory", held)
 	local code = call_vkBindBufferMemory(a1, a2, a3, a4)
 	for i = 1, #held do core.needs(buffer.cell, held[i]) end
 	return code
@@ -306,6 +313,7 @@ return function(device, image, memory)
 	held[#held + 1] = memory.cell
 	a3 = memory.cell.pointer
 	local a4 = 0
+	local whose = core.card.whose("vkBindImageMemory", held)
 	local code = call_vkBindImageMemory(a1, a2, a3, a4)
 	for i = 1, #held do core.needs(image.cell, held[i]) end
 	return code
@@ -363,6 +371,7 @@ return function(commandBuffer, pRenderPassBegin)
 		a2 = one
 	end
 	local a3 = 0
+	local whose = core.card.whose("vkCmdBeginRenderPass", held)
 	call_vkCmdBeginRenderPass(a1, a2, a3)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -404,6 +413,7 @@ return function(commandBuffer, layout, firstSet, pDescriptorSets)
 	end
 	local a7 = 0
 	local a8 = nil
+	local whose = core.card.whose("vkCmdBindDescriptorSets", held)
 	call_vkCmdBindDescriptorSets(a1, a2, a3, a4, a5, a6, a7, a8)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -426,6 +436,7 @@ return function(commandBuffer, pipeline)
 	core.handle("vkCmdBindPipeline.pipeline", kind_VkPipeline, pipeline)
 	held[#held + 1] = pipeline.cell
 	a3 = pipeline.cell.pointer
+	local whose = core.card.whose("vkCmdBindPipeline", held)
 	call_vkCmdBindPipeline(a1, a2, a3)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -491,6 +502,7 @@ return function(commandBuffer, srcBuffer, dstImage, pRegions)
 		end
 		a6 = list
 	end
+	local whose = core.card.whose("vkCmdCopyBufferToImage", held)
 	call_vkCmdCopyBufferToImage(a1, a2, a3, a4, a5, a6)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -556,6 +568,7 @@ return function(commandBuffer, srcImage, dstImage, pRegions)
 		end
 		a7 = list
 	end
+	local whose = core.card.whose("vkCmdCopyImage", held)
 	call_vkCmdCopyImage(a1, a2, a3, a4, a5, a6, a7)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -621,6 +634,7 @@ return function(commandBuffer, srcImage, dstBuffer, pRegions)
 		end
 		a6 = list
 	end
+	local whose = core.card.whose("vkCmdCopyImageToBuffer", held)
 	call_vkCmdCopyImageToBuffer(a1, a2, a3, a4, a5, a6)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -645,6 +659,7 @@ return function(commandBuffer, instanceCount, firstInstance)
 	local a5
 	core.whole("vkCmdDraw.firstInstance", firstInstance, 0, 4294967295)
 	a5 = firstInstance
+	local whose = core.card.whose("vkCmdDraw", held)
 	call_vkCmdDraw(a1, a2, a3, a4, a5)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -661,6 +676,7 @@ return function(commandBuffer)
 	core.handle("vkCmdEndRenderPass.commandBuffer", kind_VkCommandBuffer, commandBuffer)
 	held[#held + 1] = commandBuffer.cell
 	a1 = commandBuffer.cell.pointer
+	local whose = core.card.whose("vkCmdEndRenderPass", held)
 	call_vkCmdEndRenderPass(a1)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -753,6 +769,7 @@ return function(commandBuffer, srcStageMask, dstStageMask, pBufferMemoryBarriers
 		end
 		a10 = list
 	end
+	local whose = core.card.whose("vkCmdPipelineBarrier", held)
 	call_vkCmdPipelineBarrier(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -780,6 +797,7 @@ return function(commandBuffer, layout, pValues)
 	local a6
 	core.memory("vkCmdPushConstants.pValues", library.layouts.Bytes, pValues, 4)
 	a6 = core.scratch_bytes(pValues)
+	local whose = core.card.whose("vkCmdPushConstants", held)
 	call_vkCmdPushConstants(a1, a2, a3, a4, a5, a6)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -827,6 +845,7 @@ return function(commandBuffer, pScissors)
 		end
 		a4 = list
 	end
+	local whose = core.card.whose("vkCmdSetScissor", held)
 	call_vkCmdSetScissor(a1, a2, a3, a4)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -863,6 +882,7 @@ return function(commandBuffer, pViewports)
 		end
 		a4 = list
 	end
+	local whose = core.card.whose("vkCmdSetViewport", held)
 	call_vkCmdSetViewport(a1, a2, a3, a4)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
@@ -903,12 +923,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateBuffer", held)
 	local code = call_vkCreateBuffer(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyBuffer", call = function(object)
 		call_vkDestroyBuffer(a1, object, nil)
 	end }
 	local result = core.made(kind_VkBuffer, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -943,12 +965,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateCommandPool", held)
 	local code = call_vkCreateCommandPool(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyCommandPool", call = function(object)
 		call_vkDestroyCommandPool(a1, object, nil)
 	end }
 	local result = core.made(kind_VkCommandPool, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -999,12 +1023,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateDescriptorPool", held)
 	local code = call_vkCreateDescriptorPool(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyDescriptorPool", call = function(object)
 		call_vkDestroyDescriptorPool(a1, object, nil)
 	end }
 	local result = core.made(kind_VkDescriptorPool, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1060,12 +1086,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateDescriptorSetLayout", held)
 	local code = call_vkCreateDescriptorSetLayout(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyDescriptorSetLayout", call = function(object)
 		call_vkDestroyDescriptorSetLayout(a1, object, nil)
 	end }
 	local result = core.made(kind_VkDescriptorSetLayout, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1133,12 +1161,14 @@ return function(physicalDevice, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateDevice", held)
 	local code = call_vkCreateDevice(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyDevice", call = function(object)
 		call_vkDestroyDevice(object, nil)
 	end }
 	local result = core.made(kind_VkDevice, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1170,6 +1200,7 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateFence", held)
 	local code = call_vkCreateFence(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local cell
@@ -1178,6 +1209,7 @@ return function(device, pCreateInfo)
 		call_vkDestroyFence(a1, object, nil)
 	end }
 	local result = core.made(kind_VkFence, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	cell = result.cell
 	return result
 end
@@ -1231,12 +1263,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateFramebuffer", held)
 	local code = call_vkCreateFramebuffer(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyFramebuffer", call = function(object)
 		call_vkDestroyFramebuffer(a1, object, nil)
 	end }
 	local result = core.made(kind_VkFramebuffer, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1405,12 +1439,14 @@ return function(device, pCreateInfos)
 	end
 	local a5 = nil
 	local a6 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateGraphicsPipelines", held)
 	local code = call_vkCreateGraphicsPipelines(a1, a2, a3, a4, a5, a6)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyPipeline", call = function(object)
 		call_vkDestroyPipeline(a1, object, nil)
 	end }
 	local result = core.made(kind_VkPipeline, a6[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1466,12 +1502,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateImage", held)
 	local code = call_vkCreateImage(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyImage", call = function(object)
 		call_vkDestroyImage(a1, object, nil)
 	end }
 	local result = core.made(kind_VkImage, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1521,12 +1559,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateImageView", held)
 	local code = call_vkCreateImageView(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyImageView", call = function(object)
 		call_vkDestroyImageView(a1, object, nil)
 	end }
 	local result = core.made(kind_VkImageView, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1563,6 +1603,7 @@ return function(pCreateInfo)
 	end
 	local a2 = nil
 	local a3 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateInstance", held)
 	local code = call_vkCreateInstance(a1, a2, a3)
 	if code < 0 then return nil, code end
 	library.root = a3[0]
@@ -1629,12 +1670,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreatePipelineLayout", held)
 	local code = call_vkCreatePipelineLayout(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyPipelineLayout", call = function(object)
 		call_vkDestroyPipelineLayout(a1, object, nil)
 	end }
 	local result = core.made(kind_VkPipelineLayout, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1718,12 +1761,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateRenderPass", held)
 	local code = call_vkCreateRenderPass(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyRenderPass", call = function(object)
 		call_vkDestroyRenderPass(a1, object, nil)
 	end }
 	local result = core.made(kind_VkRenderPass, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1759,12 +1804,14 @@ return function(device, pCreateInfo)
 	end
 	local a3 = nil
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkCreateShaderModule", held)
 	local code = call_vkCreateShaderModule(a1, a2, a3, a4)
 	if code < 0 then return nil, code end
 	local ending = { symbol = "vkDestroyShaderModule", call = function(object)
 		call_vkDestroyShaderModule(a1, object, nil)
 	end }
 	local result = core.made(kind_VkShaderModule, a4[0], ending, held)
+	core.card.belongs(result, whose)
 	return result
 end
 ]==],
@@ -1892,6 +1939,7 @@ return function(commandBuffer)
 	core.handle("vkEndCommandBuffer.commandBuffer", kind_VkCommandBuffer, commandBuffer)
 	held[#held + 1] = commandBuffer.cell
 	a1 = commandBuffer.cell.pointer
+	local whose = core.card.whose("vkEndCommandBuffer", held)
 	local code = call_vkEndCommandBuffer(a1)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 	return code
@@ -1914,6 +1962,7 @@ return function(instance)
 	a1 = instance.cell.pointer
 	local a2 = core.scratch(type_uint32t, 1)
 	local a3 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkEnumeratePhysicalDevices", held)
 	a3 = nil
 	local code = call_vkEnumeratePhysicalDevices(a1, a2, a3)
 	if code < 0 then return nil, code end
@@ -1970,6 +2019,7 @@ return function(device, buffer)
 	held[#held + 1] = buffer.cell
 	a2 = buffer.cell.pointer
 	local a3 = core.scratch(type_VkMemoryRequirements, 1)
+	local whose = core.card.whose("vkGetBufferMemoryRequirements", held)
 	call_vkGetBufferMemoryRequirements(a1, a2, a3)
 	return get_VkMemoryRequirements(a3[0])
 end
@@ -1993,8 +2043,9 @@ return function(device, queueFamilyIndex)
 	a2 = queueFamilyIndex
 	local a3 = 0
 	local a4 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkGetDeviceQueue", held)
 	call_vkGetDeviceQueue(a1, a2, a3, a4)
-	return core.object(kind_VkQueue, a4[0], nil, false, held, core.none)
+	return core.card.belongs(core.object(kind_VkQueue, a4[0], nil, false, held, core.none), whose)
 end
 ]==],
 vkGetImageMemoryRequirements = [==[
@@ -2023,6 +2074,7 @@ return function(device, image)
 	held[#held + 1] = image.cell
 	a2 = image.cell.pointer
 	local a3 = core.scratch(type_VkMemoryRequirements, 1)
+	local whose = core.card.whose("vkGetImageMemoryRequirements", held)
 	call_vkGetImageMemoryRequirements(a1, a2, a3)
 	return get_VkMemoryRequirements(a3[0])
 end
@@ -2050,6 +2102,7 @@ return function(physicalDevice, format)
 	core.choice("vkGetPhysicalDeviceFormatProperties.format", format, values_VkFormat)
 	a2 = format
 	local a3 = core.scratch(type_VkFormatProperties, 1)
+	local whose = core.card.whose("vkGetPhysicalDeviceFormatProperties", held)
 	call_vkGetPhysicalDeviceFormatProperties(a1, a2, a3)
 	return get_VkFormatProperties(a3[0])
 end
@@ -2092,6 +2145,7 @@ return function(physicalDevice, format, usage)
 	a5 = usage
 	local a6 = 0
 	local a7 = core.scratch(type_VkImageFormatProperties, 1)
+	local whose = core.card.whose("vkGetPhysicalDeviceImageFormatProperties", held)
 	local code = call_vkGetPhysicalDeviceImageFormatProperties(a1, a2, a3, a4, a5, a6, a7)
 	if code < 0 then return nil, code end
 	return get_VkImageFormatProperties(a7[0])
@@ -2130,6 +2184,7 @@ return function(physicalDevice)
 	held[#held + 1] = physicalDevice.cell
 	a1 = physicalDevice.cell.pointer
 	local a2 = core.scratch(type_VkPhysicalDeviceMemoryProperties, 1)
+	local whose = core.card.whose("vkGetPhysicalDeviceMemoryProperties", held)
 	call_vkGetPhysicalDeviceMemoryProperties(a1, a2)
 	return get_VkPhysicalDeviceMemoryProperties(a2[0])
 end
@@ -2168,6 +2223,7 @@ return function(physicalDevice)
 	held[#held + 1] = physicalDevice.cell
 	a1 = physicalDevice.cell.pointer
 	local a2 = core.scratch(type_VkPhysicalDeviceProperties, 1)
+	local whose = core.card.whose("vkGetPhysicalDeviceProperties", held)
 	call_vkGetPhysicalDeviceProperties(a1, a2)
 	return get_VkPhysicalDeviceProperties(a2[0])
 end
@@ -2194,6 +2250,7 @@ return function(physicalDevice)
 	a1 = physicalDevice.cell.pointer
 	local a2 = core.scratch(type_uint32t, 1)
 	local a3 = core.scratch(type_VkQueueFamilyProperties, 1)
+	local whose = core.card.whose("vkGetPhysicalDeviceQueueFamilyProperties", held)
 	a3 = nil
 	call_vkGetPhysicalDeviceQueueFamilyProperties(a1, a2, a3)
 	core.whole("vkGetPhysicalDeviceQueueFamilyProperties.pQueueFamilyPropertyCount", a2[0], 0, 1024)
@@ -2230,6 +2287,7 @@ return function(device, memory, size)
 	a4 = size
 	local a5 = 0
 	local a6 = core.scratch(type_address, 1)
+	local whose = core.card.whose("vkMapMemory", held)
 	core.right(size == core.card.sizes[memory.cell], "vkMapMemory.size", "it has to be all of the memory, and only once")
 	local code = call_vkMapMemory(a1, a2, a3, a4, a5, a6)
 	if code < 0 then return nil, code end
@@ -2282,6 +2340,7 @@ return function(queue, pSubmits, fence)
 	core.handle("vkQueueSubmit.fence", kind_VkFence, fence)
 	held[#held + 1] = fence.cell
 	a4 = fence.cell.pointer
+	local whose = core.card.whose("vkQueueSubmit", held)
 	core.right(not core.card.pending[fence.cell], "vkQueueSubmit.fence", "it was used before")
 	local code = call_vkQueueSubmit(a1, a2, a3, a4)
 	if code >= 0 or code == -4 then core.card.pending[fence.cell] = true end
@@ -2367,6 +2426,7 @@ return function(device, pDescriptorWrites)
 	end
 	local a4 = 0
 	local a5 = nil
+	local whose = core.card.whose("vkUpdateDescriptorSets", held)
 	for i = 2, #pDescriptorWrites do
 		core.right(pDescriptorWrites[i].dstSet == pDescriptorWrites[1].dstSet, "vkUpdateDescriptorSets", "one set at a time")
 	end
@@ -2404,6 +2464,7 @@ return function(device, pFences, timeout)
 	local a5
 	core.whole("vkWaitForFences.timeout", timeout, 0, 9007199254740991)
 	a5 = timeout
+	local whose = core.card.whose("vkWaitForFences", held)
 	core.right(core.card.pending[pFences[1].cell], "vkWaitForFences.pFences", "nothing would ever signal it")
 	local code = call_vkWaitForFences(a1, a2, a3, a4, a5)
 	return code

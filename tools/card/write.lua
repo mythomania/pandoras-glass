@@ -398,6 +398,7 @@ local function write_call(name)
 			writer.add("local " .. place .. " = " .. ((param.stars > 0 or kind == "handle") and "nil" or "0"))
 		end
 	end
+	writer.add("local whose = core.card.whose(\"" .. name .. "\", held)")
 	if BEFORE[name] then writer.add(BEFORE[name]) end
 	local call = through(writer, name) .. "(" .. table.concat(arguments, ", ") .. ")"
 	local has_code = command.result == "VkResult"
@@ -454,9 +455,9 @@ local function write_call(name)
 			if name == "vkCreateInstance" then writer.add("library.root = " .. last.place .. "[0]") end
 			if not ender then
 				if type == "VkDescriptorSet" then
-					writer.add("return core.made(" .. kind .. ", " .. last.place .. "[0], nil, held)")
+					writer.add("return core.card.belongs(core.made(" .. kind .. ", " .. last.place .. "[0], nil, held), whose)")
 				else
-					writer.add("return core.object(" .. kind .. ", " .. last.place .. "[0], nil, false, held, core.none)")
+					writer.add("return core.card.belongs(core.object(" .. kind .. ", " .. last.place .. "[0], nil, false, held, core.none), whose)")
 				end
 			else
 				local finish = through(writer, ender)
@@ -479,6 +480,8 @@ local function write_call(name)
 				if type == "VkDeviceMemory" then writer.add("core.card.memories = core.card.memories - 1") end
 				writer.close("end }")
 				writer.add("local result = core.made(" .. kind .. ", " .. last.place .. "[0], ending, held)")
+				-- What a device makes is its own; an instance has none.
+				if type ~= "VkInstance" then writer.add("core.card.belongs(result, whose)") end
 				if type == "VkFence" then writer.add("cell = result.cell") end
 				if type == "VkDeviceMemory" then writer.add("core.card.sizes[result.cell] = pAllocateInfo.allocationSize core.card.memories = core.card.memories + 1") end
 				writer.add("return result")

@@ -30,9 +30,30 @@ return function(outside)
 		end
 	end
 
+	local function weak() return setmetatable({}, { __mode = "k" }) end
 	-- What the functions of data/c/kept/vulkan.lua know of the card, by cell. pending: which fences wait for it. sizes: of
-	-- memory that wasn't mapped. memories: how many there are
-	tools.card = { memories = 0, pending = setmetatable({}, { __mode = "k" }), sizes = setmetatable({}, { __mode = "k" }) }
+	-- memory that wasn't mapped. memories: how many there are. devices: which device each comes from, as a number
+	tools.card = { memories = 0, devices = weak(), pending = weak(), sizes = weak() }
+
+	-- The device that all of these come from, as Vulkan wants it: nil for what comes before there is one.
+	function tools.card.whose(label, held)
+		local whose
+		for i = 1, #held do
+			local own = tools.card.devices[held[i]]
+			if own and whose and own ~= whose then error(label .. ": these come from two devices", 3) end
+			whose = own or whose
+		end
+		return whose
+	end
+	local count = 0
+	function tools.card.belongs(handle, whose)
+		if not whose then
+			count = count + 1
+			whose = count
+		end
+		tools.card.devices[handle.cell] = whose
+		return handle
+	end
 
 	-- Addresses --------------------------------------------------------------------------------------------------------
 

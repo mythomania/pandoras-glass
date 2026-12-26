@@ -862,11 +862,45 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 
 ### Calling Vulkan
 
-From `vulkan_core.h`, with claims from `vk.xml`, like other libraries (`c.md`). New in `lua/bind`: functions that a library gives as pointers, and things that the card still uses after the call.
+`tools/card/write.lua` makes the functions from what Khronos publishes for programs to read (`vk.xml`), and not from the header as for other libraries (`c.md`). There, the length of each array, what may be left out, and what ends
+an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `tools/card/chosen.lua` names the few calls, members and values that can be used
+at all.
 
-Vulkan checks nothing itself. For the functions of the earlier trial there were 1,603 rules, and claims can express a part of them. Two things help with the rest: only one fixed, short sequence of calls is made, with numbers that were
-checked; and tests run with [Khronos' validation layers](https://github.com/KhronosGroup/Vulkan-ValidationLayers), which look for broken rules in each call. **What neither covers is listed by its id and stays on trust.** A mistake there
-reaches what the card shows and the kernel's driver, and not the memory of our program.
+**Vulkan checks nothing itself.** For the calls used here there are 2,775 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
+
+| Rules | What holds them |
+|---|---|
+| 1,779 | they're about what can't be said here, such as extensions, or about what is always the same |
+| 512 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
+| 294 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
+| 112 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
+| 65 | numbers that `card.lua` compares before the call |
+| 12 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
+| **1** | **nothing but care:** `VUID-vkCmdDraw-None-07288`, every run of a shader has to end. That can't be told of a program in general. The loops of our two shaders run up to numbers that are written into them. A mistake would hang the card, with everything drawn on it, until the driver resets it |
+
+`lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 12 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
+single id, and only the layers see it. They run along during development, with synchronization, and once with the checks that run on the card. On the first try they found one such mistake.
+
+What no rule is about: how long drawing takes, and mistakes in the driver.
+
+### What is built
+
+A list comes out as a picture in memory, with a driver in software. Of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. On no real card yet, and in no window.
+
+| File | |
+|---|---|
+| `lua/draw/list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
+| `lua/draw/painter.lua` | what a painter has to do; `on_processor.lua` and `on_card.lua` do it |
+| `lua/gpu/interface.lua` | what a record consists of. The shaders get it from there, and `lua/gpu/spirv.lua` compares the compiled ones with it |
+| `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
+| `lua/gpu/card.lua` | calls Vulkan |
+
+Simpler than designed above, for now:
+
+- A list is written down anew for each frame, in pixels of the window, and `movable` isn't there yet.
+- Outlines and turned boxes are masks of all that is seen of them, not only of the edge. Each is made anew for each frame.
+- A group with round corners is drawn on a picture of its own.
+- Pictures are read between four pixels only. Tiles and the other ways to enlarge and shrink come later.
 
 ### Windows and macOS
 
@@ -909,7 +943,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 | **6. Older GPUs without Vulkan 1.3?** | most of them are used now, as section 7 needs only 1.1 | for the rest the processor draws |
 | **7. libinput, or our own code for input devices?** | libinput | your rule is to need little from C. This is 61,109 lines of knowledge about devices |
 | **8. Which comes after the first step?** | Firefox inside | it's the riskiest that is left, and the web engine depends on it |
-| **9. May rules of Vulkan that nothing can check stay on trust, each listed by its id?** | yes, in the process of the card alone | "make wrong stuff impossible to the fullest extent possible". There, a mistake reaches the picture and the kernel's driver, but not our memory. Without a yes, the card can't be used at all |
+| **9. May one rule of Vulkan stay on trust: that every shader ends?** (section 7, "Calling Vulkan") | yes, for our own two shaders | "make wrong stuff impossible to the fullest extent possible". Of 2,775 rules, this one can't be held by anything. A mistake hangs the card for some seconds. Other mistakes in `card.lua` reach the picture and the kernel's driver, but not our memory. Without a yes, nothing runs on a real card |
 | **10. May our own few shaders be written in GLSL?** | yes, for these fixed ones | the type checker doesn't read it. The other way is the small language of section 1, which would have to be built first; then drawing on the card waits for it |
 
 ## 9. What I couldn't find out
