@@ -18,7 +18,6 @@
 local arranging = require("everything.arranging")
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
-local changes = require("things.changes")
 local described = require("web.described")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
@@ -207,6 +206,7 @@ function M.new(o)
 	local by_use = slots.new({ count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
 	local bound = bindings.bind(o.shipped.bindings, own_keys)
 	typing.bind(own_keys)
+	local windows = o.present(bound)
 
 	-- Open things ------------------------------------------------------------------------------------------------
 
@@ -556,26 +556,6 @@ function M.new(o)
 
 	-- Search ----------------------------------------------------------------------------------------------------------
 
-	local noted, by_at, asked = changes.new(), {}, {}
-	--: is(by_at, Map(String, Thing)); is(asked, Set(String))
-	local function small_at(at)
-		--: is(at, String)
-		noted:read(at)
-		local one = by_at[at]
-		if one then return o.smalls.small(one) end
-		if not asked[at] then
-			asked[at] = true
-			reach.find(at, function(found)
-				if found.is ~= "done" then return end
-				local own = thing.read(o.types, found.value.type, found.value.value)
-				if not own then return end
-				by_at[at] = { at = at, seen = found.value.at, type = own.type, name = own.name, value = own.value, can = own.can }
-				noted:wrote(at)
-			end)
-		end
-		return nil
-	end
-	--: is_function(small_at, { String }, { Optional(way.Small) })
 	-- The folders to search: recently opened ones, and the one for pasted things. Folders inside another one of them are left out.
 	local function roots()
 		local paths, out = {}, {} --: is(paths, List(String)); is(out, List(looking.Root))
@@ -658,7 +638,7 @@ function M.new(o)
 		finder = nil
 		if before then before.close() end
 		local mine = nil --: is(mine, Optional(finders.Finder))
-		local new, why = finders.open({ wants = wants, words = words, quit = quit, picked = picked, actions = function()
+		local new, why = finders.open({ show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, actions = function()
 			if from then return from.actions() end
 			local person = o.shipped.people.quit
 			return person and { { key = "do quit", is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, "quit"), run = quit } } or {}
@@ -668,11 +648,11 @@ function M.new(o)
 				if o.kind(one.path) then out[#out + 1] = { at = disk.at_of(reach, one.path), name = name_of(one.path), is_folder = one.is_folder, note = short(one.path) } end
 			end
 			return out
-		end, look = look, complete = complete, at_home = disk.at_of(reach, o.home), open = function(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end,
+		end, look = look, complete = complete, home = { at = disk.at_of(reach, o.home), name = "Home folder", is_folder = true, note = "" }, open = function(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end,
 			new_text = function(name) add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end, small = function(at)
-				local small = small_at(at)
+				local small = o.smalls.small_at(at)
 				return small and { picture = small.picture, text = small.text } or nil
-			end, seen = function() return o.look.seen(nil, nil) end, blurs = o.look.blurs, blank = o.shipped.blank, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log,
+			end, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -704,7 +684,7 @@ function M.new(o)
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
-		doing = work, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = o.present(bound), person = o.person, now_ms = o.now_ms, log = o.log, save = save,
+		doing = work, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = windows, person = o.person, now_ms = o.now_ms, log = o.log, save = save,
 		open = function(one) open_at(one.at, one.name, nil, function() end) end, find = find,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end) end,
 		-- The number of windows that show folders.
