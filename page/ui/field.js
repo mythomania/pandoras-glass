@@ -31,6 +31,7 @@ export const sharing = (one, _other) => one;
  * @typedef {object} Options
  * @property {() => number} [now_ms]
  * @property {string | undefined} [text]
+ * @property {string | undefined} [content] a Version, in place of text
  * @property {boolean} [multiline]
  * @property {boolean} [can_change]
  * @property {((text: () => string) => void) | undefined} [changed] told of another text, but not of the one that it begins with
@@ -53,7 +54,7 @@ export class Field {
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
-			text: saved?.text ?? options.text ?? "",
+			text: saved?.text ?? options.content ?? options.text ?? "",
 			/** All of it is to be selected when it gets the focus. */
 			is_selected: false,
 			select_all() {
@@ -124,6 +125,11 @@ export class Field {
 		if (text === this.on.text) return;
 		this.on.set_text(text);
 		this.touched();
+	}
+
+	/** @param {string} version */
+	become(version) {
+		this.replace_with(version);
 	}
 
 	/** Undoing is the browser's. @param {boolean} _is_forth */

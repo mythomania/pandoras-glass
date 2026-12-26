@@ -2,7 +2,8 @@
 -- the line ends stay in the content.
 --
 --   encoded.new({ around, language, saved }) -> Encoded. language: as unicode.encodings has it. saved: what out() has put there some time
---     read(told), read_again(told), replace(content, told), add(name, content): as those of the Around, but in UTF-8. What is no text comes as it is
+--     read(is_again, told): told(result, read). read: what text_files.reader makes of the file; nil: it isn't a text. Long files come in parts, so that they are in memory once
+--     replace(content, form, told): writes a Version of ui.field, long ones in parts. add(name, bytes): as that of the Around, but in UTF-8
 --     For who reads and writes the file otherwise (everything.encoded_file):
 --       is_known(): whether somebody has said the encoding, or it was guessed before. begins(bytes) -> whether they begin a text, and whether that is in UTF-8, as far as can be seen
 --       read_in(bytes) -> the content in UTF-8. packed(content) -> what to write, and in which form it is then, for ended; or nil, that, and why it can't be written. ended(form): it was written so; nil: it wasn't
@@ -16,8 +17,10 @@
 local changes = require("things.changes")
 local controls = require("ui.control")
 local encodings = require("unicode.encodings")
+local fields = require("ui.field")
 local json = require("web.json")
 local looks = require("ui.looks")
+local pieces = require("text.pieces")
 local results = require("results")
 local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
@@ -27,7 +30,7 @@ local way = require("everything.way")
 local M = {}
 
 --: Options = { around = way.Around, language = Optional(String), saved = Map(String, json.Json) }
---: Encoded = { read = Function({ results.Told(String) }, {}), read_again = Function({ results.Told(String) }, {}), replace = Function({ String, results.Told(Boolean) }, {}), add = Function({ String, String }, {}), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
+--: Encoded = { read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, results.Told(Boolean) }, {}), add = Function({ String, String }, {}), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
 
 local EXCERPT = 40
 
@@ -58,17 +61,54 @@ function M.new(o)
 		return content
 	end
 	--: is_function(read_in, { String }, { String })
-	local function converted(told)
-		--: is(told, results.Told(String))
+	-- take(bytes, is_last) -> whether to go on.
+	local function in_parts(is_again, take, told)
+		--: is(is_again, Boolean); is(take, Function({ String, Boolean }, { Boolean })); is(told, results.Told(Boolean))
+		local read_parts = around.read_parts
+		if read_parts then return read_parts(is_again, take, told) end
 		local function hear(read)
 			--: is(read, results.Result(String))
-			told(read.is == "done" and results.done(read_in(read.value)) or read)
+			if read.is ~= "done" then return told(read) end
+			take(read.value, true)
+			told(results.done(true))
 		end
 		--: is(hear, results.Told(String))
-		return hear
+		if is_again then around.read_again(hear) else around.read(hear) end
 	end
-	--: is_function(converted, { results.Told(String) }, { results.Told(String) })
+	--: is_function(in_parts, { Boolean, Function({ String, Boolean }, { Boolean }), results.Told(Boolean) }, {})
+	local function read_text(is_again, told)
+		--: is(is_again, Boolean); is(told, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}))
+		-- found: the encoding, if it was only seen in the middle of the file that it's another one than its beginning looks like.
+		local function start(found)
+			--: is(found, Optional(String))
+			local to_read = { id = found or chosen or is_guess and id or nil, is_guess = not found and not chosen and is_guess, language = o.language } --: is(to_read, text_files.ToRead)
+			local reader, state = text_files.reader(to_read), "more" --: is(state, text_files.Added)
+			in_parts(is_again or found ~= nil, function(bytes, is_last)
+				state = reader.add(bytes, is_last)
+				return state == "more"
+			end, function(result)
+				if result.is ~= "done" then return told(result, nil) end
+				if state == "none" then return told(result, nil) end
+				if state == "again" then return start(reader.next_id()) end
+				local read = reader.finish()
+				id, is_guess, written, sample = read.id, read.is_guess or found ~= nil, read.written, read.sample
+				noted:wrote("encoding")
+				told(result, read)
+			end)
+		end
+		--: is_function(start, { Optional(String) }, {})
+		start(nil)
+	end
+	--: is_function(read_text, { Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {})
 
+	-- letter: the character that can't be written, or nil if it's about bytes that mean nothing.
+	local function why_not(to, letter, line)
+		--: is(to, encodings.Own); is(letter, Optional(String)); is(line, Optional(Number))
+		local name = text_files.label(to.id)
+		if not letter or letter == "" or not line then return "What was typed next to the bytes that " .. name .. " doesn't have can't be read again. Remove them, or save as UTF-8." end
+		return ("“%s” in line %d can't be written in %s. Save as UTF-8 to keep it."):format(letter, line, name)
+	end
+	--: is_function(why_not, { encodings.Own, Optional(String), Optional(Number) }, { String })
 	-- What goes into the file, and in which form it is then; or nil and why not.
 	local function packed(content)
 		--: is(content, String)
@@ -78,9 +118,7 @@ function M.new(o)
 			next_sample = text_files.sample(bytes)
 			return bytes, to, ""
 		end
-		local name = text_files.label(to.id)
-		if not letter or not line then return nil, to, "What was typed next to the bytes that " .. name .. " doesn't have can't be read again. Remove them, or save as UTF-8." end
-		return nil, to, ("“%s” in line %d can't be written in %s. Save as UTF-8 to keep it."):format(letter, line, name)
+		return nil, to, why_not(to, letter, line)
 	end
 	--: is_function(packed, { String }, { Optional(String), encodings.Own, String })
 	local function ended(form)
@@ -126,8 +164,22 @@ function M.new(o)
 		return 1, false
 	end, name = name_of } --: is(source, controls.Source)
 
-	return { read = function(told) around.read(converted(told)) end, read_again = function(told) around.read_again(converted(told)) end, replace = function(content, told)
-			local bytes, form, why = packed(content)
+	return { read = read_text, replace = function(content, ends, told)
+			local replace_parts = around.replace_parts
+			if replace_parts and text_files.is_long(content) then
+				local to = next_written or written
+				local next_bytes, is_first = text_files.writer(content, ends, to), true
+				return replace_parts(function()
+					local bytes, wrong = next_bytes()
+					if wrong then return nil, why_not(to, wrong.letter, wrong.line) end
+					if bytes and is_first then next_sample, is_first = text_files.sample(bytes), false end
+					return bytes, nil
+				end, function(result)
+					ended(result.is == "done" and to or nil)
+					told(result)
+				end)
+			end
+			local bytes, form, why = packed(text_files.write(fields.text_of(content), ends))
 			if not bytes then
 				ended(nil)
 				return told(results.failed(why))

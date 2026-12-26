@@ -1,5 +1,5 @@
 // What a text file has in it besides its text. In a page this replaces lua/everything/text_files.lua. Bytes are texts as in web/bytes.js: a byte that isn't UTF-8 is an unpaired surrogate.
-import { bytes_of } from "../web/bytes.js";
+import { bytes_of, text_of } from "../web/bytes.js";
 
 /** @typedef {{ mark: string, ends: string }} Form */
 /** @typedef {{ id: string, codes: Map<string, string>, broken: number }} Written */
@@ -66,6 +66,60 @@ export function read_as(bytes, form) {
  */
 export function write(text, form) {
 	return form.mark + (form.ends === "\n" ? text : text.replaceAll("\n", form.ends));
+}
+
+// As in the Lua module: a long file comes in several parts, so that no answer has all of it. A text of the page is one string, whatever it came in.
+export const PART = 8 * 2 ** 20;
+/** Writing in parts isn't offered to a page (lua/everything/shared_folder.lua). @param {string} _content */
+export const is_long = (_content) => false;
+
+/** @typedef {{ content: string, form: Form, written: Written, id: string, is_guess: boolean, sample: string }} Read */
+
+/** @param {{ id: string | undefined, is_guess: boolean, language: string | undefined }} _to_read */
+export function reader(_to_read) {
+	/** @type {string[]} */
+	const parts = [];
+	// The bytes of a character that goes on in the next part.
+	let rest = "";
+	return {
+		/** @param {string} bytes @param {boolean} is_last @returns {"more" | "none"} */
+		add(bytes, is_last) {
+			if (rest) {
+				const more = /^[\udc80-\udcff]{0,3}/.exec(bytes)?.[0] ?? "";
+				bytes = text_of(bytes_of(rest + more)) + bytes.slice(more.length);
+				rest = "";
+			}
+			if (!is_last) {
+				rest = /[\udc80-\udcff]{1,3}$/.exec(bytes)?.[0] ?? "";
+				bytes = bytes.slice(0, bytes.length - rest.length);
+			}
+			if (!is_text(bytes)) return "none";
+			parts.push(bytes);
+			return "more";
+		},
+		next_id: () => "utf-8",
+		/** @returns {Read} */
+		finish() {
+			const all = parts.join(""), [content, form] = read(all);
+			return { content, form, written: unwritten("utf-8"), id: "utf-8", is_guess: false, sample: sample(all) };
+		},
+	};
+}
+
+/**
+ * @param {string} content
+ * @param {Form} form
+ * @param {Written} _written
+ * @returns {() => [string | undefined, undefined]}
+ */
+export function writer(content, form, _written) {
+	/** @type {string | undefined} */
+	let left = write(content, form);
+	return () => {
+		const bytes = left;
+		left = undefined;
+		return [bytes, undefined];
+	};
 }
 
 // SHA-256 (FIPS 180-4). crypto.subtle only exists where the page came over HTTPS or from localhost, and it can't answer at once.

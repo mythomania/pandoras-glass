@@ -40,6 +40,7 @@ local selections = require("window.selections")
 local shipped = require("everything.shipped")
 local seens = require("everything.seen")
 local slots = require("actions.slots")
+local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local pressing = require("ui.control")
@@ -1038,6 +1039,89 @@ function M.open(program, first, saved, told, as)
 			end)
 		end
 		--: is_function(read_again, { results.Told(String) }, {})
+		-- take(bytes, is_last) -> whether to go on. As the content is now, even if it was read before.
+		local function read_parts(take, hear)
+			--: is(take, Function({ String, Boolean }, { Boolean })); is(hear, results.Told(Boolean))
+			reads = true
+			local own_thing = mine
+			find_now(function(at, found, one)
+				if found.is ~= "done" then return hear(found) end
+				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				local now = one and thing.part(types, one, by.shows)
+				local size, from = now and now.value.size_bytes, 0
+				local function go_on()
+					reach.call(at, "read_part", { is = "object", fields = { from_byte = from, count_bytes = text_files.PART } }, function(got)
+						if got.is ~= "done" then return hear(got) end
+						local value = got.value.value
+						if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+						from = from + text_files.PART
+						local is_last = type(size) ~= "number" or from >= size
+						local goes_on = take(value, is_last)
+						if goes_on and not is_last then return go_on() end
+						exact_at = at
+						if one then own_thing.seen, own_thing.value = found.value.at, one.value end
+						hear(results.done(true))
+					end)
+				end
+				--: is_function(go_on, {}, {})
+				go_on()
+			end)
+		end
+		--: is_function(read_parts, { Function({ String, Boolean }, { Boolean }), results.Told(Boolean) }, {})
+		local function has_become(value)
+			--: is(value, Json)
+			local new_at = type(value) == "table" and value.is == "object" and value.fields.at or nil
+			exact_at = type(new_at) == "string" and new_at or nil
+			see_again()
+		end
+		--: is_function(has_become, { Json }, {})
+		-- next_bytes() -> bytes; nil after the last; or nil and why there are none. Nothing is replaced unless all is written.
+		local function replace_parts(next_bytes, hear)
+			--: is(next_bytes, Function({}, { Optional(String), Optional(String) })); is(hear, results.Told(Boolean))
+			local at = exact_at
+			if not at then return hear(results.failed("The file hasn't been loaded.")) end
+			reach.call(at, "replace_in_pieces", { is = "object", fields = {} }, function(begun)
+				if begun.is ~= "done" then return hear(begun) end
+				local value = begun.value.value
+				local writing = type(value) == "table" and value.is == "object" and value.fields.at or nil
+				if type(writing) ~= "string" then return hear(results.failed("It can't be written in parts.")) end
+				local function give_up(result)
+					--: is(result, results.Result(Boolean))
+					reach.call(writing, "give_up", nil, function() hear(result) end)
+				end
+				--: is_function(give_up, { results.Result(Boolean) }, {})
+				local function go_on()
+					local bytes, why = next_bytes()
+					if why then return give_up(results.failed(why)) end
+					if bytes then
+						return reach.call(writing, "write", bytes, function(got) if got.is == "done" then go_on() else give_up(got) end end)
+					end
+					reach.call(writing, "finish", nil, function(got)
+						if got.is ~= "done" then return give_up(got) end
+						has_become(got.value.value)
+						hear(results.done(true))
+					end)
+				end
+				--: is_function(go_on, {}, {})
+				go_on()
+			end)
+		end
+		--: is_function(replace_parts, { Function({}, { Optional(String), Optional(String) }), results.Told(Boolean) }, {})
+		-- As it was when it was asked for first: several Ways look at it before one of them shows it.
+		local function read_once(hear)
+			--: is(hear, results.Told(String))
+			local there = content
+			if there then return hear(there) end
+			readers[#readers + 1] = hear
+			if #readers > 1 then return end
+			read_again(function(result)
+				content = result
+				for _, each in ipairs(readers) do each(result) end
+			end)
+		end
+		--: is_function(read_once, { results.Told(String) }, {})
+		local size_now = part.value.size_bytes
+		local is_long = type(size_now) == "number" and size_now > text_files.PART
 		local frame = { reshape = function(within, cannot)
 			local one = opened
 			if one then one.reshape(within, cannot) else cannot() end
@@ -1087,13 +1171,18 @@ function M.open(program, first, saved, told, as)
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end
 				reach.call(at, "replace", bytes, function(got)
 					if got.is ~= "done" then return hear(got) end
-					local value = got.value.value
-					local new_at = type(value) == "table" and value.is == "object" and value.fields.at or nil
-					exact_at = type(new_at) == "string" and new_at or nil
-					see_again()
+					has_become(got.value.value)
 					hear(results.done(true))
 				end)
-			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
+			end, read_parts = function(is_again, take, hear)
+				if is_again or is_long then return read_parts(take, hear) end
+				read_once(function(got)
+					if got.is ~= "done" then return hear(got) end
+					take(got.value, true)
+					hear(results.done(true))
+				end)
+			end,
+			replace_parts = part.can.replace_in_pieces and part.value.is_size_needed_first ~= true and replace_parts or nil, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
 			end, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.add(name, bytes, (thing.place_of(mine.at)), own, said) end,
@@ -1105,16 +1194,7 @@ function M.open(program, first, saved, told, as)
 					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
 					hear(results.done(value))
 				end)
-			end, read = function(hear)
-				local there = content
-				if there then return hear(there) end
-				readers[#readers + 1] = hear
-				if #readers > 1 then return end
-				read_again(function(result)
-					content = result
-					for _, each in ipairs(readers) do each(result) end
-				end)
-			end }, function(new)
+			end, read = read_once }, function(new)
 				if new then
 					-- Only for the Ways that were asked: a view has the text in its own form, and this could be another long one.
 					content = nil

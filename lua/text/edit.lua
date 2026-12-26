@@ -1,7 +1,7 @@
 -- A text that is being edited, without what it looks like: the text, what is selected, and what can be undone. It needs no
 -- fonts. Whoever shows it (text.editor) is told before it changes and what was replaced.
 --
---   edit.new(opts) -> on; opts: { text (default ""), multiline, password, can_change (default true), now_ms(), saved (what out() gave some
+--   edit.new(opts) -> on; opts: { text (default "") or content (as on.content), multiline, password, can_change (default true), now_ms(), saved (what out() gave some
 --     time, which counts instead of text) }
 --     Without multiline, line breaks in what is put in become spaces. A password is never handed out as selected_text.
 --   on.content: the text, as text.pieces has it: a value that later edits don't change. on:length(), on:between(from, to): of it
@@ -89,7 +89,7 @@ local function copied(edits)
 end
 
 function M.new(opts)
-	--: Options = { text = Optional(String), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
+	--: Options = { text = Optional(String), content = Optional(pieces.Pieces), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
 	--: is(opts, Options)
 	local saved = opts.saved
 	local text, multiline, password = saved and saved.text or opts.text or "", opts.multiline or false, opts.password or false
@@ -102,10 +102,12 @@ function M.new(opts)
 	--: is(following, List(Hearing))
 	-- Closed, as the times of saved edits are of another clock.
 	local joined = nil --: is(joined, Optional(Joined))
-	local anchor, caret, affinity = saved and saved.anchor or #text, saved and saved.caret or #text, saved and saved.affinity or "down"
+	local finish = not saved and opts.content and opts.content.bytes or #text
+	local anchor, caret, affinity = saved and saved.anchor or finish, saved and saved.caret or finish, saved and saved.affinity or "down"
 	local selected = { { anchor = anchor, caret = caret, affinity = affinity } }
 	--: is(selected, List(Selection))
-	return setmetatable({ content = pieces.of(text), joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
+	local content = not saved and opts.content or pieces.of(text)
+	return setmetatable({ content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
 		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, following = following }, Text)
 end
 
