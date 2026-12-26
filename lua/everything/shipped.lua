@@ -389,6 +389,18 @@ M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_ri
 M.most_buttons = 5
 M.changes = { "save", "save_copy", "discard", "undo", "redo", "keep_mine", "take_theirs", "show_changes", "hide_changes" }
 --: is(M.changes, List(String))
+-- What is shown instead of the label on the button of a tool, as in ui.buttons.
+M.signs = {
+	crop = { { 4, 0.5, 4, 10, 13.5, 10 }, { 0.5, 4, 10, 4, 10, 13.5 } },
+	draw_select = { { 3.5, 1.5, 3.5, 11.5, 6.2, 8.8, 10.8, 8.8, 3.5, 1.5 } },
+	draw_pen = { { 1.5, 12.5, 2.3, 9.2, 9.8, 1.7, 12.3, 4.2, 4.8, 11.7, 1.5, 12.5 } },
+	draw_rectangle = { { 1.5, 3, 12.5, 3, 12.5, 11, 1.5, 11, 1.5, 3 } },
+	draw_ellipse = { { 12, 7, 11.3, 9.5, 9.5, 11.3, 7, 12, 4.5, 11.3, 2.7, 9.5, 2, 7, 2.7, 4.5, 4.5, 2.7, 7, 2, 9.5, 2.7, 11.3, 4.5, 12, 7 } },
+	draw_arrow = { { 2, 12, 12, 2 }, { 5.5, 2, 12, 2, 12, 8.5 } },
+	draw_text = { { 2.5, 3.8, 2.5, 2, 11.5, 2, 11.5, 3.8 }, { 7, 2, 7, 12 }, { 5, 12, 9, 12 } },
+	draw_erase = { { 5, 12.2, 1.8, 9, 8.5, 2.3, 12.5, 6.3, 6.6, 12.2, 5, 12.2 }, { 4.9, 5.9, 8.9, 9.9 }, { 6.6, 12.2, 12.5, 12.2 } },
+}
+--: is(M.signs, Map(String, List(List(Number))))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
 --: is(M.palette, List({ label = String, color = Number }))

@@ -3,8 +3,8 @@
 --   png_rows(memory) -> new(options) -> rows
 --   options: w, h. bits: 8 or 16 per color. is_gray: only red is written. has_alpha: whether it can be transparent. chunks: others to write before the pixels. has_color: these say what the
 --     colors mean, so sRGB isn't written
---   rows.add(read, count, pause): the next rows. read(i, color) -> one value, from 0 to 255 or 65535, of the pixel i of these rows. color: 0 to 3 for red, green, blue and alpha, which isn't multiplied with
---     the others. pause(): called every few ms
+--   rows.add(read, count, pause): the next rows. read(y, row): puts the values of the row y of these into row: red, green, blue and alpha of each pixel, from 0 to 255 or 65535. The others aren't
+--     multiplied with alpha. pause(): called every few ms
 --   rows.finish() -> the bytes of the file
 local bit = require("bit")
 local deflates = require("deflate")
@@ -19,7 +19,7 @@ local floor = math.floor
 local PART, PRIME = 16384, 65521
 
 --: Options = { w = Number, h = Number, bits = Number, is_gray = Boolean, has_alpha = Boolean, chunks = List(png_file.Chunk), has_color = Boolean }
---: Read = Function({ Number, Number }, { Number })
+--: Read = Function({ Number, memories.Int32s }, {})
 --: Rows = { add = Function({ Read, Number, Function({}, {}) }, {}), finish = Function({}, { String }) }
 
 return function(memory)
@@ -53,25 +53,35 @@ return function(memory)
 			bytes:set(size, value)
 			size = size + 1
 		end
-		local colors, is_wide = {}, o.bits == 16 --: is(colors, List(Number))
-		for i = 0, o.is_gray and 0 or 2 do colors[#colors + 1] = i end
-		if o.has_alpha then colors[#colors + 1] = 3 end
+		local is_wide, row, sent = o.bits == 16, memory.Int32s(w * 4), memory.Bytes(w * 8)
+		-- Each byte as the difference to the previous pixel (9.2), which makes both photographs and flat graphics compress better. Returns how many there are.
+		local function differences()
+			local last_color, count = o.is_gray and 0 or 2, 0
+			local r, g, b_, alpha = 0, 0, 0, 0
+			for x = 0, w - 1 do
+				for color = 0, 3 do
+					if color <= last_color or color == 3 and o.has_alpha then
+						local v = row:get(x * 4 + color)
+						local last = color == 0 and r or color == 1 and g or color == 2 and b_ or alpha
+						if is_wide then
+							sent:set(count, band(rshift(v, 8) - rshift(last, 8), 255))
+							count = count + 1
+						end
+						sent:set(count, band(v - last, 255))
+						count = count + 1
+						if color == 0 then r = v elseif color == 1 then g = v elseif color == 2 then b_ = v else alpha = v end
+					end
+				end
+			end
+			return count
+		end
+		--: is_function(differences, {}, { Number })
 		local rows = {
 			add = function(read, count, pause)
-				-- Each byte as the difference to the previous pixel (9.2), which makes both photographs and flat graphics compress better.
-				local before = memory.Int32s(4)
 				for y = 0, count - 1 do
+					read(y, row)
 					put(1)
-					before:fill(0, 4, 0)
-					for x = 0, w - 1 do
-						for k = 1, #colors do
-							local color = colors[k] or 0
-							local v, last = read(y * w + x, color), before:get(color)
-							before:set(color, v)
-							if is_wide then put(band(rshift(v, 8) - rshift(last, 8), 255)) end
-							put(band(v - last, 255))
-						end
-					end
+					for i = 0, differences() - 1 do put(sent:get(i)) end
 					pause()
 				end
 			end,

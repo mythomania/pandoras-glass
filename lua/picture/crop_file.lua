@@ -177,23 +177,40 @@ function M.new(o)
 			bands(picture, part, is_deep, function(image, pause)
 				local deep, px, drawn = image.deep, image.px, over and over({ x = part.x, y = part.y + top, width = image.w, height = image.h }) or nil
 				top = top + image.h
-				-- From the lowest: blue, green, red, alpha.
-				local shifts = { [0] = 65536, 256, 1, 2 ^ 24 } --: is(shifts, Map(Number, Number))
-				local read_one = deep and function(i, color) return deep:get(i * 4 + color) end or function(i, color) return floor(px:get(i) / (shifts[color] or 1)) % 256 end
-				--: is(read_one, png_rows.Read)
-				if not drawn then return rows.add(read_one, image.h, pause) end
+				local wide = image.w
+				local function read(y, row)
+					--: is(y, Number); is(row, memories.Int32s)
+					if deep then
+						for i = 0, wide * 4 - 1 do row:set(i, deep:get(y * wide * 4 + i)) end
+						return
+					end
+					for x = 0, wide - 1 do
+						local value = px:get(y * wide + x)
+						row:set(x * 4, floor(value / 65536) % 256)
+						row:set(x * 4 + 1, floor(value / 256) % 256)
+						row:set(x * 4 + 2, value % 256)
+						row:set(x * 4 + 3, floor(value / 2 ^ 24))
+					end
+				end
+				--: is(read, png_rows.Read)
+				if not drawn then return rows.add(read, image.h, pause) end
 				local most, own = deep and 65535 or 255, drawn --: is(own, memories.UInt32s)
-				local function read_mixed(i, color)
-					--: is(i, Number); is(color, Number)
-					local value, now = read_one(i, color), own:get(i)
-					if now < 2 ^ 24 then return value end
-					local alpha = floor(now / 2 ^ 24)
-					local whole, share = mix(has_alpha and read_one(i, 3) / most or 1, alpha / 255)
-					if color == 3 then return floor(whole * most + 0.5) end
-					local function straight(byte) return min(255, floor(byte % 256 * 255 / alpha + 0.5)) end
-					--: is_function(straight, { Number }, { Number })
-					local its = color_of(straight(floor(now / 65536)), straight(floor(now / 256)), straight(now))
-					return floor(value + ((its[color + 1] or 0) * most - value) * share + 0.5)
+				local function read_mixed(y, row)
+					--: is(y, Number); is(row, memories.Int32s)
+					read(y, row)
+					for x = 0, wide - 1 do
+						local now = own:get(y * wide + x)
+						if now >= 2 ^ 24 then
+							local alpha = floor(now / 2 ^ 24)
+							local whole, share = mix(has_alpha and row:get(x * 4 + 3) / most or 1, alpha / 255)
+							local its = color_of(min(255, floor(floor(now / 65536) % 256 * 255 / alpha + 0.5)), min(255, floor(floor(now / 256) % 256 * 255 / alpha + 0.5)), min(255, floor(now % 256 * 255 / alpha + 0.5)))
+							for color = 0, 2 do
+								local value = row:get(x * 4 + color)
+								row:set(x * 4 + color, floor(value + ((its[color + 1] or 0) * most - value) * share + 0.5))
+							end
+							row:set(x * 4 + 3, floor(whole * most + 0.5))
+						end
+					end
 				end
 				--: is(read_mixed, png_rows.Read)
 				rows.add(read_mixed, image.h, pause)

@@ -233,15 +233,23 @@ return function(o)
 				--: is_function(replace, { String, String, pictures.Part, List(drawings.Shape) }, {})
 				local function save()
 					local old, old_part, old_shapes, its = picture.content, part, shapes, picture
+					around.say("Saving…")
 					picture.crop(part, false, shapes, function(new)
 						if not new then return around.say("Can't read the picture.") end
 						if new.is_png ~= its.is_png then return around.say("Not saved, because the file is damaged. You can save a copy instead.") end
 						local lost, confirm = new.lost, around.confirm
+						-- It may have been closed or changed meanwhile, or while the question was open.
+						local function has_changed()
+							if not is_closed and picture == its and part == old_part and shapes == old_shapes then return false end
+							around.say("Not saved, because the picture has changed. Try again.")
+							return true
+						end
+						--: is_function(has_changed, {}, { Boolean })
+						if has_changed() then return end
 						if not lost then return replace(old, new.bytes, old_part, old_shapes) end
 						if not confirm then return around.say("Not saved, because some data would be lost. " .. lost) end
 						confirm({ question = "Replace “" .. around.thing.name .. "”?", about = lost:gsub(",\n", ", ") .. "\nThe original will be moved to the trash.", yes = "Replace", run = function()
-							-- It may have been closed or changed while the question was open.
-							if is_closed or picture ~= its or part ~= old_part or shapes ~= old_shapes then return around.say("Not saved, because the picture has changed. Try again.") end
+							if has_changed() then return end
 							replace(old, new.bytes, old_part, old_shapes)
 						end })
 					end)

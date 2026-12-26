@@ -484,6 +484,8 @@ local function open_window(o, options)
 			local x = over_x * win.scale
 			local at = math.max(0, math.min(win.w - 1, x))
 			local place = { rect = { x = at, y = 0, w = 1, h = win.h }, anchor = "bottom", gravity = "top", dx = x - at, dy = box.y - win.h - GAP * win.scale, adjust = { "slide_x", "slide_y" } } --: is(place, nears.Place)
+			-- At the top of the screen it would cover its own button. Then it is as far below the edge of the window as it would be above it.
+			if box.y < 0 then place = { rect = { x = at, y = 0, w = 1, h = 1 }, anchor = "top", gravity = "top", dx = 0, dy = box.y - GAP * win.scale, adjust = { "flip_y", "slide_x", "slide_y" } } end
 			if tip and tip.gone then tip = nil end
 			if not tip then tip = open_near(tip_near, place, nil, function(all) return all.menu end) elseif tip_x ~= x then tip:put(place) end
 			tip_x = x
