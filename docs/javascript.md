@@ -217,6 +217,8 @@ here, as both come from `ui.markup`. Tried in both browsers with the songs: no e
 
 ### The line
 
+*This was made for the songs and can't carry the real interfaces. What is to replace it, once it's built: `interfaces.md`, "From elsewhere".*
+
 What the UI is handed are things with functions, as now. On the desktop these are the things themselves. In the page they are stand-ins of the same type, made from the type. Three kinds of functions, said in the type:
 
 | | on the desktop | in the page |
