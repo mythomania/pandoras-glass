@@ -113,11 +113,26 @@ function kinds.Search(watcher)
 end
 --: is_function(kinds.Search, { Watcher }, { watching.Kind(mail.Search) })
 
+function kinds.MailboxUse(watcher)
+	--: is(watcher, Watcher)
+	return { describe = function(value)
+		--: is(value, mail.MailboxUse)
+		return ('%q'):format(value)
+	end, wrap = function(value)
+		--: is(value, mail.MailboxUse)
+		return value
+	end, unwrap = function(value)
+		--: is(value, mail.MailboxUse)
+		return value
+	end }
+end
+--: is_function(kinds.MailboxUse, { Watcher }, { watching.Kind(mail.MailboxUse) })
+
 function kinds.Mailbox(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.Mailbox)
-		return "Mailbox { name = " .. watching.text(watcher, "Mailbox.name").describe(value.name) .. ", is_for = " .. watching.text(watcher, "Mailbox.is_for").describe(value.is_for) .. " }"
+		return "Mailbox { name = " .. watching.text(watcher, "Mailbox.name").describe(value.name) .. ", is_for = " .. kinds.MailboxUse(watcher).describe(value.is_for) .. " }"
 	end
 	return { describe = describe, unwrap = function(value)
 		--: is(value, mail.Mailbox)
