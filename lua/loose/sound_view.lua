@@ -42,7 +42,8 @@ local function sound_view(o)
 			local now = player
 			noted:wrote("")
 			if not now then return end
-			if now.is_over then return o.finished() end
+			-- What nobody could hear isn't done.
+			if now.is_over and not now.problem then return o.finished() end
 			if now.is_playing then watch() end
 		end)
 	end

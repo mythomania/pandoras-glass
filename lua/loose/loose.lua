@@ -262,7 +262,11 @@ return function(o)
 		for _, view in ipairs(wanted) do
 			still[view.id] = true
 			-- One that can't be shown isn't tried again and again.
-			if not out[view.id] then out[view.id] = { opened = show_one(view), item = view.item } end
+			if not out[view.id] then
+				local opened, why = attempt(function() return show_one(view) end)
+				if why then o.log(why) end
+				out[view.id] = { opened = opened, item = view.item }
+			end
 		end
 		for id, one in pairs(out) do
 			if not still[id] then

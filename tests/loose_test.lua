@@ -49,6 +49,8 @@ function T.a_file_goes_before_its_bytes_and_these_before_words()
 	local one = taken({ ["text/uri-list"] = "https://example.org/a.png", ["image/png"] = "P", ["image/jpeg"] = "J", ["text/plain"] = "https://example.org/a.png" })[1]
 	eq(one.bytes, "P") eq(one.type, "image/png")
 	eq(taken({ ["application/octet-stream"] = "?", ["text/plain"] = "https://example.org/a.png" })[1].bytes, "?")
+	local two = taken({ ['application/octet-stream;name="a b.png"'] = "?", ["text/plain"] = "https://example.org/a.png" })[1]
+	eq(two.bytes, "?") eq(two.name, "a b.png") eq(two.type, nil)
 	-- An office program: words, and a picture of them.
 	eq(taken({ ["text/rtf"] = "{", ["text/plain"] = "words", ["image/png"] = "P" })[1].text, "words")
 	eq(taken({ ["text/uri-list"] = "https://example.org/" })[1].text, "https://example.org/")
@@ -278,7 +280,7 @@ end
 function T.a_sound_says_when_it_is_done()
 	local about, clock = around()
 	local finished, player, after = 0, { is_playing = false, is_over = false, at = 0 }, "Deleted when done"
-	function player:play() self.is_playing = true end
+	function player:play() self.is_playing, self.is_over, self.problem = true, false, nil end
 	function player:pause() self.is_playing = false end
 	function player:now() return nil, self.at end
 	function player:close() self.closed = true end
@@ -294,6 +296,10 @@ function T.a_sound_says_when_it_is_done()
 	trial:press("button", "Pause")
 	-- Whoever stops it hasn't heard all of it.
 	trial:wait(1000)
+	eq(finished, 0)
+	trial:press("button", "Play")
+	player.is_playing, player.is_over, player.problem = false, true, "no sound"
+	trial:wait(300)
 	eq(finished, 0)
 	trial:press("button", "Play")
 	player.is_playing, player.is_over = false, true

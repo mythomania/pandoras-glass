@@ -90,7 +90,14 @@ return function(o)
 		noted:read("over")
 		local back, forth = o.undoing.says()
 		local said = o.said()
-		if said == "" and all.count() == 0 then
+		-- Tools are there from the start.
+		local is_empty = all.count() < 8
+		for i = 1, is_empty and all.count() or 0 do
+			local key = all.key_at(i)
+			local item = key and o.item(key)
+			if item and item.shows ~= "tool" then is_empty = false end
+		end
+		if said == "" and is_empty and (words == "" or all.count() == 0) then
 			said = words == "" and "There is nothing yet. Paste something with Ctrl+V, or drop it here." or "Nothing has these words."
 		end
 		return { title = NAME, look = look, top = {

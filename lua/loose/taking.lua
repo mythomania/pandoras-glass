@@ -9,15 +9,15 @@ local selections = require("window.selections")
 
 local M = {}
 
--- One of path, bytes and text. type: of bytes, as the other program says.
---: Came = { path = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String) }
+-- One of path, bytes and text. type, name: of bytes, as the other program says.
+--: Came = { path = Optional(String), name = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String) }
 --: Done = Function({ List(Came), Optional(String) }, {})
 
 -- What moves is there before what doesn't, and what is exact before what isn't: a program that converts offers many.
 local BYTES = { "image/gif", "image/apng", "image/png", "image/webp", "image/avif", "image/jpeg", "image/tiff", "image/bmp", "audio/flac", "audio/ogg", "audio/mpeg",
 	"audio/wav", "audio/x-wav" }
--- What browsers give of a picture that is dragged, whatever it is.
-local ANY = "application/octet-stream"
+-- What Chromium gives of a picture that is dragged, whatever it is, with ;name="hills.png" behind it.
+local ANY = "^application/octet%-stream%f[;%z]"
 -- GTK's file managers before GTK 4 give the first line only to each other: whether the files are to be copied or moved.
 local FILES = { "text/uri-list", "x-special/gnome-copied-files" }
 
@@ -38,7 +38,7 @@ local function candidates(types)
 	local is_office = text ~= nil and (types["text/rtf"] or types["application/rtf"] or types["text/richtext"]) ~= nil
 	if is_office and text then out[#out + 1] = text end
 	for _, one in ipairs(bytes) do out[#out + 1] = one end
-	if types[ANY] then out[#out + 1] = ANY end
+	for one in pairs(types) do if one:find(ANY) then out[#out + 1] = one end end
 	if text and not is_office then out[#out + 1] = text end
 	return out
 end
@@ -99,8 +99,8 @@ function M.take(given, is_file, done)
 				for _, path in ipairs(paths) do
 					if is_file(path) then came[#came + 1] = { path = path } else why = path .. " isn't a file that can be read" end
 				end
-			elseif mime:find("^image/") or mime:find("^audio/") or mime == ANY then
-				came[1] = { bytes = data, type = mime ~= ANY and mime or nil }
+			elseif mime:find("^image/") or mime:find("^audio/") or mime:find(ANY) then
+				came[1] = { bytes = data, name = mime:match(';name="([^"]+)"'), type = not mime:find(ANY) and mime or nil }
 			else
 				came[1] = { text = data }
 			end

@@ -44,6 +44,8 @@ local function text_view(o)
 	local lines = 0
 	for line in (given .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#line / LETTERS)) end
 	local high = math.min(MOST_HIGH, lines * LINE + 36)
+	-- One reads a long text from its beginning, and goes on writing a short one.
+	if high == MOST_HIGH then on.on:select(0, 0) end
 	return { page = function()
 			local now = o.text()
 			-- Somewhere else it was written in, too, or something was taken back.

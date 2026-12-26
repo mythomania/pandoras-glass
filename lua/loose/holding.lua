@@ -107,7 +107,7 @@ function Holding:bring(came, done)
 	if left == 0 then return finish() end
 	for i, one in ipairs(came) do
 		local path, bytes, text = one.path, one.bytes, one.text
-		local name = path and path:match("[^/]+$")
+		local name = (path or one.name or ""):match("[^/]+$")
 		if text then
 			made[i] = { told = { shows = "text", type = "text/plain", text = (text:gsub("\r\n?", "\n"):gsub("%z", "")) }, title = nil }
 			one_less()
