@@ -222,6 +222,21 @@ function CHECKS.any_place_in_any_order(world, own, eq)
 		eq(keys(read({ is = "before", key = all[4].key }).rows), keys(some(1, 3)), "fewer before")
 		eq(read({ is = "before", key = all[4].key }).is_first, true, "none before these")
 		eq(keys(read({ is = "from", key = all[50].key }).rows), keys(some(50, 56)), "from")
+		for i = 2, #all do assert(all[i].at > all[i - 1].at, "each is further on than the one before it") end
+		-- One that doesn't meet them: next to where it would be.
+		if #case.conditions > 0 then
+			local every, at = {}, {}
+			local first = world.value(function(told) return table_.read_rows({ conditions = {}, order = case.order, place = { is = "first" }, count = 1000 }, told) end).rows
+			for i, row in ipairs(all) do at[row.key] = i end
+			for i, row in ipairs(first) do if not at[row.key] and #row.values > 0 then every[#every + 1] = i end end
+			for _, i in ipairs({ every[1], every[math.ceil(#every / 2)], every[#every] }) do
+				local wanted = i
+				while first[wanted] and not at[first[wanted].key] do wanted = wanted + 1 end
+				local behind = first[wanted] and at[first[wanted].key] or count + 1
+				eq(keys(read({ is = "after", key = first[i].key }).rows), keys(some(behind, math.min(count, behind + 6))), "after one that isn't among them")
+				eq(keys(read({ is = "before", key = first[i].key }).rows), keys(some(math.max(1, behind - 7), behind - 1)), "before it")
+			end
+		end
 		local about = read({ is = "about", part = 0.5 })
 		assert(about.from > 0.4 and about.to < 0.6 and #about.rows == 7, "the middle: " .. about.from)
 		eq(shown(read({ is = "from", key = all[50].key }, 2, 2).rows[1].values), shown({ all[50].values[2] }), "one column")
@@ -335,17 +350,18 @@ CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefi
 end)
 
 tests.formulas_and_moments_in_excel = with_world(function(world, eq)
-	local own = workbook(world, HEAD .. '<row r="2" spans="1:3"><c r="A2" t="s"><v>1</v></c><c r="B2" s="2"><v>3</v></c><c r="C2" s="1"><v>45351.5</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>sum</t></is></c><c r="B3"><f>B2*2</f><v>6</v></c><c r="C3"><f t="shared" ref="C3:C4" si="0">B2+1</f><v>4</v></c></row><row r="4"><c r="A4" s="1"><v>1</v></c><c r="C4"><f t="shared" si="0"/><v>7</v></c></row><row r="9"><c r="A9" s="1"/></row>')
+	local own = workbook(world, HEAD .. '<row r="2" spans="1:3"><c r="A2" t="s"><v>1</v></c><c r="B2" s="2"><v>3</v></c><c r="C2" s="1"><v>45351.5</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>sum</t></is></c><c r="B3"><f>B2*2</f><v>6</v></c><c r="C3"><f t="shared" ref="C3:C4" si="0">B2+1</f><v>4</v></c></row><row r="4"><c r="A4" s="1"><v>1</v></c><c r="B4" t="b"><f>FALSE()</f><v>0</v></c><c r="C4"><f t="shared" si="0"/><v>7</v></c></row><row r="9"><c r="A9" s="1"/></row>')
 	local function rows_now() return rows_of(world, table_of(world, own)) end
 	local rows = rows_now()
 	eq(#rows, 3, "a row with nothing but looks is none")
 	eq(shown(rows[1].values) .. rows[1].looks[2].text .. rows[1].looks[3].text, "text:Pear|number:3|moment:2024-02-29 12:00:003.00 days2024-02-29 12:00", "a moment, and how it's written")
 	eq(shown(rows[2].values) .. rows[2].values[2].source, "text:sum|formula:6|formula:4B2*2", "a formula and its result")
-	eq(tables.text(rows[3].values[1]), "1900-01-01 00:00:00", "the first day of Excel")
+	eq(tables.text(rows[3].values[1]), "1900-01-01", "the first day of Excel")
+	eq(tables.text(rows[3].values[2]), "false", "a result that is false isn't none")
 	local new = { "Pear", 10, { is = "moment", text = "2025-12-31T18:00:00" }, "more" }
 	local changes = { of(own.name, { changed = { to({}, rows[1], new) }, added = { { values = { NOTHING, "new" } } } }) }
 	local lost = world.value(function(told) return own.tables.what_is_lost(changes, told) end)
-	eq(lost[1].what, "the results of all 3 formulas", "what is lost")
+	eq(lost[1].what, "the results of all 4 formulas", "what is lost")
 	eq(change(world, own.tables, changes)[1].added[1], "5", "behind the last one with something in it")
 	rows = rows_now()
 	eq(shown(rows[1].values), "text:Pear|number:10|moment:2025-12-31 18:00:00|text:more", "changed")

@@ -210,7 +210,7 @@ function M.tables(options)
 			--: is(parts, List(String)); is(values, List(Value))
 			for i = 1, key_count do parts[i] = line[skipped + i] or "" end
 			for i = 1, last - first + 1 do values[i] = value_of(line[skipped + key_count + i] or "") end
-			return { key = table.concat(parts, "|"), number = nil, values = values, looks = nil, is_hidden = nil }
+			return { key = table.concat(parts, "|"), at = 0, number = nil, values = values, looks = nil, is_hidden = nil }
 		end
 		--: is_function(row_of, { List(String), Number, Number, Number }, { tables.Row })
 		local function selection(first, last)
@@ -239,7 +239,10 @@ function M.tables(options)
 				--: is(rows, List(tables.Row))
 				for i = 2, #lines do
 					local line = lines[is_down and #lines + 2 - i or i]
-					if line then rows[#rows + 1] = row_of(line, 0, first, last) end
+					if line then
+						local row = row_of(line, 0, first, last)
+						row.at, rows[#rows + 1] = tonumber(row.key), row
+					end
 				end
 				local low, high = tonumber(ends[1] or "") or 0, tonumber(ends[2] or "") or 0
 				local function part_of(row, by)
@@ -331,40 +334,66 @@ function M.tables(options)
 				if shape.has_number and #asked.conditions == 0 and #asked.order == 0 then return by_key(asked, steps, done) end
 				find(asked.conditions, asked.order, steps, done, function(found)
 					local place, count, all = asked.place, math.max(1, asked.count), #found.keys
-					local own, from_row = found.index_of[place.key or ""], 1
-					if place.key and not own then return done(results.failed("this row isn't there any more")) end
-					local to_row = count
-					if place.is == "last" then from_row, to_row = all - count + 1, all
-					elseif place.is == "about" then
-						from_row = math.min(math.floor((place.part or 0) * all) + 1, all - count + 1)
-						to_row = math.max(1, from_row) + count - 1
-					elseif own and place.is == "from" then from_row, to_row = own, own + count - 1
-					elseif own and place.is == "after" then from_row, to_row = own + 1, own + count
-					elseif own then from_row, to_row = own - count, own - 1 end
-					from_row, to_row = math.max(1, from_row), math.min(all, to_row)
-					local first, last = span(asked)
-					local wanted = {}
-					--: is(wanted, List(String))
-					for i = from_row, to_row do wanted[#wanted + 1] = "(" .. table.concat(key_literals(found.keys[i] or ""), ",") .. ")" end
-					local function tell(lines)
-						--: is(lines, List(List(String)))
-						local by_name, rows = {}, {}
-						--: is(by_name, Map(String, tables.Row)); is(rows, List(tables.Row))
-						for _, line in ipairs(lines) do
-							local row = row_of(line, 0, first, last)
-							by_name[row.key] = row
+					local function tell_from(from_row, to_row)
+						--: is(from_row, Number); is(to_row, Number)
+						from_row, to_row = math.max(1, from_row), math.min(all, to_row)
+						local first, last = span(asked)
+						local wanted = {}
+						--: is(wanted, List(String))
+						for i = from_row, to_row do wanted[#wanted + 1] = "(" .. table.concat(key_literals(found.keys[i] or ""), ",") .. ")" end
+						local function tell(lines)
+							--: is(lines, List(List(String)))
+							local by_name, rows = {}, {}
+							--: is(by_name, Map(String, tables.Row)); is(rows, List(tables.Row))
+							for _, line in ipairs(lines) do
+								local row = row_of(line, 0, first, last)
+								by_name[row.key] = row
+							end
+							-- One that was removed since is left out.
+							for i = from_row, to_row do
+								local row = by_name[found.keys[i] or ""]
+									if row then row.at, rows[#rows + 1] = i, row end
+							end
+							local part = { rows = rows, from = all > 0 and (from_row - 1) / all or 0, to = all > 0 and to_row / all or 1, is_first = from_row <= 1, is_last = to_row >= all } --: is(part, tables.Rows)
+							done(results.done(part))
 						end
-						-- One that was removed since is left out.
-						for i = from_row, to_row do
-							local row = by_name[found.keys[i] or ""]
-							if row then rows[#rows + 1] = row end
-						end
-						local part = { rows = rows, from = all > 0 and (from_row - 1) / all or 0, to = all > 0 and to_row / all or 1, is_first = from_row <= 1, is_last = to_row >= all } --: is(part, tables.Rows)
-						done(results.done(part))
+						--: is_function(tell, { List(List(String)) }, {})
+						if #wanted == 0 then return tell({}) end
+						ask(steps, "SELECT " .. selection(first, last) .. from .. " WHERE (" .. key_order .. ") IN (VALUES " .. table.concat(wanted, ",") .. ");", false, done, tell)
 					end
-					--: is_function(tell, { List(List(String)) }, {})
-					if #wanted == 0 then return tell({}) end
-					ask(steps, "SELECT " .. selection(first, last) .. from .. " WHERE (" .. key_order .. ") IN (VALUES " .. table.concat(wanted, ",") .. ");", false, done, tell)
+					--: is_function(tell_from, { Number, Number }, {})
+					-- is_it: whether the one at that index is the row, or else the first behind it.
+					local function beside(own, is_it)
+						--: is(own, Number); is(is_it, Boolean)
+						if place.is == "before" then return tell_from(own - count, own - 1) end
+						local from_row = place.is == "after" and is_it and own + 1 or own
+						tell_from(from_row, from_row + count - 1)
+					end
+					--: is_function(beside, { Number, Boolean }, {})
+					if place.is == "first" then return tell_from(1, count)
+					elseif place.is == "last" then return tell_from(all - count + 1, all)
+					elseif place.is == "about" then
+						local from_row = math.max(1, math.min(math.floor((place.part or 0) * all) + 1, all - count + 1))
+						return tell_from(from_row, from_row + count - 1)
+					end
+					local key = place.key or ""
+					local own = found.index_of[key]
+					if own then return beside(own, true) end
+					if #asked.conditions == 0 then return done(results.failed("this row isn't there any more")) end
+					if shape.has_number and #asked.order == 0 then
+						local low, high, wanted = 1, all + 1, tonumber(key) or 0
+						while low < high do
+							local middle = math.floor((low + high) / 2)
+							if (tonumber(found.keys[middle] or "") or 0) < wanted then low = middle + 1 else high = middle end
+						end
+						return beside(low, false)
+					end
+					find({}, asked.order, steps, done, function(every)
+						local at = every.index_of[key]
+						if not at then return done(results.failed("this row isn't there any more")) end
+						while every.keys[at] and not found.index_of[every.keys[at] or ""] do at = at + 1 end
+						beside(found.index_of[every.keys[at] or ""] or all + 1, false)
+					end)
 				end)
 			end, told)
 		end

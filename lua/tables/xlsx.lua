@@ -190,7 +190,9 @@ local function cells_of(book, text, line)
 				local how_shared = formula:match('%st=["\'](%a+)')
 				is_shared = how_shared == "shared" or how_shared == "array" or how_shared == "dataTable"
 				if formula:sub(-1) == "/" then source = "" end
-				local made = { is = "formula", source = source ~= "" and plain(source) or ELSEWHERE, result = raw and value or nil } --: is(made, Value)
+				local result = nil --: is(result, Optional(Value))
+				if raw then result = value end
+				local made = { is = "formula", source = source ~= "" and plain(source) or ELSEWHERE, result = result } --: is(made, Value)
 				value = made
 			end
 		end
@@ -209,7 +211,7 @@ local function look_of(book, cell)
 	local code, seen = own.code, own.seen
 	if not code then return seen end
 	local value = cell.value
-	if type(value) == "table" then if value.is == "formula" then value = value.result or tables.NOTHING else code = own.code end end
+	if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else code = own.code end end
 	local text, ink = number_format.write(code or "", value)
 	if not text then return seen end
 	return { text = text, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align }

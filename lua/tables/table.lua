@@ -8,12 +8,12 @@
 --     values are texts, but they are compared and looked for as that. is_fixed: it's calculated and can't be changed. A row can have more values than there are columns
 --     kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently. adds: where rows can be added: "at the end", "anywhere", or nil. removes: whether rows can be removed
 --     read_rows(asked, told): conditions: all of finding.property that a row has to meet, each column being a property (tables.properties). order: by which columns, the first one first, and rows that have nothing there come last, whichever way it goes; {}: as they are there. place: "first", "last"; "after",
---       "before", "from" a row: that many next to it, or beginning with it; "about": near that part of all of them, 0 to 1. count: how many rows, or a few more or less. from_column, to_column: only these, nil: all
+--       "before", "from" a row: that many next to it, or beginning with it, or next to where it would be if it doesn't meet the conditions; "about": near that part of all of them, 0 to 1. count: how many rows, or a few more or less. from_column, to_column: only these, nil: all
 --     count_rows(conditions, told): can take long where nothing but going through them tells
 --     read_shape(told): how it's laid out where it says so itself. nil: it doesn't
 --     first_row_as_names, read_column_as: the same table seen another way, where the file doesn't say which is right. is_first_row_names: how it is now. nil: there's no doubt
 --   Rows: from, to: which part of all rows these are, 0 to 1, or about. is_first, is_last: none is before the first of them, none after the last. They are in the order that was asked for, whatever the place
---   Row: key: which one it is, until something is changed. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
+--   Row: key: which one it is, until something is changed. at: more than that of each row before it, for the same question; nothing else can be known by it. Always there in Rows. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
 --     is_hidden: not at all
 --     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
 --   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". of_text: a part of the row's text is written so, and not all of it
@@ -54,7 +54,7 @@ local M = {}
 --: Reads = OneOf("number", "moment")
 --: Column = { id = String, name = String, letter = Optional(String), reads = Optional(Reads), is_fixed = Optional(Boolean) }
 --: Look = { text = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String) }
---: Row = { key = results.Key(String), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean) }
+--: Row = { key = results.Key(String), at = Optional(Number), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean) }
 --: Rows = { rows = List(Row), from = Number, to = Number, is_first = Boolean, is_last = Boolean }
 -- key: for "after", "before" and "from". part: for "about".
 --: Place = { is = OneOf("first", "last", "after", "before", "from", "about"), key = Optional(String), part = Optional(Number) }
@@ -80,6 +80,13 @@ local M = {}
 --: Group = { value = Value, count_of_rows = Number, columns = List(Summary) }
 
 M.NOTHING = { is = "nothing" } --: is(M.NOTHING, Value)
+
+-- What isn't there is nothing. (`or` would take false for that, too.)
+function M.given(value)
+	--: is(value, Optional(Value))
+	if value == nil then return M.NOTHING else return value end
+end
+--: is_function(M.given, { Optional(Value) }, { Value })
 
 function M.kind(value)
 	--: is(value, Value)
@@ -362,7 +369,7 @@ function M.sort(rows, column, is_descending)
 	--: is(order, Map(Row, Number))
 	for i, row in ipairs(rows) do order[row] = i end
 	table.sort(rows, function(a, b)
-		local how = M.compare(a.values[column] or M.NOTHING, b.values[column] or M.NOTHING)
+		local how = M.compare(M.given(a.values[column]), M.given(b.values[column]))
 		if how == 0 then return (order[a] or 0) < (order[b] or 0) end
 		if is_descending then return how > 0 else return how < 0 end
 	end)
@@ -377,8 +384,8 @@ function M.text(value)
 	elseif value.is == "nothing" then return ""
 	elseif value.is == "bytes" then return ("%d bytes"):format(#value.bytes)
 	elseif value.is == "integer" then return value.digits
-	elseif value.is == "moment" then return (value.text:gsub("T", " "))
-	else return M.text(value.result or M.NOTHING) end
+	elseif value.is == "moment" then return (value.text:gsub("T00:00:00$", ""):gsub("T", " "))
+	else return M.text(M.given(value.result)) end
 end
 --: is_function(M.text, { Value }, { String })
 

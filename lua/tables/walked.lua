@@ -8,7 +8,6 @@
 --   walked.reader(tools, advance, is_over) -> ensure(is_enough, next): for what is read from the beginning on, as far as somebody needs it. advance(next): reads one piece more. next() once is_enough() or is_over(), which can be at once
 --   walked.sort(tools, steps, list, is_before, next): a list of Numbers, in place, in slices; those of which neither is before the other stay as they are
 --
--- A row with nothing in it meets no conditions, not even those that say what isn't there.
 -- A question with conditions or an order goes through all rows once. Which rows it found is kept, so that whoever moves through them doesn't ask it again.
 local property = require("finding.property")
 local results = require("results")
@@ -170,13 +169,6 @@ local function soon(tools, steps, start)
 end
 --: is_function(soon, { results.Tools, results.Steps, Function({}, {}) }, { results.Steps })
 
-local function is_blank(row)
-	--: is(row, Row)
-	for _, value in ipairs(row.values) do if tables.kind(value) ~= "nothing" then return false end end
-	return true
-end
---: is_function(is_blank, { Row }, { Boolean })
-
 function M.new(o)
 	--: is(o, Options)
 	local tools, blocks, columns = o.tools, o.blocks, o.columns
@@ -251,7 +243,7 @@ function M.new(o)
 					return M.sort(tools, steps, at, function(a, b)
 						for k, one in ipairs(order) do
 							local values = by[k]
-							local how = values and tables.compare(values[a] or tables.NOTHING, values[b] or tables.NOTHING) or 0
+							local how = values and tables.compare(tables.given(values[a]), tables.given(values[b])) or 0
 							if how ~= 0 then
 								-- Nothing comes last, whichever way it goes: whoever sorts wants to see what is there.
 								local is_nothing = values and values[a] == nil or false
@@ -264,7 +256,7 @@ function M.new(o)
 					end, finish)
 				end
 				for k, row in ipairs(rows) do
-					if #conditions == 0 or not is_blank(row) and tables.fits(columns, row.values, conditions) then
+					if tables.fits(columns, row.values, conditions) then
 						local index = (i - 1) * size + k
 						at[#at + 1] = index
 						for n, number in ipairs(wanted) do
@@ -293,18 +285,21 @@ function M.new(o)
 	end
 	--: is_function(find, { results.Steps, List(property.Condition), List(tables.Order), Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
 
-	local function sliced(row, from, to)
-		--: is(row, Row); is(from, Number); is(to, Number)
-		if from == 1 and to >= #row.values then return row end
-		local values, looks = {}, {}
-		--: is(values, List(tables.Value)); is(looks, List(tables.Look))
-		for i = from, math.min(to, #row.values) do
-			values[#values + 1] = row.values[i] or tables.NOTHING
-			looks[#looks + 1] = row.looks and row.looks[i] or {}
+	local function sliced(row, at, from, to)
+		--: is(row, Row); is(at, Number); is(from, Number); is(to, Number)
+		local values, looks = row.values, row.looks
+		if from > 1 or to < #values then
+			local own_values, own_looks = {}, {}
+			--: is(own_values, List(tables.Value)); is(own_looks, List(tables.Look))
+			for i = from, math.min(to, #values) do
+				own_values[#own_values + 1] = tables.given(values[i])
+				own_looks[#own_looks + 1] = looks and looks[i] or {}
+			end
+			values, looks = own_values, looks and own_looks or nil
 		end
-		return { key = row.key, number = row.number, values = values, looks = row.looks and looks or nil, is_hidden = row.is_hidden }
+		return { key = row.key, at = at, number = row.number, values = values, looks = looks, is_hidden = row.is_hidden }
 	end
-	--: is_function(sliced, { Row, Number, Number }, { Row })
+	--: is_function(sliced, { Row, Number, Number, Number }, { Row })
 
 	local function read_rows(asked, told)
 		--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
@@ -333,7 +328,7 @@ function M.new(o)
 						last = i - 1
 						return go(i)
 					end
-					rows[#rows + 1] = sliced(row, from, to)
+					rows[#rows + 1] = sliced(row, i, from, to)
 					go(i + 1)
 				end)
 			end
@@ -351,11 +346,31 @@ function M.new(o)
 				return tell(math.min(first, all - count + 1), math.max(first, 1) + count - 1, all, is_whole, row_at)
 			end
 			local own = blocks.index_of(place.key or "")
+			-- is_it: whether the one at that index is the row, or else the first behind it.
+			local function beside(index, is_it)
+				--: is(index, Number); is(is_it, Boolean)
+				if place.is == "before" then return tell(index - count, index - 1, all, is_whole, row_at) end
+				local first = place.is == "after" and is_it and index + 1 or index
+				tell(first, first + count - 1, all, is_whole, row_at)
+			end
+			--: is_function(beside, { Number, Boolean }, {})
 			local index = own and index_of(own)
-			if not index then return told(results.failed("this row isn't there any more")) end
-			if place.is == "from" then return tell(index, index + count - 1, all, is_whole, row_at)
-			elseif place.is == "after" then return tell(index + 1, index + count, all, is_whole, row_at) end
-			tell(index - count, index - 1, all, is_whole, row_at)
+			if index then return beside(index, true) end
+			if not own or #asked.conditions == 0 then return told(results.failed("this row isn't there any more")) end
+			if #asked.order == 0 then
+				local low, high = 1, all + 1
+				while low < high do
+					local middle = math.floor((low + high) / 2)
+					if (row_at(middle) or 0) < own then low = middle + 1 else high = middle end
+				end
+				return beside(low, false)
+			end
+			find(steps, {}, asked.order, told, function(every)
+				local at = every.place_of[own]
+				if not at then return told(results.failed("this row isn't there any more")) end
+				while every.at[at] and not index_of(every.at[at] or 0) do at = at + 1 end
+				beside(index_of(every.at[at] or 0) or all + 1, false)
+			end)
 		end
 		--: is_function(by_place, { Number, Boolean, Function({ Number }, { Optional(Number) }), Function({ Number }, { Optional(Number) }) }, {})
 		local function as_it_is(i) return i end
