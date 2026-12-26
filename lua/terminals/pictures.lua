@@ -8,7 +8,7 @@
 --     let_go(is_used): forgets those that is_used says nobody shows, the oldest first, until there's room
 --   Picture: kind: "png": bytes are the file, whose size is read from it but which nobody has decoded; "rgb", "rgba": 8 bits each
 local hash = require("web.hash")
-local rows = require("terminals.rows")
+local terminal = require("terminals.terminal")
 
 local M = {}
 
@@ -197,6 +197,6 @@ function M.cells(place, cell_width, cell_height)
 	if rows == 0 then rows = math.ceil((height + place.shift_y) / cell_height) end
 	return math.max(1, floor(columns)), math.max(1, floor(rows)), { x = x, y = y, width = width, height = height }
 end
---: is_function(M.cells, { Place, Number, Number }, { Number, Number, rows.Part })
+--: is_function(M.cells, { Place, Number, Number }, { Number, Number, terminal.Part })
 
 return M

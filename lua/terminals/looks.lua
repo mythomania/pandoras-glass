@@ -11,11 +11,13 @@
 --     program said, not what the text looks like
 --   Color: "numbered": from the terminal's 256; the first 16 are a matter of taste
 --   Style: a Look, and what only the terminal itself needs. may_stay: DECSCA: selective erasing leaves it
+local terminal = require("terminals.terminal")
+
 local M = {}
 
---: Color = OneOf({ is = "numbered", number = Number }, { is = "exact", red = Number, green = Number, blue = Number })
---: Underline = OneOf("none", "single", "double", "curly", "dotted", "dashed")
---: Look = { is_bold = Boolean, is_faint = Boolean, is_italic = Boolean, underline = Underline, is_blinking = Boolean, is_inverse = Boolean, is_hidden = Boolean, is_struck = Boolean, is_overlined = Boolean, text_color = Optional(Color), back_color = Optional(Color), underline_color = Optional(Color), link = Optional(String) }
+--: local Color = terminal.Color
+--: local Underline = terminal.Underline
+--: local Look = terminal.Look
 -- turned: what became of it by the numbers of a sequence, as they were written: the same ones come again and again
 --: Style = { look = Look, may_stay = Boolean, key = String, turned = Map(String, Style) }
 -- One number and those that belong to it, which stand after colons.

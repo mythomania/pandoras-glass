@@ -1185,6 +1185,12 @@ end
 
 -- What each sequence does --------------------------------------------------------------------------------------------------------------------------------------
 
+-- Those of Kitty's keyboard protocol that terminals.keys does something with. A program that asks is told the others are off.
+local function known_flags(flags)
+	--: is(flags, Number)
+	return flags % 2 + floor(flags / 8) % 4 * 8
+end
+
 local SHAPES = { "block", "block", "underline", "underline", "bar", "bar" }
 --: is(SHAPES, List(CursorShape))
 
@@ -1334,7 +1340,7 @@ local ACTS = {
 	[">u"] = function(s, n)
 		local list = s.shown.keyboard
 		if #list >= MOST_KEYBOARDS then table.remove(list, 1) end
-		list[#list + 1] = n(1, 0) % 32
+		list[#list + 1] = known_flags(n(1, 0))
 	end,
 	["<u"] = function(s, n)
 		local list = s.shown.keyboard
@@ -1342,7 +1348,7 @@ local ACTS = {
 		if #list == 0 then list[1] = 0 end
 	end,
 	["=u"] = function(s, n)
-		local list, flags, how = s.shown.keyboard, n(1, 0) % 32, n(2, 1)
+		local list, flags, how = s.shown.keyboard, known_flags(n(1, 0)), n(2, 1)
 		local now, out = list[#list] or 0, 0
 		for bit = 0, 4 do
 			local value = 2 ^ bit

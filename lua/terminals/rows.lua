@@ -17,14 +17,16 @@
 --   Mark: what a shell said of this place: its prompt begins, what is typed begins, what the command writes begins, or the command has ended
 --   Placed: a picture whose upper left corner is in this row. shift_x, shift_y: in pixels, within the cell. order: below the text if it's less than 0
 local looks = require("terminals.looks")
+local terminal = require("terminals.terminal")
 
 local M = {}
 
 --: local Style = looks.Style
---: Mark = { is = OneOf("prompt", "typed", "output", "ended"), column = Number, exit_code = Optional(Number) }
---: Part = { x = Number, y = Number, width = Number, height = Number }
+--: local Look = terminal.Look
+--: local Mark = terminal.Mark
+--: local Part = terminal.Part
 --: Placed = { picture = Number, column = Number, columns = Number, rows = Number, part = Part, shift_x = Number, shift_y = Number, order = Number, name = Number }
---: Stretch = { text = String, column = Number, cells_per_character = Number, is_one_character = Boolean, look = looks.Look }
+--: local Stretch = terminal.Stretch
 --: Row = { text = List(String), styles = List(Style), used = Number, goes_on = Boolean, version = Number, marks = List(Mark), pictures = List(Placed), seen = Optional(List(Stretch)), seen_version = Number, number = Number, is_filled = Boolean }
 --: Line = { number = Number, stretches = List(Stretch), columns = Number, marks = List(Mark), pictures = List(Placed) }
 
@@ -259,12 +261,12 @@ local MOST_LOOKS = 20000
 
 function M.packer()
 	local self = setmetatable({ numbers = {}, looks = {}, buffer = {} }, Packer)
-	--: is(self.numbers, Map(looks.Look, Number)); is(self.looks, List(looks.Look)); is(self.buffer, List(Number))
+	--: is(self.numbers, Map(Look, Number)); is(self.looks, List(Look)); is(self.buffer, List(Number))
 	return self
 end
 
 function Packer:number_of(look)
-	--: is(look, looks.Look)
+	--: is(look, Look)
 	local number = self.numbers[look]
 	if not number and #self.looks < MOST_LOOKS then
 		number = #self.looks + 1
