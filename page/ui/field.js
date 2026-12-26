@@ -162,6 +162,8 @@ export class Field {
 		if (cut && this.#can_change) {
 			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
 			this.select(from, from);
+			// The browser can only undo what is done while it has the focus (page/match.js).
+			this.ask();
 		}
 		return text;
 	}
