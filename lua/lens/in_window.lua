@@ -124,9 +124,13 @@ local function open(inside, kind)
 	end
 	--: is_function(scroll, { windows.Scroll }, { Optional(windows.Event) })
 
-	local overlay = { uses_pointer = true, cursor = function(wanted) return cursor or wanted end, event = function(e)
+	local overlay = { uses_pointer = true, after = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
 		--: is(e, windows.Event)
-		if e.type == "pointer_move" then
+		if e.type == "key" then
+			if not lenses.is_closed_by(e, win) then return e end
+			close()
+			return nil
+		elseif e.type == "pointer_move" then
 			if e.popup then return e end
 			return move(e)
 		elseif e.type == "pointer_button" then

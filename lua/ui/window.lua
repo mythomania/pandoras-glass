@@ -67,9 +67,9 @@ local M = {}
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
 --   wanted_cursor(): the pointer's, as this window would have it. send(e): as if the event had come from the desktop; what needs a press of the desktop's, such as moving the window, doesn't work with it
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
--- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
+-- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { uses_pointer = Boolean, cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
@@ -377,7 +377,8 @@ local function open_one(system, o, where)
 			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)
 			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.again then open_menu(win.w / 2, win.h / 2) end
-			if not is_taken and with then with.after(e) end
+			local above = overlay
+			if not is_taken and not (above and above.after(e)) and with then with.after(e) end
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then

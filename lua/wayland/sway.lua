@@ -91,7 +91,7 @@ function M.new(o)
 	end
 	--: is_function(standing_in, { Json }, { stands.Standing })
 
-	return { keeps_press = true, popups_above = true, look = function(told)
+	return { pointer = nil, keeps_press = true, popups_above = true, look = function(told)
 		ask(GET_TREE, "", function(answer)
 			--: is(answer, Optional(String))
 			local tree = answer and json.is_utf8(answer) and json.read(answer) or nil

@@ -696,7 +696,7 @@ function Window:popups_shown()
 		local w, h, list = surface.shown_w, surface.shown_h, surface.last
 		if w and h and list then
 			local x, y = popup:offset()
-			all[#all + 1] = { list = list, x = x, y = y, box = { x = x + around.left, y = y + around.top, w = w - around.left - around.right, h = h - around.top - around.bottom } }
+			all[#all + 1] = { grab = popup.grab, list = list, x = x, y = y, box = { x = x + around.left, y = y + around.top, w = w - around.left - around.right, h = h - around.top - around.bottom } }
 		end
 	end
 	return all
