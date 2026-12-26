@@ -218,7 +218,7 @@ One command, `program.find()`, which exists and opens the search window [C]. Thr
 | Way | Where | State |
 |---|---|---|
 | **A. Starting `bin/everything` again.** The second process tells the first and ends. The user binds a key to that command in their desktop | everywhere a key can run a command: every Hyprland, sway, GNOME, KDE, X11, Windows | built (`only_one`, `everything/asked.lua`). It passes the activation token along |
-| **B. A key that the desktop grants to the app** (`keys/keys.lua`) | portal GlobalShortcuts: KDE from Plasma 5.27, GNOME from 48, Hyprland from 0.24.1 with xdg-desktop-portal-hyprland [S]. Not sway, not COSMIC, not the GTK portal. Windows: `RegisterHotKey` | the interface and the portal implementation are built; nothing follows them (told by `a73b444c073794419`). Windows: built, per windows.md |
+| **B. A key that the desktop grants to the app** (`keys/keys.lua`) | portal GlobalShortcuts: KDE from Plasma 5.27, GNOME from 48, Hyprland from 0.24.1 with xdg-desktop-portal-hyprland [S]. Not sway, not COSMIC, not the GTK portal. Windows: `RegisterHotKey` | the interface and the portal implementation are built; nothing follows them (told by `a73b444c073794419`). Windows: listed as still to come in windows.md |
 | **C. A binding in the app's own table** | when the app is the compositor; and inside the app's windows today, as Ctrl+K | Ctrl+K is built |
 
 **Per desktop:**
