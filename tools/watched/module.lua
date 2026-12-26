@@ -181,6 +181,8 @@ function M.write(parse, name, source)
 			end
 		end
 	end
+	-- A type can't only be another name for a second one.
+	if #calls == 1 then calls[1].type = "Call" end
 	local places = {}
 	for _, own in ipairs(order) do places_in(types[own], own, places, { [own] = true }) end
 	for _, call in ipairs(calls) do
@@ -226,7 +228,7 @@ function M.write(parse, name, source)
 				or (", result = Optional(results.Result(%s))"):format(gives))
 		union[i] = call.type
 	end
-	put("--: Call = %s", #union > 1 and "OneOf(" .. table.concat(union, ", ") .. ")" or union[1])
+	if #union > 1 then put("--: Call = %s", "OneOf(" .. table.concat(union, ", ") .. ")") end
 	put("--: Watcher = { began = watching.Began(Call)%s }", #all_places > 0 and (", keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
 	local things = {}
 	for _, own in ipairs(order) do if is_thing(types[own]) then things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(own, has_content(own) and own or short .. "." .. own) end end
