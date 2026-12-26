@@ -86,9 +86,21 @@ Without HTTPS, browsers disable clipboard access for scripts, and others in the 
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.
 
-## Proposal: the app in a browser
+## The app in a browser
 
-"this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer. Not built yet.
+"this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
+
+What works so far: folders, pictures and texts, one filling the page, read-only, on this computer. The rest of this section is a plan (see "Order").
+
+```sh
+page/build built one=everything/start.js   # the page's program
+bin/everything web=~/Pictures              # prints a link that connects one browser
+```
+
+- `lua/everything/web_page.lua` serves the page and says what a device can reach.
+- `page/everything/start.js` is the page's program: it opens what the address says with the Ways of `lua/everything/ways`, and gives them what `thing_window.lua` gives them on the desktop.
+- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`. The views themselves are the same.
+- `page/sheets.js` turns looks into style sheets in the page, so `look.json` and the size of things apply there, too.
 
 ### Where the two implementations meet
 
@@ -96,7 +108,7 @@ Not at `lua/window`: that interface passes drawings and raw input. A page made o
 
 The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua`, which takes a description (`ui.things`), a size, a shape, drag and drop, and callbacks. `ui.window` implements it on `lua/window`; the page implements it with elements.
 
-`thing_window.lua` is shared. It has only 8 places that don't compile. The rest of the errors come from what it requires in order to draw: the handle, the name, the marking menu, the palette and the window's edge. These have to be described as data (what each control is, on which side, what it does), with one module that draws them on the desktop and one that creates elements in a page.
+`thing_window.lua` is shared: what a window shows, what can be done with it, and which controls there are. How they are shown and reached is up to an `everything.presentation`: `desktop_presentation.lua` draws the handle, the name and the marking menu and handles raw input. The page needs one that creates elements.
 
 ### Windows in a page
 
@@ -110,7 +122,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 "one thing i wanted was high quality html/js output". For everything the page shows:
 
-- The element that exists for something, not a `div` with a role: a window is an `article` with a heading, or a `dialog` if it's modal; a folder is a list of links, so "Open in new tab" and "Copy link" work; an image is an `img` with alt text. Other elements only where the layout needs them.
+- The element that exists for something, not a `div` with a role: a window is an `article` with a heading, or a `dialog` if it's modal; the names in a folder are links, so "Open in new tab" and "Copy link" work; an image is an `img` with alt text. Other elements only where the layout needs them.
 - Every thing has an address of its own, which those links use. Opening it shows that thing.
 - Heading levels follow the nesting. So far everything is an `h1`.
 - Without CSS, and in reader mode, the page is readable and in a sensible order: the elements of windows are in the order in which they were opened, and stacking is only `z-index`.
@@ -118,7 +130,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 ### Input depends on the device, not on the page
 
-- Opening an item is a binding: a double click with a mouse, a tap with a finger, on the desktop as well.
+- Opening an item is a binding (`open` in `shipped.lua`): a double click with a mouse, a tap with a finger, on the desktop as well.
 - Controls are at least 44 px high if the primary pointer is a finger (a condition of looks, `(pointer: coarse)` in CSS).
 - Text opens in view mode, so a tap doesn't open an on-screen keyboard.
 - The browser keeps Ctrl+W, Ctrl+N and Ctrl+T, so the page has other keys for these actions. In fullscreen, and if the page is installed as an app, some browsers pass them on.
@@ -150,9 +162,9 @@ Nothing can be shown outside the page, and files can't be dragged from it to oth
 
 ### Order
 
-1. **Views:** `folder`, `picture` and `text` compile, and the page reaches files through `everything.reach`. Shown without window controls, one filling the page. Input types as above.
-2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before.
+1. **Views:** `folder`, `picture` and `text` in the page, without window controls, one filling the page. Input types as above. Done.
+2. **`thing_window.lua`:** separate what it does from how it's drawn. The desktop looks and behaves as before. Done; some places in it don't compile to JavaScript yet.
 3. **Windows in a page:** `stack.lua`, several windows in `show.js`, and the controls around a window.
 4. **Sharing and reaching:** the dialog in the app, what each device gets, listening addresses, Unix sockets and prefixes.
 
-1 and 4 don't depend on the others. 3 is the largest part, and needs 2.
+4 doesn't depend on the others. 3 is the largest part, and needs 2.

@@ -246,7 +246,7 @@ return function(o)
 						-- A part is as large as it was in the whole.
 						local scale = math.min(1, (w or USUAL_W) / whole.width, (h or USUAL_H) / whole.height)
 						return math.max(LEAST, math.floor(part.width * scale + 0.5)), math.max(LEAST, math.floor(part.height * scale + 0.5))
-					end, close = function(done)
+					end, zoom = function(by) if by then plane:by(by) else plane:be_original() end end, close = function(done)
 						token = token + 1
 						local last = showing
 						if last then last.stop() end

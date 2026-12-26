@@ -91,8 +91,8 @@ return function(options)
 		--: is(before, Attributes)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
-		look(steps, path, function(trouble) fail(trouble.is == "failed" and results.failed(name .. " was changed since") or trouble) end, function(now)
-			if is_still(now, before) then next_() else fail(results.failed(name .. " was changed since")) end
+		look(steps, path, function(trouble) fail(trouble.is == "failed" and results.failed(name .. " has changed since it was loaded") or trouble) end, function(now)
+			if is_still(now, before) then next_() else fail(results.failed(name .. " has changed since it was loaded")) end
 		end)
 	end
 	--: is_function(check_same, { results.Steps, String, String, Attributes, Function({ results.Trouble }, {}), Function({}, {}) }, {})
@@ -105,7 +105,7 @@ return function(options)
 		look(steps, path, function(trouble)
 			-- "failed" can also have another cause, which the next operation will report.
 			if trouble.is == "failed" then next_() else fail(trouble) end
-		end, function() fail(results.failed("there is something called " .. name .. " already")) end)
+		end, function() fail(results.failed(name .. " already exists")) end)
 	end
 	--: is_function(check_free, { results.Steps, String, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
@@ -119,7 +119,7 @@ return function(options)
 		--: is(steps, results.Steps); is(from, String); is(path, String); is(name, String)
 		--: is(told, Function({ results.Trouble }, {}))
 		steps.now(sftp.rename(connection, { oldpath = from, newpath = path }, function(_, outcome)
-			told(results.failed(name .. " was changed since" .. (outcome.is == "answer" and "" or ". What had that name is called " .. (from:match("[^/]*$") or from) .. " now")))
+			told(results.failed(name .. " has changed since it was loaded" .. (outcome.is == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. (from:match("[^/]*$") or from))))
 		end))
 	end
 	--: is_function(give_back, { results.Steps, String, String, String, Function({ results.Trouble }, {}) }, {})
@@ -130,7 +130,7 @@ return function(options)
 		--: is(path, String)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Attributes }, {}))
-		look(steps, path, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, next_)
+		look(steps, path, function() told({ is = "unclear", why = "it was done, but the result can't be found" }) end, next_)
 	end
 
 	-- attributes: of the file to replace, or nil if the name must be free. make: creates the result.
@@ -258,7 +258,7 @@ return function(options)
 			steps.now(sftp.rename(connection, { oldpath = path, newpath = aside }, function(_, outcome)
 				if outcome.is == "refused" then return take(path) end
 				if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
-				look(steps, aside, function() told({ is = "unclear", why = name .. " is called " .. (aside:match("[^/]*$") or aside) .. " now, and wasn't removed" }) end, function(now)
+				look(steps, aside, function() told({ is = "unclear", why = name .. " wasn't removed, but is now called " .. (aside:match("[^/]*$") or aside) }) end, function(now)
 					if is_still(now, before) then take(aside) else give_back(steps, aside, path, name, told) end
 				end)
 			end))
@@ -472,7 +472,7 @@ return function(options)
 				return inside(told, function(steps) steps.now(sftp.mkdir(connection, { path = own }, outcomes.expect(true, told, function() told(results.done(M.subfolder(own, name))) end))) end)
 			end,
 			add_link = function(new, told)
-				local problem = folders.problem_of_name(new.name) or (new.leads_to == "" or new.leads_to:find("%z")) and "a link can't lead to that"
+				local problem = folders.problem_of_name(new.name) or (new.leads_to == "" or new.leads_to:find("%z")) and "the target of the link is invalid"
 				if problem then return results.later(tools, told, results.failed(problem)) end
 				local full = path .. "/" .. new.name
 				return inside(told, function(steps)

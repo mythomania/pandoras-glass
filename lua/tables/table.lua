@@ -34,6 +34,7 @@
 --   tables.list_rows(table, conditions) -> a function that lists all of them in parts (results.Part)
 --   tables.compare(a, b) -> less than 0, 0 or more: the order of two values
 --   tables.properties(columns, values, from_column) -> what finding knows of a row: a formula as its result, a moment as if it were UTC, nothing not at all. tables.fits(columns, values, conditions) -> whether it meets them
+--   tables.fitting(columns, conditions) -> fits(values): the same for many rows, looking only at the columns that the conditions are about
 --   tables.sort(rows, column, is_descending): a list of Rows, in place; those that are the same stay in their order
 --   tables.group(table, conditions, by, told): a Group for each value in the column `by`, or one for all if it's nil: how many rows, and the sum, lowest and highest of the numbers of each column
 --   tables.text(value) -> how a person would read it. tables.NOTHING
@@ -153,6 +154,9 @@ end
 
 function M.compare(a, b)
 	--: is(a, Value); is(b, Value)
+	-- Most of all are those, and whoever sorts asks very often.
+	if type(a) == "number" and type(b) == "number" then return a == b and 0 or a < b and -1 or 1 end
+	if type(a) == "string" and type(b) == "string" then return a == b and 0 or a < b and -1 or 1 end
 	a, b = plain(a), plain(b)
 	local first, second = RANKS[M.kind(a)] or 0, RANKS[M.kind(b)] or 0
 	if first ~= second then return first - second end
@@ -333,6 +337,38 @@ function M.fits(columns, values, conditions)
 	return #conditions == 0 or property.fits(M.properties(columns, values), conditions) == true
 end
 --: is_function(M.fits, { List(Column), List(Value), List(property.Condition) }, { Boolean })
+
+local function is_about(condition, name)
+	--: is(condition, property.Condition); is(name, String)
+	if condition.is == "not" then return is_about(condition.condition, name) end
+	if condition.is == "any of" then
+		for _, one in ipairs(condition.conditions) do if is_about(one, name) then return true end end
+		return false
+	end
+	return condition.name == nil or condition.name == name
+end
+--: is_function(is_about, { property.Condition, String }, { Boolean })
+function M.fitting(columns, conditions)
+	--: is(columns, List(Column)); is(conditions, List(property.Condition))
+	local folded, wanted, own = property.folded_conditions(conditions), {}, {}
+	--: is(wanted, List(Number)); is(own, List(Column))
+	for i, column in ipairs(columns) do
+		for _, one in ipairs(conditions) do
+			if is_about(one, column.id) then
+				wanted[#wanted + 1], own[#own + 1] = i, column
+				break
+			end
+		end
+	end
+	return function(values)
+		--: is(values, List(Value))
+		if #folded == 0 then return true end
+		local some = {} --: is(some, List(Value))
+		for i, index in ipairs(wanted) do some[i] = M.given(values[index]) end
+		return property.fits_folded(property.folded(M.properties(own, some)), folded) == true
+	end
+end
+--: is_function(M.fitting, { List(Column), List(property.Condition) }, { Function({ List(Value) }, { Boolean }) })
 
 function M.open_all(these, told)
 	--: is(these, Tables); is(told, results.Told(List(Table)))

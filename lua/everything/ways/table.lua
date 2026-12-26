@@ -23,6 +23,7 @@ local results = require("results")
 local shown = require("ui.shown")
 local sqlite = require("tables.sqlite")
 local tables = require("tables.table")
+local text_files = require("everything.text_files")
 local thing = require("everything.thing")
 local things = require("ui.things")
 local values = require("web.values")
@@ -65,7 +66,7 @@ local function kind_of(name, begins)
 	--: is(name, String); is(begins, String)
 	local ending = ending_of(name)
 	if WORKBOOKS[ending] and begins:sub(1, 2) == "PK" then return "xlsx" end
-	if SEPARATORS[ending] and open_text.is_text(open_text.whole_letters(begins)) then return "csv" end
+	if SEPARATORS[ending] and text_files.is_text(text_files.whole_letters(begins, way.BEGINS)) then return "csv" end
 	if begins:sub(1, 16) == "SQLite format 3\0" then return "sqlite" end
 	return nil
 end
@@ -966,7 +967,7 @@ return function(o)
 					if is_text or drafts.text() then return nil end
 					return unsaved > 0 and (unsaved == 1 and "Unsaved changes in 1 row" or "Unsaved changes in " .. unsaved .. " rows") or nil
 				end, out = out, actions = actions, label = label, tools = can_write and not is_text and { tool } or nil, history = history, zoom = function(by)
-					scale = math.max(0.5, math.min(4, scale * by))
+					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 					each(function(one) one.shown:resize(LETTERS * scale) end)
 					if list_shown then list_shown:resize(LETTERS * scale) end
 					noted:wrote("page")

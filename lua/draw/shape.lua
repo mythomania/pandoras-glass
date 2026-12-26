@@ -1,19 +1,18 @@
--- Shapes as a look gives them, and what they and their paints come to in device
+-- Shapes as given by looks, and how they and their paints are converted to device
 -- pixels.
 --
--- A shape is a table that nobody changes any more, in the coordinates of its list:
+-- A shape is an immutable table, in the coordinates of its list:
 --   x, y, w, h   a box
 --   round        the radius of its corners, or
---   corners      eight radii, across and down, for top left, top right,
+--   corners      eight radii, horizontal and vertical, for top left, top right,
 --                bottom right and bottom left
---   border       only its edge, so wide inward: a number, or { top, right,
---                bottom, left }
---   blur         as CSS has it for shadows: twice the deviation of the Gaussian that
---                it's blurred with
---   hole         another shape without a hole, which is left out of it
+--   border       draws only the edge, with this width inward: a number, or { top,
+--                right, bottom, left }
+--   blur         as in CSS shadows: twice the standard deviation of the Gaussian
+--   hole         another shape, without a hole, that is cut out of this one
 -- or
---   path         contours as text.harfbuzz has them, y down; they may lie within each
---                other the other way around, but not cross
+--   path         contours as in text.harfbuzz, y down; they may contain each
+--                other with opposite direction, but not intersect
 local bit = require("bit")
 local affines = require("draw.affine")
 local covers = require("draw.cover")
@@ -59,7 +58,7 @@ local function box_of(shape)
 end
 --: is_function(box_of, { Solid }, { covers.Box })
 
--- What lies within its border of these widths; nil if nothing does.
+-- The box inside a border with these widths; nil if it's empty.
 local function inner_of(b, top, right, bottom, left)
 	--: is(b, covers.Box)
 	local x0, y0, x1, y1 = b.x0 + left, b.y0 + top, b.x1 - right, b.y1 - bottom
@@ -76,14 +75,14 @@ local function widths(border)
 	return border[1] or 0, border[2] or 0, border[3] or 0, border[4] or 0
 end
 
--- The width of an edge in whole pixels, at least one if it has any: CSS Values 4, "snap
+-- The width of an edge in whole pixels, at least one unless it's 0: CSS Values 4, "snap
 -- a length as a border width".
 local function edge(v)
 	if v <= 0 then return 0 end
 	return max(1, floor(v + 1e-6))
 end
 
--- x0, y0, x1, y1 of all that is seen of a shape, before it's put anywhere.
+-- x0, y0, x1, y1 of the visible part of a shape, before it's placed.
 function M.bounds(shape)
 	--: is(shape, Solid)
 	local path = shape.path
@@ -100,8 +99,8 @@ function M.bounds(shape)
 	return b.x0 - reach, b.y0 - reach, b.x1 + reach, b.y1 + reach
 end
 
--- A box smaller by `by` on every side, or larger if that's below 0, with corners as CSS makes
--- them for paddings and for the spread of shadows (Backgrounds 3, 4.2 and 6.1.1): a sharp one stays sharp.
+-- A box that is smaller by `by` on every side, or larger if negative, with corners as CSS defines
+-- them for paddings and the spread of shadows (Backgrounds 3, 4.2 and 6.1.1): sharp corners stay sharp.
 function M.inset(shape, by)
 	--: is(shape, Solid)
 	local b = box_of(shape)
@@ -148,8 +147,8 @@ end
 
 -- Coverage ------------------------------------------------------------------------------------
 
--- What an outline covers, drawn no larger than what of it is seen. Across it's cut
--- by the surface and not by its clip, so that the same comes out whatever that is.
+-- The coverage of an outline, limited to its visible part. Horizontally it's cut by
+-- the surface and not by the clip, so that the result doesn't depend on the clip.
 function M.outline(on, contours, by, x0, y0, x1, y1)
 	--: is(on, Painter)
 	--: is(contours, List(Contour))
@@ -164,7 +163,7 @@ local function straight(by)
 	return by.b == 0 and by.c == 0 and by.a > 0 and by.d > 0
 end
 
--- A box where it's drawn, if its sides still lie along the device's.
+-- The box in device pixels, if its sides are still parallel to the device's axes.
 local function placed(b, place)
 	--: is(b, covers.Box)
 	--: is(place, Place)
@@ -190,8 +189,8 @@ local function within(a, b)
 	return a.x0 >= b.x0 and a.y0 >= b.y0 and a.x1 <= b.x1 and a.y1 <= b.y1
 end
 
--- A shape without its hole: what it covers, and if it's a sharp box along the
--- device's sides, that one.
+-- The coverage of a shape without its hole, and also its box, if it's a sharp one parallel to
+-- the device's axes.
 local function simple(on, shape, place)
 	--: is(on, Painter)
 	--: is(shape, Solid)
@@ -210,7 +209,7 @@ local function simple(on, shape, place)
 		return on.cover:box(p), p
 	end
 	if sigma == 0 then return M.outline(on, { outline_of(b) }, by, b.x0, b.y0, b.x1, b.y1), nil end
-	-- Soft and turned: as it is before that, in pixels as large as those here, and that bent.
+	-- Blurred and turned: draws it upright in pixels of the same size, and transforms that.
 	local back = M.inverse(by)
 	if not back then return nil, nil end
 	local k = sqrt(abs(by.a * by.d - by.b * by.c))
@@ -230,7 +229,7 @@ local function simple(on, shape, place)
 end
 --: is_function(simple, { Painter, Solid, Place }, { Optional(covers.Source), Optional(covers.Box) })
 
--- What shape covers when it's drawn at place; nil if that is nothing.
+-- The coverage of a shape drawn at place; nil if it's empty.
 function M.source(on, shape, place)
 	--: is(on, Painter)
 	--: is(shape, Shape)
@@ -264,7 +263,7 @@ function M.source(on, shape, place)
 end
 --: is_function(M.source, { Painter, Shape, Place }, { Optional(covers.Source) })
 
--- A paint where it's drawn at place, and from device pixels to its coordinates; nil if nothing is seen of it.
+-- The paint as drawn at place, and the map from device pixels to its coordinates; nil if nothing of it is visible.
 local function put(paint, place)
 	--: is(paint, paints.Paint)
 	--: is(place, Place)
@@ -276,7 +275,7 @@ local function put(paint, place)
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	elseif paint.kind == "picture" and snap then
-		-- Whole pixels, so that one drawn as large as it is stays as it is.
+		-- Whole pixels, so that a picture in its original size isn't resampled.
 		local k, x, y, w, h = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale), 0, 0
 		if paint.tiled and not paint.cut then
 			w, h = paint.w * k, paint.h * k
@@ -299,7 +298,6 @@ local function put(paint, place)
 end
 --: is_function(put, { paints.Paint, Place }, { Optional(paints.Paint), Optional(Affine) })
 
--- Draws it.
 function M.draw(on, shape, paint, place)
 	--: is(on, Painter)
 	--: is(shape, Shape)

@@ -71,7 +71,7 @@ Built: the interface and what is behind it; the control in a window for viewing,
 ### Asking for the rows that are in sight
 
 - **A place is a row, not a number:** the first or last ones, those before, after or from a row, or about a part of the whole, for the scroll bar. SQLite: "OFFSET requires time proportional to the offset value" ([R](https://sqlite.org/rowvalue.html)); it
-  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it.
+  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it. Sorting and filtering say how far they are after 0.4 s, and can be canceled with Escape or a button; the rows from before stay in sight until then. [T] A million rows of CSV (43 MB) take 6 to 9 s, in slices of 6 ms, and the longest anybody else waited was 0.1 s. A million rows of SQLite take 2 s, in a process of its own, which can't say how far it is.
 - **An order that the source can't walk,** as there's no index for it, and conditions are answered once, and the keys of the rows are kept as long as the Table is. Then each part is as quick as the first. For a million rows in SQLite: 260 ms once, instead of
   56 ms for each part. [T]
 - **A column has an `id`:** its name, or with its letter if the name is empty or there twice. That is the property's name in a condition.
@@ -588,7 +588,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
 2. **Long texts:** the tree of pieces, layout of the viewport alone, hanging indents, and bold and italic. Built.
 3. **Several selections, and line commands:** commenting, moving, indenting, matching brackets, line numbers. All as actions. Built.
-4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
+4. **Comparing, and seeing edits before they're made.** Begun: see below. What the user was told of it:
    - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within
      changed lines, with what is the same folded, and what differs taken over one by one in either direction, as ordinary edits that can be undone. It must not take the square of the text's length. What belongs to texts stays apart from the
      action, as pictures, tables and folders get their own way of being compared by it.
@@ -602,7 +602,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Proposed, not built.**
+**Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 
@@ -610,20 +610,27 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 --: EditedText = { address = String, content = String }           -- the text the entries were made for
 --: EditPart = { text = Number, from_byte = Number, to_byte = Number, replacement = String }   -- text: index in texts
 --: EditEntry = { label = Optional(String), parts = List(EditPart) }
---: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry) }
+--: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry), check = Optional(Function({ Number, String }, { Optional(String) })) }
 ```
 
-A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
+A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap; those that insert at the same byte are applied in the order of the list. `check` sees the final text before it is applied, so that a data file can refuse a result with another meaning. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
 
-**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It runs in slices between frames; until it is done, the text is shown without marks. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
+**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It can run in slices, but doesn't need to so far: comparing two texts of 60,000 lines takes 50 ms, and 30,000 lines with nothing but repetitions 70 ms [T]. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
 
 **View.** The current text stays the usual field: editable, colored, with undo.
 
-- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** two fields that scroll together, with gaps so that equal lines are level.
+- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** one field, with the base drawn beside it. Unchanged lines are the same layout drawn twice, removed lines stand beside the added ones, and a gap below the shorter side keeps the rest level. So there is one layout and one scroll position, and equal lines can't get out of step. Text can be selected and copied on both sides, but typed only on the right.
+- **Whitespace hidden:** a line that differs only in whitespace counts as unchanged, and both sides then show it as it is in the edited text.
 - Changed lines have a background, changed words a stronger one, and the gutter shows + and −, so nothing depends on color alone.
 - Unchanged parts are folded to one row, such as "124 unchanged lines", which expands when clicked. Three lines around each change stay.
 
 All of this needs one addition to `text.long`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
+
+**Editing both texts.** `ui.compared` holds two fields and shows one as the base of the other. The action "Swap sides" goes on with the other one, at the corresponding line; both keep their unsaved changes, history and undo. The base may change while it isn't shown (`comparison:base_replaced`).
+
+To type on both sides without swapping, the left column would need: carets and an input method position in the column of the base (`Editor:is_in_base` and the selection there exist already); every command sent to the text of the side with the caret, instead of always `field.on`; after an edit there, `base_replaced`, which exists but compares everything again, so it should use `difference.replaced` with the sides exchanged; two texts for screen readers instead of one with children. The rows, the layout and the comparison stay as they are, so nothing built so far rules it out.
+
+**Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code has to keep to this.
 
 **Applying.** Each entry has Apply (a proposal) or Revert (a difference to an earlier version), and there is Apply All. Each is one edit in the history of the text. The other direction is offered if the other text can be changed too.
 
@@ -633,10 +640,7 @@ All of this needs one addition to `text.long`: a row of a given height that stan
 
 **Commands:** `compare` (needs another thing or version), `compare_saved` (the file, while there are unsaved changes), `next_change`, `previous_change`, `apply_change`, `revert_change`, `apply_all_changes`. `compare` asks a table of comparers by kind of thing, so pictures, tables and folders can have their own; texts are the first.
 
-**Depends on the user:**
-
-1. Inline or side by side at first? Suggested: side by side if the window has room for two texts of 80 characters, otherwise inline.
-2. Do differences only in whitespace count? Suggested: yes, with a setting to hide them.
+**Chosen by the coordinator until the user says otherwise:** side by side if the window has room for two texts of 80 characters, otherwise inline. Differences only in whitespace count, with a setting to hide them.
 
 ### What is decided
 

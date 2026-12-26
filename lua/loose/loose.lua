@@ -34,7 +34,7 @@ local views = require("loose.view")
 local windows = require("ui.window")
 
 --: System = { now_ms = Function({}, { Number }), memory = memories.Memory, wake = Function({ Function({}, {}), Optional(Number) }, {}), open_picture = Function({ sources.From, pictures.Opened }, { pictures.Request }),
---:     read_picture = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), open_film = Function({ films.From, Function({ Optional(films.Film), Optional(String) }, {}) }, { films.Request }), play_film = Function({ films.Film, Optional(players.Wanted) }, { players.Player }) }
+--:     read_picture = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), open_film = Function({ films.From, Function({ Optional(films.Film), Optional(String) }, {}) }, { films.Request }), problem_with_films = Function({}, { Optional(String) }), play_film = Function({ films.Film, Optional(players.Wanted) }, { players.Player }) }
 --: Passed = { put = Function({ String, String }, { Optional(String), Optional(String) }) }
 --: Options = { system = System, windows = windows.Windows, person = elements.Person, held = holding.Holding, passed = Passed, is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), log = Function({ String }, {}) }
 --: Shown = { opened = Optional(windows.Opened), item = String }
@@ -43,10 +43,11 @@ local windows = require("ui.window")
 -- be seen while it's held over something.
 local OURS, SETS = "application/x-everything-thing", "application/x-everything-sets."
 -- What a file is called that has no name, and how names end.
-local NAMES = { picture = "Picture", sound = "Sound", file = "File", text = "Text", tool = "Tool" }
+local NAMES = { picture = "Picture", film = "Film", sound = "Sound", file = "File", text = "Text", tool = "Tool" }
 --: is(NAMES, Map(String, String))
 local ENDINGS = { ["image/png"] = ".png", ["image/jpeg"] = ".jpg", ["image/gif"] = ".gif", ["image/webp"] = ".webp", ["image/avif"] = ".avif", ["image/bmp"] = ".bmp", ["image/tiff"] = ".tiff",
-	["audio/wav"] = ".wav", ["audio/flac"] = ".flac", ["audio/ogg"] = ".ogg", ["audio/mpeg"] = ".mp3", ["audio/mp4"] = ".m4a", ["application/pdf"] = ".pdf", ["application/zip"] = ".zip" }
+	["audio/wav"] = ".wav", ["audio/flac"] = ".flac", ["audio/ogg"] = ".ogg", ["audio/mpeg"] = ".mp3", ["audio/mp4"] = ".m4a", ["audio/webm"] = ".webm", ["audio/x-matroska"] = ".mka", ["image/heic"] = ".heic",
+	["video/mp4"] = ".mp4", ["video/quicktime"] = ".mov", ["video/webm"] = ".webm", ["video/x-matroska"] = ".mkv", ["application/pdf"] = ".pdf", ["application/zip"] = ".zip" }
 --: is(ENDINGS, Map(String, String))
 -- A copy is made in memory.
 local MOST = 256 * 2 ^ 20
@@ -90,7 +91,7 @@ return function(o)
 					if image then done(encode(image), nil) else done(nil, why) end
 				end)
 			end
-			if item.shows == "picture" and (crop or item.type ~= "image/png") then more[1] = { type = "image/png", bytes = png } end
+			if (item.shows == "picture" or item.shows == "film") and (crop or item.type ~= "image/png") then more[1] = { type = "image/png", bytes = png } end
 			local function put(ending, bytes, done, why)
 				--: is(ending, String)
 				--: is(bytes, Optional(String))
@@ -143,7 +144,8 @@ return function(o)
 		-- As it is by then.
 		local function now() return held:item(id) or item end
 		--: is_function(now, {}, { holding.Item })
-		if item.shows == "picture" then
+		-- Of a film, its first picture. Nothing here plays it yet.
+		if item.shows == "picture" or item.shows == "film" and item.width > 1 then
 			return picture_view({ around = around, open = function(done) return sys.open_picture({ path = path, bytes = nil }, done) end, width = item.width, height = item.height,
 				part = function() return now().crop end, crop = function(part) held:crop(id, part) end, label = label })
 		elseif item.shows == "text" then
@@ -155,7 +157,7 @@ return function(o)
 		elseif item.shows == "tool" then
 			return card_view({ around = around, title = label, line = "Drag this over a sound", is_tool = true })
 		end
-		return card_view({ around = around, title = label, line = item.type or "File", is_tool = false })
+		return card_view({ around = around, title = label, line = item.shows == "film" and (sys.problem_with_films() or "This film can't be opened.") or item.type or "File", is_tool = false })
 	end
 	--: is_function(view_of, { holding.Item, views.Around }, { views.View })
 

@@ -9,6 +9,7 @@
 --   opened.copied(hear): hear(what is on the clipboard, or nil), once this window has the keyboard, as Wayland doesn't tell it otherwise. Not at all if it doesn't get it soon
 --   windows:copy(text): to the clipboard, from the window that is being used
 --   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
+--   windows:insides() -> what somebody adds to a window has of each of them
 local bit = require("bit")
 local atspi = require("ui.atspi")
 local changes = require("things.changes")
@@ -65,12 +66,13 @@ local M = {}
 --   drag(offered, popup): as window.window's, with a small picture of the whole window. cursor(shape): the pointer's over the window, until it moves
 -- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.near.
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
---   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one
--- Overlay: event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
+--   wanted_cursor(): the pointer's, as this window would have it. send(e): as if the event had come from the desktop; what needs a press of the desktop's, such as moving the window, doesn't work with it
+--   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
+-- Overlay: uses_pointer. cursor(wanted) -> the pointer's, if the window would have it so. after(e): each key that nobody in the window had a use for; whether it had. event(e): each event before anybody else gets it -> the one that the window gets instead, or nil: none. wrap(list, changed) -> what is shown instead of the window's list, and where that is other than
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
---: Overlay = { event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
+--: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }) }
+--: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
 --: Size = { w = Number, h = Number }
 --: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
@@ -136,10 +138,9 @@ local function field_of(on)
 end
 --: is_function(field_of, { editor.Input }, { windows.Field })
 
--- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
-
 --: Waiting = { hear = selections.Hear, until_ms = Number }
---: Shown = { ui = tree.UI, win = windows.Window, copied = Function({ selections.Hear }, {}), show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
+-- inside: what somebody adds to it from outside has of it. show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
+--: Shown = { inside = Optional(Inside), ui = tree.UI, win = windows.Window, copied = Function({ selections.Hear }, {}), show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
 -- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
 --: Opened = { close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
@@ -306,6 +307,8 @@ local function open_one(system, o, where)
 		local is = node and node.el.is
 		local edge = (win.csd or win.own_edges) and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
 		local wanted = edge and edge .. "_resize" or is and (is.cursor or is.edit and "text") or "default"
+		local over = overlay
+		if over then wanted = over.cursor(wanted) end
 		if wanted ~= shape then
 			shape = wanted
 			win:set_cursor(shape)
@@ -348,7 +351,7 @@ local function open_one(system, o, where)
 		local over = overlay
 		if over then
 			local left = over.event(e)
-			if not left then return end
+			if not left then return show_cursor() end
 			e = left
 		end
 		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
@@ -400,7 +403,8 @@ local function open_one(system, o, where)
 			if not input:keeps(key) and key_for_all(e) then return end
 			local is_taken = input:key(key)
 			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.again then open_menu(win.w / 2, win.h / 2) end
-			if not is_taken and with then with.after(e) end
+			local above = overlay
+			if not is_taken and not (above and above.after(e)) and with then with.after(e) end
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then
@@ -482,9 +486,7 @@ local function open_one(system, o, where)
 		-- What hovering changed is drawn with the next frame, which an event announces.
 		waits = function() return not (is_stale() and win:ready()) and (not menu or menu:is_drawn()) and (not with or with.is_drawn()) end }
 	--: is(shown, Shown)
-	local add = o.with
-	if add then
-		with = add({ win = win, ui = ui, input = input, now_ms = system.now_ms, at = paths_at, box = function(is_it)
+	local inside = { win = win, ui = ui, input = input, now_ms = system.now_ms, at = paths_at, box = function(is_it)
 			local best = nil --: is(best, Optional(String))
 			for path in pairs(ui.hub.by_path) do if (not best or #path < #best) and is_it(path) then best = path end end
 			local node = best and ui.hub.by_path[best]
@@ -497,8 +499,14 @@ local function open_one(system, o, where)
 			win:set_cursor(wanted)
 		end, drawn = function() return drawn end, list = function() return seen end, drag = function(offered, popup)
 			return win:drag(offered, seen and along_of(seen, 0, 0, ui.w, ui.h) or nil, popup)
-		end, over = function(new) overlay, over_is_new = new, true end, is_over = function() return overlay ~= nil end })
-	end
+		end, over = function(new) overlay, over_is_new = new, true end, is_over = function() return overlay ~= nil and overlay.uses_pointer end, wanted_cursor = function() return shape end, send = function(e)
+			handle(e)
+			if o.used then o.used() end
+		end }
+	--: is(inside, Inside)
+	shown.inside = inside
+	local add = o.with
+	if add then with = add(inside) end
 	return shown, nil
 end
 --: is_function(open_one, { System, Options, Optional(places.Where) }, { Optional(Shown), Optional(String) })
@@ -559,6 +567,16 @@ end
 function Windows:tell_places()
 	for _, one in ipairs(self.all) do one.win:tell_place() end
 end
+
+function Windows:insides()
+	local list = {} --: is(list, List(Inside))
+	for _, one in ipairs(self.all) do
+		local inside = one.inside
+		if inside then list[#list + 1] = inside end
+	end
+	return list
+end
+--: is_function(Windows.insides, { Windows }, { List(Inside) })
 
 -- Whether there is a window; run() goes on for one that was opened after it was over.
 function Windows:is_open() return #self.all > 0 end

@@ -63,16 +63,16 @@ return function(o)
 		if not item then return { { look = SMALL, text = "" }, { look = TITLE, text = "" } } end
 		local seen = nil
 		--: is(seen, Optional(things.Cell))
-		if item.shows == "picture" then
+		if item.shows == "picture" or item.shows == "film" and item.width > 1 then
 			seen = { look = SMALL, thing = { kind = "group", key = "middle", look = look.middle, children = {
-				{ kind = "picture", key = "picture", look = look.seen, picture = key, label = "Picture" } } } }
+				{ kind = "picture", key = "picture", look = look.seen, picture = key, label = item.shows == "film" and "Film" or "Picture" } } } }
 		elseif item.shows == "text" then
 			local text = item.text or ""
 			seen = { look = rule("words"), text = #text > LETTERS and text:sub(1, LETTERS):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" or text }
 		elseif item.shows == "tool" then
 			seen = { look = rule("tool"), text = "Tool: drag it over something" }
 		else
-			seen = { look = rule("card"), text = item.shows == "sound" and "♪ Sound" .. (item.when_done and "\nDeleted when done" or "") or "File" }
+			seen = { look = rule("card"), text = item.shows == "sound" and "♪ Sound" .. (item.when_done and "\nDeleted when done" or "") or item.shows == "film" and "Film" or "File" }
 		end
 		return { seen, { look = TITLE, text = item.title or " " } }
 	end

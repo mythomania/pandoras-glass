@@ -29,7 +29,7 @@ return function(options)
 		end, size_bytes = part.count_bytes, changed_at_unix_seconds = nil, is_program = nil, unpacks_before_bytes = before and before + part.from_byte, loses_if_changed = {}, read = function() error("it's set below") end, read_part = function(range, told)
 			local count = math.max(0, math.min(range.count_bytes, part.count_bytes - range.from_byte))
 			return outer.read_part({ from_byte = part.from_byte + (count > 0 and range.from_byte or 0), count_bytes = count }, function(got)
-				if got.is == "done" and #got.value ~= count then told(results.failed("the file ended too early")) else told(got) end
+				if got.is == "done" and #got.value ~= count then told(results.failed("the file is shorter than expected")) else told(got) end
 			end)
 		end, list_properties = function(told) return results.later(tools, told, results.done(part.properties)) end } --: is(file, files.File)
 		file.read = function(told) return files.read_whole(file, told) end

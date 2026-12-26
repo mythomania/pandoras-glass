@@ -1,29 +1,29 @@
--- A picture of the arrangement: the names of the rules of what is inside, line by line. A name that stands in several places
--- side by side or below each other covers all of them. What is inside is centered in the height of its lines.
+-- A layout given as a grid of rule names, line by line. A name that appears in several adjacent cells
+-- covers all of them. Children are vertically centered in their rows.
 --
--- Columns and lines get their sizes as the tracks of a grid in a page do: CSS Grid Layout, 12.4 to 12.7
+-- The sizes of columns and rows are calculated like the tracks of a CSS grid: CSS Grid Layout, 12.4 to 12.7
 -- (https://www.w3.org/TR/css-grid-2/#algo-track-sizing).
 local types = require("ui.lays.types")
 
 local huge, max, min = math.huge, math.max, math.min
 
 --: Places = { kind = "places", gap = Optional(Number), columns = List(types.Size), lines = List(List(String)) }
--- Which columns and lines a name covers.
+-- The columns and rows that a name covers.
 --: Span = { from = Number, to = Number, top = Number, bottom = Number }
--- What needs room in the tracks from first to last: at least a, and rather b.
+-- The space that is needed in the tracks from first to last: at least a, preferably b.
 --: Need = { first = Number, last = Number, a = Number, b = Number }
--- fixed: its size, or nil. share: its part of what is left, 0 for one that fits what is in it.
+-- fixed: its size, or nil. share: its fraction of the remaining space, 0 if it's sized by its content.
 --: Track = { fixed = Optional(Number), share = Number }
 
--- What the tracks from first to last get so that all of them have `need` between them. from: what they have; to: up to where
--- each grows before the others do, too.
+-- How much to add to the tracks from first to last so that they have `need` in total. from: their current sizes; to: the size up to which
+-- each grows before the others grow beyond theirs.
 local function parts(need, gap, first, last, from, to, tracks)
 	--: is(need, Number)
 	--: is(gap, Number)
 	--: is(first, Number)
 	--: is(last, Number)
-	--: is(from, List(Number))
-	--: is(to, List(Number))
+	--: is(from, Map(Number, Number))
+	--: is(to, Map(Number, Number))
 	--: is(tracks, List(Track))
 	local left, open, more = need - (last - first) * gap, 0, {}
 	--: is(more, Map(Number, Number))
@@ -33,7 +33,7 @@ local function parts(need, gap, first, last, from, to, tracks)
 		if track and not track.fixed then open = open + 1 end
 	end
 	if left <= 0 or open == 0 then return more end
-	-- Equally, as far as each may; and then equally beyond that.
+	-- Distributes the space equally up to each track's limit, and then equally beyond the limits.
 	local growing = true
 	while growing and left > 1e-9 do
 		local able, part = 0, huge
@@ -58,16 +58,16 @@ local function parts(need, gap, first, last, from, to, tracks)
 	end
 	return more
 end
---: is_function(parts, { Number, Number, Number, Number, List(Number), List(Number), List(Track) }, { Map(Number, Number) })
+--: is_function(parts, { Number, Number, Number, Number, Map(Number, Number), Map(Number, Number), List(Track) }, { Map(Number, Number) })
 
--- How large each track has to be, and up to where it grows.
+-- The minimum size of each track, and the size up to which it grows.
 local function sized(tracks, gap, needs)
 	--: is(tracks, List(Track))
 	--: is(gap, Number)
 	--: is(needs, List(Need))
 	local base, limit, longest = {}, {}, 1
-	--: is(base, List(Number))
-	--: is(limit, List(Number))
+	--: is(base, Map(Number, Number))
+	--: is(limit, Map(Number, Number))
 	for i, track in ipairs(tracks) do base[i], limit[i] = track.fixed or 0, track.fixed or huge end
 	local function shares(need)
 		--: is(need, Need)
@@ -86,9 +86,9 @@ local function sized(tracks, gap, needs)
 			limit[i] = max(limit[i] == huge and 0 or limit[i] or 0, need.b, base[i] or 0)
 		end
 	end
-	-- What covers several: first those that cover two. All of one length count from the same sizes, and the largest wins.
+	-- Children that span several tracks, starting with those that span two. All with the same span start from the same sizes, and the largest result is used.
 	local function grow(sizes, more)
-		--: is(sizes, List(Number))
+		--: is(sizes, Map(Number, Number))
 		--: is(more, Map(Number, Number))
 		for i in ipairs(tracks) do sizes[i] = (sizes[i] or 0) + (more[i] or 0) end
 	end
@@ -108,14 +108,14 @@ local function sized(tracks, gap, needs)
 		each(function(need) plan(parts(need.a, gap, need.first, need.last, base, limit, tracks)) end)
 		grow(base, more)
 		for i in ipairs(tracks) do limit[i] = max(limit[i] or 0, base[i] or 0) end
-		-- The same for how far they grow. One of which nothing said so yet can take all of it.
+		-- The same for the growth limits. Tracks without a limit so far can take all of the space.
 		local free = {}
 		--: is(free, List(Boolean))
 		for i in ipairs(tracks) do free[i] = limit[i] == huge end
 		for step = 1, 2 do
 			local now, to = {}, {}
-			--: is(now, List(Number))
-			--: is(to, List(Number))
+			--: is(now, Map(Number, Number))
+			--: is(to, Map(Number, Number))
 			for i in ipairs(tracks) do
 				now[i] = limit[i] == huge and base[i] or limit[i] or 0
 				to[i] = free[i] and huge or now[i] or 0
@@ -132,7 +132,7 @@ local function sized(tracks, gap, needs)
 			end
 		end
 	end
-	-- Whatever is in a share, also among others, is a matter of the shares alone.
+	-- If a child covers any track with a share, only those tracks grow for it.
 	local more = {}
 	--: is(more, Map(Number, Number))
 	for _, need in ipairs(needs) do
@@ -149,7 +149,7 @@ local function sized(tracks, gap, needs)
 	end
 	return base, limit
 end
---: is_function(sized, { List(Track), Number, List(Need) }, { List(Number), List(Number) })
+--: is_function(sized, { List(Track), Number, List(Need) }, { Map(Number, Number), Map(Number, Number) })
 
 return function(o)
 	--: is(o, Places)
@@ -189,8 +189,8 @@ return function(o)
 			local a, b = kids.widths(i)
 			local says, bare = kids.least(i)
 			a = says or a
-			-- As in a page, what is in something that covers a share and another column doesn't make them wider, only what it says
-			-- itself, and the room around what is in it.
+			-- As in CSS, the content of a child that covers a share and another column doesn't affect their minimum widths. Only its explicit
+			-- minimum does, or else its padding.
 			if s.to > s.from then
 				for c = s.from, s.to do
 					local column = columns[c]
@@ -203,10 +203,10 @@ return function(o)
 	end
 	--: is_function(needs, { types.Kids }, { List(Need) })
 
-	-- The widths of the columns in a room for them alone.
+	-- The widths of the columns. room: the width without gaps.
 	local function widths(least, most, room)
-		--: is(least, List(Number))
-		--: is(most, List(Number))
+		--: is(least, Map(Number, Number))
+		--: is(most, Map(Number, Number))
 		--: is(room, Number)
 		local left, open = room, true
 		for c = 1, count do left = left - (least[c] or 0) end
@@ -222,7 +222,7 @@ return function(o)
 				if (most[c] or 0) - (least[c] or 0) > 1e-9 then least[c], left = (least[c] or 0) + part, left - part end
 			end
 		end
-		-- Whose longest word is wider than its part of the rest keeps that, and the others share what then is left.
+		-- Columns whose longest word is wider than their share get that width, and the other shares divide the rest.
 		local all, free, out, settled = shares, max(0, left), {}, shares == 0
 		--: is(out, Map(Number, Boolean))
 		for c, column in ipairs(columns) do
@@ -242,7 +242,7 @@ return function(o)
 		end
 		return least
 	end
-	--: is_function(widths, { List(Number), List(Number), Number }, { List(Number) })
+	--: is_function(widths, { Map(Number, Number), Map(Number, Number), Number }, { Map(Number, Number) })
 
 	local arrangement = {
 		widths = function(kids)
@@ -250,7 +250,7 @@ return function(o)
 			local all = needs(kids)
 			local least, most = sized(columns, gap, all)
 			local a, b, one = max(0, count - 1) * gap, max(0, count - 1) * gap, 0
-			-- With all the room there is, the shares are in proportion, and the one that needs most says how large they are.
+			-- With unlimited space, shares are proportional, so the one that needs the most determines their size.
 			for c, column in ipairs(columns) do
 				if column.share > 0 then one = max(one, (least[c] or 0) / max(1, column.share)) end
 			end
@@ -286,10 +286,13 @@ return function(o)
 			end
 			local highs = sized(rows, gap, high_needs)
 			local high = max(0, #lines - 1) * gap
-			for _, h in ipairs(highs) do high = high + h end
+			for l = 1, #lines do high = high + (highs[l] or 0) end
 			local more, ys, y = max(0, (room.h or 0) - high) / max(1, #lines), {}, 0
 			--: is(ys, List(Number))
-			for l, h in ipairs(highs) do highs[l], ys[l], y = h + more, y, y + h + more + gap end
+			for l = 1, #lines do
+				local h = (highs[l] or 0) + more
+				highs[l], ys[l], y = h, y, y + h + gap
+			end
 			for i = 1, kids.count do
 				local s = span_of(kids, i)
 				local top = ys[s.top] or 0
@@ -302,10 +305,10 @@ return function(o)
 			--: is(names, List(String))
 			--: is(tracks, List(String))
 			for l, line in ipairs(lines) do names[l] = '"' .. table.concat(line, " ") .. '"' end
-			for c, column in ipairs(o.columns) do
-				if column.kind == "fixed" then tracks[c] = types.rem(column.size)
-				elseif column.kind == "fit" then tracks[c] = "minmax(auto, max-content)"
-				else tracks[c] = ("%gfr"):format(column.of) end
+			for _, column in ipairs(o.columns) do
+				if column.kind == "fixed" then tracks[#tracks + 1] = types.rem(column.size)
+				elseif column.kind == "fit" then tracks[#tracks + 1] = "minmax(auto, max-content)"
+				else tracks[#tracks + 1] = types.number(column.of) .. "fr" end
 			end
 			local css = { "display: grid", "grid-template: " .. table.concat(names, " ") .. " / " .. table.concat(tracks, " "),
 				"align-items: center" }

@@ -1,16 +1,16 @@
--- What has changed in a place since somebody looked at it last, without reading again what is as it was. For whoever follows a place or files what is in it; it's no part of the interfaces of calendars, notes and so on.
+-- What changed in a place since the last time, without reading unchanged things again. For following a place or indexing its content; it isn't part of the interfaces of calendars, notes and so on.
 --
---   Known: what was seen last. token: what the place said then. list_stamps(keys, told): for each the stamp that it had, "" if it wasn't seen
---   Changes(T): token: for the next time. changed: all that are new or others now, with a stamp each: another one once the thing is another; "": nobody can say, so it comes again the next time. thing: nil: it's
---       something else than what is asked for here
---     is_all: what is neither in `same` nor in `changed` isn't there any more. Else only what is in `gone` isn't, and of all others nothing is said
---     unknown_below: of what has a key that begins so nothing is known, as it couldn't be looked at. losses: that, and what couldn't be read or understood
---     list_more: the next part, for places with many; is_all is about all parts together
---   changes.none(is_all): a Changes without anything. changes.nothing(tools): a Known. changes.remembered(tools, token, stamps): one for what is in a Map from keys to stamps
+--   Known: the state from the last time. token: as returned by the place then. list_stamps(keys, told): the stamp of each at that time, "" if it's new
+--   Changes(T): token: for the next time. changed: all that are new or have changed, with their stamps. A stamp changes whenever the thing does; "": unknown, so the thing is returned again the next time. thing: nil: it isn't
+--       of the requested type
+--     is_all: whether everything that is neither in `same` nor in `changed` has been removed. If not, only what is in `gone` was removed, and nothing is known about the rest
+--     unknown_below: prefixes of keys whose things couldn't be examined, so their state is unknown. losses: these, and whatever couldn't be read or parsed
+--     list_more: the next part, for large places; is_all refers to all parts together
+--   changes.none(is_all): empty Changes. changes.nothing(tools): a Known for the first time. changes.remembered(tools, token, stamps): a Known from a Map of keys to stamps
 --   changes.stamp(file, unix_seconds) -> the stamp of a files.file's File
---   changes.compare(known, listed, fail, next_): listed: { key, stamp } of each that there is now. next_(same, others): the keys, and those of `listed` that weren't so
---   changes.of_all(things, known, told): tells the Changes: things: a Changed(T) of each that there is now, for a place that can only tell all
---   changes.changed(new, make) -> the same Changes with make(thing) for each: a thing, or nil if it's something else
+--   changes.compare(known, listed, fail, next_): listed: { key, stamp } of everything that exists now. next_(same, others): the unchanged keys, and the entries of `listed` that are new or changed
+--   changes.of_all(things, known, told): returns the Changes for a place that can only list everything. things: a Changed(T) for each
+--   changes.changed(new, make) -> the same Changes with make(thing) for each: a thing, or nil if it's of another type
 local files = require("files.file")
 local results = require("results")
 
@@ -37,7 +37,7 @@ end
 function M.nothing(tools) return M.remembered(tools, "", {}) end
 --: is_function(M.nothing, { results.Tools }, { Known })
 
--- The time of a file can stay the same if it's changed again this soon.
+-- If a file is changed again within this time, its timestamp can stay the same.
 local TOO_NEW_SECONDS = 2
 
 function M.stamp(file, unix_seconds)

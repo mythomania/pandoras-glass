@@ -257,7 +257,7 @@ function T.a_broken_tile_leaves_the_others()
 	local whole = box("ispe", big(96, 4) .. big(32, 4), 0)
 	local picture = open({ bytes = made_of({ { kind = "grid", about = grid(2, 1, 96, 32), of = { 2, 3 }, has = { "whole", "three" } }, TILE,
 		{ kind = "broken", has = TILE.has } }, { whole = whole }) })
-	eq(picture.problem, "a part of it may be broken")
+	eq(picture.problem, "a part of it may be damaged")
 	local image = read(picture)
 	is_near(at(image, 12, 8), COLORS.R, 3, "what is there")
 	is_near(at(image, 60, 8), { 255, 0, 0, 0 }, 3, "what isn't")
@@ -379,7 +379,7 @@ function T.colors_by_a_profile()
 	-- One that says nothing else than sRGB, and one that nobody understands.
 	eq(colors.colors(profile(gamma, SRGB), memory), nil)
 	picture = open(with_profile(profile("what\0\0\0\0", SRGB)))
-	assert(picture.problem:find("its colors aren't exact", 1, true), picture.problem)
+	assert(picture.problem:find("its colors may be inaccurate", 1, true), picture.problem)
 	has(read(picture), "RGBW", "with a profile that can't be read")
 	picture:close()
 end
@@ -455,7 +455,7 @@ function T.what_cant_be_read()
 	refused({ path = path_of("nothing.png") }, "nothing.png")
 	refused({ bytes = "" }, "there is nothing in it")
 	refused({ bytes = ("no picture at all, "):rep(1000) }, "this isn't a file that can be read")
-	refused({ path = support.root .. "/tests/film/long.ogg" }, "there is no picture in it")
+	refused({ path = support.root .. "/tests/film/long.ogg" }, "it contains no picture")
 end
 
 function T.half_a_file_shows_what_is_there()
@@ -464,7 +464,7 @@ function T.half_a_file_shows_what_is_there()
 	assert(image, why)
 	is_near(at(image, 12, 8), COLORS.R, 4, "what is there")
 	local picture = open({ bytes = jpeg:sub(1, #jpeg - 20) })
-	eq(picture.problem, "a part of it may be broken")
+	eq(picture.problem, "a part of it may be damaged")
 	picture:close()
 end
 

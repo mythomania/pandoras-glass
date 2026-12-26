@@ -493,7 +493,7 @@ return function(tools, coloring, view_of)
 				if now then return grid_actions.label(id, now.grid) end
 				return id == "remove_entry" and structure.removing() or nil
 			end, tools = tools_now(), history = history, zoom = function(by)
-				scale = math.max(0.5, math.min(4, scale * by))
+				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				if seen then seen.shown:resize(LETTERS * scale) end
 				noted:wrote("page")
 				around.keep()

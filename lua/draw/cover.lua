@@ -1,23 +1,23 @@
--- How much of each pixel a shape covers, row by row: boxes with round corners,
--- sharp or blurred, outlines, and one of these with another cut out.
+-- The coverage of each pixel by a shape, row by row: boxes with round corners,
+-- sharp or blurred, outlines, and any of these with another one cut out.
 --
 --   cover.new(memory, w) -> cover, for rows of w pixels
 --   cover:box(b): b: { x0, y0, x1, y1, corners } in device pixels; corners: eight
---     radii, across and down, for top left, top right, bottom right, bottom left;
---     nil: none
---   cover:soft(b, sigma): the same box after a Gaussian blur of that deviation
---   cover:outline(contours, by, x0, y0, x1, y1): contours as text.harfbuzz has them, and
---     by from their coordinates to device pixels; only what lies within the box
---   cover:bent(source, x0, y0, x1, y1, by, w, h): the pixels [0, w) x [0, h) of source as a
---     picture whose point by(x, y) is seen at x, y; for what is soft and turned
+--     radii, horizontal and vertical, for top left, top right, bottom right, bottom left;
+--     nil: sharp corners
+--   cover:soft(b, sigma): the same box after a Gaussian blur with this deviation
+--   cover:outline(contours, by, x0, y0, x1, y1): contours as in text.harfbuzz.
+--     by: from their coordinates to device pixels; only the part within the box
+--   cover:bent(source, x0, y0, x1, y1, by, w, h): transforms the pixels [0, w) x [0, h) of
+--     source. The result at x, y is the source at by(x, y). For blurred shapes that are turned
 --   cover:without(source, hole, nested): nested: hole lies within source and both are
---     sharp, so that what is left is one area less the other
---   source:row(y, out, x0, x1) -> a, b, m0, m1, v: what it covers in the row of pixels y from x0
---     up to x1: nothing outside of [a, b), v in [m0, m1), and out[x] in the rest,
---     from 0 to 1. Rows are asked for in any order.
---   source.is: the same in numbers, for who calculates it in another way: a box and its
---     radii, a soft one's slices and deviation, a source less another one, or only where
---     something of it is
+--     sharp, so the remaining coverage is the difference
+--   source:row(y, out, x0, x1) -> a, b, m0, m1, v: the coverage in pixel row y from x0
+--     to x1: 0 outside of [a, b), v in [m0, m1), and out[x], from 0 to 1, in the rest.
+--     Rows can be requested in any order.
+--   source.is: the parameters, for callers that do the calculation themselves: a box and its
+--     radii, the slices and deviation of a blurred one, a source and its hole, or only the
+--     bounds
 local area = require("draw.area")
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
@@ -30,7 +30,7 @@ local QUARTER = math.pi / 2
 --: local Floats = memories.Floats
 --: local Affine = harfbuzz.Affine
 --: Box = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, corners = Optional(List(Number)) }
--- The eight radii: top, bottom; left, right; across, down.
+-- The eight radii, named by top, bottom; left, right; and x, y.
 --: Radii = { tlx = Number, tly = Number, trx = Number, try = Number, brx = Number, bry = Number, blx = Number, bly = Number }
 --: Slice = { top = Number, bottom = Number, x0 = Number, x1 = Number }
 --: Extent = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
@@ -51,13 +51,13 @@ function M.new(memory, w)
 	return setmetatable({ memory = memory, w = w, acc = memory.Floats(area.stride(w)), other = nil }, Cover)
 end
 
--- As CSS makes them fit: all smaller by one factor if two of a side are longer
--- than it (Backgrounds 3, 4.5).
+-- Reduces the radii as CSS does: all by the same factor if two on one side are longer
+-- than the side (Backgrounds 3, 4.5).
 function M.fitting(b)
 	--: is(b, Box)
 	local c = b.corners or {}
 	local w, h = b.x1 - b.x0, b.y1 - b.y0
-	-- One without a width or height is none.
+	-- A corner with a width or height of 0 is sharp.
 	local function radius(i, other) return max(0, (c[other] or 0) > 0 and c[i] or 0) end
 	local tlx, tly, trx, try = radius(1, 2), radius(2, 1), radius(3, 4), radius(4, 3)
 	local brx, bry, blx, bly = radius(5, 6), radius(6, 5), radius(7, 8), radius(8, 7)
@@ -81,14 +81,14 @@ function Cover:box(b)
 		bottom = b.y1 - lower, square = upper == 0 and lower == 0, is = is }, BoxRows)
 end
 
--- Accumulates the part between heights ya and yb of a side of the box that ends in a
--- quarter of an ellipse: around cx, cy with radii rx (to the left negative) and
--- ry (upward negative). down: whether it goes down.
+-- Accumulates the part between heights ya and yb of an edge of the box that is a
+-- quarter of an ellipse, with center cx, cy and radii rx (negative: to the left) and
+-- ry (negative: upward). down: the direction of the edge.
 local function arc(acc, w, y, cx, cy, rx, ry, ya, yb, down)
 	--: is(acc, Floats)
 	--: is(down, Boolean)
-	-- From the angle where it's at one height to that where it's at the other, in
-	-- pieces that leave it by less than a 250th of a pixel.
+	-- The angles at the two heights. The arc between them is split into chords with an error
+	-- of less than 1/250 pixel.
 	local from, to = acos(max(-1, min(1, (ya - cy) / ry))), acos(max(-1, min(1, (yb - cy) / ry)))
 	local n = 1 + floor(abs(to - from) * 6 * sqrt(max(abs(rx), abs(ry))))
 	local px, py = cx + rx * sin(from), ya - y
@@ -100,7 +100,7 @@ local function arc(acc, w, y, cx, cy, rx, ry, ya, yb, down)
 	end
 end
 
--- One side, left or right, within the row y: the arc of its upper corner, straight, the arc of its lower.
+-- The left or right side within pixel row y: the arc of the upper corner, a straight part, and the arc of the lower corner.
 local function side(acc, w, y, x, top, bottom, rx, ry, qx, qy, down)
 	--: is(acc, Floats)
 	--: is(down, Boolean)
@@ -114,7 +114,7 @@ local function side(acc, w, y, x, top, bottom, rx, ry, qx, qy, down)
 	if qy > 0 and yb > tb then arc(acc, w, y, x + qx, tb, -qx, qy, max(ya, tb), yb, down) end
 end
 
--- How far a corner reaches in from its side at height d above the middle of its ellipse.
+-- How far a corner is inset from the side, at distance d from the center of its ellipse.
 local function inset(rx, ry, d)
 	if d <= 0 or ry <= 0 then return 0 end
 	if d >= ry then return rx end
@@ -136,19 +136,19 @@ function BoxRows:row(y, out, x0, x1)
 		if b > m1 then out:set(m1, high * (bx1 - m1)) end
 		return a, b, m0, m1, high
 	end
-	-- How far in the corners reach at most within the row.
+	-- The maximum inset of the corners within the row.
 	local r = self.r
 	local ya, yb = max(y, self.y0), min(y + 1, self.y1)
 	local up, low = self.y0 - ya, yb - self.y1
 	local left = max(inset(r.tlx, r.tly, up + r.tly), inset(r.blx, r.bly, low + r.bly))
 	local right = max(inset(r.trx, r.try, up + r.try), inset(r.brx, r.bry, low + r.bry))
-	-- All of the row is accumulated whatever part is asked for, or else that would show at
-	-- its ends.
+	-- Always accumulates the whole row. If it started at the requested part, there would be
+	-- visible differences at the boundaries.
 	local acc, w = self.acc, self.w
 	local from, to = max(0, floor(bx0)), min(w, ceil(bx1))
 	local m0, m1 = max(from, ceil(bx0 + left)), min(to, floor(bx1 - right))
 	if m0 >= m1 then m0, m1 = to, to end
-	-- The cells left and right are the only ones that are written to.
+	-- Only the cells to the left and right of the middle are written.
 	acc:fill(from, m0 - from + 2, 0)
 	acc:fill(m1, to - m1 + 2, 0)
 	side(acc, w, y, bx0, self.y0, self.y1, r.tlx, r.tly, r.blx, r.bly, true)
@@ -174,8 +174,8 @@ end
 
 -- Blurred boxes ----------------------------------------------------------------------
 
--- How much of a Gaussian of deviation 1 lies below v: Abramowitz and Stegun 7.1.26,
--- to 1.5e-7.
+-- The cumulative normal distribution at v: Abramowitz and Stegun 7.1.26,
+-- with an error of up to 1.5e-7.
 local function below(v)
 	local z = abs(v) * 0.7071067811865476
 	local t = 1 / (1 + 0.3275911 * z)
@@ -185,16 +185,16 @@ end
 
 local SoftRows = {}
 SoftRows.__index = SoftRows
--- How many deviations away nothing is left: 0.13 % of the color, less than half of a
--- 255th.
+-- The number of deviations after which a blur is cut off. The remaining 0.13 % is less than
+-- half of 1/255.
 M.REACH = 3
 
--- A blurred box is a sum: each slice of it across is a Gaussian's sum in x times one in y.
--- A corner is cut into slices of equal angle; what lies between the corners is one.
+-- A blurred box is a sum of horizontal slices, each the product of a function of x and one of y.
+-- Corners are cut into slices of equal angle; the part between the corners is a single slice.
 function Cover:soft(b, sigma)
 	--: is(b, Box)
 	local r = M.fitting(b)
-	-- What a pixel shows is the mean over it, which is another blur with
+	-- A pixel shows the mean over its area, which is equivalent to an additional blur with
 	-- a deviation of 1 / sqrt(12).
 	local s = sqrt(sigma * sigma + 1 / 12)
 	local slices = {}
@@ -224,7 +224,7 @@ function Cover:soft(b, sigma)
 	end
 	local reach = M.REACH * s
 	local a, e = floor(b.x0 - reach), ceil(b.x1 + reach)
-	-- Where each slice is as solid as it gets.
+	-- Where every slice has reached its maximum.
 	local m0, m1 = ceil(b.x0 + max(r.tlx, r.blx) + reach), floor(b.x1 - max(r.trx, r.brx) - reach)
 	if m0 >= m1 then m0, m1 = e, e end
 	local is = { kind = "soft", at = { x0 = a, y0 = floor(b.y0 - reach), x1 = e, y1 = ceil(b.y1 + reach) }, s = s, slices = slices }
@@ -233,7 +233,7 @@ function Cover:soft(b, sigma)
 		from = 0, to = 0, table = nil, is = is }, SoftRows)
 end
 
--- Each slice across the pixels [x0, x1), but for those between m0 and m1.
+-- Calculates each slice for the pixels [x0, x1), except those between m0 and m1.
 function SoftRows:prepare(x0, x1)
 	local n, w, s = #self.slices, x1 - x0, self.s
 	local t = self.memory.Doubles(max(1, n * w))
@@ -304,13 +304,13 @@ function MaskRows:row(y, out, x0, x1)
 	local a, b = max(x0, self.x0), min(x1, self.x1)
 	if y < self.y0 or y >= self.y1 or a >= b then return x0, x0, x0, x0, 0 end
 	local acc, o = self.acc, (y - self.y0) * self.stride - self.x0
-	-- Each row begins at 0, so that it's the same whichever rows are asked for.
+	-- The sum starts at 0 in each row, so the result doesn't depend on which rows are requested.
 	local sum, from, to, first, last = 0, b, a, b, b
 	for x = self.x0, b - 1 do
 		sum = sum + acc:get(o + x)
 		if x >= a then
 			local c = abs(sum)
-			-- The sums miss 0 and 1 by the rounding of a float.
+			-- Because of float rounding, the sums aren't exactly 0 and 1.
 			if c < 1e-4 then
 				c = 0
 			else
@@ -318,7 +318,7 @@ function MaskRows:row(y, out, x0, x1)
 				to = x + 1
 				if c > 0.9999 then
 					c = 1
-					-- The longest run would be better, but shapes with several are rare.
+					-- Uses the first run of full pixels. The longest would be better, but shapes with several are rare.
 					if first == b then first, last = x, x + 1 elseif last == x then last = x + 1 end
 				end
 			end
@@ -336,11 +336,11 @@ end
 local BentRows = {}
 BentRows.__index = BentRows
 
--- by: from a device pixel's middle to where the source is asked, in its pixels.
+-- by: from the center of a device pixel to coordinates in the source, in its pixels.
 function Cover:bent(source, x0, y0, x1, y1, by, w, h)
 	--: is(source, Source)
 	--: is(by, Affine)
-	-- An empty edge around it, which what lies outside is taken from.
+	-- With an empty border, for samples outside of the source.
 	local mask, line = self.memory.Floats((w + 2) * (h + 2)), self.memory.Doubles(max(1, w))
 	for y = 0, h - 1 do
 		local a, b, m0, m1, v = source:row(y, line, 0, w)
@@ -350,7 +350,7 @@ function Cover:bent(source, x0, y0, x1, y1, by, w, h)
 	return setmetatable({ mask = mask, by = by, w = w + 2, h = h + 2, x0 = x0, y0 = y0, x1 = x1, y1 = y1, is = within(x0, y0, x1, y1) }, BentRows)
 end
 
--- The t for which 0 <= from + t * step <= to, cut from [lo, hi].
+-- The part of [lo, hi] in which 0 <= from + t * step <= to.
 local function between(lo, hi, from, step, to)
 	if step == 0 then
 		if from < 0 or from > to then return huge, -huge end
@@ -366,7 +366,7 @@ function BentRows:row(y, out, x0, x1)
 	--: is(out, Doubles)
 	if y < self.y0 or y >= self.y1 then return x0, x0, x0, x0, 0 end
 	local by, mask, w, h = self.by, self.mask, self.w, self.h
-	-- In the mask's pixels, whose middles lie at whole numbers here.
+	-- In pixels of the mask, with their centers at whole numbers.
 	local u0 = by.a * 0.5 + by.c * (y + 0.5) + by.e + 0.5
 	local v0 = by.b * 0.5 + by.d * (y + 0.5) + by.f + 0.5
 	local du, dv = by.a, by.b
@@ -415,7 +415,7 @@ function HoleRows:row(y, out, x0, x1)
 	if c >= d then return a, b, m0, m1, v end
 	local p0, p1, q = b, b, 0
 	if n0 < n1 and u >= 0.9999 then
-		-- Nothing is left there, whatever the source is.
+		-- The hole is completely solid here, so nothing of the source remains.
 		p0, p1 = n0, n1
 	elseif max(m0, n0) < min(m1, n1) then
 		p0, p1, q = max(m0, n0), min(m1, n1), nested and max(0, v - u) or v * (1 - u)

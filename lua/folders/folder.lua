@@ -9,7 +9,7 @@
 --     add_link(link, told): leads_to: relative to this folder, or to the outermost one if it starts with "/". The target needn't exist
 --     follow_changes(follower): the names of direct entries that were added, changed or removed. One change can be reported several times, and temporary names of a Writing can appear
 --   Entry, distinguished by `is`; a snapshot:
---     Operations on an entry apply to exactly what was returned, and fail with "NAME was changed since" if something else has its name now. Files must also have the same content. This
+--     Operations on an entry apply to exactly what was returned, and fail with "NAME has changed since it was loaded" if something else has its name now. Files must also have the same content. This
 --       also holds for entries that were found, added or followed. Looking up the name again before an operation loses this protection
 --     told_by: distinguishes this entry from others that may take its place, for code that only has the values, such as a page. "": the server provides nothing to tell them apart, and
 --       operations apply to any entry of this kind and name. Implementations document the remaining race conditions
@@ -65,7 +65,7 @@ local M = {}
 
 function M.problem_of_name(name)
 	--: is(name, String)
-	if name == "" or name == "." or name == ".." or name:find("[/%z]") then return ("nothing can be called %q"):format(name) end
+	if name == "" or name == "." or name == ".." or name:find("[/%z]") then return ("%q isn't a valid name"):format(name) end
 	return nil
 end
 --: is_function(M.problem_of_name, { String }, { Optional(String) })
@@ -103,7 +103,7 @@ function M.find(folder, name, told)
 	return folder.find_one(name, function(found)
 		if found.is ~= "done" then return told(found) end
 		local one = found.value
-		told(one and results.done(one) or results.failed("there is nothing called " .. name))
+		told(one and results.done(one) or results.failed(name .. " doesn't exist"))
 	end)
 end
 --: is_function(M.find, { Folder, String, results.Told(Entry) }, { Running })
@@ -123,12 +123,12 @@ local function add_what_is_known(steps, from, to, next_)
 		if not from.is_program or to.is_program then return next_(losses) end
 		local set = to.set_is_program
 		if not set then
-			lose("that it's a program", "files there don't have that")
+			lose("the executable permission", "files there can't have it")
 			return next_(losses)
 		end
 		steps.now(set(true, function(changed)
 			if changed.is == "done" then return next_(losses) end
-			lose("that it's a program", results.why(changed))
+			lose("the executable permission", results.why(changed))
 			next_(losses)
 		end))
 	end
@@ -180,7 +180,7 @@ function M.add_copy(file, place, told)
 				--: is(found, results.Result(Entry))
 				if found.is ~= "done" then return told(found) end
 				local copy = found.value
-				if copy.is ~= "file" or copy.file.size_bytes ~= result.value.file.size_bytes then return told(results.failed(name .. " was changed since")) end
+				if copy.is ~= "file" or copy.file.size_bytes ~= result.value.file.size_bytes then return told(results.failed(name .. " has changed since it was loaded")) end
 				told(results.with_losses(copy, losses))
 			end))
 		end)
@@ -210,10 +210,10 @@ function M.move_by_copying(placed, place, told)
 	local copying = M.add_copy(placed.file, place, function(copied)
 		if copied.is ~= "done" then return told(copied) end
 		local remove = placed.remove
-		if not remove then return told(results.failed(placed.name .. " was copied, but nothing can be removed there")) end
+		if not remove then return told(results.failed(placed.name .. " was copied, but the original can't be removed")) end
 		steps.now(remove(function(removed)
 			if removed.is == "done" then return told(copied) end
-			local why = placed.name .. " was copied, but not removed: " .. results.why(removed)
+			local why = placed.name .. " was copied, but the original wasn't removed: " .. results.why(removed)
 			if removed.is == "unclear" then told({ is = "unclear", why = why }) else told(results.failed(why)) end
 		end))
 	end)
@@ -244,7 +244,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 			--: is(range, files.Range)
 			--: is(part_told, results.Told(String))
 			return file.read_part(range, function(part)
-				if part.is == "done" and bytes + range.from_byte + #part.value > limit then return part_told(results.failed(("there are more than %.0f bytes in it"):format(limit))) end
+				if part.is == "done" and bytes + range.from_byte + #part.value > limit then return part_told(results.failed(("it contains more than %.0f bytes"):format(limit))) end
 				part_told(part)
 			end)
 		end
@@ -280,7 +280,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 						if copied.is ~= "done" then return told(copied) end
 						count = count + 1
 						bytes = bytes + (copied.value.value.file.size_bytes or 0)
-						if (entry.count_places or 1) > 1 then lose(path .. name .. ": that it's the same file as at another place", "it's copied for each") end
+						if (entry.count_places or 1) > 1 then lose(path .. name .. ": its hard links", "each was copied as a separate file") end
 						for _, loss in ipairs(copied.value.losses) do lose(path .. name .. ": " .. loss.what, loss.why) end
 						steps.tell_progress({ done = count, total = nil, unit = "files" })
 						go_on()
@@ -288,7 +288,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 				elseif entry.is == "link" then
 					local add_link = to.add_link
 					if not add_link or M.leads_out(path, entry.leads_to) then
-						lose(path .. name, add_link and "it leads out of what is copied" or "there are no links there")
+						lose(path .. name, add_link and "it points outside of the copied folder" or "links aren't supported there")
 						return go_on()
 					end
 					steps.now(add_link({ name = name, leads_to = entry.leads_to }, function(added)
@@ -356,7 +356,7 @@ function M.find_seen(folder, name, seen, told)
 	--: is(seen, Optional(String))
 	--: is(told, results.Told(Entry))
 	return M.find(folder, name, function(found)
-		if found.is == "done" and seen and found.value.told_by ~= seen then return told(results.failed(name .. " was changed since")) end
+		if found.is == "done" and seen and found.value.told_by ~= seen then return told(results.failed(name .. " has changed since it was loaded")) end
 		told(found)
 	end)
 end

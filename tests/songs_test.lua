@@ -168,7 +168,7 @@ local function without_a_window()
 	for _, file in ipairs(support.library_files) do
 		local name = file:sub(3)
 		local folder = name:match("^(%a+)/")
-		if folder ~= "text" and folder ~= "draw" and folder ~= "window" and folder ~= "input" and folder ~= "linux" and folder ~= "c" and folder ~= "bind" or name == "text/edit.lua" or name == "text/pieces.lua" then
+		if folder ~= "text" and folder ~= "draw" and folder ~= "window" and folder ~= "input" and folder ~= "linux" and folder ~= "c" and folder ~= "bind" or name == "text/edit.lua" or name == "text/pieces.lua" or name == "text/comparison.lua" or name == "text/difference.lua" then
 			files[name] = support.read(support.root .. "/lua/" .. name)
 		end
 	end

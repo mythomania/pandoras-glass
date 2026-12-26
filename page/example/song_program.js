@@ -6,6 +6,7 @@ import { Handing } from "./song_handing.js";
 import song_page from "./song_page.js";
 import * as song_view from "./song_view.js";
 import * as songs_of from "./songs.js";
+import { linked } from "../sheets.js";
 import { show } from "../show.js";
 
 // How much the history may take before the oldest steps go, bytes.
@@ -28,6 +29,6 @@ const sheet = (name) => {
 show({
 	kept,
 	page: () => page(view.form() === "tiles" ? looks.tiles : looks.list),
-	styles: new Map([[page(looks.list).look, sheet("list")], [page(looks.tiles).look, sheet("tiles")]]),
+	wear: linked(new Map([[page(looks.list).look, sheet("list")], [page(looks.tiles).look, sheet("tiles")]])),
 });
 Object.assign(globalThis, { songs, view });
