@@ -73,6 +73,9 @@ return function(options, film)
 	--: is(last_at, Optional(Number))
 	--: is(painting_now, Optional(results.Running))
 	local took_ms = 0
+	-- While somebody drags: whether it plays on afterwards, and which picture was painted last.
+	local is_dragged, plays_on, dragged_at = false, false, nil
+	--: is(dragged_at, Optional(Number))
 	local function advance()
 		local now = position()
 		while true do
@@ -86,7 +89,7 @@ return function(options, film)
 	local want_pictures
 	function want_pictures()
 		local own = source
-		if not own or painting_now or is_closed or #ahead >= AHEAD or failures >= FAILURES then return end
+		if not own or painting_now or is_closed or is_dragged or #ahead >= AHEAD or failures >= FAILURES then return end
 		local now, before = position(), last_at
 		local wanted = floor(now * rate_of_pictures + 1e-6) / rate_of_pictures
 		if before then
@@ -121,6 +124,19 @@ return function(options, film)
 		painting_now, ahead, last_at, failures = nil, {}, nil, 0
 	end
 	--: is_function(forget_pictures, {}, {})
+	-- One after the other, always where the hand is by then: if each began anew, none would be ready before it rests.
+	local function drag()
+		local own, wanted, turn = source, max(0, min(floor(at * rate_of_pictures + 1e-6) / rate_of_pictures, film.seconds - 1e-9)), picture_turn
+		if not own or painting_now or not is_dragged or dragged_at == wanted then return end
+		dragged_at = wanted
+		painting_now = own.read(min(wanted + 0.5 / rate_of_pictures, film.seconds), function(result)
+			if turn ~= picture_turn or is_closed then return end
+			painting_now = nil
+			if result.is == "done" then shown = { at = wanted, image = result.value } else problem = results.why(result) end
+			drag()
+		end)
+	end
+	--: is_function(drag, {}, {})
 
 	-- Sound ---------------------------------------------------------------------
 	local function stop_sound()
@@ -251,14 +267,44 @@ return function(options, film)
 	--: is_function(between, { Function({}, {}) }, {})
 	local function go_to(seconds)
 		--: is(seconds, Number)
+		local goes_on = is_dragged and plays_on
+		is_dragged, plays_on, dragged_at = false, false, nil
 		between(function()
 			at, is_over, shown, problem = max(0, min(film.seconds, seconds)), false, nil, nil
 			forget_pictures()
 		end)
+		if goes_on then go_on() end
 		want_pictures()
 		want_lines()
 	end
 	--: is_function(go_to, { Number }, {})
+	local function drag_to(seconds)
+		--: is(seconds, Number)
+		if is_closed then return end
+		if not is_dragged then
+			plays_on = is_playing
+			if is_playing then stand() end
+			forget_pictures()
+			is_dragged = true
+		end
+		at, is_over = max(0, min(film.seconds, seconds)), false
+		drag()
+		want_lines()
+	end
+	--: is_function(drag_to, { Number }, {})
+	local function step(count)
+		--: is(count, Number)
+		if is_closed then return end
+		if is_dragged then go_to(at) end
+		if is_playing then stand() end
+		local last = max(0, math.ceil(film.seconds * rate_of_pictures - 1e-6) - 1)
+		local number = min(last, floor(at * rate_of_pictures + 1e-6)) + floor(count + 0.5)
+		at, is_over = max(0, min(last, number)) / rate_of_pictures, false
+		forget_pictures()
+		want_pictures()
+		want_lines()
+	end
+	--: is_function(step, { Number }, {})
 
 	want_pictures()
 	local tracks, subtitles = playing.choices(film)
@@ -272,12 +318,17 @@ return function(options, film)
 			local ends = line.at_seconds + (line.seconds or following and following.at_seconds - line.at_seconds or math.huge)
 			if text_number and line.at_seconds <= now + 1e-6 and ends > now + 1e-6 then seen[#seen + 1] = line end
 		end
-		return { image = own and own.image, lines = seen, at_seconds = now, is_playing = is_playing, is_over = is_over, problem = problem or stream and stream.problem or nil }
+		return { image = own and own.image, lines = seen, at_seconds = now, is_playing = is_playing or is_dragged and plays_on, is_over = is_over, problem = problem or stream and stream.problem or nil }
 	end, play = function()
 		if is_closed or is_playing then return end
+		if is_dragged then
+			plays_on = true
+			return
+		end
 		if is_over then go_to(0) end
 		go_on()
 	end, pause = function()
+		plays_on = false
 		if not is_playing then return end
 		stand()
 		advance()
@@ -285,7 +336,7 @@ return function(options, film)
 		local own, due = shown, floor(at * rate_of_pictures + 1e-6) / rate_of_pictures
 		if own and own.at < due - 1e-6 then forget_pictures() end
 		want_pictures()
-	end, go_to = go_to, set_speed = function(times) between(function()
+	end, go_to = go_to, drag_to = drag_to, step = source and step or nil, set_speed = function(times) between(function()
 		speed = max(playing.SLOWEST, min(playing.FASTEST, times))
 	end) end, set_volume = function(share)
 		volume = max(0, min(1, share))

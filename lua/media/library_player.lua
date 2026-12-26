@@ -54,7 +54,7 @@ return function(memory, player, film, turned, numbers)
 	end, play = function() player:play() end, pause = function() player:pause() end, go_to = function(seconds)
 		shown, image = nil, nil
 		player:go(math.max(0, math.min(film.seconds, seconds)))
-	end, set_speed = function(times) player:set_speed(math.max(playing.SLOWEST, math.min(playing.FASTEST, times))) end, set_volume = function(share) player:set_volume(math.max(0, math.min(1, share))) end,
+	end, drag_to = function(seconds) player:go(math.max(0, math.min(film.seconds, seconds)), true) end, step = film.picture and function(count) player:step(math.floor(count + 0.5)) end or nil, set_speed = function(times) player:set_speed(math.max(playing.SLOWEST, math.min(playing.FASTEST, times))) end, set_volume = function(share) player:set_volume(math.max(0, math.min(1, share))) end,
 		choose_sound = function(number) player:listen(number) end, choose_subtitles = function(number) player:read(number and numbers[number], nil) end, close = function() player:close() end } --: is(out, playing.Player)
 	return out
 end

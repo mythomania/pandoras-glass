@@ -21,12 +21,14 @@ local films_watched = require("media.films_watched")
 --: Player_play = { does = "playing.Player.play", on = playing.Player }
 --: Player_pause = { does = "playing.Player.pause", on = playing.Player }
 --: Player_go_to = { does = "playing.Player.go_to", on = playing.Player, given = Number }
+--: Player_drag_to = { does = "playing.Player.drag_to", on = playing.Player, given = Number }
+--: Player_step = { does = "playing.Player.step", on = playing.Player, given = Number }
 --: Player_set_speed = { does = "playing.Player.set_speed", on = playing.Player, given = Number }
 --: Player_set_volume = { does = "playing.Player.set_volume", on = playing.Player, given = Number }
 --: Player_choose_sound = { does = "playing.Player.choose_sound", on = playing.Player, given = Optional(Number) }
 --: Player_choose_subtitles = { does = "playing.Player.choose_subtitles", on = playing.Player, given = Optional(Number) }
 --: Player_close = { does = "playing.Player.close", on = playing.Player }
---: Call = OneOf(Player_look, Player_play, Player_pause, Player_go_to, Player_set_speed, Player_set_volume, Player_choose_sound, Player_choose_subtitles, Player_close, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
+--: Call = OneOf(Player_look, Player_play, Player_pause, Player_go_to, Player_drag_to, Player_step, Player_set_speed, Player_set_volume, Player_choose_sound, Player_choose_subtitles, Player_close, pictures_watched.Call, sounds_watched.Call, films_watched.GivenTexts_read)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Player = Optional(Function({ playing.Player }, {})), PictureSource = Optional(Function({ pictures.PictureSource }, {})), SoundSource = Optional(Function({ sounds.SoundSource }, {})), GivenTexts = Optional(Function({ films.GivenTexts }, {})) }
 
@@ -142,6 +144,8 @@ function kinds.Player(watcher)
 		local own_play = value.play
 		local own_pause = value.pause
 		local own_go_to = value.go_to
+		local own_drag_to = value.drag_to
+		local own_step = value.step
 		local own_set_speed = value.set_speed
 		local own_set_volume = value.set_volume
 		local own_choose_sound = value.choose_sound
@@ -176,6 +180,18 @@ function kinds.Player(watcher)
 			watcher.began(call)
 			own_go_to(watching.number.unwrap(given))
 		end,
+			drag_to = function(given)
+			local given_noted = watching.number.note(given)
+			local call = { does = "playing.Player.drag_to", on = on(), given = given_noted } --: is(call, Player_drag_to)
+			watcher.began(call)
+			own_drag_to(watching.number.unwrap(given))
+		end,
+			step = own_step and function(given)
+			local given_noted = watching.number.note(given)
+			local call = { does = "playing.Player.step", on = on(), given = given_noted } --: is(call, Player_step)
+			watcher.began(call)
+			own_step(watching.number.unwrap(given))
+		end or nil,
 			set_speed = function(given)
 			local given_noted = watching.number.note(given)
 			local call = { does = "playing.Player.set_speed", on = on(), given = given_noted } --: is(call, Player_set_speed)
@@ -249,6 +265,10 @@ function M.visit(call, visitor)
 		walks.Player(call.on, visitor)
 	elseif call.does == "playing.Player.go_to" then
 		walks.Player(call.on, visitor)
+	elseif call.does == "playing.Player.drag_to" then
+		walks.Player(call.on, visitor)
+	elseif call.does == "playing.Player.step" then
+		walks.Player(call.on, visitor)
 	elseif call.does == "playing.Player.set_speed" then
 		walks.Player(call.on, visitor)
 	elseif call.does == "playing.Player.set_volume" then
@@ -278,6 +298,10 @@ function M.to_text(call)
 		return texts.Player(call.on) .. ": pause" .. "()"
 	elseif call.does == "playing.Player.go_to" then
 		return texts.Player(call.on) .. ": go_to" .. "(" .. watching.number_text(call.given) .. ")"
+	elseif call.does == "playing.Player.drag_to" then
+		return texts.Player(call.on) .. ": drag_to" .. "(" .. watching.number_text(call.given) .. ")"
+	elseif call.does == "playing.Player.step" then
+		return texts.Player(call.on) .. ": step" .. "(" .. watching.number_text(call.given) .. ")"
 	elseif call.does == "playing.Player.set_speed" then
 		return texts.Player(call.on) .. ": set_speed" .. "(" .. watching.number_text(call.given) .. ")"
 	elseif call.does == "playing.Player.set_volume" then

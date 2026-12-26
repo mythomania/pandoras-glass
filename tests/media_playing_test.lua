@@ -176,6 +176,46 @@ function CHECKS.goes_elsewhere(world, of)
 	near(player.look().at_seconds, 1.6, 1e-3)
 	close()
 end
+function CHECKS.single_pictures(world, of)
+	local player, close = of.open("small.mkv")
+	local function is_at(n)
+		world.run(function() return which(player.look()) == n end, function() return ("it's at %s and not %d"):format(tostring(which(player.look())), n) end)
+		near(player.look().at_seconds, n * 1001 / 24000, 0.002)
+		eq(player.look().is_playing, false)
+	end
+	player.go_to(middle(20))
+	world.run(function() return which(player.look()) == 20 end)
+	for _, one in ipairs({ { 1, 21 }, { 3, 24 }, { -1, 23 }, { -9, 14 }, { -100, 0 }, { 1, 1 } }) do
+		player.step(one[1])
+		is_at(one[2])
+	end
+	player.play()
+	player.step(1)
+	eq(player.look().is_playing, false)
+	close()
+end
+function CHECKS.dragging(world, of)
+	local speaker = of.speaker
+	local player, close = of.open("small.mkv")
+	player.play()
+	world.run(function() return speaker.playing end)
+	for _, n in ipairs({ 10, 20, 30, 38, 25 }) do player.drag_to(middle(n)) end
+	eq(speaker.playing.is_stopped, true)
+	near(player.look().at_seconds, middle(25), 1e-6)
+	-- Once the hand rests, it's the right one.
+	world.run(function() return which(player.look()) == 25 end)
+	eq(player.look().is_playing, true)
+	player.go_to(1)
+	world.run(function() return not speaker.playing.is_stopped end)
+	speaker.move(0.1)
+	near(player.look().at_seconds, 1.1, 1e-3)
+	player.pause()
+	player.drag_to(0.5)
+	player.go_to(0.5)
+	eq(player.look().is_playing, false)
+	eq(speaker.playing.is_stopped, true)
+	close()
+end
 function CHECKS.speed_and_volume(world, of)
 	local speaker = of.speaker
 	local player, close = of.open("small.mkv")
