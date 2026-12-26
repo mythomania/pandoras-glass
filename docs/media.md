@@ -334,9 +334,16 @@ In one of six runs with 1920×1080 at 90 pictures per second, the picture was 16
 - **Subtitles** in files beside the film with the same name, such as `Film.srt` or `Film.en.srt`, are offered with those in the film. A file beside it is shown from the start, as in mpv and VLC.
 - **Bounded work:** while the window isn't drawn, such as on another workspace, no pictures are decoded and the sound goes on. Ten seconds after a film was paused, its processes are stopped and only the visible picture is kept; playing starts them again in about 0.1 s. Each film has its own processes and its own stream on the sound server.
 - **Measured** in the whole app, drawn on the processor, with 1920×1080 at 12 Mbit/s, in a headless sway that draws on the same 4 cores (Ryzen 9 9900X, 2026-12): at 30 pictures per second, all 30 are shown, both at 1200×675 and at 1920×1080. At 60 per second, it's 59.8 at 1200×675, and 57 to 59 at 1920×1080; the others are left out. The limit is the
-  program's own thread, which takes 10 ms per picture at 1920×1080; the decoder takes 7 ms, in another process. The program uses about 110 to 180 MB while playing, the decoders 130 MB more. Paused for ten seconds, only the program is left, and uses no processor time.
+  program's own thread, which takes 10 ms per picture at 1920×1080; the decoder takes 7 ms, in another process. 3840×2160 shown at that size reaches 27 per second, at 33 ms per picture; shown at 1920×1080, it's 29.7 of 30 and 56 of 60. The program uses about 110 to 180 MB while playing, the decoders 130 MB more. Paused for ten seconds, only the program is left, and uses no processor time.
 - **Errors:** a film that can't be opened still gets a window, which says why, such as that the full FFmpeg is missing and how to build it. Reload tries again.
 
+Those 10 ms are, at 1920×1080: 2 for new memory, which the system clears first, 1.2 for reading the picture from the decoder's shared memory, 0.7 for clearing the window's surface, 3.2 for copying the picture onto it pixel by pixel, 1 for writing the surface to the compositor's buffer, and about 2 for the interface and messages. Without a graphics card, it would
+help to use the memory of earlier pictures again, to copy rows as a whole and not clear below where a picture has no transparency, and to draw into the compositor's buffer directly.
+
+Picture and sound in the app, measured with a film that has a flash and a click each second (1280×720, 60 pictures per second), from when a picture was drawn and when the sound came out of a null sink of PulseAudio, to about 10 ms: the picture is drawn 13 ms after the sound at normal speed (2 to 17), 9 ms at half speed (4 to 14) and 1 ms at double speed (−12 to 14).
+It doesn't drift: over 60 s, both halves have the same mean. The compositor shows it up to one refresh later. After a jump, the first picture was at most 31 ms late, and the next ones 13 ms again. After the decoder was stopped for 0.5 to 3 s, the sound went on, and the first flash after that was in step again; until pictures move again it took up to 1 s more.
+
+## The FFmpeg builds
 ## The FFmpeg builds
 
 Both builds have the same version and functions, so `lua/c/ffmpeg.lua` works with either. `lua/film/libraries.lua` finds them.

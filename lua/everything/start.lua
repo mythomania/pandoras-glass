@@ -351,7 +351,7 @@ local function subtitles_beside(path)
 	if not stem then return out end
 	for _, one in ipairs(sys.files.list(folder == "" and "/" or folder) or {}) do
 		local ending = one.name:sub(1, #stem + 1) == stem .. "." and one.name:match("%.([^.]+)$")
-		if ending and one.name ~= name and SUBTITLES[ending:lower()] then out[#out + 1] = { path = folder .. "/" .. one.name, name = one.name } end
+		if ending and one.name ~= name and SUBTITLES[ending:lower()] then out[#out + 1] = { path = folder .. "/" .. one.name, name = one.name, tag = one.name:sub(#stem + 2, -#ending - 2) } end
 	end
 	table.sort(out, function(a, b) return a.name < b.name end)
 	return out

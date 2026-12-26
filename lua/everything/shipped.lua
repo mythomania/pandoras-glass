@@ -277,10 +277,10 @@ M.bindings = {
 	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
 	-- On French keyboards, à is on the key that types 0 with Shift.
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
-	-- As in mpv, VLC and browsers, as far as they agree.
+	-- As in mpv, VLC and browsers, as far as they agree. Not bound to anything yet: "content:click" and "content:double", on a picture or film, and "wheel:up" and "wheel:down" over it.
 	{ id = "play_pause", scope = "thing", keys = { "space", "k" } },
-	{ id = "back", scope = "thing", keys = { "left" } },
-	{ id = "forward", scope = "thing", keys = { "right" } },
+	{ id = "back", scope = "thing", keys = { "left" }, pointer = { "timeline:wheel:down" } },
+	{ id = "forward", scope = "thing", keys = { "right" }, pointer = { "timeline:wheel:up" } },
 	{ id = "back_short", scope = "thing", keys = { "shift+left" } },
 	{ id = "forward_short", scope = "thing", keys = { "shift+right" } },
 	{ id = "back_long", scope = "thing", keys = { "j" } },
@@ -289,8 +289,8 @@ M.bindings = {
 	{ id = "previous_picture", scope = "thing", keys = { "," } },
 	{ id = "next_picture", scope = "thing", keys = { "." } },
 	{ id = "mute", scope = "thing", keys = { "m" } },
-	{ id = "louder", scope = "thing", keys = { "up" } },
-	{ id = "quieter", scope = "thing", keys = { "down" } },
+	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
+	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
 	{ id = "faster", scope = "thing", keys = { "]", ">" } },
 	{ id = "slower", scope = "thing", keys = { "[", "<" } },
 	{ id = "usual_speed", scope = "thing", keys = { "backspace" } },
