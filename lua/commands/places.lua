@@ -5,7 +5,9 @@
 --   give(path, access) -> a Place; path: absolute, access: "read" or "write", which includes reading
 --   is_given(place) -> whether give or a child made it, and nobody else
 --   Place: { path, root, access }; root: what was given, which path is in
---     child(name) -> the Place of that name in it, which doesn't have to exist, or nil if the name leads out
+--     child(name) -> the Place of that name in it, which doesn't have to exist, or nil if the name leads out. A program that is shut in and given this gets all of root, as it can need what is
+--       beside it
+--     only(name, access) -> the same, but it's a root of its own: such a program gets nothing beside it. It has to exist by then. access: "read", or "write" if this one has that; otherwise nil
 local path = require("path")
 
 --: Access = OneOf("read", "write")
@@ -22,6 +24,16 @@ function Place:child(name)
 	local child = setmetatable({ path = path.join(self.path, name), root = self.root, access = self.access, given = self.given }, Place)
 	self.given[child] = true
 	return child
+end
+
+function Place:only(name, access)
+	--: is(name, String)
+	--: is(access, Access)
+	local child = self:child(name)
+	if not child or access == "write" and self.access ~= "write" then return nil end
+	local alone = setmetatable({ path = child.path, root = child.path, access = access, given = self.given }, Place)
+	self.given[alone] = true
+	return alone
 end
 
 return function()
