@@ -51,6 +51,19 @@ M.reals = { "to_screen_0", "to_screen_1", "to_screen_2", "to_screen_3", "to_scre
 	"light_much", "around_above", "around_below" }
 --: is(M.reals, List(String))
 M.CONSTANTS = #M.constants + #M.reals
+-- How long the draws of one order can take at most. A card can't be interrupted: the kernel resets it after some
+-- seconds, for all programs. So nothing is submitted that could take long, whatever is in a file. Of a draw it's only
+-- known that each triangle covers no more than the scissor rectangle, once. Costs: of one fragment, one vertex and one
+-- draw (ms), as this card was measured to have them (gpu.solid_costs).
+--: Costs = { fragment = Number, vertex = Number, draw = Number }
+-- The most that an order may cost (ms), with much room to what a kernel allows, as a measurement can be off.
+M.LONGEST_MS = 50
+-- count: of vertices. w, h: of the scissor rectangle. At its edges, whole blocks of 2x2 are calculated.
+function M.cost(costs, count, w, h)
+	--: is(costs, Costs); is(count, Number); is(w, Number); is(h, Number)
+	return count / 3 * (w + 2) * (h + 2) * costs.fragment + count * costs.vertex + costs.draw
+end
+--: is_function(M.cost, { Costs, Number, Number, Number }, { Number })
 -- What the vertex stage hands on: place in the scene, normal, uv, color, and the word of the draw's table.
 M.between = { 3, 3, 2, 4, 0 }
 --: is(M.between, List(Number))

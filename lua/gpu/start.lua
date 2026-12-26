@@ -26,6 +26,7 @@ typedef struct { void *name; uint32_t name_size; CardPart *parts; size_t part_co
 typedef struct { size_t size; int level, type; int fds[]; } CardControl;
 ssize_t card_receive(int, CardMessage *, int) __asm__("recvmsg");
 ssize_t card_send_with(int, const CardMessage *, int) __asm__("sendmsg");
+int card_clock(int, int64_t *) __asm__("clock_gettime");
 typedef struct { int fd; short events, revents; } CardPoll;
 int card_poll(CardPoll *, unsigned long, int) __asm__("poll");
 typedef struct { uint32_t flags; int32_t fd; } CardFence;
@@ -101,6 +102,13 @@ local function contents(path)
 	return text
 end
 
+-- CLOCK_MONOTONIC
+local function now_ms()
+	local time = ffi.new("int64_t[2]")
+	C.card_clock(1, time)
+	return tonumber(time[0]) * 1000 + tonumber(time[1]) / 1e6
+end
+
 -- Says why it can't.
 local function open(settings)
 	for name, value in pairs(settings.environment.fields) do C.card_setenv(name, value, 1) end
@@ -122,15 +130,22 @@ local function open(settings)
 		if settings.is_software and one.kind == 4 or is_wanted then pick, place = one, index end
 	end
 	if not pick then error("this driver has no such card", 0) end
-	return assert(gpu.open(place)), memory, pick
+	local card, costs = assert(gpu.open(place)), nil
+	if settings.draws_solid then
+		assert(not card.no_solid, card.no_solid)
+		costs = assert(require("gpu.solid_costs")(card, memory, now_ms))
+		card.costs = costs
+	end
+	return card, memory, pick, costs
 end
 
-local ok, card, memory, about = pcall(open, hear().values[1].fields)
+local ok, card, memory, about, costs = pcall(open, hear().values[1].fields)
 if not ok then return say("cannot", 0, tostring(card)) end
 local orders, there = require("gpu.orders"), { pictures = {}, records = {}, before = {} }
 local nodes = {}
 for _, node in ipairs(about.nodes) do nodes[#nodes + 1] = { kind = "items", items = { node[1], node[2] } } end
-say("ready", 0, about.name, { shares = card.shares, nodes = { kind = "items", items = nodes } })
+say("ready", 0, about.name, { shares = card.shares, nodes = { kind = "items", items = nodes },
+	costs = costs and { kind = "items", items = { costs.fragment, costs.vertex, costs.draw } } })
 
 -- Descriptors of the pictures that the compositor shows.
 local exported = {}

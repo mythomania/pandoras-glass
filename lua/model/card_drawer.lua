@@ -15,11 +15,13 @@ local drawing = require("model.drawing")
 local memories = require("bind.memory")
 local on_card = require("model.on_card")
 local orders = require("gpu.orders")
+local pieces = require("model.pieces")
 local raster = require("draw.raster")
 local scenes = require("model.scene")
 local solid = require("gpu.solid")
 local writers = require("model.card_writer")
 
+--: extends(on_card.Draw, pieces.Drawn)
 --: Card = { writer = Function({}, { Optional(writers.Writer) }), send = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
 --: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Number }
 
@@ -28,12 +30,14 @@ local writers = require("model.card_writer")
 local SLICE_MS, ELEMENTS = 4, 20000
 -- How long a picture waits for the card's process to start (ms), and how often it looks.
 local STARTS_MS, LOOKS_MS = 15000, 30
--- A picture is drawn in several orders, each of about PIECE_MS (ms) on the card: an order has so many vertices, at
--- first FIRST, and after each order the number follows how long it took, at most doubled and between LEAST and MOST.
--- A draw counts as DRAW vertices more, for what it costs besides. This keeps an order short on the cards and
--- models that were tried, and isn't a strict limit: what a triangle costs depends on how many pixels it covers, and the
--- next order's can cover more than the last one's. A picture that isn't done after LONGEST_MS is given up.
-local PIECE_MS, FIRST, LEAST, MOST, DRAW, LONGEST_MS = 50, 3000, 300, 2 ^ 24, 300, 10000
+-- A picture is drawn in several orders, each of which has as many triangles as can cost gpu.solid.LONGEST_MS on this card
+-- at worst. One that isn't done after LONGEST_MS is given up.
+local LONGEST_MS = 10000
+-- The most pixels of a picture that is drawn, and of a texture. Emptying, reading back and filling one aren't counted
+-- into what an order may cost (gpu.solid), so their size has a limit here: 8192 x 8192.
+local MOST_PIXELS = 2 ^ 26
+-- How many boxes of triangles are looked at before others get their turn.
+local BOXES = 8192
 -- Toward the light, and how strong it and the light from everywhere are (gpu.solid's reals).
 local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.15
 
@@ -107,8 +111,6 @@ return function(o)
 		end
 		--: is_function(send_pictures, { writers.Writer }, {})
 
-		-- vertices: how many an order has now, for pictures of at most vertices_for pixels.
-		local vertices, vertices_for = FIRST, 0
 		local function draw_since(projection, w, h, done, since)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {})); is(since, Number)
@@ -135,9 +137,6 @@ return function(o)
 				picture, picture_w, picture_h = own:new_id(), w, h
 				orders.code.picture(own.steps, picture, "solid", w, h)
 			end
-			-- A picture with more pixels makes each triangle cost more.
-			if vertices_for > 0 and w * h > vertices_for then vertices = max(LEAST, floor(vertices * vertices_for / (w * h) / 3) * 3) end
-			vertices_for = w * h
 			local constants = o.memory.UInt32s(solid.CONSTANTS)
 			local reals = constants:floats()
 			local start = #solid.constants - 1
@@ -149,37 +148,39 @@ return function(o)
 			reals:set(start + 23, LIGHT_MUCH)
 			reals:set(start + 24, ABOVE)
 			reals:set(start + 25, BELOW)
-			-- next: which draw goes on, from which of its vertices.
-			local next, from, is_first, began = 1, 0, true, o.now_ms()
+			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, w, h), true, o.now_ms()
+			local function cost(count, wide, high) return solid.cost(own.costs, count, wide, high) end
+			--: is(cost, pieces.Cost)
+			-- The draws of the next order, and how many numbers they are.
+			local list, at = {}, 0
+			--: is(list, List(Number))
+			local function add(draw, first, count, x, y, wide, high)
+				local one = draws[draw]
+				if not one then return end
+				local known = one.image and pictures[one.image]
+				list[at + 1], list[at + 2], list[at + 3], list[at + 4] = records, known and known.id or 0, one.blends and 1 or 0, count
+				list[at + 5], list[at + 6], list[at + 7], list[at + 8] = x, y, wide, high
+				list[at + 9], list[at + 10], list[at + 11], list[at + 12] = one.at, 0, first, 0
+				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 9 + i] = constants:get(i) end
+				at = at + 8 + solid.CONSTANTS
+			end
+			--: is(add, pieces.Add)
 			local function piece()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
 				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
-				local list, at, left = {}, 0, vertices
-				--: is(list, List(Number))
-				while left > 0 do
-					local one = draws[next]
-					if not one then break end
-					local known = one.image and pictures[one.image]
-					local count = min(one.count - from, left)
-					list[at + 1], list[at + 2], list[at + 3], list[at + 4] = records, known and known.id or 0, one.blends and 1 or 0, count
-					-- at, clears, first, textured.
-					list[at + 5], list[at + 6], list[at + 7], list[at + 8] = one.at, 0, from, 0
-					for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 5 + i] = constants:get(i) end
-					at, left, from = at + 4 + solid.CONSTANTS, left - count - DRAW, from + count
-					if from >= one.count then next, from = next + 1, 0 end
-				end
-				local is_last = draws[next] == nil
+				if o.now_ms() - began > LONGEST_MS then return done(nil, "it takes too long to draw") end
+				local how = walk.fill(cost, solid.LONGEST_MS, BOXES, add)
+				if how == "more" then return o.wake(piece, 0) end
+				if how == "stuck" then return done(nil, "the graphics card is too slow for it") end
+				local is_last = how == "done"
 				orders.code.solid(now.steps, picture, is_first, list)
+				list, at = {}, 0
 				if is_last then orders.code.read(now.steps, picture, 0, 0, w, h, 0) end
 				is_first = false
-				local sent = o.now_ms()
 				o.card.send(is_last and w * h or nil, function(is_done, px)
 					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
-					local took = max(1, o.now_ms() - sent)
-					vertices = max(LEAST, min(MOST, floor(vertices * max(0.25, min(2, PIECE_MS / took)) / 3) * 3))
 					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
-					if o.now_ms() - began > LONGEST_MS then return done(nil, "it takes too long to draw") end
 					piece()
 				end)
 			end
@@ -190,6 +191,7 @@ return function(o)
 		local function draw(projection, w, h, done)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
+			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "the picture is too large") end
 			draw_since(projection, w, h, done, o.now_ms())
 		end
 
@@ -224,14 +226,14 @@ return function(o)
 				source.picture(image, function(pixels)
 					awaited = awaited - 1
 					if is_closed then return end
-					if pixels then
+					if pixels and pixels.w * pixels.h <= MOST_PIXELS then
 						textures[image], pictures[image], is_pictured = pixels, { id = 0, w = pixels.w, h = pixels.h }, false
 					else
 						local of = scene.images[image]
 						missing[#missing + 1] = of and of.name ~= "" and of.name or "picture " .. image
 					end
 					if awaited > 0 then return end
-					lack("texture", #missing == 1 and "One picture on it can't be read, so its plain color is shown." or #missing .. " pictures on it can't be read, so their plain colors are shown.", missing)
+					lack("texture", #missing == 1 and "One picture on it can't be read or is too large, so its plain color is shown." or #missing .. " pictures on it can't be read or are too large, so their plain colors are shown.", missing)
 					for _, hear in ipairs(hears) do hear() end
 				end)
 			end

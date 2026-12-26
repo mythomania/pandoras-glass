@@ -46,6 +46,8 @@
 --       as gpu.solid says; picture: what it reads as the draw's texture; blends: it's put over what is there
 --       and covers nothing that is drawn later; constants: as gpu.solid has them
 --   card.no_solid: why it draws no "solid" steps, or nil
+--   card.costs: what draws of "solid" steps cost here (gpu.solid's Costs), or nil if whoever opened it hasn't measured it (gpu.solid_costs). With it,
+--     an order that could take longer than gpu.solid.LONGEST_MS is an error
 --   ticket:wait(ms) -> "done", "waiting" or "lost"
 --   ticket.exported: the exported pictures that the order fills. ticket.signal: a descriptor that the kernel signals
 --     when the order is finished (a sync file, https://docs.kernel.org/driver-api/sync_file.html), or -1 if it already
@@ -91,7 +93,7 @@ local floor, min, max = math.floor, math.min, math.max
 --: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 -- constants: gpu.solid.CONSTANTS numbers, the whole ones first; each is 32 bits as the shader reads them, so a float is given by its bits
---: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, constants = List(Number) }
+--: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, constants = List(Number) }
 --: Solid = { kind = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
 --: Step = OneOf(Upload, Copy, Drawing, Reading, Solid)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
@@ -260,7 +262,7 @@ return function(vk, memory, shaders)
 		if not device then return nil, "it can't be opened: " .. (code or 0) end
 		local card = setmetatable({ physical = physical, shares = shares, signals = signals, device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
 			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {},
-			solid_passes = {}, solid_clears = nil, solid_covers = nil, solid_blends = nil, solid_layout = nil }, Card)
+			solid_passes = {}, solid_clears = nil, solid_covers = nil, solid_blends = nil, solid_layout = nil, costs = nil }, Card)
 		local why = card:prepare()
 		if why then return nil, why end
 		card.no_solid = card:prepare_solid()
@@ -806,6 +808,7 @@ return function(vk, memory, shaders)
 		local sets = {}
 		--: is(sets, List(vulkan.VkDescriptorSet))
 		for index, one in ipairs(step.draws) do
+			if not (one.w >= 1 and one.h >= 1 and one.x + one.w <= into.w and one.y + one.h <= into.h) then error("a draw lies outside of the picture", 3) end
 			if one.count < 3 or one.count % 3 ~= 0 then error("triangles have three corners each", 3) end
 			if #one.constants ~= solid.CONSTANTS then error("these aren't the constants of a draw", 3) end
 			-- The third constant is `first`.
@@ -851,6 +854,7 @@ return function(vk, memory, shaders)
 			constants:set(1, 0)
 			constants:set(3, one.picture and 1 or 0)
 			local set = sets[index]
+			vk.vkCmdSetScissor(commands, { { offset = { x = one.x, y = one.y }, extent = { width = one.w, height = one.h } } })
 			if set then draw(one.blends and card.solid_blends or card.solid_covers, set, one.count) end
 		end
 		vk.vkCmdEndRenderPass(commands)
@@ -859,6 +863,16 @@ return function(vk, memory, shaders)
 
 	function Card:run(steps)
 		--: is(steps, List(Step))
+		local costs, most = self.costs, 0
+		for _, step in ipairs(steps) do
+			if costs and step.kind == "solid" then
+				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, one.w, one.h) end
+			else
+				-- What other steps cost depends on the size of a picture alone, which is limited.
+			end
+		end
+		-- The program calculates the same, but its numbers may have been rounded on the way.
+		if most > solid.LONGEST_MS * 1.01 then error("these triangles could take too long", 3) end
 		local fence, code = vk.vkCreateFence(self.device, {})
 		local pool = fence and vk.vkCreateCommandPool(self.device, { queueFamilyIndex = self.family })
 		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })
