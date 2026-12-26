@@ -517,7 +517,13 @@ function Input:move(x, y)
 				local left, top, w, h = tree.box_of(node)
 				above[i] = { x = left, y = top, w = w, h = h }
 			end
-			entered({ x = x, y = y, above = above, there = self.ui.hub.hovered == before })
+			local node, in_x, in_y = node_of(self, self.ui.hub.hovered), x, y
+			if node then
+				in_x, in_y = tree.place_in(node, x, y)
+				in_x, in_y = in_x - node.sx, in_y - node.sy
+				if is and is.edit then in_x = in_x + tree.slide_of(node) end
+			end
+			entered({ x = x, y = y, in_x = in_x, in_y = in_y, above = above, there = self.ui.hub.hovered == before })
 		end
 		return
 	end

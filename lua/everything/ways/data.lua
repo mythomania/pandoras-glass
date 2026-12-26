@@ -6,6 +6,7 @@ local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local descriptions = require("data.description")
+local helping = require("data.helping")
 local fields = require("ui.field")
 local grid_actions = require("everything.grid_actions")
 local grid_choosers = require("everything.grid_choosers")
@@ -24,6 +25,7 @@ local selections = require("window.selections")
 local settings = require("data.setting")
 local shown = require("ui.shown")
 local structures = require("data.structure")
+local text_help = require("everything.text_help")
 local things = require("ui.things")
 local values = require("web.values")
 local way = require("everything.way")
@@ -251,20 +253,44 @@ return function(tools, coloring, view_of, schemas_)
 				end)
 			end
 			--: is_function(get, { List(String), Optional(String) }, {})
-			-- Which schema it goes by now. Only the tree has a use for it.
+			-- In the text view, a Helper reads the text. read: what it has read last. described: what the tree goes by.
+			local read, described, remove_helper = nil, nil, nil --: is(read, Optional(language.Doc)); is(described, Optional(descriptions.Description)); is(remove_helper, Optional(Function({}, {})))
+			local function help_with_text(so)
+				--: is(so, Boolean)
+				local remove = remove_helper
+				remove_helper, read = nil, nil
+				if remove then remove() end
+				if not so or around.is_derived then return end
+				remove_helper = text_help(around, tools, text.field, "data"):add(helping.new({ tools = tools, description = function(_, doc)
+					if read ~= doc then
+						read = doc
+						-- It may name another schema now.
+						if not around.applied then tools.wake(told_schema, tools.now_ms()) end
+					end
+					return around.applied and around.applied.description or found and found.description
+				end }))
+			end
+			--: is_function(help_with_text, { Boolean }, {})
+			-- Which schema it goes by now.
 			function told_schema()
-				if is_text or around.applied or around.is_derived then return end
-				local doc, named = structure.doc(), nil --: is(named, Optional(String))
+				if around.applied or around.is_derived then return end
+				local doc, named = is_text and read or not is_text and structure.doc() or nil, nil --: is(named, Optional(String))
+				if not doc then return end
 				local whole = doc.inside(language.WHOLE, "")
 				local top = whole.entry(1)
 				local inside = top and top.kind == "record" and doc.inside(top.value_from, top.key) or whole
 				for i = 1, math.min(FIRST, inside.count) do
 					local one = inside.entry(i)
-					if one and one.name == "$schema" and one.kind == "text" then named = structure.typed_of(one) end
+					if one and one.name == "$schema" and one.kind == "text" then named = spoken.typed_of(doc, one) end
 				end
-				local before, now = found, schemas_.known.find(format.id, here(), doc.between(0, math.min(BEGINS, #doc.whole())), named)
+				local before, now = found, schemas_.known.find(format.id, here(), doc.between(0, math.min(BEGINS, doc.content.bytes)), named)
 				found = now
-				if not before or before.description ~= now.description then structure.describe(now.description) end
+				if not is_text and described ~= now.description then
+					described = now.description
+					structure.describe(described)
+				end
+				local help = text.field.help
+				if help and (before and before.description) ~= now.description then help:ask_again() end
 				local all = {} --: is(all, List(String))
 				for _, one in ipairs(now.needs) do if schemas_.known.is_always(one) and not tried[one] then tried[one], all[#all + 1] = true, one end end
 				if #all > 0 then get(all, nil) end
@@ -430,6 +456,7 @@ return function(tools, coloring, view_of, schemas_)
 				end
 				local was_text = is_text
 				is_text, is_large, chosen = as == "text", false, as
+				if is_text ~= was_text then help_with_text(is_text) end
 				if now then now.tools = tools_now() end
 				if as == "tree" then
 					if was_text then structure.from_text() else list:ask() end
@@ -455,6 +482,7 @@ return function(tools, coloring, view_of, schemas_)
 			if chosen == "table" and type(list_was) == "string" and open_list(list_was, saved.grid) then structure.go_to(list_was)
 			elseif is_text then text.field:ask() else structure.from_text() end
 			structure.show_unset(shows_unset)
+			if is_text then help_with_text(true) end
 			told_schema()
 			local stop_following = schemas_.follow(told_schema)
 			history.can = function(is_forth)
@@ -490,7 +518,12 @@ return function(tools, coloring, view_of, schemas_)
 				end
 				if not is_text then return structure_page() end
 				local sheet = around.seen("text", around.thing).text(scale)
-				return text.page(sheet, is_large and { { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }, { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end } } or {})
+				local above = schema_things(around.seen("data", around.thing).data(scale))
+				if is_large then
+					above[#above + 1] = { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }
+					above[#above + 1] = { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end }
+				end
+				return text.page(sheet, above)
 			end, documents = function()
 				local now = seen
 				if not now then error("there is no table", 0) end
@@ -522,6 +555,7 @@ return function(tools, coloring, view_of, schemas_)
 					now.grid:end_cut(nil)
 				end
 				stop_following()
+				text.field:help_with(nil)
 				text.close(tell)
 			end, closing = text.closing, unsaved = text.unsaved, text = function()
 				if not is_text then structure.to_text() end
@@ -556,30 +590,15 @@ return function(tools, coloring, view_of, schemas_)
 						end
 					end
 				end
-				if is_text or now then
-					add("as_structure", function() show("tree") end)
-					if now then grid_actions.add(out, now.grid, now.shown, around) end
-					return out
-				end
-				local one, can = structure.active(), structure.can_change()
-				add("as_text", function() show("text") end)
-				if list_here() then add("list_as_table", function() show("table") end) end
-				add("find_entry", search)
-				if structure.mistakes() ~= 0 or found and found.description then add("next_mistake", structure.next_mistake) end
-				local about, path = found, here()
-				if about and not around.applied then
-					if about.description then add(shows_unset and "hide_unset" or "show_unset", function()
-						shows_unset = not shows_unset
-						structure.show_unset(shows_unset)
-						around.keep()
-					end) end
+				local function add_schema_actions()
+					local about, path = found, here()
+					if not about or around.applied then return end
 					if #about.needs > 0 and (about.description or is_put_off) and not wants_more then add("more_schemas", function()
 						wants_more = true
 						noted:wrote("page")
 					end) end
 					if #about.uses > 0 then add("update_schema", function() get(about.uses, "Schema updated") end) end
-				end
-				if path and not around.applied then
+					if not path then return end
 					out[#out + 1] = { id = "choose_schema", needs = { { name = "text", wants = "text" } }, run = function(given, context)
 						local address = given.text
 						if type(address) == "string" and address:find("%S") then
@@ -594,6 +613,25 @@ return function(tools, coloring, view_of, schemas_)
 						if why then around.say(why) end
 					end) end
 				end
+				if is_text then add_schema_actions() end
+				if is_text or now then
+					add("as_structure", function() show("tree") end)
+					if now then grid_actions.add(out, now.grid, now.shown, around) end
+					return out
+				end
+				local one, can = structure.active(), structure.can_change()
+				add("as_text", function() show("text") end)
+				if list_here() then add("list_as_table", function() show("table") end) end
+				add("find_entry", search)
+				if structure.mistakes() ~= 0 or found and found.description then add("next_mistake", structure.next_mistake) end
+				if found and found.description and not around.applied then
+					add(shows_unset and "hide_unset" or "show_unset", function()
+						shows_unset = not shows_unset
+						structure.show_unset(shows_unset)
+						around.keep()
+					end)
+				end
+				add_schema_actions()
 				if one and one.kind ~= "comment" then add("copy_value", function()
 					around.copy(selections.text(structure.value_of(one)))
 					around.say("Copied: " .. structure.title(one))

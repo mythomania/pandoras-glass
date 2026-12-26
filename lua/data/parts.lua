@@ -5,11 +5,13 @@
 --   parts.margin(text, at) -> the space at the beginning of its line, whether nothing else is before it there, and where the line begins. lines_between(text, from, to): from 1, and with `to`
 --   parts.step_in(text): how much further in each level is. put_at(source, space, step): a source of several lines, as it's written where a line begins with `space`
 --   parts.move(text, a, b): these two, one after the other in the text, in each other's place. It goes by first, to, comma and last, so it's for all languages
+--   parts.with_line_ends(content, parts, after) -> the parts with line ends as the first one in the content is, and where `after` is then
 --   parts.quoted(text)
 --   In brackets: parts.remove(text, inside, gone) -> parts, how many comments go along. gone: by key, also comments
 --     parts.add(text, inside, after, sources, space, in_lines). parts.are_in_lines(text, inside)
 local edits = require("text.edit")
 local language = require("data.language")
+local pieces = require("text.pieces")
 
 local M = {}
 
@@ -114,6 +116,26 @@ function M.with(text, parts)
 	return table.concat(pieces)
 end
 --: is_function(M.with, { String, List(Part) }, { Optional(String) })
+
+function M.with_line_ends(content, made, after)
+	--: is(content, pieces.Pieces); is(made, List(Part)); is(after, Number)
+	local first = pieces.search(content, "\n", 0)
+	if not first or first == 0 or pieces.between(content, first - 1, first) ~= "\r" then return made, after end
+	local out, by, longer = {}, 0, 0 --: is(out, List(Part))
+	for i, one in ipairs(made) do
+		local inserted = one.inserted:gsub("\r?\n", "\r\n")
+		out[i] = { pos = one.pos, removed = one.removed, inserted = inserted }
+		-- `after` is a place in the text as it is with these parts, but with their line ends as they were.
+		local begins = one.pos + by
+		if begins < after then
+			local before = one.inserted:sub(1, after - begins)
+			longer = longer + #before:gsub("\r?\n", "\r\n") - #before
+		end
+		by = by + #one.inserted - #one.removed
+	end
+	return out, after + longer
+end
+--: is_function(M.with_line_ends, { pieces.Pieces, List(Part), Number }, { List(Part), Number })
 
 function M.part(text, from, to, inserted)
 	--: is(text, String); is(from, Number); is(to, Number); is(inserted, String)

@@ -288,14 +288,24 @@ local function leave_out(id, is_so)
 	end, function(read) return clipboard_rules.leaves_out(read, id) == is_so end) then return end
 	program.say(is_so and "Copies from " .. name .. " are no longer remembered" or "Copies from " .. name .. " are remembered again")
 end
--- look.json can be a link, and other programs change the file that it leads to.
-local target, stop_target
-local function follow_target()
-	local now = sys.files.realpath(look_path)
-	if now == target then return end
-	if stop_target then stop_target() end
-	target, stop_target = now, nil
-	if now and now ~= look_path then stop_target = follow(on_disk.at_of(reach, (now:match("^(.*)/"))), now:match("[^/]+$"), look.again) end
+-- look.json can be a link, or be in a linked folder, and what it leads to can change at each step of the way.
+local leading = require("files.leading")
+local stop_links, links = {}, ""
+local function follow_links()
+	local all, said = leading.places(sys.files, look_path), {}
+	for index, one in ipairs(all) do said[index] = one.directory .. "\0" .. one.name end
+	local now = table.concat(said, "\0")
+	if now == links then return end
+	-- Folders in both are followed without a gap.
+	local before = stop_links
+	stop_links, links = {}, now
+	for index, one in ipairs(all) do
+		stop_links[index] = follow(on_disk.at_of(reach, one.directory), one.name, function()
+			look.again()
+			follow_links()
+		end)
+	end
+	for _, stop in ipairs(before) do stop() end
 end
 -- The folder may not be there yet.
 local function follow_look()
@@ -303,11 +313,7 @@ local function follow_look()
 		follow(on_disk.at_of(reach, settings), "clipboard.json", read_rules)
 		follow(on_disk.at_of(reach, settings), "sharing.json", function() if sharing then sharing.again() end end)
 		follow(on_disk.at_of(reach, settings), "indexing.json", function() if indexes then indexes.again() end end)
-		follow_target()
-		return follow(on_disk.at_of(reach, settings), "look.json", function()
-			look.again()
-			follow_target()
-		end)
+		return follow_links()
 	end
 	local stop
 	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()

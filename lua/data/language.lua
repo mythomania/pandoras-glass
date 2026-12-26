@@ -28,8 +28,8 @@ M.WHOLE = -1
 -- kind: "record", "list", "text", "number", "yes or no", "nothing", "comment", or "mistake" if nothing can be read there.
 -- key: what tells it from all others in the file: the names and numbers on the way to it, as in JSON Pointer (RFC 6901), and more where a name is there twice.
 -- from, to: with its name. first, last: with the comments that belong to it, and what parts it from the next. count: how many are in it. index: which one it is of those beside it, 0 for a comment.
--- above, behind: comments. why: what is wrong with it. note: what one should know of it, though nothing is wrong.
---: Entry = { key = String, kind = String, name = Optional(String), name_from = Number, name_to = Number, value_from = Number, value_to = Number, from = Number, to = Number, first = Number, last = Number, index = Number, count = Number, comma = Optional(Number), has_above = Boolean, behind = Optional(String), why = Optional(String), note = Optional(String) }
+-- above, behind: comments. why: what is wrong with it. note: what one should know of it, though nothing is wrong. uses: how many other places mean this very one, so that they change with it; nil: none.
+--: Entry = { key = String, kind = String, name = Optional(String), name_from = Number, name_to = Number, value_from = Number, value_to = Number, from = Number, to = Number, first = Number, last = Number, index = Number, count = Number, comma = Optional(Number), has_above = Boolean, behind = Optional(String), why = Optional(String), note = Optional(String), uses = Optional(Number) }
 -- ends: where it's closed, or the end of the text.
 --: Inside = { at = Number, key = String, kind = String, count = Number, size = Number, entry = Function({ Number }, { Optional(Entry) }), item = Function({ Number }, { Optional(Entry) }), item_at = Function({ Number }, { Number }), item_of = Function({ String }, { Optional(Number) }), ends = Number, is_closed = Boolean, listed = Optional(Listed) }
 --: Listed = { at = Number, key = String, kind = String, items = List(Entry), entries = List(Entry), ends = Number, is_closed = Boolean }
