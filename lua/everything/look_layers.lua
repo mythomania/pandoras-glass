@@ -23,7 +23,8 @@
 --   "controls": { "actions", "more", "tools", … }: false: this isn't shown beside windows. CONTROLS has all names
 --   "model": how 3D models are shown, each a number: "light", "around": how strong the light and the light from around are, 1 as usual.
 --     "light_side", "light_height": where the light comes from, in degrees: to the right of the front of the scene (its +z axis), seen from above, and above the ground.
---     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one
+--     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one.
+--     "smooth": how many times as large it is drawn in each direction, so that edges are smooth: 1 (not at all), 2 (usual) or 3
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
 --   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
@@ -68,7 +69,7 @@ local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHI
 M.CONTROLS = { "name", "handle", "copy_path", "info", "actions", "more", "tools", "changes", "player", "speed", "sound_track", "subtitles", "filter", "filter_rows", "sort", "layout" } --: is(M.CONTROLS, List(String))
 local CONTROLS = {} --: is(CONTROLS, Set(String))
 for _, one in ipairs(M.CONTROLS) do CONTROLS[one] = true end
-local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 } } --: is(MODEL, Map(String, List(Number)))
+local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 }, smooth = { 1, 3 } } --: is(MODEL, Map(String, List(Number)))
 local CROP = { outside = { 0, 1 }, outline = { 0, 4 } } --: is(CROP, Map(String, List(Number)))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES

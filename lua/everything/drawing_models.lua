@@ -23,7 +23,7 @@ local LARGEST, MOST_PIXELS, MOST_SIDE = 8192, 2 ^ 24, 1024
 
 --: local Running = results.Running
 -- next: what waits for the picture that is being drawn. hears: those who wait for the textures.
---: Kept = { id = String, opened = model_opening.Opened, shown = Optional(model_drawing.Shown), used_ms = Number, is_drawing = Boolean, next = Optional({ run = Function({}, {}), stop = Function({}, {}) }), hears = List(Function({}, {})) }
+--: Kept = { id = String, path = String, opened = model_opening.Opened, shown = Optional(model_drawing.Shown), used_ms = Number, is_drawing = Boolean, next = Optional({ run = Function({}, {}), stop = Function({}, {}) }), hears = List(Function({}, {})) }
 --: All = { count = Number, list = List(Kept), is_waiting = Boolean }
 --: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
 --:     set_of = Function({ String }, { Map(String, Number) }), opens = Function({ Map(String, Number) }, { cameras.How }) }
@@ -106,7 +106,7 @@ function M.new(o)
 			kept.count = kept.count + 1
 			-- With the time, so that it isn't one of before the program was started again.
 			local id = ("%d-%d"):format(kept.count, tools.now_ms())
-			local one = { id = id, opened = opened, shown = nil, used_ms = tools.now_ms(), is_drawing = false, next = nil, hears = {} } --: is(one, Kept)
+			local one = { id = id, path = path, opened = opened, shown = nil, used_ms = tools.now_ms(), is_drawing = false, next = nil, hears = {} } --: is(one, Kept)
 			while #kept.list >= MOST do
 				local oldest = kept.list[1]
 				for _, other in ipairs(kept.list) do if oldest and other.used_ms < oldest.used_ms then oldest = other end end
@@ -151,7 +151,8 @@ function M.new(o)
 		local w, h, screen, eye, light = wanted.width, wanted.height, wanted.to_screen, wanted.eye, wanted.light
 		local is_good = w >= 1 and h >= 1 and w <= LARGEST and h <= LARGEST and w % 1 == 0 and h % 1 == 0 and w * h <= MOST_PIXELS and #screen == 16 and #eye == 3 and scenes.is_finite(screen, 16) and scenes.is_finite(eye, 3) and (#light == 0 or scenes.is_finite(light, 6))
 		if not is_good then return results.later(tools, told, results.failed("This view can't be drawn.")) end
-		local projection = { to_screen = screen, eye = eye, light = #light == 6 and light or nil } --: is(projection, cameras.Projection)
+		-- How smooth is the computer's setting: it's what the computer can afford.
+		local projection = { to_screen = screen, eye = eye, light = #light == 6 and light or nil, smooth = o.set_of(one.path).smooth } --: is(projection, cameras.Projection)
 		local steps = results.steps()
 		local function run()
 			one.is_drawing = true

@@ -875,7 +875,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		local how = require("everything.ways.model").opens(look.seen("model", on_disk.path_of(one.at) or one.at).model)
 		local all = {}
 		for i, number in ipairs(how.light) do all[i] = ("%g"):format(number) end
-		return table.concat(all, " ") .. (" %g %s"):format(how.field or 0, how.file_camera and "camera" or "free")
+		return table.concat(all, " ") .. (" %g %s %g"):format(how.field or 0, how.file_camera and "camera" or "free", how.smooth or 0)
 	end }),
 	notebooks = notebooks,
 	anywhere = (function()

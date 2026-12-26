@@ -223,8 +223,13 @@ blends four texels by hand in the shader, and draws at twice the size against fl
 process into the same picture with a border of one texel, and chooses the level from the slope. Neither adds a call. A sampler with real mip levels
 adds objects, a layout for each level and their rules; the card agent prefers it this way round, and so do I.
 
-**Edges** are smoothed by drawing at twice the size and scaling down on the card with the existing `draw` step, which reads the mean. The factor is
-a setting (1, 2 or 3).
+**Edges** are smoothed by drawing at twice the size and scaling down on the card with its `shrink` step, which writes the mean of each 2 × 2
+(or 3 × 3) pixels. The factor is the setting `smooth` under `model` in look.json (1, 2 or 3; 2 is usual), with the actions "Smoother edges" and
+"Rougher edges". The larger picture's pixels are in the count of each order as before, and the step has a count of its own
+(`gpu.solid.shrink_cost`): it goes into the last order if it fits there, otherwise into orders of its own, in strips of as many rows as the card's
+longest allows. The mean is taken of the stored values, which are sRGB colors multiplied with alpha over a picture emptied to nothing, so an edge
+against nothing is the color times how much of the pixel is covered, and has no dark fringe. A picture that is drawn smaller to keep up while
+turning isn't drawn larger for its edges. A view from the page is as smooth as the computer's setting says.
 
 ### Light and materials
 

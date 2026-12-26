@@ -148,6 +148,7 @@ return function(ids, cards)
 			field("light_height", { is = "number", is_whole = false, least = -90, most = 90 }, "How high the light stands, in degrees above the ground."),
 			field("field", { is = "number", is_whole = false, least = 1, most = 170 }, "Angle of view of the free camera, in degrees."),
 			field("file_camera", { is = "boolean" }, "Open a model at the first camera of its file."),
+			field("smooth", { is = "number", is_whole = true, least = 1, most = 3 }, "How smooth edges are. 1: as they are drawn. 2: as usual. 3: smoothest, and slowest."),
 		}), "3D models."),
 		field("layout", record({
 			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),

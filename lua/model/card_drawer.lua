@@ -36,6 +36,8 @@ local STARTS_MS, LOOKS_MS = 15000, 30
 -- The most pixels of a picture that is drawn, and of a texture. Emptying, reading back and filling one aren't counted
 -- into what an order may cost (gpu.solid), so their size has a limit here: 8192 x 8192.
 local MOST_PIXELS = 2 ^ 26
+-- The most pixels of a picture that is drawn larger for smooth edges. A pixel takes 8 bytes with its depth: 256 MiB.
+local MOST_ENLARGED = 2 ^ 25
 -- Where the costs' `longest` is above gpu.solid.ON_CARD, nothing has to be strict, and what triangles cost at worst is
 -- far above what they cost: there an order is filled up to a count that follows how long the last one took, toward
 -- PIECE_MS (ms), at most GROWS times as much as before.
@@ -110,6 +112,8 @@ return function(o)
 		-- and the textures (pictures[...].id), 0 for none. is_sent: it has the records. is_pictured: and every texture that
 		-- is here.
 		local process, is_sent, is_pictured, records, picture, picture_w, picture_h = nil, false, false, 0, 0, 0, 0
+		-- small: the picture that is read where `picture` is drawn larger for smooth edges, 0 for none.
+		local small, small_w, small_h = 0, 0, 0
 		--: is(process, Optional(writers.Writer))
 		local pictures, textures, draws, hears = {}, {}, {}, {}
 		--: is(pictures, Map(Number, on_card.Pictured)); is(textures, Map(Number, raster.Image)); is(draws, List(on_card.Draw)); is(hears, List(Function({}, {})))
@@ -154,7 +158,7 @@ return function(o)
 			end
 			if own ~= process then
 				for _, known in pairs(pictures) do known.id = 0 end
-				process, is_sent, is_pictured, records, picture = own, false, false, 0, 0
+				process, is_sent, is_pictured, records, picture, small = own, false, false, 0, 0, 0
 			end
 			if not is_sent then
 				send_all(own)
@@ -164,10 +168,22 @@ return function(o)
 				send_pictures(own)
 				is_pictured = true
 			end
-			if picture == 0 or w ~= picture_w or h ~= picture_h then
+			-- Edges are smooth as it's drawn `by` times as large and each pixel is the mean of by x by.
+			local by = min(3, max(1, floor((projection.smooth or 2) + 0.5)))
+			while by > 1 and by * by * w * h > MOST_ENLARGED do by = by - 1 end
+			local wide, high = by * w, by * h
+			if picture == 0 or wide ~= picture_w or high ~= picture_h then
 				if picture ~= 0 then orders.code.gone(own.steps, picture) end
-				picture, picture_w, picture_h = own:new_id(), w, h
-				orders.code.picture(own.steps, picture, "solid", w, h)
+				picture, picture_w, picture_h = own:new_id(), wide, high
+				orders.code.picture(own.steps, picture, "solid", wide, high)
+			end
+			if small ~= 0 and (by == 1 or w ~= small_w or h ~= small_h) then
+				orders.code.gone(own.steps, small)
+				small = 0
+			end
+			if by > 1 and small == 0 then
+				small, small_w, small_h = own:new_id(), w, h
+				orders.code.picture(own.steps, small, "color", w, h)
 			end
 			local constants = o.memory.UInt32s(solid.CONSTANTS)
 			local reals = constants:floats()
@@ -176,7 +192,7 @@ return function(o)
 			local light = projection.light or { LIGHT[1] or 0, LIGHT[2] or 0, LIGHT[3] or 0, LIGHT_MUCH, ABOVE, BELOW }
 			for i = 1, 3 do reals:set(start + 16 + i, projection.eye[i] or 0) end
 			for i = 1, 6 do reals:set(start + 19 + i, light[i] or 0) end
-			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, w, h), true, o.now_ms()
+			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, wide, high), true, o.now_ms()
 			local function cost(count, pixels) return solid.cost(own.costs, count, pixels) end
 			--: is(cost, pieces.Cost)
 			-- The draws of the next order, and how many numbers they are.
@@ -197,6 +213,29 @@ return function(o)
 				at = at + 11 + solid.CONSTANTS
 			end
 			--: is(add, pieces.Add)
+			-- The rows of the small picture from `y` on, as many in an order as its time allows.
+			local function lessen(y)
+				--: is(y, Number)
+				local now = o.card.writer()
+				if is_closed then return done(nil, nil) end
+				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
+				if o.now_ms() - began > o.longest_ms() then return done(nil, "it takes too long to draw") end
+				local longest = own.costs.longest
+				local rows = min(h - y, floor(longest / max(1e-9, solid.shrink_cost(own.costs, by, w, 1))))
+				while rows >= 1 and solid.shrink_cost(own.costs, by, w, rows) > longest do rows = rows - 1 end
+				if rows < 1 then return done(nil, "the graphics card is too slow for it") end
+				-- What is written in parts is emptied as a whole first (gpu.card).
+				if y == 0 then orders.code.draw(now.steps, small, 0, 0, w, h, true, 0, 0, {}, {}) end
+				orders.code.shrink(now.steps, picture, small, by, 0, y, w, rows)
+				local is_last = y + rows >= h
+				if is_last then orders.code.read(now.steps, small, 0, 0, w, h, 0) end
+				o.card.send(is_last and w * h or nil, function(is_done, px)
+					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
+					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
+					lessen(y + rows)
+				end)
+			end
+			--: is_function(lessen, { Number }, {})
 			local function piece()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
@@ -211,14 +250,21 @@ return function(o)
 				orders.code.solid(now.steps, picture, is_first, list)
 				local filled, sent = counted, o.now_ms()
 				list, at, counted = {}, 0, 0
-				if is_last then orders.code.read(now.steps, picture, 0, 0, w, h, 0) end
+				-- reads: this order ends the picture. Otherwise the small one has orders of its own.
+				local reads = is_last
+				if is_last and by > 1 then
+					reads = filled + solid.shrink_cost(own.costs, by, w, h) <= longest
+					if reads then orders.code.shrink(now.steps, picture, small, by, 0, 0, w, h) end
+				end
+				if reads then orders.code.read(now.steps, by > 1 and small or picture, 0, 0, w, h, 0) end
 				is_first = false
-				o.card.send(is_last and w * h or nil, function(is_done, px)
-					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
+				o.card.send(reads and w * h or nil, function(is_done, px)
+					if not is_done or reads and not px then return done(nil, "the graphics card gave no picture") end
 					local took = max(1, o.now_ms() - sent)
 					-- An order that wasn't filled says nothing about a larger one, unless it was slow already.
 					if filled >= most / 2 or took > PIECE_MS then following = max(solid.ON_CARD, most * max(1 / GROWS, min(GROWS, PIECE_MS / took))) end
-					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
+					if reads and px then return done({ px = px, w = w, h = h }, nil) end
+					if is_last then return lessen(0) end
 					piece()
 				end)
 			end
@@ -243,6 +289,7 @@ return function(o)
 			if own and own == process then
 				if records ~= 0 then orders.code.gone(own.steps, records) end
 				if picture ~= 0 then orders.code.gone(own.steps, picture) end
+				if small ~= 0 then orders.code.gone(own.steps, small) end
 				for _, known in pairs(pictures) do
 					if known.id ~= 0 then orders.code.gone(own.steps, known.id) end
 				end

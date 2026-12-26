@@ -209,7 +209,7 @@ return function(o)
 					local view, camera = cameras.frame(now.least, now.most, how.field), cameras_of(model.scene)[1]
 					if camera and how.file_camera then view = cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil) end
 					local projection = cameras.project(view, across, across, now.least, now.most)
-					projection.light = how.light
+					projection.light, projection.smooth = how.light, how.smooth
 					now.draw(projection, across, across, function(image)
 						now.close()
 						model.close()

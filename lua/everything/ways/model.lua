@@ -79,7 +79,7 @@ end
 function M.opens(set)
 	--: is(set, Map(String, Number))
 	local angle = set.field
-	return { light = light_of(set), field = angle and angle * pi / 180, file_camera = set.file_camera ~= 0 }
+	return { light = light_of(set), field = angle and angle * pi / 180, file_camera = set.file_camera ~= 0, smooth = set.smooth }
 end
 --: is_function(M.opens, { Map(String, Number) }, { cameras.How })
 
@@ -125,7 +125,7 @@ function M.new(o)
 			local wanted_w, wanted_h, is_drawing, is_stale, is_moving, took_ms = 0, 0, false, false, false, 0
 
 			-- The light of the last picture that was asked for.
-			local lit = {} --: is(lit, List(Number))
+			local lit, smoothed = {}, 2 --: is(lit, List(Number))
 			local function request()
 				local now, seen = showing, view
 				if not now or not seen or is_closed or wanted_w < 1 or wanted_h < 1 then return end
@@ -139,8 +139,10 @@ function M.new(o)
 				is_drawing, is_stale = true, false
 				local began = o.now_ms()
 				local projection = cameras.project(seen, w, h, now.least, now.most)
-				lit = light_of(around.seen("model", around.thing).model)
-				projection.light = lit
+				local set = around.seen("model", around.thing).model
+				lit, smoothed = light_of(set), set.smooth or 2
+				-- What is drawn smaller to keep up isn't drawn larger for its edges.
+				projection.light, projection.smooth = lit, by == 1 and smoothed or 1
 				now.draw(projection, w, h, function(is_new, stops)
 					is_drawing = false
 					if is_closed then return end
@@ -314,13 +316,10 @@ function M.new(o)
 			told({ page = function()
 				local name = around.thing.name
 				-- look.json may have changed the light.
-				local light = light_of(around.seen("model", around.thing).model)
-				for i = 1, 6 do
-					if light[i] ~= lit[i] and #lit > 0 then
-						request()
-						break
-					end
-				end
+				local set = around.seen("model", around.thing).model
+				local light, is_other = light_of(set), (set.smooth or 2) ~= smoothed
+				for i = 1, 6 do is_other = is_other or light[i] ~= lit[i] end
+				if is_other and #lit > 0 then request() end
 				return { title = name, look = around.seen("model", around.thing).picture(behind()), top = {}, main = { kind = "document", key = "model", document = "model", label = name } }
 			end, documents = function() return document end, size = function(w, h)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
@@ -369,6 +368,8 @@ function M.new(o)
 				step("model_light_lower", "light_height", LIGHT_HEIGHT, -15, -90, 90, false)
 				step("model_wider", "field", cameras.FIELD * 180 / pi, 5, 1, 170, false)
 				step("model_narrower", "field", cameras.FIELD * 180 / pi, -5, 1, 170, false)
+				step("model_smoother", "smooth", 2, 1, 1, 3, false)
+				step("model_rougher", "smooth", 2, -1, 1, 3, false)
 				all[#all + 1] = action("model_file_camera", function() set_model("file_camera", around.seen("model", around.thing).model.file_camera == 0 and 1 or 0) end)
 				return all
 			end, looked = function() end, close = function(done)
