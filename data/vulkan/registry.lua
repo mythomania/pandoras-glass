@@ -4,11 +4,11 @@ return {
 	commands = {
 		vkAllocateCommandBuffers = {
 			good = "VK_SUCCESS",
-			params = { { const = false, name = "device", stars = 0, type = "VkDevice" }, { const = true, name = "pAllocateInfo", stars = 1, type = "VkCommandBufferAllocateInfo" }, { const = false, len = "pAllocateInfo-&gt;commandBufferCount", name = "pCommandBuffers", stars = 1, type = "VkCommandBuffer" } },
+			params = { { const = false, name = "device", stars = 0, type = "VkDevice" }, { const = true, name = "pAllocateInfo", stars = 1, type = "VkCommandBufferAllocateInfo" }, { const = false, len = "pAllocateInfo->commandBufferCount", name = "pCommandBuffers", stars = 1, type = "VkCommandBuffer" } },
 			result = "VkResult" },
 		vkAllocateDescriptorSets = {
 			good = "VK_SUCCESS",
-			params = { { const = false, name = "device", stars = 0, type = "VkDevice" }, { const = true, name = "pAllocateInfo", stars = 1, type = "VkDescriptorSetAllocateInfo" }, { const = false, len = "pAllocateInfo-&gt;descriptorSetCount", name = "pDescriptorSets", stars = 1, type = "VkDescriptorSet" } },
+			params = { { const = false, name = "device", stars = 0, type = "VkDevice" }, { const = true, name = "pAllocateInfo", stars = 1, type = "VkDescriptorSetAllocateInfo" }, { const = false, len = "pAllocateInfo->descriptorSetCount", name = "pDescriptorSets", stars = 1, type = "VkDescriptorSet" } },
 			result = "VkResult" },
 		vkAllocateMemory = {
 			good = "VK_SUCCESS",

@@ -30,6 +30,10 @@ return function(outside)
 		end
 	end
 
+	function raw.add_card(card)
+		tools.card = card
+	end
+
 	-- Addresses --------------------------------------------------------------------------------------------------------
 
 	function raw.number_of(pointer)
@@ -307,6 +311,80 @@ return function(outside)
 	-- Keeps something alive as long as a cell.
 	function raw.anchor(cell, value)
 		cell.anchor = value
+	end
+
+	-- Structs that C only reads or fills during one call ---------------------------------------------------------------
+
+	-- They are in blocks of ours, one after the other, until the next call starts. An address in one of them to another one
+	-- keeps nothing alive, so the blocks are kept here instead.
+	local BLOCK = 65536
+	local blocks, block, used = {}, nil, 0
+	function tools.scratch_start()
+		blocks, used = { block or ffi.new("uint64_t[?]", BLOCK / 8) }, 0
+		block = blocks[1]
+	end
+	local function room_for(size)
+		if size > BLOCK / 4 then
+			local own = ffi.new("uint64_t[?]", math.ceil(size / 8))
+			blocks[#blocks + 1] = own
+			return cast("uint8_t *", own)
+		elseif used + size > BLOCK then
+			block, used = ffi.new("uint64_t[?]", BLOCK / 8), 0
+			blocks[#blocks + 1] = block
+		end
+		local place = cast("uint8_t *", block) + used
+		used = used + math.ceil(size / 8) * 8
+		return place
+	end
+	function tools.struct(library, name)
+		local own_type = library.type(name)
+		return { size = ffi.sizeof(own_type), pointer = ffi.typeof("$ *", own_type) }
+	end
+	-- `count` of them, all zeros.
+	function tools.scratch(struct, count)
+		local place = room_for(struct.size * count)
+		ffi.fill(place, struct.size * count)
+		return cast(struct.pointer, place)
+	end
+	function tools.scratch_text(text)
+		local place = room_for(#text + 1)
+		copy(place, text, #text + 1)
+		return place
+	end
+	function tools.scratch_bytes(memory)
+		local place = room_for(memory.length)
+		copy(place, memory.p, memory.length)
+		return place
+	end
+
+	-- A function of Vulkan's, which gives the addresses of its functions itself, most of them only for an instance. A driver
+	-- has a function of its own for that, which it wants to be told first what is spoken with it:
+	-- https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderDriverInterface.md. library.root: the instance, or nil
+	local DRIVER_INTERFACE = 5
+	local function finder(library)
+		local is_driver, find = pcall(library.find, "get_from_driver")
+		if not is_driver then
+			return library.find("get_from_loader")
+		end
+		local can_agree, agree = pcall(library.find, "agree_on_version")
+		if can_agree and agree(ffi.new("uint32_t[1]", DRIVER_INTERFACE)) ~= 0 then
+			error("this driver needs another version of Vulkan's loader", 0)
+		end
+		return find
+	end
+	function tools.through(library, name, own_type)
+		local f
+		return function(...)
+			if not f then
+				library.finder = library.finder or finder(library)
+				local address = library.finder(library.root, name)
+				if address == nil then
+					error("this driver has no " .. name, 0)
+				end
+				f = cast(own_type, address)
+			end
+			return f(...)
+		end
 	end
 
 	-- Floating-point numbers -------------------------------------------------------------------------------------------

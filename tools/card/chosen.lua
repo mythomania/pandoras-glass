@@ -70,7 +70,7 @@ M.commands = {
 }
 
 M.structs = {
-	VkApplicationInfo = { fixed = { apiVersion = 0x401000 } }, -- 1.1
+	VkApplicationInfo = { fixed = { apiVersion = 0x401000 }, zero = "applicationVersion engineVersion" }, -- 1.1
 	VkInstanceCreateInfo = { given = "pApplicationInfo" },
 	VkPhysicalDeviceProperties = { given = "apiVersion driverVersion vendorID deviceID deviceType deviceName limits" },
 	VkPhysicalDeviceLimits = { given = "maxImageDimension2D maxStorageBufferRange maxMemoryAllocationCount maxFramebufferWidth maxFramebufferHeight" },

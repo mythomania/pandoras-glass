@@ -33,7 +33,7 @@ local function declared(tag, body)
 	local count = body:match("</name>%[<enum>(.-)</enum>%]") or body:match("</name>%[(%d+)%]")
 	assert(not body:find("</name>%s*:"), "a field of bits")
 	return { name = name, type = type, stars = select(2, body:gsub("%*", "")), const = body:find("^%s*const") ~= nil, count = count,
-		len = attribute(tag, "altlen") or attribute(tag, "len"), optional = attribute(tag, "optional"), sync = attribute(tag, "externsync"),
+		len = (attribute(tag, "altlen") or attribute(tag, "len") or ""):gsub("&gt;", ">"):match("^.+$"), optional = attribute(tag, "optional"), sync = attribute(tag, "externsync"),
 		value = attribute(tag, "values"), free = attribute(tag, "noautovalidity") and true or nil }
 end
 

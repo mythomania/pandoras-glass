@@ -121,6 +121,7 @@ local floor = math.floor
 --:     wrapper = Function({ String, String, Loaded, Function({}, {}) }, { Callable }),
 --:     id_kind = Function({ Loaded, PlanId, Function({ Address }, {}) }, { IdKind }), text_address = Function({ String }, { Address }),
 --:     attempt = Function({ Function({}, {}), Function({}, {}) }, {}),
+--:     add_card = Function({ { pending = Map(Cell, Boolean), sizes = Map(Cell, Number) } }, {}),
 --:     number_at = Function({ Memory, Number, Optional(String) }, { Number }),
 --:     is_null = Function({ Address }, { Boolean }), string_at = Function({ Address }, { String }), ending_at = Function({ Function({ Address }, {}) }, { Function({ Address }, {}) }),
 --:     result_of = Function({ Callable }, { Optional(String) }),
@@ -297,6 +298,20 @@ return function(outside)
 		end
 		store.count = store.count + 1
 		return raw.memory_at(layout, address, size, raw.guard(function()
+			cells.note_gone(store)
+		end), store)
+	end
+
+	-- `keep` is that of ids.lua there.
+	tools.needs = cells.keep
+
+	-- The same for memory that Lua may write to, too.
+	function tools.mapping(layout, address, size, owner)
+		--: is(layout, Layout); is(address, Address); is(size, Number); is(owner, Cell)
+		local store = cells.new(address)
+		cells.keep(store, owner)
+		return raw.memory_at(layout, address, size, raw.guard(function()
+			store.count = store.count + 1
 			cells.note_gone(store)
 		end), store)
 	end
@@ -813,6 +828,12 @@ return function(outside)
 			error(label .. ": " .. message, 3)
 		end
 	end
+	-- What the functions of data/c/kept/vulkan.lua know of the card. pending: which fences wait for it. sizes: of memory that
+	-- wasn't mapped
+	local card = { pending = setmetatable({}, { __mode = "k" }), sizes = setmetatable({}, { __mode = "k" }) }
+	--: is(card, { pending = Map(Cell, Boolean), sizes = Map(Cell, Number) })
+	raw.add_card(card)
+
 	-- Whether the memories that a struct leads to have so many elements in all
 	function tools.is_sum_between(memory, fields, low, high)
 		--: is(memory, Memory); is(fields, List(String)); is(low, Number); is(high, Number)
