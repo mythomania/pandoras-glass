@@ -176,13 +176,6 @@ function M.unwrapped(_, _, _, mark, reading, has_text_kept)
 end
 --: is_function(M.unwrapped, { List(String), TextBlock, TextPlace, Mark, Reading, Boolean }, { Optional(List(Edit)), Optional(String) })
 
-local function named(mark, text)
-	--: is(mark, Mark); is(text, String)
-	local under = ("%q"):format(text:sub(mark.from_byte + 1, mark.to_byte))
-	if mark.is == "look" then return mark.look .. " on " .. under elseif mark.is == "link" then return "the link to " .. mark.address .. " on " .. under else return mark.is .. " on " .. under end
-end
---: is_function(named, { Mark, String }, { String })
-
 -- What both texts begin and end with doesn't change, in whole letters.
 local function same_ends(old, new)
 	--: is(old, String); is(new, String)
@@ -246,7 +239,7 @@ local function new_text(language, reading, block, place, change, losses)
 				edits[#edits + 1] = { part = at.part, from_source = at.from_source, to_source = at.inner_from, text = "" }
 				edits[#edits + 1] = { part = at.part, from_source = at.inner_to, to_source = at.to_source, text = "" }
 			end
-			if text ~= "" then losses[#losses + 1] = { what = named(mark, block.text), why = "the new text looks like the first letter that it replaced" } end
+			if text ~= "" then losses[#losses + 1] = { what = mark.is == "look" and "that something is " .. mark.look or "the " .. mark.is, content = block.text:sub(mark.from_byte + 1, mark.to_byte), why = "the new text looks like the first letter that it replaced" } end
 		end
 	end
 	return edits, nil
@@ -306,21 +299,22 @@ end
 -- What a change makes of the text of one block.
 --: Turned = { from_byte = Number, to_byte = Number, text = String }
 
+-- Why isn't said in the words of the text, as reasons are for everyone to see.
 local function difference(expected, reading)
 	--: is(expected, List(Said)); is(reading, Reading)
 	local texts, at = documents.texts(reading.blocks), 1
-	for _, one in ipairs(expected) do
+	for i, one in ipairs(expected) do
 		local own = texts[at]
 		-- Where no text is left, some formats have nothing at all, as an empty cell has no paragraph.
 		if one.text == "" and (not own or own.text ~= "") then continue end
 		at = at + 1
-		if not own then return ("%q would be gone"):format(one.text:sub(1, 80)) end
-		if own.text ~= one.text then return ("it would say %q instead of %q"):format(own.text:sub(1, 80), one.text:sub(1, 80)) end
-		if kind_of(own) ~= one.is then return ("%q would be a %s instead of a %s"):format(one.text:sub(1, 80), kind_of(own), one.is) end
-		if one.marks and one.marks ~= #own.marks then return ("%q would look different"):format(one.text:sub(1, 80)) end
+		if not own then return ("text %d would be gone"):format(i) end
+		if own.text ~= one.text then return ("text %d would say something else"):format(i) end
+		if kind_of(own) ~= one.is then return ("text %d would be a %s instead of a %s"):format(i, kind_of(own), one.is) end
+		if one.marks and one.marks ~= #own.marks then return ("text %d would look different"):format(i) end
 	end
 	local more = texts[at]
-	if more then return ("there would also be %q"):format(more.text:sub(1, 80)) end
+	if more then return "there would be another text" end
 	return nil
 end
 --: is_function(difference, { List(Said), Reading }, { Optional(String) })

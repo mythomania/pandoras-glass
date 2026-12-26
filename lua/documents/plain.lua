@@ -85,8 +85,8 @@ function M.writer(tools)
 		--: is(losses, List(results.Loss)); is(texts, List(String))
 		for _, one in ipairs(documents.texts(new.blocks)) do
 			texts[#texts + 1] = one.text
-			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { what = mark.is .. " on " .. ("%q"):format(one.text:sub(mark.from_byte + 1, mark.to_byte)), why = "a text alone has no marks" } end
-			if one.is == "heading" then losses[#losses + 1] = { what = ("that %q is a heading"):format(one.text), why = "a text alone has none" } else continue end
+			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { what = "the " .. mark.is, content = one.text:sub(mark.from_byte + 1, mark.to_byte), why = "a text alone has no marks" } end
+			if one.is == "heading" then losses[#losses + 1] = { what = "that something is a heading", content = one.text, why = "a text alone has none" } else continue end
 		end
 		return results.later(tools, told, results.with_losses(table.concat(texts, "\n\n") .. "\n", losses))
 	end }

@@ -229,7 +229,7 @@ function M.read(text, is_html, is_xhtml)
 					own.after = after
 				else open[#open + 1] = element end
 				stop = own.after - 1
-			elseif not is_html then return nil, "a tag that isn't one: " .. text:sub(start, start + 30) end
+			elseif not is_html then return nil, ("there is a tag that isn't one at byte %d"):format(start - 1) end
 		end
 		if stop then
 			at, begun = stop + 1, stop
