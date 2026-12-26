@@ -3,9 +3,9 @@
 --   layers.read(text, faults) -> Layers, or an error if it can't be read at all. What can't be used is said in faults, and the rest counts. layers.read_partial(value, where, faults): one of them
 --   layers.none(), layers.empty(): nothing said. layers.lay(under, over): puts one over the other. layers.TOGETHER: whose opacity one number says. layers.SIZES: how small and how large each can be
 --   layers.new(first) -> Look. first: a Layers that says everything
---     set(layers), own(): what is over it. blurs(whether), by_desktop(is_dark): what the desktop does and has. is_dark() -> whether the colors are the dark ones
+--     set(layers), own(): what is over it. blurs(whether), by_desktop(is_dark): what the desktop does and has. redress(): something else that looks depend on has changed, such as the person's `still`. is_dark() -> whether the colors are the dark ones
 --     seen(type, key) -> everything.seen's Seen of a thing of that type at that place, or with nil of what belongs to no thing. Whoever asks for something while drawing is told when it's another
---   In the file (JSON): { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }, all of it optional. What comes
+--   In the file (JSON): { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }, all of it optional. What comes
 --     later here holds over what comes before. Partial: "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }; "opacity": a number from 0 to 1 for all of them, or { "window", "finder", "menu", "small", "line" }: small: what lies on a sheet in a
 --     folder; as the window, if it isn't said later than that. line: edges; "blur": whether what is behind is blurred where the desktop can: without a word, unless nothing is behind the letters; "contrast": { "plain", "blurred" }: below which an edge is around letters by itself;
 --     "through": whether clicks on empty space go to what is behind the window; "sort", "filter": how folders are sorted and what is shown of them at first (everything.arranging);
@@ -13,14 +13,15 @@
 local changes = require("things.changes")
 local json = require("web.json")
 local looks = require("ui.looks")
+local schema_settings = require("data.schema_settings")
 local seens = require("everything.seen")
 
 local M = {}
 
 --: local Json = json.Json
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)) }
---: Layers = { views = Map(String, String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
---: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}) }
+--: Layers = { views = Map(String, String), schemas = schema_settings.Settings, as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
+--: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 local COLORS = { paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
 local PLACES = { window = true, finder = true, menu = true, small = true, line = true } --: is(PLACES, Set(String))
@@ -123,17 +124,36 @@ local function read_layers(text, faults)
 	local value, why = json.read(text)
 	if value == nil then error(why or "it isn't valid JSON", 0) end
 	local fields = fields_of(value, "look.json", faults)
-	local out = { views = {}, as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
+	local out = { views = {}, schemas = schema_settings.none(), as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
 	local as, types, things, views = fields.as, fields.types, fields.things, fields.views
 	if views ~= nil then for name, one in pairs(fields_of(views, "views", faults)) do
 		local usual = (name == "csv" or name == "tsv") and "table" or "tree"
 		if type(one) == "string" and (one == usual or one == "text") then out.views[name] = one else faults[#faults + 1] = ("views: %s must be \"%s\" or \"text\""):format(name, usual) end
 	end end
+	local own = fields.schemas
+	if own ~= nil then
+		local given = fields_of(own, "schemas", faults)
+		for name, one in pairs(given) do
+			if name == "on" and type(one) == "boolean" then out.schemas.is_on = one
+			elseif name == "on" then faults[#faults + 1] = "schemas.on must be true or false"
+			elseif name == "formats" or name == "sites" then
+				for key, so in pairs(fields_of(one, "schemas." .. name, faults)) do
+					if type(so) ~= "boolean" then faults[#faults + 1] = ("schemas.%s: %s must be true or false"):format(name, key)
+					elseif name == "sites" then out.schemas.sites[key] = so or nil else out.schemas.off[key] = not so or nil end
+				end
+			elseif name == "files" then
+				for pattern, address in pairs(fields_of(one, "schemas.files", faults)) do
+					if type(address) == "string" then out.schemas.files[#out.schemas.files + 1] = { pattern = pattern, address = address } else faults[#faults + 1] = ("schemas.files: %s must be an address, a path or \"none\""):format(pattern) end
+				end
+				table.sort(out.schemas.files, function(a, b) return a.pattern < b.pattern end)
+			else faults[#faults + 1] = ("schemas: unknown setting “%s”"):format(name) end
+		end
+	end
 	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then faults[#faults + 1] = "as must be \"dark\" or \"light\"" end
 	if types ~= nil then for name, one in pairs(fields_of(types, "types", faults)) do out.types[name] = read_partial(one, name, faults) end end
 	if things ~= nil then for name, one in pairs(fields_of(things, "things", faults)) do out.things[name] = read_partial(one, name, faults) end end
 	for name in pairs(fields) do
-		if name ~= "views" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
+		if name ~= "views" and name ~= "schemas" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
 	end
 	table.sort(faults)
 	return out
@@ -155,7 +175,7 @@ local function lay(under, over)
 end
 --: is_function(lay, { Partial, Optional(Partial) }, {})
 
-local function empty() return { views = {}, as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
+local function empty() return { views = {}, schemas = schema_settings.none(), as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
 --: is_function(empty, {}, { Layers })
 
 M.empty, M.lay, M.read, M.read_partial = empty, lay, read_layers, read_partial
@@ -204,7 +224,7 @@ function M.new(first)
 		if whether == is_blurred then return end
 		is_blurred = whether
 		other()
-	end, by_desktop = function(whether)
+	end, redress = other, by_desktop = function(whether)
 		if whether == wants_dark then return end
 		wants_dark = whether
 		other()

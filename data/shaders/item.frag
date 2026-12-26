@@ -219,6 +219,23 @@ vec4 layer(uint at, vec2 middle) {
 		mix(layer_at(place + ivec2(0, 1)), layer_at(place + ivec2(1, 1)), part.x), part.y);
 }
 
+vec4 bent(uint at, vec2 middle) {
+	vec2 p = (middle - vec2(ivec2(records[at], records[at + 1u]))) / float(records[at + 2u]);
+	ivec2 cell = ivec2(floor(p)), cells = ivec2(records[at + 3u], records[at + 4u]);
+	if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, cells))) return vec4(0.0);
+	if (records[records[at + 10u] + uint(cell.y * cells.x + cell.x)] != records[at + 5u]) return vec4(0.0);
+	uint upper = records[at + 9u] + 2u * uint(cell.y * (cells.x + 1) + cell.x), lower = upper + 2u * uint(cells.x + 1);
+	vec4 above = reals(upper), below_ = reals(lower);
+	vec2 part = p - vec2(cell);
+	vec2 low = mix(mix(above.xy, above.zw, part.x), mix(below_.xy, below_.zw, part.x), part.y) * real(at + 6u) - vec2(ivec2(records[at + 7u], records[at + 8u])) - 0.5;
+	// In 256ths, so that what isn't distorted stays as sharp as it was.
+	low = floor(low * 256.0 + 0.5) / 256.0;
+	ivec2 place = ivec2(floor(low));
+	part = low - vec2(place);
+	return mix(mix(layer_at(place), layer_at(place + ivec2(1, 0)), part.x),
+		mix(layer_at(place + ivec2(0, 1)), layer_at(place + ivec2(1, 1)), part.x), part.y);
+}
+
 vec4 painted(uint kind, uint at, vec2 middle) {
 	if (kind == PAINT_COLOR) {
 		vec4 c = unpack(records[item + ITEM_COLOR]);
@@ -234,6 +251,7 @@ vec4 painted(uint kind, uint at, vec2 middle) {
 	}
 	if (kind == PAINT_PICTURE) return pictured(at, middle);
 	if (kind == PAINT_SCALED) return scaled(at, middle);
+	if (kind == PAINT_BENT) return bent(at, middle);
 	if (kind == PAINT_FRAME) return frame(at, middle);
 	return layer(at, middle);
 }

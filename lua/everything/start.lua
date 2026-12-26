@@ -14,7 +14,7 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls" } })
 local home = sys.home
 local state, on_web
 local named, is_path = {}, false
@@ -218,7 +218,41 @@ local function follow_look()
 end
 follow_look()
 sys.hear_shade(look.by_desktop)
+sys.hear_stillness(function(is_still)
+	person.still = is_still
+	look.redress()
+end)
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
+-- Which schemas data files have. Those that were downloaded are kept in the cache.
+local schema_files = require("data.schemas")
+local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"
+local function kept_schema(address) return schemas_kept .. "/" .. hash.hex(hash.sha256(address)) .. ".json" end
+local function read_local_schema(path)
+	-- Never a device or a pipe, which a file from somebody else could name.
+	local held, why = sys.files.hold(path, true)
+	if not held then return nil, why end
+	local about, text = held.status(), nil
+	if not about or about.kind ~= "file" then why = "it isn't an ordinary file" elseif about.size > schema_files.MOST_BYTES then why = "it's too large" else text, why = sys.files.read_file(held.path) end
+	held.close()
+	return text, why
+end
+local fetch_schema = sys.network and require("data.schema_fetching")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = schema_files.MOST_BYTES })
+	or function(_, _, _, told) told(nil, "downloading isn't supported on this system") end
+local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = function()
+	if not schema_list then
+		local packed = sys.files.read_file(root .. "/data/schemas/schemastore.txt.gz")
+		schema_list = packed and require("inflate")(sys.memory).decompress(packed)
+	end
+	return schema_list
+end, kept = function(address) return (sys.files.read_file(kept_schema(address))) end, keep = function(address, text)
+	local ok, why = sys.files.make_private(schemas_kept)
+	if ok then ok, why = sys.replace_file(kept_schema(address), text) end
+	return not ok and "Can't keep the schema: " .. tostring(why) or nil
+end })
+local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = look.allow_site, choose = function(path, address) return look.set_schema(schema_files.pattern_of(path), address) end, is_chosen = function(path)
+	for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
+	return false
+end }
 local ways = {
 	require("everything.ways.folder")({ blank = blank, draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -226,13 +260,13 @@ local ways = {
 	end }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
-	require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view),
+	require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
 
 -- Another lens (lens.lens) is another line here.
-local lenses = { require("lens.kinds.magnifier") }
+local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
 local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do

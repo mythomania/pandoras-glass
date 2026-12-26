@@ -2,6 +2,7 @@
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
 local looks = require("everything.look_layers")
+local schema_settings = require("data.schema_settings")
 
 local M = {}
 
@@ -43,6 +44,12 @@ M.people = {
 	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
 	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
+	choose_schema = { label = "Choose schema…", asks = "Address or path of the schema, or none", is_here = true },
+	remove_schema = { label = "Remove chosen schema", is_here = true },
+	update_schema = { label = "Update schema", is_here = true },
+	more_schemas = { label = "Download related schemas…", is_here = true },
+	show_unset = { label = "Show unset fields", is_here = true },
+	hide_unset = { label = "Hide unset fields", is_here = true },
 	change_name = { label = "Rename", is_here = true },
 	add_entry = { label = "Add entry", is_here = true },
 	remove_entry = { label = "Delete entry", is_here = true },
@@ -122,6 +129,9 @@ local WORDS = {
 	make_text = "make the value a text",
 	make_number = "make the value a number",
 	copy_entry_path = "copy where the entry is",
+	choose_schema = "json schema description validate",
+	show_unset = "possible optional properties defaults schema",
+	hide_unset = "possible optional properties defaults schema",
 	find_entry = "search in this",
 	next_mistake = "mistake problem",
 	keep_mine = "write mine into the file",
@@ -238,7 +248,7 @@ dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 
 picture.behind = "nothing"
 -- In a folder, a click on empty space ends the selection, and things are dropped there.
 all.through, picture.through = false, true
-M.look = { views = {}, as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
+M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
 -- What is around a thing, by the name of one of everything.around: nothing.

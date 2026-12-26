@@ -6,6 +6,7 @@
 --     say which they are, as an empty list and an empty object would be the same: { is = "null" }, { is = "list", items },
 --     { is = "object", fields }. text has to be valid UTF-8 already.
 --     deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone.
+--   json.read_in_order(text, deepest): the same, where each object also has `order`: the names of its fields as they come in the text
 --   json.text(s), json.number(n): as JSON; an error if it can't be
 --   json.any_text(s): also of what isn't UTF-8, such as the name of a file: each byte that isn't is half of a pair, U+DC00 and the byte, as Python does it (PEP 383)
 --   json.read_any(text): json.read, which also reads that
@@ -23,7 +24,7 @@ local HUGE = math.huge
 
 --: Null = { is = "null" }
 --: Items = { is = "list", items = List(Json) }
---: Object = { is = "object", fields = Map(String, Json) }
+--: Object = { is = "object", fields = Map(String, Json), order = Optional(List(String)) }
 --: Table = OneOf(Null, Items, Object)
 --: Json = OneOf(String, Number, Boolean, Table)
 
@@ -141,6 +142,8 @@ local function read_list(text, at, depth, is_any)
 end
 --: is_function(read_list, { String, Number, Number, Boolean }, { Items, Number })
 
+-- Set only while read_in_order runs, as it's nothing that a reader further in decides.
+local keeps_order = false
 local function read_object(text, at, depth, is_any)
 	--: is(is_any, Boolean)
 	--: is(text, String)
@@ -148,8 +151,9 @@ local function read_object(text, at, depth, is_any)
 	--: is(depth, Number)
 	local fields = {}
 	--: is(fields, Map(String, Json))
+	local order = keeps_order and {} or nil --: is(order, Optional(List(String)))
 	at = skip(text, at + 1)
-	if byte(text, at) == 125 then return { is = "object", fields = fields }, at + 1 end
+	if byte(text, at) == 125 then return { is = "object", fields = fields, order = order }, at + 1 end
 	while true do
 		at = skip(text, at)
 		if byte(text, at) ~= 34 then error("a field without a name", 0) end
@@ -159,9 +163,10 @@ local function read_object(text, at, depth, is_any)
 		if fields[name] ~= nil then error("a field twice", 0) end
 		local value, after = read_value(text, colon + 1, depth, is_any)
 		fields[name] = value
+		if order then order[#order + 1] = name end
 		after = skip(text, after)
 		local mark = byte(text, after)
-		if mark == 125 then return { is = "object", fields = fields }, after + 1 end
+		if mark == 125 then return { is = "object", fields = fields, order = order }, after + 1 end
 		if mark ~= 44 then error("an object without an end", 0) end
 		at = after + 1
 	end
@@ -207,6 +212,14 @@ function M.read(text, deepest) return read(text, deepest, false) end
 --: is_function(M.read, { String, Optional(Number) }, { Optional(Json), Optional(String) })
 function M.read_any(text) return read(text, nil, true) end
 --: is_function(M.read_any, { String }, { Optional(Json), Optional(String) })
+function M.read_in_order(text, deepest)
+	--: is(text, String); is(deepest, Optional(Number))
+	keeps_order = true
+	local value, why = read(text, deepest, false)
+	keeps_order = false
+	return value, why
+end
+--: is_function(M.read_in_order, { String, Optional(Number) }, { Optional(Json), Optional(String) })
 
 function M.text(s)
 	--: is(s, String)

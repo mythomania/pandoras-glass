@@ -455,13 +455,18 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		--: is(e, windows.PointerButton)
 		local part, to = lens:part_at(at_x, at_y), target
 		if from_x then
-			if e.button == 1 and not e.down then from_x, press, cursor = nil, nil, "grab" end
+			if e.button == 1 and not e.down then
+				from_x, press, cursor = nil, nil, "grab"
+				lens:hold(false)
+				moved()
+			end
 			return
 		end
 		if e.down and held == 0 and not to then
 			if e.button ~= 1 or not part then return end
 			if part == "rim" then
 				from_x, from_y, cursor = at_x - lens.x, at_y - lens.y, "grabbing"
+				lens:hold(true)
 				if desktop.keeps_press then press = origin end
 			elseif part == "close" then close()
 			elseif part == "larger" or part == "smaller" then
@@ -526,6 +531,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			return nil
 		elseif e.type == "pointer_leave" then
 			from_x, press, cursor = nil, nil, "default"
+			lens:hold(false)
+			moved()
 			let_go()
 			return nil
 		elseif e.type == "drag" then
