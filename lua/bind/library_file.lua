@@ -1,17 +1,19 @@
 -- Reads what a library file says about itself, to refuse a wrong one before anything of it runs.
 --
 -- library_file.read(bytes) -> a File, or nil and why not
--- library_file.check(file, architecture, provided, symbols) -> nil, or why it can't be used. provided: the names of the
+-- library_file.check(file, platform, provided, symbols) -> nil, or why it can't be used. provided: the names of the
 --   libraries that the process has; symbols: the functions that are wanted
 --
 -- ELF-64, little-endian: https://refspecs.linuxfoundation.org/elf/gabi4+/contents.html
+-- PE32+: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
 --
---: File = { machine = Number, name = String, needs = List(String), symbols = Map(String, Boolean), build = String }
---   name: what it calls itself, as in "libz.so.1". build: the id that the linker gave it, in hexadecimal, or ""
+--: File = { system = String, machine = Number, name = String, needs = List(String), symbols = Map(String, Boolean), build = String }
+--   system: "linux" or "windows". name: what it calls itself, as in "libz.so.1". build: the id that the linker gave it, in hexadecimal, or ""
 local library_file = {}
 
-local MACHINES = { x86_64 = 62, aarch64 = 183 }
-local NAMES = { [62] = "x86_64", [183] = "aarch64", [3] = "x86, 32 bits", [40] = "arm, 32 bits", [243] = "RISC-V" }
+local MACHINES = { ["linux-x86_64"] = 62, ["linux-aarch64"] = 183, ["windows-x86_64"] = 0x8664 }
+local NAMES = { [62] = "x86_64", [183] = "aarch64", [3] = "x86, 32 bits", [40] = "arm, 32 bits", [243] = "RISC-V",
+	[0x8664] = "x86_64", [0xAA64] = "aarch64", [0x14c] = "x86, 32 bits" }
 -- Kinds of sections and entries.
 local DYNAMIC, SYMBOLS, NOTE = 6, 11, 7
 local NEEDED, NAME = 1, 14
@@ -39,13 +41,60 @@ function Reader:text(at)
 	return self.bytes:match("^[^%z]*", at + 1) or ""
 end
 
+-- A library for Windows. header: where "PE" is
+function Reader:pe(header)
+	--: is(header, Number)
+	local size = #self.bytes
+	local file = { system = "windows", machine = self:number(header + 4, 2), name = "", needs = {}, symbols = {}, build = "" }
+	--: is(file, File)
+	local optional = header + 24
+	if self:number(optional, 2) ~= 0x20b then
+		return nil, "it's no library for a machine with 64 bits"
+	end
+	local sections, count = optional + self:number(header + 20, 2), self:number(header + 6, 2)
+	-- Where in the file is what will be at this address, from the start of the library. The sections are placed anew when it's loaded.
+	local function place(address)
+		--: is(address, Number)
+		for index = 0, count - 1 do
+			local at = sections + index * 40
+			local start, length, from = self:number(at + 12, 4), self:number(at + 16, 4), self:number(at + 20, 4)
+			if address >= start and address < start + length then
+				return from + address - start
+			end
+		end
+		return size
+	end
+	local exports, imports = self:number(optional + 112, 4), self:number(optional + 120, 4)
+	if exports ~= 0 then
+		local at = place(exports)
+		local names = place(self:number(at + 32, 4))
+		file.name = self:text(place(self:number(at + 12, 4)))
+		for index = 0, math.min(self:number(at + 24, 4), 65536) - 1 do
+			file.symbols[self:text(place(self:number(names + 4 * index, 4)))] = true
+		end
+	end
+	local at = imports ~= 0 and place(imports) or size
+	while self:number(at + 12, 4) ~= 0 do
+		file.needs[#file.needs + 1] = self:text(place(self:number(at + 12, 4))):lower()
+		at = at + 20
+	end
+	return file, nil
+end
+
 function library_file.read(bytes)
 	--: is(bytes, String)
+	if bytes:sub(1, 2) == "MZ" then
+		local reader = setmetatable({ bytes = bytes }, Reader)
+		local header = reader:number(60, 4)
+		if bytes:sub(header + 1, header + 4) == "PE\0\0" then
+			return reader:pe(header)
+		end
+	end
 	if bytes:sub(1, 6) ~= "\127ELF\2\1" then
 		return nil, "it's no library for a machine with 64 bits"
 	end
 	local reader = setmetatable({ bytes = bytes }, Reader)
-	local file = { machine = reader:number(18, 2), name = "", needs = {}, symbols = {}, build = "" }
+	local file = { system = "linux", machine = reader:number(18, 2), name = "", needs = {}, symbols = {}, build = "" }
 	--: is(file, File)
 	local sections, count, size = reader:number(40, 8), reader:number(60, 2), reader:number(58, 2)
 	if sections == 0 or count == 0 or sections + count * size > #bytes then
@@ -84,10 +133,13 @@ function library_file.read(bytes)
 	return file, nil
 end
 
-function library_file.check(file, architecture, provided, symbols)
-	--: is(file, File); is(architecture, String); is(provided, Map(String, Boolean)); is(symbols, List(String))
-	if file.machine ~= MACHINES[architecture] then
-		return "it is built for " .. (NAMES[file.machine] or "another machine") .. ", and this is " .. architecture
+function library_file.check(file, platform, provided, symbols)
+	--: is(file, File); is(platform, String); is(provided, Map(String, Boolean)); is(symbols, List(String))
+	local system, architecture = platform:match("^(%a+)%-(.*)$")
+	if file.system ~= system then
+		return "it is built for " .. file.system .. ", and this is " .. (system or "")
+	elseif file.machine ~= MACHINES[platform] then
+		return "it is built for " .. (NAMES[file.machine] or "another machine") .. ", and this is " .. (architecture or "")
 	end
 	for _, name in ipairs(file.needs) do
 		if not provided[name] then

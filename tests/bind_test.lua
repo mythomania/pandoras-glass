@@ -649,17 +649,17 @@ end
 T["what is kept was made from what is there now"] = function()
 	local kept = support.library("bind.kept")
 	for name, own in pairs(libraries) do
-		for _, architecture in ipairs({ "x86_64", "aarch64" }) do
-			local text = support.read((own.kept:gsub("ARCH", architecture)))
-			local build = next(own.builds[architecture] or {})
+		for _, platform in ipairs(own.platforms or { "linux-x86_64", "linux-aarch64" }) do
+			local text = support.read((own.kept:gsub("PLATFORM", platform)))
+			local build = next(own.builds[platform] or {})
 			if not build then
-				local file = bind.core.open(support.root .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so", name)
+				local file = bind.core.open(support.root .. "/native/" .. platform .. "/" .. (platform:find("^windows") and name .. ".dll" or "lib" .. name .. ".so"), name)
 				build = file.digest
 				file.close()
 			end
-			if kept.header(text, "file") ~= build or not kept.is_current(text, own, architecture, bind.core.digest) then
+			if kept.header(text, "file") ~= build or not kept.is_current(text, own, platform, bind.core.digest) then
 				error("run bin/luajit tools/claims/keep.lua, as a header, a claim, a library or lua/bind changed: " .. name .. ", "
-					.. architecture)
+					.. platform)
 			end
 		end
 	end
@@ -667,7 +667,7 @@ end
 
 T["what is kept says the same for any choice of names"] = function()
 	local kept = support.library("bind.kept")
-	local text = support.read((libraries.harfbuzz.kept:gsub("ARCH", support.architecture)))
+	local text = support.read((libraries.harfbuzz.kept:gsub("PLATFORM", support.platform)))
 	local library = bind.library(libraries.harfbuzz)
 	local names = {}
 	for name in text:gmatch("\ncall ([%w_.]+)") do
@@ -716,34 +716,34 @@ T["another version of a library isn't kept under the old one's name"] = function
 	end
 	other.version = "harfbuzz 15.3.0"
 	refused("doesn't say that it is harfbuzz 15.3.0", make, support.root .. "/", { require = support.library }, bind.core,
-		other, support.architecture, support.HARFBUZZ, support.read)
+		other, support.platform, support.HARFBUZZ, support.read)
 end
 
 T["what is kept isn't used after a change"] = function()
 	local kept = support.library("bind.kept")
 	local own = libraries.libc
-	local text = support.read((own.kept:gsub("ARCH", support.architecture)))
+	local text = support.read((own.kept:gsub("PLATFORM", support.platform)))
 	local is_current = kept.is_current
-	eq(is_current(text, own, support.architecture, bind.core.digest), true)
+	eq(is_current(text, own, support.platform, bind.core.digest), true)
 	local function with(changed, value)
 		return function(path)
 			return path:sub(-#changed) == changed and value or bind.core.digest(path)
 		end
 	end
-	eq(is_current(text, own, support.architecture, with("/fcntl.h", "0123456789abcdef")), false)
-	eq(is_current(text, own, support.architecture, with("/looked-up.claims", "0123456789abcdef")), false)
-	eq(is_current(text, own, support.architecture, with("/derive.lua", "0123456789abcdef")), false)
-	eq(is_current(text, own, support.architecture, with("/fcntl.h", "")), false)
+	eq(is_current(text, own, support.platform, with("/fcntl.h", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.platform, with("/looked-up.claims", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.platform, with("/derive.lua", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.platform, with("/fcntl.h", "")), false)
 	-- One that would be found first.
 	eq(text:find("\ninput - data/c/libc/" .. support.architecture .. "/fcntl.h\n", 1, true) ~= nil, true)
-	eq(is_current(text, own, support.architecture, with(support.architecture .. "/fcntl.h", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.platform, with(support.architecture .. "/fcntl.h", "0123456789abcdef")), false)
 	eq(is_current(text, own, "riscv64", bind.core.digest), false)
 	local other = {}
 	for key, value in pairs(own) do
 		other[key] = value
 	end
 	other.claims = { own.claims[1] }
-	eq(is_current(text, other, support.architecture, bind.core.digest), false)
+	eq(is_current(text, other, support.platform, bind.core.digest), false)
 end
 
 -- Versions, order, and the start -----------------------------------------------------------------------------------------
@@ -767,7 +767,7 @@ T["claims for another version are missing, and named"] = function()
 end
 
 T["the version is that of the library that is there"] = function()
-	eq(libraries.libc.builds[support.architecture][bind.core.libc_build()], "musl 1.2.6")
+	eq(libraries.libc.builds[support.platform][bind.core.libc_build()], "musl 1.2.6")
 	-- An entry for another version, for which nothing is kept.
 	local other = {}
 	for key, value in pairs(libraries.harfbuzz) do
@@ -899,7 +899,7 @@ int f(const unsigned char *a, unsigned n, const row_t *r, int k);
 		local library = assert(support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
 			defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path)
 				return files[path]
-			end, "x86_64"))
+			end, "linux-x86_64"))
 		local questions = {}
 		for _, one in ipairs(library:derive({ "f" }).missing) do
 			questions[#questions + 1] = one.question
@@ -955,7 +955,7 @@ int h(outer_t *o);
 		end
 		local files = { ["x.h"] = HEADER, ["x.claims"] = table.concat(lines, "\n") .. "\n" }
 		local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
-			defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path) return files[path] end, "x86_64")
+			defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path) return files[path] end, "linux-x86_64")
 		if not library then
 			return trouble.message
 		end
@@ -1030,7 +1030,7 @@ void ends(nums_t *o);
 	end
 	files["x.claims"] = table.concat(lines, "\n") .. "\n"
 	local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
-		defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path) return files[path] end, "x86_64")
+		defines = {}, claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path) return files[path] end, "linux-x86_64")
 	assert(library, trouble and trouble.message)
 	for name in pairs(fields) do
 		local missing = library:derive({ name }).missing
@@ -1047,7 +1047,7 @@ T["headers that no compiler would like"] = function()
 		local library, trouble = support.library("bind.library")({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" },
 			defines = {}, claims = {}, root = "", kept = "", builds = {} }, function(path)
 				return path == "x.h" and header or nil
-			end, "x86_64")
+			end, "linux-x86_64")
 		return library and library:derive({ name }).missing[1].question or trouble.message
 	end
 	eq(question("typedef struct x { int a; struct x b[2]; } x_t;\n", "x_t"), "it can't be given to Lua: the size of b isn't known")

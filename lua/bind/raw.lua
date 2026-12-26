@@ -17,25 +17,10 @@ return function(outside)
 	local floor, tonumber, type = math.floor, tonumber, type
 	local refuse = outside.require("bind.checks").refuse
 
-	ffi.cdef([[
-		int bind_memfd_create(const char *name, unsigned int flags) __asm__("memfd_create");
-		int bind_fcntl(int fd, int command, ...) __asm__("fcntl");
-		int bind_close(int fd) __asm__("close");
-		int *bind_errno(void) __asm__("__errno_location");
-		void *bind_memmove(void *to, const void *from, size_t n) __asm__("memmove");
-		int bind_open(const char *path, int flags, ...) __asm__("open");
-		long bind_read(int fd, void *bytes, size_t n) __asm__("read");
-		long bind_sendfile(int to, int from, long *offset, size_t n) __asm__("sendfile");
-		void *bind_mmap(void *address, size_t n, int protection, int flags, int fd, long offset) __asm__("mmap");
-		int bind_munmap(void *address, size_t n) __asm__("munmap");
-		typedef struct { const char *path; const uint8_t *base; const char *name; void *address; } bind_place;
-		int bind_dladdr(const void *address, bind_place *place) __asm__("dladdr");
-	]])
-	local C = ffi.C
+	local system = outside.require(ffi.os == "Windows" and "bind.raw_windows" or "bind.raw_linux")(ffi)
 
-	-- What the texts of wrappers.lua are given as `core`. errno: where C has it, for the thread that runs Lua. LuaJIT
-	-- doesn't compile ffi.errno(0).
-	local tools = { none = {}, errno = C.bind_errno(), last_errno = ffi.errno }
+	-- What the texts of wrappers.lua are given as `core`.
+	local tools = { none = {}, errno = system.errno, last_errno = system.last_errno }
 	-- handles: holds neither its keys nor its values
 	local raw = { tools = tools, uncompiled = uncompiled, handles = setmetatable({}, { __mode = "kv" }) }
 	-- give() -> functions by name. In checked code, a table of any functions has no type, but a function that returns one has.
@@ -405,7 +390,7 @@ return function(outside)
 			to = tools.range(self, to, count)
 			tools.writable(self)
 			-- They may overlap.
-			C.bind_memmove(self.p + to, source.p + from, count * layout.size)
+			system.move(self.p + to, source.p + from, count * layout.size)
 		end
 	end
 
@@ -625,78 +610,49 @@ return function(outside)
 		return value
 	end
 
-	local START, READ_AND_CLOEXEC = 0xCBF29CE484222325ULL, 0x80000
+	local START = 0xCBF29CE484222325ULL
 	local ROOM = 65536
 	local room = ffi.new("uint64_t[?]", ROOM / 8)
 	local uint64 = ffi.typeof("uint64_t")
 
 	function raw.digest(path)
-		local fd = C.bind_open(path, READ_AND_CLOEXEC)
-		if fd < 0 then
+		local read, close = system.open(path)
+		if not read then
 			return ""
 		end
 		local value, size, filled = START, 0, 0
 		repeat
-			local count = tonumber(C.bind_read(fd, cast("char *", room) + filled, ROOM - filled))
-			filled = filled + math.max(count, 0)
-			if filled == ROOM or count <= 0 then
+			local count = read(cast("char *", room) + filled, ROOM - filled)
+			filled = filled + count
+			if filled == ROOM or count == 0 then
 				ffi.fill(cast("char *", room) + filled, -filled % 8)
 				value = mix(value, room, math.ceil(filled / 8))
 				size, filled = size + filled, 0
 			end
-		until count <= 0
-		C.bind_close(fd)
+		until count == 0
+		close()
 		room[0] = uint64(size)
 		return bit.tohex(mix(value, room, 1), 16)
 	end
 
-	-- A program that could write to a library that is loaded would write our code. So it's loaded from a file that is only
-	-- in memory, and sealed.
 	function raw.open(path, name)
-		local CLOEXEC_AND_SEALING, ADD_SEALS, ALL_SEALS = 3, 1033, 15
-		local READ, PRIVATE = 1, 2
-		local from = C.bind_open(path, READ_AND_CLOEXEC)
-		if from < 0 then
+		local own = system.protect(path, name)
+		if not own then
 			return nil
 		end
-		local fd = C.bind_memfd_create(name, CLOEXEC_AND_SEALING)
-		local size, count = 0, 0
-		repeat
-			count = fd < 0 and -1 or tonumber(C.bind_sendfile(fd, from, nil, 2 ^ 30))
-			size = size + math.max(count, 0)
-		until count <= 0
-		C.bind_close(from)
-		if count < 0 or C.bind_fcntl(fd, ADD_SEALS, cast("int", ALL_SEALS)) ~= 0 then
-			C.bind_close(fd)
-			error("the library " .. name .. " can't be copied to protected memory", 0)
-		end
-		local file = {}
-		-- Runs f with the address of the content.
-		local function with_content(f)
-			local content = size > 0 and C.bind_mmap(nil, size, READ, PRIVATE, fd, 0)
-			if not content or cast("intptr_t", content) == -1 then
-				return ""
-			end
-			local result = f(content)
-			C.bind_munmap(content, size)
-			return result
-		end
+		local file = { close = own.close }
 		-- The last bytes of a library that aren't eight are left out. They are in its table of sections.
-		file.digest = with_content(function(content)
-			return bit.tohex(mix(START, cast("const uint64_t *", content), floor(size / 8)), 16)
+		file.digest = own.with_content(function(content)
+			return bit.tohex(mix(START, cast("const uint64_t *", content), floor(own.size / 8)), 16)
 		end)
 		function file.bytes()
-			return with_content(function(content)
-				return C_string(content, size)
+			return own.with_content(function(content)
+				return C_string(content, own.size)
 			end)
 		end
-		function file.close()
-			C.bind_close(fd)
-			fd = -1
-		end
 		function file.load()
-			local ok, loaded = pcall(ffi.load, "/proc/self/fd/" .. fd)
-			file.close()
+			local ok, loaded = pcall(own.load)
+			own.close()
 			if not ok then
 				error("the library " .. name .. " can't be loaded: " .. tostring(loaded), 0)
 			end
@@ -705,16 +661,8 @@ return function(outside)
 		return file
 	end
 
-	-- Bytes of the C library as it is in memory, from its start. nil if nobody knows where that is.
-	function raw.libc_image()
-		local place = ffi.new("bind_place")
-		if C.bind_dladdr(cast("const void *", C.bind_memmove), place) == 0 then
-			return nil
-		end
-		return function(from, count)
-			return C_string(place.base + from, count)
-		end
-	end
+	-- For core.lua: the bytes of the C library in memory, and what stands for it where it has no build id.
+	raw.libc_image, raw.system_build = system.libc_image, system.build or ""
 
 	-- Libraries --------------------------------------------------------------------------------------------------------
 
@@ -722,7 +670,7 @@ return function(outside)
 	-- process. number: another one for each
 	function raw.new_library(loaded, number)
 		local prefix = "bind" .. number .. "_"
-		loaded = loaded or C
+		loaded = loaded or system.library()
 		return { kinds = {}, layouts = {}, endings = {}, empties = {}, callbacks = {}, callback_count = 0, through_count = 0, texts = {},
 			ids = {}, busy = 0, kept = {}, next_purge = 32, rounds = 0,
 			declare = function(text)
@@ -793,24 +741,7 @@ return function(outside)
 	function raw.result_of(call)
 		return call()
 	end
-	-- is_channel(descriptor) -> whether it's of a pipe or a socket, or was opened without the right to write, so that the
-	-- kernel refuses that to everybody who gets it. loaded: the C library, as core.load gives it
-	function raw.channel_test(loaded, constants)
-		local stat, lstat, buffer = loaded.calls.stat, loaded.calls.lstat, loaded.new.stat(1)
-		return function(number)
-			local path = "/proc/self/fd/" .. ("%d"):format(number)
-			-- The link itself says what the descriptor may do (tid_fd_update_inode in fs/proc/fd.c of Linux 7.3.5).
-			if not lstat(path, buffer) or bit.band(buffer:get_st_mode(0), constants.S_IFMT) ~= constants.S_IFLNK then
-				return false
-			elseif bit.band(buffer:get_st_mode(0), constants.S_IWUSR) == 0 then
-				return true
-			elseif not stat(path, buffer) then
-				return false
-			end
-			local kind = bit.band(buffer:get_st_mode(0), constants.S_IFMT)
-			return kind == constants.S_IFIFO or kind == constants.S_IFSOCK
-		end
-	end
+	raw.channel_test = system.channel_test
 	-- One table with functions, `new`, and constants, which constant_of(name) gives when they are first used.
 	function raw.all(library_name, functions, new, constant_of)
 		functions.new = new

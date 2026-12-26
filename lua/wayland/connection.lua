@@ -6,7 +6,7 @@
 --   conn.dead: why the connection ended, or nil while it works.
 local libc = require("c.libc")
 local sockets = require("linux.sockets")
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
 

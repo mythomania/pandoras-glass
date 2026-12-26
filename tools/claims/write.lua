@@ -63,7 +63,7 @@ for _, source in ipairs(SOURCES) do
 		end
 		names:close()
 	end
-	local library, trouble = open_library(entry, read, "x86_64")
+	local library, trouble = open_library(entry, read, "linux-x86_64")
 	assert(library, trouble and trouble.file .. ": " .. trouble.message)
 	local found = {}
 	readers[source.reader](function(path)

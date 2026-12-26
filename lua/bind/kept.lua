@@ -1,4 +1,4 @@
--- What was derived before, as one text for each library and architecture: the Lua of each wrapper, to be read by people
+-- What was derived before, as one text for each library and platform: the Lua of each wrapper, to be read by people
 -- too, with an index before it. tools/claims/keep.lua writes them. They are trusted like core.lua; docs/c.md, "What is
 -- kept between starts", says why they aren't a new way in.
 --
@@ -13,8 +13,8 @@
 --   call <name> <offset> <length>, layout <name> <offset> <length>    where its Lua is, after the first empty line
 --   values <offset>    where the constants start: constant <name> <number>, string <name> <text>
 --
--- kept.describe(entry, architecture) -> what stands after `entry`
--- kept.is_current(text, entry, architecture, digest) -> whether the entry and the inputs are what they were. digest(path):
+-- kept.describe(entry, platform) -> what stands after `entry`
+-- kept.is_current(text, entry, platform, digest) -> whether the entry and the inputs are what they were. digest(path):
 --   core.lua's
 -- kept.header(text, word) -> what stands after the word, or ""
 -- kept.select(text, names) -> Selected, or nil if a name isn't there
@@ -23,11 +23,11 @@ local wrappers = require("bind.wrappers")
 
 --: Entry = { name = String, version = String, headers = List(String), directories = List(String),
 --:     defines = Map(String, String), claims = List(String), root = String, kept = String,
---:     builds = Map(String, Map(String, String)) }
+--:     platforms = Optional(List(String)), builds = Map(String, Map(String, String)) }
 --   A library, for library.lua too. version: as claims name it, such as "harfbuzz 15.2.0". directories: each ends in "/",
---     and "ARCH" in it stands for the architecture. defines: what the build of the library defines. claims: paths of files.
+--     "ARCH" in it stands for the processor, and one that ends in "LIBC/" for those that the platform has. defines: what the build of the library defines. claims: paths of files.
 --     root: ends in "/"; the files that are named here are below it. kept: the path of what was derived before, with
---     "ARCH", or "". builds: for a library that can't say its version: by architecture and build id, or for a file by
+--     "PLATFORM", or "". platforms: those that it's kept for, or nil: those of Linux. builds: for a library that can't say its version: by platform and build id, or for a file by
 --     its digest
 --: local Description = wrappers.Description
 -- For problems: the file that asks for the names, and where each is in it.
@@ -48,9 +48,9 @@ function kept.header(text, word)
 	return text:match("\n" .. word .. " ([^\n]*)") or ""
 end
 
-function kept.describe(entry, architecture)
-	--: is(entry, Entry); is(architecture, String)
-	local parts = { entry.name, entry.version, architecture }
+function kept.describe(entry, platform)
+	--: is(entry, Entry); is(platform, String)
+	local parts = { entry.name, entry.version, platform }
 	local function add(list)
 		--: is(list, List(String))
 		for _, one in ipairs(list) do
@@ -70,9 +70,9 @@ function kept.describe(entry, architecture)
 	return table.concat(parts, " ")
 end
 
-function kept.is_current(text, entry, architecture, digest)
-	--: is(text, String); is(entry, Entry); is(architecture, String); is(digest, Function({ String }, { String }))
-	if kept.header(text, "entry") ~= kept.describe(entry, architecture) then
+function kept.is_current(text, entry, platform, digest)
+	--: is(text, String); is(entry, Entry); is(platform, String); is(digest, Function({ String }, { String }))
+	if kept.header(text, "entry") ~= kept.describe(entry, platform) then
 		return false
 	end
 	local head = text:sub(1, (text:find("\n\n", 1, true) or 1))

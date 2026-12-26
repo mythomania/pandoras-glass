@@ -14,7 +14,7 @@ for index = 5, #arguments do
 	left_out[arguments[index]] = true
 end
 local entry = require("bind.libraries")(outside.root .. "/")[name]
-local library = assert(require("bind.library")(entry, outside.read, outside.architecture))
+local library = assert(require("bind.library")(entry, outside.read, outside.platform))
 local names = library:callable()
 local plans = library:derive(names).library
 local bind = require("bind.core")(outside.for_bind())
