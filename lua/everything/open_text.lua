@@ -6,6 +6,8 @@
 --   text.field: what is typed (ui.field); begun: what the file had when it was opened; saved: what the Way's out() had besides, by name
 --     page(sheet) -> the page with the text itself, in a fixed-width font if it's code
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
+--     bytes(), file_bytes(): what the file would have if this were saved, and what it has. now(file, mine): these two, as bytes, are what the file has and what is here now, such as after another view changed them.
+--       is_settled(): nothing is being written, and nobody else has changed the file
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 --   open_text.whole_letters(begins) -> the beginning of a file without a letter that goes on after it. open_text.is_text(bytes)
 local changes = require("things.changes")
@@ -25,7 +27,7 @@ local M = {}
 
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
 --: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer }
---: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
 local MOST_BYTES = 4 * 2 ^ 20
@@ -286,7 +288,15 @@ local function open(around, coloring, join, told)
 		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil
-		end, closing = function()
+		end, bytes = function() return bytes_of(typed()) end, file_bytes = function() return bytes_of(given) end, now = function(file, mine)
+			--: is(file, String); is(mine, String)
+			given, theirs = shown_of(file), nil
+			local text = mine:sub(1, #MARK) == MARK and mine:sub(#MARK + 1) or mine
+			if ends == "\r\n" then text = text:gsub("\r\n", "\n") end
+			wrong(nil)
+			if text ~= typed() then replace_with(on, text) end
+			noted:wrote("unsaved")
+		end, is_settled = function() return theirs == nil and coming == nil end, closing = function()
 			if applying and applying.close(theirs == nil) then given = typed() end
 			applying = nil
 		end, close = function(tell)
@@ -359,6 +369,6 @@ local function open(around, coloring, join, told)
 end
 --: is_function(open, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}) }, {})
 
-M.is_text, M.whole_letters, M.open = is_text, whole_letters, open
+M.is_text, M.whole_letters, M.open, M.MOST_BYTES = is_text, whole_letters, open, MOST_BYTES
 
 return M
