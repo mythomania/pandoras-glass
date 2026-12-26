@@ -3,12 +3,13 @@ local mail = require("mails.mail")
 local results = require("results")
 local watching = require("watching")
 
---: Place = OneOf("Attachment.content", "Mail.subject", "MailContent.html", "MailContent.text", "NewMail.subject", "NewMail.text", "Search.subject", "Search.words")
+--: Place = OneOf("Attachment.content", "Mail.subject", "MailContent.html", "MailContent.text", "NewMail.html", "NewMail.subject", "NewMail.text", "Search.subject", "Search.words")
 --: Attachment = { name = String, content_type = String, content = watching.Content }
 --: MailContent = { text = Optional(watching.Content), html = Optional(watching.Content), attachments = List(Attachment) }
---: Mail = { is_same_as = Function({ mail.Mail }, { Boolean }), sender = Optional(mail.Person), recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = watching.Content, message_id = String, arrived_at_unix_seconds = Number, is_read = Boolean, is_flagged = Optional(Boolean), labels = List(String), read = Function({ results.Told(mail.MailContent) }, { results.Running }), mark_as_read = Function({ results.Told(mail.Mail) }, { results.Running }), mark_as_unread = Function({ results.Told(mail.Mail) }, { results.Running }), mark_as_flagged = Optional(Function({ results.Told(mail.Mail) }, { results.Running })), mark_as_unflagged = Optional(Function({ results.Told(mail.Mail) }, { results.Running })), set_labels = Optional(Function({ List(String), results.Told(mail.Mail) }, { results.Running })), move_to = Optional(Function({ mail.Mailbox, results.Told(results.Nothing) }, { results.Running })), move_to_trash = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), remove_for_good = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
---: NewMail = { recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = watching.Content, text = watching.Content, attachments = List(Attachment), replies_to = Optional(Mail) }
+--: Mail = { is_same_as = Function({ mail.Mail }, { Boolean }), sender = Optional(mail.Person), recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = watching.Content, reference = Optional(mail.Reference), arrived_at_unix_seconds = Number, is_read = Boolean, is_flagged = Optional(Boolean), labels = List(String), read = Function({ results.Told(mail.MailContent) }, { results.Running }), mark_as_read = Function({ results.Told(mail.Mail) }, { results.Running }), mark_as_unread = Function({ results.Told(mail.Mail) }, { results.Running }), mark_as_flagged = Optional(Function({ results.Told(mail.Mail) }, { results.Running })), mark_as_unflagged = Optional(Function({ results.Told(mail.Mail) }, { results.Running })), set_labels = Optional(Function({ List(String), results.Told(mail.Mail) }, { results.Running })), move_to = Optional(Function({ mail.Mailbox, results.Told(results.Nothing) }, { results.Running })), move_to_trash = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), remove_for_good = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), draft = Optional(mail.Draft) }
+--: NewMail = { recipients = List(mail.Person), copy_recipients = List(mail.Person), hidden_recipients = List(mail.Person), subject = watching.Content, text = watching.Content, html = Optional(watching.Content), attachments = List(Attachment), replies_to = Optional(mail.Reference) }
 --: Search = { words = Optional(watching.Content), sender = Optional(String), recipient = Optional(String), subject = Optional(watching.Content), label = Optional(String), is_read = Optional(Boolean), arrived_since_unix_seconds = Optional(Number), arrived_before_unix_seconds = Optional(Number) }
+--: SentCopy = { mail = NewMail, sent = mail.SentMail }
 --: Mail_read = { does = "mail.Mail.read", on = Mail, result = Optional(results.Result(MailContent)) }
 --: Mail_mark_as_read = { does = "mail.Mail.mark_as_read", on = Mail, result = Optional(results.Result(Mail)) }
 --: Mail_mark_as_unread = { does = "mail.Mail.mark_as_unread", on = Mail, result = Optional(results.Result(Mail)) }
@@ -18,21 +19,26 @@ local watching = require("watching")
 --: Mail_move_to = { does = "mail.Mail.move_to", on = Mail, given = mail.Mailbox, result = Optional(results.Result(results.Nothing)) }
 --: Mail_move_to_trash = { does = "mail.Mail.move_to_trash", on = Mail, result = Optional(results.Result(results.Nothing)) }
 --: Mail_remove_for_good = { does = "mail.Mail.remove_for_good", on = Mail, result = Optional(results.Result(results.Nothing)) }
+--: Draft_read = { does = "mail.Draft.read", on = mail.Draft, result = Optional(results.Result(results.WithLosses(NewMail))) }
+--: Draft_replace = { does = "mail.Draft.replace", on = mail.Draft, given = NewMail, result = Optional(results.Result(results.WithLosses(Mail))) }
 --: Mailbox_list_mails = { does = "mail.Mailbox.list_mails", on = mail.Mailbox, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
 --: Mailbox_follow_new_mails = { does = "mail.Mailbox.follow_new_mails", on = mail.Mailbox, heard = Optional(watching.Heard(Mail)) }
 --: Mailbox_search = { does = "mail.Mailbox.search", on = mail.Mailbox, given = Search, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
 --: Mailbox_add_draft = { does = "mail.Mailbox.add_draft", on = mail.Mailbox, given = NewMail, result = Optional(results.Result(Mail)) }
+--: Mailbox_add_sent_mail = { does = "mail.Mailbox.add_sent_mail", on = mail.Mailbox, given = SentCopy, result = Optional(results.Result(Mail)) }
+--: Mailbox_rename = { does = "mail.Mailbox.rename", on = mail.Mailbox, given = String, result = Optional(results.Result(mail.Mailbox)) }
 --: Mailbox_remove_with_all_mails = { does = "mail.Mailbox.remove_with_all_mails", on = mail.Mailbox, result = Optional(results.Result(results.Nothing)) }
 --: MailAccount_list_mailboxes = { does = "mail.MailAccount.list_mailboxes", on = mail.MailAccount, result = Optional(results.Result(List(mail.Mailbox))) }
 --: MailAccount_add_mailbox = { does = "mail.MailAccount.add_mailbox", on = mail.MailAccount, given = String, result = Optional(results.Result(mail.Mailbox)) }
 --: MailSender_send_mail = { does = "mail.MailSender.send_mail", on = mail.MailSender, given = NewMail, result = Optional(results.Result(mail.SentMail)) }
---: Call = OneOf(Mail_read, Mail_mark_as_read, Mail_mark_as_unread, Mail_mark_as_flagged, Mail_mark_as_unflagged, Mail_set_labels, Mail_move_to, Mail_move_to_trash, Mail_remove_for_good, Mailbox_list_mails, Mailbox_follow_new_mails, Mailbox_search, Mailbox_add_draft, Mailbox_remove_with_all_mails, MailAccount_list_mailboxes, MailAccount_add_mailbox, MailSender_send_mail)
+--: Call = OneOf(Mail_read, Mail_mark_as_read, Mail_mark_as_unread, Mail_mark_as_flagged, Mail_mark_as_unflagged, Mail_set_labels, Mail_move_to, Mail_move_to_trash, Mail_remove_for_good, Draft_read, Draft_replace, Mailbox_list_mails, Mailbox_follow_new_mails, Mailbox_search, Mailbox_add_draft, Mailbox_add_sent_mail, Mailbox_rename, Mailbox_remove_with_all_mails, MailAccount_list_mailboxes, MailAccount_add_mailbox, MailSender_send_mail)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Mail = Optional(Function({ Mail }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
+--: Visitor = { Mail = Optional(Function({ Mail }, {})), Draft = Optional(Function({ mail.Draft }, {})), Mailbox = Optional(Function({ mail.Mailbox }, {})), MailAccount = Optional(Function({ mail.MailAccount }, {})), MailSender = Optional(Function({ mail.MailSender }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
 local Mail_originals = weak_map() --: is(Mail_originals, Map(mail.Mail, mail.Mail))
+local Draft_originals = weak_map() --: is(Draft_originals, Map(mail.Draft, mail.Draft))
 local Mailbox_originals = weak_map() --: is(Mailbox_originals, Map(mail.Mailbox, mail.Mailbox))
 local MailAccount_originals = weak_map() --: is(MailAccount_originals, Map(mail.MailAccount, mail.MailAccount))
 local MailSender_originals = weak_map() --: is(MailSender_originals, Map(mail.MailSender, mail.MailSender))
@@ -51,7 +57,7 @@ end
 --: is_function(kinds.Person, { Watcher }, { watching.Kind(mail.Person, mail.Person) })
 function texts.Person(value)
 	--: is(value, mail.Person)
-	return "Person { name = " .. watching.quoted(value.name) .. ", address = " .. watching.quoted(value.address) .. " }"
+	return watching.fields("Person", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
 end
 
 function kinds.Attachment(watcher)
@@ -67,7 +73,7 @@ end
 --: is_function(kinds.Attachment, { Watcher }, { watching.Kind(mail.Attachment, Attachment) })
 function texts.Attachment(value)
 	--: is(value, Attachment)
-	return "Attachment { name = " .. watching.quoted(value.name) .. ", content_type = " .. watching.quoted(value.content_type) .. ", content = " .. watching.content_text(value.content) .. " }"
+	return watching.fields("Attachment", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.MailContent(watcher)
@@ -83,14 +89,23 @@ end
 --: is_function(kinds.MailContent, { Watcher }, { watching.Kind(mail.MailContent, MailContent) })
 function texts.MailContent(value)
 	--: is(value, MailContent)
-	return "MailContent { text = " .. watching.optional_text(watching.content_text)(value.text) .. ", html = " .. watching.optional_text(watching.content_text)(value.html) .. ", attachments = " .. watching.list_text(texts.Attachment)(value.attachments) .. " }"
+	return watching.fields("MailContent", watching.field("text", watching.optional_text(watching.content_text)(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.Attachment)(value.attachments)))
+end
+
+function kinds.Reference(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Reference, { Watcher }, { watching.Kind(mail.Reference, mail.Reference) })
+function texts.Reference(value)
+	--: is(value, mail.Reference)
+	return watching.fields("Reference", watching.field("message_id", watching.quoted(value.message_id)) .. watching.field("earlier_message_ids", watching.list_text(watching.quoted)(value.earlier_message_ids)))
 end
 
 function kinds.Mail(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, mail.Mail)
-		local own = { is_same_as = value.is_same_as, sender = value.sender, recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = watching.content(keeps(watcher, "Mail.subject")).note(value.subject), message_id = value.message_id, arrived_at_unix_seconds = value.arrived_at_unix_seconds, is_read = value.is_read, is_flagged = value.is_flagged, labels = value.labels, read = value.read, mark_as_read = value.mark_as_read, mark_as_unread = value.mark_as_unread, mark_as_flagged = value.mark_as_flagged, mark_as_unflagged = value.mark_as_unflagged, set_labels = value.set_labels, move_to = value.move_to, move_to_trash = value.move_to_trash, remove_for_good = value.remove_for_good } --: is(own, Mail)
+		local own = { is_same_as = value.is_same_as, sender = value.sender, recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = watching.content(keeps(watcher, "Mail.subject")).note(value.subject), reference = value.reference, arrived_at_unix_seconds = value.arrived_at_unix_seconds, is_read = value.is_read, is_flagged = value.is_flagged, labels = value.labels, read = value.read, mark_as_read = value.mark_as_read, mark_as_unread = value.mark_as_unread, mark_as_flagged = value.mark_as_flagged, mark_as_unflagged = value.mark_as_unflagged, set_labels = value.set_labels, move_to = value.move_to, move_to_trash = value.move_to_trash, remove_for_good = value.remove_for_good, draft = value.draft } --: is(own, Mail)
 		if keeps(watcher, "Mail.subject") then Mail_whole[own] = value end
 		return own
 	end
@@ -120,7 +135,7 @@ function kinds.Mail(watcher)
 			copy_recipients = value.copy_recipients,
 			hidden_recipients = value.hidden_recipients,
 			subject = value.subject,
-			message_id = value.message_id,
+			reference = value.reference,
 			arrived_at_unix_seconds = value.arrived_at_unix_seconds,
 			is_read = value.is_read,
 			is_flagged = value.is_flagged,
@@ -167,6 +182,7 @@ function kinds.Mail(watcher)
 				local call = { does = "mail.Mail.remove_for_good", on = on(), result = result } --: is(call, Mail_remove_for_good)
 				return call
 			end) or nil,
+			draft = watching.optional(kinds.Draft(watcher)).wrap(value.draft),
 		} --: is(wrapped, mail.Mail)
 		kept[1] = wrapped
 		Mail_originals[wrapped] = value
@@ -178,12 +194,58 @@ end
 --: is_function(kinds.Mail, { Watcher }, { watching.Kind(mail.Mail, Mail) })
 function texts.Mail(value)
 	--: is(value, Mail)
-	return "Mail { sender = " .. watching.optional_text(texts.Person)(value.sender) .. ", recipients = " .. watching.list_text(texts.Person)(value.recipients) .. ", copy_recipients = " .. watching.list_text(texts.Person)(value.copy_recipients) .. ", hidden_recipients = " .. watching.list_text(texts.Person)(value.hidden_recipients) .. ", subject = " .. watching.content_text(value.subject) .. ", message_id = " .. watching.quoted(value.message_id) .. ", arrived_at_unix_seconds = " .. watching.number_text(value.arrived_at_unix_seconds) .. ", is_read = " .. watching.boolean_text(value.is_read) .. ", is_flagged = " .. watching.optional_text(watching.boolean_text)(value.is_flagged) .. ", labels = " .. watching.list_text(watching.quoted)(value.labels) .. " }"
+	return watching.fields("Mail", watching.field("sender", watching.optional_text(texts.Person)(value.sender)) .. watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("arrived_at_unix_seconds", watching.number_text(value.arrived_at_unix_seconds)) .. watching.field("is_read", watching.boolean_text(value.is_read)) .. watching.field("is_flagged", watching.optional_text(watching.boolean_text)(value.is_flagged)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("draft", watching.optional_text(texts.Draft)(value.draft)))
 end
 function walks.Mail(value, visitor)
 	--: is(value, Mail)
 	--: is(visitor, Visitor)
 	local take = visitor.Mail
+	if take then take(value) end
+	watching.walk_optional(walks.Draft)(value.draft, visitor)
+end
+
+function kinds.Draft(watcher)
+	--: is(watcher, Watcher)
+	local function unwrap(value)
+		--: is(value, mail.Draft)
+		return Draft_originals[value] or value
+	end
+	--: is_function(unwrap, { mail.Draft }, { mail.Draft })
+	local function wrap(value)
+		--: is(value, mail.Draft)
+		local own_read = value.read
+		local own_replace = value.replace
+		local kept = {} --: is(kept, List(mail.Draft))
+		local function on() return kept[1] or value end
+		local wrapped = {
+			read = watching.called(own_read, watching.with_losses(kinds.NewMail(watcher)), watcher.began, function(result)
+				local call = { does = "mail.Draft.read", on = on(), result = result } --: is(call, Draft_read)
+				return call
+			end),
+			replace = own_replace and function(given, told)
+			local given_noted = kinds.NewMail(watcher).note(given)
+			return watching.called(function(own_told) return own_replace(kinds.NewMail(watcher).unwrap(given), own_told) end, watching.with_losses(kinds.Mail(watcher)), watcher.began, function(result)
+				local call = { does = "mail.Draft.replace", on = on(), given = given_noted, result = result } --: is(call, Draft_replace)
+				return call
+			end)(told)
+		end or nil,
+		} --: is(wrapped, mail.Draft)
+		kept[1] = wrapped
+		Draft_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { mail.Draft }, { mail.Draft })
+	return { wrap = wrap, unwrap = unwrap, note = function(value) return value end }
+end
+--: is_function(kinds.Draft, { Watcher }, { watching.Kind(mail.Draft, mail.Draft) })
+function texts.Draft(_)
+	--: is(_, mail.Draft)
+	return "Draft"
+end
+function walks.Draft(value, visitor)
+	--: is(value, mail.Draft)
+	--: is(visitor, Visitor)
+	local take = visitor.Draft
 	if take then take(value) end
 end
 
@@ -191,39 +253,16 @@ function kinds.NewMail(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, mail.NewMail)
-		local own = { recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = watching.content(keeps(watcher, "NewMail.subject")).note(value.subject), text = watching.content(keeps(watcher, "NewMail.text")).note(value.text), attachments = watching.list(kinds.Attachment(watcher)).note(value.attachments), replies_to = watching.optional(kinds.Mail(watcher)).note(value.replies_to) } --: is(own, NewMail)
+		local own = { recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = watching.content(keeps(watcher, "NewMail.subject")).note(value.subject), text = watching.content(keeps(watcher, "NewMail.text")).note(value.text), html = watching.optional(watching.content(keeps(watcher, "NewMail.html"))).note(value.html), attachments = watching.list(kinds.Attachment(watcher)).note(value.attachments), replies_to = value.replies_to } --: is(own, NewMail)
 		return own
 	end
 	--: is_function(note, { mail.NewMail }, { NewMail })
-	local function unwrap(value)
-		--: is(value, mail.NewMail)
-		return { recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = value.subject, text = value.text, attachments = value.attachments, replies_to = watching.optional(kinds.Mail(watcher)).unwrap(value.replies_to) }
-	end
-	--: is_function(unwrap, { mail.NewMail }, { mail.NewMail })
-	local function wrap(value)
-		--: is(value, mail.NewMail)
-		return {
-			recipients = value.recipients,
-			copy_recipients = value.copy_recipients,
-			hidden_recipients = value.hidden_recipients,
-			subject = value.subject,
-			text = value.text,
-			attachments = value.attachments,
-			replies_to = watching.optional(kinds.Mail(watcher)).wrap(value.replies_to),
-		}
-	end
-	--: is_function(wrap, { mail.NewMail }, { mail.NewMail })
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
 --: is_function(kinds.NewMail, { Watcher }, { watching.Kind(mail.NewMail, NewMail) })
 function texts.NewMail(value)
 	--: is(value, NewMail)
-	return "NewMail { recipients = " .. watching.list_text(texts.Person)(value.recipients) .. ", copy_recipients = " .. watching.list_text(texts.Person)(value.copy_recipients) .. ", hidden_recipients = " .. watching.list_text(texts.Person)(value.hidden_recipients) .. ", subject = " .. watching.content_text(value.subject) .. ", text = " .. watching.content_text(value.text) .. ", attachments = " .. watching.list_text(texts.Attachment)(value.attachments) .. ", replies_to = " .. watching.optional_text(texts.Mail)(value.replies_to) .. " }"
-end
-function walks.NewMail(value, visitor)
-	--: is(value, NewMail)
-	--: is(visitor, Visitor)
-	watching.walk_optional(walks.Mail)(value.replies_to, visitor)
+	return watching.fields("NewMail", watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.Attachment)(value.attachments)) .. watching.field("replies_to", watching.optional_text(texts.Reference)(value.replies_to)))
 end
 
 function kinds.Search(watcher)
@@ -239,7 +278,7 @@ end
 --: is_function(kinds.Search, { Watcher }, { watching.Kind(mail.Search, Search) })
 function texts.Search(value)
 	--: is(value, Search)
-	return "Search { words = " .. watching.optional_text(watching.content_text)(value.words) .. ", sender = " .. watching.optional_text(watching.quoted)(value.sender) .. ", recipient = " .. watching.optional_text(watching.quoted)(value.recipient) .. ", subject = " .. watching.optional_text(watching.content_text)(value.subject) .. ", label = " .. watching.optional_text(watching.quoted)(value.label) .. ", is_read = " .. watching.optional_text(watching.boolean_text)(value.is_read) .. ", arrived_since_unix_seconds = " .. watching.optional_text(watching.number_text)(value.arrived_since_unix_seconds) .. ", arrived_before_unix_seconds = " .. watching.optional_text(watching.number_text)(value.arrived_before_unix_seconds) .. " }"
+	return watching.fields("Search", watching.field("words", watching.optional_text(watching.content_text)(value.words)) .. watching.field("sender", watching.optional_text(watching.quoted)(value.sender)) .. watching.field("recipient", watching.optional_text(watching.quoted)(value.recipient)) .. watching.field("subject", watching.optional_text(watching.content_text)(value.subject)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("is_read", watching.optional_text(watching.boolean_text)(value.is_read)) .. watching.field("arrived_since_unix_seconds", watching.optional_text(watching.number_text)(value.arrived_since_unix_seconds)) .. watching.field("arrived_before_unix_seconds", watching.optional_text(watching.number_text)(value.arrived_before_unix_seconds)))
 end
 
 function kinds.MailboxUse(_)
@@ -264,6 +303,8 @@ function kinds.Mailbox(watcher)
 		local own_follow_new_mails = value.follow_new_mails
 		local own_search = value.search
 		local own_add_draft = value.add_draft
+		local own_add_sent_mail = value.add_sent_mail
+		local own_rename = value.rename
 		local own_remove_with_all_mails = value.remove_with_all_mails
 		local kept = {} --: is(kept, List(mail.Mailbox))
 		local function on() return kept[1] or value end
@@ -292,6 +333,20 @@ function kinds.Mailbox(watcher)
 				return call
 			end)(told)
 		end or nil,
+			add_sent_mail = own_add_sent_mail and function(given, told)
+			local given_noted = kinds.SentCopy(watcher).note(given)
+			return watching.called(function(own_told) return own_add_sent_mail(kinds.SentCopy(watcher).unwrap(given), own_told) end, kinds.Mail(watcher), watcher.began, function(result)
+				local call = { does = "mail.Mailbox.add_sent_mail", on = on(), given = given_noted, result = result } --: is(call, Mailbox_add_sent_mail)
+				return call
+			end)(told)
+		end or nil,
+			rename = own_rename and function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_rename(watching.text.unwrap(given), own_told) end, kinds.Mailbox(watcher), watcher.began, function(result)
+				local call = { does = "mail.Mailbox.rename", on = on(), given = given_noted, result = result } --: is(call, Mailbox_rename)
+				return call
+			end)(told)
+		end or nil,
 			remove_with_all_mails = own_remove_with_all_mails and watching.called(own_remove_with_all_mails, watching.nothing, watcher.began, function(result)
 				local call = { does = "mail.Mailbox.remove_with_all_mails", on = on(), result = result } --: is(call, Mailbox_remove_with_all_mails)
 				return call
@@ -307,7 +362,7 @@ end
 --: is_function(kinds.Mailbox, { Watcher }, { watching.Kind(mail.Mailbox, mail.Mailbox) })
 function texts.Mailbox(value)
 	--: is(value, mail.Mailbox)
-	return "Mailbox { name = " .. watching.quoted(value.name) .. ", is_for = " .. texts.MailboxUse(value.is_for) .. " }"
+	return watching.fields("Mailbox", watching.field("name", watching.quoted(value.name)) .. watching.field("is_for", texts.MailboxUse(value.is_for)))
 end
 function walks.Mailbox(value, visitor)
 	--: is(value, mail.Mailbox)
@@ -367,7 +422,7 @@ end
 --: is_function(kinds.Unreached, { Watcher }, { watching.Kind(mail.Unreached, mail.Unreached) })
 function texts.Unreached(value)
 	--: is(value, mail.Unreached)
-	return "Unreached { person = " .. texts.Person(value.person) .. ", why = " .. watching.quoted(value.why) .. " }"
+	return watching.fields("Unreached", watching.field("person", texts.Person(value.person)) .. watching.field("why", watching.quoted(value.why)))
 end
 
 function kinds.SentMail(_)
@@ -376,7 +431,23 @@ end
 --: is_function(kinds.SentMail, { Watcher }, { watching.Kind(mail.SentMail, mail.SentMail) })
 function texts.SentMail(value)
 	--: is(value, mail.SentMail)
-	return "SentMail { not_sent_to = " .. watching.list_text(texts.Unreached)(value.not_sent_to) .. " }"
+	return watching.fields("SentMail", watching.field("not_sent_to", watching.list_text(texts.Unreached)(value.not_sent_to)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("sent_at_unix_seconds", watching.number_text(value.sent_at_unix_seconds)))
+end
+
+function kinds.SentCopy(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, mail.SentCopy)
+		local own = { mail = kinds.NewMail(watcher).note(value.mail), sent = value.sent } --: is(own, SentCopy)
+		return own
+	end
+	--: is_function(note, { mail.SentCopy }, { SentCopy })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.SentCopy, { Watcher }, { watching.Kind(mail.SentCopy, SentCopy) })
+function texts.SentCopy(value)
+	--: is(value, SentCopy)
+	return watching.fields("SentCopy", watching.field("mail", texts.NewMail(value.mail)) .. watching.field("sent", texts.SentMail(value.sent)))
 end
 
 function kinds.MailSender(watcher)
@@ -418,6 +489,27 @@ function walks.MailSender(value, visitor)
 	local take = visitor.MailSender
 	if take then take(value) end
 end
+
+function M.Mail(value, watcher)
+	--: is(value, mail.Mail)
+	--: is(watcher, Watcher)
+	return kinds.Mail(watcher).wrap(value)
+end
+--: is_function(M.Mail, { mail.Mail, Watcher }, { mail.Mail })
+
+function M.Draft(value, watcher)
+	--: is(value, mail.Draft)
+	--: is(watcher, Watcher)
+	return kinds.Draft(watcher).wrap(value)
+end
+--: is_function(M.Draft, { mail.Draft, Watcher }, { mail.Draft })
+
+function M.Mailbox(value, watcher)
+	--: is(value, mail.Mailbox)
+	--: is(watcher, Watcher)
+	return kinds.Mailbox(watcher).wrap(value)
+end
+--: is_function(M.Mailbox, { mail.Mailbox, Watcher }, { mail.Mailbox })
 
 function M.MailAccount(value, watcher)
 	--: is(value, mail.MailAccount)
@@ -466,6 +558,11 @@ function M.visit(call, visitor)
 		walks.Mail(call.on, visitor)
 	elseif call.does == "mail.Mail.remove_for_good" then
 		walks.Mail(call.on, visitor)
+	elseif call.does == "mail.Draft.read" then
+		walks.Draft(call.on, visitor)
+	elseif call.does == "mail.Draft.replace" then
+		walks.Draft(call.on, visitor)
+		watching.walk_result(watching.walk_losses(walks.Mail))(call.result, visitor)
 	elseif call.does == "mail.Mailbox.list_mails" then
 		walks.Mailbox(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Mail))(call.result, visitor)
@@ -477,8 +574,13 @@ function M.visit(call, visitor)
 		watching.walk_result(watching.walk_some(walks.Mail))(call.result, visitor)
 	elseif call.does == "mail.Mailbox.add_draft" then
 		walks.Mailbox(call.on, visitor)
-		walks.NewMail(call.given, visitor)
 		watching.walk_result(walks.Mail)(call.result, visitor)
+	elseif call.does == "mail.Mailbox.add_sent_mail" then
+		walks.Mailbox(call.on, visitor)
+		watching.walk_result(walks.Mail)(call.result, visitor)
+	elseif call.does == "mail.Mailbox.rename" then
+		walks.Mailbox(call.on, visitor)
+		watching.walk_result(walks.Mailbox)(call.result, visitor)
 	elseif call.does == "mail.Mailbox.remove_with_all_mails" then
 		walks.Mailbox(call.on, visitor)
 	elseif call.does == "mail.MailAccount.list_mailboxes" then
@@ -489,7 +591,6 @@ function M.visit(call, visitor)
 		watching.walk_result(walks.Mailbox)(call.result, visitor)
 	else
 		walks.MailSender(call.on, visitor)
-		walks.NewMail(call.given, visitor)
 	end
 end
 
@@ -513,6 +614,10 @@ function M.to_text(call)
 		return texts.Mail(call.on) .. ": move_to_trash()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "mail.Mail.remove_for_good" then
 		return texts.Mail(call.on) .. ": remove_for_good()" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "mail.Draft.read" then
+		return texts.Draft(call.on) .. ": read()" .. watching.result_text(watching.losses_text(texts.NewMail))(call.result)
+	elseif call.does == "mail.Draft.replace" then
+		return texts.Draft(call.on) .. ": replace(" .. texts.NewMail(call.given) .. ")" .. watching.result_text(watching.losses_text(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.list_mails" then
 		return texts.Mailbox(call.on) .. ": list_mails(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.follow_new_mails" then
@@ -521,6 +626,10 @@ function M.to_text(call)
 		return texts.Mailbox(call.on) .. ": search(" .. texts.Search(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Mail))(call.result)
 	elseif call.does == "mail.Mailbox.add_draft" then
 		return texts.Mailbox(call.on) .. ": add_draft(" .. texts.NewMail(call.given) .. ")" .. watching.result_text(texts.Mail)(call.result)
+	elseif call.does == "mail.Mailbox.add_sent_mail" then
+		return texts.Mailbox(call.on) .. ": add_sent_mail(" .. texts.SentCopy(call.given) .. ")" .. watching.result_text(texts.Mail)(call.result)
+	elseif call.does == "mail.Mailbox.rename" then
+		return texts.Mailbox(call.on) .. ": rename(" .. watching.quoted(call.given) .. ")" .. watching.result_text(texts.Mailbox)(call.result)
 	elseif call.does == "mail.Mailbox.remove_with_all_mails" then
 		return texts.Mailbox(call.on) .. ": remove_with_all_mails()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "mail.MailAccount.list_mailboxes" then
@@ -533,4 +642,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M
