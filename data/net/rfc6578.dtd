@@ -1,0 +1,6 @@
+<!-- From RFC6578 by tools/net/extract.lua. -->
+<!ELEMENT sync-token #PCDATA> <!-- property -->
+<!ELEMENT sync-collection (sync-token, sync-level, limit?, prop)>
+<!ELEMENT sync-token CDATA> <!-- property -->
+<!ELEMENT sync-level CDATA>
+<!ELEMENT multistatus (response*, responsedescription?, sync-token?) >

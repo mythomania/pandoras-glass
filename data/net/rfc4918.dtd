@@ -1,0 +1,42 @@
+<!-- From RFC4918 by tools/net/extract.lua. -->
+<!ELEMENT activelock (lockscope, locktype, depth, owner?, timeout?, locktoken?, lockroot)>
+<!ELEMENT allprop EMPTY >
+<!ELEMENT collection EMPTY >
+<!ELEMENT depth (#PCDATA) >
+<!ELEMENT error ANY >
+<!ELEMENT exclusive EMPTY >
+<!ELEMENT href (#PCDATA)>
+<!ELEMENT include ANY >
+<!ELEMENT location (href)>
+<!ELEMENT lockentry (lockscope, locktype) >
+<!ELEMENT lockinfo (lockscope, locktype, owner?) >
+<!ELEMENT lockroot (href) >
+<!ELEMENT lockscope (exclusive | shared) >
+<!ELEMENT locktoken (href) >
+<!ELEMENT locktype (write) >
+<!ELEMENT multistatus (response*, responsedescription?) >
+<!ELEMENT owner ANY >
+<!ELEMENT prop ANY >
+<!ELEMENT propertyupdate (remove | set)+ >
+<!ELEMENT propfind ( propname | (allprop, include?) | prop ) >
+<!ELEMENT propname EMPTY >
+<!ELEMENT propstat (prop, status, error?, responsedescription?) >
+<!ELEMENT remove (prop) >
+<!ELEMENT response (href, ((href*, status)|(propstat+)), error?, responsedescription? , location?) >
+<!ELEMENT responsedescription (#PCDATA) >
+<!ELEMENT set (prop) >
+<!ELEMENT shared EMPTY >
+<!ELEMENT status (#PCDATA) >
+<!ELEMENT timeout (#PCDATA) >
+<!ELEMENT write EMPTY >
+<!ELEMENT creationdate (#PCDATA) > <!-- property -->
+<!ELEMENT displayname (#PCDATA) > <!-- property -->
+<!ELEMENT getcontentlanguage (#PCDATA) > <!-- property -->
+<!ELEMENT getcontentlength (#PCDATA) > <!-- property -->
+<!ELEMENT getcontenttype (#PCDATA) > <!-- property -->
+<!ELEMENT getetag (#PCDATA) > <!-- property -->
+<!ELEMENT getlastmodified (#PCDATA) > <!-- property -->
+<!ELEMENT lockdiscovery (activelock)* > <!-- property -->
+<!ELEMENT supportedlock (lockentry)* > <!-- property -->
+<!ELEMENT lock-token-submitted (href+) >
+<!ELEMENT no-conflicting-lock (href)* >

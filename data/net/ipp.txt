@@ -1,0 +1,1816 @@
+# From IANA's registry ipp-registrations by tools/net/extract.lua. attribute: collection, name, member (or -), syntax. =: with the members of another
+attribute	Document Description	document-name	-	name(MAX)
+attribute	Document Status	attributes-charset	-	charset
+attribute	Document Status	attributes-natural-language	-	naturalLanguage
+attribute	Document Status	chamber-humidity-actual	-	1setOf integer(0:100)
+attribute	Document Status	chamber-temperature-actual	-	1setOf integer(-273:MAX)
+attribute	Document Status	copies-actual	-	1setOf integer(1:MAX)
+attribute	Document Status	cover-back-actual	-	1setOf collection
+attribute	Document Status	cover-back-actual	=	cover-back
+attribute	Document Status	cover-front-actual	-	1setOf collection
+attribute	Document Status	cover-front-actual	=	cover-front
+attribute	Document Status	date-time-at-completed	-	dateTime | no-value
+attribute	Document Status	date-time-at-created	-	dateTime
+attribute	Document Status	date-time-at-creation	-	dateTime
+attribute	Document Status	date-time-at-processing	-	dateTime | no-value
+attribute	Document Status	detailed-status-messages	-	1setOf text(MAX)
+attribute	Document Status	document-access-errors	-	1setOf text(MAX)
+attribute	Document Status	document-charset	-	charset
+attribute	Document Status	document-format	-	mimeMediaType
+attribute	Document Status	document-format-detected	-	mimeMediaType
+attribute	Document Status	document-format-ready	-	1setOf mimeMediaType
+attribute	Document Status	document-job-id	-	integer(1:MAX)
+attribute	Document Status	document-job-uri	-	uri
+attribute	Document Status	document-message	-	text(MAX)
+attribute	Document Status	document-metadata	-	1setOf octetString(MAX)
+attribute	Document Status	document-natural-language	-	naturalLanguage
+attribute	Document Status	document-number	-	integer(1:MAX)
+attribute	Document Status	document-printer-uri	-	uri
+attribute	Document Status	document-resource-ids	-	1setOf integer(1:MAX)
+attribute	Document Status	document-state	-	type1 enum
+attribute	Document Status	document-state-message	-	text(MAX)
+attribute	Document Status	document-state-reasons	-	1setOf type2 keyword
+attribute	Document Status	document-uri	-	uri
+attribute	Document Status	document-uuid	-	uri
+attribute	Document Status	errors-count	-	integer(0:MAX)
+attribute	Document Status	finishings-actual	-	1setOf type2 enum
+attribute	Document Status	finishings-col-actual	-	1setOf collection
+attribute	Document Status	finishings-col-actual	=	finishings-col
+attribute	Document Status	force-front-side-actual	-	1setOf integer(1:MAX)
+attribute	Document Status	imposition-template-actual	-	1setOf type2 keyword | name
+attribute	Document Status	impressions	-	integer(0:MAX)
+attribute	Document Status	impressions-col	-	collection
+attribute	Document Status	impressions-col	blank	integer(0:MAX)
+attribute	Document Status	impressions-col	blank-two-sided	integer(0:MAX)
+attribute	Document Status	impressions-col	full-color	integer(0:MAX)
+attribute	Document Status	impressions-col	full-color-two-sided	integer(0:MAX)
+attribute	Document Status	impressions-col	highlight-color	integer(0:MAX)
+attribute	Document Status	impressions-col	highlight-color-two-sided	integer(0:MAX)
+attribute	Document Status	impressions-col	monochrome	integer(0:MAX)
+attribute	Document Status	impressions-col	monochrome-two-sided	integer(0:MAX)
+attribute	Document Status	impressions-completed	-	integer(0:MAX)
+attribute	Document Status	impressions-completed-col	-	collection
+attribute	Document Status	impressions-completed-col	=	impressions-col
+attribute	Document Status	input-attributes-actual	-	collection
+attribute	Document Status	insert-sheet-actual(deprecated)	=	insert-sheet
+attribute	Document Status	k-octets	-	integer(0:MAX)
+attribute	Document Status	k-octets-processed	-	integer(0:MAX)
+attribute	Document Status	last-document	-	boolean
+attribute	Document Status	materials-col-actual	-	1setOf collection
+attribute	Document Status	media-actual	-	1setOf type2 keyword | name
+attribute	Document Status	media-col-actual	-	1setOf collection
+attribute	Document Status	media-col-actual	=	media-col
+attribute	Document Status	media-sheets	-	integer(0:MAX)
+attribute	Document Status	media-sheets-col	-	collection
+attribute	Document Status	media-sheets-col	blank	integer(0:MAX)
+attribute	Document Status	media-sheets-col	full-color	integer(0:MAX)
+attribute	Document Status	media-sheets-col	highlight-color	integer(0:MAX)
+attribute	Document Status	media-sheets-col	monochrome	integer(0:MAX)
+attribute	Document Status	media-sheets-completed	-	integer(0:MAX)
+attribute	Document Status	media-sheets-completed-col	-	collection
+attribute	Document Status	media-sheets-completed-col	=	media-sheets-col
+attribute	Document Status	more-info	-	uri
+attribute	Document Status	multiple-object-handling-actual	-	type2 keyword
+attribute	Document Status	number-up-actual	-	1setOf integer
+attribute	Document Status	orientation-requested-actual	-	1setOf type2 enum
+attribute	Document Status	output-attributes-actual	-	collection
+attribute	Document Status	output-bin-actual	-	1setOf name(MAX)
+attribute	Document Status	output-device-assigned	-	name(127)
+attribute	Document Status	output-device-document-state	-	type2 enum
+attribute	Document Status	output-device-document-state-message	-	text(MAX)
+attribute	Document Status	output-device-document-state-reasons	-	1setOf type2 keyword
+attribute	Document Status	page-delivery-actual	-	1setOf type2 keyword
+attribute	Document Status	page-order-received-actual	-	1setOf type2 keyword
+attribute	Document Status	page-ranges-actual	-	1setOf rangeOfInteger(1:MAX)
+attribute	Document Status	pages	-	integer(0:MAX)
+attribute	Document Status	pages-col	-	collection
+attribute	Document Status	pages-col	full-color	integer(0:MAX)
+attribute	Document Status	pages-col	monochrome	integer(0:MAX)
+attribute	Document Status	pages-completed	-	integer(0:MAX)
+attribute	Document Status	pages-completed-col	-	collection
+attribute	Document Status	pages-completed-col	=	pages-col
+attribute	Document Status	platform-temperature-actual	-	1setOf integer(-273:MAX)
+attribute	Document Status	print-accuracy-actual	-	collection
+attribute	Document Status	print-base-actual	-	1setOf type2 keyword
+attribute	Document Status	print-color-mode-actual	-	1setOf type2 keyword
+attribute	Document Status	print-content-optimize-actual	-	1setOf type2 keyword
+attribute	Document Status	print-objects-actual	-	1setOf collection
+attribute	Document Status	print-quality-actual	-	1setOf type2 enum
+attribute	Document Status	print-supports-actual	-	1setOf type2 keyword
+attribute	Document Status	printer-resolution-actual	-	1setOf resolution
+attribute	Document Status	printer-up-time	-	integer(1:MAX)
+attribute	Document Status	separator-sheets-actual	-	1setOf collection
+attribute	Document Status	separator-sheets-actual	=	separator-sheets
+attribute	Document Status	sides-actual	-	1setOf type2 keyword
+attribute	Document Status	time-at-completed	-	integer(MIN:MAX) | no-value
+attribute	Document Status	time-at-creation	-	integer(MIN:MAX)
+attribute	Document Status	time-at-processing	-	integer(MIN:MAX) | no-value
+attribute	Document Status	warnings-count	-	integer(0:MAX)
+attribute	Document Status	x-image-position-actual	-	1setOf type2 keyword
+attribute	Document Status	x-image-shift-actual	-	1setOf integer(MIN:MAX)
+attribute	Document Status	x-side1-image-shift-actual	-	1setOf integer(MIN:MAX)
+attribute	Document Status	x-side2-image-shift-actual	-	1setOf integer(MIN:MAX)
+attribute	Document Status	y-image-position-actual	-	1setOf type2 keyword
+attribute	Document Status	y-image-shift-actual	-	1setOf integer(MIN:MAX)
+attribute	Document Status	y-side1-image-shift-actual	-	1setOf integer(MIN:MAX)
+attribute	Document Status	y-side2-image-shift-actual	-	1setOf integer(MIN:MAX)
+attribute	Document Template	chamber-humidity	-	integer(0:100)
+attribute	Document Template	chamber-temperature	-	integer(-273:MAX)
+attribute	Document Template	copies	-	integer(1:MAX)
+attribute	Document Template	cover-back	-	collection
+attribute	Document Template	cover-back	=	cover-back
+attribute	Document Template	finishings	-	1setOf type2 enum
+attribute	Document Template	finishings-col	-	collection
+attribute	Document Template	finishings-col	=	finishings-col
+attribute	Document Template	force-front-side	-	1setOf integer(1:MAX)
+attribute	Document Template	imposition-template	-	type2 keyword | name(MAX)
+attribute	Document Template	insert-sheet(deprecated)	=	insert-sheet
+attribute	Document Template	materials-col	-	1setOf collection
+attribute	Document Template	materials-col	material-amount	integer(0:MAX)
+attribute	Document Template	materials-col	material-amount-units	type2 keyword
+attribute	Document Template	materials-col	material-color	type2 keyword
+attribute	Document Template	materials-col	material-diameter	integer(0:MAX)
+attribute	Document Template	materials-col	material-diameter-tolerance	integer(0:MAX)
+attribute	Document Template	materials-col	material-fill-density	integer(0:100)
+attribute	Document Template	materials-col	material-key	keyword
+attribute	Document Template	materials-col	material-name	name(MAX)
+attribute	Document Template	materials-col	material-nozzle-diameter	integer(0:MAX)
+attribute	Document Template	materials-col	material-purpose	1setOf type2 keyword
+attribute	Document Template	materials-col	material-rate	integer(1:MAX)
+attribute	Document Template	materials-col	material-rate-units	type2 keyword
+attribute	Document Template	materials-col	material-retraction	boolean
+attribute	Document Template	materials-col	material-shell-thickness	integer(0:MAX)
+attribute	Document Template	materials-col	material-temperature	integer(-273:MAX) | rangeOfInteger(-273:MAX)
+attribute	Document Template	materials-col	material-type	type2 keyword | name(MAX)
+attribute	Document Template	media	-	type2 keyword | name(MAX)
+attribute	Document Template	media-col	-	collection
+attribute	Document Template	media-col	=	media-col
+attribute	Document Template	media-col	media-top-offset	integer(MIN:MIN)
+attribute	Document Template	media-col	media-tracking	type2 keyword
+attribute	Document Template	media-overprint	-	collection
+attribute	Document Template	media-overprint	media-overprint-distance	integer(0:MAX)
+attribute	Document Template	media-overprint	media-overprint-method	type2 keyword
+attribute	Document Template	multiple-object-handling	-	type2 keyword
+attribute	Document Template	number-up	-	integer(1:MAX)
+attribute	Document Template	orientation-requested	-	type2 enum
+attribute	Document Template	output-bin	-	type2 keyword | name(MAX)
+attribute	Document Template	output-device	-	name(127)
+attribute	Document Template	page-delivery	-	type2 keyword
+attribute	Document Template	page-ranges	-	1setOf rangeOfInteger(1:MAX)
+attribute	Document Template	platform-temperature	-	integer(-273:MAX)
+attribute	Document Template	print-accuracy	-	collection
+attribute	Document Template	print-accuracy	accuracy-units	type2 keyword
+attribute	Document Template	print-accuracy	x-accuracy	integer(0:MAX)
+attribute	Document Template	print-accuracy	y-accuracy	integer(0:MAX)
+attribute	Document Template	print-accuracy	z-accuracy	integer(0:MAX)
+attribute	Document Template	print-base	-	type2 keyword
+attribute	Document Template	print-color-mode	-	type2 keyword
+attribute	Document Template	print-content-optimize	-	type2 keyword
+attribute	Document Template	print-darkness	-	integer(-100:100)
+attribute	Document Template	print-objects	-	1setOf collection
+attribute	Document Template	print-objects	document-number	integer(1:MAX)
+attribute	Document Template	print-objects	object-offset	collection
+attribute	Document Template	print-objects	object-offset/x-offset	integer(0:MAX)
+attribute	Document Template	print-objects	object-offset/y-offset	integer(0:MAX)
+attribute	Document Template	print-objects	object-offset/z-offset	integer(0:MAX)
+attribute	Document Template	print-objects	object-size	collection
+attribute	Document Template	print-objects	object-size/x-dimension	integer(1:MAX)
+attribute	Document Template	print-objects	object-size/y-dimension	integer(1:MAX)
+attribute	Document Template	print-objects	object-size/z-dimension	integer(1:MAX)
+attribute	Document Template	print-objects	object-uuid	uri
+attribute	Document Template	print-quality	-	type2 enum
+attribute	Document Template	print-rendering-intent	-	type2 keyword
+attribute	Document Template	print-scaling	-	type2 keyword
+attribute	Document Template	print-speed	-	integer(1:MAX)
+attribute	Document Template	print-supports	-	type2 keyword
+attribute	Document Template	printer-resolution	-	resolution
+attribute	Document Template	separator-sheets	-	collection
+attribute	Document Template	separator-sheets	=	separator-sheets
+attribute	Document Template	sheet-collate	-	type2 keyword
+attribute	Document Template	sides	-	type2 keyword
+attribute	Document Template	x-image-position	-	type2 keyword
+attribute	Document Template	x-image-shift	-	integer(MIN:MAX)
+attribute	Document Template	x-side1-image-shift	-	integer(MIN:MAX)
+attribute	Document Template	x-side2-image-shift	-	integer(MIN:MAX)
+attribute	Document Template	y-image-position	-	type2 keyword
+attribute	Document Template	y-image-shift	-	integer(MIN:MAX)
+attribute	Document Template	y-side1-image-shift	-	integer(MIN:MAX)
+attribute	Document Template	y-side2-image-shift	-	integer(MIN:MAX)
+attribute	Event Notifications	job-id	-	integer(1:MAX)
+attribute	Event Notifications	job-impressions-completed	-	integer(0:MAX)
+attribute	Event Notifications	job-state	-	type1 enum
+attribute	Event Notifications	job-state-reasons	-	1setOf type2 keyword
+attribute	Event Notifications	job-uuid	-	uri
+attribute	Event Notifications	notify-charset	-	charset
+attribute	Event Notifications	notify-natural-language	-	naturalLanguage
+attribute	Event Notifications	notify-printer-uri	-	uri
+attribute	Event Notifications	notify-sequence-number	-	integer(0:MAX)
+attribute	Event Notifications	notify-subscribed-event	-	type2 keyword
+attribute	Event Notifications	notify-subscription-id	-	integer(1:MAX)
+attribute	Event Notifications	notify-subscription-uuid	-	uri
+attribute	Event Notifications	notify-text	-	text(MAX)
+attribute	Event Notifications	notify-user-data	-	octetString(63)
+attribute	Event Notifications	printer-current-time	-	dateTime|unknown
+attribute	Event Notifications	printer-is-accepting-jobs	-	boolean
+attribute	Event Notifications	printer-state	-	type1 enum
+attribute	Event Notifications	printer-state-reasons	-	1setOf type2 keyword
+attribute	Event Notifications	printer-up-time	-	integer(1:MAX)
+attribute	Job Description	job-charge-info	-	text
+attribute	Job Description	job-impressions-col	-	collection
+attribute	Job Description	job-impressions-col	blank	integer(0:MAX)
+attribute	Job Description	job-impressions-col	blank-two-sided	integer(0:MAX)
+attribute	Job Description	job-impressions-col	full-color	integer(0:MAX)
+attribute	Job Description	job-impressions-col	full-color-two-sided	integer(0:MAX)
+attribute	Job Description	job-impressions-col	highlight-color	integer(0:MAX)
+attribute	Job Description	job-impressions-col	highlight-color-two-sided	integer(0:MAX)
+attribute	Job Description	job-impressions-col	monochrome	integer(0:MAX)
+attribute	Job Description	job-impressions-col	monochrome-two-sided	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	-	collection
+attribute	Job Description	job-media-sheets-col	blank	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	blank-two-sided	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	full-color	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	full-color-two-sided	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	highlight-color	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	highlight-color-two-sided	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	monochrome	integer(0:MAX)
+attribute	Job Description	job-media-sheets-col	monochrome-two-sided	integer(0:MAX)
+attribute	Job Description	job-message-from-operator	-	text(127)
+attribute	Job Description	job-message-to-operator-actual	-	1setOf text(MAX)
+attribute	Job Description	job-name	-	name(MAX)
+attribute	Job Status	attributes-charset	-	charset
+attribute	Job Status	attributes-natural-language	-	naturalLanguage
+attribute	Job Status	chamber-humidity-actual	-	1setOf integer(0:100)
+attribute	Job Status	chamber-temperature-actual	-	1setOf integer(-273:MAX)
+attribute	Job Status	client-info	-	1setOf collection
+attribute	Job Status	copies-actual	-	1setOf integer(1:MAX)
+attribute	Job Status	cover-back-actual	-	1setOf collection
+attribute	Job Status	cover-back-actual	=	cover-back
+attribute	Job Status	cover-front-actual	-	1setOf collection
+attribute	Job Status	cover-front-actual	=	cover-front
+attribute	Job Status	date-time-at-completed	-	dateTime | no-value
+attribute	Job Status	date-time-at-completed-estimated	-	dateTime | unknown
+attribute	Job Status	date-time-at-creation	-	dateTime
+attribute	Job Status	date-time-at-processing	-	dateTime | no-value
+attribute	Job Status	date-time-at-processing-estimated	-	dateTime | unknown
+attribute	Job Status	destination-statuses	-	1setOf collection
+attribute	Job Status	destination-statuses	destination-uri	uri
+attribute	Job Status	destination-statuses	images-completed	integer(0:MAX)
+attribute	Job Status	destination-statuses	transmission-status	type2 enum
+attribute	Job Status	document-format-details-supplied	-	1setOf collection
+attribute	Job Status	document-format-ready	-	1setOf mimeMediaType
+attribute	Job Status	document-metadata	-	1setOf octetString(MAX)
+attribute	Job Status	errors-count	-	integer(0:MAX)
+attribute	Job Status	finishings-actual	-	1setOf type2 enum
+attribute	Job Status	finishings-col-actual	-	1setOf collection
+attribute	Job Status	finishings-col-actual	=	finishings-col
+attribute	Job Status	force-front-side-actual	-	1setOf (1setOf integer(1:MAX))
+attribute	Job Status	imposition-template-actual	-	1setOf (type2 keyword | name(MAX))
+attribute	Job Status	input-attributes-actual	-	collection
+attribute	Job Status	insert-sheet-actual(deprecated)	=	insert-sheet
+attribute	Job Status	job-account-id-actual	-	1setOf (name(MAX)
+attribute	Job Status	job-account-type-actual	-	type2 keyword | name(MAX)
+attribute	Job Status	job-accounting-user-id-actual	-	1setOf (name(MAX)
+attribute	Job Status	job-detailed-status-messages	-	1setOf text(MAX)
+attribute	Job Status	job-document-access-errors	-	1setOf text(MAX)
+attribute	Job Status	job-error-sheet-actual	-	1setOf collection
+attribute	Job Status	job-error-sheet-actual	=	job-error-sheet
+attribute	Job Status	job-hold-until-actual	-	1setOf (type2 keyword | name)
+attribute	Job Status	job-id	-	integer(1:MAX)
+attribute	Job Status	job-impressions	-	integer(0:MAX)
+attribute	Job Status	job-impressions-col	-	collection
+attribute	Job Status	job-impressions-col	blank	integer(0:MAX)
+attribute	Job Status	job-impressions-col	blank-two-sided	integer(0:MAX)
+attribute	Job Status	job-impressions-col	full-color	integer(0:MAX)
+attribute	Job Status	job-impressions-col	full-color-two-sided	integer(0:MAX)
+attribute	Job Status	job-impressions-col	highlight-color	integer(0:MAX)
+attribute	Job Status	job-impressions-col	highlight-color-two-sided	integer(0:MAX)
+attribute	Job Status	job-impressions-col	monochrome	integer(0:MAX)
+attribute	Job Status	job-impressions-col	monochrome-two-sided	integer(0:MAX)
+attribute	Job Status	job-impressions-completed	-	integer(0:MAX)
+attribute	Job Status	job-impressions-completed-col	-	collection
+attribute	Job Status	job-impressions-completed-col	=	job-impressions-col
+attribute	Job Status	job-k-octets	-	integer(0:MAX)
+attribute	Job Status	job-k-octets-processed	-	integer(0:MAX)
+attribute	Job Status	job-media-sheets	-	integer(0:MAX)
+attribute	Job Status	job-media-sheets-col	-	collection
+attribute	Job Status	job-media-sheets-col	blank	integer(0:MAX)
+attribute	Job Status	job-media-sheets-col	full-color	integer(0:MAX)
+attribute	Job Status	job-media-sheets-col	highlight-color	integer(0:MAX)
+attribute	Job Status	job-media-sheets-col	monochrome	integer(0:MAX)
+attribute	Job Status	job-media-sheets-completed	-	integer(0:MAX)
+attribute	Job Status	job-media-sheets-completed-col	-	collection
+attribute	Job Status	job-media-sheets-completed-col	=	job-media-sheets-col
+attribute	Job Status	job-more-info	-	uri
+attribute	Job Status	job-originating-user-name	-	name(MAX)
+attribute	Job Status	job-originating-user-uri	-	uri
+attribute	Job Status	job-pages	-	integer(0:MAX)
+attribute	Job Status	job-pages-col	-	collection
+attribute	Job Status	job-pages-col	blank	integer(0:MAX)
+attribute	Job Status	job-pages-col	full-color	integer(0:MAX)
+attribute	Job Status	job-pages-col	monochrome	integer(0:MAX)
+attribute	Job Status	job-pages-completed	-	integer(0:MAX)
+attribute	Job Status	job-pages-completed-col	-	collection
+attribute	Job Status	job-pages-completed-col	=	job-pages-col
+attribute	Job Status	job-printer-up-time	-	integer(1:MAX)
+attribute	Job Status	job-printer-uri	-	uri
+attribute	Job Status	job-priority-actual	-	1setOf integer(1:100)
+attribute	Job Status	job-processing-time	-	integer(0:MAX)
+attribute	Job Status	job-release-action	-	type2 keyword
+attribute	Job Status	job-resource-ids	-	1setOf integer(1:MAX)
+attribute	Job Status	job-sheet-message-actual	-	1setOf (text(MAX))
+attribute	Job Status	job-sheets-actual	-	1setOf (type2 keyword | name)
+attribute	Job Status	job-sheets-col-actual	-	1setOf collection
+attribute	Job Status	job-sheets-col-actual	=	job-sheets-col
+attribute	Job Status	job-state	-	type1 enum | unknown
+attribute	Job Status	job-state-message	-	text(MAX)
+attribute	Job Status	job-state-reasons	-	1setOf type2 keyword
+attribute	Job Status	job-storage	-	collection
+attribute	Job Status	job-uri	-	uri
+attribute	Job Status	job-uuid	-	uri
+attribute	Job Status	materials-col-actual	-	1setOf collection
+attribute	Job Status	media-actual	-	1setOf (type2 keyword | name(MAX))
+attribute	Job Status	media-col-actual	-	1setOf collection
+attribute	Job Status	media-col-actual	=	media-col
+attribute	Job Status	multiple-document-handling-actual	-	1setOf (type2 keyword)
+attribute	Job Status	multiple-object-handling-actual	-	type2 keyword
+attribute	Job Status	number-of-documents	-	integer(0:MAX)
+attribute	Job Status	number-of-intervening-jobs	-	integer(0:MAX)
+attribute	Job Status	number-up-actual	-	1setOf integer(1:MAX)
+attribute	Job Status	orientation-requested-actual	-	1setOf type2 enum
+attribute	Job Status	original-requesting-user-name	-	name(MAX)
+attribute	Job Status	output-attributes-actual	-	collection
+attribute	Job Status	output-bin-actual	-	1setOf (type2 keyword | name(MAX))
+attribute	Job Status	output-device-assigned	-	name(127)
+attribute	Job Status	output-device-job-state	-	type2 enum
+attribute	Job Status	output-device-job-state-message	-	text(MAX)
+attribute	Job Status	output-device-job-state-reasons	-	1setOf type2 keyword
+attribute	Job Status	output-device-uuid-assigned	-	uri
+attribute	Job Status	overrides-actual	-	1setOf collection
+attribute	Job Status	overrides-actual	=	overrides
+attribute	Job Status	page-delivery-actual	-	1setOf (type2 keyword)
+attribute	Job Status	page-ranges-actual	-	1setOf rangeOfInteger(1:MAX)
+attribute	Job Status	parent-job-id	-	integer(1:MAX)
+attribute	Job Status	parent-job-uuid	-	uri(45)
+attribute	Job Status	platform-temperature-actual	-	1setOf integer(-273:MAX)
+attribute	Job Status	print-accuracy-actual	-	collection
+attribute	Job Status	print-base-actual	-	1setOf type2 keyword
+attribute	Job Status	print-color-mode-actual	-	1setOf type2 keyword
+attribute	Job Status	print-content-optimize-actual	-	1setOf type2 keyword
+attribute	Job Status	print-objects-actual	-	1setOf collection
+attribute	Job Status	print-quality-actual	-	1setOf type2 enum
+attribute	Job Status	print-supports-actual	-	1setOf type2 keyword
+attribute	Job Status	printer-resolution-actual	-	1setOf resolution
+attribute	Job Status	separator-sheets-actual	-	1setOf collection
+attribute	Job Status	separator-sheets-actual	=	separator-sheets
+attribute	Job Status	sheet-collate-actual	-	1setOf (type2 keyword)
+attribute	Job Status	sides-actual	-	1setOf (type2 keyword)
+attribute	Job Status	time-at-completed	-	integer(MIN:MAX) | no-value
+attribute	Job Status	time-at-completed-estimated	-	integer(MIN:MAX) | unknown
+attribute	Job Status	time-at-creation	-	integer(MIN:MAX)
+attribute	Job Status	time-at-processing	-	integer(MIN:MAX) | no-value
+attribute	Job Status	time-at-processing-estimated	-	integer(MIN:MAX) | unknown
+attribute	Job Status	warnings-count	-	integer(0:MAX)
+attribute	Job Status	x-image-position-actual	-	1setOf (type2 keyword)
+attribute	Job Status	x-image-shift-actual	-	1setOf (integer(MIN:MAX))
+attribute	Job Status	x-side1-image-shift-actual	-	1setOf (integer(MIN:MAX))
+attribute	Job Status	x-side2-image-shift-actual	-	1setOf (integer(MIN:MAX))
+attribute	Job Status	y-image-position-actual	-	1setOf (type2 keyword)
+attribute	Job Status	y-image-shift-actual	-	1setOf (integer(MIN:MAX))
+attribute	Job Status	y-side1-image-shift-actual	-	1setOf (integer(MIN:MAX))
+attribute	Job Status	y-side2-image-shift-actual	-	1setOf (integer(MIN:MAX))
+attribute	Job Template	chamber-humidity	-	integer(0:100)
+attribute	Job Template	chamber-temperature	-	integer(-273:MAX)
+attribute	Job Template	confirmation-sheet-print	-	boolean
+attribute	Job Template	copies	-	integer(1:MAX)
+attribute	Job Template	cover-back	-	collection
+attribute	Job Template	cover-back	cover-type	type2 keyword
+attribute	Job Template	cover-back	media	type2 keyword | name(MAX)
+attribute	Job Template	cover-back	media-col	collection
+attribute	Job Template	cover-front	-	collection
+attribute	Job Template	cover-front	cover-type	type2 keyword
+attribute	Job Template	cover-front	media	type2 keyword | name(MAX)
+attribute	Job Template	cover-front	media-col	collection
+attribute	Job Template	cover-sheet-info	-	collection
+attribute	Job Template	cover-sheet-info	from-name	text(MAX)
+attribute	Job Template	cover-sheet-info	logo	uri
+attribute	Job Template	cover-sheet-info	message	text(MAX)
+attribute	Job Template	cover-sheet-info	organization-name	text(MAX)
+attribute	Job Template	cover-sheet-info	subject	text(MAX)
+attribute	Job Template	cover-sheet-info	to-name	text(MAX)
+attribute	Job Template	destination-uris	-	1setOf collection
+attribute	Job Template	destination-uris	destination-attributes	1setOf collection
+attribute	Job Template	destination-uris	destination-uri	uri
+attribute	Job Template	destination-uris	post-dial-string	text(127)
+attribute	Job Template	destination-uris	pre-dial-string	text(127)
+attribute	Job Template	destination-uris	t33-subaddress	integer(0:MAX)
+attribute	Job Template	finishings	-	1setOf type2 enum
+attribute	Job Template	finishings-col	-	1setOf collection | no-value
+attribute	Job Template	finishings-col	baling	collection
+attribute	Job Template	finishings-col	baling/baling-type	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	baling/baling-when	type2 keyword
+attribute	Job Template	finishings-col	binding	collection
+attribute	Job Template	finishings-col	binding/binding-reference-edge	type1 keyword
+attribute	Job Template	finishings-col	binding/binding-type	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	coating	collection
+attribute	Job Template	finishings-col	coating/coating-sides	type1 keyword
+attribute	Job Template	finishings-col	coating/coating-type	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	covering	collection
+attribute	Job Template	finishings-col	covering/covering-name	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	finishing-template	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	folding	1setOf collection
+attribute	Job Template	finishings-col	folding/folding-direction	type1 keyword
+attribute	Job Template	finishings-col	folding/folding-offset	integer(0:MAX)
+attribute	Job Template	finishings-col	folding/folding-reference-edge	type1 keyword
+attribute	Job Template	finishings-col	imposition-template	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	laminating	collection
+attribute	Job Template	finishings-col	laminating/laminating-sides	type1 keyword
+attribute	Job Template	finishings-col	laminating/laminating-type	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	media-sheets-supported	rangeOfInteger(1:MAX)
+attribute	Job Template	finishings-col	media-size	collection
+attribute	Job Template	finishings-col	media-size-name	type2 keyword
+attribute	Job Template	finishings-col	punching	collection
+attribute	Job Template	finishings-col	punching/punching-locations	1setOf integer(0:MAX)
+attribute	Job Template	finishings-col	punching/punching-offset	integer(0:MAX)
+attribute	Job Template	finishings-col	punching/punching-reference-edge	type1 keyword
+attribute	Job Template	finishings-col	stitching	collection
+attribute	Job Template	finishings-col	stitching/stitching-angle	integer(0:359)
+attribute	Job Template	finishings-col	stitching/stitching-locations	1setOf integer(0:MAX)
+attribute	Job Template	finishings-col	stitching/stitching-method	type2 keyword
+attribute	Job Template	finishings-col	stitching/stitching-offset	integer(0:MAX)
+attribute	Job Template	finishings-col	stitching/stitching-reference-edge	type2 keyword
+attribute	Job Template	finishings-col	trimming	1setOf collection
+attribute	Job Template	finishings-col	trimming/trimming-offset	integer(0:MAX)
+attribute	Job Template	finishings-col	trimming/trimming-reference-edge	type1 keyword
+attribute	Job Template	finishings-col	trimming/trimming-type	type2 keyword | name(MAX)
+attribute	Job Template	finishings-col	trimming/trimming-when	type2 keyword
+attribute	Job Template	force-front-side	-	1setOf integer(1:MAX)
+attribute	Job Template	image-orientation	-	type2 enum
+attribute	Job Template	imposition-template	-	type2 keyword | name(MAX)
+attribute	Job Template	job-account-id	-	name(MAX)
+attribute	Job Template	job-account-type	-	type2 keyword | name(MAX)
+attribute	Job Template	job-accounting-user-id	-	name(MAX)
+attribute	Job Template	job-cancel-after	-	integer(0:MAX)
+attribute	Job Template	job-complete-before	-	type2 keyword | name(MAX)
+attribute	Job Template	job-complete-before-time	-	dateTime
+attribute	Job Template	job-delay-output-until	-	type2 keyword | name(MAX)
+attribute	Job Template	job-delay-output-until-time	-	dateTime
+attribute	Job Template	job-error-action	-	type2 keyword
+attribute	Job Template	job-error-sheet	-	collection
+attribute	Job Template	job-error-sheet	job-error-sheet-type	type2 keyword | name(MAX)
+attribute	Job Template	job-error-sheet	job-error-sheet-when	type2 keyword
+attribute	Job Template	job-error-sheet	media	type2 keyword | name(MAX)
+attribute	Job Template	job-error-sheet	media-col	collection
+attribute	Job Template	job-hold-until	-	type2 keyword | name(MAX)
+attribute	Job Template	job-hold-until-time	-	dateTime
+attribute	Job Template	job-message-to-operator	-	text(MAX)
+attribute	Job Template	job-pages-per-set	-	integer(1:MAX)
+attribute	Job Template	job-phone-number	-	uri
+attribute	Job Template	job-priority	-	integer(1:100)
+attribute	Job Template	job-recipient-name	-	name(MAX)
+attribute	Job Template	job-retain-until	-	type2 keyword | name(MAX)
+attribute	Job Template	job-retain-until-interval	-	integer(0:MAX)
+attribute	Job Template	job-retain-until-time	-	dateTime
+attribute	Job Template	job-sheet-message	-	text(MAX)
+attribute	Job Template	job-sheets	-	type2 keyword | name(MAX)
+attribute	Job Template	job-sheets-col	-	collection
+attribute	Job Template	job-sheets-col	job-sheets	type2 keyword | name(MAX)
+attribute	Job Template	job-sheets-col	media	type2 keyword | name(MAX)
+attribute	Job Template	job-sheets-col	media-col	collection
+attribute	Job Template	materials-col	-	1setOf collection
+attribute	Job Template	materials-col	material-amount	integer(0:MAX)
+attribute	Job Template	materials-col	material-amount-units	type2 keyword
+attribute	Job Template	materials-col	material-color	type2 keyword
+attribute	Job Template	materials-col	material-diameter	integer(0:MAX)
+attribute	Job Template	materials-col	material-diameter-tolerance	integer(0:MAX)
+attribute	Job Template	materials-col	material-fill-density	integer(0:100)
+attribute	Job Template	materials-col	material-key	keyword
+attribute	Job Template	materials-col	material-name	name(MAX)
+attribute	Job Template	materials-col	material-nozzle-diameter	integer(0:MAX)
+attribute	Job Template	materials-col	material-purpose	1setOf type2 keyword
+attribute	Job Template	materials-col	material-rate	integer(1:MAX)
+attribute	Job Template	materials-col	material-rate-units	type2 keyword
+attribute	Job Template	materials-col	material-retraction	boolean
+attribute	Job Template	materials-col	material-shell-thickness	integer(0:MAX)
+attribute	Job Template	materials-col	material-temperature	integer(-273:MAX) | rangeOfInteger(-273:MAX)
+attribute	Job Template	materials-col	material-type	type2 keyword | name(MAX)
+attribute	Job Template	media	-	type2 keyword | name(MAX)
+attribute	Job Template	media-col	-	collection
+attribute	Job Template	media-col	media-back-coating	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-bottom-margin	integer(0:MAX)
+attribute	Job Template	media-col	media-color	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-front-coating	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-grain	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-hole-count	integer(0:MAX)
+attribute	Job Template	media-col	media-info	text(255)
+attribute	Job Template	media-col	media-key	keyword | name(MAX)
+attribute	Job Template	media-col	media-left-margin	integer(0:MAX)
+attribute	Job Template	media-col	media-order-count	integer(1:MAX)
+attribute	Job Template	media-col	media-pre-printed	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-recycled	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-right-margin	integer(0:MAX)
+attribute	Job Template	media-col	media-size	collection
+attribute	Job Template	media-col	media-size/x-dimension	integer(1:MAX)
+attribute	Job Template	media-col	media-size/y-dimension	integer(1:MAX)
+attribute	Job Template	media-col	media-size-name	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-source	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-thickness	integer(1:MAX)
+attribute	Job Template	media-col	media-tooth	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-top-margin	integer(0:MAX)
+attribute	Job Template	media-col	media-top-offset	integer(MIN:MIN)
+attribute	Job Template	media-col	media-tracking	type2 keyword
+attribute	Job Template	media-col	media-type	type2 keyword | name(MAX)
+attribute	Job Template	media-col	media-weight-metric	integer(0:MAX)
+attribute	Job Template	media-overprint	-	collection
+attribute	Job Template	media-overprint	media-overprint-distance	integer(0:MAX)
+attribute	Job Template	media-overprint	media-overprint-method	type2 keyword
+attribute	Job Template	multiple-document-handling	-	type2 keyword
+attribute	Job Template	multiple-object-handling	-	type2 keyword
+attribute	Job Template	number-of-retries	-	integer(0:MAX)
+attribute	Job Template	number-up	-	integer(1:MAX)
+attribute	Job Template	orientation-requested	-	type2 enum
+attribute	Job Template	output-bin	-	type2 keyword | name(MAX)
+attribute	Job Template	output-device	-	name(127)
+attribute	Job Template	overrides	-	1setOf collection
+attribute	Job Template	overrides	document-copies	1setOf rangeOfInteger(MAX)
+attribute	Job Template	overrides	document-numbers	1setOf rangeOfInteger(MAX)
+attribute	Job Template	overrides	pages	1setOf rangeOfInteger(MAX)
+attribute	Job Template	page-delivery	-	type2 keyword
+attribute	Job Template	page-ranges	-	1setOf rangeOfInteger(1:MAX)
+attribute	Job Template	pages-per-subset	-	1setOf integer(1:MAX)
+attribute	Job Template	pclm-source-resolution	-	resolution
+attribute	Job Template	platform-temperature	-	integer(-273:MAX)
+attribute	Job Template	print-accuracy	-	collection
+attribute	Job Template	print-accuracy	accuracy-units	type2 keyword
+attribute	Job Template	print-accuracy	x-accuracy	integer(0:MAX)
+attribute	Job Template	print-accuracy	y-accuracy	integer(0:MAX)
+attribute	Job Template	print-accuracy	z-accuracy	integer(0:MAX)
+attribute	Job Template	print-base	-	type2 keyword
+attribute	Job Template	print-color-mode	-	type2 keyword
+attribute	Job Template	print-content-optimize	-	type2 keyword
+attribute	Job Template	print-darkness	-	integer(-100:100)
+attribute	Job Template	print-objects	-	1setOf collection
+attribute	Job Template	print-objects	document-number	integer(1:MAX)
+attribute	Job Template	print-objects	object-offset	collection
+attribute	Job Template	print-objects	object-offset/x-offset	integer(0:MAX)
+attribute	Job Template	print-objects	object-offset/y-offset	integer(0:MAX)
+attribute	Job Template	print-objects	object-offset/z-offset	integer(0:MAX)
+attribute	Job Template	print-objects	object-size	collection
+attribute	Job Template	print-objects	object-size/x-dimension	integer(1:MAX)
+attribute	Job Template	print-objects	object-size/y-dimension	integer(1:MAX)
+attribute	Job Template	print-objects	object-size/z-dimension	integer(1:MAX)
+attribute	Job Template	print-objects	object-uuid	uri
+attribute	Job Template	print-quality	-	type2 enum
+attribute	Job Template	print-rendering-intent	-	type2 keyword
+attribute	Job Template	print-scaling	-	type2 keyword
+attribute	Job Template	print-speed	-	integer(1:MAX)
+attribute	Job Template	print-supports	-	type2 keyword
+attribute	Job Template	printer-resolution	-	resolution
+attribute	Job Template	proof-copies	-	integer(1:MAX)
+attribute	Job Template	proof-print	-	collection
+attribute	Job Template	proof-print	media	type2 keyword | name(MAX)
+attribute	Job Template	proof-print	media-col	collection
+attribute	Job Template	proof-print	proof-print-copies	integer(0:MAX)
+attribute	Job Template	retry-interval	-	integer(1:MAX)
+attribute	Job Template	retry-time-out	-	integer(1:MAX)
+attribute	Job Template	separator-sheets	-	collection
+attribute	Job Template	separator-sheets	media	type2 keyword | name(MAX)
+attribute	Job Template	separator-sheets	media-col	collection
+attribute	Job Template	separator-sheets	separator-sheets-type	1setOf type2 keyword
+attribute	Job Template	sides	-	type2 keyword
+attribute	Job Template	x-image-position	-	type2 keyword
+attribute	Job Template	x-image-shift	-	integer(MIN:MAX)
+attribute	Job Template	x-side1-image-shift	-	integer(MIN:MAX)
+attribute	Job Template	x-side2-image-shift	-	integer(MIN:MAX)
+attribute	Job Template	y-image-position	-	type2 keyword
+attribute	Job Template	y-image-shift	-	integer(MIN:MAX)
+attribute	Job Template	y-side1-image-shift	-	integer(MIN:MAX)
+attribute	Job Template	y-side2-image-shift	-	integer(MIN:MAX)
+attribute	Operation	attributes-charset	-	charset
+attribute	Operation	attributes-natural-language	-	naturalLanguage
+attribute	Operation	charge-info-message	-	text
+attribute	Operation	client-info	-	1setOf collection
+attribute	Operation	client-info	client-name	name(127)
+attribute	Operation	client-info	client-patches	text(255) | 'no-value'
+attribute	Operation	client-info	client-string-version	text(127)
+attribute	Operation	client-info	client-type	type2 enum
+attribute	Operation	client-info	client-version	octetString(64) | 'no-value'
+attribute	Operation	compression	-	type2 keyword
+attribute	Operation	compression-accepted	-	1setOf type2 keyword
+attribute	Operation	destination-accesses	-	1setOf collection | no-value
+attribute	Operation	destination-accesses	access-oauth-token	1setOf octetString(MAX)
+attribute	Operation	destination-accesses	access-oauth-uri	uri
+attribute	Operation	destination-accesses	access-password	text(MAX)
+attribute	Operation	destination-accesses	access-pin	text(MAX)
+attribute	Operation	destination-accesses	access-user-name	text(MAX)
+attribute	Operation	detailed-status-message	-	text(MAX)
+attribute	Operation	document-access	-	collection | no-value
+attribute	Operation	document-access	access-oauth-token	1setOf octetString(MAX)
+attribute	Operation	document-access	access-oauth-uri	uri
+attribute	Operation	document-access	access-password	text(MAX)
+attribute	Operation	document-access	access-pin	text(MAX)
+attribute	Operation	document-access	access-user-name	text(MAX)
+attribute	Operation	document-access-error	-	text(MAX)
+attribute	Operation	document-charset	-	charset
+attribute	Operation	document-data-get-interval	-	integer(0:MAX)
+attribute	Operation	document-data-wait	-	boolean
+attribute	Operation	document-format	-	mimeMediaType
+attribute	Operation	document-format-accepted	-	1setOf mimeMediaType
+attribute	Operation	document-format-details	-	1setOf collection
+attribute	Operation	document-format-details	document-format	mimeMediaType
+attribute	Operation	document-format-details	document-format-device-id	text(127)
+attribute	Operation	document-format-details	document-format-version	text(127)
+attribute	Operation	document-format-details	document-natural-language	1setOf naturalLanguage
+attribute	Operation	document-format-details	document-source-application-name	name(MAX)
+attribute	Operation	document-format-details	document-source-application-version	text(127)
+attribute	Operation	document-format-details	document-source-os-name	name(40)
+attribute	Operation	document-format-details	document-source-os-version	text(40)
+attribute	Operation	document-message	-	text(MAX)
+attribute	Operation	document-metadata	-	1setOf octetString(MAX)
+attribute	Operation	document-name	-	name(MAX)
+attribute	Operation	document-natural-language	-	naturalLanguage
+attribute	Operation	document-number	-	integer(1:MAX)
+attribute	Operation	document-password	-	octetString(1023)
+attribute	Operation	document-preprocessed	-	boolean
+attribute	Operation	document-uri	-	uri
+attribute	Operation	encrypted-job-request-format	-	mimeMediaType
+attribute	Operation	encrypted-job-request-id	-	integer(1:MAX)
+attribute	Operation	fetch-status-code	-	type2 enum
+attribute	Operation	fetch-status-message	-	text(MAX)
+attribute	Operation	first-index	-	integer(1:MAX)
+attribute	Operation	identify-actions	-	1setOf type2 keyword
+attribute	Operation	input-attributes	-	collection
+attribute	Operation	input-attributes	input-auto-scaling	boolean
+attribute	Operation	input-attributes	input-auto-skew-correction	boolean
+attribute	Operation	input-attributes	input-brightness	integer(-100:100)
+attribute	Operation	input-attributes	input-color-mode	type2 keyword
+attribute	Operation	input-attributes	input-content-type	type2 keyword
+attribute	Operation	input-attributes	input-contrast	integer(-100:100)
+attribute	Operation	input-attributes	input-film-scan-mode	type2 keyword
+attribute	Operation	input-attributes	input-images-to-transfer	integer(1:MAX)
+attribute	Operation	input-attributes	input-media	type2 keyword | name(MAX)
+attribute	Operation	input-attributes	input-orientation-requested	type2 keyword
+attribute	Operation	input-attributes	input-quality	type2 enum
+attribute	Operation	input-attributes	input-resolution	resolution
+attribute	Operation	input-attributes	input-scaling-height	integer(1:1000)
+attribute	Operation	input-attributes	input-scaling-width	integer(1:1000)
+attribute	Operation	input-attributes	input-scan-regions	1setOf collection
+attribute	Operation	input-attributes	input-scan-regions/x-dimension	integer
+attribute	Operation	input-attributes	input-scan-regions/x-origin	integer
+attribute	Operation	input-attributes	input-scan-regions/y-dimension	integer
+attribute	Operation	input-attributes	input-scan-regions/y-origin	integer
+attribute	Operation	input-attributes	input-sharpness	integer(-100:100)
+attribute	Operation	input-attributes	input-sides	type2 keyword
+attribute	Operation	input-attributes	input-source	type2 keyword
+attribute	Operation	ipp-attribute-fidelity	-	boolean
+attribute	Operation	job-authorization-uri	-	uri
+attribute	Operation	job-hold-until	-	type2 keyword | name(MAX)
+attribute	Operation	job-hold-until-time	-	dateTime
+attribute	Operation	job-id	-	integer(1:MAX)
+attribute	Operation	job-ids	-	1setOf integer(1:MAX)
+attribute	Operation	job-impressions	-	integer(0:MAX)
+attribute	Operation	job-impressions-col	-	collection
+attribute	Operation	job-impressions-estimated	-	integer(1:MAX)
+attribute	Operation	job-k-octets	-	integer(0:MAX)
+attribute	Operation	job-mandatory-attributes	-	1setOf keyword
+attribute	Operation	job-media-sheets	-	integer(0:MAX)
+attribute	Operation	job-media-sheets-col	-	collection
+attribute	Operation	job-message-from-operator	-	text(127)
+attribute	Operation	job-name	-	name(MAX)
+attribute	Operation	job-pages	-	integer(0:MAX)
+attribute	Operation	job-pages-col	-	collection
+attribute	Operation	job-pages-col	=	job-pages-col
+attribute	Operation	job-password	-	octetString(255)
+attribute	Operation	job-password-encryption	-	type2 keyword | name(MAX)
+attribute	Operation	job-release-action	-	type2 keyword
+attribute	Operation	job-state	-	type1 enum
+attribute	Operation	job-state-message	-	text(MAX)
+attribute	Operation	job-state-reasons	-	1setOf type2 keyword
+attribute	Operation	job-storage	-	collection
+attribute	Operation	job-storage	job-storage-access	type2 keyword
+attribute	Operation	job-storage	job-storage-disposition	type2 keyword
+attribute	Operation	job-storage	job-storage-group	name(MAX)
+attribute	Operation	job-uri	-	uri
+attribute	Operation	last-document	-	boolean
+attribute	Operation	limit	-	integer(1:MAX)
+attribute	Operation	message	-	text(127)
+attribute	Operation	my-jobs	-	boolean
+attribute	Operation	notify-get-interval	-	integer(0:MAX)
+attribute	Operation	notify-printer-ids	-	1setOf integer(1:65535)
+attribute	Operation	notify-resource-id	-	integer(1:MAX)
+attribute	Operation	notify-sequence-numbers	-	1setOf integer(1:MAX)
+attribute	Operation	notify-subscription-ids	-	1setOf integer(1:MAX)
+attribute	Operation	notify-wait	-	boolean
+attribute	Operation	original-requesting-user-name	-	name(MAX)
+attribute	Operation	output-attributes	-	collection
+attribute	Operation	output-attributes	noise-removal	integer(0:100)
+attribute	Operation	output-attributes	output-compression-quality-factor	integer(0:100)
+attribute	Operation	output-device-job-states	-	1setOf type1 enum
+attribute	Operation	output-device-uuid	-	uri
+attribute	Operation	output-device-x509-certificate	-	1setOf text(MAX)
+attribute	Operation	output-device-x509-request	-	1setOf text(MAX)
+attribute	Operation	preferred-attributes	-	collection
+attribute	Operation	printer-geo-location	-	uri
+attribute	Operation	printer-id	-	integer(1:65535)
+attribute	Operation	printer-ids	-	1setOf integer(1:65535)
+attribute	Operation	printer-location	-	text(127)
+attribute	Operation	printer-message-from-operator	-	text(127)
+attribute	Operation	printer-service-type	-	1setOf type2 keyword
+attribute	Operation	printer-up-time	-	integer(1:MAX)
+attribute	Operation	printer-uri	-	uri
+attribute	Operation	printer-xri-requested	-	1setOf collection
+attribute	Operation	profile-uri-actual	-	uri
+attribute	Operation	requested-attributes	-	1setOf type2 keyword
+attribute	Operation	requesting-user-name	-	name(MAX)
+attribute	Operation	requesting-user-pkcs7-public-key	-	1setOf text(MAX)
+attribute	Operation	requesting-user-uri	-	uri
+attribute	Operation	resource-format	-	mimeMediaType
+attribute	Operation	resource-format-accepted	-	1setOf mimeMediaType
+attribute	Operation	resource-formats	-	1setOf mimeMediaType
+attribute	Operation	resource-id	-	integer(1:MAX)
+attribute	Operation	resource-ids	-	1setOf integer(1:MAX)
+attribute	Operation	resource-k-octets	-	integer(0:MAX)
+attribute	Operation	resource-natural-language	-	naturalLanguage
+attribute	Operation	resource-patches	-	text(MAX) | no-value
+attribute	Operation	resource-signature	-	1setOf octetString(MAX)
+attribute	Operation	resource-states	-	1setOf type1 enum
+attribute	Operation	resource-string-version	-	text(MAX) | no-value
+attribute	Operation	resource-type	-	type2 keyword
+attribute	Operation	resource-types	-	1setOf type2 keyword
+attribute	Operation	resource-version	-	octetString(64) | no-value
+attribute	Operation	restart-get-interval	-	integer(0:MAX)
+attribute	Operation	status-message	-	text(255)
+attribute	Operation	system-uri	-	uri
+attribute	Operation	which-jobs	-	type2 keyword
+attribute	Operation	which-printers	-	type2 keyword
+attribute	Printer Description	accuracy-units-supported	-	1setOf type2 keyword
+attribute	Printer Description	baling-type-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	baling-when-supported	-	1setOf type2 keyword
+attribute	Printer Description	binding-reference-edge-supported	-	1setOf type1 keyword
+attribute	Printer Description	binding-type-supported	-	1setOf type2 keyword
+attribute	Printer Description	chamber-humidity-default	-	integer(0:100) | no-value
+attribute	Printer Description	chamber-humidity-supported	-	boolean
+attribute	Printer Description	chamber-temperature-default	-	integer(-273:MAX) | no-value
+attribute	Printer Description	chamber-temperature-supported	-	1setOf (integer(-273:MAX) | rangeOfInteger(-273:MAX))
+attribute	Printer Description	charset-configured	-	charset
+attribute	Printer Description	charset-supported	-	1setOf charset
+attribute	Printer Description	client-info-supported	-	1setOf keyword
+attribute	Printer Description	coating-sides-supported	-	1setOf type1 keyword
+attribute	Printer Description	coating-type-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	color-supported	-	boolean
+attribute	Printer Description	compression-supported	-	1setOf type2 keyword
+attribute	Printer Description	confirmation-sheet-print-default	-	boolean
+attribute	Printer Description	copies-default	-	integer(1:MAX)
+attribute	Printer Description	copies-supported	-	rangeOfInteger(1:MAX)
+attribute	Printer Description	cover-back-default	-	collection
+attribute	Printer Description	cover-back-default	=	cover-back
+attribute	Printer Description	cover-back-supported	-	1setOf keyword
+attribute	Printer Description	cover-front-default	-	collection
+attribute	Printer Description	cover-front-default	=	cover-front
+attribute	Printer Description	cover-front-supported	-	1setOf keyword
+attribute	Printer Description	cover-sheet-info-default	-	collection
+attribute	Printer Description	cover-sheet-info-default	=	cover-sheet-info
+attribute	Printer Description	cover-sheet-info-supported	-	1setOf keyword
+attribute	Printer Description	covering-name-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	destination-accesses-supported	-	1setOf keyword
+attribute	Printer Description	destination-uri-ready	-	1setOf collection
+attribute	Printer Description	destination-uri-ready	destination-attributes	1setOf collection
+attribute	Printer Description	destination-uri-ready	destination-attributes-supported	1setOf keyword
+attribute	Printer Description	destination-uri-ready	destination-info	text(MAX)
+attribute	Printer Description	destination-uri-ready	destination-is-directory	boolean
+attribute	Printer Description	destination-uri-ready	destination-mandatory-access-attributes	1setOf keyword
+attribute	Printer Description	destination-uri-ready	destination-name	name(MAX)
+attribute	Printer Description	destination-uri-ready	destination-oauth-scope	1setOf octetString(MAX)
+attribute	Printer Description	destination-uri-ready	destination-oauth-token	1setOf octetString(MAX)
+attribute	Printer Description	destination-uri-ready	destination-oauth-uri	uri
+attribute	Printer Description	destination-uri-ready	destination-uri	uri
+attribute	Printer Description	destination-uri-schemes-supported	-	1setOf uriScheme
+attribute	Printer Description	destination-uris-supported	-	1setOf keyword
+attribute	Printer Description	document-access-supported	-	1setOf keyword
+attribute	Printer Description	document-charset-default	-	charset
+attribute	Printer Description	document-charset-supported	-	1setOf charset
+attribute	Printer Description	document-creation-attributes-supported	-	1setOf keyword
+attribute	Printer Description	document-format-default	-	mimeMediaType
+attribute	Printer Description	document-format-supported	-	1setOf mimeMediaType
+attribute	Printer Description	document-natural-language-default	-	naturalLanguage
+attribute	Printer Description	document-natural-language-supported	-	1setOf naturalLanguage
+attribute	Printer Description	document-password-supported	-	integer(0:1023)
+attribute	Printer Description	document-privacy-attributes	-	1setOf type2 keyword
+attribute	Printer Description	document-privacy-scope	-	type2 keyword
+attribute	Printer Description	fetch-document-attributes-supported	-	1setOf keyword
+attribute	Printer Description	finishing-template-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	finishings-col-database	-	1setOf collection
+attribute	Printer Description	finishings-col-default	-	collection
+attribute	Printer Description	finishings-col-default	=	finishings-col
+attribute	Printer Description	finishings-col-ready	-	1setOf collection
+attribute	Printer Description	finishings-col-ready	=	finishings-col
+attribute	Printer Description	finishings-col-supported	-	1setOf keyword
+attribute	Printer Description	finishings-default	-	1setOf type2 enum
+attribute	Printer Description	finishings-ready	-	1setOf type2 enum
+attribute	Printer Description	finishings-supported	-	1setOf type2 enum
+attribute	Printer Description	folding-direction-supported	-	1setOf type1 keyword
+attribute	Printer Description	folding-offset-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	folding-reference-edge-supported	-	1setOf type1 keyword
+attribute	Printer Description	force-front-side-supported	-	rangeOfInteger(1:MAX)
+attribute	Printer Description	from-name-supported	-	integer(0:1023)
+attribute	Printer Description	generated-natural-language-supported	-	1setOf naturalLanguage
+attribute	Printer Description	identify-actions-default	-	1setOf type2 keyword
+attribute	Printer Description	identify-actions-supported	-	1setOf type2 keyword
+attribute	Printer Description	image-orientation-default	-	type2 enum
+attribute	Printer Description	image-orientation-supported	-	1setOf type2 enum
+attribute	Printer Description	imposition-template-default	-	keyword | name(MAX)
+attribute	Printer Description	imposition-template-supported	-	1setOf (keyword | name(MAX))
+attribute	Printer Description	input-attributes-default	-	collection
+attribute	Printer Description	input-attributes-supported	-	1setOf keyword
+attribute	Printer Description	input-color-mode-supported	-	1setOf type2 keyword
+attribute	Printer Description	input-content-type-supported	-	1setOf type2 keyword
+attribute	Printer Description	input-film-scan-mode-supported	-	1setOf type2 keyword
+attribute	Printer Description	input-media-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	input-orientation-requested-supported	-	1setOf type2 enum
+attribute	Printer Description	input-quality-supported	-	1setOf type2 enum
+attribute	Printer Description	input-resolution-supported	-	1setOf resolution
+attribute	Printer Description	input-scan-regions-supported	-	collection
+attribute	Printer Description	input-scan-regions-supported	x-dimension	rangeOfInteger
+attribute	Printer Description	input-scan-regions-supported	x-origin	rangeOfInteger
+attribute	Printer Description	input-scan-regions-supported	y-dimension	rangeOfInteger
+attribute	Printer Description	input-scan-regions-supported	y-origin	rangeOfInteger
+attribute	Printer Description	input-sides-supported	-	1setOf type2 keyword
+attribute	Printer Description	input-source-supported	-	1setOf type2 keyword
+attribute	Printer Description	ipp-features-supported	-	1setOf type2 keyword
+attribute	Printer Description	ipp-versions-supported	-	1setOf type2 keyword
+attribute	Printer Description	ippget-event-life	-	integer(15:MAX)
+attribute	Printer Description	job-account-id-default	-	name(MAX) | no-value
+attribute	Printer Description	job-account-id-supported	-	boolean
+attribute	Printer Description	job-account-type-default	-	type2 keyword | name(MAX)
+attribute	Printer Description	job-account-type-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-accounting-user-id-default	-	name(MAX) | no-value
+attribute	Printer Description	job-accounting-user-id-supported	-	boolean
+attribute	Printer Description	job-authorization-uri-supported	-	boolean
+attribute	Printer Description	job-cancel-after-default	-	integer(0:MAX) | no-value
+attribute	Printer Description	job-cancel-after-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-complete-before-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-constraints-supported	-	1setOf collection
+attribute	Printer Description	job-constraints-supported	resolver-name	name(MAX)
+attribute	Printer Description	job-creation-attributes-supported	-	1setOf keyword
+attribute	Printer Description	job-delay-output-until-default	-	type2 keyword | name(MAX)
+attribute	Printer Description	job-delay-output-until-interval-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-delay-output-until-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-delay-output-until-time-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-destination-spooling-supported	-	type2 keyword
+attribute	Printer Description	job-error-action-default	-	type2 keyword
+attribute	Printer Description	job-error-action-supported	-	1setOf type2 keyword
+attribute	Printer Description	job-error-sheet-default	-	collection | no-value
+attribute	Printer Description	job-error-sheet-default	=	job-error-sheet
+attribute	Printer Description	job-error-sheet-supported	-	1setOf keyword
+attribute	Printer Description	job-error-sheet-type-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-error-sheet-when-supported	-	1setOf type2 keyword
+attribute	Printer Description	job-history-attributes-configured	-	1setOf keyword
+attribute	Printer Description	job-history-attributes-supported	-	1setOf keyword
+attribute	Printer Description	job-history-interval-configured	-	integer(0:MAX)
+attribute	Printer Description	job-history-interval-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-hold-until-default	-	type2 keyword | name(MAX)
+attribute	Printer Description	job-hold-until-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-hold-until-time-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-ids-supported	-	boolean
+attribute	Printer Description	job-impressions-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-k-octets-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-mandatory-attributes-supported	-	boolean
+attribute	Printer Description	job-media-sheets-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-message-to-operator-default	-	text(MAX)
+attribute	Printer Description	job-message-to-operator-supported	-	boolean
+attribute	Printer Description	job-pages-per-set-supported	-	boolean
+attribute	Printer Description	job-password-encryption-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-password-length-supported	-	rangeOfInteger(0:255)
+attribute	Printer Description	job-password-repertoire-configured	-	type2 keyword | name(MAX)
+attribute	Printer Description	job-password-repertoire-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-password-supported	-	integer(0:255)
+attribute	Printer Description	job-phone-number-default	-	uri | no-value
+attribute	Printer Description	job-phone-number-scheme-supported	-	1setOf uriScheme
+attribute	Printer Description	job-phone-number-supported	-	boolean
+attribute	Printer Description	job-presets-supported	-	1setOf collection
+attribute	Printer Description	job-presets-supported	preset-category	type2 keyword
+attribute	Printer Description	job-presets-supported	preset-name	keyword | name(MAX)
+attribute	Printer Description	job-priority-default	-	integer(1:100)
+attribute	Printer Description	job-priority-supported	-	integer(1:100)
+attribute	Printer Description	job-privacy-attributes	-	1setOf type2 keyword
+attribute	Printer Description	job-privacy-scope	-	type2 keyword
+attribute	Printer Description	job-recipient-name-supported	-	boolean
+attribute	Printer Description	job-release-action-default	-	type2 keyword
+attribute	Printer Description	job-release-action-supported	-	1setOf type2 keyword
+attribute	Printer Description	job-resolvers-supported	-	1setOf collection
+attribute	Printer Description	job-resolvers-supported	resolver-name	name(MAX)
+attribute	Printer Description	job-retain-until-default	-	type2 keyword | name(MAX)
+attribute	Printer Description	job-retain-until-interval-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-retain-until-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-retain-until-time-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	job-sheet-message-default	-	text(MAX)
+attribute	Printer Description	job-sheet-message-supported	-	boolean
+attribute	Printer Description	job-sheets-col-default	-	collection
+attribute	Printer Description	job-sheets-col-default	=	job-sheets-col
+attribute	Printer Description	job-sheets-col-supported	-	1setOf keyword
+attribute	Printer Description	job-sheets-default	-	type2 keyword | name(MAX)
+attribute	Printer Description	job-sheets-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	job-spooling-supported	-	type2 keyword
+attribute	Printer Description	job-storage-access-supported	-	1setOf type2 keyword
+attribute	Printer Description	job-storage-disposition-supported	-	1setOf type2 keyword
+attribute	Printer Description	job-storage-group-supported	-	1setOf name(MAX)
+attribute	Printer Description	job-storage-supported	-	1setOf keyword
+attribute	Printer Description	job-triggers-supported	-	1setOf collection
+attribute	Printer Description	job-triggers-supported	preset-name	keyword | name(MAX)
+attribute	Printer Description	jpeg-features-supported	-	1setOf type2 keyword
+attribute	Printer Description	jpeg-k-octets-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	jpeg-x-dimension-supported	-	rangeOfInteger(0:65535)
+attribute	Printer Description	jpeg-y-dimension-supported	-	rangeOfInteger(1:65535)
+attribute	Printer Description	label-mode-configured	-	type2 keyword
+attribute	Printer Description	label-mode-supported	-	1setOf type2 keyword
+attribute	Printer Description	label-tear-offset-configured	-	integer(MIN:MAX)
+attribute	Printer Description	label-tear-offset-supported	-	rangeOfInteger(MIN:MAX)
+attribute	Printer Description	laminating-sides-supported	-	1setOf type1 keyword
+attribute	Printer Description	laminating-type-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	logo-uri-formats-supported	-	1setOf mimeMediaType
+attribute	Printer Description	logo-uri-schemes-supported	-	1setOf uriScheme
+attribute	Printer Description	material-amount-units-supported	-	1setOf type2 keyword
+attribute	Printer Description	material-diameter-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	material-nozzle-diameter-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	material-purpose-supported	-	1setOf type2 keyword
+attribute	Printer Description	material-rate-supported	-	1setOf (integer(1:MAX) | rangeOfInteger(1:MAX))
+attribute	Printer Description	material-rate-units-supported	-	1setOf type2 keyword
+attribute	Printer Description	material-shell-thickness-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	material-temperature-supported	-	1setOf (integer(-273:MAX) | rangeOfInteger(-273:MAX))
+attribute	Printer Description	material-type-supported	-	1setOf type2 keyword
+attribute	Printer Description	materials-col-database	-	1setOf collection
+attribute	Printer Description	materials-col-default	-	1setOf collection
+attribute	Printer Description	materials-col-ready	-	1setOf collection
+attribute	Printer Description	materials-col-supported	-	1setOf keyword
+attribute	Printer Description	max-client-info-supported	-	integer(4:MAX)
+attribute	Printer Description	max-materials-col-supported	-	integer(1:MAX)
+attribute	Printer Description	max-page-ranges-supported	-	integer(1:MAX)
+attribute	Printer Description	max-stitching-locations-supported	-	integer(1:MAX)
+attribute	Printer Description	media-back-coating-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-bottom-margin-supported	-	1setOf integer(0:MAX)
+attribute	Printer Description	media-col-database	-	1setOf collection
+attribute	Printer Description	media-col-database	=	media-col
+attribute	Printer Description	media-col-database	media-size	collection
+attribute	Printer Description	media-col-database	media-size/x-dimension	integer(1:MAX) | rangeOfInteger(1:MAX)
+attribute	Printer Description	media-col-database	media-size/y-dimension	integer(1:MAX) | rangeOfInteger(1:MAX)
+attribute	Printer Description	media-col-database	media-source-properties	collection
+attribute	Printer Description	media-col-database	media-source-properties/media-source-feed-direction	type2 keyword
+attribute	Printer Description	media-col-database	media-source-properties/media-source-feed-orientation	type2 enum
+attribute	Printer Description	media-col-default	-	collection
+attribute	Printer Description	media-col-default	=	media-col
+attribute	Printer Description	media-col-ready	-	1setOf collection
+attribute	Printer Description	media-col-ready	=	media-col
+attribute	Printer Description	media-col-ready	media-size	collection
+attribute	Printer Description	media-col-ready	media-size/x-dimension	integer(1:MAX) | rangeOfInteger(1:MAX)
+attribute	Printer Description	media-col-ready	media-size/y-dimension	integer(0:MAX) | rangeOfInteger(1:MAX)
+attribute	Printer Description	media-col-ready	media-source-properties	collection
+attribute	Printer Description	media-col-ready	media-source-properties/media-source-feed-direction	type2 keyword
+attribute	Printer Description	media-col-ready	media-source-properties/media-source-feed-orientation	type2 enum
+attribute	Printer Description	media-col-supported	-	1setOf keyword
+attribute	Printer Description	media-color-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-default	-	no-value | type2 keyword | name(MAX)
+attribute	Printer Description	media-front-coating-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-grain-supported	-	1setOf type2 keyword | name(MAX)
+attribute	Printer Description	media-hole-count-supported	-	1setOf rangeOfInteger(0:MAX)
+attribute	Printer Description	media-key-supported	-	1setOf (keyword | name(MAX))
+attribute	Printer Description	media-left-margin-supported	-	1setOf integer(0:MAX)
+attribute	Printer Description	media-order-count-supported	-	1setOf rangeOfInteger(1:MAX)
+attribute	Printer Description	media-overprint-default	-	collection | no-value
+attribute	Printer Description	media-overprint-distance-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	media-overprint-method-supported	-	1setOf type2 keyword
+attribute	Printer Description	media-overprint-supported	-	1setOf keyword
+attribute	Printer Description	media-pre-printed-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-ready	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-recycled-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-right-margin-supported	-	1setOf integer(0:MAX)
+attribute	Printer Description	media-size-supported	-	1setOf collection
+attribute	Printer Description	media-size-supported	x-dimension	integer(1:MAX) | rangeOfInteger(1:MAX)
+attribute	Printer Description	media-size-supported	y-dimension	integer(1:MAX) | rangeOfInteger(1:MAX)
+attribute	Printer Description	media-source-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-thickness-supported	-	rangeOfInteger(1:MAX)
+attribute	Printer Description	media-tooth-supported	-	1setOf type2 keyword | name(MAX)
+attribute	Printer Description	media-top-margin-supported	-	1setOf integer(0:MAX)
+attribute	Printer Description	media-top-offset-supported	-	1setOf (integer(MIN:MAX) | rangeOfInteger(MIN:MIN))
+attribute	Printer Description	media-tracking-supported	-	1setOf type2 keyword
+attribute	Printer Description	media-type-supported	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	media-weight-metric-supported	-	1setOf rangeOfInteger(0:MAX)
+attribute	Printer Description	message-supported	-	integer(0:1023)
+attribute	Printer Description	multiple-destination-uris-supported	-	boolean
+attribute	Printer Description	multiple-document-handling-default	-	type2 keyword
+attribute	Printer Description	multiple-document-handling-supported	-	1setOf (type2 keyword)
+attribute	Printer Description	multiple-document-jobs-supported	-	boolean
+attribute	Printer Description	multiple-object-handling-default	-	type2 keyword
+attribute	Printer Description	multiple-object-handling-supported	-	1setOf type2 keyword
+attribute	Printer Description	multiple-operation-time-out	-	integer(1:MAX)
+attribute	Printer Description	multiple-operation-time-out-action	-	type2 keyword
+attribute	Printer Description	natural-language-configured	-	naturalLanguage
+attribute	Printer Description	notify-attributes-supported	-	1setOf keyword
+attribute	Printer Description	notify-events-default	-	1setOf type2 keyword
+attribute	Printer Description	notify-events-supported	-	1setOf type2 keyword
+attribute	Printer Description	notify-lease-duration-default	-	integer(0:67108863)
+attribute	Printer Description	notify-lease-duration-supported	-	1setOf (integer(0: 67108863) | rangeOfInteger(0:67108863))
+attribute	Printer Description	notify-pull-method-supported	-	1setOf type2 keyword
+attribute	Printer Description	notify-schemes-supported	-	1setOf uriScheme
+attribute	Printer Description	number-of-retries-default	-	integer(0:MAX)
+attribute	Printer Description	number-of-retries-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	number-up-default	-	integer(1:MAX)
+attribute	Printer Description	number-up-supported	-	1setOf (integer(1:MAX) | rangeOfInteger(1:MAX))
+attribute	Printer Description	oauth-authorization-scope	-	1setOf name(MAX)
+attribute	Printer Description	oauth-authorization-server-uri	-	uri | no-value
+attribute	Printer Description	operations-supported	-	1setOf type2 enum
+attribute	Printer Description	organization-name-supported	-	integer(0:1023)
+attribute	Printer Description	orientation-requested-default	-	no-value | type2 enum
+attribute	Printer Description	orientation-requested-supported	-	1setOf type2 enum
+attribute	Printer Description	output-attributes-default	-	collection | no-value
+attribute	Printer Description	output-attributes-supported	-	1setOf keyword
+attribute	Printer Description	output-bin-default	-	type2 keyword | name(MAX)
+attribute	Printer Description	output-bin-supported	-	1setOf (keyword | name(MAX))
+attribute	Printer Description	output-device-supported	-	1setOf name(127)
+attribute	Printer Description	output-device-uuid-supported	-	1setOf uri
+attribute	Printer Description	overrides-supported	-	1setOf keyword
+attribute	Printer Description	page-delivery-default	-	type2 keyword
+attribute	Printer Description	page-delivery-supported	-	1setOf type2 keyword
+attribute	Printer Description	page-ranges-supported	-	boolean
+attribute	Printer Description	pages-per-subset-supported	-	boolean
+attribute	Printer Description	parent-printers-supported	-	1setOf uri
+attribute	Printer Description	pclm-raster-back-side	-	keyword
+attribute	Printer Description	pclm-source-resolution-supported	-	1setOf resolution
+attribute	Printer Description	pclm-strip-height-preferred	-	integer
+attribute	Printer Description	pclm-strip-height-supported	-	1setOf integer
+attribute	Printer Description	pdf-features-supported	-	1setOf type2 keyword
+attribute	Printer Description	pdf-k-octets-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	pdf-versions-supported	-	1setOf type2 keyword
+attribute	Printer Description	pdl-override-guaranteed-supported	-	1setOf keyword
+attribute	Printer Description	pdl-override-supported	-	type2 keyword
+attribute	Printer Description	pkcs7-document-format-supported	-	1setOf mimeMediaType
+attribute	Printer Description	platform-shape	-	type2 keyword
+attribute	Printer Description	platform-temperature-default	-	integer(-273:MAX)
+attribute	Printer Description	platform-temperature-supported	-	1setOf (integer(-273:MAX) | rangeOfInteger(-273:MAX))
+attribute	Printer Description	preferred-attributes-supported	-	boolean
+attribute	Printer Description	print-accuracy-supported	-	collection
+attribute	Printer Description	print-accuracy-supported	accuracy-units	type2 keyword
+attribute	Printer Description	print-accuracy-supported	x-accuracy	integer(0:MAX)
+attribute	Printer Description	print-accuracy-supported	y-accuracy	integer(0:MAX)
+attribute	Printer Description	print-accuracy-supported	z-accuracy	integer(0:MAX)
+attribute	Printer Description	print-base-default	-	type2 keyword
+attribute	Printer Description	print-base-supported	-	1setOf type2 keyword
+attribute	Printer Description	print-color-mode-default	-	type2 keyword
+attribute	Printer Description	print-color-mode-icc-profiles	-	1setOf collection
+attribute	Printer Description	print-color-mode-icc-profiles	print-color-mode	type2 keyword
+attribute	Printer Description	print-color-mode-icc-profiles	profile-uri	uri
+attribute	Printer Description	print-color-mode-supported	-	1setOf type2 keyword
+attribute	Printer Description	print-content-optimize-default	-	type2 keyword
+attribute	Printer Description	print-content-optimize-supported	-	1setOf type2 keyword
+attribute	Printer Description	print-darkness-default	-	integer(-100:100)
+attribute	Printer Description	print-darkness-supported	-	integer(1:100)
+attribute	Printer Description	print-objects-supported	-	1setOf keyword
+attribute	Printer Description	print-processing-attributes-supported	-	1setOf keyword
+attribute	Printer Description	print-quality-default	-	type2 enum
+attribute	Printer Description	print-quality-supported	-	1setOf type2 enum
+attribute	Printer Description	print-rendering-intent-default	-	type2 keyword
+attribute	Printer Description	print-rendering-intent-supported	-	1setOf type2 keyword
+attribute	Printer Description	print-scaling-default	-	type2 keyword
+attribute	Printer Description	print-scaling-supported	-	1setOf type2 keyword
+attribute	Printer Description	print-speed-default	-	integer(1:MAX)
+attribute	Printer Description	print-speed-supported	-	1setOf (integer(1:MAX) | rangeOfInteger(1:MAX))
+attribute	Printer Description	print-supports-default	-	type2 keyword
+attribute	Printer Description	print-supports-supported	-	1setOf type2 keyword
+attribute	Printer Description	printer-asset-tag	-	octetString(MAX)
+attribute	Printer Description	printer-camera-image-uri	-	1setOf uri
+attribute	Printer Description	printer-charge-info	-	text(MAX)
+attribute	Printer Description	printer-charge-info-uri	-	uri
+attribute	Printer Description	printer-contact-col	-	collection | unknown
+attribute	Printer Description	printer-contact-col	contact-name	name(MAX)
+attribute	Printer Description	printer-contact-col	contact-uri	uri
+attribute	Printer Description	printer-contact-col	contact-vcard	1setOf text(MAX)
+attribute	Printer Description	printer-current-time	-	dateTime|unknown
+attribute	Printer Description	printer-darkness-configured	-	integer(0:100)
+attribute	Printer Description	printer-darkness-supported	-	integer(1:100)
+attribute	Printer Description	printer-detailed-status-messages	-	1setOf text(MAX)
+attribute	Printer Description	printer-device-id	-	text(1023)
+attribute	Printer Description	printer-dns-sd-name	-	name(63)
+attribute	Printer Description	printer-driver-installer	-	uri
+attribute	Printer Description	printer-fax-log-uri	-	uri
+attribute	Printer Description	printer-fax-modem-info	-	1setOf text(MAX)
+attribute	Printer Description	printer-fax-modem-name	-	1setOf name(MAX)
+attribute	Printer Description	printer-fax-modem-number	-	1setOf uri
+attribute	Printer Description	printer-geo-location	-	uri | unknown
+attribute	Printer Description	printer-get-attributes-supported	-	1setOf keyword
+attribute	Printer Description	printer-icc-profiles	-	1setOf collection
+attribute	Printer Description	printer-icc-profiles	profile-name	name(MAX)
+attribute	Printer Description	printer-icc-profiles	profile-uri	uri
+attribute	Printer Description	printer-icons	-	1setOf uri
+attribute	Printer Description	printer-info	-	text(127)
+attribute	Printer Description	printer-kind	-	1setOf (type2 keyword | name(MAX))
+attribute	Printer Description	printer-location	-	text(127)
+attribute	Printer Description	printer-make-and-model	-	text(127)
+attribute	Printer Description	printer-mandatory-job-attributes	-	1setOf keyword
+attribute	Printer Description	printer-mode-configured	-	type2 keyword
+attribute	Printer Description	printer-mode-supported	-	1setOf type2 keyword
+attribute	Printer Description	printer-more-info-manufacturer	-	uri
+attribute	Printer Description	printer-name	-	name(127)
+attribute	Printer Description	printer-organization	-	1setOf text(MAX)
+attribute	Printer Description	printer-organizational-unit	-	1setOf text(MAX)
+attribute	Printer Description	printer-pkcs7-public-key	-	1setOf text(MAX)
+attribute	Printer Description	printer-pkcs7-repertoire-configured	-	type2 keyword
+attribute	Printer Description	printer-pkcs7-repertoire-supported	-	1setOf type2 keyword
+attribute	Printer Description	printer-privacy-policy-uri	-	uri
+attribute	Printer Description	printer-requested-job-attributes	-	1setOf keyword
+attribute	Printer Description	printer-resolution-default	-	resolution
+attribute	Printer Description	printer-resolution-supported	-	1setOf resolution
+attribute	Printer Description	printer-service-contact-col	-	collection
+attribute	Printer Description	printer-service-contact-col	contact-name	name(MAX)
+attribute	Printer Description	printer-service-contact-col	contact-uri	uri
+attribute	Printer Description	printer-service-contact-col	contact-vcard	1setOf text(MAX)
+attribute	Printer Description	printer-static-resource-directory-uri	-	uri
+attribute	Printer Description	printer-static-resource-k-octets-supported	-	integer(0:MAX)
+attribute	Printer Description	printer-strings-languages-supported	-	1setOf naturalLanguage
+attribute	Printer Description	printer-strings-uri	-	uri | no-value
+attribute	Printer Description	printer-volume-supported	-	collection
+attribute	Printer Description	printer-volume-supported	x-dimension	integer(1:MAX)
+attribute	Printer Description	printer-volume-supported	y-dimension	integer(1:MAX)
+attribute	Printer Description	printer-volume-supported	z-dimension	integer(1:MAX)
+attribute	Printer Description	printer-wifi-password	-	octetString(MAX)
+attribute	Printer Description	printer-wifi-ssid	-	name(MAX)
+attribute	Printer Description	printer-xri-supported	-	1setOf collection
+attribute	Printer Description	printer-xri-supported	xri-authentication	type2 keyword
+attribute	Printer Description	printer-xri-supported	xri-security	type2 keyword
+attribute	Printer Description	printer-xri-supported	xri-uri	uri
+attribute	Printer Description	proof-copies-supported	-	rangeOfInteger(1:MAX)
+attribute	Printer Description	proof-print-copies-supported	-	rangeOfInteger(0:MAX)
+attribute	Printer Description	proof-print-default	-	collection | no-value
+attribute	Printer Description	proof-print-default	=	proof-print
+attribute	Printer Description	proof-print-supported	-	1setOf keyword
+attribute	Printer Description	punching-hole-diameter-configured	-	integer(0:MAX)
+attribute	Printer Description	punching-locations-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	punching-offset-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	punching-reference-edge-supported	-	1setOf type1 keyword
+attribute	Printer Description	pwg-raster-document-resolution-supported	-	1setOf resolution
+attribute	Printer Description	pwg-raster-document-sheet-back	-	type2 keyword
+attribute	Printer Description	pwg-raster-document-type-supported	-	1setOf type2 keyword
+attribute	Printer Description	pwg-safe-gcode-supported	-	1setOf text(MAX)
+attribute	Printer Description	reference-uri-schemes-supported	-	1setOf uriScheme
+attribute	Printer Description	repertoire-supported	-	1setOf (keyword | name)
+attribute	Printer Description	requesting-user-uri-schemes-supported	-	1setOf uriScheme
+attribute	Printer Description	requesting-user-uri-supported	-	boolean
+attribute	Printer Description	retry-interval-default	-	integer(1:MAX)
+attribute	Printer Description	retry-interval-supported	-	rangeOfInteger(1:MAX)
+attribute	Printer Description	retry-time-out-default	-	integer(1:MAX)
+attribute	Printer Description	retry-time-out-supported	-	rangeOfInteger(1:MAX)
+attribute	Printer Description	separator-sheets-default	-	collection
+attribute	Printer Description	separator-sheets-default	=	separator-sheets
+attribute	Printer Description	separator-sheets-supported	-	1setOf keyword
+attribute	Printer Description	sides-default	-	type2 keyword
+attribute	Printer Description	sides-supported	-	1setOf type2 keyword
+attribute	Printer Description	smi2699-auth-print-group	-	name(MAX)
+attribute	Printer Description	smi2699-auth-proxy-group	-	name(MAX)
+attribute	Printer Description	smi2699-device-command	-	name(MAX)
+attribute	Printer Description	smi2699-device-format	-	mimeMediaType
+attribute	Printer Description	smi2699-device-name	-	name(MAX)
+attribute	Printer Description	smi2699-device-uri	-	uri
+attribute	Printer Description	stitching-angle-supported	-	1setOf (integer(0:359) | rangeOfInteger(0:359))
+attribute	Printer Description	stitching-locations-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	stitching-method-supported	-	1setOf type2 keyword
+attribute	Printer Description	stitching-offset-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	stitching-reference-edge-supported	-	1setOf type2 keyword
+attribute	Printer Description	subject-supported	-	integer(0:1023)
+attribute	Printer Description	subordinate-printers-supported	-	1setOf uri
+attribute	Printer Description	subscription-privacy-attributes	-	1setOf type2 keyword
+attribute	Printer Description	subscription-privacy-scope	-	type2 keyword
+attribute	Printer Description	to-name-supported	-	integer(0:1023)
+attribute	Printer Description	trimming-offset-supported	-	1setOf (integer(0:MAX) | rangeOfInteger(0:MAX))
+attribute	Printer Description	trimming-reference-edge-supported	-	1setOf type1 keyword
+attribute	Printer Description	trimming-type-supported	-	1setOf type2 keyword
+attribute	Printer Description	trimming-when-supported	-	1setOf type2 keyword
+attribute	Printer Description	uri-authentication-supported	-	1setOf type2 keyword
+attribute	Printer Description	uri-security-supported	-	1setOf type2 keyword
+attribute	Printer Description	which-jobs-supported	-	1setOf type2 keyword
+attribute	Printer Description	x-image-position-default	-	type2 keyword
+attribute	Printer Description	x-image-position-supported	-	1setOf type2 keyword
+attribute	Printer Description	x-image-shift-default	-	integer(MIN:MAX)
+attribute	Printer Description	x-image-shift-supported	-	rangeOfInteger(MIN:MAX)
+attribute	Printer Description	x-side1-image-shift-default	-	integer(MIN:MAX)
+attribute	Printer Description	x-side2-image-shift-default	-	integer(MIN:MAX)
+attribute	Printer Description	y-image-position-default	-	type2 keyword
+attribute	Printer Description	y-image-position-supported	-	1setOf type2 keyword
+attribute	Printer Description	y-image-shift-default	-	integer(MIN:MAX)
+attribute	Printer Description	y-image-shift-supported	-	rangeOfInteger(MIN:MAX)
+attribute	Printer Description	y-side1-image-shift-default	-	integer(MIN:MAX)
+attribute	Printer Description	y-side2-image-shift-default	-	integer(MIN:MAX)
+attribute	Printer Status	chamber-humidity-current	-	integer(0:100) | unknown
+attribute	Printer Status	chamber-temperature-current	-	integer(-273:MAX) | unknown
+attribute	Printer Status	device-service-count	-	integer(1:MAX)
+attribute	Printer Status	device-uuid	-	uri
+attribute	Printer Status	document-format-varying-attributes	-	1setOf keyword
+attribute	Printer Status	job-settable-attributes-supported	-	1setOf keyword
+attribute	Printer Status	pages-per-minute	-	integer(0:MAX)
+attribute	Printer Status	pages-per-minute-color	-	integer(0:MAX)
+attribute	Printer Status	printer-alert	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-alert-description	-	1setOf text(MAX)
+attribute	Printer Status	printer-camera-image-uri	-	1setOf uri
+attribute	Printer Status	printer-config-change-date-time	-	dateTime | unknown
+attribute	Printer Status	printer-config-change-time	-	integer(1:MAX)
+attribute	Printer Status	printer-config-changes	-	integer(0:MAX)
+attribute	Printer Status	printer-console-display	-	1setOf text(MAX)
+attribute	Printer Status	printer-console-light	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-console-light-description	-	1setOf text(MAX)
+attribute	Printer Status	printer-cover	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-cover-description	-	1setOf text(MAX)
+attribute	Printer Status	printer-detailed-status-messages	-	1setOf text(MAX)
+attribute	Printer Status	printer-finisher	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-finisher-description	-	1setOf text(MAX)
+attribute	Printer Status	printer-finisher-supplies	-	1setOf octetString
+attribute	Printer Status	printer-finisher-supplies-description	-	1setOf text(MAX)
+attribute	Printer Status	printer-firmware-name	-	1setOf name(MAX)
+attribute	Printer Status	printer-firmware-patches	-	1setOf text(MAX)
+attribute	Printer Status	printer-firmware-string-version	-	1setOf text(MAX)
+attribute	Printer Status	printer-firmware-version	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-home-page-uri	-	uri
+attribute	Printer Status	printer-id	-	integer(1:65535)
+attribute	Printer Status	printer-impressions-completed	-	integer(0:MAX)
+attribute	Printer Status	printer-impressions-completed-col	-	collection
+attribute	Printer Status	printer-input-tray	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-is-accepting-jobs	-	boolean
+attribute	Printer Status	printer-media-sheets-completed	-	integer(0:MAX)
+attribute	Printer Status	printer-media-sheets-completed-col	-	collection
+attribute	Printer Status	printer-message-date-time	-	dateTime
+attribute	Printer Status	printer-message-from-operator	-	text(127)
+attribute	Printer Status	printer-message-time	-	integer(MIN:MAX)
+attribute	Printer Status	printer-more-info	-	uri
+attribute	Printer Status	printer-output-tray	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-pages-completed	-	integer(0:MAX)
+attribute	Printer Status	printer-pages-completed-col	-	collection
+attribute	Printer Status	printer-serial-number	-	text(255)
+attribute	Printer Status	printer-service-type	-	type2 keyword
+attribute	Printer Status	printer-settable-attributes-supported	-	1setOf keyword
+attribute	Printer Status	printer-state	-	type1 enum
+attribute	Printer Status	printer-state-change-date-time	-	dateTime
+attribute	Printer Status	printer-state-change-time	-	integer(1:MAX)
+attribute	Printer Status	printer-state-message	-	text(MAX)
+attribute	Printer Status	printer-state-reasons	-	1setOf type2 keyword
+attribute	Printer Status	printer-static-resource-k-octets-free	-	integer(0:MAX)
+attribute	Printer Status	printer-storage	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-storage-description	-	1setOf text(MAX)
+attribute	Printer Status	printer-supply	-	1setOf octetString(MAX)
+attribute	Printer Status	printer-supply-description	-	1setOf text(MAX)
+attribute	Printer Status	printer-supply-info-uri	-	uri
+attribute	Printer Status	printer-up-time	-	integer(1:MAX)
+attribute	Printer Status	printer-uri-supported	-	1setOf uri
+attribute	Printer Status	printer-uuid	-	uri
+attribute	Printer Status	printer-wifi-state	-	type2 enum
+attribute	Printer Status	queued-job-count	-	integer(0:MAX)
+attribute	Printer Status	xri-authentication-supported	-	1setOf type2 keyword
+attribute	Printer Status	xri-security-supported	-	1setOf type2 keyword
+attribute	Printer Status	xri-uri-scheme-supported	-	1setOf uriScheme
+attribute	Resource Description	resource-info	-	text(MAX)
+attribute	Resource Description	resource-name	-	name(MAX)
+attribute	Resource Status	date-time-at-canceled	-	dateTime | no-value
+attribute	Resource Status	date-time-at-creation	-	dateTime
+attribute	Resource Status	date-time-at-installed	-	dateTime | no-value
+attribute	Resource Status	resource-data-uri	-	uri | no-value
+attribute	Resource Status	resource-format	-	mimeMediaType
+attribute	Resource Status	resource-id	-	integer(1:MAX)
+attribute	Resource Status	resource-k-octets	-	integer(0:MAX)
+attribute	Resource Status	resource-natural-language	-	naturalLanguage
+attribute	Resource Status	resource-patches	-	text(MAX) | no-value
+attribute	Resource Status	resource-signature	-	1setOf octetString(MAX)
+attribute	Resource Status	resource-state	-	type1 enum
+attribute	Resource Status	resource-state-message	-	text(MAX)
+attribute	Resource Status	resource-state-reasons	-	1setOf type2 keyword
+attribute	Resource Status	resource-string-version	-	text(MAX) | no-value
+attribute	Resource Status	resource-type	-	type2 keyword
+attribute	Resource Status	resource-use-count	-	integer(0:MAX)
+attribute	Resource Status	resource-uuid	-	uri(45)
+attribute	Resource Status	resource-version	-	octetString(64) | no-value
+attribute	Resource Status	time-at-canceled	-	integer(MIN:MAX) | no-value
+attribute	Resource Status	time-at-creation	-	integer(MIN:MAX)
+attribute	Resource Status	time-at-installed	-	integer(MIN:MAX) | no-value
+attribute	Subscription Status	notify-job-id	-	integer(1:MAX)
+attribute	Subscription Status	notify-lease-expiration-time	-	integer(0:MAX)
+attribute	Subscription Status	notify-printer-up-time	-	integer(1:MAX)
+attribute	Subscription Status	notify-printer-uri	-	uri
+attribute	Subscription Status	notify-resource-id	-	integer(1:MAX)
+attribute	Subscription Status	notify-sequence-number	-	integer(0:MAX)
+attribute	Subscription Status	notify-status-code	-	type2 enum
+attribute	Subscription Status	notify-subscriber-user-name	-	name(MAX)
+attribute	Subscription Status	notify-subscriber-user-uri	-	uri
+attribute	Subscription Status	notify-subscription-id	-	integer(1:MAX)
+attribute	Subscription Status	notify-subscription-uuid	-	uri
+attribute	Subscription Status	notify-system-up-time	-	integer(0:MAX)
+attribute	Subscription Status	notify-system-uri	-	uri
+attribute	Subscription Template	notify-attributes	-	1setOf keyword
+attribute	Subscription Template	notify-charset	-	charset
+attribute	Subscription Template	notify-events	-	1setOf type2 keyword
+attribute	Subscription Template	notify-lease-duration	-	integer(0:67108863)
+attribute	Subscription Template	notify-max-events-supported	-	integer(2:MAX)
+attribute	Subscription Template	notify-natural-language	-	naturalLanguage
+attribute	Subscription Template	notify-pull-method	-	type2 keyword
+attribute	Subscription Template	notify-recipient-uri	-	uri
+attribute	Subscription Template	notify-time-interval	-	integer(0:MAX)
+attribute	Subscription Template	notify-user-data	-	octetString(63)
+attribute	System Description	charset-configured	-	charset
+attribute	System Description	charset-supported	-	1setOf charset
+attribute	System Description	document-format-supported	-	1setOf mimeMediaType
+attribute	System Description	generated-natural-language-supported	-	1setOf naturalLanguage
+attribute	System Description	ipp-features-supported	-	1setOf type2 keyword
+attribute	System Description	ipp-versions-supported	-	1setOf type2 keyword
+attribute	System Description	ippget-event-life	-	integer(15:MAX)
+attribute	System Description	multiple-document-printers-supported	-	boolean
+attribute	System Description	natural-language-configured	-	naturalLanguage
+attribute	System Description	notify-attributes-supported	-	1setOf keyword
+attribute	System Description	notify-events-default	-	1setOf type2 keyword
+attribute	System Description	notify-events-supported	-	1setOf type2 keyword
+attribute	System Description	notify-lease-duration-default	-	integer(0:67108863)
+attribute	System Description	notify-lease-duration-supported	-	1setOf (integer(0:67108863) | rangeOfInteger(0:67108863))
+attribute	System Description	notify-max-events-supported	-	integer(2:MAX)
+attribute	System Description	notify-pull-method-supported	-	1setOf type2 keyword
+attribute	System Description	notify-schemes-supported	-	1setOf uriScheme
+attribute	System Description	oauth-authorization-scope	-	1setOf name(MAX) | no-value
+attribute	System Description	oauth-authorization-server-uri	-	uri | no-value
+attribute	System Description	operations-supported	-	1setOf type2 enum
+attribute	System Description	output-device-x509-type-supported	-	1setOf type2 keyword
+attribute	System Description	power-calendar-policy-col	-	1setOf collection
+attribute	System Description	power-calendar-policy-col	calendar-id	integer(1:MAX)
+attribute	System Description	power-calendar-policy-col	day-of-month	integer(1:31)
+attribute	System Description	power-calendar-policy-col	day-of-week	integer(1:7)
+attribute	System Description	power-calendar-policy-col	hour	integer(0:23)
+attribute	System Description	power-calendar-policy-col	minute	integer(0:59)
+attribute	System Description	power-calendar-policy-col	month	integer(1:12)
+attribute	System Description	power-calendar-policy-col	request-power-state	type1 keyword
+attribute	System Description	power-calendar-policy-col	run-once	boolean
+attribute	System Description	power-event-policy-col	-	1setOf collection
+attribute	System Description	power-event-policy-col	event-id	integer(1:MAX)
+attribute	System Description	power-event-policy-col	event-name	name(127)
+attribute	System Description	power-event-policy-col	request-power-state	type1 keyword
+attribute	System Description	power-timeout-policy-col	-	1setOf collection
+attribute	System Description	power-timeout-policy-col	start-power-state	type1 keyword
+attribute	System Description	power-timeout-policy-col	timeout-id	integer(1:MAX)
+attribute	System Description	power-timeout-policy-col	timeout-predicate	type2 keyword
+attribute	System Description	power-timeout-policy-col	timeout-seconds	integer(0:MAX)
+attribute	System Description	printer-creation-attributes-supported	-	1setOf keyword
+attribute	System Description	resource-format-supported	-	1setOf mimeMediaType
+attribute	System Description	resource-settable-attributes-supported	-	1setOf keyword
+attribute	System Description	resource-type-supported	-	1setOf type2 keyword
+attribute	System Description	smi2699-auth-group-supported	-	1setOf name(MAX)
+attribute	System Description	smi2699-device-command-supported	-	1setOf name(MAX)
+attribute	System Description	smi2699-device-format-supported	-	1setOf mimeMediaType
+attribute	System Description	smi2699-device-uri-schemes-supported	-	1setOf uriScheme
+attribute	System Description	system-asset-tag	-	octetString(MAX)
+attribute	System Description	system-contact-col	-	collection | unknown
+attribute	System Description	system-current-time	-	dateTime
+attribute	System Description	system-default-printer-id	-	integer(1:65535) | no-value
+attribute	System Description	system-dns-sd-name	-	name(63)
+attribute	System Description	system-geo-location	-	uri | unknown
+attribute	System Description	system-info	-	text(127)
+attribute	System Description	system-location	-	text(127)
+attribute	System Description	system-make-and-model	-	text(127)
+attribute	System Description	system-mandatory-printer-attributes	-	1setOf keyword
+attribute	System Description	system-mandatory-registration-attributes	-	1setOf keyword
+attribute	System Description	system-message-from-operator	-	text(127)
+attribute	System Description	system-name	-	name(127)
+attribute	System Description	system-service-contact-col	-	collection | unknown
+attribute	System Description	system-settable-attributes-supported	-	1setOf keyword
+attribute	System Description	system-strings-languages-supported	-	1setOf naturalLanguage
+attribute	System Description	system-strings-uri	-	uri | no-value
+attribute	System Description	system-xri-supported	-	1setOf collection
+attribute	System Status	power-log-col	-	1setOf collection
+attribute	System Status	power-log-col	log-id	integer(1:MAX)
+attribute	System Status	power-log-col	power-state	type1 keyword
+attribute	System Status	power-log-col	power-state-date-time	dateTime
+attribute	System Status	power-log-col	power-state-message	text(255)
+attribute	System Status	power-state-capabilities-col	-	1setOf collection
+attribute	System Status	power-state-capabilities-col	can-accept-jobs	boolean
+attribute	System Status	power-state-capabilities-col	can-process-jobs	boolean
+attribute	System Status	power-state-capabilities-col	power-active-watts	integer(0:MAX)
+attribute	System Status	power-state-capabilities-col	power-inactive-watts	integer(0:MAX)
+attribute	System Status	power-state-capabilities-col	power-state	type1 keyword
+attribute	System Status	power-state-counters-col	-	1setOf collection
+attribute	System Status	power-state-counters-col	hibernate-transitions	integer(0:MAX)
+attribute	System Status	power-state-counters-col	on-transitions	integer(0:MAX)
+attribute	System Status	power-state-counters-col	standby-transitions	integer(0:MAX)
+attribute	System Status	power-state-counters-col	suspend-transitions	integer(0:MAX)
+attribute	System Status	power-state-monitor-col	-	collection
+attribute	System Status	power-state-monitor-col	current-month-kwh	integer(0:MAX)
+attribute	System Status	power-state-monitor-col	current-watts	integer(0:MAX)
+attribute	System Status	power-state-monitor-col	lifetime-kwh	integer(0:MAX)
+attribute	System Status	power-state-monitor-col	meters-are-actual	boolean
+attribute	System Status	power-state-monitor-col	power-state	type1 keyword
+attribute	System Status	power-state-monitor-col	power-state-message	text(255)
+attribute	System Status	power-state-monitor-col	power-usage-is-rms-watts	boolean
+attribute	System Status	power-state-transitions-col	-	1setOf collection
+attribute	System Status	power-state-transitions-col	end-power-state	type1 keyword
+attribute	System Status	power-state-transitions-col	start-power-state	type1 keyword
+attribute	System Status	power-state-transitions-col	state-transition-seconds	integer(0:MAX)
+attribute	System Status	system-config-change-date-time	-	dateTime
+attribute	System Status	system-config-change-time	-	integer(0:MAX)
+attribute	System Status	system-config-changes	-	integer:0:MAX
+attribute	System Status	system-configured-printers	-	1setOf collection
+attribute	System Status	system-configured-printers	printer-id	integer(0:65535)
+attribute	System Status	system-configured-printers	printer-info	text(127)
+attribute	System Status	system-configured-printers	printer-is-accepting-jobs	boolean
+attribute	System Status	system-configured-printers	printer-name	name(127)
+attribute	System Status	system-configured-printers	printer-service-type	type2 keyword
+attribute	System Status	system-configured-printers	printer-state	type1 enum
+attribute	System Status	system-configured-printers	printer-state-reasons	1setOf type2 keyword
+attribute	System Status	system-configured-printers	printer-xri-supported	collection
+attribute	System Status	system-configured-resources	-	1setOf collection
+attribute	System Status	system-configured-resources	resource-format	mimeMediaType
+attribute	System Status	system-configured-resources	resource-id	integer(1:MAX)
+attribute	System Status	system-configured-resources	resource-info	text(127)
+attribute	System Status	system-configured-resources	resource-name	name(127)
+attribute	System Status	system-configured-resources	resource-state	type1 enum
+attribute	System Status	system-configured-resources	resource-type	type2 keyword
+attribute	System Status	system-firmware-name	-	1setOf name(MAX)
+attribute	System Status	system-firmware-patches	-	1setOf text(MAX)
+attribute	System Status	system-firmware-string-version	-	1setOf text(MAX)
+attribute	System Status	system-firmware-version	-	1setOf octetString(64)
+attribute	System Status	system-impressions-completed	-	integer(0:MAX)
+attribute	System Status	system-impressions-completed-col	-	collection
+attribute	System Status	system-media-sheets-completed	-	integer(0:MAX)
+attribute	System Status	system-media-sheets-completed-col	-	collection
+attribute	System Status	system-pages-completed	-	integer(0:MAX)
+attribute	System Status	system-pages-completed-col	-	collection
+attribute	System Status	system-resident-application-name	-	1setOf name(MAX)
+attribute	System Status	system-resident-application-patches	-	1setOf text(MAX)
+attribute	System Status	system-resident-application-string-version	-	1setOf text(MAX)
+attribute	System Status	system-resident-application-version	-	1setOf octetString(64)
+attribute	System Status	system-serial-number	-	text(255)
+attribute	System Status	system-state	-	type1 enum
+attribute	System Status	system-state-change-date-time	-	dateTime
+attribute	System Status	system-state-change-time	-	integer(0:MAX)
+attribute	System Status	system-state-message	-	text(MAX)
+attribute	System Status	system-state-reasons	-	1setOf type2 keyword
+attribute	System Status	system-time-source	-	type2 keyword | name(MAX)
+attribute	System Status	system-up-time	-	integer(1:MAX)
+attribute	System Status	system-user-application-name	-	1setOf name(MAX)
+attribute	System Status	system-user-application-patches	-	1setOf text(MAX)
+attribute	System Status	system-user-application-string-version	-	1setOf text(MAX)
+attribute	System Status	system-user-application-version	-	1setOf octetString(64)
+attribute	System Status	system-uuid	-	uri(45)
+attribute	System Status	xri-authentication-supported	-	1setOf type2 keyword
+attribute	System Status	xri-security-supported	-	1setOf type2 keyword
+attribute	System Status	xri-uri-scheme-supported	-	1setOf uriScheme
+enum	client-type	3	application
+enum	client-type	4	operating-system
+enum	client-type	5	driver
+enum	client-type	6	other
+enum	document-state	3	pending
+enum	document-state	5	processing
+enum	document-state	6	processing-stopped
+enum	document-state	7	canceled
+enum	document-state	8	aborted
+enum	document-state	9	completed
+enum	finishings	3	none
+enum	finishings	4	staple
+enum	finishings	5	punch
+enum	finishings	6	cover
+enum	finishings	7	bind
+enum	finishings	8	saddle-stitch
+enum	finishings	9	edge-stitch
+enum	finishings	10	fold
+enum	finishings	11	trim
+enum	finishings	12	bale
+enum	finishings	13	booklet-maker
+enum	finishings	14	jog-offset
+enum	finishings	14	jog-offset(deprecated)
+enum	finishings	15	coat
+enum	finishings	16	laminate
+enum	finishings	20	staple-top-left
+enum	finishings	21	staple-bottom-left
+enum	finishings	22	staple-top-right
+enum	finishings	23	staple-bottom-right
+enum	finishings	24	edge-stitch-left
+enum	finishings	25	edge-stitch-top
+enum	finishings	26	edge-stitch-right
+enum	finishings	27	edge-stitch-bottom
+enum	finishings	28	staple-dual-left
+enum	finishings	29	staple-dual-top
+enum	finishings	30	staple-dual-right
+enum	finishings	31	staple-dual-bottom
+enum	finishings	32	staple-triple-left
+enum	finishings	33	staple-triple-top
+enum	finishings	34	staple-triple-right
+enum	finishings	35	staple-triple-bottom
+enum	finishings	50	bind-left
+enum	finishings	51	bind-top
+enum	finishings	52	bind-right
+enum	finishings	53	bind-bottom
+enum	finishings	60	trim-after-pages
+enum	finishings	61	trim-after-documents
+enum	finishings	62	trim-after-copies
+enum	finishings	63	trim-after-job
+enum	finishings	70	punch-top-left
+enum	finishings	71	punch-bottom-left
+enum	finishings	72	punch-top-right
+enum	finishings	73	punch-bottom-right
+enum	finishings	74	punch-dual-left
+enum	finishings	75	punch-dual-top
+enum	finishings	76	punch-dual-right
+enum	finishings	77	punch-dual-bottom
+enum	finishings	78	punch-triple-left
+enum	finishings	79	punch-triple-top
+enum	finishings	80	punch-triple-right
+enum	finishings	81	punch-triple-bottom
+enum	finishings	82	punch-quad-left
+enum	finishings	83	punch-quad-top
+enum	finishings	84	punch-quad-right
+enum	finishings	85	punch-quad-bottom
+enum	finishings	86	punch-multiple-left
+enum	finishings	87	punch-multiple-top
+enum	finishings	88	punch-multiple-right
+enum	finishings	89	punch-multiple-bottom
+enum	finishings	90	fold-accordion
+enum	finishings	91	fold-double-gate
+enum	finishings	92	fold-gate
+enum	finishings	93	fold-half
+enum	finishings	94	fold-half-z
+enum	finishings	95	fold-left-gate
+enum	finishings	96	fold-letter
+enum	finishings	97	fold-parallel
+enum	finishings	98	fold-poster
+enum	finishings	99	fold-right-gate
+enum	finishings	100	fold-z
+enum	finishings	101	fold-engineering-z
+enum	job-state	3	pending
+enum	job-state	4	pending-held
+enum	job-state	5	processing
+enum	job-state	6	processing-stopped
+enum	job-state	7	canceled
+enum	job-state	8	aborted
+enum	job-state	9	completed
+enum	operations-supported	0x0001	Reserved (not used)
+enum	operations-supported	0x0002	Print-Job
+enum	operations-supported	0x0003(deprecated)	Print-URI
+enum	operations-supported	0x0004	Validate-Job
+enum	operations-supported	0x0005	Create-Job
+enum	operations-supported	0x0006	Send-Document
+enum	operations-supported	0x0007(deprecated)	Send-URI
+enum	operations-supported	0x0008	Cancel-Job
+enum	operations-supported	0x0009	Get-Job-Attributes
+enum	operations-supported	0x000A	Get-Jobs
+enum	operations-supported	0x000B	Get-Printer-Attributes
+enum	operations-supported	0x000C	Hold-Job
+enum	operations-supported	0x000D	Release-Job
+enum	operations-supported	0x000E	Restart-Job(deprecated)
+enum	operations-supported	0x000F	Reserved (not used)
+enum	operations-supported	0x0010	Pause-Printer
+enum	operations-supported	0x0011	Resume-Printer
+enum	operations-supported	0x0012	Purge-Jobs(deprecated)
+enum	operations-supported	0x0013	Set-Printer-Attributes
+enum	operations-supported	0x0014	Set-Job-Attributes
+enum	operations-supported	0x0015	Get-Printer-Supported-Values
+enum	operations-supported	0x0016	Create-Printer-Subscriptions
+enum	operations-supported	0x0017	Create-Job-Subscriptions
+enum	operations-supported	0x0018	Get-Subscription-Attributes
+enum	operations-supported	0x0019	Get-Subscriptions
+enum	operations-supported	0x001A	Renew-Subscription
+enum	operations-supported	0x001B	Cancel-Subscription
+enum	operations-supported	0x001C	Get-Notifications
+enum	operations-supported	0x001D	Reserved (ipp-indp-method)
+enum	operations-supported	0x001E	Get-Resource-Attributes
+enum	operations-supported	0x001F	Reserved (ipp-get-resources)
+enum	operations-supported	0x0020	Get-Resources
+enum	operations-supported	0x0021	Reserved (ipp-install)
+enum	operations-supported	0x0022	Enable-Printer
+enum	operations-supported	0x0023	Disable-Printer
+enum	operations-supported	0x0024	Pause-Printer-After-Current-Job
+enum	operations-supported	0x0025	Hold-New-Jobs
+enum	operations-supported	0x0026	Release-Held-New-Jobs
+enum	operations-supported	0x0027	Deactivate-Printer(deprecated)
+enum	operations-supported	0x0028	Activate-Printer(deprecated)
+enum	operations-supported	0x0029	Restart-Printer
+enum	operations-supported	0x002A	Shutdown-Printer
+enum	operations-supported	0x002B	Startup-Printer
+enum	operations-supported	0x002C	Reprocess-Job(deprecated)
+enum	operations-supported	0x002D	Cancel-Current-Job
+enum	operations-supported	0x002E	Suspend-Current-Job
+enum	operations-supported	0x002F	Resume-Job
+enum	operations-supported	0x0030	Promote-Job
+enum	operations-supported	0x0031	Schedule-Job-After
+enum	operations-supported	0x0033	Cancel-Document
+enum	operations-supported	0x0034	Get-Document-Attributes
+enum	operations-supported	0x0035	Get-Documents
+enum	operations-supported	0x0036	Delete-Document(obsolete)
+enum	operations-supported	0x0037	Set-Document-Attributes
+enum	operations-supported	0x0038	Cancel-Jobs
+enum	operations-supported	0x0039	Cancel-My-Jobs
+enum	operations-supported	0x003A	Resubmit-Job
+enum	operations-supported	0x003B	Close-Job
+enum	operations-supported	0x003C	Identify-Printer
+enum	operations-supported	0x003D	Validate-Document
+enum	operations-supported	0x003E	Add-Document-Images
+enum	operations-supported	0x003F	Acknowledge-Document
+enum	operations-supported	0x0040	Acknowledge-Identify-Printer
+enum	operations-supported	0x0041	Acknowledge-Job
+enum	operations-supported	0x0042	Fetch-Document
+enum	operations-supported	0x0043	Fetch-Job
+enum	operations-supported	0x0044	Get-Output-Device-Attributes
+enum	operations-supported	0x0045	Update-Active-Jobs
+enum	operations-supported	0x0046	Deregister-Output-Device
+enum	operations-supported	0x0047	Update-Document-Status
+enum	operations-supported	0x0048	Update-Job-Status
+enum	operations-supported	0x0049	Update-Output-Device-Attributes
+enum	operations-supported	0x004A	Get-Next-Document-Data
+enum	operations-supported	0x004B	Allocate-Printer-Resources
+enum	operations-supported	0x004C	Create-Printer
+enum	operations-supported	0x004D	Deallocate-Printer-Resources
+enum	operations-supported	0x004E	Delete-Printer
+enum	operations-supported	0x004F	Get-Printers
+enum	operations-supported	0x0050	Shutdown-One-Printer
+enum	operations-supported	0x0051	Startup-One-Printer
+enum	operations-supported	0x0052	Cancel-Resource
+enum	operations-supported	0x0053	Create-Resource
+enum	operations-supported	0x0054	Install-Resource
+enum	operations-supported	0x0055	Send-Resource-Data
+enum	operations-supported	0x0056	Set-Resource-Attributes
+enum	operations-supported	0x0057	Create-Resource-Subscriptions
+enum	operations-supported	0x0058	Create-System-Subscriptions
+enum	operations-supported	0x0059	Disable-All-Printers
+enum	operations-supported	0x005A	Enable-All-Printers
+enum	operations-supported	0x005B	Get-System-Attributes
+enum	operations-supported	0x005C	Get-System-Supported-Values
+enum	operations-supported	0x005D	Pause-All-Printers
+enum	operations-supported	0x005E	Pause-All-Printers-After-Current-Job
+enum	operations-supported	0x005F	Register-Output-Device
+enum	operations-supported	0x0060	Restart-System
+enum	operations-supported	0x0061	Resume-All-Printers
+enum	operations-supported	0x0062	Set-System-Attributes
+enum	operations-supported	0x0063	Shutdown-All-Printers
+enum	operations-supported	0x0064	Startup-All-Printers
+enum	operations-supported	0x0065	Get-Printer-Resources
+enum	operations-supported	0x0066	Get-User-Printer-Attributes
+enum	operations-supported	0x0067	Restart-One-Printer
+enum	operations-supported	0x0068	Acknowledge-Encrypted-Job-Attributes
+enum	operations-supported	0x0069	Fetch-Encrypted-Job-Attributes
+enum	operations-supported	0x006A	Get-Encrypted-Job-Attributes
+enum	orientation-requested	3	portrait
+enum	orientation-requested	4	landscape
+enum	orientation-requested	5	reverse-landscape
+enum	orientation-requested	6	reverse-portrait
+enum	orientation-requested	7	none
+enum	power-state	20	on
+enum	power-state	21	on-vendor1
+enum	power-state	22	on-vendor2
+enum	power-state	23	on-vendor3
+enum	power-state	24	on-vendor4
+enum	power-state	25	on-vendor5
+enum	power-state	30	standby
+enum	power-state	31	standby-vendor1
+enum	power-state	32	standby-vendor2
+enum	power-state	33	standby-vendor3
+enum	power-state	34	standby-vendor4
+enum	power-state	35	standby-vendor5
+enum	power-state	40	suspend
+enum	power-state	41	suspend-vendor1
+enum	power-state	42	suspend-vendor2
+enum	power-state	43	suspend-vendor3
+enum	power-state	44	suspend-vendor4
+enum	power-state	45	suspend-vendor5
+enum	power-state	50	reset-soft
+enum	power-state	60	off-hard
+enum	power-state	70	hibernate
+enum	power-state	71	hibernate-vendor1
+enum	power-state	72	hibernate-vendor2
+enum	power-state	73	hibernate-vendor3
+enum	power-state	74	hibernate-vendor4
+enum	power-state	75	hibernate-vendor5
+enum	power-state	80	off-soft
+enum	power-state	81	off-soft-vendor1
+enum	power-state	82	off-soft-vendor2
+enum	power-state	83	off-soft-vendor3
+enum	power-state	84	off-soft-vendor4
+enum	power-state	85	off-soft-vendor5
+enum	power-state	90	reset-hard
+enum	power-state	100	reset-mbr
+enum	power-state	110	reset-nmi
+enum	power-state	120	off-soft-graceful
+enum	power-state	130	off-hard-graceful
+enum	power-state	140	reset-mbr-graceful
+enum	power-state	150	reset-soft-graceful
+enum	power-state	160	reset-hard-graceful
+enum	power-state	170	reset-init
+enum	power-state	180	not-applicable
+enum	power-state	190	no-change
+enum	print-quality	3	draft
+enum	print-quality	4	normal
+enum	print-quality	5	high
+enum	printer-state	3	idle
+enum	printer-state	4	processing
+enum	printer-state	5	stopped
+enum	printer-wifi-state	3	off
+enum	printer-wifi-state	4	not-configured
+enum	printer-wifi-state	5	not-visible
+enum	printer-wifi-state	6	cannot-join
+enum	printer-wifi-state	7	joining
+enum	printer-wifi-state	8	on
+enum	resource-state	3	pending
+enum	resource-state	4	available
+enum	resource-state	5	installed
+enum	resource-state	6	canceled
+enum	resource-state	7	aborted
+enum	system-state	3	idle
+enum	system-state	4	processing
+enum	system-state	5	stopped
+enum	transmission-status	3	pending
+enum	transmission-status	4	pending-retry
+enum	transmission-status	5	processing
+enum	transmission-status	7	canceled
+enum	transmission-status	8	aborted
+enum	transmission-status	9	completed
+group	0x01	operation-attributes-tag
+group	0x02	job-attributes-tag
+group	0x03	end-of-attributes-tag
+group	0x04	printer-attributes-tag
+group	0x05	unsupported-attributes-tag
+group	0x06	subscription-attributes-tag
+group	0x07	event-notification-attributes-tag
+group	0x08	resource-attributes-tag
+group	0x09	document-attributes-tag
+group	0x0A	system-attributes-tag
+syntax	0x10	unsupported
+syntax	0x12	unknown
+syntax	0x13	no-value
+syntax	0x15	not-settable
+syntax	0x16	delete-attribute
+syntax	0x17	admin-define
+syntax	0x21	integer
+syntax	0x22	boolean
+syntax	0x23	enum
+syntax	0x30	octetString with an unspecified format
+syntax	0x31	dateTime
+syntax	0x32	resolution
+syntax	0x33	rangeOfInteger
+syntax	0x34	begCollection
+syntax	0x35	textWithLanguage
+syntax	0x36	nameWithLanguage
+syntax	0x37	endCollection
+syntax	0x41	textWithoutLanguage
+syntax	0x42	nameWithoutLanguage
+syntax	0x44	keyword
+syntax	0x45	uri
+syntax	0x46	uriScheme
+syntax	0x47	charset
+syntax	0x48	naturalLanguage
+syntax	0x49	mimeMediaType
+syntax	0x4A	memberAttrName
+syntax	0x7F	For extension using the next 4 octets - see Note above.
+status	0x0000	successful-ok
+status	0x0001	successful-ok-ignored-or-substituted-attributes
+status	0x0002	successful-ok-conflicting-attributes
+status	0x0003	successful-ok-ignored-subscriptions
+status	0x0004	Reserved (ipp-indp-method)
+status	0x0005	successful-ok-too-many-events
+status	0x0006	Reserved (ipp-indp-method)
+status	0x0007	successful-ok-events-complete
+status	0x0080-0x00FF	Reserved for vendor use for Successful
+status	0x0180-0x01FF	Reserved for vendor use for Informational
+status	0x0300	Reserved (ipp-get-method)
+status	0x0380-0x03FF	Reserved for vendor use for Redirection
+status	0x0400	client-error-bad-request
+status	0x0401	client-error-forbidden
+status	0x0402	client-error-not-authenticated
+status	0x0403	client-error-not-authorized
+status	0x0404	client-error-not-possible
+status	0x0405	client-error-timeout
+status	0x0406	client-error-not-found
+status	0x0407	client-error-gone
+status	0x0408	client-error-request-entity-too-large
+status	0x0409	client-error-request-value-too-long
+status	0x040A	client-error-document-format-not-supported
+status	0x040B	client-error-attributes-or-values-not-supported
+status	0x040C	client-error-uri-scheme-not-supported
+status	0x040D	client-error-charset-not-supported
+status	0x040E	client-error-conflicting-attributes
+status	0x040F	client-error-compression-not-supported
+status	0x0410	client-error-compression-error
+status	0x0411	client-error-document-format-error
+status	0x0412	client-error-document-access-error
+status	0x0413	client-error-attributes-not-settable
+status	0x0414	client-error-ignored-all-subscriptions
+status	0x0415	client-error-too-many-subscriptions
+status	0x0416	Reserved (ipp-indp-method)
+status	0x0417	Reserved (ipp-install)
+status	0x0418	client-error-document-password-error
+status	0x0419	client-error-document-permission-error
+status	0x041A	client-error-document-security-error
+status	0x041B	client-error-document-unprintable-error
+status	0x041C	client-error-account-info-needed
+status	0x041D	client-error-account-closed
+status	0x041E	client-error-account-limit-reached
+status	0x041F	client-error-account-authorization-failed
+status	0x0420	client-error-not-fetchable
+status	0x0480-0x04FF	Reserved for vendor use for Client Error
+status	0x0500	server-error-internal-error
+status	0x0501	server-error-operation-not-supported
+status	0x0502	server-error-service-unavailable
+status	0x0503	server-error-version-not-supported
+status	0x0504	server-error-device-error
+status	0x0505	server-error-temporary-error
+status	0x0506	server-error-not-accepting-jobs
+status	0x0507	server-error-busy
+status	0x0508	server-error-job-canceled
+status	0x0509	server-error-multiple-document-jobs-not-supported
+status	0x050A	server-error-printer-is-deactivated
+status	0x050B	server-error-too-many-jobs
+status	0x050C	server-error-too-many-documents
+status	0x0580-0x05FF	Reserved for vendor use for Server Error

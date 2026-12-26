@@ -11,18 +11,8 @@
 --     that is free. on_connection(connection) runs for each new one
 --   Listener: port: the one it has. close(): takes no more connections; those
 --     that are there stay
---   Connection, of which nothing waits:
---     read(max) -> a String of at most max bytes, "" if nothing is there now;
---       nil and "closed" once the other side sends no more, which may still
---       read; nil and why after an error
---     write(data) -> how many bytes of it were taken, from the front, which is
---       fewer than all if the other side doesn't read as fast; nil and why.
---       It's sent at once, however small it is
---     watch(handler, mode): calls handler() while there is something to read,
---       which the end and errors are too; mode "write": while there is room to
---       write; "both": either. It replaces the one before; nil stops it
---     close(): what was written still arrives, unless something is there that
---       wasn't read
+--   Connection: as linux.connections has it
+local connections = require("linux.connections")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
@@ -51,46 +41,9 @@ return function(c, memory, socket, log)
 		return what .. ": " .. (reason and c.strerror(reason) or "no reason given")
 	end
 
-	-- Without `c` in it, as programs get it.
-	local Connection = {}
-	Connection.__index = Connection
+	local connection = connections(c, memory, socket)
+	--: local Connection = connections.Connection
 	--: OnConnection = Function({ Connection }, {})
-
-	function Connection:read(max)
-		--: is(max, Number)
-		local fd = self.fd
-		if not fd then return nil, "the connection is closed" end
-		local room = memory.Bytes(max)
-		local n, reason = c.read(fd, room)
-		if n == 0 and max > 0 then return nil, "closed" end
-		if n then return room:text(0, n) end
-		if reason == c.EAGAIN or reason == c.EINTR then return "" end
-		return nil, message("read", reason)
-	end
-
-	function Connection:write(data)
-		--: is(data, String)
-		return self.socket:offer(memory.view(data))
-	end
-
-	function Connection:watch(handler, mode)
-		--: is(handler, Optional(Function({}, {})))
-		--: is(mode, Optional(String))
-		local fd = self.fd
-		if fd then socket.watch(fd, handler, mode) end
-	end
-
-	function Connection:close()
-		self.socket:close()
-		self.fd = nil
-	end
-
-	local function connection(fd)
-		--: is(fd, Descriptor)
-		local self = setmetatable({ fd = fd, socket = socket.socket(fd) }, Connection)
-		--: is(self.fd, Optional(Descriptor))
-		return self
-	end
 
 	-- Bytes of a struct sockaddr_in or sockaddr_in6 for this machine. The family
 	-- is in the order of x86_64 and aarch64, the port in the network's.

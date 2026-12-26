@@ -43,11 +43,14 @@
 --     web: web.server, which hands things to pages on other devices; it listens only once something is handed out
 --     bus(which) -> a new connection to a bus of D-Bus, "session" or "system": a Bus of dbus.service, which hands out single programs.
 --       Whether it can be reached shows later: its state, and the problem of each call.
+--     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
+local connections = require("linux.connections")
+local c_tls = require("c.tls")
 local cursor_theme = require("window.cursor_theme")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
@@ -63,6 +66,7 @@ local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
 local glyphs = require("text.glyphs")
 local harfbuzz = require("text.harfbuzz")
+local http = require("net.http")
 local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
 local input_method = require("input.input_method")
@@ -71,6 +75,7 @@ local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
 local memories = require("bind.memory")
+local networks = require("linux.network")
 local outline = require("text.outline")
 local paint = require("text.paint")
 local path = require("path")
@@ -89,11 +94,12 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
 --: extends(files.File, font_file.File)
---: extends(listeners.Connection, servers.Connection)
+--: extends(connections.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)
+--: extends(inflate.Decoder, http.Decoder)
 
 return function(opts)
 	--: is(opts, Options)
@@ -315,6 +321,7 @@ return function(opts)
 		wake = socket.wake,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
 		bus = open_bus,
+		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		accessibility_bus = accessibility_bus,
 	}
 end

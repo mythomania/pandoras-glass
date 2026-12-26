@@ -1,0 +1,4 @@
+; What RFC 5321 takes from RFC 5322, sections 3.2.1 to 3.2.3, without comments and folding, which don't come up in commands. By hand.
+atext           = ALPHA / DIGIT / "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~" / %x80-FF
+FWS             = 1*WSP
+CFWS            = FWS

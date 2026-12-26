@@ -6,6 +6,7 @@ box3d      0.1.0    df232c7618c0d0d3927b798044559ee56eabadeb9d8ff9dc526d4b384d7b
 ffmpeg     9.1      1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 dav1d      1.5.5    ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e  https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
 sqlite     3.55.0   1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8  https://sqlite.org/2026/sqlite-autoconf-3550000.tar.gz
+mbedtls    3.6.8    bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b  https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2
 luajit     b82d612fe6d4d9901e63cb9fb9d7ddd201b03180  f3d3ac2702e8fac5e7db30d8ac8092e5180113f769d6f5ae0ac88d1f79c2ae9e  https://github.com/LuaJIT/LuaJIT/archive/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180.tar.gz
 libx11     1.8.14   bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950  https://www.x.org/releases/individual/lib/libX11-1.8.14.tar.xz
 libc6-x86_64  2.19-18+deb8u10  0a95ee1c5bff7f73c1279b2b78f32d40da9025a76f93cb67c03f2867a7133e61  https://archive.debian.org/debian/pool/main/g/glibc/libc6_2.19-18+deb8u10_amd64.deb

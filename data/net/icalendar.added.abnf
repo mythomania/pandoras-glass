@@ -1,0 +1,6 @@
+; RFC 5545 has two rules by the names of "component" and "method" each: these are the ones of sections 3.6 and 3.7.2, which its later ones, of
+; section 8.2, would take the place of. By hand.
+component  = 1*(eventc / todoc / journalc / freebusyc / timezonec)
+method     = "METHOD" metparam ":" metvalue CRLF
+; "2.0;3.0" is allowed, and nobody writes it.
+vervalue   = "2.0"

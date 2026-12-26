@@ -1,0 +1,375 @@
+-- Servers of the Model Context Protocol (2025-06-18 and before), which say themselves what they can do.
+--
+--   mcp.connect(tools, carrier, done): done(connection, why) once it's known what the server has, or nil and why. tools: { now_ms, wake }
+--   mcp.over_stream(tools, reach) -> a Carrier: one message a line, as a program that is started for it speaks (linux.speaking)
+--   mcp.over_http(tools, reach, path, headers) -> a Carrier: "Streamable HTTP". tools: net.http's. headers: what proves who is asking
+--
+-- Its tools are operations, by their names. Besides them, if it has any: "read resource" { uri }, with those that are listed as choices to
+-- pick from in the service's about.names["resource"], and "prompt NAME" for each prompt. What a tool gives is
+-- { content = a list of { type, text | data | resource ... }, structuredContent }, and one that says isError was refused.
+--
+-- The server can ask back for a language model's answer, directories, or something from the person. None of it is offered here, which
+-- it's told when it begins, so it doesn't.
+local http = require("net.http")
+local json = require("web.json")
+local keeping = require("net.keeping")
+local routes = require("net.routes")
+local rpc = require("net.rpc")
+local schema = require("net.schema")
+local services = require("net.service")
+local streams = require("net.streams")
+local types = require("net.types")
+
+local M = {}
+
+--: local Json = json.Json
+--: local Fields = schema.Fields
+--: local Tools = keeping.Tools
+--: Link = { send = Function({ String }, {}), close = Function({}, {}) }
+-- open(got, opened, lost): got(text): a message. opened(link) or opened(nil, why). lost(why). begun: once it's agreed on a version
+--: Carrier = { open = Function({ Function({ String }, {}), Function({ Optional(Link), Optional(String) }, {}), Function({ String }, {}) }, { Function({}, {}) }) }
+--: Session = { peer = rpc.Peer, link = Link, about = services.Service }
+
+local VERSION = "2025-06-18"
+-- A list comes in pages; this is where a server that never ends one is left (pages).
+local MOST_PAGES = 1000
+local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
+local NONE = {}
+--: is(NONE, Fields)
+
+function M.over_stream(reach)
+	--: is(reach, streams.Reach)
+	return { open = function(got, opened, lost)
+		--: is(got, Function({ String }, {}))
+		return reach.open(function(stream, why)
+			if not stream then return opened(nil, why) end
+			local link
+			link = streams.link(stream, { got = rpc.lines(got), ended = function(reason) lost(reason == "closed" and "the server ended" or reason) end })
+			local own = link
+			opened({ send = function(text) own:send(text .. "\n") end, close = function() own:close() end })
+		end)
+	end }
+end
+--: is_function(M.over_stream, { streams.Reach }, { Carrier })
+
+function M.over_http(tools, reach, path, headers)
+	--: is(tools, http.Tools)
+	--: is(reach, streams.Reach)
+	--: is(path, String)
+	--: is(headers, List(http.Header))
+	return { open = function(got, opened, lost)
+		--: is(got, Function({ String }, {}))
+		--: is(lost, Function({ String }, {}))
+		local session, is_over, stops = nil, false, {}
+		--: is(session, Optional(String)); is(stops, Set(Function({}, { Boolean })))
+		local function ask(method, body, on_head)
+			--: is(method, String)
+			--: is(body, String)
+			--: is(on_head, Function({ http.Head }, { Boolean }))
+			local own = { { "Accept", "application/json, text/event-stream" }, { "Content-Type", "application/json" }, { "MCP-Protocol-Version", VERSION } }
+			--: is(own, List(http.Header))
+			for _, header in ipairs(headers) do own[#own + 1] = header end
+			if session then own[#own + 1] = { "Mcp-Session-Id", session } end
+			local parts, items, is_wanted = {}, nil, true
+			--: is(parts, List(String)); is(items, Optional(Function({ String }, {})))
+			local stop = nil
+			--: is(stop, Optional(Function({}, { Boolean })))
+			stop = http.ask(tools, reach, { method = method, target = path, headers = own, body = body, silent_ms = method == "GET" and 24 * 3600 * 1000 or 600000 }, {
+				head = function(head)
+					session = head.headers["mcp-session-id"] or session
+					is_wanted = on_head(head)
+					local media = head.headers["content-type"] or ""
+					if routes.is_stream(media) then items = routes.items(media, function(value) got(json.write(value)) end) end
+				end,
+				body = function(piece)
+					if not is_wanted then return end
+					if items then items(piece) else parts[#parts + 1] = piece end
+				end,
+				ended = function(ending)
+					if stop then stops[stop] = nil end
+					if is_over then return end
+					local whole = table.concat(parts)
+					if ending.is ~= "whole" and method == "POST" then return lost(ending.why) end
+					if whole:find("%S") and is_wanted then got(whole) end
+				end,
+			})
+			local own_stop = stop
+			if own_stop then stops[own_stop] = true end
+		end
+		opened({
+			send = function(text)
+				--: is(text, String)
+				ask("POST", text, function(head)
+					if head.status >= 200 and head.status < 300 then return true end
+					-- A session that the server doesn't know any more begins anew.
+					lost(head.status .. " " .. head.reason)
+					return false
+				end)
+				if text:find('"method":"notifications/initialized"', 1, true) then
+					-- What the server says by itself. Not every server has that, and says so with 405.
+					ask("GET", "", function(head) return head.status == 200 end)
+				end
+			end,
+			close = function()
+				is_over = true
+				for stop in pairs(stops) do stop() end
+			end,
+		})
+		return function() is_over = true end
+	end }
+end
+--: is_function(M.over_http, { http.Tools, streams.Reach, String, List(http.Header) }, { Carrier })
+
+-- What the server's lists say, as operations.
+local function describe(info, instructions, all)
+	--: is(info, Fields)
+	--: is(instructions, String)
+	--: is(all, Map(String, List(Json)))
+	local operations, names, gaps = {}, {}, {}
+	--: is(operations, List(services.Operation)); is(names, types.Names); is(gaps, List(schema.Gap))
+	for _, one in ipairs(all.tools or {}) do
+		local tool = fields_of(one) or NONE
+		local name = text_of(tool.name) or "?"
+		local function read(value)
+			--: is(value, Json)
+			local reader = schema.reader(value, gaps)
+			local type_ = reader.type(value, name)
+			reader.finish()
+			-- Each tool has names of its own.
+			local function rename(own)
+				--: is(own, types.Type)
+				if own.is == "named" then return { is = "named", name = name .. "." .. own.name } end
+				return own
+			end
+			--: is_function(rename, { types.Type }, { types.Type })
+			for inner, each in pairs(reader.names) do names[name .. "." .. inner] = each end
+			local renamed = types.map(type_, rename)
+			for inner in pairs(reader.names) do
+				local each = names[name .. "." .. inner]
+				if each then names[name .. "." .. inner] = types.map(each, rename) end
+			end
+			return renamed
+		end
+		--: is_function(read, { Json }, { types.Type })
+		local input = types.as_record(types.flat(read(tool.inputSchema or { is = "object", fields = NONE }), names))
+		local marks = fields_of(tool.annotations) or NONE
+		local content = { is = "list", of = types.anything("what a tool gives has no other type") }
+		--: is(content, types.Type)
+		local gives = { { name = "content", type = content, is_required = true } }
+		--: is(gives, List(types.Field))
+		if tool.outputSchema ~= nil then gives[2] = { name = "structuredContent", type = read(tool.outputSchema or false), is_required = true }
+		else gaps[#gaps + 1] = { place = name, what = "it doesn't say what it gives" } end
+		operations[#operations + 1] = { name = name, about = text_of(tool.description) or text_of(tool.title) or "", takes = input or { is = "record", fields = {}, others = types.anything("it doesn't say") },
+			gives = { is = "record", fields = gives, others = types.anything("") },
+			effect = marks.readOnlyHint == true and "none" or marks.idempotentHint == true and "once" or marks.readOnlyHint == false and "each" or "unknown", is_in_parts = false, is_old = false }
+	end
+	if all.resources or all.templates then
+		local uris = {}
+		--: is(uris, List(String))
+		for _, one in ipairs(all.resources or {}) do uris[#uris + 1] = text_of((fields_of(one) or NONE).uri) end
+		names.resource = { is = "text", format = "uri", choices = #uris > 0 and uris or nil }
+		operations[#operations + 1] = { name = "read resource", about = "", takes = { is = "record", fields = { { name = "uri", type = { is = "text", format = "uri" }, is_required = true } } },
+			gives = types.anything("contents: a list of { uri, mimeType, text or blob }"), effect = "none", is_in_parts = false, is_old = false }
+	end
+	for _, one in ipairs(all.prompts or {}) do
+		local prompt = fields_of(one) or NONE
+		local fields = {}
+		--: is(fields, List(types.Field))
+		for _, each in ipairs(items_of(prompt.arguments) or {}) do
+			local own = fields_of(each) or NONE
+			fields[#fields + 1] = { name = text_of(own.name) or "?", type = types.text(), is_required = own.required == true, about = text_of(own.description) }
+		end
+		operations[#operations + 1] = { name = "prompt " .. (text_of(prompt.name) or "?"), about = text_of(prompt.description) or "", takes = { is = "record", fields = fields },
+			gives = types.anything("messages: a list of { role, content }"), effect = "none", is_in_parts = false, is_old = false }
+	end
+	return { name = text_of(info.title) or text_of(info.name) or "", about = instructions, operations = operations, names = names, gaps = gaps }
+end
+--: is_function(describe, { Fields, String, Map(String, List(Json)) }, { services.Service })
+
+function M.connect(tools, carrier, done)
+	--: is(tools, Tools)
+	--: is(carrier, Carrier)
+	--: is(done, Function({ Optional(services.Connection), Optional(String) }, {}))
+	local connection = nil
+	--: is(connection, Optional(services.Connection))
+	local hearings, tokens = {}, 0
+	--: is(hearings, Map(String, services.Hearing))
+	local tell = nil
+	--: is(tell, Optional(Function({ services.Happening }, {})))
+	local function changed(what, value)
+		--: is(what, String)
+		--: is(value, Json)
+		if tell then tell({ is = "changed", what = what, value = value }) end
+	end
+
+	local function open(opened, lost)
+		--: is(opened, Function({ Optional(Session), Optional(String) }, {}))
+		--: is(lost, Function({ String }, {}))
+		local peer, session, is_done = nil, nil, false
+		--: is(peer, Optional(rpc.Peer)); is(session, Optional(Session))
+		local function fail(why)
+			--: is(why, String)
+			local own, was_done = peer, is_done
+			-- Whoever still waits for an answer calls this as well, and doesn't know why.
+			peer, is_done = nil, true
+			if own then own.fail() end
+			if was_done then
+				if own then lost(why) end
+				return
+			end
+			opened(nil, why)
+		end
+		local info, instructions, able = NONE, "", NONE
+		-- All pages of all lists that the server says it has.
+		local function look(own, then_do)
+			--: is(own, rpc.Peer)
+			--: is(then_do, Function({ services.Service }, {}))
+			local wanted, all, at = {}, {}, 0
+			--: is(wanted, List({ String, String, String })); is(all, Map(String, List(Json)))
+			if able.tools ~= nil then wanted[#wanted + 1] = { "tools", "tools/list", "tools" } end
+			if able.resources ~= nil then
+				wanted[#wanted + 1] = { "resources", "resources/list", "resources" }
+				wanted[#wanted + 1] = { "templates", "resources/templates/list", "resourceTemplates" }
+			end
+			if able.prompts ~= nil then wanted[#wanted + 1] = { "prompts", "prompts/list", "prompts" } end
+			local function step(cursor, page)
+				--: is(cursor, Optional(String))
+				--: is(page, Number)
+				if not cursor then at = at + 1 end
+				local one = wanted[at]
+				if not one then return then_do(describe(info, instructions, all)) end
+				local params = {}
+				--: is(params, Fields)
+				if cursor then params.cursor = cursor end
+				own.ask(one[2], params, function(result)
+					local list = all[one[1]] or {}
+					all[one[1]] = list
+					local fields = fields_of(result) or NONE
+					for _, each in ipairs(items_of(fields[one[3]]) or {}) do list[#list + 1] = each end
+					local following = text_of(fields.nextCursor)
+					step(page < MOST_PAGES and following or nil, page + 1)
+				end)
+			end
+			step(nil, 1)
+		end
+		return carrier.open(function(text)
+			local own = peer
+			if own then own.got(text) end
+		end, function(link, why)
+			if not link then return fail(why or "") end
+			local own
+			own = rpc.peer(link.send, function(method, params)
+				if method == "notifications/progress" then
+					local hearing = hearings[text_of(params.progressToken) or ""]
+					if hearing and hearing.progress then hearing.progress(schema.number(params.progress) or 0, schema.number(params.total)) end
+				elseif method:find("/list_changed$") then
+					local same = peer
+					if same and session then look(same, function(about)
+						if connection then connection.about = about end
+						changed("operations", { is = "null" })
+					end) end
+				else changed((method:gsub("^notifications/", "")), { is = "object", fields = params }) end
+			end, function(method)
+				if method == "ping" then return { is = "object", fields = {} } end
+				return nil
+			end)
+			peer = own
+			local client = { is = "object", fields = { name = "everything", version = "0" } }
+			--: is(client, Json)
+			own.ask("initialize", { protocolVersion = VERSION, capabilities = { is = "object", fields = {} }, clientInfo = client }, function(result, failure)
+				if failure then return fail(failure.message) end
+				local fields = fields_of(result)
+				if not fields then return fail("no answer to the first message") end
+				info, instructions, able = fields_of(fields.serverInfo) or NONE, text_of(fields.instructions) or "", fields_of(fields.capabilities) or NONE
+				own.note("notifications/initialized", {})
+				look(own, function(about)
+					session = { peer = own, link = link, about = about }
+					if is_done then return end
+					is_done = true
+					opened(session)
+				end)
+			end)
+		end, fail)
+	end
+	--: is_function(open, { Function({ Optional(Session), Optional(String) }, {}), Function({ String }, {}) }, { Function({}, {}) })
+
+	local keeper = keeping.keep(tools, function(done_opening, lost)
+		return open(function(session, why) done_opening(session, why, nil) end, lost)
+	end)
+	tell = keeper.happened
+
+	local function call(name, arguments, hearing)
+		--: is(name, String)
+		--: is(arguments, services.Arguments)
+		--: is(hearing, services.Hearing)
+		local is_over, stop_it = false, nil
+		--: is(stop_it, Optional(Function({}, {})))
+		tokens = tokens + 1
+		local token = "p" .. tokens
+		local function finish(outcome)
+			--: is(outcome, services.Outcome)
+			if is_over then return end
+			is_over = true
+			hearings[token] = nil
+			hearing.ended(outcome)
+		end
+		local problems = connection and services.checked(connection.about, name, arguments)
+		if problems then tools.wake(function() finish({ is = "wrong", problems = problems }) end, tools.now_ms())
+		else keeper.with(function(session)
+			--: is(session, Session)
+			if is_over then return end
+			hearings[token] = hearing
+			local given = { is = "object", fields = arguments }
+			--: is(given, Json)
+			local mark = { is = "object", fields = { progressToken = token } }
+			--: is(mark, Json)
+			local method, params = "tools/call", { name = name, arguments = given, _meta = mark }
+			--: is(params, Fields)
+			local prompt = name:match("^prompt (.*)$")
+			if name == "read resource" then method, params = "resources/read", { uri = arguments.uri or "", _meta = mark }
+			elseif prompt then method, params = "prompts/get", { name = prompt, arguments = given, _meta = mark } end
+			local operation = services.operation(session.about, name)
+			local id = session.peer.ask(method, params, function(result, failure)
+				if failure then return finish({ is = "refused", code = ("%d"):format(failure.code), why = failure.message, value = failure.data }) end
+				if result == nil then return finish({ is = "unclear", why = "the server went away" }) end
+				local fields = fields_of(result) or NONE
+				if fields.isError == true then
+					local texts = {}
+					--: is(texts, List(String))
+					for _, one in ipairs(items_of(fields.content) or {}) do texts[#texts + 1] = text_of((fields_of(one) or NONE).text) end
+					return finish({ is = "refused", code = "isError", why = table.concat(texts, "\n"), value = result })
+				end
+				finish({ is = "answer", value = result, notes = operation and types.check(result, operation.gives, session.about.names) or {} })
+			end)
+			stop_it = function()
+				session.peer.forget(id)
+				session.peer.note("notifications/cancelled", { requestId = id })
+			end
+		end, function(why, again_ms) finish({ is = "not now", why = why, after_ms = again_ms }) end) end
+		return { stop = function()
+			if is_over then return end
+			if stop_it then stop_it() end
+			finish({ is = "stopped", was_sent = stop_it ~= nil })
+		end }
+	end
+	--: is_function(call, { String, services.Arguments, services.Hearing }, { services.Call })
+
+	keeper.with(function(session)
+		--: is(session, Session)
+		local own = { about = session.about, call = call, follow = keeper.follow, close = function()
+			keeper.close(function(last)
+				--: is(last, Session)
+				last.link.close()
+				last.peer.fail()
+			end)
+		end }
+		--: is(own, services.Connection)
+		connection = own
+		done(own)
+	end, function(why)
+		done(nil, why)
+	end)
+end
+--: is_function(M.connect, { Tools, Carrier, Function({ Optional(services.Connection), Optional(String) }, {}) }, {})
+
+return M

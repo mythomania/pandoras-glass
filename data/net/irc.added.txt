@@ -1,0 +1,18 @@
+# By hand: what comes after a name here takes the place of what data/net/irc.txt has.
+# MODE stands twice in the RFC, for people and for channels, and its parameters depend on the modes.
+command	MODE	<target> [ <modes> ] *( SPACE <modeparams> )	The modes of a channel or of oneself: without modes it asks for them.
+# "0" leaves all channels. The RFC has it as another form of its own.
+command	JOIN	<channel> *( "," <channel> ) [ <key> *( "," <key> ) ]	The JOIN command is used by a user to request to start listening to the specific channel.
+command	WHO	[ <mask> [ <operators only: o> ] ]	The WHO command is used by a client to generate a query which returns a list of information which matches the mask.
+# Written over several lines and with quotes in them.
+reply	353	RPL_NAMREPLY	<type> <channel> :<names>
+reply	352	RPL_WHOREPLY	<channel> <user> <host> <server> <nick> <flags> :<hopcount and real name>
+reply	302	RPL_USERHOST	:<replies>
+reply	303	RPL_ISON	:<nicks>
+reply	319	RPL_WHOISCHANNELS	<nick> :<channels>
+reply	325	RPL_UNIQOPIS	<channel> <nickname>
+# What servers use 005 for since (https://modern.ircdocs.horse/#rplisupport-005), and others that all of them have.
+reply	005	RPL_ISUPPORT	
+reply	333	RPL_TOPICWHOTIME	<channel> <nick> <set at>
+reply	329	RPL_CREATIONTIME	<channel> <created at>
+reply	330	RPL_WHOISACCOUNT	<nick> <account> :<text>

@@ -1,0 +1,16 @@
+; What RFC 9051 leaves to other documents, or what older servers (RFC 3501) say that it no longer has. Written by hand.
+UTF8-2          = %xC2-DF UTF8-tail
+UTF8-3          = %xE0-EF 2UTF8-tail
+UTF8-4          = %xF0-F4 3UTF8-tail
+UTF8-tail       = %x80-BF
+UTF8-CHAR       = %x01-7F / UTF8-2 / UTF8-3 / UTF8-4
+; A server of RFC 3501 doesn't say IMAP4rev2.
+capability-data = "CAPABILITY" *(SP capability)
+; RFC 3501, section 7.2.3.
+mailbox-data    =/ "LSUB" SP mailbox-list
+; Dovecot and others leave out the text.
+resp-text       = ["[" resp-text-code "]" [SP]] [text]
+; RFC 3501, section 6.4.1.
+command-select  =/ "CHECK"
+; Instead of the literal of an "append" with a "~", which needs an extension.
+append-data     = literal
