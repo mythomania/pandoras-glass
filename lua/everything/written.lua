@@ -1,0 +1,217 @@
+-- What was done in things and isn't in them, or was in them before: by the thing, so that it's there again when that is opened, also when its window was closed. The things' own files only change when a person
+-- says so.
+--
+--   written.new({ journal, saved, unix_time, now_ms, wake, changed, trouble }) -> Written_. saved: what out() gave some time, or nil. changed(): out() is something else now. trouble(why): it can't be written down
+--     key: which thing, by where it is. What nobody has looked at for DAYS is forgotten, unless there is something in it that isn't in the thing
+--     texts(key) -> the texts typed there, by their field, with what can be undone
+--     heard(key, name, how, edit, field): as ui.kept tells it. A step is written down once it's whole: when another begins, or after a pause
+--     adopt(key, name, saved): such a text from elsewhere
+--     before(key) -> how the thing was shown when it was closed, as JSON; nil: nothing
+--     closed(key, how, is_unsaved, is_wanted): it was closed, and how it was shown. is_wanted: whether that is to be known the next time also if nothing was typed there
+--     settle(): writes down what isn't yet
+--     moved(after): after(key) -> the thing's place by now, or nil if it's where it was
+--     out() -> JSON
+local edits = require("text.edit")
+local fields = require("ui.field")
+local journals = require("everything.journal")
+local json = require("web.json")
+local values = require("web.values")
+
+local M = {}
+
+--: local Json = json.Json
+--: extends(edits.Saved, fields.Saved)
+--: Entry = { texts = Map(String, Number), how = Optional(Json), is_unsaved = Boolean, seen = Number }
+-- A text that was typed in since the program started. waiting: the step that isn't written down yet. at: when it was typed.
+--: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(edits.Edit), at = Number }
+--: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
+--: Written_ = { texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
+
+local DAYS = 60
+-- As long as text.edit takes for one step, at least (ms).
+local PAUSE = 1000
+
+local function object(fields_)
+	--: is(fields_, Map(String, Json))
+	return { is = "object", fields = fields_ }
+end
+--: is_function(object, { Map(String, Json) }, { Json })
+
+function M.new(o)
+	--: is(o, Options)
+	local journal, all, live, is_failing = o.journal, {}, {}, false
+	--: is(all, Map(String, Entry)); is(live, Map(String, Live)); is(is_failing, Boolean)
+	local function entry_of(key)
+		--: is(key, String)
+		local one = all[key] or { texts = {}, how = nil, is_unsaved = false, seen = o.unix_time() }
+		--: is(one, Entry)
+		all[key] = one
+		return one
+	end
+	--: is_function(entry_of, { String }, { Entry })
+
+	attempt(function()
+		for key, one in pairs(values.fields(o.saved)) do
+			attempt(function()
+				local f, texts = values.fields(one), {} --: is(texts, Map(String, Number))
+				for name, number in pairs(values.fields(f.texts)) do texts[name] = values.number(number) end
+				all[key] = { texts = texts, how = f.how, is_unsaved = values.boolean(f.is_unsaved), seen = values.number(f.seen) }
+				return true
+			end)
+		end
+		return true
+	end)
+	local known = {} --: is(known, Set(Number))
+	for _, one in pairs(all) do for _, number in pairs(one.texts) do known[number] = true end end
+	for _, one in ipairs(journal:others(known)) do
+		local entry = entry_of(one.of)
+		local before = entry.texts[one.name]
+		-- The later one began with all that the earlier had.
+		if before and before > one.number then journal:forget(one.number)
+		else
+			if before then journal:forget(before) end
+			entry.texts[one.name], entry.is_unsaved = one.number, true
+		end
+	end
+	for key, one in pairs(all) do
+		if not one.is_unsaved and one.seen < o.unix_time() - DAYS * 86400 then
+			for _, number in pairs(one.texts) do journal:forget(number) end
+			all[key] = nil
+		end
+	end
+
+	local function check(ok, why)
+		--: is(ok, Boolean); is(why, Optional(String))
+		if not ok and not is_failing then o.trouble(why or "") end
+		is_failing = not ok
+	end
+	local function begin(one, saved)
+		--: is(one, Live); is(saved, edits.Saved)
+		local number, why = journal:begin(one.key, one.name, saved)
+		check(number ~= nil, why)
+		if not number then return end
+		local entry = entry_of(one.key)
+		local before = entry.texts[one.name]
+		one.number, entry.texts[one.name], entry.is_unsaved = number, number, true
+		if before then journal:forget(before) end
+		o.changed()
+	end
+	--: is_function(begin, { Live, edits.Saved }, {})
+	local function write(one, step)
+		--: is(one, Live); is(step, journals.Step)
+		local number = one.number
+		if number then check(journal:add(number, step)) end
+	end
+	--: is_function(write, { Live, journals.Step }, {})
+	local function settle_one(one)
+		--: is(one, Live)
+		local waiting = one.waiting
+		one.waiting = nil
+		if waiting then write(one, { is = "new", edit = waiting }) end
+	end
+	--: is_function(settle_one, { Live }, {})
+	local is_waiting = false
+	local function look()
+		is_waiting = false
+		local least = nil --: is(least, Optional(Number))
+		for _, one in pairs(live) do
+			if one.waiting then
+				if o.now_ms() >= one.at + PAUSE then settle_one(one) else least = math.min(least or math.huge, one.at + PAUSE) end
+			end
+		end
+		if least then
+			is_waiting = true
+			o.wake(look, least)
+		end
+	end
+	--: is_function(look, {}, {})
+
+	local out = {
+		texts = function(key)
+			local found, entry = {}, all[key] --: is(found, Map(String, fields.Saved))
+			if entry then
+				entry.seen = o.unix_time()
+				for name, number in pairs(entry.texts) do
+					local one = journal:text(number)
+					if one then found[name] = one.saved end
+				end
+			end
+			return found
+		end,
+		adopt = function(key, name, saved)
+			local one = { key = key, name = name, number = nil, waiting = nil, at = 0 } --: is(one, Live)
+			live[key .. "\n" .. name] = one
+			begin(one, { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
+		end,
+		heard = function(key, name, how, edit, field)
+			local one = live[key .. "\n" .. name]
+			if not one then
+				local new = { key = key, name = name, number = nil, waiting = nil, at = 0 } --: is(new, Live)
+				live[key .. "\n" .. name], one = new, new
+			end
+			one.at = o.now_ms()
+			if not one.number then
+				local saved = field.on:out()
+				if not saved then return end
+				if how == "new" then
+					-- As it was before, since this step is only beginning.
+					table.remove(saved.done)
+					saved.text = edits.taken_back(saved.text, edit)
+					local before = edit.before[#edit.before]
+					if before then saved.anchor, saved.caret = before.anchor, before.caret end
+					one.waiting = edit
+				end
+				begin(one, saved)
+			elseif how == "new" then
+				settle_one(one)
+				one.waiting = edit
+			elseif how == "more" then
+				if not one.waiting then write(one, { is = "more", edit = edit }) end
+			else
+				settle_one(one)
+				if how == "undo" then write(one, { is = "undo" }) else write(one, { is = "redo" }) end
+			end
+			if one.waiting and not is_waiting then
+				is_waiting = true
+				o.wake(look, one.at + PAUSE)
+			end
+		end,
+		before = function(key) return all[key] and all[key].how end,
+		closed = function(key, how, is_unsaved, is_wanted)
+			for name, one in pairs(live) do if one.key == key then
+				settle_one(one)
+				live[name] = nil
+			end end
+			if not is_wanted and not all[key] then return end
+			local entry = entry_of(key)
+			entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
+			o.changed()
+		end,
+		settle = function() for _, one in pairs(live) do settle_one(one) end end,
+		moved = function(after)
+			local new = {} --: is(new, Map(String, Entry))
+			for key, one in pairs(all) do new[after(key) or key] = one end
+			all = new
+			local moved = {} --: is(moved, Map(String, Live))
+			for _, one in pairs(live) do
+				one.key = after(one.key) or one.key
+				moved[one.key .. "\n" .. one.name] = one
+			end
+			live = moved
+			o.changed()
+		end,
+		out = function()
+			local by_key = {} --: is(by_key, Map(String, Json))
+			for key, one in pairs(all) do
+				local texts = {} --: is(texts, Map(String, Json))
+				for name, number in pairs(one.texts) do texts[name] = number end
+				by_key[key] = object({ texts = object(texts), how = one.how, is_unsaved = one.is_unsaved, seen = one.seen })
+			end
+			return object(by_key)
+		end,
+	} --: is(out, Written_)
+	return out
+end
+--: is_function(M.new, { Options }, { Written_ })
+
+return M

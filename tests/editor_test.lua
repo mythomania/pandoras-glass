@@ -1,6 +1,7 @@
 -- Editing a text (text.editor).
 local edits = require("text.edit")
 local editor = require("text.editor")
+local kept_json = require("ui.kept_json")
 local layout = require("text.layout")
 local support = ...
 
@@ -221,6 +222,31 @@ function T.out_and_back()
 	other.on:type("!") other.on:undo() eq(other.on.text, "one two three", "not joined to typing before")
 	other.on:undo() other.on:undo() eq(other.on.text, "one")
 	eq(edits.new({ password = true, now_ms = function() return 0 end }):out(), nil)
+end
+
+function T.several_places_are_one_edit()
+	local ed = new("one two\nthree two", { multiline = true })
+	local function part(pos, removed, inserted) return { pos = pos, removed = removed, inserted = inserted } end
+	local function at(n) return { { anchor = n, caret = n } } end
+	-- Typed in both, letter by letter.
+	ed.on:select(3, 3)
+	ed.on:change({ part(3, "", "a"), part(13, "", "a") }, "type", at(15))
+	ed.on:change({ part(4, "", "b"), part(15, "", "b") }, "type", at(17))
+	eq(ed.on.text, "oneab two\nthreeab two") eq(ed.layout.text, ed.on.text) eq(#ed.on.done, 1)
+	local all = ed.on.text
+	ed.on:undo() eq(ed.on.text, "one two\nthree two") eq(ed.layout.text, ed.on.text) eq(ed.on.caret, 3)
+	ed.on:redo() eq(ed.on.text, all) eq(ed.layout.text, all) eq(ed.on.caret, 17)
+	-- Deleted in both, backwards.
+	ed.on:change({ part(4, "b", ""), part(16, "b", "") }, "delete_before", at(15))
+	ed.on:change({ part(3, "a", ""), part(14, "a", "") }, "delete_before", at(13))
+	eq(ed.on.text, "one two\nthree two") eq(#ed.on.done, 2)
+	eq(edits.taken_back(ed.on.text, ed.on.done[2]), all)
+	-- What is written down, and what was before edits had several places.
+	local read = kept_json.read_edits(kept_json.write_edits(ed.on.done))
+	eq(#read, 2) eq(#read[2].parts, 2) eq(read[2].parts[2].removed, "ab") eq(read[2].after[1].caret, 13) eq(read[2].kind, "delete_before")
+	local old = kept_json.read_edits({ is = "list", items = { { is = "list", items = { "type", 4, "", "xyz", 4, 4, 7, 7, 12 } } } })[1]
+	eq(old.parts[1].pos, 4) eq(old.parts[1].inserted, "xyz") eq(old.before[1].caret, 4) eq(old.after[1].caret, 7) eq(old.at, 12)
+	eq(pcall(function() ed.on:change({ part(3, "", "a"), part(1, "", "a") }, "type", at(1)) end), false)
 end
 
 return T

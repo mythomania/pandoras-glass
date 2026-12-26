@@ -21,6 +21,7 @@ local memory = require("bind.memory")
 --: win_listener = { is_open = Method({}, { Boolean }) }
 --: win_program = { is_open = Method({}, { Boolean }) }
 --: win_stream = { is_open = Method({}, { Boolean }) }
+--: win_trashing = { is_open = Method({}, { Boolean }) }
 --: win_watch = { is_open = Method({}, { Boolean }) }
 --: win_window = { is_open = Method({}, { Boolean }) }
 --: New = {  }
@@ -29,6 +30,7 @@ local memory = require("bind.memory")
 --: 	win_answer = Function({ Number, View, Number }, { Optional(Number), Optional(Number) }),
 --: 	win_ask = Function({ Number, Number }, { Optional(Number), Optional(Number) }),
 --: 	win_ask_to_end = Function({ win_program }, { Number }),
+--: 	win_can_write = Function({ String }, { Number }),
 --: 	win_close = Function({ win_file }, {}),
 --: 	win_connect = Function({ String, Number }, { Optional(win_stream), Optional(Number) }),
 --: 	win_do = Function({ Number, String, String }, { Optional(Number), Optional(Number) }),
@@ -41,6 +43,7 @@ local memory = require("bind.memory")
 --: 	win_has_event = Function({}, { Number }),
 --: 	win_is_alive = Function({ Number }, { Number }),
 --: 	win_is_connected = Function({ win_stream }, { Optional(Number), Optional(Number) }),
+--: 	win_is_dark = Function({}, { Number }),
 --: 	win_leave = Function({ Number, View }, { Optional(Number), Optional(Number) }),
 --: 	win_let_at = Function({ win_container, String, Number }, { Optional(Number), Optional(Number) }),
 --: 	win_list_close = Function({ win_list }, {}),
@@ -83,6 +86,9 @@ local memory = require("bind.memory")
 --: 	win_stream_write = Function({ win_stream, View }, { Optional(Number), Optional(Number) }),
 --: 	win_sync = Function({ win_file }, { Optional(Number), Optional(Number) }),
 --: 	win_take = Function({ Number, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_trash = Function({ String }, { Optional(win_trashing), Optional(Number) }),
+--: 	win_trash_close = Function({ win_trashing }, {}),
+--: 	win_trash_result = Function({ win_trashing, Bytes }, { Optional(Number), Optional(Number) }),
 --: 	win_unix_time = Function({}, { Number }),
 --: 	win_unshut = Function({ win_container }, {}),
 --: 	win_version = Function({}, { Optional(String) }),
@@ -106,6 +112,7 @@ local memory = require("bind.memory")
 --: 	win_window_pointer = Function({ win_window, Number }, { Optional(Number), Optional(Number) }),
 --: 	win_window_present = Function({ win_window }, { Optional(Number), Optional(Number) }),
 --: 	win_window_put = Function({ win_window, Number, Number, Number, Number }, { Optional(Number), Optional(Number) }),
+--: 	win_window_shape = Function({ win_window, Number }, { Optional(Number), Optional(Number) }),
 --: 	win_window_take_keyboard = Function({ win_window }, { Optional(Number), Optional(Number) }),
 --: 	win_window_typing = Function({ win_window, Number, Number, Number, Number, Number }, { Optional(Number), Optional(Number) }),
 --: 	win_write = Function({ win_file, View }, { Optional(Number), Optional(Number) }),
@@ -179,6 +186,7 @@ local memory = require("bind.memory")
 --: 	WIN_RENAME_TO_FREE = Number,
 --: 	WIN_SCALED = Number,
 --: 	WIN_SCREEN = Number,
+--: 	WIN_SHARED_DATA = Number,
 --: 	WIN_SIZED = Number,
 --: 	WIN_TEMPORARY = Number,
 --: 	WIN_THAW = Number,

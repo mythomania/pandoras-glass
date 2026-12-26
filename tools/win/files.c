@@ -351,9 +351,9 @@ GIVEN int win_about(int what, unsigned char *room, size_t size)
 	if (what == WIN_DIRECTORY || what == WIN_PROGRAM || what == WIN_TEMPORARY) {
 		DWORD length = what == WIN_DIRECTORY ? GetCurrentDirectoryW(32768, wide) : what == WIN_PROGRAM ? GetModuleFileNameW(NULL, wide, 32768) : GetTempPathW(32768, wide);
 		return length && length < 32768 ? own_give(own_path_back(wide), room, size) : own_failure();
-	} else if (what == WIN_LOCAL_DATA || what == WIN_HOME || what == WIN_FONTS) {
+	} else if (what == WIN_LOCAL_DATA || what == WIN_HOME || what == WIN_FONTS || what == WIN_SHARED_DATA) {
 		PWSTR found = NULL;
-		HRESULT result = SHGetKnownFolderPath(what == WIN_LOCAL_DATA ? &FOLDERID_LocalAppData : what == WIN_HOME ? &FOLDERID_Profile : &FOLDERID_Fonts, 0, NULL, &found);
+		HRESULT result = SHGetKnownFolderPath(what == WIN_LOCAL_DATA ? &FOLDERID_LocalAppData : what == WIN_HOME ? &FOLDERID_Profile : what == WIN_FONTS ? &FOLDERID_Fonts : &FOLDERID_RoamingAppData, 0, NULL, &found);
 		char *text = result == S_OK ? own_path_back(found) : own_nothing(ERROR_PATH_NOT_FOUND);
 		CoTaskMemFree(found);
 		return own_give(text, room, size);
@@ -396,6 +396,8 @@ GIVEN int win_only_one(const char *name)
 		HANDLE wait;
 		return own_get_port() && RegisterWaitForSingleObject(&wait, event, is_called, NULL, INFINITE, WT_EXECUTEDEFAULT) ? 1 : own_failure();
 	}
+	// Whoever was started just now may come to the front, and lets the other one do so instead.
+	AllowSetForegroundWindow(ASFW_ANY);
 	SetEvent(event);
 	CloseHandle(event);
 	return 0;
@@ -404,6 +406,35 @@ GIVEN int win_only_one(const char *name)
 GIVEN int win_was_called(void)
 {
 	return InterlockedExchange(&was_called, 0);
+}
+
+// https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-windows-themes asks a class of WinRT for a color; this is where that has it from.
+static HKEY colors;
+static HANDLE colors_changed;
+static LONG is_dark;
+
+static void CALLBACK look_at_colors(void *given, BOOLEAN timed_out)
+{
+	(void)given, (void)timed_out;
+	// First, so that nothing is missed in between.
+	RegNotifyChangeKeyValue(colors, FALSE, REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_THREAD_AGNOSTIC, colors_changed, TRUE);
+	DWORD is_light = 1, size = sizeof is_light;
+	RegGetValueW(colors, NULL, L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &is_light, &size);
+	if (InterlockedExchange(&is_dark, !is_light) != !is_light)
+		own_wake(NULL);
+}
+
+GIVEN int win_is_dark(void)
+{
+	HANDLE wait;
+	if (!colors_changed && own_get_port()) {
+		colors_changed = CreateEventW(NULL, FALSE, FALSE, NULL);
+		if (colors_changed && !RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", 0, KEY_READ, &colors)) {
+			look_at_colors(NULL, FALSE);
+			RegisterWaitForSingleObject(&wait, colors_changed, look_at_colors, NULL, INFINITE, WT_EXECUTEDEFAULT);
+		}
+	}
+	return InterlockedCompareExchange(&is_dark, 0, 0);
 }
 
 // Files ------------------------------------------------------------------------------------------
@@ -814,6 +845,21 @@ typedef struct {
 	// A symbolic link has flags before the names, and a mount point doesn't.
 	WCHAR names[1];
 } link_data;
+
+GIVEN int win_can_write(const char *path)
+{
+	wchar_t *wide = own_path(path);
+	if (!wide)
+		return 0;
+	// FILE_WRITE_DATA is, of a folder, to add files to it.
+	HANDLE handle = CreateFileW(wide, FILE_WRITE_DATA, ALL_SHARED, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+	DWORD code = GetLastError();
+	free(wide);
+	if (handle == INVALID_HANDLE_VALUE)
+		return code == ERROR_SHARING_VIOLATION || code == ERROR_LOCK_VIOLATION;
+	CloseHandle(handle);
+	return 1;
+}
 
 GIVEN int win_read_link(const char *path, unsigned char *room, size_t size)
 {

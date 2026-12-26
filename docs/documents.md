@@ -76,6 +76,161 @@ A Helper is told the text, as it need not be in a file yet. What it finds in oth
 which version it means once it has seen two. For each changed text whose problems are asked for, another harper-ls is started then, which only ever sees that version: a process each time, but no guess. An answer to a question is
 only told if no text that it is about has changed since. That of Lua says nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
 
+## Writing in a text, code included
+
+**Designed, not built.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
+in the source named, **[M]** from memory; the rest is concluded.
+
+### What is so today
+
+Not every line is broken again at each letter, only the paragraph with the letter. But every line is placed again, the whole text is copied, and each letter that has been laid out is kept as tables, seen or not. [T]
+
+| | opening | a letter typed | memory |
+|---|---|---|---|
+| 0.8 MB, 10,000 lines | 0.4 s | 2.3 ms | 256 MB |
+| 3.9 MB, 50,000 lines | 2.2 s | 17.5 ms | 1,270 MB |
+| one line of 100,000 letters | 26 ms | 37 ms | 26 MB |
+
+So a line of a million letters would take about a third of a second for each, by that. Also: a tab is as wide as whatever the font has for it, there are no fixed-width letters to ask for, and a line of a display list has one color.
+
+### How a text is kept
+
+**A tree of pieces** (`text/pieces.lua`), each about 1 KB and also cut within long lines. Each branch knows how many bytes, ends of lines and halves of UTF-16 are below it. So changing something, finding line 40,000 and saying a place as a
+language server or a page counts it all take as long as the tree is deep.
+
+**It's a value:** a change gives another text that shares all pieces but the changed ones. So having the text as it was in the file, as a server knows it or as it is being saved costs nothing. Whether two of them differ is found by looking
+only at what they don't share. A text is only put together in one piece where a file or a whole answer needs it: `text.edit` gets `length()` and `between(a, b)`, and `on.text` goes.
+
+**An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. A letter with three cursors, a line that is moved and a rename are one step to undo. One selection is what there is today.
+
+*Not chosen:* a list of lines, which VS Code gave up for its memory: 600 MB for 35 MB ([R](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation)); and pieces that point into the old file, as those only get more
+with each edit.
+
+### How it's broken into lines
+
+**Only what is in sight, and a screen more on each side.** All else is a stretch with a guessed height, in a tree of heights. What is seen holds on to its first line, as lists do (ui.md, "Scrolling without a jump"), so nothing moves when a
+guess turns out wrong; only the thumb of the scroll bar does. Where lines aren't wrapped and have one height, nothing is guessed. What is far away is forgotten again.
+
+**A paragraph of more than 8 KB is laid out in pieces,** cut where a line may break. In a wrapped text one line in about a hundred may end early there, and what is written from right to left is only put in order within a piece.
+In return all of it is seen: VS Code stops drawing a line after 10,000 letters ([R](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts), `stopRenderingLineAfter`).
+
+**Folded lines** have no height. **Tabs** go to the next stop. **Numbers of lines** are drawn beside the lines in sight.
+
+### Where the colors come from
+
+**An interface, `writing.colorer`:** `open(text, told)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
+impl; a language server's semantic tokens can be a second, laid over the first. The same reader tells what is around a place: for folding, for selecting more, for the other bracket.
+
+**Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
+
+- `native/libcolors.so`: tree-sitter and a small file of ours in C, as `librows.so` is for SQLite. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.sh`.
+- **A grammar's library runs code as soon as it's loaded,** which is before the process locks itself, as nothing can be loaded afterwards. For grammars that we build from their source that's fine. One that a person adds is loaded behind a first
+  wall, which already refuses files, network and programs, and then comes the second. This first wall is new in `lua/locked`.
+- **One question at a time:** what was typed since the last one, through memory that both have, and which lines are in sight. The answer has the marks for these. While it calculates, edits are collected, so it's never behind by more than one.
+  A first reading is never begun again because somebody types: on a long text it would never end.
+- **If it takes too long or too much memory, it's ended,** and the text stays plain. That's the limit, and not a size that we pick.
+
+| tried with grammar and queries for C, shut in [T] | 0.2 MB | 3.7 MB | one list of 250,000 numbers, 1.2 MB |
+|---|---|---|---|
+| read for the first time | 31 ms | 600 ms | 165 ms |
+| read again after a letter | 0.2 ms | 4 to 5 ms | 70 to 100 ms |
+| marks for 4 KB in sight | 0.3 ms | 0.3 ms | 0.8 ms |
+| memory of the tree | 6 MB | 153 MB | 75 MB |
+
+So it does **not** read only what changed: what a letter costs still grows with the text, mostly with how many things stand side by side. That is why it's not in the program's own process, whatever its size.
+`ts_tree_get_changed_ranges` cost as much as reading in the longest cases, and isn't needed: what is in sight is simply asked again.
+
+**Which pattern counts:** of several for the same node the last, as tree-sitter's own highlighter has it ([R](https://github.com/tree-sitter/tree-sitter/blob/master/crates/highlight/src/highlight.rs)). Conditions such as `#match?` aren't
+done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
+
+### How colors move along
+
+Marks are kept by their distance from the one before, in a tree. A letter changes one distance, and all marks behind it are right. A mark that is typed in grows, and what is new beside it is plain. The same tree is used for problems,
+folds and what was found.
+
+An answer is about the text as it was asked. The edits since then are applied to it, and marks that one of them touched are left out until the next answer. Nothing waits for an answer: drawing takes the marks that are there.
+
+**A color never changes how wide something is.** So marks can give a color, a ground and a line below, but no weight and no size: else lines would jump when the answer comes.
+
+The display list says it: a line of text gets a list of `{ from, to, color }`, for both painters.
+
+### What a person or a type of text has
+
+A **language** is a record: its name, how it's recognized (endings of names, how the first line begins), grammar and queries, what it writes before a comment, how it indents, which server. A **habit** is one thing to have or not: numbers of
+lines, wrapping, fixed-width letters, the width of a tab, colors, folding, closing brackets by themselves, completing while typing. What ships says which habits a type of text has; what the person says lies over that, for all texts or for one
+type. Which color a word such as `comment` has is part of the look of the program; one that isn't there takes what stands before its last dot.
+
+Both are data beside `lua/everything/shipped.lua`. The control only gets the habits, and knows no language.
+
+### What is shown of a server's help
+
+The Helpers that exist (`writing.helper`) stay the interface. It's changed in two ways: `change` takes edits, as the protocol does ([R](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/),
+`TextDocumentSyncKind.Incremental`), and places are found in the tree. Now each letter would send the whole text, and each place is looked for from its beginning.
+
+| | how it's seen |
+|---|---|
+| problems | a wavy line below, in the color of its kind. The message stands at the place when the pointer rests there, or after "next problem". They move along, and are pale while the text is newer than they are |
+| completing | a list at the caret. Up, Down and Tab are its keys; Enter only once something in it was chosen with them. What is typed narrows the list here, without asking, unless the server says it isn't complete |
+| what something is | at the pointer or the caret, by an action |
+| definition | its window opens there, or the text goes there if it's the same one |
+| uses | the palette, with the line of each |
+| renaming | the name is typed in its place. All places are shown before anything happens |
+
+Each is an action like all others, with an id, and says what it needs: a text, a place, a new name. So is "comment out", "move the line", "another cursor at the next same word", "select more". `ui.typing` gives them out, and their keys move
+from its code into the bindings; it keeps only letters, and what an input method says.
+
+**A change over many files** is a list of edits by file, applied with one step in each text's history and one Change that takes all back. If one of the files has changed meanwhile, nothing is applied.
+
+### What runs where
+
+| process | has | is asked |
+|---|---|---|
+| the program | the text, its history, lines, marks, drawing | |
+| colors, one for each text in sight | a copy of the text, the tree | after each letter, never waited for |
+| server, one for each project and language | the project's folder to read, nothing else, no network | edits at once; questions when a person does something, problems once nothing was typed for a moment |
+
+xi had the text in one process and what shows it in another, and its author regrets that: "I now firmly believe that the process separation between front-end and core was not a good idea." Of colors in another process he says the opposite:
+"typing is never slowed down" ([R](https://raphlinus.github.io/xi/2020/06/27/xi-retrospective.html)). What others do:
+
+- **Zed** waits for the new colors for up to 1 ms and otherwise moves the old ones along; an edit that comes while it reads makes it read once more afterwards
+  ([R](https://github.com/zed-industries/zed/blob/main/crates/language/src/buffer.rs)).
+- **Helix** reads while one waits and gives up after half a second ([R](https://github.com/helix-editor/helix/blob/master/helix-core/src/syntax.rs)). Its first highlighter "grew to become unmaintainable", and what was
+  kept in the new one is that reading and asking are apart ([R](https://helix-editor.com/news/release-25-07-highlights/)).
+- **Neovim** reads in slices of 3 ms, but still looks for languages within others in the whole text, "which can be slow" ([R](https://neovim.io/doc/user/treesitter.html)).
+- **CodeMirror 6** guesses heights that aren't seen and corrects them, as here. Only what is given directly may change heights, not what follows from what is in sight ([R](https://codemirror.net/docs/guide/)).
+
+### In a page on a phone
+
+The text, its history, the colors and the server are on the computer. The page has a copy of the text, so typing shows at once and also without a connection.
+
+- **Up, for each letter:** the number of the edit, the line and the place in it, how much goes, and the letter: below 100 bytes.
+- **Down:** that it's there, and the marks in sight that are different: usually none to a few, 10 to 20 bytes each. After a `"` that opens a text it's all in sight, 1 or 2 KB. A list to complete comes only if it was asked for.
+- What was typed elsewhere meanwhile is moved past what the computer hasn't confirmed yet, as with marks.
+
+A `textarea` can't be colored. So it's an element with `contenteditable="plaintext-only"`, a block for every 50 lines or so, and the colors are laid over it with CSS's custom highlights, which don't touch the elements: the phone's keyboard
+should not be disturbed by a color that arrives. The browser leaves out the layout of what isn't seen (`content-visibility`). All browsers have `plaintext-only` since March 2025 and custom highlights since March 2026
+([R](https://github.com/web-platform-dx/web-features)); in an older one the text is plain. *Not tried on a phone.* Now the page hands over the whole text after each letter.
+
+### In which order
+
+1. **Colors,** on the text as it is now: the locked process, languages as data, marks that move along, colors in the display list, fixed-width letters, tabs. Up to 4 MB, as today.
+2. **The tree of pieces, and lines only where they are seen.** Then the 4 MB go.
+3. **Several selections, and what is done to lines:** commenting, moving, indenting, brackets, numbers of lines. All as actions.
+4. **The server:** problems, completing, definitions; then uses and renaming over many files.
+5. **The page.**
+6. **Folding, and languages within others,** such as Lua in Markdown. Each piece is a text for the process of its own language, so no grammar has to know another.
+
+### What depends on the user
+
+It would do what stands first. Only 3 has to be known before step 1.
+
+1. **Renaming over many files:** the new names are in the texts, but in no file until Ctrl+S, which then writes all of them. Or are they written at once, as it's one action, and taken back as one?
+2. **When does a server start?** It reads the whole project, and some take a lot of memory [M]. On "Edit", or when something is asked of it. Or as soon as a file is opened? Or only when they say so for a project?
+3. **Which languages first?** Lua, C, JavaScript and TypeScript, Python, Rust, Nix, shell, HTML, CSS, JSON, Markdown. Each is a library that ships with the program: those of Lua, C and Python have 0.1 to 0.6 MB.
+4. **Does the list to complete come by itself** while typing code? Yes. Or only by a key?
+5. **What does code have from the start?** Fixed-width letters, colors, numbers of lines, wrapped lines. Brackets don't close by themselves.
+6. **How the colors look:** best settled on the first version.
+
 ## What programs can do besides
 
 Documents come from strangers, so LibreOffice and language servers only start as programs that are shut in (`program.is_shut_in`, linux.commands): no network, and only the files that they are given.

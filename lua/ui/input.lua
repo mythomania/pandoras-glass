@@ -787,8 +787,19 @@ end
 function Input:key(e)
 	--: is(e, controls.Key)
 	local taken = hand_on(self, e)
+	-- As browsers have :focus-visible: who goes on with the keys sees where they go, and who only presses doesn't.
+	local hub = self.ui.hub
+	local focus = hub.focus
+	local is = is_of(node_of(self, focus))
+	if taken and focus and not hub.by_key and is and not is.edit then self.ui:set_focus(focus, true) end
 	self.ui:answer()
 	return taken
+end
+
+-- A button goes down, whoever that is for: what has the keys isn't shown until they are used again.
+function Input:by_pointer()
+	local hub = self.ui.hub
+	if hub.focus and hub.by_key then self.ui:set_focus(hub.focus, false) end
 end
 
 function Input:field()

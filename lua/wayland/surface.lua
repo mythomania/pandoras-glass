@@ -29,7 +29,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 
 --: extends(connection.Connection, buffers.Connection)
 
---: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String) }
+--: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String), extent = Optional({ w = Number, h = Number }) }
 --: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }) }
 -- The frame being drawn, and the size of the surface it is for.
 --: Back = { buffer = buffers.Buffer, logical_w = Number, logical_h = Number, scale = Number }

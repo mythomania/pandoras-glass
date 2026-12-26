@@ -1,0 +1,240 @@
+-- Starts the program, and hands it what it uses of the computer. This is the only file of it that has the computer, and that knows which impls there are.
+--
+--   bin/everything           finds, if it runs already: something for a key of the desktop
+--   bin/everything state=DIR where it keeps what is open, instead of $XDG_STATE_HOME/everything
+local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
+local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
+library.install()
+
+-- LuaJIT's own error at Ctrl+C, which whoever catches errors in between hands to log.
+local INTERRUPTED = "interrupted!"
+local function log(message)
+	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
+	io.stderr:write(message, "\n")
+end
+local home = os.getenv("HOME") or "/"
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
+local state
+for _, one in ipairs(arg) do state = one:match("^state=(.+)$") or state end
+if state then assert(sys.files.make_private(state)) else state = assert(sys.own_directory("state")) end
+
+local program
+local free, why = sys.only_one("everything " .. state, function() if program then program.find() end end)
+if not free then
+	if why ~= "it runs already" then log(why) end
+	os.exit(why == "it runs already" and 0 or 1)
+end
+
+local described, hash = require("web.described"), require("web.hash")
+local around, days, looking, on_disk, shipped, zones = require("everything.around"), require("times.days"), require("everything.looking"), require("everything.disk"), require("everything.shipped"), require("times.zones")
+-- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
+local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
+local journal = require("everything.journal").new({
+	read = function(name) return (sys.files.read_file(state .. "/" .. name)) end,
+	replace = function(name, bytes)
+		local ok, why = sys.replace_file(state .. "/" .. name, bytes)
+		return ok == true, why
+	end,
+	begin = function(name)
+		local path = state .. "/" .. name
+		if sys.files.status(path) then sys.files.remove(path) end
+		local file, why = sys.files.create(path)
+		if not file then return nil, why end
+		return { add = function(text)
+			local ok, trouble = file:write(sys.memory.view(text))
+			return ok == true, trouble
+		end, close = function() file:close() end }
+	end,
+	remove = function(name) sys.files.remove(state .. "/" .. name) end,
+	list = function()
+		local names = {}
+		for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
+		return names
+	end,
+}, log)
+
+-- What there is ---------------------------------------------------------------------------------------
+--
+-- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
+local disk = sys.disk_folders()
+local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake } })
+local begins = { open = function(side) return require("everything.opener_carried").Opener(side).write(opener, "open") end }
+-- What an address can lead to: with more here, other kinds of things are there.
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types") })
+
+-- Where things go that aren't put into a folder, and what is removed ------------------------------------
+
+local function made(path)
+	local ok, trouble = sys.files.make_private(path)
+	if not ok then return nil, path .. " can't be made: " .. tostring(trouble) end
+	return path
+end
+local data = os.getenv("XDG_DATA_HOME") or home .. "/.local/share"
+local function own() return made(data .. "/everything/things") end
+
+local clock = sys.zone()
+local zone = clock and zones.read("here", clock) or zones.utc
+local function date_text()
+	local day, hour, minute, second = days.parts(zones.clock(zone, sys.unix_time()))
+	return ("%04d-%02d-%02dT%02d:%02d:%02d"):format(day.year, day.month, day.day, hour, minute, second)
+end
+
+-- What it's shown with ---------------------------------------------------------------------------------
+
+local count, session = 0, tostring(sys.unix_time())
+local reach = require("everything.reach").here(require("web.reaching").new({ begins = begins, log = log, change_key = function()
+	count = count + 1
+	return session .. "-" .. count
+end }), types)
+-- Trash 1.0, "Trash directories": what is on another disk goes to a trash there, as nothing can be moved from one to another in one step.
+local uid = (sys.files.read_file("/proc/self/status") or ""):match("\nUid:%s*(%d+)") or "0"
+local function top_of(path)
+	local own, device = sys.files.status(home), nil
+	repeat
+		path = path:match("^(.*)/[^/]*$") or ""
+		local there = sys.files.status(path == "" and "/" or path)
+		device = there and there.device
+	until device or path == ""
+	if not own or not device or device == own.device then return nil end
+	while path ~= "" do
+		local up = path:match("^(.*)/[^/]*$") or ""
+		local above = sys.files.status(up == "" and "/" or up)
+		if not above or above.device ~= device then break end
+		path = up
+	end
+	return path
+end
+local function bin(path, told)
+	local top = top_of(path)
+	local trash = top and top .. "/.Trash-" .. uid or data .. "/Trash"
+	local files, why = made(trash .. "/files")
+	local info, trouble = made(trash .. "/info")
+	if not files or not info then return told(nil, nil, why or trouble, "") end
+	told(on_disk.folder_at(reach, files), on_disk.folder_at(reach, info), "", top or "")
+end
+local function is_in_bin(path)
+	local own = data .. "/Trash/files/"
+	return path:sub(1, #own) == own or path:find("/.Trash-" .. uid .. "/files/", 1, true) ~= nil
+end
+-- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
+local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
+given = given and made(given .. "/given")
+for _, one in ipairs(given and sys.files.list(given) or {}) do
+	local own = given .. "/" .. one.name
+	local there = sys.files.status(own)
+	if there and there.kind == "dir" and there.mtime < sys.unix_time() - KEPT_FOR then
+		for _, each in ipairs(sys.files.list(own) or {}) do sys.files.remove(own .. "/" .. each.name) end
+		sys.files.remove_dir(own)
+	end
+end
+local function file_with(name, content)
+	local place = given and made(given .. "/" .. hash.hex(hash.sha256(content)):sub(1, 24))
+	local path = place and place .. "/" .. name:gsub("/", " ")
+	if not path or not (sys.files.kind(path) or sys.replace_file(path, content)) then return nil end
+	return path
+end
+local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, now_ms = sys.now_ms, wake = sys.wake })
+local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
+local person = require("ui.person").new(fonts, 1, false)
+local bus = sys.accessibility_bus()
+local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"))
+local pixels = sys.memory.UInt32s(1)
+pixels:set(0, 0)
+local blank = { px = pixels, w = 1, h = 1 }
+-- Two by two squares, and as large as they are at most seen, so that their edges stay sharp (pixels).
+local CHECKER, checkers = 32, {}
+local function checkers_of(one, other)
+	local key = one .. " " .. other
+	local known = checkers[key]
+	if known then return known end
+	local px = sys.memory.UInt32s(CHECKER * CHECKER * 4)
+	for y = 0, CHECKER * 2 - 1 do for x = 0, CHECKER * 2 - 1 do px:set(y * CHECKER * 2 + x, (x < CHECKER) == (y < CHECKER) and one or other) end end
+	checkers[key] = { px = px, w = CHECKER * 2, h = CHECKER * 2 }
+	return checkers[key]
+end
+
+-- How it looks -----------------------------------------------------------------------------------------
+--
+-- What the person has otherwise is a file for them to read and change. It's made when they first change something.
+local settings = (os.getenv("XDG_CONFIG_HOME") or home .. "/.config") .. "/everything"
+local look_path = settings .. "/look.json"
+local look
+local function write_look(bytes)
+	-- Such as one that Home Manager has put there: what is changed here would be gone with the next switch.
+	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Change it where that comes from." end
+	local there, why = sys.files.make_private(settings)
+	if not there then return false, settings .. " can't be made: " .. tostring(why) end
+	local ok, trouble = sys.replace_file(look_path, bytes)
+	return ok == true, trouble and "The look can't be written: " .. trouble or ""
+end
+look = require("everything.look").new({ first = shipped.look, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
+	why = "The look stays as it was. " .. why
+	log(why)
+	if program then program.say(why) end
+end })
+local function look_file()
+	if not sys.files.kind(look_path) then
+		local ok, why = write_look(look.text())
+		if not ok then return nil, why end
+		look.again()
+	end
+	return look_path, ""
+end
+-- The folder may not be there yet.
+local function follow_look()
+	if sys.files.kind(settings) == "dir" then return follow(on_disk.at_of(reach, settings), "look.json", look.again) end
+	local stop
+	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
+		if not stop or sys.files.kind(settings) ~= "dir" then return end
+		stop()
+		stop = nil
+		look.again()
+		follow_look()
+	end)
+end
+follow_look()
+require("ui.desktop_shade")(sys.bus("session").service("org.freedesktop.portal.Desktop"), look.by_desktop)
+local ways = {
+	require("everything.ways.folder")({ blank = blank }),
+	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
+	require("everything.ways.text")(),
+	require("everything.ways.unknown")(),
+}
+
+program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
+	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file,
+	bin = bin, is_in_bin = is_in_bin, shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
+
+-- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
+local MOST_FAULTS, WITHIN_MS = 5, 2000
+local faults, is_started = {}, false
+local ok, was_shown
+repeat
+	ok, was_shown = xpcall(function()
+		if not is_started then
+			is_started = true
+			program.start()
+		end
+		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
+		repeat
+			windows:run()
+			if program.is_opening() then sys.wait(100) end
+		until not windows:is_open() and not program.is_opening()
+		return true
+	end, function(e)
+		e = tostring(e)
+		return e:sub(-#INTERRUPTED) == INTERRUPTED and INTERRUPTED or debug.traceback(e, 2)
+	end)
+	local is_over = ok or was_shown == INTERRUPTED
+	if not is_over then
+		faults[#faults + 1] = sys.now_ms()
+		is_over = #faults >= MOST_FAULTS and faults[#faults] - faults[#faults - MOST_FAULTS + 1] < WITHIN_MS
+		if not is_over then log(was_shown) end
+	end
+until is_over
+program.finish()
+disk.close()
+free()
+if not ok and was_shown ~= INTERRUPTED then error(was_shown, 0) end
