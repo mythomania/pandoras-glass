@@ -1,7 +1,8 @@
 -- Requests as a browser sends them (RFC 9112), and answers. Only what a page and its files need: one request for each
 -- connection, no bodies in chunks. What could be understood in two ways is refused, as something else may stand in front.
 --
---   http.read(text) -> request, or nil: more has to come. An error: this isn't one, or it's too long. rest: what came after it.
+--   http.read(text, most_of) -> request, or nil: more has to come. An error: this isn't one, or it's too long. rest: what came after it.
+--     most_of(request) -> how many bytes its body may have. If that is more than usual, there is a second result: how many of them are still to come
 --     request: { method, path (without what is after "?"), query (that), headers (names in small letters), body, rest }
 --   http.answer(status, headers, body, without_body) -> text; headers: a list of { name, value }
 --   http.decoded(text) -> a part of an address, without its percent signs
@@ -16,12 +17,13 @@ M.MOST = MOST
 --: Header = { String, String }
 --: Request = { method = String, path = String, query = String, headers = Map(String, String), body = String, rest = String }
 
-local WORDS = { [101] = "Switching Protocols", [200] = "OK", [204] = "No Content", [304] = "Not Modified", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
+local WORDS = { [101] = "Switching Protocols", [200] = "OK", [202] = "Accepted", [204] = "No Content", [304] = "Not Modified", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
 	[405] = "Method Not Allowed", [409] = "Conflict", [421] = "Misdirected Request", [422] = "Unprocessable Content", [502] = "Bad Gateway", [503] = "Service Unavailable" }
 --: is(WORDS, Map(Number, String))
 
-function M.read(text)
+function M.read(text, most_of)
 	--: is(text, String)
+	--: is(most_of, Optional(Function({ Request }, { Number })))
 	local stop = text:find("\r\n\r\n", 1, true)
 	if not stop then
 		if #text > MOST then error("a request that is too long", 0) end
@@ -45,13 +47,18 @@ function M.read(text)
 	if headers["transfer-encoding"] then error("a body in chunks", 0) end
 	local length = 0
 	local said = headers["content-length"]
-	if said then length = said:find("^%d%d?%d?%d?%d?$") and tonumber(said) or error("not a length", 0) end
-	if stop + 3 + length > MOST then error("a request that is too long", 0) end
-	if #text < stop + 3 + length then return nil end
-	return { method = method, path = target:match("^[^?]*") or "/", query = target:match("%?(.*)$") or "", headers = headers, body = text:sub(stop + 4, stop + 3 + length),
-		rest = text:sub(stop + 4 + length) }
+	if said then length = said:find("^%d%d?%d?%d?%d?%d?%d?%d?$") and tonumber(said) or error("not a length", 0) end
+	local missing = stop + 3 + length - #text
+	local request = { method = method, path = target:match("^[^?]*") or "/", query = target:match("%?(.*)$") or "", headers = headers, body = text:sub(stop + 4, stop + 3 + length),
+		rest = text:sub(stop + 4 + length) } --: is(request, Request)
+	if stop + 3 + length > MOST then
+		if not most_of or length > most_of(request) then error("a request that is too long", 0) end
+		return request, math.max(0, missing)
+	end
+	if missing > 0 then return nil end
+	return request, 0
 end
---: is_function(M.read, { String }, { Optional(Request) })
+--: is_function(M.read, { String, Optional(Function({ Request }, { Number })) }, { Optional(Request), Optional(Number) })
 
 function M.answer(status, headers, body, without_body)
 	--: is(status, Number)

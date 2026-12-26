@@ -186,17 +186,17 @@ choose from, as far as the printer says that it has them.
 
 ## From elsewhere: HTTP, a command line, MCP
 
-*Built: all that only reads, over HTTP and in a page. Not yet: changes, followers, progress, and answers that take long; a page is told so by a `failed`, and `can` leaves the changes out.* An interface is written once, and each way to reach it is made from its annotations. The basis is [server-less](https://github.com/rhi-zone/server-less) and [fractal](https://docs.rhi.zone/fractal/), which do this for functions in Rust and
+*Built, over HTTP and in a page: what reads and what changes. Not yet: followers, progress, and answers that take long.* An interface is written once, and each way to reach it is made from its annotations. The basis is [server-less](https://github.com/rhi-zone/server-less) and [fractal](https://docs.rhi.zone/fractal/), which do this for functions in Rust and
 TypeScript. The page is a client of the HTTP one like any other.
 
 **One rule: values are copied, and a function becomes something one can call.** Over HTTP that is an address. A function that is missing has none.
 
 | the interface | HTTP | as in fractal and server-less? |
 |---|---|---|
-| a function | `POST {thing}/{function}`, what it takes as JSON in the body | yes: POST is a call |
+| a function | `POST {thing}/{function}`, what it takes as JSON in the body; up to 32 MB, more only in pieces | yes: POST is a call |
 | one that only reads | `GET`, what it takes in the query. Above 8 KB: `POST` | yes |
 | what it tells | the answer: the Result as JSON. `done` is 200, `failed` 422, `stopped` 409, `not now` 503 with `Retry-After`, `unclear` 502. A page reads only the Result | yes: errors have a kind, the status follows from it |
-| a text that is all of the answer | the bytes as they are | |
+| a text that is all of the answer, or all of what is taken | the bytes as they are, `application/octet-stream` | |
 | a thing in an answer | its values, `at`: its address, `can`: the functions it has | **new,** below |
 | a thing that is given back, as in `move_to` | its `at` | **new** |
 | `list_more` | the address of the next part | their `cursor`, but whole |
@@ -222,6 +222,7 @@ As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **wha
 |---|---|
 | `tools/carried/write.lua folders.folder` | writes `lua/folders/folder_carried.lua` from the annotations. Our checker checks it, and both sides use it, the page as JavaScript. So an interface that's written tomorrow needs this one command |
 | `lua/web/carried.lua` | what those modules are made of |
+| `lua/web/calls.lua` | what one device asks for, by its keys, and what became of it |
 | `lua/web/reaching.lua` | the computer's side: addresses, and going the way again |
 | `lua/web/server.lua`, `reached` | what a device begins at, and the answers with their `ETag` |
 | `page/web/asking.js` | the page's side |
@@ -244,13 +245,14 @@ copied link, gives nothing away. *Not chosen:* a random address for each thing. 
 
 ### When the line breaks
 
-Each call that isn't a GET has an `Idempotency-Key`, made by the page. The computer notes the key before it begins and the result after it, as the line does now with its numbers. A call that comes again gets the result that is there.
+Each call that isn't a GET has an `Idempotency-Key`, made by the page. The computer keeps what became of it for an hour, in its memory. A call that comes again gets the result that is there. If the page asks for a key that isn't there, the answer says for how long the computer would know of it, which is since the program started and at most
+that hour. So the page knows whether its call never came or may have been forgotten, and nothing has to be written to a disk. A key that was asked for and wasn't there isn't done any more when it comes late.
 
 | | |
 |---|---|
-| no connection to begin with | `not now` |
+| the browser is offline | `not now` |
 | a GET breaks | asked again, then `not now` |
-| a change breaks | the page asks `GET calls/{key}`. The result, if there is one. `not now`, if the key never came. `unclear`, if it was begun and the program ended in between, or if nobody answers for a minute |
+| a change breaks | the page asks `GET calls/{key}`. The result, if there is one. `not now`, if the key never came. `unclear`, if the program was started again since, or if nobody answers for a minute |
 | it takes longer than 5 s | 202, and the result comes over the WebSocket, so that long ones don't use up the six connections |
 | a follower | `interrupted`; then the page follows again by itself: `started`, with `can_have_missed_some` |
 

@@ -25,6 +25,7 @@
 --   handing:finish(id): ends a device, all of its pages at once
 --   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
 local deflate = require("deflate")
+local calls_module = require("web.calls")
 local devices_of = require("web.devices")
 local digests = require("things.digest")
 local frames = require("web.frames")
@@ -32,8 +33,8 @@ local hash = require("web.hash")
 local http = require("web.http")
 local lines = require("web.line")
 local memories = require("bind.memory")
+local json = require("web.json")
 local reaching = require("web.reaching")
-local results = require("results")
 
 local M = {}
 
@@ -45,6 +46,8 @@ local MOST = 4 * 1024 * 1024
 local READ = 65536
 -- With so many connections, further ones are closed at once.
 local MOST_CONNECTIONS = 128
+-- What a page can send at once, such as a file; larger ones go in pieces (bytes).
+local MOST_SENT = 32 * 1024 * 1024
 -- How long a request may take to come, an answer without any progress, and the other side to close (ms).
 local REQUEST_MS, STUCK_MS, CLOSE_MS = 10000, 30000, 2000
 -- How long something may take that was asked for, such as a folder of a far machine (ms).
@@ -108,6 +111,8 @@ else if (kept && here === "/") location.replace(kept);
 else if (kept && here.startsWith(kept)) keep(null);
 ]]
 
+--: Coming = { request = http.Request, parts = List(String), missing = Number }
+
 local Handing = {}
 Handing.__index = Handing
 
@@ -125,12 +130,12 @@ end
 
 local function close(self)
 	--: is(self, Visitor)
-	local line, asked = self.line, self.asked
+	local line, leave = self.line, self.leave
 	self.out, self.unsent = {}, 0
 	self.state = "over"
-	if asked then
-		self.asked = nil
-		asked.stop()
+	if leave then
+		self.leave = nil
+		leave()
 	end
 	if line then
 		self.line = nil
@@ -347,32 +352,78 @@ local function give_reached(self, request, heard, may_keep)
 	answer(self, heard.status, headers, body, nil, KEPT, nil, SAFE_DATA)
 end
 
-local function reach(self, request, device, at, name)
+local function calls_of(self, device)
+	--: is(self, Handing)
+	--: is(device, String)
+	local beginnings, calls = self.beginnings, self.calls[device]
+	if not calls then
+		local begins = beginnings and beginnings(device)
+		if not begins then return nil end
+		calls = calls_module.new({ now_ms = self.now_ms, random = self.random, began_ms = self.began_ms, soon = function() self:soon() end,
+			reached = reaching.new({ begins = begins, log = self.log, change_key = function() return hash.hex(self.random(16)) end }) })
+		self.calls[device] = calls
+	end
+	calls:used()
+	return calls
+end
+--: is_function(calls_of, { Handing, String }, { Optional(calls_module.Calls) })
+
+-- What is asked for at "to/{at}/{function}" and "calls/{key}". path: without the device's own
+local function reach(self, request, device, path)
 	--: is(self, Visitor)
 	--: is(request, http.Request)
 	--: is(device, String)
-	--: is(at, String)
-	--: is(name, String)
-	local handing = self.handing
-	local beginnings, reached = handing.beginnings, handing.reached[device]
-	if not reached then
-		local begins = beginnings and beginnings(device)
-		if not begins then return plain(self, 404, "There is nothing here.") end
-		reached = reaching.new({ begins = begins, log = self.log })
-		handing.reached[device] = reached
-	end
+	--: is(path, String)
+	local headers, is_change = request.headers, request.method == "POST"
+	local calls = calls_of(self.handing, device)
+	if not calls then return plain(self, 404, "There is nothing here.") end
+	local at, name = path:match("^/to/([^/]+)/?([%w_]*)$")
+	local key, stop = path:match("^/calls/(%x+)(.*)$")
+	local is_patient = not (headers.prefer or ""):find("respond-async", 1, true)
+	local hear = function(heard)
+		self.leave = nil
+		if self.state == "asked" then give_reached(self, request, heard, heard.status == 200 and heard.holds ~= "a password" and not is_change) end
+	end --: is(hear, calls_module.Hear)
 	self.state, self.ends = "asked", self.now_ms() + ASKED_MS
-	local asked = reached:get(at, name, request.query, function(heard)
-		self.asked = nil
-		if self.state ~= "asked" then return end
-		local may_keep = heard.status == 200 and heard.holds ~= "a password"
-		give_reached(self, request, heard, may_keep)
-	end)
-	if self.state == "asked" then
-		self.asked = asked
-		handing:soon()
-	end
+	local leave = nil
+	--: is(leave, Optional(Function({}, {})))
+	if key and #key == 32 and stop == "/stop" and is_change then
+		calls:stop(key)
+		return answer(self, 204, {}, "", nil, nil, nil, SAFE_DATA)
+	elseif key and #key == 32 and stop == "" and not is_change then leave = calls:find(key, is_patient, function(heard)
+			-- A change's result isn't what is at this address for good.
+			self.leave = nil
+			if self.state == "asked" then give_reached(self, request, heard, false) end
+		end)
+	elseif not at or not name then return plain(self, 404, "There is nothing here.")
+	elseif is_change then
+		local change_key, given, wrong = headers["idempotency-key"], nil, nil
+		--: is(given, Optional(json.Json))
+		if change_key and not (change_key:find("^%x+$") and #change_key == 32) then return plain(self, 400, "This isn't a key.") end
+		-- A text that is all of what a function takes comes as it is.
+		if headers["content-type"] == "application/octet-stream" then given = request.body
+		elseif request.body ~= "" then given, wrong = json.read_any(request.body) end
+		if wrong then return plain(self, 400, "This isn't JSON.") end
+		leave = calls:change(change_key or hash.hex(self.handing.random(16)), http.decoded(at), name, given, is_patient, hear)
+	else leave = calls:read(http.decoded(at), name, request.query, is_patient, hear) end
+	if self.state == "asked" then self.leave = leave end
 end
+
+-- The device that a request comes from, or nil; its own path; and the rest of the address, which is all of it if it has none.
+local function device_of(self, request)
+	--: is(self, Visitor)
+	--: is(request, http.Request)
+	local handing, device = self.handing, nil
+	--: is(device, Optional(String))
+	local own, path = request.path:match("^/(%x+)(/.*)$")
+	if not own or not path or #own ~= 32 then own, path = "", request.path end
+	for _, key in ipairs(http.cookies(request, handing.cookie)) do
+		-- As a stranger can send any number of them.
+		if not device and #key == 64 then device = handing.devices:of(own, key) end
+	end
+	return device, own, path
+end
+--: is_function(device_of, { Visitor, http.Request }, { Optional(String), String, String })
 
 local function respond(self, request)
 	--: is(self, Visitor)
@@ -382,13 +433,7 @@ local function respond(self, request)
 	if not has(handing.hosts, headers.host) then return plain(self, 421, "There is nothing of this name here.") end
 	local is_own = has(handing.origins, headers.origin) and (headers.origin or ""):match("//(.*)$") == headers.host
 	if headers.origin and not is_own then return plain(self, 403, "This is only for its own page.") end
-	local device, own, path = nil, request.path:match("^/(%x+)(/.*)$")
-	--: is(device, Optional(String))
-	if not own or not path or #own ~= 32 then own, path = "", request.path end
-	for _, key in ipairs(http.cookies(request, handing.cookie)) do
-		-- As a stranger can send any number of them.
-		if not device and #key == 64 then device = handing.devices:of(own, key) end
-	end
+	local device, own, path = device_of(self, request)
 	self.device = device
 	if path == "/line" then
 		if not is_own then return plain(self, 403, "This is only for its own page.") end
@@ -406,6 +451,7 @@ local function respond(self, request)
 		--: is(more, List(Header))
 		return answer(self, 200, more, way)
 	end
+	if device and (path:find("^/to/") or path:find("^/calls/")) and (request.method == "GET" or request.method == "POST" and is_own) then return reach(self, request, device, path) end
 	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "This can only be read.") end
 	local without_body = request.method == "HEAD"
 	local function give(status, kind, body, keep, own)
@@ -436,17 +482,27 @@ local function respond(self, request)
 		if own ~= "" then return answer(self, 403, { { "Content-Type", "text/html; charset=utf-8" }, { "Clear-Site-Data", '"cache"' } }, ENTRY, without_body) end
 		return give(403, "text/html; charset=utf-8", ENTRY)
 	end
-	local at, name = path:match("^/to/([^/]+)/?([%w_]*)$")
-	if at and name then
-		if without_body then return plain(self, 405, "This can only be asked for.") end
-		return reach(self, request, device, http.decoded(at), name)
-	end
 	local id = device
 	local content = handing.content(path, id, function(asked) return handing.line:first(id, asked) end)
 	-- What gave it may have ended the device.
 	if self.state == "over" then return end
 	if not content then return plain(self, 404, "There is nothing here.") end
 	give(content.status or 200, content.type, content.body, content.keep, content.headers)
+end
+
+-- A request that is whole.
+local function take(self, request)
+	--: is(self, Visitor)
+	--: is(request, http.Request)
+	self.text, self.coming = "", nil
+	local done, mistake = attempt(function()
+		respond(self, request)
+		return true
+	end)
+	if not done then
+		self.log("a request failed: " .. (mistake or "no reason given"))
+		close(self)
+	end
 end
 
 function Visitor:ready()
@@ -469,28 +525,37 @@ function Visitor:ready()
 		local line = self.line
 		if line then line:alive() end
 		self.handing:soon()
+	elseif self.coming then
+		local coming = self.coming
+		if not coming then return end
+		coming.parts[#coming.parts + 1] = got
+		coming.missing, self.ends = coming.missing - #got, self.now_ms() + REQUEST_MS
+		if coming.missing > 0 then return end
+		local request = coming.request
+		request.body = table.concat(coming.parts)
+		if coming.missing < 0 then request.body = request.body:sub(1, coming.missing - 1) end
+		take(self, request)
 	elseif self.state == "request" then
 		self.text = self.text .. got
-		local request, reason = nil, nil
+		local request, missing, reason = nil, nil, nil
+		--: is(missing, Optional(Number))
 		local ok, problem = attempt(function()
-			request = http.read(self.text)
+			-- Nobody else can make us keep that much.
+			request, missing = http.read(self.text, function(asked)
+				local device, _, path = device_of(self, asked)
+				return device and asked.method == "POST" and path:find("^/to/") and MOST_SENT or 0
+			end)
 			return true
 		end)
 		--: is(request, Optional(http.Request))
 		if not ok then reason = problem or "nonsense" end
 		if reason then return plain(self, 400, "This isn't a request.") end
 		local whole = request
-		if whole then
-			self.text = ""
-			local done, mistake = attempt(function()
-				respond(self, whole)
-				return true
-			end)
-			if not done then
-				self.log("a request failed: " .. (mistake or "no reason given"))
-				close(self)
-			end
-		end
+		if whole and missing and missing > 0 then
+			local coming = { request = whole, parts = { whole.body }, missing = missing } --: is(coming, Coming)
+			self.coming, self.text, self.ends = coming, "", self.now_ms() + REQUEST_MS
+			self.handing:soon()
+		elseif whole then take(self, whole) end
 	end
 end
 
@@ -506,11 +571,12 @@ local function accept(self, connection)
 	if #self.visitors >= MOST_CONNECTIONS then return connection:close() end
 	local now, out = self.now_ms(), {}
 	--: is(out, List(String))
-	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil, asked = nil,
+	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil, leave = nil, coming = nil,
 		device = nil, out = out, at = 0, unsent = 0, moved = now, is_line = false, is_full = false, ends = now + REQUEST_MS, mode = nil,
 		now_ms = self.now_ms, log = self.log }, Visitor)
 	--: is(one.line, Optional(lines.Connection))
-	--: is(one.asked, Optional(results.Running))
+	--: is(one.leave, Optional(Function({}, {})))
+	--: is(one.coming, Optional(Coming))
 	--: is(one.device, Optional(String))
 	--: is(one.mode, Optional(String))
 	self.visitors[#self.visitors + 1] = one
@@ -534,6 +600,18 @@ local function turn(self)
 	local now, next_time = self.now_ms(), nil
 	--: is(next_time, Optional(Number))
 	if wait then next_time = now + wait end
+	local called = {}
+	--: is(called, Map(String, calls_module.Calls))
+	for device, calls in pairs(self.calls) do called[device] = calls end
+	for device, calls in pairs(called) do
+		if calls:is_gone() then
+			self.calls[device] = nil
+			calls:close()
+		else
+			local calls_wait = calls:turn()
+			if calls_wait then next_time = next_time and min(next_time, now + calls_wait) or now + calls_wait end
+		end
+	end
 	for _, one in ipairs(visitors_of(self)) do
 		local ends = nil
 		--: is(ends, Optional(Number))
@@ -582,8 +660,8 @@ function Server:hand_out(what)
 	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = what.devices, keep = what.keep })
 	local packed = {}
 	--: is(packed, Map(String, String))
-	local reached = {}
-	--: is(reached, Map(String, reaching.Reached))
+	local calls = {}
+	--: is(calls, Map(String, calls_module.Calls))
 	local function digest(text)
 		--: is(text, String)
 		local bytes, sum = o.memory.Bytes(max(1, #text)), digests(o.memory)
@@ -597,7 +675,7 @@ function Server:hand_out(what)
 	--: is(soon, Function({}, {}))
 	local function on_time() run() end
 	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end, records = what.records, is_going = what.is_going })
-	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, reached = reached, packed = packed,
+	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, calls = calls, random = o.random, began_ms = o.now_ms(), packed = packed,
 		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
 	run, soon = function() turn(one) end, function() one:soon() end
@@ -623,7 +701,9 @@ function Handing:finish(id)
 	--: is(id, String)
 	self.devices:finish(id)
 	self.line:forget(id)
-	self.reached[id] = nil
+	local calls = self.calls[id]
+	self.calls[id] = nil
+	if calls then calls:close() end
 	-- Also a page or a file that is on its way.
 	for _, one in ipairs(visitors_of(self)) do
 		if one.device == id and not one.is_line then close(one) end
@@ -637,6 +717,8 @@ function Handing:stop()
 	self.listener:close()
 	self.devices:close()
 	self.line:stop()
+	for _, calls in pairs(self.calls) do calls:close() end
+	self.calls = {}
 	for _, one in ipairs(visitors_of(self)) do close(one) end
 end
 
