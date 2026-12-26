@@ -230,7 +230,6 @@ As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **wha
 | `lua/web/kept.lua`, `page/web/kept.js` | `both`: the old answer, then the new one; in a window only the new one |
 | `lua/picture/tiles.lua`, `page/web/pictures.js`, `page/tiles.js` | pictures as small files or in tiles of fixed steps |
 | `lua/picture/looks.lua`, `lua/linux/thumbnails.lua` | small looks of files, kept on disk with those of other programs |
-| `lua/picture/small.lua` | pictures in the size that they're shown in; the tiles take its place |
 
 ### Things that give out things
 
