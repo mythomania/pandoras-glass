@@ -29,6 +29,7 @@ end
 function M.add(found, kind, name, bytes)
 	--: is(found, Found); is(kind, String); is(name, String); is(bytes, String)
 	if #found.blocks >= M.MOST_BLOCKS then error("it has too many parts", 0) end
+	if kind == "iptc" then bytes = bytes:gsub("%z+$", "") end
 	-- Some programs write the same twice, in different ways.
 	for _, one in ipairs((kind == "iptc" or kind == "xmp" or kind == "exif") and found.blocks or {}) do if one.kind == kind and one.bytes == bytes then return end end
 	found.blocks[#found.blocks + 1] = { kind = kind, name = name, bytes = kind == "other" and "" or bytes, size = #bytes }

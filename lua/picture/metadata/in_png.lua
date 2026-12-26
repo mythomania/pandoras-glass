@@ -7,11 +7,12 @@
 --   chunk(kind, data): one that draw.png_file writes
 local bytes = require("picture.metadata.bytes")
 local founds = require("picture.metadata.found")
+local png_file = require("draw.png_file")
 local tiffs = require("picture.metadata.tiff")
 
 local M = {}
 
---: Chunk = { kind = String, data = String }
+--: local Chunk = png_file.Chunk
 --: Placed = { kind = String, at = Number, size = Number }
 
 M.BEGINS = "\137PNG\r\n\26\n"

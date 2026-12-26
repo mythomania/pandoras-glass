@@ -6,7 +6,7 @@
 --   Opened: exact: the content of the file if a changed picture can be saved to it without losing anything else that is in it; nil: it can't be. close(): nobody shows it any more
 --     show(part or nil, timers, told) -> Showing: that part of it, or all. told(): `solid` is known now
 --     again(around, is_anew, hear): looks at the file again. is_anew: it's opened again even if the file is the same
---     png(part, give): that part as a PNG file, or nil
+--     png(part, give): give(png, lost): that part as a PNG file, or nil. lost: which metadata of the picture isn't in it, for the person, or nil
 --   Again: opened: another picture is there now. gone: why the file can't be read. why: it can be read, but not shown. Nothing: the picture is the same
 --   Showing: solid: for an animated picture with transparency, as picture.solid
 local changes = require("things.changes")
@@ -28,7 +28,7 @@ local way = require("everything.way")
 --: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }) }
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, exact = Optional(String), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), png = Function({ Part, Function({ Optional(String) }, {}) }, {}), close = Function({}, {}) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, exact = Optional(String), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), png = Function({ Part, Function({ Optional(String), Optional(String) }, {}) }, {}), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener }
 
@@ -156,9 +156,10 @@ return function(o)
 				local function cropped_name() return (around.thing.name:match("^(.+)%.[^.]+$") or around.thing.name) .. " cropped.png" end
 				--: is_function(cropped_name, {}, { String })
 				local function cropped_png(give)
-					--: is(give, Function({ Optional(String) }, {}))
+					--: is(give, Function({ Optional(String), Optional(String) }, {}))
 					picture.png(part, give)
 				end
+				--: is_function(cropped_png, { Function({ Optional(String), Optional(String) }, {}) }, {})
 				-- Writes other content to the file, for what is seen now and for what was before.
 				local function write(to, new_part, done)
 					--: is(to, String); is(new_part, pictures.Part)
@@ -179,7 +180,7 @@ return function(o)
 				--: is_function(write, { String, pictures.Part, Function({ Optional(String) }, {}) }, {})
 				local function save(old)
 					--: is(old, String)
-					cropped_png(function(png)
+					cropped_png(function(png, lost)
 						if not png then return around.say("Can't read the picture.") end
 						local old_part = part
 						local new_part = { x = 0, y = 0, width = part.width, height = part.height } --: is(new_part, pictures.Part)
@@ -188,7 +189,7 @@ return function(o)
 							if why then return around.say("Not saved, because the original can't be moved to the trash: " .. why) end
 							write(png, new_part, function(trouble)
 								if trouble then return around.say("Not saved: " .. trouble) end
-								around.say("Saved. The original is in the trash.")
+								around.say("Saved. The original is in the trash." .. (lost and " " .. lost or ""))
 								around.did({ text = "save", back = function(done) write(old, old_part, done) end, forth = function(done) write(png, new_part, done) end })
 							end)
 						end)
@@ -266,7 +267,7 @@ return function(o)
 						return part.width / part.height
 					end, given = function()
 						if not is_cropped() then return nil end
-						return { name = cropped_name(), type = "image/png", write = cropped_png }
+						return { name = cropped_name(), type = "image/png", write = function(give) cropped_png(function(png) give(png) end) end }
 					end, out = function()
 						local kept_part, steps = is_cropping and before_crop or part, {}
 						--: is(steps, List(Json))
@@ -301,8 +302,8 @@ return function(o)
 							crop(whole)
 							context.finish()
 						end }, { id = "save_copy", needs = {}, run = function(_, context)
-							cropped_png(function(png)
-								if png then around.add(cropped_name(), png) else around.say("Can't read the picture.") end
+							cropped_png(function(png, lost)
+								if png then around.add(cropped_name(), png, lost) else around.say("Can't read the picture.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))

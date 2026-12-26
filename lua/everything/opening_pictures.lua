@@ -1,10 +1,13 @@
 -- Opens pictures for everything.ways.picture by decoding the content of the file here. A page has its own implementation, as it gets tiles instead.
 --
---   opening_pictures({ open, read, png }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write
+--   opening_pictures({ open, read, png, reading }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
+local cropping = require("picture.metadata.cropping")
 local croppeds = require("picture.cropped")
 local larges = require("picture.large")
 local pictures = require("picture.picture")
+local png_file = require("draw.png_file")
 local raster = require("draw.raster")
+local readings = require("picture.metadata.reading")
 local recognizing = require("media.recognizing")
 local results = require("results")
 local shown = require("ui.shown")
@@ -13,13 +16,13 @@ local sources = require("film.source")
 local views = require("everything.ways.picture")
 local way = require("everything.way")
 
---: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image }, { String }) }
+--: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading }
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
 --: extends(croppeds.Cropped, larges.Source)
 
--- The chunks (PNG, third edition, 5) that draw.png_file can write again without loss.
-local KEPT = { IHDR = true, PLTE = true, tRNS = true, IDAT = true, IEND = true, sRGB = true } --: is(KEPT, Set(String))
+-- The chunks (PNG, third edition, 5) that can be written again without loss, with those that metadata.cropping writes. When it was changed (tIME) isn't true any more.
+local KEPT = { IHDR = true, PLTE = true, tRNS = true, IDAT = true, IEND = true, sRGB = true, pHYs = true, tEXt = true, zTXt = true, iTXt = true, eXIf = true, tIME = true } --: is(KEPT, Set(String))
 local function can_be_exact(bytes)
 	--: is(bytes, String)
 	if bytes:sub(1, 8) ~= "\137PNG\r\n\26\n" or (bytes:byte(25) or 16) > 8 then return false end
@@ -75,8 +78,16 @@ return function(o)
 		end
 		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, exact = can_be_exact(bytes) and bytes or nil, show = show, again = again,
 			png = function(part, give)
-				local wanted = { part = part, size = { width = part.width, height = part.height } } --: is(wanted, pictures.Wanted)
-				picture:read(wanted, function(image) give(image and o.png(image) or nil) end)
+				-- The colors of such a file are sRGB already. As they're stored, they aren't rounded by being multiplied with the alpha and divided by it again.
+				local is_exact = can_be_exact(bytes)
+				local wanted = { part = part, size = { width = part.width, height = part.height }, is_stored = is_exact } --: is(wanted, pictures.Wanted)
+				picture:read(wanted, function(image)
+					if not image then return give(nil, nil) end
+					o.reading.read(bytes, function(read)
+						local chunks, lost = cropping.kept(bytes, read, part.width, part.height)
+						give(o.png(image, nil, nil, { chunks = chunks, is_straight = is_exact, has_color = nil }), lost and "Not all metadata was kept: " .. lost or nil)
+					end)
+				end)
 			end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new

@@ -372,8 +372,9 @@ function M.new(o)
 		told(disk.folder_at(reach, path), "")
 	end
 	--: is_function(own_folder, { Function({ Optional(String), String }, {}) }, {})
-	-- told: the window of it, if it has one, or why there is none.
-	local function add(name, content, folder_at, from, told)
+	-- told: the window of it, if it has one, or why there is none. said: as of thing_window's Program.
+	local function add(name, content, folder_at, from, told, said)
+		--: is(said, Optional(String))
 		--: is(name, String); is(content, String)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
@@ -394,11 +395,11 @@ function M.new(o)
 					return tell(nil, why)
 				end
 				if not is_open then
-					if from then from.did(change, "") end
+					if from then from.did(change, said or "") end
 					return tell(nil, "")
 				end
 				open_at(at, name_of(disk.path_of(at) or name), nil, function(own, trouble)
-					if own then own.did(change, "") end
+					if own then own.did(change, said or "") end
 					tell(own, trouble)
 				end)
 			end)
@@ -411,7 +412,7 @@ function M.new(o)
 			tell(nil, why)
 		end)
 	end
-	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})) }, {})
+	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String) }, {})
 	local function put_own(text, folder_at, from)
 		--: is(text, String)
 		--: is(folder_at, Optional(String))
@@ -683,7 +684,7 @@ function M.new(o)
 		end, file_with = function(name, content)
 			local path = o.file_with(name, content)
 			return path and handing.address_of(path)
-		end, add = function(name, content, folder_at, own) add(name, content, folder_at, own, nil) end, came_forward = function(own)
+		end, add = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, came_forward = function(own)
 			if is_starting or is_ending or all[#all] == own then return end
 			for i, one in ipairs(all) do if one == own then
 				table.remove(all, i)
