@@ -1,17 +1,16 @@
--- Pictures of a surface (wayland.pictures), drawn by the graphics card if
--- there is one now, and by the processor otherwise: one that is drawn into, and
--- a few buffers that the compositor reads. They are in shared memory, or stay on
--- the card if the compositor draws with the same one (wayland.dmabuf). Each
--- buffer keeps what changed in the picture since it was last written; when it is
--- shown, only that is.
+-- Draws the frames of a surface (wayland.pictures), on the graphics card if one is
+-- available, otherwise on the CPU. There is one picture to draw into, and a few
+-- buffers for the compositor. These are in shared memory, or stay on
+-- the card if the compositor uses the same one (wayland.dmabuf). Each buffer keeps track of what
+-- changed in the picture since it was last written, and only that is copied before it's shown.
 --
 --   buffers(conn, shm, new, shared_memory, glyphs, card, dmabuf, translucent, on_release) -> a Pictures
 --     conn: wayland.connection; shm: its wl_shm; new: bind.memory
---     shared_memory(size) -> as linux.descriptors' function of that name
---     glyphs: text.glyphs. card: linux.card, or nil if only the processor draws
---     dmabuf: wayland.dmabuf, or nil if the compositor has none
---     translucent: whether what is behind shows where the picture isn't opaque
---     on_release(): called when the compositor lets go of a buffer
+--     shared_memory(size): as in linux.descriptors
+--     glyphs: text.glyphs. card: linux.card, or nil to only use the CPU
+--     dmabuf: wayland.dmabuf, or nil if the compositor doesn't support it
+--     translucent: whether the content can have transparent parts
+--     on_release(): called when the compositor releases a buffer
 local libc = require("c.libc")
 local cards = require("linux.card")
 local descriptors = require("linux.descriptors")
@@ -32,16 +31,16 @@ local u32 = wire.u32
 --: local Descriptor = libc.Descriptor
 --: local SharedMemory = descriptors.SharedMemory
 --: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number }, {}) }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}) }
--- The picture on the card. writer: of the process that has it
+-- The picture on the card. writer: identifies the card's process that has it
 --: OnCard = { card = cards.Card, writer = on_card.Cards, id = Number, w = Number, h = Number }
--- One of the two: memory, or place: on the card. id: nil until the card has made it
+-- Either memory or place (on the card) is set. id: nil until the card has created it
 -- stale: what changed in the picture since it was last written.
 --: Buffer = { id = Optional(Number), w = Number, h = Number, memory = Optional(SharedMemory), place = Optional({ card = cards.Card, writer = on_card.Cards, id = Number }), busy = Boolean, stale = List(region.Rect) }
 
 local Pool = {}
 Pool.__index = Pool
 
--- One shown, one the compositor may still read, one to write.
+-- One that is shown, one that the compositor may still read, and one to write.
 local MAX_BUFFERS = 3
 local SLICE = 4
 
@@ -53,8 +52,8 @@ function Pool:available(w, h)
 	return false
 end
 
--- The protocol allows destroying a buffer the compositor still reads as
--- long as its memory isn't written again.
+-- The protocol allows destroying a buffer that the compositor still reads,
+-- unless its memory is written again.
 function Pool:drop(b)
 	--: is(b, Buffer)
 	local id, own, place = b.id, b.memory, b.place
@@ -66,7 +65,7 @@ function Pool:drop(b)
 	end
 end
 
--- On the card. The compositor hears of it once the first picture is in it.
+-- A buffer on the card. The compositor only gets it once it contains the first picture.
 function Pool:add_on_card(dmabuf, card, writer, w, h)
 	--: is(dmabuf, dmabufs.Dmabuf); is(card, cards.Card); is(writer, on_card.Cards)
 	--: is(w, Number); is(h, Number)
@@ -75,7 +74,7 @@ function Pool:add_on_card(dmabuf, card, writer, w, h)
 	--: is(b, Buffer)
 	card:export(id, w, h, dmabuf.modifiers, function(export)
 		if not export then return end
-		-- It may have been dropped since.
+		-- It may have been dropped meanwhile.
 		local is_here = false
 		for _, other in ipairs(self.list) do is_here = is_here or other == b end
 		if not is_here then return dmabuf.close_fd(export.fd) end
@@ -108,7 +107,7 @@ function Pool:add(w, h)
 	return b
 end
 
--- A buffer of w x h pixels for the next frame, or nil while the compositor has all. writer: of the card that it stays on, or nil
+-- A buffer of w x h pixels for the next frame, or nil while the compositor uses all of them. writer: of the card that it stays on, or nil
 function Pool:take(w, h, writer)
 	--: is(writer, Optional(on_card.Cards))
 	local fitting = {}
@@ -131,7 +130,7 @@ function Pool:take(w, h, writer)
 	return self:add(w, h)
 end
 
--- With the processor. Returns what of the picture is another one now.
+-- Draws on the CPU. Returns the changed parts of the picture.
 function Pool:draw_here(b, list, changed, scale)
 	--: is(b, Buffer)
 	--: is(list, lists.DisplayList)
@@ -148,8 +147,8 @@ function Pool:draw_here(b, list, changed, scale)
 	frame(picture, list, rects, scale, self.glyphs, self.translucent)
 	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
 	local bytes, row = picture.px:bytes(), w * 4
-	-- Whole rows: what is beside a rectangle is the same in both, and one write
-	-- of all rows takes less than one for each part of a row.
+	-- Copy whole rows: the pixels beside a rectangle are the same in both, and one
+	-- large write takes less time than one for each part of a row.
 	for _, r in ipairs(b.stale) do
 		if not own:write(r[2] * row, bytes, r[2] * row, (r[4] - r[2]) * row) then error("cannot write shared memory", 0) end
 	end
@@ -187,7 +186,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 			self:leave_card()
 			local all = region.within({ { 0, 0, w, h } }, w, h)
 			if place then
-				-- It went with the card. The others do when the next one is taken.
+				-- It was lost with the card. The others are removed when the next one is needed.
 				local left = {}
 				--: is(left, List(Buffer))
 				for _, other in ipairs(self.list) do
@@ -207,7 +206,7 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 	end)
 end
 
--- What lies in what is drawn anew is asked for again if it's still needed.
+-- Parts that are drawn again request their slow work again if they still need it.
 function Pool:forget_later(rects, w, h)
 	--: is(rects, List(region.Rect))
 	--: is(w, Number); is(h, Number)
@@ -277,7 +276,7 @@ function Pool:close()
 	self.list, self.is_closed = {}, true
 	local on = self.on
 	self:leave_card()
-	-- So that it doesn't stay there until something else is drawn.
+	-- Release it on the card now, instead of when something else is drawn.
 	if on and on.card:writer() == on.writer then on.card:send(nil, function() end) end
 end
 --: extends(Pool, pictures.Pictures)
