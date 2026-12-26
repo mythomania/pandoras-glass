@@ -119,7 +119,7 @@ return function(tools, coloring, view_of, schemas_)
 				opened = all
 			end
 			local function hint() around.say("View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
-			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, key = around.key, opened = opened, only_looked = hint })
+			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, wake = tools.wake, say = around.say, key = around.key, opened = opened, only_looked = hint })
 			local list = structure.list
 			local searched = nil --: is(searched, Optional(fields.Field))
 

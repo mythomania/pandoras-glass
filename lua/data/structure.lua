@@ -1,7 +1,7 @@
 -- What is in a file with data, as a tree that somebody looks at and changes, whatever shows it. The text is the only truth: the tree is read from it, and all that is done is an edit of it. So the text has the
 -- undo of both, and either can be shown.
 --
---   structure.new({ field, language, description, choice, asking, name, now_ms, say, opened, only_looked }) -> Structure. choice, asking: from ui.kept. opened: what out() gave some time. say(text): to the person. key(id): what runs an action, or nil.
+--   structure.new({ field, language, description, choice, asking, name, now_ms, wake, say, opened, only_looked }) -> Structure. choice, asking: from ui.kept. opened: what out() gave some time. say(text): to the person. key(id): what runs an action, or nil.
 --     description: what can be in it (data.description), or nil. Then what isn't set has a line, too, after what is, and typing there sets it; and a line says what is wrong with its value
 --     only_looked(): somebody wants to change something while that isn't allowed
 --   Structure: list: for ui.things; its items are lines
@@ -14,7 +14,7 @@
 --     words, or nil if there's nothing to remove
 --     describe(description): what can be in it is that from now on, or nil. show_unset(so): whether what isn't set is seen; what has_all always does
 --     doc() -> the text as it's read now (data.language). entry_of(key). put(parts, after, kind): changes the text, and nobody is taken there. go_to(key): opens what it's in
---     mistakes() -> how many there are, or nil if that would take long; wrong() -> what is wrong with the file as a whole, or nil
+--     mistakes() -> how many there are, or were before the last change until that is known, or nil if it was never known; wrong() -> what is wrong with the file as a whole, or nil
 local asking = require("ui.asking")
 local changes = require("things.changes")
 local choices = require("ui.choice")
@@ -34,7 +34,7 @@ local M = {}
 --: local Entry = language.Entry
 --: local Doc = language.Doc
 --: local Edit = language.Edit
---: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.Choice, asking = asking.Asking, name = String, now_ms = Function({}, { Number }), say = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}) }
+--: Options = { field = fields.Field, language = language.Language, description = Optional(descriptions.Description), choice = choices.Choice, asking = asking.Asking, name = String, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), say = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}) }
 -- count: how many are beside it, with it. over: the line of what it's in, by its number, or 0. is_open: nil if it can't be. in_at, in_key: of what it is in. type, about, why: from the description. unset: it isn't in the file; names: what is missing below in_at, down to it;
 -- holds: what counts instead, if that is known.
 --: Unset = { names = List(String), holds = Optional(String) }
@@ -52,8 +52,8 @@ local M = {}
 
 -- What is seen at once of a small file, in lines, so that nobody has to open what would fit anyway; only looked at up to so many bytes.
 local ALL_OPEN, SMALL_BYTES = 30, 16384
--- Up to so many bytes, mistakes are looked for by itself, which takes 0.2 s for a megabyte; above, once somebody asks. Then they stay known, where the language can carry them on.
-local MOST_FOR_MISTAKES = 2 ^ 19
+-- So long others wait while errors are looked for, and so long after a change it goes on with that: whoever types has more to come.
+local SLICE_MS, PAUSE_MS = 4, 300
 -- With more entries in it, a record isn't compared with what it could be.
 local MANY = 1000
 -- The key of what isn't in the text yet; no key of an entry begins so.
@@ -145,7 +145,20 @@ function M.new(o)
 		return #all > 0 and "Missing: " .. table.concat(all, ", ") .. "." or nil
 	end
 	--: is_function(missing_in, { Doc, Entry, Optional(types.Type) }, { Optional(String) })
-	local wrong_known, wrong_of = nil, nil --: is(wrong_known, Optional(List(Line))); is(wrong_of, Optional(Doc))
+	-- What the description says of an entry in one that is `within`: its type, what it's for, and what is wrong with it.
+	local function said_of(now, inside, within, one)
+		--: is(now, Doc); is(inside, language.Inside); is(within, Optional(types.Type)); is(one, Entry)
+		local why, name = one.why, one.name
+		if not within or one.kind == "comment" then return nil, nil, why end
+		local own_type, about = seen_child(inside, within, name)
+		-- "$schema" and YAML's "<<" are about the file itself.
+		if not why and name ~= "$schema" and name ~= "<<" then
+			if not own_type then why = "Unknown name."
+			elseif one.kind ~= "mistake" and one.kind ~= "same" then why = descriptions.wrong(own_type, one.kind, holds_others(one) and "" or (o.language.typed_of(now, one))) or missing_in(now, one, own_type) end
+		end
+		return own_type, about, why
+	end
+	--: is_function(said_of, { Doc, language.Inside, Optional(types.Type), Entry }, { Optional(types.Type), Optional(String), Optional(String) })
 	-- By key, as what isn't set begins nowhere.
 	local unset_open = {} --: is(unset_open, Set(String))
 	for _, key in ipairs(o.opened or {}) do if key:sub(1, #UNSET) == UNSET then unset_open[key] = true end end
@@ -327,16 +340,7 @@ function M.new(o)
 			local inside, type_ = block.inside, block.type
 			local one = inside.item(item)
 			if not one then return nil end
-			local own_type, about, why, name = nil, nil, one.why, one.name --: is(own_type, Optional(types.Type)); is(about, Optional(String))
-			if type_ and one.kind ~= "comment" then
-				own_type, about = seen_child(inside, type_, name)
-				-- "$schema" and YAML's "<<" are about the file itself.
-				local is_own = name == "$schema" or name == "<<"
-				if not why and not is_own then
-					if not own_type then why = "Unknown name."
-					elseif one.kind ~= "mistake" and one.kind ~= "same" then why = descriptions.wrong(own_type, one.kind, holds_others(one) and "" or (o.language.typed_of(doc, one))) or missing_in(doc, one, own_type) end
-				end
-			end
+			local own_type, about, why = said_of(doc, inside, type_, one)
 			local line = { entry = one, level = block.level, count = inside.count, over = block.start, is_open = nil, in_at = inside.at, in_key = inside.key, type = own_type, about = about, why = why } --: is(line, Line)
 			if holds_others(one) then line.is_open = is_open == true end
 			all.made[index], all.by_key[one.key] = line, index
@@ -867,16 +871,112 @@ function M.new(o)
 	end, pressed = nil })
 	list = made
 
-	-- What only the description finds wrong.
-	local function wrong_lines()
-		if not described then return {} end
-		if wrong_known and wrong_of == doc then return wrong_known end
-		local out = {} --: is(out, List(Line))
-		for _, line in ipairs(all_lines()) do if line.why and not line.entry.why then out[#out + 1] = line end end
-		wrong_known, wrong_of = out, doc
-		return out
+	-- What is wrong ---------------------------------------------------------------------------------
+
+	-- What only the description finds wrong, in all that is in one.
+	local function check_within(now, inside, given, out, pause)
+		--: is(now, Doc); is(inside, language.Inside); is(given, Optional(types.Type)); is(out, List(language.Mistake)); is(pause, Function({}, {}))
+		local within = seen_within(now, inside, given)
+		if not within then return end
+		for i = 1, inside.size do
+			pause()
+			local one = inside.item(i)
+			if not one or one.kind == "comment" then continue end
+			local own_type, _, why = said_of(now, inside, within, one)
+			-- What is wrong with the whole is said by wrong().
+			local is_top = inside.at == language.WHOLE and inside.count == 1 and holds_others(one)
+			if why and not one.why and not is_top then out[#out + 1] = { at = one.value_from, why = why } end
+			if holds_others(one) and one.count > 0 then check_within(now, now.inside(one.value_from, one.key), is_top and within or own_type, out, pause) end
+		end
 	end
-	--: is_function(wrong_lines, {}, { List(Line) })
+	--: is_function(check_within, { Doc, language.Inside, Optional(types.Type), List(language.Mistake), Function({}, {}) }, {})
+	-- checked: what was found, and in which text. checking: where somebody is on the way.
+	--: Checked = { doc = Doc, all = List(language.Mistake) }
+	local checked, checking, wants_next = nil, nil, false --: is(checked, Optional(Checked)); is(checking, Optional(Checked))
+	local function next_mistake() end
+	-- What is known of the text as it is, or nil: then it's on the way, and whoever looks is told once it's there.
+	local function check()
+		up_to_date()
+		local known, now = checked, checking
+		if known and known.doc == doc then return known end
+		if now and now.doc == doc then return nil end
+		local own, ends_ms, is_first = { doc = doc, all = {} }, 0, true --: is(own, Checked)
+		checking, wants_next = own, false
+		local go_on = in_pieces(function(pause)
+			local function rest() if o.now_ms() >= ends_ms then pause() end end
+			local all = own.all
+			for _, one in ipairs(own.doc.mistakes(rest)) do all[#all + 1] = one end
+			local by = described
+			if not by then return end
+			local anew, further, i = own.doc.apart, {}, 1 --: is(further, List(language.Mistake))
+			local apart = anew and anew() or own.doc
+			check_within(apart, apart.inside(language.WHOLE, ""), by.type, further, rest)
+			-- Both are in the order of the text.
+			local both = {} --: is(both, List(language.Mistake))
+			for _, one in ipairs(all) do
+				local other = further[i]
+				while other and other.at < one.at do
+					both[#both + 1], i = other, i + 1
+					other = further[i]
+				end
+				both[#both + 1] = one
+				rest()
+			end
+			for k = i, #further do
+				both[#both + 1] = further[k]
+				rest()
+			end
+			own.all = both
+		end)
+		local function go()
+			-- What is there now is begun with once somebody looks at it.
+			if checking ~= own then return end
+			if not is_first and field.on.content ~= own.doc.content then
+				checking = nil
+				return
+			end
+			ends_ms = o.now_ms() + SLICE_MS
+			if not go_on() then
+				o.wake(go, o.now_ms() + (is_first and known and PAUSE_MS or 0))
+				is_first = false
+				return
+			end
+			checked, checking = own, nil
+			if is_first then return end
+			noted:wrote("lines")
+			if wants_next then next_mistake() end
+		end
+		--: is_function(go, {}, {})
+		go()
+		return checked == own and own or nil
+	end
+	--: is_function(check, {}, { Optional(Checked) })
+	-- Takes the person to the one after where they are.
+	function next_mistake()
+		local now = check()
+		if not now then
+			wants_next = true
+			return o.say("Checking for errors…")
+		end
+		wants_next = false
+		local line, all, _, top = active(), {}, top_of(doc)
+		--: is(all, List(language.Mistake))
+		-- What is wrong with the whole is said by wrong(), and has no line to go to.
+		for _, one in ipairs(now.all) do if not top or one.at ~= top.value_from then all[#all + 1] = one end end
+		local from, first = line and line.entry.value_from or -1, all[1]
+		if not first then
+			local unchecked = described and described.unchecked or {}
+			return o.say(top and top.why or #unchecked > 0 and "No errors. Rules of the schema that aren't checked: " .. table.concat(unchecked, ", ") .. "." or "No errors.")
+		end
+		for _, one in ipairs(all) do
+			if one.at > from then
+				first = one
+				break
+			end
+		end
+		reveal(first.at)
+		o.say(first.why)
+	end
 	-- The next line with that in its name, its value, or what is said of it, whether it's set and open or not.
 	local function find_line(wanted)
 		--: is(wanted, String)
@@ -910,7 +1010,7 @@ function M.new(o)
 		return doc
 	end, describe = function(new)
 		--: is(new, Optional(descriptions.Description))
-		described, type_names, wrong_known = new, new and new.names or {}, nil
+		described, type_names, checked, checking = new, new and new.names or {}, nil, nil
 		again()
 	end, show_unset = function(so)
 		--: is(so, Boolean)
@@ -999,31 +1099,9 @@ function M.new(o)
 		if described and find_line(wanted) then return end
 		if not at then return o.say("“" .. text .. "” not found.") end
 		reveal(at - 1)
-	end, next_mistake = function()
-		up_to_date()
-		local line, all, _, top = active(), {}, top_of(doc)
-		--: is(all, List(language.Mistake))
-		-- What is wrong with the whole is said by wrong(), and has no line to go to.
-		for _, one in ipairs(doc.mistakes()) do if not top or one.at ~= top.value_from then all[#all + 1] = one end end
-		for _, one in ipairs(wrong_lines()) do all[#all + 1] = { at = one.entry.value_from, why = one.why or "" } end
-		table.sort(all, function(a, b) return a.at < b.at end)
-		local from, first = line and line.entry.value_from or -1, all[1]
-		if not first then
-			local unchecked = described and described.unchecked or {}
-			return o.say(top and top.why or #unchecked > 0 and "No errors. Rules of the schema that aren't checked: " .. table.concat(unchecked, ", ") .. "." or "No errors.")
-		end
-		for _, one in ipairs(all) do
-			if one.at > from then
-				first = one
-				break
-			end
-		end
-		reveal(first.at)
-		o.say(first.why)
-	end, mistakes = function()
-		up_to_date()
-		if not doc.found() and pieces.length(doc.content) > MOST_FOR_MISTAKES then return nil end
-		return #doc.mistakes() + #wrong_lines()
+	end, next_mistake = next_mistake, mistakes = function()
+		local now = check() or checked
+		return now and #now.all
 	end, wrong = function()
 		up_to_date()
 		local _, top = top_of(doc)

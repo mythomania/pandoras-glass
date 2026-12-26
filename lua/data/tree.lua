@@ -371,7 +371,7 @@ function M.language(spec)
 				over = over.over
 			end
 			return out
-		end, mistakes = function() return now.mistakes end, found = function() return now.mistakes end, set = function(entry, source)
+		end, mistakes = function(_) return now.mistakes end, found = function() return now.mistakes end, set = function(entry, source)
 			--: is(entry, Entry); is(source, String)
 			local node = node_of[entry.key]
 			local over = node and node.over
