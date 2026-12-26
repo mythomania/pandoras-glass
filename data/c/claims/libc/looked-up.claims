@@ -1069,6 +1069,68 @@
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
+--: function c.symlink(old, new)
+--:   takes_any(old)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(old)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:5843")
+--      CLASS(filename, old)(oldname);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(new)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(new)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:5844")
+--      CLASS(filename, new)(newname);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.renameat2(oldfd, old, newfd, new, flags)
+--:   never_writes_to(oldfd)
+--:     documented("man-pages 6d4c5b67b948", "man2/rename.2:120-126")
+--      interpreted relative to the directory referred to by the file descriptor olddirfd
+--:   keeps_nothing(oldfd)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:6354")
+--      return filename_renameat2(olddfd, old, newdfd, new, flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   never_writes_to(newfd)
+--:     documented("man-pages 6d4c5b67b948", "man2/rename.2:120-126")
+--      interpreted relative to the directory referred to by the file descriptor olddirfd
+--:   keeps_nothing(newfd)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:6354")
+--      return filename_renameat2(olddfd, old, newdfd, new, flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(old)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(old)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:6352")
+--      CLASS(filename, old)(oldname);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(new)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(new)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:6353")
+--      CLASS(filename, new)(newname);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/rename.2:172-174")
+--      a call with a zero flags argument is equivalent to renameat().
+--:   is_flags(flags, RENAME_NOREPLACE)
+--:     documented("man-pages 6d4c5b67b948", "man2/rename.2:185-188")
+--      Don't overwrite newpath of the rename.
+--: end
+
 --: function c.chmod(path, mode)
 --:   takes_any(path)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")

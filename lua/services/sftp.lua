@@ -10,12 +10,15 @@ local M = {}
 --: Lstat_takes = { path = String }
 --: ATTRS = { size = Optional(Number), uid = Optional(Number), gid = Optional(Number), permissions = Optional(Number), atime = Optional(Number), mtime = Optional(Number) }
 --: Mkdir_takes = { path = String, attrs = Optional(ATTRS) }
+--: Readlink_takes = { path = String }
+--: Readlink_gives_item = { filename = String, longname = String, attrs = Optional(ATTRS) }
 --: Remove_takes = { filename = String }
 --: Rename_takes = { oldpath = String, newpath = String }
 --: Rmdir_takes = { path = String }
 --: Setstat_takes = { path = String, attrs = Optional(ATTRS) }
---: Get_takes = { path = String, offset = Optional(Number) }
---: Put_takes = { path = String, content = String, attrs = Optional(ATTRS) }
+--: Symlink_takes = { linkpath = String, targetpath = String }
+--: Get_takes = { path = String, offset = Optional(Number), count = Optional(Number) }
+--: Put_takes = { path = String, content = String, offset = Optional(Number), attrs = Optional(ATTRS) }
 --: Rename_over_takes = { oldpath = String, newpath = String }
 --: List_takes = { path = String }
 --: List_gives_item = { filename = String, longname = String, attrs = Optional(ATTRS) }
@@ -97,6 +100,53 @@ function M.read_ATTRS(value)
 end
 --: is_function(M.read_ATTRS, { Optional(Json) }, { Optional(ATTRS) })
 
+function M.write_Readlink_gives_item(value)
+	--: is(value, Readlink_gives_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.filename = M.write_text(value.filename)
+	fields.longname = M.write_text(value.longname)
+	local v3 = value.attrs
+	if v3 ~= nil then fields.attrs = M.write_ATTRS(v3) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Readlink_gives_item, { Readlink_gives_item }, { Json })
+function M.read_Readlink_gives_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.filename)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.longname)
+	if v2 == nil then return nil end
+	local v3 = M.read_ATTRS(fields.attrs)
+	if v3 == nil and M.is_something(fields.attrs) then return nil end
+	return { filename = v1, longname = v2, attrs = v3 }
+end
+--: is_function(M.read_Readlink_gives_item, { Optional(Json) }, { Optional(Readlink_gives_item) })
+
+function M.write_List_of_Readlink_gives_item(value)
+	--: is(value, List(Readlink_gives_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Readlink_gives_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Readlink_gives_item, { List(Readlink_gives_item) }, { Json })
+function M.read_List_of_Readlink_gives_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Readlink_gives_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Readlink_gives_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Readlink_gives_item, { Optional(Json) }, { Optional(List(Readlink_gives_item)) })
+
 function M.write_List_gives_item(value)
 	--: is(value, List_gives_item)
 	local fields = {}
@@ -174,6 +224,20 @@ function M.mkdir(connection, arguments, done, hearing)
 end
 --: is_function(M.mkdir, { services.Connection, Mkdir_takes, Function({ Optional(Json), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
+function M.readlink(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Readlink_takes)
+	--: is(done, Function({ Optional(List(Readlink_gives_item)), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.path = M.write_text(arguments.path)
+	return connection.call("readlink", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_List_of_Readlink_gives_item(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.readlink, { services.Connection, Readlink_takes, Function({ Optional(List(Readlink_gives_item)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
 function M.remove(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Remove_takes)
@@ -233,7 +297,22 @@ function M.setstat(connection, arguments, done, hearing)
 end
 --: is_function(M.setstat, { services.Connection, Setstat_takes, Function({ Optional(Json), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
--- A whole file, or from `offset` on.
+function M.symlink(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Symlink_takes)
+	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.linkpath = M.write_text(arguments.linkpath)
+	own.targetpath = M.write_text(arguments.targetpath)
+	return connection.call("symlink", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.symlink, { services.Connection, Symlink_takes, Function({ Optional(Json), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+-- A whole file, or from `offset` on, and at most `count` bytes.
 function M.get(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_takes)
@@ -244,13 +323,15 @@ function M.get(connection, arguments, done, hearing)
 	own.path = M.write_text(arguments.path)
 	local v2 = arguments.offset
 	if v2 ~= nil then own.offset = M.write_number(v2) end
+	local v3 = arguments.count
+	if v3 ~= nil then own.count = M.write_number(v3) end
 	return connection.call("get", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 --: is_function(M.get, { services.Connection, Get_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
--- Replaces a file, or makes it. If it's stopped or fails on the way, a part of it is there.
+-- Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.
 function M.put(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Put_takes)
@@ -260,8 +341,10 @@ function M.put(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.path = M.write_text(arguments.path)
 	own.content = M.write_text(arguments.content)
-	local v3 = arguments.attrs
-	if v3 ~= nil then own.attrs = M.write_ATTRS(v3) end
+	local v3 = arguments.offset
+	if v3 ~= nil then own.offset = M.write_number(v3) end
+	local v4 = arguments.attrs
+	if v4 ~= nil then own.attrs = M.write_ATTRS(v4) end
 	return connection.call("put", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })

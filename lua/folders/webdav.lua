@@ -6,6 +6,7 @@
 -- If the connection ends just then, that one stays. Two things can't be asked of every server in one step: another change of a file in the
 -- moment between looking and moving isn't noticed, and what somebody else puts into a folder between looking whether it's empty and
 -- removing it is removed, too.
+-- There's no writing in pieces, as a PUT is one request with all of it, and most servers don't take a part; nor links, programs, or being told of changes.
 local dav = require("services.dav")
 local folders = require("folders.folder")
 local hash = require("web.hash")
@@ -51,6 +52,8 @@ return function(options)
 	--: is(options, Options)
 	local tools, connection = options.tools, options.connection
 	local M = {}
+	-- Where each folder is that was given out, for what is moved into one.
+	local places = weak_map() --: is(places, Map(folders.Folder, String))
 
 	local function href(path)
 		--: is(path, String)
@@ -130,10 +133,64 @@ return function(options)
 	end
 	--: is_function(remove, { String, results.Told(Nothing) }, { Running })
 
+	-- before: of a file, or nil for a folder. to: without a "/" at the end
+	local function rename(path, name, before, to, to_name, told, next_)
+		--: is(path, String)
+		--: is(name, String)
+		--: is(before, Optional(Found))
+		--: is(to, String)
+		--: is(to_name, String)
+		--: is(told, Fail)
+		--: is(next_, Function({ Found }, {}))
+		local problem = folders.problem_of_name(to_name)
+		if problem then
+			local why = results.failed(problem)
+			tools.wake(function() told(why) end, tools.now_ms())
+			return { stop = function() end }
+		end
+		local steps = results.steps()
+		look(steps, path, told, function(now)
+			if not now or now.is_folder ~= (before == nil) or before and now.tag ~= before.tag then return told(results.failed(name .. " was changed since")) end
+			-- rclone moves a folder over an empty one that is there, whatever `overwrite` says.
+			look(steps, to, told, function(other)
+				if other then return told(there(to_name)) end
+				local target = before and to or to .. "/"
+				steps.now(dav.move(connection, { href = href(path), destination = href(target), overwrite = "F" }, function(answer, outcome)
+					if not answer then
+						if outcome.is == "refused" and outcome.code == "412" then return told(there(to_name)) end
+						return told(outcomes.trouble(outcome, true))
+					end
+					look(steps, target, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, function(moved)
+						if moved then next_(moved) else told({ is = "unclear", why = "it was done, but it isn't there" }) end
+					end)
+				end))
+			end)
+		end)
+		return steps.running
+	end
+	--: is_function(rename, { String, String, Optional(Found), String, String, Fail, Function({ Found }, {}) }, { Running })
+	-- nil, and `told`, if it's of another server
+	local function into(place, told)
+		--: is(place, folders.NewPlace)
+		--: is(told, Fail)
+		local own = places[place.folder]
+		if own then return own .. place.name end
+		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
+		return nil
+	end
+	--: is_function(into, { folders.NewPlace, Fail }, { Optional(String) })
+
 	function M.file(name, found)
 		--: is(name, String)
 		--: is(found, Found)
 		local path = found.path
+		local function renamed(to, to_name, told)
+			--: is(to, String)
+			--: is(to_name, String)
+			--: is(told, results.Told(folders.File))
+			return rename(path, name, found, to, to_name, told, function(now) told(results.done(M.file(to_name, now))) end)
+		end
+		--: is_function(renamed, { String, String, results.Told(folders.File) }, { Running })
 		return {
 			is = "file", name = name, size_bytes = found.size, changed_at_unix_seconds = found.changed_at,
 			read = function(told)
@@ -142,7 +199,31 @@ return function(options)
 					told(results.done(answer.content or ""))
 				end))
 			end,
+			read_part = function(range, told)
+				local steps = results.steps()
+				look(steps, path, told, function(now)
+					if not now or now.is_folder or now.tag ~= found.tag then return told(results.failed(name .. " was changed since")) end
+					local from = range.from_byte
+					local count = math.min(range.count_bytes, found.size - from)
+					if count <= 0 then return told(results.done("")) end
+					steps.now(dav.get(connection, { href = href(path), range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, outcomes.expect(false, told, function(answer)
+						--: is(answer, dav.Get_gives)
+						local content = answer.content or ""
+						-- RFC 9110, section 14.2: a server may ignore `range`, and gives all of it then.
+						if #content == found.size then content = content:sub(from + 1, from + count) end
+						if #content ~= count then return told(results.failed(name .. " was changed since")) end
+						told(results.done(content))
+					end)))
+				end)
+				return steps.running
+			end,
 			replace = function(content, told) return write(path, name, content, found, told) end,
+			rename = function(to, told) return renamed(path:sub(1, #path - #name) .. to, to, told) end,
+			move_to = function(place, told)
+				local to = into(place, told)
+				if not to then return { stop = function() end } end
+				return renamed(to, place.name, told)
+			end,
 			remove = function(told)
 				local steps = results.steps()
 				look(steps, path, told, function(now)
@@ -175,8 +256,14 @@ return function(options)
 	function M.subfolder(path, name)
 		--: is(path, String)
 		--: is(name, String)
-		local folder = M.folder(path)
-		return { is = "folder", name = name, list = folder.list, add_file = folder.add_file, add_folder = folder.add_folder, remove_if_empty = function(told)
+		local function renamed(to, to_name, told)
+			--: is(to, String)
+			--: is(to_name, String)
+			--: is(told, results.Told(folders.Subfolder))
+			return rename(path, name, nil, to, to_name, told, function() told(results.done(M.subfolder(to .. "/", to_name))) end)
+		end
+		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
+		local own = folders.subfolder(name, M.folder(path), function(told)
 			local steps = results.steps()
 			-- To delete one is to delete all that is in it.
 			steps.now(list(path, function(listed)
@@ -185,13 +272,19 @@ return function(options)
 				steps.now(remove(path, told))
 			end))
 			return steps.running
-		end }
+		end, function(to, told) return renamed(path:sub(1, -#name - 2) .. to, to, told) end, function(place, told)
+			local to = into(place, told)
+			if not to then return { stop = function() end } end
+			return renamed(to, place.name, told)
+		end)
+		places[own] = path
+		return own
 	end
 	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
 	function M.folder(path)
 		--: is(path, String)
-		return {
+		local own = {
 			list = function(told)
 				return list(path, function(listed)
 					if listed.is == "done" then told(results.part(listed.value, nil)) else told(listed) end
@@ -218,7 +311,9 @@ return function(options)
 				end)
 				return steps.running
 			end,
-		}
+		} --: is(own, folders.Folder)
+		places[own] = path
+		return own
 	end
 	--: is_function(M.folder, { String }, { folders.Folder })
 

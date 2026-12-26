@@ -76,7 +76,13 @@ function M.new(support)
 	local home = world.directory()
 	world.home = home.path
 	world.commands = require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" } })
-	world.folder = require("linux.folders")({ c = c, memory = memory, now_ms = processes.now_ms, wake = sockets.wake, random = random })
+	local watching = require("linux.watching")({ c = c, memory = memory, socket = sockets })
+	local disk = require("linux.folders")({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets, now_ms = processes.now_ms, watch = watching.file })
+	world.folder = disk.at
+	closing[#closing + 1] = function()
+		disk.close()
+		watching.close()
+	end
 	function world.need(name, variable)
 		local path = support.program(variable, name)
 		if not path then support.skip("there is no " .. name .. " (" .. variable .. ")") end

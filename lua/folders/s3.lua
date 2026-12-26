@@ -6,6 +6,8 @@
 -- one: their folder is there as long as something is in it, and gone when the last file is. What has a name that no folder can hold, such as in
 -- "a//b", isn't listed. Changes are the store's own "only if", so none is overwritten unnoticed; but that a file and a folder have the same
 -- name can only be looked for first.
+-- There's no renaming, as the store has none: whoever needs it copies (folder.move_by_copying). Nor are there links, programs, or being told of changes.
+-- Pieces that were written and neither finished nor given up, as when the program ends, stay in the store and cost money until somebody removes them.
 local folders = require("folders.folder")
 
 local outcomes = require("services.outcomes")
@@ -20,6 +22,9 @@ local times = require("services.times")
 --: local Outcome = services.Outcome
 --: Found = { name = String, size = Number, changed_at = Optional(Number), tag = String }
 
+-- Each part of an upload but the last has to have 5 MB, and there can be 10000 of them. They get larger, so that it's enough for 440 GB, and are of the same size as
+-- long as possible, which some stores insist on.
+local PART, SAME = 8 * 2 ^ 20, 1000
 
 return function(options)
 	--: is(options, Options)
@@ -70,6 +75,82 @@ return function(options)
 		end))
 	end
 
+	-- before: as with write
+	local function beginning(key, name, before)
+		--: is(key, String)
+		--: is(name, String)
+		--: is(before, Optional(Found))
+		local or_else = before and results.failed(name .. " was changed since") or there(name)
+		return function(told)
+			local waiting, waiting_bytes, size, parts, upload = {}, 0, 0, {}, nil
+			--: is(waiting, List(String)); is(parts, List(s3.CompletedPart)); is(upload, Optional(String))
+			-- What waits, as one part.
+			local function send(steps, fail, next_)
+				--: is(steps, results.Steps)
+				--: is(fail, Function({ results.Trouble }, {}))
+				--: is(next_, Function({}, {}))
+				local own = upload
+				if not own then
+					return steps.now(s3.CreateMultipartUpload(connection, { Bucket = bucket, Key = key }, outcomes.expect(false, fail, function(answer)
+						--: is(answer, s3.CreateMultipartUpload_gives)
+						local id = answer.UploadId
+						if not id then return fail(results.failed("the store doesn't take pieces")) end
+						upload = id
+						send(steps, fail, next_)
+					end)))
+				end
+				local number = #parts + 1
+				steps.now(s3.UploadPart(connection, { Bucket = bucket, Key = key, UploadId = own, PartNumber = number, Body = table.concat(waiting) }, outcomes.expect(false, fail, function(answer)
+					--: is(answer, s3.UploadPart_gives)
+					parts[number] = { PartNumber = number, ETag = answer.ETag }
+					waiting, waiting_bytes = {}, 0
+					next_()
+				end)))
+			end
+			--: is_function(send, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
+			local writing = { write = function(piece, wrote)
+				waiting[#waiting + 1] = piece
+				waiting_bytes, size = waiting_bytes + #piece, size + #piece
+				if waiting_bytes < PART * (1 + math.floor(#parts / SAME)) then return results.later(tools, wrote, results.nothing) end
+				local steps = results.steps()
+				send(steps, wrote, function() wrote(results.nothing) end)
+				return steps.running
+			end, finish = function(finished)
+				local steps = results.steps()
+				if not upload then
+					write(steps, key, name, table.concat(waiting), before, finished)
+					return steps.running
+				end
+				local function complete()
+					local own = upload
+					if not own then return end
+					steps.now(s3.CompleteMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = own, MultipartUpload = { Parts = parts }, IfMatch = before and before.tag, IfNoneMatch = not before and "*" or nil }, function(answer, outcome)
+						if not answer then return finished(trouble(outcome, or_else)) end
+						local file = M.file(key, { name = name, size = size, changed_at = nil, tag = answer.ETag or "" })
+						finished(results.done(file))
+					end))
+				end
+				if waiting_bytes > 0 then send(steps, finished, complete) else complete() end
+				return steps.running
+			end, give_up = function(gone)
+				waiting = {}
+				local own = upload
+				if not own then return results.later(tools, gone, results.nothing) end
+				return s3.AbortMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = own }, function() gone(results.nothing) end)
+			end } --: is(writing, folders.Writing)
+			local steps = results.steps()
+			-- So that nobody writes for hours what can't stay. What counts is what the store says at the end.
+			steps.now(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(answer, outcome)
+				local tag = answer and answer.ETag
+				if not answer and outcome.is ~= "refused" then return told(outcomes.trouble(outcome, false)) end
+				if before and tag ~= before.tag or not before and answer then return told(or_else) end
+				told(results.done(writing))
+			end))
+			return steps.running
+		end
+	end
+	--: is_function(beginning, { String, String, Optional(Found) }, { Function({ results.Told(folders.Writing) }, { Running }) })
+
 	function M.file(key, found)
 		--: is(key, String)
 		--: is(found, Found)
@@ -81,6 +162,20 @@ return function(options)
 					told(results.done(answer.Body or ""))
 				end))
 			end,
+			read_part = function(range, told)
+				local from = range.from_byte
+				local count = math.min(range.count_bytes, found.size - from)
+				-- The store refuses a range without a byte in it.
+				if count <= 0 then return results.later(tools, told, results.done("")) end
+				return s3.GetObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag, Range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, function(answer, outcome)
+					local changed = results.failed(found.name .. " was changed since")
+					if not answer then return told(outcome.is == "refused" and trouble(outcome, changed) or outcomes.trouble(outcome, false)) end
+					local content = answer.Body or ""
+					if #content ~= count then return told(changed) end
+					told(results.done(content))
+				end)
+			end,
+			replace_in_pieces = beginning(key, found.name, found),
 			replace = function(content, told)
 				local steps = results.steps()
 				write(steps, key, found.name, content, found, told)
@@ -98,15 +193,14 @@ return function(options)
 	function M.subfolder(path, name)
 		--: is(path, String)
 		--: is(name, String)
-		local folder = M.folder(path)
-		return { is = "folder", name = name, list = folder.list, add_file = folder.add_file, add_folder = folder.add_folder, remove_if_empty = function(told)
+		return folders.subfolder(name, M.folder(path), function(told)
 			local steps = results.steps()
 			is_any_below(steps, path, path, told, function(is_any)
 				if is_any then return told(results.failed(name .. " isn't empty")) end
 				steps.now(s3.DeleteObject(connection, { Bucket = bucket, Key = path }, outcomes.expect(true, told, function() told(results.nothing) end)))
 			end)
 			return steps.running
-		end }
+		end, nil, nil)
 	end
 	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
@@ -143,6 +237,16 @@ return function(options)
 				is_any_below(steps, path .. name .. "/", nil, told, function(is_any)
 					if is_any then return told(there(name)) end
 					write(steps, path .. name, name, file.content, nil, told)
+				end)
+				return steps.running
+			end,
+			add_file_in_pieces = function(name, told)
+				local problem = folders.problem_of_name(name)
+				if problem then return results.later(tools, told, results.failed(problem)) end
+				local steps = results.steps()
+				is_any_below(steps, path .. name .. "/", nil, told, function(is_any)
+					if is_any then return told(there(name)) end
+					steps.now(beginning(path .. name, name, nil)(told))
 				end)
 				return steps.running
 			end,

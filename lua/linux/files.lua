@@ -14,7 +14,7 @@ local CHUNK = 65536
 --: local Descriptor = libc.Descriptor
 --: local Stat = path.Stat
 --: local Entry = path.Entry
---: Status = { kind = OneOf("file", "dir", "other"), rights = Number, number = Number, size = Number, mtime = Number, mtime_ns = Number }
+--: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, size = Number, mtime = Number, mtime_ns = Number }
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -143,7 +143,7 @@ return function(c, memory)
 	end
 	--: is_function(M.stat, { String }, { Optional(Stat), Optional(String) })
 
-	-- Of p itself, even if it's a link. kind: "dir", "file" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
+	-- Of p itself, even if it's a link. kind: "dir", "file", "link" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
 	-- file system have the same at one time.
 	function M.status(p)
 		--: is(p, String)
@@ -152,7 +152,7 @@ return function(c, memory)
 		if not ok then return nil, message("cannot read file information of", p, reason) end
 		local mode = st:get_st_mode(0)
 		local kind = mode - mode % 4096
-		return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or "other", rights = mode % 512, number = st:get_st_ino(0),
+		return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, number = st:get_st_ino(0),
 			size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
@@ -333,6 +333,52 @@ return function(c, memory)
 		return nil, message("cannot rename", from, reason)
 	end
 	--: is_function(M.rename, { String, String }, { Optional(Boolean), Optional(String) })
+
+	local function last_of(p)
+		--: is(p, String)
+		return named(p):match("([^/]*)/*$") or ""
+	end
+	-- Fails if there is something with the new name. Some file systems, such as NFS, can't do that in one step: there it's looked for before.
+	function M.rename_to_free(from, to)
+		--: is(from, String); is(to, String)
+		local from_dir, reason = c.open(path.dirname(named(from)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not from_dir then return nil, message("cannot rename", from, reason) end
+		local to_dir, why = c.open(path.dirname(named(to)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not to_dir then
+			c.close(from_dir)
+			return nil, message("cannot rename to", to, why)
+		end
+		local ok, cause = c.renameat2(from_dir, last_of(from), to_dir, last_of(to), c.RENAME_NOREPLACE)
+		c.close(from_dir)
+		c.close(to_dir)
+		if ok then return true end
+		if cause == c.EINVAL then
+			if M.status(to) then return nil, message("cannot create", to, c.EEXIST) end
+			return M.rename(from, to)
+		end
+		return nil, message(cause == c.EEXIST and "cannot create" or "cannot rename", cause == c.EEXIST and to or from, cause)
+	end
+	--: is_function(M.rename_to_free, { String, String }, { Optional(Boolean), Optional(String) })
+
+	-- Where a link leads, as it's written.
+	function M.read_link(p)
+		--: is(p, String)
+		local room = memory.Bytes(c.PATH_MAX)
+		local count, reason = c.readlink(named(p), room)
+		if not count then return nil, message("cannot read the link", p, reason) end
+		return room:text(0, count)
+	end
+	--: is_function(M.read_link, { String }, { Optional(String), Optional(String) })
+
+	-- leads_to: as it's to be written. Fails if there is something called p.
+	function M.make_link(leads_to, p)
+		--: is(leads_to, String); is(p, String)
+		if leads_to == "" or leads_to:find("%z") then return nil, "a link can't lead to that" end
+		local ok, reason = c.symlink(leads_to, named(p))
+		if ok then return true end
+		return nil, message("cannot create", p, reason)
+	end
+	--: is_function(M.make_link, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- A second name for a file. Unlike rename, it fails if there is something called that. So do file systems without second names, such as FAT.
 	function M.add_name(from, to)

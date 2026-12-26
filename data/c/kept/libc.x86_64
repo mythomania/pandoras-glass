@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input dbae1d50e4aeb270 data/c/claims/libc/looked-up.claims
+input 9161e7e19e0197e3 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -254,6 +254,7 @@ needs readlink	declare readlink;
 needs realpath	declare realpath;
 needs recvmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare recvmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs rename	declare rename;
+needs renameat2	declare renameat2;kind Descriptor;
 needs rlimit	declare type_rlimit;layout rlimit;
 needs rmdir	declare rmdir;
 needs sendmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
@@ -277,6 +278,7 @@ needs socketpair	declare release_close;declare socketpair;kind Descriptor;releas
 needs stat	declare type_stat;declare stat;layout stat;
 needs statvfs	declare type_statvfs;declare statvfs;layout statvfs;
 needs strerror	declare strerror;
+needs symlink	declare symlink;
 needs sync	declare sync;
 needs syscall.SYS_landlock_create_ruleset	declare type_landlock_ruleset_attr;declare release_close;declare syscall_SYS_landlock_create_ruleset;layout landlock_ruleset_attr;kind Descriptor;release close;
 needs syscall.SYS_landlock_restrict_self	declare syscall_SYS_landlock_restrict_self;kind Descriptor;
@@ -352,33 +354,35 @@ call readlink	38274 687
 call realpath	38962 662
 call recvmsg	39625 1071
 call rename	40697 485
-call rmdir	41183 441
-call sendmsg	41625 1083
-call setrlimit	42709 690
-call setsockopt.NETLINK_ADD_MEMBERSHIP	43400 1005
-call setsockopt.SO_REUSEADDR	44406 943
-call setsockopt.TCP_NODELAY	45350 937
-call setusershell	46288 227
-call sigaddset	46516 658
-call sigemptyset	47175 531
-call sigismember	47707 658
-call sigpending	48366 528
-call sigprocmask	48895 1024
-call sigtimedwait	49920 1104
-call socket	51025 945
-call socketpair	51971 1083
-call stat	53055 548
-call statvfs	53604 570
-call strerror	54175 357
-call sync	54533 211
-call syscall.SYS_landlock_create_ruleset	54745 1091
-call syscall.SYS_landlock_restrict_self	55837 785
-call syscall.SYS_pidfd_open	56623 759
-call tzset	57383 213
-call unlink	57597 444
-call vhangup	58042 401
-call waitpid	58444 771
-call write	59216 740
+call renameat2	41183 892
+call rmdir	42076 441
+call sendmsg	42518 1083
+call setrlimit	43602 690
+call setsockopt.NETLINK_ADD_MEMBERSHIP	44293 1005
+call setsockopt.SO_REUSEADDR	45299 943
+call setsockopt.TCP_NODELAY	46243 937
+call setusershell	47181 227
+call sigaddset	47409 658
+call sigemptyset	48068 531
+call sigismember	48600 658
+call sigpending	49259 528
+call sigprocmask	49788 1024
+call sigtimedwait	50813 1104
+call socket	51918 945
+call socketpair	52864 1083
+call stat	53948 548
+call statvfs	54497 570
+call strerror	55068 357
+call symlink	55426 489
+call sync	55916 211
+call syscall.SYS_landlock_create_ruleset	56128 1091
+call syscall.SYS_landlock_restrict_self	57220 785
+call syscall.SYS_pidfd_open	58006 759
+call tzset	58766 213
+call unlink	58980 444
+call vhangup	59425 401
+call waitpid	59827 771
+call write	60599 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -448,6 +452,7 @@ declare release_closedir	void @release_closedir(void *) __asm__("closedir");
 declare release_posix_spawn_file_actions_destroy	void @release_posix_spawn_file_actions_destroy(void *) __asm__("posix_spawn_file_actions_destroy");
 declare release_posix_spawnattr_destroy	void @release_posix_spawnattr_destroy(void *) __asm__("posix_spawnattr_destroy");
 declare rename	int32_t @rename(const char *, const char *) __asm__("rename");
+declare renameat2	int32_t @renameat2(int32_t, const char *, int32_t, const char *, uint32_t) __asm__("renameat2");
 declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
 declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
 declare setrlimit	int32_t @setrlimit(int32_t, void *) __asm__("setrlimit");
@@ -466,6 +471,7 @@ declare socketpair	int32_t @socketpair(int32_t, int32_t, int32_t, void *) __asm_
 declare stat	int32_t @stat(const char *, void *) __asm__("stat");
 declare statvfs	int32_t @statvfs(const char *, void *) __asm__("statvfs");
 declare strerror	const char * @strerror(int32_t) __asm__("strerror");
+declare symlink	int32_t @symlink(const char *, const char *) __asm__("symlink");
 declare sync	void @sync(void) __asm__("sync");
 declare syscall_SYS_landlock_create_ruleset	int64_t @syscall_SYS_landlock_create_ruleset(int64_t, void *, uint64_t, uint32_t) __asm__("syscall");
 declare syscall_SYS_landlock_restrict_self	int64_t @syscall_SYS_landlock_restrict_self(int64_t, int32_t, uint32_t) __asm__("syscall");
@@ -495,25 +501,25 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	59957 466
-layout dirent	60424 864
-layout iovec	61289 1037
-layout landlock_ruleset_attr	62327 3979
-layout msghdr	66307 2792
-layout pollfd	69100 1642
-layout rlimit	70743 739
-layout siginfo_t	71483 2295
-layout sigset_t	73779 195
-layout sock_filter	73975 1692
-layout sock_fprog	75668 995
-layout stat	76664 3066
-layout statvfs	79731 1480
-layout timespec	81212 759
+layout cmsghdr	61340 466
+layout dirent	61807 864
+layout iovec	62672 1037
+layout landlock_ruleset_attr	63710 3979
+layout msghdr	67690 2792
+layout pollfd	70483 1642
+layout rlimit	72126 739
+layout siginfo_t	72866 2295
+layout sigset_t	75162 195
+layout sock_filter	75358 1692
+layout sock_fprog	77051 995
+layout stat	78047 3066
+layout statvfs	81114 1480
+layout timespec	82595 759
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 81972
+values 83355
 
 -- accept4
 local core, library = ...
@@ -1908,6 +1914,32 @@ return function(old, new)
 	return o1
 end
 
+-- renameat2
+local core, library = ...
+local C = library.find("renameat2")
+local flags_masks = { 1 }
+local flags_values = { [0] = true }
+
+return function(oldfd, old, newfd, new, flags)
+	core.handle("renameat2, oldfd", library.kinds.Descriptor, oldfd)
+	core.text("renameat2, old", old)
+	core.handle("renameat2, newfd", library.kinds.Descriptor, newfd)
+	core.text("renameat2, new", new)
+	core.flags("renameat2, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 or oldfd.cell.leads_back or newfd.cell.leads_back then call = core.calling(library, C, core.list(oldfd, old, newfd, new)) end
+	core.errno[0] = 0
+	local result = call(oldfd.cell.pointer, old, newfd.cell.pointer, new, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
 -- rmdir
 local core, library = ...
 local C = library.find("rmdir")
@@ -2324,6 +2356,27 @@ return function(errnum)
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call(errnum)
 	local o1 = core.string_at(result)
+	core.raise()
+	return o1
+end
+
+-- symlink
+local core, library = ...
+local C = library.find("symlink")
+
+return function(old, new)
+	core.text("symlink, old", old)
+	core.text("symlink, new", new)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(old, new)) end
+	core.errno[0] = 0
+	local result = call(old, new)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
 	core.raise()
 	return o1
 end

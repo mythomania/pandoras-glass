@@ -16,7 +16,7 @@
 --     nothing can be heard for now, or it can't begin yet, but it goes on by itself. can_have_missed_some: whether something in between may be missing
 --
 --   results.later(tools, told, result) -> a Running: tells it, but not before this returns
---   results.done(value), results.part(items, list_more), results.failed(why), results.nothing
+--   results.done(value), results.with_losses(value, losses), results.part(items, list_more), results.failed(why), results.nothing
 --   results.why(trouble) -> why it isn't "done"
 --   results.steps() -> a Steps: several things, one after the other, as a single Running. now(running) says which one is under way
 --   results.steps_with_progress() -> the same, and tell_progress(Progress)
@@ -58,6 +58,12 @@ function M.part(items, list_more)
 	return { is = "done", value = part }
 end
 --: is_function(M.part, { List(T), Optional(Function({ Told(Part(T)) }, { Running })) }, { Done(Part(T)) })
+function M.with_losses(value, losses)
+	--: is(losses, List(Loss))
+	local both = { value = value, losses = losses } --: is(both, WithLosses(T))
+	return { is = "done", value = both }
+end
+--: is_function(M.with_losses, { T, List(Loss) }, { Done(WithLosses(T)) })
 function M.failed(why)
 	--: is(why, String)
 	return { is = "failed", why = why }

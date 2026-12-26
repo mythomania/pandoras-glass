@@ -141,8 +141,8 @@ function M.service(text)
 		--: is(is_in_parts, Boolean)
 		operations[#operations + 1] = { name = name, about = about, takes = { is = "record", fields = takes, others = nil }, gives = own_gives, effect = effect, is_in_parts = is_in_parts, is_old = false }
 	end
-	add("get", "A whole file, or from `offset` on.", { path, { name = "offset", type = NUMBER, is_required = false } }, BYTES, "none", true)
-	add("put", "Replaces a file, or makes it. If it's stopped or fails on the way, a part of it is there.", { path, { name = "content", type = BYTES, is_required = true }, { name = "attrs", type = { is = "named", name = "ATTRS" }, is_required = false } }, NOTHING, "once", false)
+	add("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path, { name = "offset", type = NUMBER, is_required = false }, { name = "count", type = NUMBER, is_required = false } }, BYTES, "none", true)
+	add("put", "Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.", { path, { name = "content", type = BYTES, is_required = true }, { name = "offset", type = NUMBER, is_required = false }, { name = "attrs", type = { is = "named", name = "ATTRS" }, is_required = false } }, NOTHING, "once", false)
 	add("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", type = BYTES, is_required = true }, { name = "newpath", type = BYTES, is_required = true } }, NOTHING, "each", false)
 	add("list", "All that is in a directory.", { path }, entries, "none", true)
 	return { about = { name = "SFTP", about = "", operations = operations, names = names, gaps = {} }, description = description, others = others, answers = answers }
@@ -289,8 +289,9 @@ local function get(job)
 	local session, part, progress = job.session, job.hearing.part, job.hearing.progress
 	session.ask("open", { filename = job.arguments.path, pflags = { is = "list", items = { "read" } } }, function(trouble, handle)
 		if trouble then return job.ended(trouble) end
-		local from = job.arguments.offset
+		local from, most = job.arguments.offset, job.arguments.count
 		local asked, told, stop_at, size = type(from) == "number" and from or 0, 1, nil, nil
+		local limit = type(most) == "number" and asked + most or nil
 		--: is(stop_at, Optional(Number)); is(size, Optional(Number))
 		local pieces, whole, count, is_done, done_bytes = {}, {}, 0, false, 0
 		--: is(pieces, Map(Number, String)); is(whole, List(String))
@@ -302,20 +303,22 @@ local function get(job)
 			job.ended(outcome)
 		end
 		local function more() end
-		local function fill(index, offset, before)
+		-- wanted: how many bytes from there on this piece has unless the file ends
+		local function fill(index, offset, before, wanted)
 			--: is(index, Number)
 			--: is(offset, Number)
 			--: is(before, String)
-			session.ask("read", { handle = handle, offset = offset, len = PIECE - #before }, function(failure, data)
+			--: is(wanted, Number)
+			session.ask("read", { handle = handle, offset = offset, len = wanted - #before }, function(failure, data)
 				if is_done then return end
 				if job.is_over() then return finish({ is = "stopped", was_sent = true }) end
 				local own = type(data) == "string" and data or ""
 				if failure and not is_end(failure) then return finish(failure) end
 				before = before .. own
 				-- Less than was asked for doesn't have to be the end (section 6.4).
-				if not failure and #before < PIECE and #own > 0 then return fill(index, offset + #own, before) end
+				if not failure and #before < wanted and #own > 0 then return fill(index, offset + #own, before, wanted) end
 				pieces[index] = before
-				if #before < PIECE then stop_at = math.min(stop_at or index, index) end
+				if #before < wanted then stop_at = math.min(stop_at or index, index) end
 				while pieces[told] do
 					local piece = pieces[told] or ""
 					pieces[told] = nil
@@ -328,18 +331,20 @@ local function get(job)
 				more()
 			end)
 		end
-		--: is_function(fill, { Number, Number, String }, {})
+		--: is_function(fill, { Number, Number, String, Number }, {})
 		function more()
 			while not stop_at and count - told + 1 < AT_ONCE do
 				count = count + 1
-				local offset = asked
-				asked = asked + PIECE
-				fill(count, offset, "")
+				local offset, wanted = asked, PIECE
+				if limit and limit - asked <= PIECE then wanted, stop_at = limit - asked, count end
+				asked = asked + wanted
+				fill(count, offset, "", wanted)
 			end
 		end
+		if limit == asked then return finish({ is = "answer", value = "", notes = {} }) end
 		session.ask("fstat", { handle = handle }, function(_, attributes)
 			local own = (schema.fields(attributes) or NONE).size
-			size = type(own) == "number" and own or nil
+			size = type(own) == "number" and math.max(0, math.min(own, limit or own) - asked) or nil
 			more()
 		end)
 	end)
@@ -350,7 +355,11 @@ local function put(job)
 	local session, progress = job.session, job.hearing.progress
 	local content = job.arguments.content
 	local text = type(content) == "string" and content or ""
-	session.ask("open", { filename = job.arguments.path, pflags = { is = "list", items = { "write", "creat", "trunc" } }, attrs = job.arguments.attrs or { is = "object", fields = {} } }, function(trouble, handle)
+	local from = job.arguments.offset
+	local base, flags = 0, { "write", "creat", "trunc" }
+	--: is(flags, List(Json))
+	if type(from) == "number" then base, flags = from, { "write" } end
+	session.ask("open", { filename = job.arguments.path, pflags = { is = "list", items = flags }, attrs = job.arguments.attrs or { is = "object", fields = {} } }, function(trouble, handle)
 		if trouble then return job.ended(trouble) end
 		local at, left, is_done, written = 1, 0, false, 0
 		local function finish(outcome)
@@ -363,7 +372,7 @@ local function put(job)
 		local function more()
 			while not is_done and left < AT_ONCE and at <= #text do
 				local piece = text:sub(at, at + PIECE - 1)
-				local offset = at - 1
+				local offset = base + at - 1
 				at, left = at + #piece, left + 1
 				session.ask("write", { handle = handle, offset = offset, data = piece }, function(failure)
 					left, written = left - 1, written + #piece

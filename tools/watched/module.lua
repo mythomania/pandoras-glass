@@ -170,7 +170,11 @@ function M.write(parse, name, source)
 		else
 			local called, args = call_of(node, aliases)
 			if called ~= "OneOf" then fail(node, "this type") end
+			local is_choice = true
+			for _, one in ipairs(args) do is_choice = is_choice and one.type == "String" end
 			local function branches(what)
+				-- What can be chosen is part of the interface, and nothing that anybody wrote.
+				if is_choice then return put("\t\treturn %s", what == "describe" and "('%q'):format(value)" or "value") end
 				for i, one in ipairs(args) do
 					local field, text
 					for _, item in ipairs(one.type == "Name" and types[one.name] and types[one.name].items or fail(one, "this type")) do
@@ -202,6 +206,8 @@ function M.write(parse, name, source)
 		elseif node.type == "Call" then for _, one in ipairs(node.args) do mark(one) end end
 	end
 	for _, own in ipairs(order) do mark(types[own]) end
+	-- What others extend can also come by itself, though it's a part of something, such as the Folder that a File is moved to.
+	for _, list in pairs(extended) do for _, more in ipairs(list) do used[more] = nil end end
 	for _, own in ipairs(order) do
 		if not used[own] and has_functions(types[own], {}) then
 			put("")
