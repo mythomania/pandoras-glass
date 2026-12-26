@@ -15,6 +15,7 @@ return {
 		{ "examples/", "lua/" },
 		{ "tests/", "lua/", "tests/" },
 		{ "check/", "check/" },
+		{ "page/", "lua/" },
 		{ "tools/dbus/", "lua/" },
 		{ "tools/card/", "lua/" },
 	},
