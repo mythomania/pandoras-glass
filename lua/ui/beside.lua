@@ -1,8 +1,9 @@
 -- Controls that are shown next to a window's content, because they're easier to use there and don't cover anything. If there's no space, such as at the edge of the
 -- screen, they are placed over the edge instead. They appear when the pointer is over the content or when requested, and stay while the pointer moves to them or is on them (WCAG 1.4.13).
 --
---   beside.new({ controls, open, told }) -> beside. controls(): the current ones
---     open(control, pointer) -> a ui.near for it, or nil
+--   beside.new({ controls, place, open, told }) -> beside. controls(): the current ones, in order: those on the same side stand next to each other
+--     place(control, before) -> its ui.near Place. before: the box of the one before it on that side, as near:box() has it
+--     open(control, place, pointer) -> a ui.near for it, or nil
 --     told(what, key, x, y): pointer events on a control: "enter" and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
 --   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
 --   beside:over(is_over): whether the pointer is over the content. beside:hide(): until the pointer enters again. beside:call(): shows the controls without a pointer
@@ -10,6 +11,7 @@
 --   beside:run(): opens and closes controls that are due. show(), is_drawn(), next_ms(), close(): for all of them
 local elements = require("ui.elements")
 local nears = require("ui.near")
+local popups = require("window.popup")
 local windows = require("window.window")
 
 local M = {}
@@ -22,9 +24,10 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Control = { key = String, side = String, at = Optional(Box), make = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
 --: Told = Function({ String, String, Number, Number }, {})
---: Open = Function({ Control, nears.Pointer }, { Optional(nears.Near) })
---: Options = { controls = Function({}, { List(Control) }), open = Open, told = Told, now_ms = Function({}, { Number }) }
---: One = { near = nears.Near, side = String }
+--: PlaceOf = Function({ Control, Optional(popups.Rect) }, { nears.Place })
+--: Open = Function({ Control, nears.Place, nears.Pointer }, { Optional(nears.Near) })
+--: Options = { controls = Function({}, { List(Control) }), place = PlaceOf, open = Open, told = Told, now_ms = Function({}, { Number }) }
+--: One = { near = nears.Near, side = String, dx = Number, dy = Number }
 --: Pressed = { key = String, x = Number, y = Number, is_dragged = Boolean }
 
 local Beside = {}
@@ -116,7 +119,7 @@ end
 function Beside:run()
 	local wanted, waited = wants(self), self.o.now_ms() - self.since
 	if wanted ~= self.are_shown and waited >= (wanted and COME_MS or GO_MS) then self.are_shown = wanted end
-	local still = {} --: is(still, Set(String))
+	local still, last = {}, {} --: is(still, Set(String)); is(last, Map(String, nears.Near))
 	for _, control in ipairs(self.o.controls()) do
 		if self.are_shown or control.is_kept then
 			still[control.key] = true
@@ -125,13 +128,25 @@ function Beside:run()
 				there.near:close()
 				there = nil
 			end
-			if not there then
-				local near = self.o.open(control, pointer_of(self, control.key))
+			-- With a box of its own, it has nothing to do with the others.
+			local before, box = not control.at and last[control.side] or nil, nil --: is(box, Optional(popups.Rect))
+			if before then
+				box = before:box()
+				-- It goes next to where the other one really is, as the screen's edge can have moved that.
+				if not box then continue end
+			end
+			local place = self.o.place(control, box)
+			if there and (there.dx ~= (place.dx or 0) or there.dy ~= (place.dy or 0)) then
+				there.dx, there.dy = place.dx or 0, place.dy or 0
+				there.near:put(place)
+			elseif not there then
+				local near = self.o.open(control, place, pointer_of(self, control.key))
 				if near then
-					local one = { near = near, side = control.side } --: is(one, One)
-					self.all[control.key] = one
+					there = { near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 }
+					self.all[control.key] = there
 				end
 			end
+			if there and not control.at then last[control.side] = there.near end
 		end
 	end
 	for key, one in pairs(self.all) do

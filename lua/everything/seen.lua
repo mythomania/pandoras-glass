@@ -3,6 +3,7 @@
 --   seen.new(look, is_blurred) -> Seen. is_blurred: the desktop blurs what is behind the program's own windows, so less is needed to read what is on them
 --     Seen: folder(size), text(size), data(size), table(size): sheets for things, or letters, of that size. cells: the colors of the cells of a table. unknown, palette: sheets. picture(behind): "nothing", "color" or "checkerboard"; behind: which of them the look says
 --       through: whether clicks on what is empty in the window go to what is behind it. sort, filter: of a folder, as everything.arranging has them
+--       marking: the colors of the marking menu
 --       colors: of what is drawn without a sheet: the marking menu and the controls. line: of the edge of a window. round: how round, in logical pixels: window, control. window: how opaque it is. blurs: whether what is behind a window, or the finder, is to be blurred
 --       seen_in(size): the rule for a small picture without a shape of its own, in a folder with things of that size, which is in one with the rule "middle_rounded". checkers: the colors of M.CHECKERS
 --
@@ -20,7 +21,7 @@ local HALO = 0.14
 local floor, max, min = math.floor, math.max, math.min
 
 --: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, blur = Optional(Boolean), through = Boolean, sort = Map(String, String), filter = Map(String, String) }
---: Seen = { folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), colors = markings.Colors, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Seen = { folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), colors = markings.Colors, marking = markings.Colors, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -81,6 +82,7 @@ function M.new(look, is_blurred)
 	local paper, ink, pale, line, accent = c.paper or 0xffffffff, c.ink or 0xff000000, c.pale or 0xff000000, c.line or 0xff000000, c.accent or 0xff000000
 	local letters, round, space = look.sizes.letters or 1, look.sizes.round or 1, look.sizes.space or 1
 	local window, finder, menu = look.opacity.window or 1, look.opacity.finder or 1, look.opacity.menu or 1
+	local marking = look.opacity.marking or menu
 	local small, edge = look.opacity.small or window, look.opacity.line or 1
 	-- Without a word of the look, nothing at all is behind the letters if their paper is nothing.
 	local function blurs_at(opacity)
@@ -109,9 +111,9 @@ function M.new(look, is_blurred)
 		return color("soft", thin(accent, 0.45)), color("over", thin(accent, 0.2)), { { x = 0, y = 0, blur = 0, spread = 0.0625, color = color("around", paper) } }
 	end
 	--: is_function(marks_at, { Number }, { looks.Color, looks.Color, Optional(List(looks.Shadow)) })
-	local window_halo, finder_halo, menu_halo = halo_at(min(window, small), true), halo_at(finder, true), halo_at(menu, false)
+	local window_halo, finder_halo = halo_at(min(window, small), true), halo_at(finder, true)
 	-- What is selected has to be recognized over anything there, and by more than an edge of the paper's color, which can be behind it just as well.
-	local window_clear, finder_clear, menu_clear = is_clear(min(window, small), true), is_clear(finder, true), is_clear(menu, false)
+	local window_clear, finder_clear = is_clear(min(window, small), true), is_clear(finder, true)
 	local selected = highlights.of(ink, paper, accent)
 	local selected_line = color("selected-line", selected.edge)
 	local function chosen_at(clear, soft)
@@ -131,6 +133,14 @@ function M.new(look, is_blurred)
 	local window_edge, finder_edge = halo_of(window_halo), halo_of(finder_halo)
 
 	local inked, lined, accented = color("ink", ink), color("line", thin(line, 0.8 * edge)), color("accent", accent)
+	local function colors_at(opacity)
+		--: is(opacity, Number)
+		local clear, halo = is_clear(opacity, false), halo_at(opacity, false)
+		return { fill = thin(paper, opacity), line = thin(mixed(line, ink, 0.75), edge), ink = ink, pale = pale,
+			active = clear and selected.fill or thin(mixed(accent, paper, SOFT), opacity), active_line = clear and selected.edge or nil, marked = clear and selected.fill or thin(ink, 0.25), marked_line = clear and selected.edge or nil, round = CONTROL * round,
+			halo = halo > 0 and { color = paper, wide = HALO * halo } or nil }
+	end
+	--: is_function(colors_at, { Number }, { markings.Colors })
 	local soft, over, around = marks_at(window_halo)
 	local chosen, chosen_around = chosen_at(window_clear, soft)
 	local ground, palest = color("ground", thin(paper, window)), color("pale", pale)
@@ -166,6 +176,7 @@ function M.new(look, is_blurred)
 			-- Triangles, as only what the row says of itself is read to those who can't see it.
 			closed = { least_h = 0.625, most_h = 0.625, fill = palest, cut = { kind = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
 			open = { least_h = 0.625, most_h = 0.625, fill = palest, cut = { kind = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
+			box = { line = lined, round = 0.1875 * round },
 			said = {}, swatch = { least_h = 0.75, most_h = 0.75, line = lined, round = 0.1875 * round }, number = { color = palest }, value = { before = 0.75 }, comment = { color = palest }, note = { before = 0.75, color = palest, size = 0.875 }, much = { before = 0.75, color = palest }, wrong = { before = 0.75, size = 0.875 },
 		})
 		datas[size] = known
@@ -205,7 +216,7 @@ function M.new(look, is_blurred)
 		local known = folders[size] or looks.sheet({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 0.5 * space, down = 0.5 * space },
 			table = { lay = { kind = "tiles", gap = 0.5 * space, least = side + 1 }, down = 0.25, when = { { active = true, ring = looks.NONE }, { state = "over", fill = soft } } },
-			row = { lay = { kind = "down", gap = 0.375 }, across = 0.5, down = 0.5, round = ITEM * round, when = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { chosen = true, active = true, shadows = chosen_around } } },
+			row = { lay = { kind = "down", gap = 0.375 }, across = 0.5, down = 0.5, round = ITEM * round, when = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { state = "cut", solid = 0.4 }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { chosen = true, active = true, shadows = chosen_around } } },
 			-- `of`, as a page writes its style sheet before it knows what is in the rows.
 			small = { of = "cell", least_h = side, most_h = side },
 			middle = { of = "group", least_h = side, lay = { kind = "places", to_end = true, columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "seen", "." } } } },
@@ -250,9 +261,7 @@ function M.new(look, is_blurred)
 			nothing = { color = palest, across = 1, down = 0.5 },
 			help = { color = palest, size = 0.875, across = 0.3 },
 		}),
-		colors = { fill = thin(paper, menu), line = thin(mixed(line, ink, 0.75), edge), ink = ink, pale = pale,
-			active = menu_clear and selected.fill or thin(mixed(accent, paper, SOFT), menu), active_line = menu_clear and selected.edge or nil, marked = menu_clear and selected.fill or thin(ink, 0.25), marked_line = menu_clear and selected.edge or nil, round = CONTROL * round,
-			halo = menu_halo > 0 and { color = paper, wide = HALO * menu_halo } or nil },
+		colors = colors_at(menu), marking = colors_at(marking), marking_opacity = marking,
 		line = thin(mixed(line, ink, 0.75), edge), round = { window = WINDOW * round, control = CONTROL * round }, window = window, blurs = { window = blurs_at(window), finder = blurs_at(finder) }, checkers = { one = mixed(paper, ink, 0.92), other = mixed(paper, ink, 0.75) },
 	}
 end

@@ -14,6 +14,7 @@
 --     say(text): beside the window in front. quit(): ends it with all windows as they are. finish(): keeps what isn't kept yet
 --
 -- What a person closes is put away. What was open when the program ended, by "Quit", by itself or with the computer, is there again at the next start.
+local arranging = require("everything.arranging")
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
@@ -59,10 +60,11 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
+--: Cut = { all = List(Thing), is_in = Set(String) }
 
 local KIND = "folders.folder.Folder"
 -- So long after a change it's kept; what is typed is written down at once.
@@ -138,7 +140,7 @@ function M.new(o)
 					if at and o.shipped.people[values.text(id)] then ids[at] = values.text(id) end
 				end
 				for _, id in ipairs(values.items(s.placed)) do placed[values.text(id)] = true end
-				slot_state[name] = { ids = ids, placed = placed }
+				slot_state[name] = { ids = ids, placed = placed, began = s.began ~= nil and values.text(s.began) or nil }
 			end
 		end
 		if f.keys ~= nil then
@@ -177,7 +179,7 @@ function M.new(o)
 			local ids, placed = {}, {} --: is(ids, Map(String, Json)); is(placed, List(Json))
 			for slot, id in pairs(own.ids) do ids[tostring(slot)] = id end
 			for id in pairs(own.placed) do placed[#placed + 1] = id end
-			placed_in[name] = object({ ids = object(ids), placed = { is = "list", items = placed } })
+			placed_in[name] = object({ ids = object(ids), placed = { is = "list", items = placed }, began = own.began or "" })
 		end
 		for id, own in pairs(own_keys) do
 			local items = {} --: is(items, List(Json))
@@ -359,6 +361,31 @@ function M.new(o)
 
 	-- Putting -------------------------------------------------------------------------------------------------------
 
+	-- What was cut and hasn't been pasted yet, by path or place.
+	local cut, cut_noted = nil, changes.new() --: is(cut, Optional(Cut))
+	local function cut_key(at) return disk.path_of(at) or at end
+	--: is_function(cut_key, { String }, { String })
+	local cutting = { has = function(at)
+		cut_noted:read("all")
+		return cut ~= nil and cut.is_in[cut_key(at)] == true
+	end, begin = function(what)
+		local new = { all = what, is_in = {} } --: is(new, Cut)
+		for _, one in ipairs(what) do new.is_in[cut_key(one.at)] = true end
+		cut = new
+		cut_noted:wrote("all")
+		return function()
+			if cut ~= new then return end
+			cut = nil
+			cut_noted:wrote("all")
+		end
+	end, stop = function()
+		local was = cut
+		if not was then return nil end
+		cut = nil
+		cut_noted:wrote("all")
+		return was.all
+	end } --: is(cutting, thing_windows.Cutting)
+
 	-- What isn't put anywhere: it goes to where all of that is, and is there as a window.
 	local function own_folder(told)
 		--: is(told, Function({ Optional(String), String }, {}))
@@ -420,6 +447,7 @@ function M.new(o)
 			end
 			--: is(told, doing.Done)
 			if folder_at then
+				if verb == "take" then cutting.stop() end
 				if verb == "copy" then work.copy(found, folder_at, told) else work.move(found, folder_at, "move", told) end
 			elseif verb == "copy" then
 				for _, one in ipairs(found) do
@@ -653,7 +681,7 @@ function M.new(o)
 		open_finder(from, "all", "", function() end)
 	end
 
-	program = { open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+	program = { cut = cutting, clock = o.clock, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
 			local path, why = o.look_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)

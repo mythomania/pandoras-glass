@@ -31,7 +31,7 @@ local way = require("everything.way")
 -- Logical pixels.
 local WIDE, HIGH, CELLS = 760, 540, 8.5
 local NONE = {} --: is(NONE, looks.Rule)
-local OVER, NO_STATES = { "over" }, {} --: is(OVER, List(String)); is(NO_STATES, List(String))
+local OVER, CUT, NO_STATES = { "over" }, { "cut" }, {} --: is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
 
 -- The direction that people expect at first: names from A, but the newest and the largest first.
 local BEGINS_DOWN = { date = true, size = true } --: is(BEGINS_DOWN, Set(String))
@@ -77,6 +77,12 @@ return function(o)
 
 		-- What the view keeps in place after the next change (ui.control, Source).
 		local stays = nil --: is(stays, Optional(Function({ String }, { Optional(String), Boolean })))
+		local function is_cut(key)
+			--: is(key, String)
+			local one, ask = by_name[key], around.is_cut
+			return one ~= nil and ask ~= nil and ask(one)
+		end
+		--: is_function(is_cut, { String }, { Boolean })
 		local source = { count = function()
 			noted:read("all")
 			return #order
@@ -84,7 +90,7 @@ return function(o)
 			local at = places[key]
 			if at then return at, true end
 			return math.min(spots[key] or 1, #order + 1), false
-		end, name = function(key) return key end, stays = function(key)
+		end, name = function(key) return is_cut(key) and key .. ", cut" or key end, stays = function(key)
 			local ask = stays
 			stays = nil
 			if not ask then return nil, false end
@@ -430,7 +436,7 @@ return function(o)
 				end)
 			end
 			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
-				source = source, row = row, row_states = function(key) return over == key and OVER or NO_STATES end, list = made } --: is(main, things.Thing)
+				source = source, row = row, row_states = function(key) return over == key and OVER or is_cut(key) and CUT or NO_STATES end, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)

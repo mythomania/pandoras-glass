@@ -26,6 +26,21 @@ M.people = {
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
+	sort = { label = "Sort", words = "order arrange by", is_here = true },
+	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
+	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
+	sort_by_date = { label = "Sort by date modified", words = "newest oldest recent time order", is_here = true },
+	sort_by_size = { label = "Sort by size", words = "largest smallest order", is_here = true },
+	sort_by_type = { label = "Sort by type", words = "kind extension order", is_here = true },
+	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
+	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
+	names_natural = { label = "Numbers in names by value (2, 10)", words = "sort natural", is_here = true },
+	names_plain = { label = "Names character by character (10, 2)", words = "sort lexicographic plain ascii", is_here = true },
+	folders_mixed = { label = "Folders among files", words = "sort mixed", is_here = true },
+	folders_first = { label = "Folders before files", words = "sort first top", is_here = true },
+	sort_for_all = { label = "Use this order for all folders", words = "sort default", is_here = true },
+	filter_always = { label = "Always open this folder with this filter", words = "default remember", is_here = true },
+	marking_opacity = { label = "Marking menu opacity…", words = "transparency transparent see-through context menu", asks = "Marking menu opacity (0–100 %)", is_here = true },
 	show_path = { label = "Show path", is_here = true, asks = "Path" },
 	edit = { label = "Edit", is_here = true },
 	apply = { label = "Done editing", is_here = true },
@@ -65,7 +80,7 @@ M.people = {
 	sort_none = { label = "Remove sorting", is_here = true },
 	filter_same = { label = "Show only rows with this value", is_here = true },
 	filter_by = { label = "Filter by this column…", asks = "Show only rows containing", is_here = true },
-	filter_none = { label = "Remove filters", is_here = true },
+	filter_none = { label = "Remove filter", words = "clear filters show all", is_here = true },
 	fit_width = { label = "Fit column width", is_here = true },
 	first_row_names = { label = "Use first row as column names", is_here = true },
 	column_number = { label = "Treat column as numbers", is_here = true },
@@ -162,7 +177,7 @@ end
 M.opens = "png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
 
 -- What only a window can do with a control beside a thing, for whoever points at the control.
-M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }
+M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path" }
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
@@ -177,6 +192,7 @@ M.bindings = {
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
@@ -190,7 +206,7 @@ M.bindings = {
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
 	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
-	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
+	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
@@ -227,14 +243,19 @@ M.bindings = {
 
 -- Where actions are in the marking menu until use or the person says otherwise: 1 is up, then clockwise. By what shows the thing; "" for all others.
 M.slots = {
-	[""] = { "take", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
-	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	data = { "add_entry", "change_name", "save", "as_text", "edit", "remove_entry", "undo", "find" },
-	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "as_text", "find" },
+	[""] = { "copy_path", "rename", "redo", "close", "put", "remove", "undo", "find" },
+	thing = { "copy_path", "rename", "close", "open", "put", "remove", "undo", "find" },
+	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
+	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
+	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
+
+-- What stands beside a window, and where: "top_left", "top_right", "bottom_left" or "bottom_end" (the right end of the bottom). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
+-- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
+M.beside = { { id = "handle", side = "top_right" }, { id = "filter", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
+--: is(M.beside, List({ id = String, side = String }))
 
 -- How everything looks until the person has it otherwise (everything.look says what each word means).
 local none = looks.none
