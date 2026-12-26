@@ -23,7 +23,9 @@ function M.of(ed, width)
 	if not comparison or not parts then return out end
 	local boxes, seen = {}, parts.seen
 	--: is(boxes, Map(String, controls.InnerBox))
-	for _, placed in ipairs(parts:rows_between(seen.from_y, seen.from_y + seen.height)) do boxes[placed.row.name] = { x = 0, y = placed.y, w = width, h = placed.row.height } end
+	local top, bottom = seen.from_y, seen.from_y + seen.height
+	for _, placed in ipairs(parts:rows_between(top, bottom)) do boxes[placed.row.name] = { x = 0, y = placed.y, w = width, h = placed.row.height } end
+	for _, one in ipairs(ed:removed_between(top, bottom)) do boxes[("%d %d"):format(one.region.from_before, one.region.to_before)] = { x = 0, y = one.y, w = width, h = one.h } end
 	local content, regions, next_region = comparison.after, comparison.regions, 1
 	local function add_regions(upto)
 		--: is(upto, Number)
