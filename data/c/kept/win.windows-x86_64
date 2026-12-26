@@ -1,7 +1,7 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file 4fddfde07eab6841
+file f058c7c7dc3127fd
 input 4e1bf12a496fa66b data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
 input 53592c0d8bafc562 data/c/win/win.h

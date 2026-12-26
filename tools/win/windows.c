@@ -132,9 +132,12 @@ static void mark_taken(win_window *window, RECT area, bool is_taken)
 
 static void mark(win_window *window, RECT area)
 {
-	if (!(window->looks & WIN_CLEAR) || (window->looks & (WIN_POPUP | WIN_THROUGH)))
+	if (!(window->looks & WIN_CLEAR) || (window->looks & WIN_THROUGH))
 		return;
-	mark_taken(window, area, !window->is_taken_partly);
+	RECT own = { window->margin.left, window->margin.top, window->picture_w - window->margin.right, window->picture_h - window->margin.bottom };
+	mark_taken(window, area, false);
+	if (!window->is_taken_partly && IntersectRect(&own, &own, &area))
+		mark_taken(window, own, true);
 	for (size_t at = 0; window->is_taken_partly && at + 4 <= window->taken_count; at += 4) {
 		const double *one = window->taken + at;
 		RECT there = { (int)one[0], (int)one[1], (int)(one[0] + one[2]), (int)(one[1] + one[3]) }, both;
