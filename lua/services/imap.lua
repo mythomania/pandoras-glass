@@ -22,6 +22,8 @@ local M = {}
 --: List_return_opts = { RETURN = List(Json) }
 --: List_takes = { ["list-select-opts"] = Optional(List_select_opts), mailbox = Json, ["mbox-or-pat"] = Json, ["list-return-opts"] = Optional(List_return_opts) }
 --: List_gives = { said = Resp_text, data = List(Json) }
+--: Rename_takes = { mailbox = List(Json) }
+--: Rename_gives = { said = Resp_text, data = List(Json) }
 --: Select_takes = { mailbox = Json }
 --: Select_gives = { said = Resp_text, data = List(Json) }
 --: Uid_move_takes = { ["sequence-set"] = String, mailbox = Json }
@@ -306,6 +308,27 @@ function M.read_List_gives(value)
 	return { said = v1, data = v2 }
 end
 --: is_function(M.read_List_gives, { Optional(Json) }, { Optional(List_gives) })
+
+function M.write_Rename_gives(value)
+	--: is(value, Rename_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.said = M.write_Resp_text(value.said)
+	fields.data = M.write_List_of_any(value.data)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Rename_gives, { Rename_gives }, { Json })
+function M.read_Rename_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Resp_text(fields.said)
+	if v1 == nil then return nil end
+	local v2 = M.read_List_of_any(fields.data)
+	if v2 == nil then return nil end
+	return { said = v1, data = v2 }
+end
+--: is_function(M.read_Rename_gives, { Optional(Json) }, { Optional(Rename_gives) })
 
 function M.write_Select_gives(value)
 	--: is(value, Select_gives)
@@ -608,6 +631,20 @@ function M.list(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.list, { services.Connection, List_takes, Function({ Optional(List_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.rename(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Rename_takes)
+	--: is(done, Function({ Optional(Rename_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.mailbox = M.write_List_of_any(arguments.mailbox)
+	return connection.call("rename", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Rename_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.rename, { services.Connection, Rename_takes, Function({ Optional(Rename_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.select(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

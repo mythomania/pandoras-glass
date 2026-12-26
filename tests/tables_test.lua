@@ -11,7 +11,11 @@ local ROWS = { { "Pear", 3, "ripe" }, { "Plum", 12, "" }, { "Äpfel, rot", 0.5, 
 
 -- make(world) -> { tables, name: of the one with ROWS, can: what it can hold and do, content(): the bytes of it, others: changes as somebody else does it }
 local IMPLS = {}
-local function file_of(world, folder, name) return function(told) return require("folders.folder").find(folder, name, told) end end
+local function file_of(world, folder, name)
+	return function(told)
+		return require("folders.folder").find(folder, name, function(found) told(found.is == "done" and { is = "done", value = found.value.file } or found) end)
+	end
+end
 
 function IMPLS.csv(world)
 	local own = world.directory()

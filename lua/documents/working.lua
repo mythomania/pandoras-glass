@@ -17,10 +17,12 @@ function M.with_files(work, files, steps, told, start)
 	--: is(work, Work); is(files, Map(String, String)); is(steps, results.Steps); is(told, results.Told(T))
 	--: is(start, Function({ folders.Folder, places.Place, Function({ results.Result(T) }, {}) }, {}))
 	local tries = 0
+	local add_folder = work.folder.add_folder
 	local function begin()
+		if not add_folder then return told(results.failed("there is no place to work in")) end
 		count, tries = count + 1, tries + 1
 		local name = "working-" .. count
-		steps.now(work.folder.add_folder(name, function(added)
+		steps.now(add_folder(name, function(added)
 			-- Another program may have one of that name.
 			if added.is == "failed" and tries < 100 then return begin() end
 			if added.is ~= "done" then return told(added) end
@@ -32,6 +34,8 @@ function M.with_files(work, files, steps, told, start)
 			end
 			--: is_function(finish, { results.Result(T) }, {})
 			if not place then return finish(results.failed("this place can't be given to a program")) end
+			local add_file = own.add_file
+			if not add_file then return finish(results.failed("there is no place to work in")) end
 			local names = {}
 			--: is(names, List(String))
 			for one in pairs(files) do names[#names + 1] = one end
@@ -41,7 +45,7 @@ function M.with_files(work, files, steps, told, start)
 				local one = names[i]
 				if steps.is_stopped() then return finish({ is = "stopped" }) end
 				if not one then return start(own, place, finish) end
-				steps.now(own.add_file({ name = one, content = files[one] or "" }, function(written)
+				steps.now(add_file({ name = one, content = files[one] or "" }, function(written)
 					if written.is ~= "done" then return finish(written) end
 					write(i + 1)
 				end))
@@ -61,7 +65,7 @@ function M.read(folder, name, steps, fail, next_)
 		if found.is ~= "done" then return fail(found) end
 		local entry = found.value
 		if entry.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
-		steps.now(entry.read(function(content)
+		steps.now(entry.file.read(function(content)
 			if content.is ~= "done" then return fail(content) end
 			next_(content.value)
 		end))

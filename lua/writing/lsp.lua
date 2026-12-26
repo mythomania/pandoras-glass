@@ -334,7 +334,7 @@ function M.helper(options)
 					local entry = found.value
 					if entry.is == "folder" then return find(entry, i + 1) end
 					if entry.is ~= "file" then return fail(results.failed((names[i] or "") .. " isn't a file")) end
-					steps.now(entry.read(function(content)
+					steps.now(entry.file.read(function(content)
 						if content.is ~= "done" then return fail(content) end
 						contents[uri] = content.value
 						go()

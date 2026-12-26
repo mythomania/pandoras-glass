@@ -56,12 +56,13 @@ return function(outside)
 	local function now_ms() return outside.time() * 1000 end
 	local library
 	-- Asks a function of the program. An answer comes between other messages, which wait until the library is back.
-	local function ask(hearer, list, wants_answer)
+	-- wait_ms: instead of ANSWER_MS
+	local function ask(hearer, list, wants_answer, wait_ms)
 		if not wants_answer then return say("heard", 0, tostring(hearer), plain(list)) end
 		asked = asked + 1
 		local id = asked
 		say("heard", id, tostring(hearer), plain(list))
-		local give_up = now_ms() + ANSWER_MS
+		local give_up = now_ms() + (wait_ms or ANSWER_MS)
 		while not is_gone and now_ms() < give_up do
 			for index, message in ipairs(heard) do
 				if message.word == "answer" and message.id == id then
@@ -69,7 +70,7 @@ return function(outside)
 					return message.values
 				end
 			end
-			hear(200)
+			hear(#heard == 0 and wait_ms == math.huge and -1 or 200)
 		end
 		return nil
 	end

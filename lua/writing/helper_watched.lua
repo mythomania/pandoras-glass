@@ -54,7 +54,7 @@ end
 --: is_function(kinds.NewText, { Watcher }, { watching.Kind(helper.NewText, NewText) })
 function texts.NewText(value)
 	--: is(value, NewText)
-	return "NewText { name = " .. watching.quoted(value.name) .. ", content = " .. watching.content_text(value.content) .. " }"
+	return watching.fields("NewText", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.TextChange(watcher)
@@ -70,7 +70,7 @@ end
 --: is_function(kinds.TextChange, { Watcher }, { watching.Kind(helper.TextChange, TextChange) })
 function texts.TextChange(value)
 	--: is(value, TextChange)
-	return "TextChange { name = " .. watching.quoted(value.name) .. ", from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", text = " .. watching.content_text(value.text) .. " }"
+	return watching.fields("TextChange", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.TextPlace(_)
@@ -79,7 +79,7 @@ end
 --: is_function(kinds.TextPlace, { Watcher }, { watching.Kind(helper.TextPlace, helper.TextPlace) })
 function texts.TextPlace(value)
 	--: is(value, helper.TextPlace)
-	return "TextPlace { name = " .. watching.quoted(value.name) .. ", from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. " }"
+	return watching.fields("TextPlace", watching.field("name", watching.quoted(value.name)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)))
 end
 
 function kinds.Fix(watcher)
@@ -95,7 +95,7 @@ end
 --: is_function(kinds.Fix, { Watcher }, { watching.Kind(helper.Fix, Fix) })
 function texts.Fix(value)
 	--: is(value, Fix)
-	return "Fix { title = " .. watching.content_text(value.title) .. ", changes = " .. watching.list_text(texts.TextChange)(value.changes) .. " }"
+	return watching.fields("Fix", watching.field("title", watching.content_text(value.title)) .. watching.field("changes", watching.list_text(texts.TextChange)(value.changes)))
 end
 
 function kinds.ProblemKind(_)
@@ -146,7 +146,7 @@ end
 --: is_function(kinds.Problem, { Watcher }, { watching.Kind(helper.Problem, Problem) })
 function texts.Problem(value)
 	--: is(value, Problem)
-	return "Problem { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", kind = " .. texts.ProblemKind(value.kind) .. ", message = " .. watching.content_text(value.message) .. " }"
+	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("kind", texts.ProblemKind(value.kind)) .. watching.field("message", watching.content_text(value.message)))
 end
 function walks.Problem(value, visitor)
 	--: is(value, Problem)
@@ -168,7 +168,7 @@ end
 --: is_function(kinds.Completion, { Watcher }, { watching.Kind(helper.Completion, Completion) })
 function texts.Completion(value)
 	--: is(value, Completion)
-	return "Completion { label = " .. watching.content_text(value.label) .. ", explanation = " .. watching.optional_text(watching.content_text)(value.explanation) .. ", changes = " .. watching.list_text(texts.TextChange)(value.changes) .. " }"
+	return watching.fields("Completion", watching.field("label", watching.content_text(value.label)) .. watching.field("explanation", watching.optional_text(watching.content_text)(value.explanation)) .. watching.field("changes", watching.list_text(texts.TextChange)(value.changes)))
 end
 
 function kinds.Renaming(watcher)
@@ -184,7 +184,7 @@ end
 --: is_function(kinds.Renaming, { Watcher }, { watching.Kind(helper.Renaming, Renaming) })
 function texts.Renaming(value)
 	--: is(value, Renaming)
-	return "Renaming { at_byte = " .. watching.number_text(value.at_byte) .. ", new_name = " .. watching.content_text(value.new_name) .. " }"
+	return watching.fields("Renaming", watching.field("at_byte", watching.number_text(value.at_byte)) .. watching.field("new_name", watching.content_text(value.new_name)))
 end
 
 function kinds.OpenText(watcher)
@@ -277,7 +277,7 @@ end
 --: is_function(kinds.OpenText, { Watcher }, { watching.Kind(helper.OpenText, OpenText) })
 function texts.OpenText(value)
 	--: is(value, OpenText)
-	return "OpenText { name = " .. watching.quoted(value.name) .. ", content = " .. watching.content_text(value.content) .. " }"
+	return watching.fields("OpenText", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 function walks.OpenText(value, visitor)
 	--: is(value, OpenText)
@@ -330,6 +330,20 @@ function walks.Helper(value, visitor)
 	local take = visitor.Helper
 	if take then take(value) end
 end
+
+function M.Problem(value, watcher)
+	--: is(value, helper.Problem)
+	--: is(watcher, Watcher)
+	return kinds.Problem(watcher).wrap(value)
+end
+--: is_function(M.Problem, { helper.Problem, Watcher }, { helper.Problem })
+
+function M.OpenText(value, watcher)
+	--: is(value, helper.OpenText)
+	--: is(watcher, Watcher)
+	return kinds.OpenText(watcher).wrap(value)
+end
+--: is_function(M.OpenText, { helper.OpenText, Watcher }, { helper.OpenText })
 
 function M.Helper(value, watcher)
 	--: is(value, helper.Helper)
@@ -409,4 +423,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

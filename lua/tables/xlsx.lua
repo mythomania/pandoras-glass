@@ -1,27 +1,27 @@
 -- The tables of a spreadsheet of Excel (xlsx; ECMA-376, part 1), changed in place: only the cells that are others then.
 --
---   xlsx.tables({ tools, look, has_names }) -> a table.Tables: one for each sheet. tools: those of folders.zip. look(told): tells the file, a folder.File, as it is now
+--   xlsx.tables({ tools, look, has_names }) -> a table.Tables: one for each sheet. tools: those of files.formats.zip. look(told): tells the file, a file.File, as it is now
 --     has_names: whether the first row of each has the names of the columns; else they are called "A", "B" and so on
 --
 -- Rows without any cell aren't told, and a row can't be removed: whatever speaks of the rows below it, such as formulas, would have to change with it. Nothing here calculates: once a cell changes, no formula of the file has a
 -- result any more until a program has calculated all of them again, which Excel and LibreOffice do when they open it. A formula that others share, or that fills several cells, can't be changed.
 -- A moment can only be written where a cell is one already or, in a new row, where the file has a look for moments.
 local archives = require("documents.archive")
-local folders = require("folders.folder")
+local files = require("files.file")
 local results = require("results")
 local source = require("documents.source")
 local tables = require("tables.table")
 local tags = require("documents.tags")
-local zips = require("folders.zip")
+local zips = require("files.formats.zip")
 
 local M = {}
 
 --: local Value = tables.Value
 --: local Element = tags.Element
---: Options = { tools = zips.Tools, look = Function({ results.Told(folders.File) }, { results.Running }), has_names = Boolean }
+--: Options = { tools = zips.Tools, look = Function({ results.Told(files.File) }, { results.Running }), has_names = Boolean }
 --: Named = { name = String, path = String }
 -- looks: by the number that a cell has: whether it's one for moments. starts_1904: which day is 0
---: Book = { file = folders.File, archive = archives.Archive, sheets = List(Named), shared = List(String), looks = Map(Number, Boolean), starts_1904 = Boolean, parts = Map(String, String) }
+--: Book = { file = files.File, archive = archives.Archive, sheets = List(Named), shared = List(String), looks = Map(Number, Boolean), starts_1904 = Boolean, parts = Map(String, String) }
 -- Where a row is in the text of a sheet, and its number.
 --: Line = { from = Number, to = Number, number = Number }
 --: Cell = { column = Number, element = Element, value = Value, is_shared = Boolean }
@@ -405,13 +405,15 @@ function M.tables(options)
 		--: is(book, Book); is(sheet, Named); is(index, Number); is(text, String); is(gone, Set(String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String }, {}))
 		local texts = {}
 		--: is(texts, Map(String, String))
+		local replace = book.file.replace
+		if not replace then return fail(results.failed("this file can't be changed here")) end
 		-- With another name for its elements, what is written here would be something else.
 		if not text:find("<worksheet[%s>]") then return fail(results.failed("this sheet is written in a way that isn't known here")) end
 		texts[sheet.path] = text
 		forget_results(book, options, texts, index, gone, steps, fail, function()
 			steps.now(book.archive.write(texts, function(content)
 				if content.is ~= "done" then return fail(content) end
-				steps.now(book.file.replace(content.value, function(replaced)
+				steps.now(replace(content.value, function(replaced)
 					if replaced.is ~= "done" then return fail(replaced) end
 					next_(texts[sheet.path] or text)
 				end))

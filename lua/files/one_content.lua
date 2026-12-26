@@ -1,0 +1,109 @@
+-- What the formats have in common that pack one content as a whole, such as gzip: a Format of lua/files/inside.lua.
+--
+--   one_content({ tools, name, recognize, look }) -> the Format
+--     look(steps, file, fail, next_): next_(seen): what the file says about its content, how it's read (start: a Stream of files.unpacked), and how another one takes its
+--       place. pack: nil if it can't be written. pack() -> { piece(text, told): what is to be written for it, finish(told): what is behind all of them, close(): nobody goes on }
+local files = require("files.file")
+local insides = require("files.inside")
+local property = require("finding.property")
+local property = require("finding.property")
+local results = require("results")
+local unpacked = require("files.unpacked")
+
+--: local Running = results.Running
+--: Packer = { piece = Function({ String, results.Told(String) }, { Running }), finish = Function({ results.Told(String) }, { Running }), close = Function({}, {}) }
+--: Seen = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), details = List(property.Property), start = Function({}, { unpacked.Stream }), pack = Optional(Function({}, { Packer })) }
+--: Look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {})
+--: Options = { tools = results.Tools, name = String, recognize = Function({ files.File, results.Told(Boolean) }, { Running }), look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {}) }
+
+return function(options)
+	--: is(options, Options)
+	local tools = options.tools
+	-- What each is in. The content is the same one if that is.
+	local outer_of = weak_map() --: is(outer_of, Map(files.File, files.File))
+
+	local content_of
+	function content_of(outer, seen)
+		--: is(outer, files.File)
+		--: is(seen, Seen)
+		local read_part = unpacked.reader(tools, seen.start, seen.size_bytes)
+		local outer_replace, outer_in_pieces, pack = outer.replace, outer.replace_in_pieces, seen.pack
+		local content = { is_same_as = function(other)
+			local other_outer = outer_of[other]
+			return other_outer ~= nil and outer.is_same_as(other_outer)
+		end, size_bytes = seen.size_bytes, changed_at_unix_seconds = seen.changed_at_unix_seconds, is_program = nil, unpacks_before_bytes = outer.unpacks_before_bytes or 0, loses_if_changed = outer.loses_if_changed,
+			read_part = read_part, read = function() error("it's set below") end } --: is(content, files.File)
+		outer_of[content] = outer
+		content.read = function(told) return files.read_whole(content, told) end
+		if #seen.details > 0 then content.list_details = function(told) return results.later(tools, told, results.done(seen.details)) end end
+		local function replaced(steps, told)
+			--: is(steps, results.Steps)
+			--: is(told, results.Told(files.File))
+			return function(result)
+				--: is(result, results.Result(files.File))
+				if result.is ~= "done" then return told(result) end
+				local new = result.value
+				options.look(steps, new, function(trouble) told({ is = "unclear", why = "it was written, but can't be read again: " .. results.why(trouble) }) end, function(now) told(results.done(content_of(new, now))) end)
+			end
+		end
+		--: is_function(replaced, { results.Steps, results.Told(files.File) }, { results.Told(files.File) })
+		if pack and (outer_replace or outer_in_pieces) then
+			local pieces = outer_in_pieces ~= nil and not outer.is_size_needed_first
+			if outer_in_pieces and pieces then
+				content.is_size_needed_first = false
+				content.replace_in_pieces = function(coming, told)
+					local steps = results.steps()
+					steps.now(outer_in_pieces({ size_bytes = nil }, function(begun)
+						if begun.is ~= "done" then return told(begun) end
+						local writing, packer, came = begun.value, pack(), 0
+						local own_writing = { write = function(text, wrote)
+							local own = results.steps()
+							came = came + #text
+							own.now(packer.piece(text, function(packed) if packed.is == "done" then own.now(writing.write(packed.value, wrote)) else wrote(packed) end end))
+							return own.running
+						end, finish = function(finished)
+							if coming.size_bytes and came ~= coming.size_bytes then return results.later(tools, finished, results.failed(("%.0f bytes came, and not %.0f"):format(came, coming.size_bytes))) end
+							local own = results.steps_with_progress()
+							own.now(packer.finish(function(packed)
+								if packed.is ~= "done" then return finished(packed) end
+								own.now(writing.write(packed.value, function(written)
+									if written.is ~= "done" then return finished(written) end
+									own.now(writing.finish(replaced(own, finished)))
+								end))
+							end))
+							return own.running
+						end, give_up = function(gone)
+							packer.close()
+							return writing.give_up(gone)
+						end } --: is(own_writing, files.Writing)
+						told(results.done(own_writing))
+					end))
+					return steps.running
+				end
+			end
+			content.replace = function(text, told)
+				local in_pieces = content.replace_in_pieces
+				if in_pieces then return files.write_whole(function(begun) return in_pieces({ size_bytes = #text }, begun) end, text, files.PIECE, told) end
+				local steps, packer = results.steps_with_progress(), pack()
+				steps.now(packer.piece(text, function(first)
+					if first.is ~= "done" then return told(first) end
+					steps.now(packer.finish(function(last)
+						if last.is ~= "done" then return told(last) end
+						local all = first.value .. last.value
+						if outer_replace then return steps.now(outer_replace(all, replaced(steps, told))) end
+						if outer_in_pieces then steps.now(files.write_whole(function(begun) return outer_in_pieces({ size_bytes = #all }, begun) end, all, files.PIECE, replaced(steps, told))) end
+					end))
+				end))
+				return steps.running
+			end
+		end
+		return content
+	end
+	--: is_function(content_of, { files.File, Seen }, { files.File })
+
+	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
+		local steps = results.steps()
+		options.look(steps, file, told, function(seen) told(results.done({ is = "one content", file = content_of(file, seen) })) end)
+		return steps.running
+	end }
+end
