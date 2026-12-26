@@ -10,7 +10,7 @@ local html = require("documents.html")
 local results = require("results")
 local source = require("documents.source")
 local tags = require("documents.tags")
-local zip = require("files.formats.zip")
+local zips = require("files.formats.zip")
 
 local M = {}
 
@@ -39,7 +39,7 @@ end
 --: is_function(top_of, { String }, { Optional(tags.Element) })
 
 function M.reader(tools)
-	--: is(tools, zip.Tools)
+	--: is(tools, zips.Tools)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -124,6 +124,6 @@ function M.reader(tools)
 		return steps.running
 	end }
 end
---: is_function(M.reader, { zip.Tools }, { documents.Reader })
+--: is_function(M.reader, { zips.Tools }, { documents.Reader })
 
 return M

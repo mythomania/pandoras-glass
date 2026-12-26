@@ -13,7 +13,7 @@ local results = require("results")
 local source = require("documents.source")
 local tags = require("documents.tags")
 local schema = require("net.schema")
-local zip = require("files.formats.zip")
+local zips = require("files.formats.zip")
 
 local M = {}
 
@@ -906,7 +906,7 @@ end
 --: is_function(language_of, {}, { source.Language })
 
 function M.reader(tools)
-	--: is(tools, zip.Tools)
+	--: is(tools, zips.Tools)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
 		--: is(told, results.Told(results.WithLosses(documents.Document)))
@@ -1002,6 +1002,6 @@ function M.reader(tools)
 		return steps.running
 	end }
 end
---: is_function(M.reader, { zip.Tools }, { documents.Reader })
+--: is_function(M.reader, { zips.Tools }, { documents.Reader })
 
 return M

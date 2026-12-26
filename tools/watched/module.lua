@@ -168,6 +168,8 @@ function analyzed(own_declared)
 			end
 		end
 	end
+	-- A type can't only be another name for a second one.
+	if #calls == 1 then calls[1].type = "Call" end
 	local places = {}
 	for _, own in ipairs(order) do places_in(types[own], own, places, { [own] = true }) end
 	for _, call in ipairs(calls) do
@@ -194,10 +196,6 @@ function analyzed(own_declared)
 		for _, place in ipairs(other.all_places) do places[place] = true end
 	end
 	self.others = transitive
-	local count = #calls
-	for _, other in ipairs(transitive) do count = count + #other.calls end
-	-- A type can't only be another name for a second one.
-	if count == 1 and calls[1] then calls[1].type = "Call" end
 	local all_places = {}
 	for place in pairs(places) do all_places[#all_places + 1] = place end
 	table.sort(all_places)
@@ -330,7 +328,7 @@ function M.write(parse, name, read)
 	for _, other in ipairs(others_used) do for _, call in ipairs(other.calls) do union[#union + 1] = other.declared.short .. "_watched." .. call.type end end
 	-- Without anything to call, it only says what is content in what the calls of others are given.
 	local has_calls = #union > 0
-	if #union > 1 then put("--: Call = %s", "OneOf(" .. table.concat(union, ", ") .. ")") end
+	if #union > 1 or has_calls and union[1] ~= "Call" then put("--: Call = %s", #union > 1 and "OneOf(" .. table.concat(union, ", ") .. ")" or union[1]) end
 	put("--: Watcher = { %s%s }", has_calls and "began = watching.Began(Call)" .. (#all_places > 0 and ", " or "") or "", #all_places > 0 and ("keeps_content = Optional(Function({ %s }, { Boolean }))"):format(place_type) or "")
 	local things = {}
 	for _, own in ipairs(order) do if is_thing(types[own]) then things[#things + 1] = ("%s = Optional(Function({ %s }, {}))"):format(own, has_content(own) and own or short .. "." .. own) end end

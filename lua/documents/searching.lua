@@ -5,7 +5,7 @@
 --       most_bytes: larger files are told as "not searched"
 --   searching.by_name(formats) -> a format_of that goes by the end of the name
 --   Each is, by `is`:
---     "found": document, and all passages in it. "not searched": why. folder_names: the folders in which the file is, from the outside in
+--     "found": document, and all passages in it. "not searched": why. placed: the file, as a folder has it. folder_names: the folders in which it is, from the outside in
 --
 -- There is no index: each search reads everything again. Links aren't followed. What stands in pictures isn't found, unless the reader reads them.
 local documents = require("documents.document")
@@ -15,8 +15,8 @@ local results = require("results")
 local M = {}
 
 --: Search = { wanted = String, ignores_case = Boolean, reader = documents.Reader, format_of = Function({ String }, { Optional(documents.Format) }), most_bytes = Number }
---: Found = { is = "found", file = folders.PlacedFile, folder_names = List(String), document = documents.Document, passages = List(documents.Passage) }
---: NotSearched = { is = "not searched", file = folders.PlacedFile, folder_names = List(String), why = String }
+--: Found = { is = "found", placed = folders.PlacedFile, folder_names = List(String), document = documents.Document, passages = List(documents.Passage) }
+--: NotSearched = { is = "not searched", placed = folders.PlacedFile, folder_names = List(String), why = String }
 --: SearchResult = OneOf(Found, NotSearched)
 --: Waiting = { entry = folders.Entry, folder_names = List(String) }
 
@@ -86,12 +86,13 @@ function M.find(tools, folder, search, told)
 				if not format then return tools.wake(next_one, tools.now_ms()) end
 				local function skip(why)
 					--: is(why, String)
-					local result = { is = "not searched", file = entry, folder_names = folder_names, why = why } --: is(result, SearchResult)
+					local result = { is = "not searched", placed = entry, folder_names = folder_names, why = why } --: is(result, SearchResult)
 					tell(result)
 				end
 				--: is_function(skip, { String }, {})
 				local size = entry.file.size_bytes
-				if size and size > search.most_bytes then return skip("it's too large") end
+				if not size then return skip("nobody knows how large it is") end
+				if size > search.most_bytes then return skip("it's too large") end
 				steps.now(entry.file.read(function(content)
 					if content.is == "stopped" then return hear(content) end
 					if content.is ~= "done" then return skip(results.why(content)) end
@@ -101,7 +102,7 @@ function M.find(tools, folder, search, told)
 						local document = read.value.value
 						local passages = documents.find(document.blocks, search.wanted, search.ignores_case)
 						if #passages == 0 then return next_one() end
-						local result = { is = "found", file = entry, folder_names = folder_names, document = document, passages = passages } --: is(result, SearchResult)
+						local result = { is = "found", placed = entry, folder_names = folder_names, document = document, passages = passages } --: is(result, SearchResult)
 						tell(result)
 					end))
 				end))

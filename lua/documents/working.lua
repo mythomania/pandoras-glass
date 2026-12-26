@@ -16,9 +16,10 @@ local count = 0
 function M.with_files(work, files, steps, told, start)
 	--: is(work, Work); is(files, Map(String, String)); is(steps, results.Steps); is(told, results.Told(T))
 	--: is(start, Function({ folders.Folder, places.Place, Function({ results.Result(T) }, {}) }, {}))
-	local tries, add_folder = 0, work.folder.add_folder
-	if not add_folder then return told(results.failed("no folder can be made where this is worked on")) end
+	local tries = 0
+	local add_folder = work.folder.add_folder
 	local function begin()
+		if not add_folder then return told(results.failed("there is no place to work in")) end
 		count, tries = count + 1, tries + 1
 		local name = "working-" .. count
 		steps.now(add_folder(name, function(added)
@@ -33,6 +34,8 @@ function M.with_files(work, files, steps, told, start)
 			end
 			--: is_function(finish, { results.Result(T) }, {})
 			if not place then return finish(results.failed("this place can't be given to a program")) end
+			local add_file = own.add_file
+			if not add_file then return finish(results.failed("there is no place to work in")) end
 			local names = {}
 			--: is(names, List(String))
 			for one in pairs(files) do names[#names + 1] = one end
@@ -42,9 +45,7 @@ function M.with_files(work, files, steps, told, start)
 				local one = names[i]
 				if steps.is_stopped() then return finish({ is = "stopped" }) end
 				if not one then return start(own, place, finish) end
-				local add, file = own.add_file, { name = one, content = files[one] or "" } --: is(file, folders.NewFile)
-				if not add then return finish(results.failed("no file can be added where this is worked on")) end
-				steps.now(add(file, function(written)
+				steps.now(add_file({ name = one, content = files[one] or "" }, function(written)
 					if written.is ~= "done" then return finish(written) end
 					write(i + 1)
 				end))

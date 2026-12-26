@@ -158,7 +158,7 @@ local function make(tools, look, options, columns)
 		--: is(sheet, Sheet); is(from, Number); is(to, Number); is(text, String); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
 		local content = sheet.content:sub(1, from - 1) .. text .. sheet.content:sub(to)
 		local replace = sheet.file.replace
-		if not replace then return fail(results.failed("this file can't be replaced")) end
+		if not replace then return fail(results.failed("this file can't be changed here")) end
 		steps.now(replace(content, function(replaced)
 			if replaced.is ~= "done" then return fail(replaced) end
 			local by = #text - (to - from)
@@ -367,6 +367,7 @@ function M.tables(tools, folder, options)
 		end, { name = name:gsub("%.[cC][sS][vV]$", ""), separator = options.separator, has_names = options.has_names }, told)
 	end
 	--: is_function(open, { String, results.Told(tables.Table) }, { results.Running })
+	local add_file = folder.add_file
 	return { list = function(told)
 		--: is(told, results.Told(List(tables.Table)))
 		local steps = results.steps()
@@ -391,16 +392,14 @@ function M.tables(tools, folder, options)
 			go(1)
 		end))
 		return steps.running
-	end, add_table = options.has_names and function(new, told)
+	end, add_table = options.has_names and add_file and function(new, told)
 		--: is(new, tables.NewTable); is(told, results.Told(tables.Table))
 		if #new.column_names == 0 then return results.later(tools, told, results.failed("a table needs a column")) end
 		local values = {}
 		--: is(values, List(tables.Value))
 		for i, name in ipairs(new.column_names) do values[i] = name end
-		local add, file = folder.add_file, { name = new.name .. ".csv", content = line_of(values, options.separator) .. "\r\n" } --: is(file, folders.NewFile)
-		if not add then return results.later(tools, told, results.failed("no file can be added to this folder")) end
 		local steps = results.steps()
-		steps.now(add(file, function(added)
+		steps.now(add_file({ name = new.name .. ".csv", content = line_of(values, options.separator) .. "\r\n" }, function(added)
 			if added.is ~= "done" then return told(added) end
 			steps.now(open(new.name .. ".csv", told))
 		end))
