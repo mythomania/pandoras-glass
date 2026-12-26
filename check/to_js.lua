@@ -57,7 +57,7 @@ if is_page then
 end
 local outputs, problems, needed_by, module = compile({
 	paths = paths, handed = handed, known = known, replaced = replaced, repository = repository, read = read,
-	new_check = function() return checker(repository, outside.names, known, read, true) end,
+	store = outside.cache(), new_check = function() return checker(repository, outside.names, known, read, true) end,
 })
 if #problems > 0 then
 	if is_check then outside.print(("page: %d errors in the modules that a web page uses (docs/javascript.md)"):format(#problems)) end

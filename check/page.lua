@@ -9,6 +9,10 @@
 -- absolute. unix_time(): in seconds.
 local outside = ...
 local files, root = outside.files, outside.root .. "/"
+-- Loaded first, as nothing can be loaded once the cache is there.
+local programs = { ["to_js.lua"] = outside.load(outside.directory .. "to_js.lua"), ["javascript/one.lua"] = outside.load(outside.directory .. "javascript/one.lua") }
+-- What to_js.lua keeps is the same without these, so check/all has it too.
+local function cache() return outside.cache({ ["page.lua"] = true, ["javascript/one.lua"] = true }) end
 
 -- Where the sources of the page's program are.
 local SOURCES = { "check", "lua", "page" }
@@ -31,14 +35,14 @@ end
 -- What a program of this directory prints, as files by path: it begins each with "=== <path>".
 local function printed(program, arguments, input, read)
 	local all, lines = {}, nil
-	local own = setmetatable({ arguments = arguments, input = function() return input end, read = read, print = function(text)
+	local own = setmetatable({ arguments = arguments, cache = cache, input = function() return input end, read = read, print = function(text)
 		local path = text:match("^=== ([^\n]*)$")
 		if path then
 			lines = {}
 			all[#all + 1] = { path = path, lines = lines }
 		else lines[#lines + 1] = text .. "\n" end
 	end }, { __index = outside })
-	if not outside.load(outside.directory .. program)(own) then return nil end
+	if not programs[program](own) then return nil end
 	for _, one in ipairs(all) do one.text = table.concat(one.lines) end
 	return all
 end
@@ -63,7 +67,8 @@ end
 local function joined(all, one, directory)
 	return printed("javascript/one.lua", { ".", one }, "", function(path)
 		path = path:sub(3)
-		return all[path] or directory and files.read_file(directory .. "/" .. path) or error("cannot read " .. path, 0)
+		-- Nothing else that lies there, such as the source map of an earlier run.
+		return all[path] or directory and path == one and files.read_file(directory .. "/" .. path) or error("cannot read " .. path, 0)
 	end)
 end
 

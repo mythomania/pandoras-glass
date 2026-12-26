@@ -11,6 +11,8 @@ if not sys then return end
 local said = {}
 local ok, is_good = pcall(function()
 	return loadfile(root .. "/check/start.lua")({ sandbox = sandbox, directory = root .. "/check/", program = "page.lua", arguments = { "to=" .. to },
+		-- What didn't change since the last time isn't made again. Some MB for each version of the app, and at most twice `most` (KB).
+		kept_in = { directory = to:match("^(.*/)") .. "page parts/", most = 16 * 1024, files = sys.files, id = tonumber(parent) },
 		outside = { files = sys.files, root = root, unix_time = sys.unix_time, print_error = function(text) said[#said + 1] = text end } })
 end)
 sys.parent:write(ok and is_good and "done" or table.concat(said, "\n") .. (ok and "" or tostring(is_good)))
