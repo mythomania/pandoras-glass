@@ -163,6 +163,7 @@ local function written_on(on, text, picture, mark)
 	--: is(picture, Optional(String))
 	--: is(mark, Boolean)
 	if not picture and not mark then return { words(text) } end
+	if picture and text == "" and not mark then return { picture_of(on, picture, attributes(), "", nil) } end
 	local span = element("span", {}, { words(text) })
 	return picture and { picture_of(on, picture, attributes(), "", nil), span } or { span }
 end
@@ -257,6 +258,8 @@ local function plane_of(on, el, all, from, id)
 	local area = el.plane:area()
 	local is_stepped = on.options.is_stepped
 	if name and is_stepped and is_stepped(name) then inside[1] = element("picture", {}, {}) elseif name then inside[1] = picture_of(on, name, attributes(), "", nil) end
+	-- The script draws in it what lies over the picture (page/planes.js).
+	if el.over then inside[#inside + 1] = element("svg", { { "aria-hidden", "true" } }, {}) end
 	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
 	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end
 	return element("figure", all:add("role", "group"):add("aria-label", el.label):add("tabindex", "0"):add("style", M.plane_style(el)).list, { element("span", {}, inside) }, from)
@@ -395,7 +398,7 @@ local function thing(on, el)
 		return { element("a", all:add("tabindex", on.is_in_list and "-1" or nil):add("href", el.to):add("aria-label", el.label ~= el.text and el.label or nil).list, written_on(on, el.text, el.picture, false), from) }
 	elseif el.kind == "button" then
 		local keys, items, opens, closes = shortcuts(el.keys), el.menu, el.opens, el.closes
-		all:add("type", "button"):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
+		all:add("type", "button"):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("title", el.text == "" and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
 		if items then all:add("aria-haspopup", "menu"):add("popovertarget", "menu:" .. id)
 		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
 		elseif closes then all:add("command", "close"):add("commandfor", dialog_id(on.options, closes)) end

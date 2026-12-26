@@ -8,6 +8,7 @@
 --   popups:belong_to(surface, xdg_surface, layer): the window has new objects; layer: the wayland.layer that it's pinned with
 --   popups.seat: the wl_seat, or nil; popups.serial: of the last press or key
 --     release, which a grab needs, or nil
+--   popups:blurs_by(blurred): the wayland.blur of the window; nil: the compositor can't blur
 --   popups:open(parent, place) -> popup, or nil and why; parent: a popup, or nil
 --     for the window; place: as for window.window's open_popup
 --   popups:find(surface) -> the popup of a wl_surface, or nil. popups:own(popup) -> the same popup with this module's type, or nil
@@ -16,6 +17,7 @@
 --   popup.surface: its wayland.surface
 --   everything else: see window.window
 local bit = require("bit")
+local blurs = require("wayland.blur")
 local layers = require("wayland.layer")
 local lists = require("draw.list")
 local region = require("draw.region")
@@ -144,7 +146,7 @@ function Popups:open(parent, place)
 	-- was last sent. short: a place that didn't fit in what the parent showed.
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
 		grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
-		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil }, Popup)
+		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, blurred = nil }, Popup)
 	local function measure()
 		local scale = surface.scale
 		popup.w, popup.h, popup.scale = surface.w, surface.h, scale
@@ -185,6 +187,11 @@ function Popups:belong_to(surface, xdg_surface, layer)
 	--: is(xdg_surface, Optional(Number))
 	--: is(layer, Optional(layers.Layer))
 	self.surface, self.xdg_surface, self.layer = surface, xdg_surface, layer
+end
+
+function Popups:blurs_by(blurred)
+	--: is(blurred, Optional(blurs.Blur))
+	self.blurred = blurred
 end
 
 function Popups:find(surface)
@@ -273,6 +280,21 @@ function Popup:show(list, changed)
 	if self.configured and not self.closed then self.surface:show(list, changed) end
 end
 
+-- What is over the window is drawn with its effects by the window itself (backdrop.behind).
+function Popup:blur(parts)
+	--: is(parts, List(popups.Part))
+	local all, surface = self.popups, self.surface
+	local of_window = all.blurred
+	if self.closed or not of_window or not self.blurred and (#parts == 0 or not of_window.can) then return false end
+	local own = self.blurred or of_window:another() --: is(own, blurs.Blur)
+	self.blurred = own
+	local x, y = self:offset()
+	local window = all.surface
+	local but = { x = -x, y = -y, w = window.shown_w or window.logical_w, h = window.shown_h or window.logical_h } --: is(but, popups.Rect)
+	return own:set(surface.id, parts, but)
+end
+--: is_function(Popup.blur, { Popup, List(popups.Part) }, { Boolean })
+
 function Popup:move_later()
 	local later = self.later
 	if later and self.surface.shown_w then
@@ -327,6 +349,8 @@ function Popup:finish(told)
 			break
 		end
 	end
+	local blurred = self.blurred
+	if blurred then blurred:leave() end
 	conn:destroy(self.id, 0)
 	conn:destroy(self.xdg_surface, 0)
 	self.surface:close()
@@ -345,5 +369,5 @@ return function(shared, wm, surface, xdg_surface, tell)
 	local list = {}
 	--: is(list, List(Popup))
 	return setmetatable({ shared = shared, wm = wm, surface = surface, xdg_surface = xdg_surface, tell = tell, list = list, layer = nil,
-		seat = nil, serial = nil }, Popups)
+		seat = nil, serial = nil, blurred = nil }, Popups)
 end

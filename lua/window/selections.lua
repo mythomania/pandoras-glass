@@ -11,8 +11,9 @@ local latin1 = require("window.latin1")
 -- keeps: the types from which the others can be produced again, for a clipboard history; nil: all of them.
 --: Offered = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), ended = Optional(Function({ Boolean }, {})), keeps = Optional(List(String)) }
 -- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
+-- read_part(type, most, fn) -> stop: the same, but fn(nil) as soon as there are more than `most` bytes; not called after stop(). nil: not supported here.
 -- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.
---: Given = { types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), take = Function({ Optional(String) }, {}), done = Function({}, {}) }
+--: Given = { read_part = Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })), types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), take = Function({ Optional(String) }, {}), done = Function({}, {}) }
 --: Hear = Function({ Optional(Given) }, {})
 
 

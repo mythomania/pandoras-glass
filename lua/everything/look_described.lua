@@ -176,6 +176,7 @@ return function(ids, cards)
 	return record({
 		field("graphics_card", { is = "text", choices = graphics }, "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
 		field("color_notation", { is = "text", choices = written }, "How picked colors are written: " .. table.concat(shown, ", ") .. "."),
+		field("preview_drops_mb", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),
 		field("light", partial, "Only with the light theme."),

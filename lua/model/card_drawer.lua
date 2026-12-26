@@ -45,7 +45,7 @@ local BOXES = 8192
 -- Toward the light, and how strong it and the light from everywhere are (gpu.solid's reals).
 local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.15
 
-local floor, max, min = math.floor, math.max, math.min
+local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local function megabytes(bytes)
 	--: is(bytes, Number)
@@ -155,21 +155,23 @@ return function(o)
 			reals:set(start + 24, ABOVE)
 			reals:set(start + 25, BELOW)
 			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, w, h), true, o.now_ms()
-			local function cost(count, wide, high) return solid.cost(own.costs, count, wide, high) end
+			local function cost(count, pixels) return solid.cost(own.costs, count, pixels) end
 			--: is(cost, pieces.Cost)
 			-- The draws of the next order, and how many numbers they are.
 			local list, at, counted = {}, 0, 0
 			--: is(list, List(Number))
-			local function add(draw, first, count, x, y, wide, high)
+			local function add(draw, first, count, x, y, wide, high, pixels)
 				local one = draws[draw]
 				if not one then return end
-				counted = counted + cost(count, wide, high)
+				counted = counted + cost(count, pixels)
 				local known = one.image and pictures[one.image]
 				list[at + 1], list[at + 2], list[at + 3], list[at + 4] = records, known and known.id or 0, one.blends and 1 or 0, count
 				list[at + 5], list[at + 6], list[at + 7], list[at + 8] = x, y, wide, high
-				list[at + 9], list[at + 10], list[at + 11], list[at + 12] = one.at, 0, first, 0
-				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 9 + i] = constants:get(i) end
-				at = at + 8 + solid.CONSTANTS
+				-- 32 bits. So many never fit into an order with a limit.
+				list[at + 9] = min(2 ^ 32 - 1, ceil(pixels))
+				list[at + 10], list[at + 11], list[at + 12], list[at + 13] = one.at, 0, first, 0
+				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 10 + i] = constants:get(i) end
+				at = at + 9 + solid.CONSTANTS
 			end
 			--: is(add, pieces.Add)
 			local function piece()
@@ -205,6 +207,9 @@ return function(o)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
 			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "the picture is too large") end
+			local how = pieces.check(function(index) return draws[index] end, projection.to_screen)
+			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
+			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
 			draw_since(projection, w, h, done, o.now_ms())
 		end
 
@@ -283,7 +288,7 @@ return function(o)
 						local result = now.check_more(ELEMENTS)
 						local is_over = true
 						if result.is == "sound" then
-							primitive.least, primitive.most, primitive.boxes = result.least, result.most, result.boxes
+							primitive.least, primitive.most, primitive.boxes, primitive.sizes = result.least, result.most, result.boxes, result.sizes
 							local set = sound[mesh] or {}
 							--: is(set, Set(Number))
 							set[number], sound[mesh] = true, set

@@ -52,20 +52,27 @@ M.reals = { "to_screen_0", "to_screen_1", "to_screen_2", "to_screen_3", "to_scre
 --: is(M.reals, List(String))
 M.CONSTANTS = #M.constants + #M.reals
 -- How long the draws of one order can take at most. A card can't be interrupted: the kernel resets it after some
--- seconds, for all programs. So nothing is submitted that could take long, whatever is in a file. Of a draw it's only
--- known that each triangle covers no more than the scissor rectangle, once. Costs: of one fragment, one vertex and one
+-- seconds, for all programs. So nothing is submitted that could take long, whatever is in a file. A triangle covers
+-- no more than the scissor rectangle, once, and whoever knows its size can give a lower limit. Costs: of one fragment, one vertex and one
 -- draw (ms), as this card was measured to have them (gpu.solid_costs).
 -- longest: the most that the draws of an order may cost together (ms).
 --: Costs = { fragment = Number, vertex = Number, draw = Number, longest = Number }
 -- `longest` on a card, with much room to what a kernel allows, as a measurement can be off; and on a driver that calculates
 -- on the processor, which nothing resets: none, and whoever fills orders there follows how long they take (model.card_drawer).
 M.ON_CARD, M.ON_PROCESSOR = 50, 1e12
--- count: of vertices. w, h: of the scissor rectangle. At its edges, whole blocks of 2x2 are calculated.
-function M.cost(costs, count, w, h)
-	--: is(costs, Costs); is(count, Number); is(w, Number); is(h, Number)
-	return count / 3 * (w + 2) * (h + 2) * costs.fragment + count * costs.vertex + costs.draw
+-- count: of vertices. pixels: at most so many fragments are calculated for all triangles together.
+function M.cost(costs, count, pixels)
+	--: is(costs, Costs); is(count, Number); is(pixels, Number)
+	return pixels * costs.fragment + count * costs.vertex + costs.draw
 end
---: is_function(M.cost, { Costs, Number, Number, Number }, { Number })
+--: is_function(M.cost, { Costs, Number, Number }, { Number })
+-- The most fragments of `count` vertices in a scissor rectangle of w x h. At the edges of a triangle, whole blocks of 2x2 are calculated.
+function M.most_pixels(count, w, h) return count / 3 * (w + 2) * (h + 2) end
+--: is_function(M.most_pixels, { Number, Number, Number }, { Number })
+-- The same for `count` vertices whose triangles have these areas and perimeters on the screen, in sum (pixels). The blocks that a triangle
+-- touches lie within 2 sqrt(2) of it, the diagonal of a block, so they cover at most area + 2 sqrt(2) perimeter + 8 pi. Twice the perimeter is for the edges that clipping adds.
+function M.pixels_of(count, area, perimeter) return area + 4 * math.sqrt(2) * perimeter + count / 3 * 8 * math.pi end
+--: is_function(M.pixels_of, { Number, Number, Number }, { Number })
 -- What the vertex stage hands on: place in the scene, normal, uv, color, and the word of the draw's table.
 M.between = { 3, 3, 2, 4, 0 }
 --: is(M.between, List(Number))

@@ -1,40 +1,4 @@
 #!/bin/sh
-# build <directory> [handed=file.lua:Type] [one=file.js] [file.lua]...: writes what is in page/ into the directory, and as JavaScript the files, what the
-# JavaScript in page/ imports, and all that those require. Needs nothing but what is in the repository.
-# handed: the type of what a program hands to the page. Then handed.js in the directory has the stand-ins, and beside the
-# directory, handed.lua is what the program gives the line, and `stamp` tells which page belongs to it, as stamp.js does there.
-# one: a module of the page, which may lie in the directory already. All that it imports is put into it, so that a browser asks only for that.
-set -eu
+# build <directory> [handed=file.lua:Type] [one=file.js] [file.lua]...: makes a page, as check/page.lua says. Needs nothing but what is in the repository.
 here=$(cd "$(dirname "$0")" && pwd)
-case $1 in /*) out=$1 ;; *) out=$PWD/$1 ;; esac
-shift
-cd "$here/.."
-mkdir -p "$out"
-one=
-for file; do
-	shift
-	case $file in one=*) one=${file#one=} ;; *) set -- "$@" "$file" ;; esac
-done
-all=$(mktemp)
-trap 'rm -f "$all"' EXIT
-find . -name .git -prune -o \( -name '*.lua' -o -path './page/*.js' \) -printf '%P\0' | LC_ALL=C sort -z |
-	check/run to_js.lua --page "$@" > "$all"
-write_all() {
-	awk -v out="$out" '
-		/^=== / { if (file) close(file); file = out "/" substr($0, 5); dir = file; sub("/[^/]*$", "", dir); system("mkdir -p \"" dir "\""); next }
-		{ print > file }' "$all"
-}
-write_all
-find page -name '*.js' | while read -r file; do
-	mkdir -p "$out/$(dirname "${file#page/}")"
-	cp "$file" "$out/${file#page/}"
-done
-case " $* " in *" handed="*)
-	stamp=$({ cd "$out" && find . -name '*.js' ! -path ./stamp.js | LC_ALL=C sort | xargs cat ../handed.lua; } | sha256sum | cut -c1-32)
-	echo "$stamp" > "$out/../stamp"
-	echo "export default \"$stamp\";" > "$out/stamp.js" ;;
-esac
-if [ "$one" ]; then
-	check/run javascript/one.lua "$out" "$one" > "$all"
-	write_all
-fi
+exec "$here/../bin/luajit" "$here/build.lua" "$here/.." "$@"

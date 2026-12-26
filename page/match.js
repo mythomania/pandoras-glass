@@ -38,7 +38,7 @@ export function leave(node) {
 
 /** @param {Wanted} piece */
 function create(piece) {
-	const node = document.createElement(piece.tag);
+	const node = piece.tag === "svg" ? document.createElementNS("http://www.w3.org/2000/svg", "svg") : document.createElement(piece.tag);
 	match(node, piece);
 	return node;
 }
@@ -131,8 +131,8 @@ export function match(node, piece) {
 		if (node.textContent !== first.text && !(before && node instanceof HTMLTextAreaElement)) node.textContent = first.text;
 	} else {
 		if (before?.children[0]?.kind === "words" && !(node instanceof HTMLTextAreaElement)) node.replaceChildren();
-		// The lines of a table are those of rows.js, and the tiles of a picture those of tiles.js.
-		if (piece.tag === "picture") return;
+		// The lines of a table are those of rows.js, the tiles of a picture those of tiles.js, and what is in an SVG that of planes.js.
+		if (piece.tag === "picture" || piece.tag === "svg") return;
 		const is_table = piece.from?.is === "thing" && piece.from.thing.kind === "table";
 		match_all(node, is_table ? piece.children.slice(0, 1) : piece.children, is_table ? node.children[1] : null);
 	}

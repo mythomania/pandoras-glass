@@ -97,6 +97,41 @@ If another program has changed the file, it isn't overwritten: the window offers
 - Deleted files go to the system's trash (`files/trash.lua`).
 - **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
 
+**Dropping from other programs** (`loose/taking.lua`, `everything/pasting.lua`). Of several types, the file's own bytes come before converted ones, and a picture before its address. The page and the address are kept as properties (`xdg.origin.url`, `everything/origins.lua`).
+- Dropped on a folder it's saved there, on a folder's item in that folder. On a window that has no use for it, it opens as its own window.
+- Firefox 160 only gives pictures that it encoded again (PNG or JPEG, so a GIF is a still), whatever types it offers. "Download original" (`net/downloading.lua`, up to 256 MB) fetches the address; nothing is fetched without that. Chromium gives the original bytes.
+- A link becomes a `.url` file with a view of its own (`ways/link.lua`): open, copy the address, download.
+- **While something is held over a folder,** it's shown faded in its place there (`everything/held.lua`): one file of this computer, or a picture of up to `preview_drops_mb` (look.json, 16 MB; 0: never). It's read once the pointer has been over the window for 0.2 s, reading stops when it leaves, and nothing is written. Once shown, it keeps its space, and what moved under the pointer because of it isn't taken as the target until the pointer moves by 8 pixels.
+- **Empty space of the desktop:** "Accept drops on the desktop" puts a transparent surface below all windows (`everything/drop_surface.lua`). It's off at first, as Wayland has one input region for the pointer and for drags: the wallpaper and a shell's own background get no clicks while it's on.
+- **A shell can pass on what was dropped on it:** `bin/everything drop=-` reads `{ "screen": name, "x": , "y": , "data": { type: base64 } }` from its input (`everything/handed_over.lua`); `drop=FILE` reads it from a file. All types that were offered can be included. If the program isn't running, it's started and the command still ends at once. For quickshell, with `QtQuick`, `Quickshell`, `Quickshell.Io` and `Quickshell.Wayland`:
+
+```qml
+PanelWindow { // one per screen, such as an existing background window
+	id: background
+	WlrLayershell.layer: WlrLayer.Background
+	DropArea {
+		anchors.fill: parent
+		onDropped: drop => {
+			const data = {}
+			for (const type of drop.formats)
+				if (/^(image|text)\/|^application\/(octet-stream|x-moz-file-promise-)/.test(type))
+					data[type] = String(Qt.btoa(drop.getDataAsArrayBuffer(type)))
+			handOver.drop = JSON.stringify({ screen: background.screen.name, x: drop.x, y: drop.y, data: data })
+			handOver.running = true
+			drop.accept(Qt.CopyAction)
+		}
+	}
+	Process {
+		id: handOver
+		property string drop
+		command: ["/path/to/bin/everything", "drop=-"]
+		stdinEnabled: true
+		onStarted: { write(drop); stdinEnabled = false }
+		onExited: stdinEnabled = true
+	}
+}
+```
+
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 
 ## Windows and starting

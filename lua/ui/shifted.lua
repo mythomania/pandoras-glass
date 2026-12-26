@@ -51,6 +51,8 @@ local function paint(p, x, y)
 		return { kind = "conic", x = p.x + x, y = p.y + y, angle = p.angle, stops = p.stops }
 	elseif p.kind == "steps" then
 		return { kind = "steps", of = p.of, number = p.number, x = p.x + x, y = p.y + y, w = p.w, h = p.h, seen = p.seen, scaling = p.scaling }
+	elseif p.kind == "planes" then
+		return { kind = "planes", of = p.of, x = p.x + x, y = p.y + y, w = p.w, h = p.h, scaling = p.scaling }
 	else
 		return { kind = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, tiled = p.tiled, cut = p.cut, sides = p.sides }
 	end

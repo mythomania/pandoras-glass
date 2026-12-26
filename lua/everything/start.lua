@@ -2,6 +2,8 @@
 --
 --   bin/everything           opens finding, if it runs already: something for a key of the desktop
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
+--   bin/everything drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as everything.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
+--                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 --   bin/everything change=PATH  the same, and it can be changed there
@@ -16,16 +18,27 @@ local function log(message)
 	io.stderr:write(message, "\n")
 end
 local state, on_web, on_web_changes
+local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 local named, is_path = {}, false
 for _, one in ipairs(arg) do
 	local where = not is_path and one:match("^state=(.+)$")
 	local shares = not is_path and one:match("^web=(.+)$")
 	local changes = not is_path and one:match("^change=(.+)$")
+	local from = not is_path and one:match("^drop=(.+)$")
 	if where then state = where
+	elseif from then
+		local file, trouble = io.stdin, nil
+		is_handed = from == "-"
+		if from ~= "-" then file, trouble = io.open(from, "rb") end
+		if not file then
+			log("Can't read what was dropped: " .. tostring(trouble))
+			os.exit(1)
+		end
+		dropped = file:read("*a")
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
@@ -43,15 +56,16 @@ if jit.os == "Linux" and not state and not on_web then
 	local asks = require("everything.asked")
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
-		if #wanted > 0 or token then
-			is_passed = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put(wanted, token) == true
-		end
-		if (is_passed or #wanted == 0 and not token) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
+		if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
+		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
+		if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
 		end
 	end
 end
+local own_state = state
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
 local home = sys.home
 if state then
@@ -66,6 +80,12 @@ for _, one in ipairs(not_there) do log(one) end
 if #named > 0 and #wanted == 0 then os.exit(1) end
 -- Before it's known which instance opens them, so that none is lost when several are started at once.
 local token = sys.launch_token()
+if dropped then
+	local ok, trouble = asked.put_given(dropped, token)
+	if not ok then log("Can't pass on what was dropped: " .. tostring(trouble)) end
+end
+-- Here no instance runs: it would have been told above.
+if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(root .. "/bin/everything") or root .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
 if (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
@@ -73,12 +93,17 @@ end
 
 local program, sharing, indexes, windows
 local function hear_asked(is_start)
-	local paths, by = {}, nil
+	local paths, by, is_given = {}, nil, false
 	for _, one in ipairs(asked.take()) do
 		for _, path in ipairs(one.paths) do paths[#paths + 1] = path end
 		by = one.token or by
+		if one.given then
+			is_given = true
+			local it, trouble = require("everything.handed_over").read(one.given, function(fn) sys.wake(fn, sys.now_ms()) end)
+			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
+		end
 	end
-	if #paths > 0 or not is_start then program.asked(paths, by) end
+	if #paths > 0 or not is_start and not is_given then program.asked(paths, by) end
 end
 -- Until the program is there, what is asked for waits in its folder.
 local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false) end end)
@@ -544,7 +569,7 @@ local function model_beside(path, names, into, done)
 	go_on()
 end
 local model_card, read_model = sys.model_card, sys.read_model
-local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory,
+local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory, wake = sys.wake,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done) sys.read_picture(from, {}, done) end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
@@ -557,12 +582,13 @@ local ways = {
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of }), draw = function(wanted)
 		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, pick_color = wanted.pick_color, saved = wanted.saved, style = letters, palette = shipped.palette })
 	end }),
-	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
+	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
+	require("everything.ways.link")(),
 	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
 	require("everything.ways.unknown")(),
 }
@@ -572,7 +598,7 @@ if model_way then table.insert(ways, 4, model_way) end
 -- Sharing with other devices ---------------------------------------------------------------------------
 --
 -- Off until the person turns it on.
-local tiles
+local tiles, notebook_folders
 -- What each device has done, for as long as the program runs.
 local histories, made_pictures, open_models = {}, {}, {}
 local model_writer = nil
@@ -587,9 +613,12 @@ local function begin_shared(now, gives, device, is_private)
 	end
 	local editing = require("everything.editing_pictures")
 	made_pictures[device] = made_pictures[device] or editing.made()
+	local function notebooks_in(outer, label, is_single)
+		return function() return require("everything.shared_notebooks").of(notebook_folders(), outer, label, is_single) end
+	end
 	local function edits_of(shared)
 		local originals = shared.originals
-		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], originals = originals,
+		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, pixels = pixels_of, made = made_pictures[device], originals = originals,
 			without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
 	end
 	local function models_of(shared, is_alone)
@@ -608,28 +637,46 @@ local function begin_shared(now, gives, device, is_private)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
 	if kind == "dir" then
 		local own = limited(disk.at(path), path, false)
-		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false) }
+		return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false) }
 	end
 	if kind == "file" and name then
 		place = place == "" and "/" or place
 		local own = limited(require("folders.single")(disk.at(place), name), place, true)
-		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
+		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
 -- By where the sources are, as several versions can be installed.
 local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(root) or root)):sub(1, 16) .. ".js"
 local function prepare(told)
-	sys.network.program("/bin/sh", { root .. "/page/app", script_path }, { "PATH=" .. (os.getenv("PATH") or "/usr/bin:/bin"), "LC_ALL=C" }).open(function(stream, trouble)
-		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
-		stream:watch(function()
-			local text, why = stream:read(65536)
-			if text then return end
-			stream:close()
-			-- After an error, an older page is still there, which might not fit.
-			told(why ~= "closed" and "The web page can't be built: " .. tostring(why) or nil)
-		end)
+	local stream, trouble = sys.build_page(script_path)
+	if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+	stream:watch(function()
+		local text, why = stream:read(65536)
+		if text == "" then return end
+		stream:close()
+		-- After an error, an older page is still there, which might not fit.
+		told(text ~= "done" and "The web page can't be built: " .. tostring(text or why) or nil)
 	end)
+end
+-- Sources of the search window that both this computer's own one and pages have. Each reading is loaded when a text is first read by it.
+local function reading_sources()
+	local searched, out = require("everything.sources"), {}
+	for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
+		local said = shipped.sources[one.id]
+		if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
+	end
+	return out
+end
+-- Notes are files, found as files are; no notebook is opened (everything.note_files says why). o: as everything.notes_source has it, without what it's called
+local function note_sources(o)
+	local out, notes, tasks, tools = {}, shipped.sources.notes, shipped.sources.tasks, { now_ms = sys.now_ms, wake = sys.wake }
+	if notes then out[#out + 1] = require("everything.notes_source").new({ id = "notes", label = notes.label, scope = notes.scope, folders = o.folders, look = o.look, has_texts = o.has_texts, path_of = o.path_of, read = o.read, open = o.open }) end
+	if tasks then
+		local tasks_of = require("everything.note_files").tasks(tools, require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), require("boards.canvas").reader(tools))
+		out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = o.folders, look = o.look, path_of = o.path_of, read = o.read, open = o.open, tasks_of = tasks_of })
+	end
+	return out
 end
 -- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.
 local function serve(now, bases, devices, keep)
@@ -637,7 +684,15 @@ local function serve(now, bases, devices, keep)
 	if not script then return nil, "The web page couldn't be built." end
 	local tools = { now_ms = sys.now_ms, wake = sys.wake }
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
-	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
+	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+		local others, places = reading_sources(), require("everything.shared_notebooks").new(tools, reach, one, shared)
+		local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return indexes.place(path) end })
+		for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()
+			for _, notebook in ipairs(shared()) do if notebook.path and indexes.place(notebook.path) then return true end end
+			return false
+		end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
+		return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
+	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end
@@ -646,7 +701,7 @@ end
 -- kind: "obsidian" for Markdown files, which is what one without a kind is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
 local NOTEBOOK_KINDS = { obsidian = true, logseq = true, org = true }
 local notebooks_path = settings .. "/notebooks.json"
-local function notebook_folders()
+function notebook_folders()
 	local json = require("web.json")
 	local read = json.read_any(sys.files.read_file(notebooks_path) or "")
 	local list = type(read) == "table" and read.is == "object" and read.fields.folders
@@ -790,7 +845,10 @@ watch_desktop()
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
-program = require("everything.program").new({ target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+-- Downloads are held in memory until they're complete.
+local MOST_DOWNLOADED = 256 * 1024 * 1024
+program = require("everything.program").new({ stands = sys.stands, origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
+	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = MOST_DOWNLOADED }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
@@ -821,16 +879,8 @@ program = require("everything.program").new({ target_of = target_of, pick_color 
 		return { keys = sys.keys, hint = hint }
 	end)(),
 	sources = (function()
-		local searched = require("everything.sources")
-		local out = {} --: is(out, List(searched.Source))
-		-- Each is loaded when a text is first read by it.
-		for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
-			local said = shipped.sources[one.id]
-			if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
-		end
-		local notes = shipped.sources.notes
-		if notes then
-			-- Notes are files, found as files are; no notebook is opened (everything.note_files says why).
+		local out = reading_sources()
+		do
 			local tools = { now_ms = sys.now_ms, wake = sys.wake }
 			local look = looking.new({ tools = tools, reach = reach, types = types, roots = function()
 				local roots = {}
@@ -839,12 +889,7 @@ program = require("everything.program").new({ target_of = target_of, pick_color 
 			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names.of })
 			local function read(folder, paths, told) return require("notes.in_folder").read(tools, disk.at(folder.path), paths, told) end
 			local function open(at, title) program.open(at, title) end
-			out[#out + 1] = require("everything.notes_source").new({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })
-			local tasks = shipped.sources.tasks
-			if tasks then
-				local tasks_of = require("everything.note_files").tasks(tools, require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), require("boards.canvas").reader(tools))
-				out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, look = look, path_of = on_disk.path_of, read = read, open = open, tasks_of = tasks_of })
-			end
+			for _, one in ipairs(note_sources({ folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
@@ -854,7 +899,7 @@ program = require("everything.program").new({ target_of = target_of, pick_color 
 		end
 		return out
 	end)(),
-	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names.of }) end })
 

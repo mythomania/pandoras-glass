@@ -371,32 +371,39 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    empties the picture, the depth stays with the picture between them, and the last one reads it back. A large draw is made in parts (the
    constant `first` of `gpu.solid`).
 
-   **An order has a strict limit of 50 ms** (2 s on the software driver, which no kernel resets)**.** What a triangle costs depends on how many pixels it covers, and nothing in a file can be trusted to say
-   that. So each draw gets a scissor rectangle, and is counted as if each of its triangles covered all of it, at the highest cost of a fragment and
-   of a vertex (`gpu.solid`'s `cost`). Those costs are measured on the card when the process for models starts (`lua/gpu/solid_costs.lua`): each fragment
-   is lit, blended and reads four texels that aren't in a cache, each vertex reads all its attributes from elsewhere in 32 MB, and each triangle covers a pixel or two. This took under
-   200 ms with everything else that the start does. `lua/model/pieces.lua` fills an order until the sum reaches the limit; `lua/gpu/card.lua` calculates the sum again and refuses an order
-   above it. The rectangle comes from a box around every 128 triangles, which is only a hint: a wrong box cuts the picture and never makes an order
-   long. A triangle that alone is above the limit is drawn once for each part of its rectangle. What isn't in the sum is emptying and
-   reading the picture, which depends on its size alone, and what other programs do on the card. A frame that isn't done after 10 s is given up, and
-   the window says that the model takes too long to draw.
+   **An order has a strict limit of 50 ms on a card.** What a triangle costs depends on how many pixels it covers, so every draw is counted before it's sent, at the highest
+   cost of a fragment and of a vertex (`gpu.solid`'s `cost`). Those costs are measured on the card when the process for models starts (`lua/gpu/solid_costs.lua`):
+   each fragment is lit, blended and reads four texels that aren't in a cache, each vertex reads its attributes from elsewhere in 128 MB, and each triangle covers a pixel or
+   two. The start takes 0.2 s with it on the built-in graphics and 0.5 s on the software driver. `lua/model/pieces.lua` fills an order until the sum reaches the limit;
+   `lua/gpu/card.lua` calculates the sum again and refuses an order above it. What isn't in the sum is emptying and reading the picture, which depends on its size alone, and what
+   other programs do on the card. A picture that isn't done after 10 s is given up, and the window says that the model takes too long to draw.
 
-   On the built-in graphics of the 9900X (3.1 ns for a fragment, 12.5 ns for a vertex, at worst), a scene with 20 draws took 8 orders since its window opened,
-   the longest 0.8 ms; a torus with a million triangles 45, the longest 8 ms. Models are drawn on the card that draws windows, and by the software driver if
-   none does; `MODELS_ON` in the environment names another for trials.
+   **How many fragments a draw can have at most** has two limits, and the smaller one counts:
+   - Each triangle covers at most the draw's scissor rectangle, which comes from a box around every 128 triangles. The card enforces it.
+   - `scene.check_primitive` calculates the box from the same bytes that are drawn, and with it the sum of the triangles' areas and perimeters. On the screen, a length within the box
+     grows at most by the largest derivative of the projection there, and an area by its square. A triangle of area A and perimeter P touches 2x2 blocks of at most
+     A + 2√2 P + 8π pixels; P counts twice for the edges that clipping adds. Where the box reaches behind the viewer, only the rectangle counts.
+     This sum is calculated in the app's process (`lua/model/pieces.lua`) and the card's process takes it as given, so the limit is as strict as that arithmetic.
+   - The app calculates with 64-bit numbers and the card finds each corner with 32-bit ones. Far from the origin the card's corners land on a coarse grid, so a triangle
+     that is small in the file can be large on the card: 0.02-unit triangles in a node moved by 2^26 were drawn 500 pixels wide. So `pieces.lua` works out how far a corner
+     can be off on the screen (2^-20 of the sizes of everything that's added up for it), widens the rectangle and each triangle by that, and where it's half of the
+     distance to the viewer or more, lets only the whole picture's rectangle count. For ordinary models that is a few thousandths of a pixel.
+     At the ends of a 32-bit number's range the card may make a number 0 (below 2^-126) or infinite (above 2^127) that is neither here: where a product can be
+     above 2^100, only the whole picture's rectangle counts, and 2^-119 of the largest product is added to how far a corner can be off.
+     A file made for it (20,000 such triangles) is drawn in 527 to 541 orders on the built-in graphics, 214 to 467 ms per picture, the longest order 36 ms.
+   - A scene that is nearer than 2^-100 to its origin everywhere, or has a draw that reaches beyond 2^100, isn't drawn (`pieces.check`): the window says that it's too small
+     or too large for a graphics card to draw.
 
-   **"Strict" means 50 ms times the error of the estimate,** which a review put at 10 to 20, so about 1 s at worst against the 10 s after
-   which the kernel resets a card. What the estimate measures too low: the vertices of the measurement make triangles without area, which a card
-   throws away before it sets them up and rasterizes them, so a small triangle that is really drawn costs more than its vertices; the
-   measured vertices are scattered over 8 MB, and a file's can be scattered over 256 MiB; and the card is measured once, and may be clocked
-   down or hot later. Measuring small triangles that are drawn, and vertices over as much memory as a model may have, would tighten it.
-   Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
+   With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
+   Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.
+
+   **On the software driver** nothing resets anything, so an order has no strict limit: it's filled so that it takes about 50 ms, by how long the last one took. The torus takes 80 to 88 ms there (median; 90 % within 111).
+   Models are drawn on the card that draws windows, and by the software driver if none does; `MODELS_ON` in the environment names another for trials.
+   With both allowances and windows on the built-in graphics by `graphics_card` (800x600, three short runs): the scene with 20 draws 2 to 3 ms per picture in one order, the torus 6 to 7 ms in 4 orders, the longest order 9 ms.
+
+   **"Strict" means 50 ms times the error of the estimate,** which was put at 10 to 20 in a review before small triangles and more memory were measured. The kernel resets a card after 10 s.
+   The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
    (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
-
-   **The count is far above the real cost:** every triangle counts as covering the whole rectangle of its run. On the built-in graphics that
-   doesn't matter. On the software driver a fragment costs 0.8 µs at worst, and one picture of 800 x 600 took 787 orders and 176 ms for the
-   small sample and 8,782 orders and 2.5 s for a million triangles, where it was about 10 ms and 200 ms before. The software driver has no
-   kernel that resets anything, so its limit is to come from the card's process and be far higher there.
 
    Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:

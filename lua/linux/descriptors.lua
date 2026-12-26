@@ -183,15 +183,21 @@ return function(c, memory, watch, share)
 	end
 
 	-- Reads fd to its end and closes it; done(data, or nil on a read error).
-	function M.read_all(fd, done)
-		--: is(fd, Descriptor)
+	-- most: with more bytes than that, it ends with nil; nil: any number. Returns stop(): done isn't called any more.
+	function M.read_all(fd, done, most)
+		--: is(fd, Descriptor); is(most, Optional(Number))
 		--: is(done, Function({ Optional(String) }, {}))
 		nonblocking(fd)
-		local parts, room = {}, memory.Bytes(CHUNK)
-		local function finish(data)
-			--: is(data, Optional(String))
+		local parts, room, count, is_over = {}, memory.Bytes(CHUNK), 0, false
+		local function close()
+			if is_over then return end
+			is_over = true
 			watch(fd, nil, nil)
 			c.close(fd)
+		end
+		local function finish(data)
+			--: is(data, Optional(String))
+			close()
 			done(data)
 		end
 		local function step()
@@ -199,7 +205,8 @@ return function(c, memory, watch, share)
 				local n, reason = c.read(fd, room)
 				if n == 0 then return finish(table.concat(parts)) end
 				if n then
-					parts[#parts + 1] = room:text(0, n)
+					parts[#parts + 1], count = room:text(0, n), count + n
+					if most and count > most then return finish(nil) end
 				elseif reason == c.EAGAIN then
 					return watch(fd, step, "read")
 				elseif reason ~= c.EINTR then
@@ -208,6 +215,7 @@ return function(c, memory, watch, share)
 			end
 		end
 		step()
+		return close
 	end
 
 	return M

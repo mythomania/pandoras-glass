@@ -254,7 +254,7 @@ One thread, 3840×2160 at scale 2, on a machine that was busy otherwise, so give
 - **Memory:** each group within a group that is cut, let through or blended takes one more picture of the window's size (32 MB at 4K), once it's
   used for the first time.
 
-**Left out:** blurring what is behind (glass) and other filters, perspective, dashed borders and sides of different colors, gradients in other color spaces, and
+**Left out:** perspective, dashed borders and sides of different colors, gradients in other color spaces, and
 pictures enlarged without smoothing.
 
 ## 2. The way to the driver
@@ -933,7 +933,7 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 - **Cards are listed from `/sys/class/drm`** (`lua/gpu/cards.lua`), as drivers open every card they know to list them. The process of the card can only open the files of the chosen one in `/dev/dri`, and only loads Vulkan drivers that fit the kernel's.
 - **`DRAWS_ON` in the environment** overrides the setting, with the same values. `DRAWS_ON=software` uses a Vulkan driver that calculates on the processor.
 
-**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all, and a frame of a film four times: into the memory shared with the decoder, from there into ours, and these two. Pixels that are written again, such as those of a film, are noted in `draw/rewritten.lua`, so that the card gets them again.
+**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all, and a frame of a film five times: out of the decoder's own memory without the padding of its rows, into the memory shared with us, from there into ours, and these two. Pixels that are written again, such as those of a film, are noted in `draw/rewritten.lua`, so that the card gets them again.
 
 Measured on the built-in graphics, in a private sway on the same card, 1920×1080, with 4 cores while other programs used the computer (2026-12):
 
@@ -943,8 +943,8 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 | scrolling a long text in a transparent window without blur, the same | 8 ms, 19 ms | 9 ms, 17 ms |
 | scrolling a long text over a blurred backdrop, the same | 12 ms, 20 ms | 18 ms, 26 ms |
 | a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second, with those of the controls | 65 | 66 |
-| the same: processor time per second, of all processes | 1.36 s, 1.05 of them for decoding | 1.21 s, 1.04 of them for decoding |
-| the same on a 3840×2160 screen | 48, 2.23 s | 47, 1.58 s |
+| the same: processor time per second, of all processes | 1.15 s, 0.69 of them for decoding | 1.21 s, 1.04 of them for decoding |
+| the same on a 3840×2160 screen | 49 to 50, 1.13 s, 0.70 of them for decoding | 65 to 66, 2.07 s, 1.67 of them for decoding |
 
 **What makes scrolling fast on the card:**
 
@@ -952,10 +952,10 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 - **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
 - **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
 
-**Films cost more with the card than without.** The decoder is a program for the processor, so its pictures begin in the processor's memory, and on the card they're copied twice more. At 3840×2160, copying 33 MB takes 3.7 ms. What would change that:
+**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics needs about 16 ms for a frame of a film of that size, of which 7 are for the conversion, and doesn't reach 60 per second. The processor does, with almost twice the processor time. The 7900 XTX hasn't been tried. What would save more:
 
-1. **Decoding on the graphics card,** if it's allowed: the picture is on the card already, and nothing is copied.
-2. **Sending the decoder's own planes** (4:2:0, 1.5 bytes per pixel instead of 4) to the card, which then converts colors and scales. The decoder is spared that work, and two copies are spared if the card's process reads the decoder's memory itself. The shader for it is also needed for 1.
+1. **Decoding on the graphics card,** if it's allowed: the picture is on the card already, and nothing is copied. The same shader converts it.
+2. **Letting the card's process read the decoder's shared memory.** That saves two of the five copies, about 0.1 to 0.2 s per second at 3840×2160 and 60 per second. The decoder then needs several places to write to, and has to be told when each is free.
 
 **Collecting garbage** took 0.1 s at a time. In a pause of 0.4 s it still happens at once. If there's no pause for 10 s, as during a film, it goes on in steps of at most 3 ms between two frames (`lua/ui/window.lua`, `sys.collect_for`). The longest single step during a film of 40 s took 2.3 ms.
 
@@ -1003,7 +1003,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 | memory of the process and on the card | how many masks are kept |
 | copying a film at 4K | whether it needs a shorter way to the card |
 
-**Not in it:** glass and other effects, decoding films on the card, other programs' windows, X11.
+**Not in it:** decoding films on the card, other programs' windows, X11.
 
 ## 8. What the user decides
 

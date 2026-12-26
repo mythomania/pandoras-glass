@@ -3,6 +3,7 @@
 --   taking.type_of(types) -> the best of them that is any use here, or nil
 --   taking.take(given, tools, done): reads it. done(came, why): a list of what came, which is empty if it was nothing, and why, for people. tools:
 --     is_there(path) -> whether it's a file or a folder that can be read. later(fn): calls it when nobody waits for an answer any more
+--   taking.picture_types(types) -> the types of a picture among them, best first. Firefox offers some that turn out to be empty. taking.name_type(types) -> the type that tells its name, or nil; plain(data) -> the text of that
 --   taking.about(types) -> the types of them that only tell what is known about the rest, such as its address
 -- Taken for granted: that a program offers its best types first or at least honestly, and that who offers a file next to its bytes means
 -- the file, which has a name and all there is to know about it.
@@ -12,8 +13,8 @@ local selections = require("window.selections")
 local M = {}
 
 -- One of path, bytes, text and link. type, name: of bytes, as the other program says. link: an address, of which nothing else came.
--- from: the address of the bytes themselves. title: what the other program calls it.
---: Came = { path = Optional(String), name = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String), link = Optional(String), from = Optional(String), title = Optional(String) }
+-- is_converted: the other program made the bytes from a file that it doesn't give. from: the address of the bytes themselves. title: what the other program calls it.
+--: Came = { is_converted = Optional(Boolean), path = Optional(String), name = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String), link = Optional(String), from = Optional(String), title = Optional(String) }
 --: Done = Function({ List(Came), Optional(String) }, {})
 --: Tools = { is_there = Function({ String }, { Boolean }), later = Function({ Function({}, {}) }, {}) }
 -- picture: where the picture that is dragged is from. link: where what is dragged leads to.
@@ -62,6 +63,20 @@ function M.type_of(types)
 end
 --: is_function(M.type_of, { Map(String, Boolean) }, { Optional(String) })
 
+function M.picture_types(types)
+	--: is(types, Map(String, Boolean))
+	local out = {} --: is(out, List(String))
+	for _, one in ipairs(candidates(types)) do if one:find("^image/") or one:find(ANY) then out[#out + 1] = one end end
+	return out
+end
+--: is_function(M.picture_types, { Map(String, Boolean) }, { List(String) })
+
+function M.name_type(types)
+	--: is(types, Map(String, Boolean))
+	return types[PROMISED_NAME] and PROMISED_NAME or nil
+end
+--: is_function(M.name_type, { Map(String, Boolean) }, { Optional(String) })
+
 -- The paths in a list of addresses (RFC 2483), and the first other address.
 function M.addresses(list)
 	--: is(list, String)
@@ -88,6 +103,7 @@ local function plain(data)
 	return (data:gsub("%z", ""))
 end
 --: is_function(plain, { String }, { String })
+M.plain = plain
 
 local function is_address(text)
 	--: is(text, String)
@@ -209,7 +225,8 @@ function M.take(given, tools, done)
 					if tools.is_there(path) then came[#came + 1] = { path = path } else why = path .. " doesn't exist or can't be read" end
 				end
 			elseif mime:find("^image/") or mime:find("^audio/") or mime:find(ANY) then
-				came[1] = { bytes = data, name = about.name or mime:match(';name="([^"]+)"'), type = not mime:find(ANY) and mime or nil, from = about.picture, title = about.title }
+				-- Firefox encodes a picture that is dragged anew, in each type that it offers.
+				came[1] = { is_converted = given.types[PROMISED] == true and not mime:find(ANY), bytes = data, name = about.name or mime:match(';name="([^"]+)"'), type = not mime:find(ANY) and mime or nil, from = about.picture, title = about.title }
 			elseif not is_link(data) then
 				came[1] = { text = data }
 			end

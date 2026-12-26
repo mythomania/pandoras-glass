@@ -1069,7 +1069,10 @@ function Node:measure(w, h)
 		if seen and holds then
 			local by, top = old_h - new_h, self.nodes[1]
 			-- A text whose beginning is visible keeps showing it: nothing would tell that its first lines are hidden.
-			local is_start = el.only ~= nil and top ~= nil and top.y >= 0
+			-- Neither do rows keep their place for the pointer while a field beside them, such as the one of a search, gets what is typed.
+			local focused = self.hub.focus and self.hub.by_path[self.hub.focus]
+			local is_led = focused ~= nil and editor_of(focused.el) ~= nil and not lies_inside(focused, self)
+			local is_start = (el.only ~= nil or is_led and seen.first == 1) and top ~= nil and top.y >= 0
 			if by ~= 0 and not is_start and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized then
 				-- First apply the changes in its content with the previous height.
 				fill(self)

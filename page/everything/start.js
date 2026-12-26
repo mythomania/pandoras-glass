@@ -39,6 +39,7 @@ import folder from "./ways/folder.js";
 import * as model_way from "./ways/model.js";
 import opening_models from "./opening_models.js";
 import opening_pictures from "./opening_pictures.js";
+import * as drawing_tools from "../drawings/tools.js";
 import picture from "./ways/picture.js";
 import smalls_of from "./smalls.js";
 import text from "./ways/text.js";
@@ -57,7 +58,7 @@ import { uploading } from "./uploading.js";
 /** @import { Seen } from "./seen.js" */
 /** @import { Own, Program } from "./thing_window.js" */
 /** @import { Around, Way } from "./way.js" */
-/** @import { Match, Search } from "./search.js" */
+/** @import { Match, Row, Search } from "./search.js" */
 /** @import { Ask, Source } from "./sources.js" */
 /** @import { TextColors } from "./text_colors.js" */
 /** @import { TextHelping } from "./text_helping.js" */
@@ -385,6 +386,14 @@ function find(from, got, list) {
 		ended();
 		return undefined;
 	}));
+	if (!got) searched.push(always("windows", (typed, add, ended) => {
+		if (/\S/.test(typed)) add([...windows.values()].reverse().filter((own) => own !== from && finders.matches(own.thing.name, typed)).map((own) => {
+			const { at, name } = own.thing, { note } = known(at);
+			return { item: { key: at, label: name, note: `${note && `${note} · `}Open window${own.is_unsaved() ? " · Unsaved" : ""}`, run: () => go(at) } };
+		}));
+		ended();
+		return undefined;
+	}));
 	searched.push(always("recent", (typed, add, ended) => {
 		const all = [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known);
 		const out = all.filter((one) => finders.matches(one.name, typed) && (one.is_folder || !got)).map((one) => ({ item: item_of(one, typed === "") }));
@@ -409,6 +418,7 @@ function find(from, got, list) {
 			ended();
 		}, got ? "names" : reads_all ? "all" : "indexed");
 	}));
+	if (!got) for (const id of search?.sources ?? []) searched.push({ ...always(id, () => undefined), open: ({ copy }) => [{ ask: (words, add, ended) => asked_of(id, words, copy, add, ended) }, undefined] });
 	const [mine, why] = finders.open({
 		list, show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched,
 		open: go, picked: (at) => got?.(at), small: small_of,
@@ -441,6 +451,32 @@ function looked_for(words, add, ended, reads) {
 	}
 	if (search) running = search.find({ words, reads }, hear);
 	else ended(false);
+	return { stop: () => running.stop() };
+}
+
+/**
+ * Asks a source of the search window that only the computer has.
+ * @param {string} source
+ * @param {string} words
+ * @param {(text: string) => void} copy
+ * @param {Parameters<Ask>[1]} add
+ * @param {Parameters<Ask>[2]} ended
+ */
+function asked_of(source, words, copy, add, ended) {
+	if (!search || !/\S/.test(words)) return void ended();
+	let running = { stop() {} };
+	/** @param {Result<Part<Row>>} result */
+	function hear(result) {
+		if (result.is !== "done") return ended("why" in result ? result.why : undefined);
+		const { items, list_more } = result.value;
+		if (items.length > 0) add(items.map(({ key, label, note, is_first, fit, opens, copies }) => ({ fit, item: { key, label, note, is_first: is_first || undefined, small: opens === undefined ? undefined : () => small_of(opens), run() {
+			if (opens !== undefined) go(opens);
+			else if (copies !== undefined) copy(copies);
+		} } })));
+		if (list_more) running = list_more(hear);
+		else ended();
+	}
+	running = search.ask({ source, words }, hear);
 	return { stop: () => running.stop() };
 }
 
@@ -527,7 +563,7 @@ const helping = new Promise((resolve) => begin("helping", text_helping_carried.T
 /** @param {Around} around @param {Field} field */
 function help(around, field) {
 	const { name } = around.thing, now = () => seen("data", around.at());
-	field.help_with({ name, wants: () => now().help, colors: () => now().marking, ask(act) {
+	field.help_with({ name, wants: () => now().help, colors: () => now().panel, ask(act) {
 		const steps = results.steps();
 		helping.then((there) => { if (!steps.is_stopped()) steps.now(act(there)); });
 		return steps.running;
@@ -537,6 +573,7 @@ begin("search", search_carried.Search(carrying), (found) => { if (found.is === "
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
 	ways.push(folder({ blank }), picture({
+		draw: first.can_change ? (wanted) => drawing_tools.new({ ...wanted, style: (size) => /** @type {any} */ ({ size }), palette: shipped.palette }) : undefined,
 		opener: opening_pictures({
 			tiles: tiles.value, file_of, edits: first.can_change ? new Promise((resolve) => begin("edits", picture_edits_carried.PictureEdits(carrying), (found) => { if (found.is === "done") resolve(found.value); })) : undefined,
 			folder_at: (at, told) => reach.find(at, (found) => found.is === "done" ? told(folder_carried.Folder(carrying).read(found.value.value), "") : told(undefined, "why" in found ? found.why : "")),
