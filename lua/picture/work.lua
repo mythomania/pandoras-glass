@@ -30,6 +30,8 @@ local BESIDE = 16
 local MOST_PICTURES, MOST_PROFILE, MOST_TILES = 2 ^ 20, 2 ^ 24, 2 ^ 16
 -- So many tiles are decoded at the same time, each by as many threads as FFmpeg needs to do that while others begin.
 local AT_ONCE, THREADS_OF_TILE = 4, 2
+-- So much of the last pictures of an animation is kept (bytes). The next ones are asked for ahead, and then another part of the current one can be needed, but decoding only goes forward.
+local MOST_PAST = 2 ^ 25
 -- The formats that can have several pictures, one after the other.
 local MOVING = { gif = true, apng = true, webp_anim = true }
 
@@ -52,8 +54,10 @@ return function(sys)
 
 		-- One track of the file, whose pictures are decoded one after the other. next_number: of the one that comes out next.
 		-- lowres: how often it's halved while it's decoded.
+		-- past: the pictures before this one that are still there, the oldest first.
 		-- Of a picture made of tiles, only the frame is there. profile, matrix: what FFmpeg says of the whole of it.
-		--: Decoder = { track = Number, film = Optional(ffmpeg.AVFormatContext), context = Optional(ffmpeg.AVCodecContext), frame = Optional(ffmpeg.AVFrame), number = Number, lowres = Number, is_over = Boolean, properties = Optional(heif.Properties), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
+		--: Past = { number = Number, frame = ffmpeg.AVFrame, bytes = Number }
+		--: Decoder = { past = List(Past), track = Number, film = Optional(ffmpeg.AVFormatContext), context = Optional(ffmpeg.AVCodecContext), frame = Optional(ffmpeg.AVFrame), number = Number, lowres = Number, is_over = Boolean, properties = Optional(heif.Properties), profile = Optional(memories.Bytes), matrix = Optional(memories.Bytes) }
 		-- streams: which track each tile is, in the order in which they are put on each other. x, y: where, in the picture that is
 		-- shown. An offset can be below 0. w, h: its size. background: red, green, blue and alpha, from 0 to 255. colors: what the file says of those of each, by its track.
 		-- problem: what can't be shown of it
@@ -134,7 +138,8 @@ return function(sys)
 			--: is(lowres, Number)
 			local film, track = opener.open(true), source.track
 			local context = context_of(film, track, lowres, is_strict == true, THREADS)
-			local decoder = { track = track, film = film, context = context, frame = nil, number = -1, lowres = lowres, is_over = false,
+			local past = {} --: is(past, List(Past))
+			local decoder = { past = past, track = track, film = film, context = context, frame = nil, number = -1, lowres = lowres, is_over = false,
 				properties = source.properties, profile = nil, matrix = nil }
 			--: is(decoder, Decoder)
 			return decoder
@@ -147,6 +152,7 @@ return function(sys)
 			if film then f.avformat_close_input(film) end
 			if context then f.avcodec_free_context(context) end
 			if frame then f.av_frame_free(frame) end
+			for _, one in ipairs(decoder.past) do f.av_frame_free(one.frame) end
 		end
 
 		local why = nil
@@ -594,7 +600,8 @@ return function(sys)
 			f.av_packet_free(packet)
 			f.avformat_close_input(film)
 			if whole and own then cut(whole, own) end
-			local decoder = { track = -1, film = nil, context = nil, frame = whole, number = whole and 0 or -1, lowres = 0, is_over = true,
+			local past = {} --: is(past, List(Past))
+			local decoder = { past = past, track = -1, film = nil, context = nil, frame = whole, number = whole and 0 or -1, lowres = 0, is_over = true,
 				properties = own, profile = tiles.profile, matrix = tiles.matrix }
 			--: is(decoder, Decoder)
 			return decoder
@@ -683,6 +690,30 @@ return function(sys)
 
 		-- Pieces ---------------------------------------------------------------
 
+		local function keep(decoder)
+			--: is(decoder, Decoder)
+			local frame, past, bytes = decoder.frame, decoder.past, 0
+			if not frame or decoder.number < 0 or f.AVFrame_width(frame) == 0 then return end
+			for i = #past, 1, -1 do
+				local one = past[i]
+				if one and one.number == decoder.number then
+					f.av_frame_free(one.frame)
+					table.remove(past, i)
+				end
+			end
+			past[#past + 1] = { number = decoder.number, frame = frame, bytes = f.AVFrame_width(frame) * f.AVFrame_height(frame) * 4 }
+			decoder.frame = nil
+			for i = #past, 1, -1 do
+				local one = past[i]
+				bytes = bytes + (one and one.bytes or 0)
+				if one and bytes > MOST_PAST then
+					f.av_frame_free(one.frame)
+					table.remove(past, i)
+				end
+			end
+		end
+
+		-- Its frame is the picture with that number, unless one of `past` is.
 		local function decoded(decoder, source, number, lowres)
 			--: is(decoder, Optional(Decoder))
 			--: is(source, Source)
@@ -696,17 +727,25 @@ return function(sys)
 				if not decoder.frame or number > 0 then error(why or "it has no picture with this number", 0) end
 				return decoder
 			end
+			if decoder then for _, one in ipairs(decoder.past) do if one.number == number then return decoder, one end end end
 			if not decoder or decoder.lowres > lowres or decoder.number > number then
+				local past = {} --: is(past, List(Past))
+				if decoder and decoder.lowres == lowres then
+					keep(decoder)
+					past, decoder.past = decoder.past, past
+				end
 				if decoder then finish(decoder) end
 				why = nil
 				decoder = begin(source, lowres)
+				decoder.past = past
 			end
 			while decoder.number < number do
+				keep(decoder)
 				if not step(decoder) then error(why or "it has no picture with this number", 0) end
 			end
 			return decoder
 		end
-		--: is_function(decoded, { Optional(Decoder), Source, Number, Number }, { Decoder })
+		--: is_function(decoded, { Optional(Decoder), Source, Number, Number }, { Decoder, Optional(Past) })
 
 		-- What FFmpeg makes of the colors by itself: those of files that name them by number, to sRGB. Others it leaves alone.
 		local function convert(frame, w, h, format, is_stored, is_mean)
@@ -822,16 +861,16 @@ return function(sys)
 			local all, one = assert(found, "nothing was asked"), assert(piece, "no piece was asked for")
 			local is_same = one.w == one.to_w and one.h == one.to_h
 			local lowres = is_same and 0 or all.format:find("jpeg", 1, true) and halvings(all.w, all.h, one.to_w / one.w * all.w, one.to_h / one.h * all.h) or 0
-			local decoder
+			local decoder, past
 			if is_alpha then
-				decoder = decoded(alpha, assert(all.alpha, "it has no alpha of its own"), one.number, 0)
+				decoder, past = decoded(alpha, assert(all.alpha, "it has no alpha of its own"), one.number, 0)
 				alpha = decoder
 			else
-				decoder = decoded(picture, all.source, one.number, lowres)
+				decoder, past = decoded(picture, all.source, one.number, lowres)
 				picture = decoder
 			end
-			--: is(decoder, Decoder)
-			local frame, format = assert(decoder.frame), is_alpha and f.AV_PIX_FMT_GRAY8 or f.AV_PIX_FMT_BGRA
+			--: is(decoder, Decoder); is(past, Optional(Past))
+			local frame, format = assert(past and past.frame or decoder.frame), is_alpha and f.AV_PIX_FMT_GRAY8 or f.AV_PIX_FMT_BGRA
 			local w, h, scale = f.AVFrame_width(frame), f.AVFrame_height(frame), 2 ^ decoder.lowres
 			if math.ceil(all.w / scale) ~= w or math.ceil(all.h / scale) ~= h then error("the pictures of it have different sizes", 0) end
 			-- A pixel that is only a bit can't be where a part begins.
@@ -839,7 +878,8 @@ return function(sys)
 			if kind and f.AVPixFmtDescriptor_flags(kind) % (2 * f.AV_PIX_FMT_FLAG_BITSTREAM) >= f.AV_PIX_FMT_FLAG_BITSTREAM then
 				local target = convert(frame, w, h, f.AV_PIX_FMT_BGRA, one.is_stored, false)
 				f.av_frame_free(frame)
-				decoder.frame, frame = target, target
+				if past then past.frame = target else decoder.frame = target end
+				frame = target
 			end
 			local target
 			if is_same then
