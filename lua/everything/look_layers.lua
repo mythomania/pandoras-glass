@@ -3,7 +3,7 @@
 --   layers.read(text, faults) -> Layers, or an error if the text isn't valid. Invalid values are added to faults and ignored. layers.read_partial(value, where, faults): reads a single Partial
 --   layers.none(), layers.empty(): without any settings. layers.lay(under, over): merges two. layers.TOGETHER: the parts that a single opacity value applies to. layers.SIZES: the allowed ranges
 --   layers.new(first) -> Look. first: a Layers with a value for everything
---     set(layers), own(): the user's layers. blurs(whether), by_desktop(is_dark): the desktop's capabilities and theme. is_dark() -> whether the dark colors are used
+--     set(layers), own(): the user's layers. blurs(whether), by_desktop(is_dark): the desktop's capabilities and theme. redress(): something else that the looks depend on has changed, such as the setting `still`. is_dark() -> whether the dark colors are used
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
@@ -26,7 +26,7 @@ local M = {}
 --: local Json = json.Json
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean) }
 --: Layers = { views = Map(String, String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
---: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}) }
+--: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 local COLORS = { paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
 local PLACES = { window = true, finder = true, menu = true, small = true, line = true } --: is(PLACES, Set(String))
@@ -192,7 +192,7 @@ function M.new(first)
 		if whether == is_blurred then return end
 		is_blurred = whether
 		other()
-	end, by_desktop = function(whether)
+	end, redress = other, by_desktop = function(whether)
 		if whether == wants_dark then return end
 		wants_dark = whether
 		other()

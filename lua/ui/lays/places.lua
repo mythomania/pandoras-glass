@@ -7,7 +7,8 @@ local types = require("ui.lays.types")
 
 local huge, max, min = math.huge, math.max, math.min
 
---: Places = { kind = "places", gap = Optional(Number), columns = List(types.Size), lines = List(List(String)) }
+-- to_end: height that is left over goes above the first line instead of being shared by all.
+--: Places = { kind = "places", to_end = Optional(Boolean), gap = Optional(Number), columns = List(types.Size), lines = List(List(String)) }
 -- The columns and rows that a name covers.
 --: Span = { from = Number, to = Number, top = Number, bottom = Number }
 -- The space that is needed in the tracks from first to last: at least a, preferably b.
@@ -288,6 +289,7 @@ return function(o)
 			local high = max(0, #lines - 1) * gap
 			for l = 1, #lines do high = high + (highs[l] or 0) end
 			local more, ys, y = max(0, (room.h or 0) - high) / max(1, #lines), {}, 0
+			if o.to_end then more, y = 0, max(0, (room.h or 0) - high) end
 			--: is(ys, List(Number))
 			for l = 1, #lines do
 				local h = (highs[l] or 0) + more
@@ -298,7 +300,7 @@ return function(o)
 				local top = ys[s.top] or 0
 				kids.put(i, xs[s.from] or 0, top + ((ys[s.bottom] or 0) + (highs[s.bottom] or 0) - top - (hs[i] or 0)) / 2, ws[i] or 0, nil)
 			end
-			return high + more * #lines
+			return o.to_end and max(high, room.h or 0) or high + more * #lines
 		end,
 		css = function()
 			local names, tracks = {}, {}
@@ -313,7 +315,8 @@ return function(o)
 			local css = { "display: grid", "grid-template: " .. table.concat(names, " ") .. " / " .. table.concat(tracks, " "),
 				"align-items: center" }
 			--: is(css, List(String))
-			if gap > 0 then css[4] = "gap: " .. types.rem(gap) end
+			if o.to_end then css[#css + 1] = "align-content: end" end
+			if gap > 0 then css[#css + 1] = "gap: " .. types.rem(gap) end
 			return css
 		end,
 	}

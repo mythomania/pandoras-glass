@@ -1,6 +1,7 @@
 -- A painter (draw.painter) that draws into a surface of draw.raster.
 --
 --   on_processor(s) -> painter; its clip is the surface's
+local bends = require("draw.bend")
 local covers = require("draw.cover")
 local memory = require("bind.memory")
 local harfbuzz = require("text.harfbuzz")
@@ -22,7 +23,7 @@ local function new(s)
 	--: is(s, raster.Surface)
 	local on = s.painter
 	if not on then
-		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover, is_going_on = false, is_bending = false }, Processor)
+		on = setmetatable({ s = s, x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, w = s.w, cover = s.cover, is_slow = true, is_going_on = false, is_bending = false }, Processor)
 		s.painter = on
 	end
 	on.x0, on.y0, on.x1, on.y1 = s.x0, s.y0, s.x1, s.y1
@@ -109,6 +110,21 @@ function Processor:whole(as, contents)
 		contents(on)
 		on.is_going_on, on.is_bending = false, false
 		raster.compose(s, layer, as.blend, source, solid, x0, y0, x1, y1)
+	end
+end
+
+function Processor:bent(bend, is_coarse, contents)
+	--: is(bend, bends.Bend); is(is_coarse, Boolean); is(contents, Function({ Painter, bends.Level }, {}))
+	local s = self.s
+	for index, level in ipairs(bend.levels) do
+		local from = raster.level(s, level.w, level.h)
+		raster.clip(from, 0, 0, level.w, level.h)
+		raster.clear(from, 0, 0, level.w, level.h)
+		local on = new(from)
+		on.is_going_on, on.is_bending = self.is_going_on, self.is_bending
+		contents(on, level)
+		on.is_going_on, on.is_bending = false, false
+		raster.bent(s, from, bend, index, is_coarse and 2 or 1)
 	end
 end
 
