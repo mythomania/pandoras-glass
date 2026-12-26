@@ -1,0 +1,147 @@
+-- Real servers and programs for the tests of the interfaces, each started by the test that uses it, with nothing but made-up data, and ended with it.
+--
+--   new(support) -> a world:
+--     tools: as linux.network has them. to(port) -> a Reach on this machine. program(path, arguments, environment): a Reach that starts it
+--     commands: linux.commands', whose programs get no more of the environment than HOME, a directory of the world, and what is said there
+--     directory(): a new one: support.directory's
+--     folder(path) -> a folder.Folder
+--     need(name, variable): where a program is: what the variable of the environment says, or in PATH. Without it the test is skipped
+--     serve(path, arguments, environment, port) -> { stop(), start() }: goes on once something listens there
+--     port(): one that nothing listens on
+--     run(is_done): until that is true, while sockets are heard; an error after a while
+--     ask(start) -> the Result that start(told) tells. An error if it's told before start returns, or twice
+--     value(start) -> its value, or an error with what else it was
+--     close()
+local M = {}
+
+local PATIENCE_MS = 60000
+
+function M.new(support)
+	local c, memory = support.libc, support.memory
+	local problems, closing, count = {}, {}, 0
+	local sockets = support.connections(function(text) problems[#problems + 1] = text end)
+	local processes = require("linux.processes")(c)
+	local function random(size)
+		local file = assert(support.files.open("/dev/urandom"))
+		local bytes = assert(file:read(size))
+		file:close()
+		return bytes
+	end
+	local tools = { now_ms = processes.now_ms, unix_time = processes.unix_time, wake = sockets.wake, decoder = support.zlib.decoder, random = random }
+	local dial = require("linux.dialing")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
+	local world = { tools = tools, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
+
+	function world.to(port) return dial("127.0.0.1", port) end
+	function world.directory()
+		local own = support.directory()
+		closing[#closing + 1] = own.remove
+		return own
+	end
+	local home = world.directory()
+	world.home = home.path
+	world.commands = require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" } })
+	world.folder = require("linux.folders")({ c = c, memory = memory, now_ms = processes.now_ms, wake = sockets.wake, random = random })
+	function world.need(name, variable)
+		local path = support.program(variable, name)
+		if not path then support.skip("there is no " .. name .. " (" .. variable .. ")") end
+		return assert(support.files.realpath(path)):match("^.*/") .. name
+	end
+	function world.run(is_done, what)
+		local last = processes.now_ms() + PATIENCE_MS
+		while not is_done() do
+			if processes.now_ms() > last then error("it doesn't end" .. (what and ": " .. what() or ""), 2) end
+			sockets.wait(50)
+			assert(#problems == 0, problems[1])
+		end
+	end
+
+	function world.port()
+		while true do
+			count = count + 1
+			local bytes = random(2)
+			-- Below those that Linux gives to who connects: one that connects to its own port gets through to itself.
+			local port, is_free = 20000 + (bytes:byte(1) * 256 + bytes:byte(2)) % 12000, nil
+			world.to(port).open(function(stream)
+				is_free = stream == nil
+				if stream then stream:close() end
+			end)
+			world.run(function() return is_free ~= nil end)
+			if is_free then return port end
+		end
+	end
+
+	local words = require("commands.words")
+	function world.serve(path, arguments, environment, port)
+		local own, run, ended, said = {}, nil, nil, ""
+		local program = assert(world.commands.open(path))
+		local place = world.commands.place(home.path, "write")
+		function own.start()
+			ended = nil
+			local list = {}
+			for i, one in ipairs(arguments) do list[i] = words.raw(one) end
+			local function hear(bytes) said = (said .. bytes):sub(-4000) end
+			run = assert(program:run(words.call(program.name, {}, list), { directory = place, environment = environment }, { output = hear, said = hear, ended = function(ending) ended = ending end }))
+			local is_there, is_asking = false, false
+			world.run(function()
+				if ended then error(program.name .. " ended: " .. said) end
+				if not is_asking and not is_there then
+					is_asking = true
+					world.to(port).open(function(stream)
+						is_there, is_asking = stream ~= nil, false
+						if stream then stream:close() end
+					end)
+				end
+				return is_there
+			end, function() return said end)
+		end
+		function own.stop()
+			if ended then return end
+			run:stop()
+			world.run(function() return ended end)
+		end
+		function own.said() return said end
+		closing[#closing + 1] = own.stop
+		own.start()
+		return own
+	end
+
+	function world.ask(start)
+		local told, is_back, times = nil, false, 0
+		start(function(result)
+			assert(is_back, "it was told before the function returned")
+			told, times = result, times + 1
+			assert(times == 1, "it was told twice")
+		end)
+		is_back = true
+		world.run(function() return told end)
+		return told
+	end
+	function world.value(start)
+		local result = world.ask(start)
+		if result.is ~= "done" then error(result.is .. ": " .. (result.why or ""), 2) end
+		return result.value
+	end
+	function world.close()
+		for i = #closing, 1, -1 do closing[i]() end
+		closing = {}
+	end
+	return world
+end
+
+-- The tests of a file: each of `checks` for each of `impls`, as "check_name_of_impl". make(world) gives what the checks get after the world.
+function M.each(support, impls, checks)
+	local tests = {}
+	for of, make in pairs(impls) do
+		for name, check in pairs(checks) do
+			tests[name .. "_" .. of] = function()
+				local world = M.new(support)
+				local ok, trouble = xpcall(function() check(world, make(world), support.eq) end, function(e) return type(e) == "table" and e or support.traceback(e) end)
+				world.close()
+				if not ok then error(trouble, 0) end
+			end
+		end
+	end
+	return tests
+end
+
+return M

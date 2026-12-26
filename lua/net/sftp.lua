@@ -6,7 +6,7 @@
 --     that speaks it, such as linux.speaking's of `ssh -s <host> sftp`, whose keys and settings are then the user's own
 --
 -- Its requests are operations under their own names. By hand there are "get", "put" and "list" besides, as a server gives and takes only a
--- piece at a time. Handles belong to a session, so they are gone with it. Names and contents are bytes.
+-- piece at a time, and "rename-over", which only servers with posix-rename@openssh.com have. Handles belong to a session, so they are gone with it. Names and contents are bytes.
 local json = require("web.json")
 local keeping = require("net.keeping")
 local packets = require("net.packets")
@@ -143,6 +143,7 @@ function M.service(text)
 	end
 	add("get", "A whole file, or from `offset` on.", { path, { name = "offset", type = NUMBER, is_required = false } }, BYTES, "none", true)
 	add("put", "Replaces a file, or makes it. If it's stopped or fails on the way, a part of it is there.", { path, { name = "content", type = BYTES, is_required = true }, { name = "attrs", type = { is = "named", name = "ATTRS" }, is_required = false } }, NOTHING, "once", false)
+	add("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", type = BYTES, is_required = true }, { name = "newpath", type = BYTES, is_required = true } }, NOTHING, "each", false)
 	add("list", "All that is in a directory.", { path }, entries, "none", true)
 	return { about = { name = "SFTP", about = "", operations = operations, names = names, gaps = {} }, description = description, others = others, answers = answers }
 end
@@ -151,7 +152,7 @@ end
 --: Reply = { is = String, values = packets.Values }
 --: Then = Function({ Optional(services.Outcome), Json }, {})
 --: Question = { name = String, next = Then }
---: Session = { ask = Function({ String, packets.Values, Then }, {}), close = Function({}, {}) }
+--: Session = { ask = Function({ String, packets.Values, Then }, {}), can = Function({ String }, { Boolean }), close = Function({}, {}) }
 --: Opened = Function({ Optional(Session), Optional(String), Optional(services.Outcome) }, {})
 
 local function open(tools, reach, read)
@@ -170,7 +171,7 @@ local function open(tools, reach, read)
 		--: is(lost, Function({ String }, {}))
 		local link, buffer, waiting, last = nil, "", {}, 0
 		--: is(link, Optional(streams.Link)); is(waiting, Map(Number, Question))
-		local is_open, is_over, is_theirs = false, false, false
+		local is_open, is_over, is_theirs, extensions = false, false, false, ""
 		local give_up
 		local function finish(why)
 			--: is(why, String)
@@ -207,12 +208,15 @@ local function open(tools, reach, read)
 				for _, one in ipairs(flags) do sum = sum + (type(one) == "string" and numbers["SSH_FXF_" .. one:upper()] or 0) end
 				own.pflags = sum
 			end
+			-- What an extension takes comes after its name (section 8).
+			local more = values["request-specific data"]
+			own["request-specific data"] = nil
 			-- OpenSSH has these two the other way round, and says so in its own description (PROTOCOL, section 4.1).
 			if name == "symlink" and is_theirs then own.linkpath, own.targetpath = own.targetpath, own.linkpath end
 			local question = { name = name, next = next_ }
 			--: is(question, Question)
 			waiting[last] = question
-			send(name:upper(), packets.write(fields.all, own, others))
+			send(name:upper(), packets.write(fields.all, own, others) .. (type(more) == "string" and more or ""))
 			tools.wake(give_up, tools.now_ms() + SILENT_MS)
 		end
 		--: is_function(ask, { String, packets.Values, Then }, {})
@@ -220,10 +224,10 @@ local function open(tools, reach, read)
 			--: is(kind, String)
 			--: is(body, String)
 			if kind == "VERSION" then
-				is_theirs = body:find("@openssh.com", 1, true) ~= nil
+				is_theirs, extensions = body:find("@openssh.com", 1, true) ~= nil, body
 				is_open = true
 				tools.wake(give_up, nil)
-				return done({ ask = ask, close = function() finish("closed") end }, nil, nil)
+				return done({ ask = ask, can = function(extension) return extensions:find(packets.number(#extension, 4) .. extension, 1, true) ~= nil end, close = function() finish("closed") end }, nil, nil)
 			end
 			local fields = description.packets[MARK .. kind]
 			local values = fields and packets.take(fields, body, others)
@@ -406,7 +410,18 @@ local function list(job)
 		step()
 	end)
 end
-local BY_HAND = { get = get, put = put, list = list }
+-- OpenSSH's PROTOCOL, section 4.3.
+local RENAME_OVER = "posix-rename@openssh.com"
+local function rename_over(job)
+	--: is(job, Job)
+	local session, from, to = job.session, job.arguments.oldpath, job.arguments.newpath
+	if type(from) ~= "string" or type(to) ~= "string" then return end
+	if not session.can(RENAME_OVER) then return job.ended({ is = "refused", code = "OP_UNSUPPORTED", why = "the server can't replace a file in one step", value = NULL }) end
+	session.ask("extended", { extended = RENAME_OVER, ["request-specific data"] = packets.number(#from, 4) .. from .. packets.number(#to, 4) .. to }, function(trouble)
+		job.ended(trouble or { is = "answer", value = NULL, notes = {} })
+	end)
+end
+local BY_HAND = { get = get, put = put, list = list, ["rename-over"] = rename_over }
 --: is(BY_HAND, Map(String, Function({ Job }, {})))
 
 function M.connect(tools, reach, read)

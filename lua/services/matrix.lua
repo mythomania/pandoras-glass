@@ -1,0 +1,1786 @@
+-- From matrix.json. Made by tools/net/module.lua: don't change it here.
+local json = require("web.json")
+local schema = require("net.schema")
+local services = require("net.service")
+
+local M = {}
+
+--: local Json = json.Json
+--: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: GetTokenOwner_takes = {  }
+--: GetTokenOwner_gives = { device_id = Optional(String), is_guest = Optional(Boolean), user_id = String }
+--: GetRoomEvents_takes = { roomId = String, from = Optional(String), to = Optional(String), dir = OneOf("b", "f"), limit = Optional(Number), filter = Optional(String) }
+--: GetRoomEvents_gives_chunk_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: GetRoomEvents_gives_chunk_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetRoomEvents_gives_chunk_item_unsigned), room_id = String }
+--: GetRoomEvents_gives_state_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: GetRoomEvents_gives_state_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetRoomEvents_gives_state_item_unsigned), room_id = String }
+--: GetRoomEvents_gives = { chunk = List(GetRoomEvents_gives_chunk_item), ["end"] = Optional(String), start = String, state = Optional(List(GetRoomEvents_gives_state_item)) }
+--: SendMessage_takes = { roomId = String, eventType = String, txnId = String, body = Map(String, Json) }
+--: SendMessage_gives = { event_id = String }
+--: Sync_takes = { filter = Optional(String), since = Optional(String), full_state = Optional(Boolean), set_presence = Optional(OneOf("offline", "online", "unavailable")), timeout = Optional(Number) }
+--: Sync_gives_account_data_events_item = { content = Map(String, Json), type = String }
+--: Sync_gives_account_data = { events = Optional(List(Sync_gives_account_data_events_item)) }
+--: Sync_gives_presence_events_item = { content = Map(String, Json), type = String }
+--: Sync_gives_presence = { events = Optional(List(Sync_gives_presence_events_item)) }
+--: Sync_gives_rooms_invite_value_invite_state_events_item = { content = Map(String, Json), sender = String, state_key = String, type = String }
+--: Sync_gives_rooms_invite_value_invite_state = { events = Optional(List(Sync_gives_rooms_invite_value_invite_state_events_item)) }
+--: Sync_gives_rooms_invite_value = { invite_state = Optional(Sync_gives_rooms_invite_value_invite_state) }
+--: Sync_gives_rooms_join_value_account_data_events_item = { content = Map(String, Json), type = String }
+--: Sync_gives_rooms_join_value_account_data = { events = Optional(List(Sync_gives_rooms_join_value_account_data_events_item)) }
+--: Sync_gives_rooms_join_value_ephemeral_events_item = { content = Map(String, Json), type = String }
+--: Sync_gives_rooms_join_value_ephemeral = { events = Optional(List(Sync_gives_rooms_join_value_ephemeral_events_item)) }
+--: Sync_gives_rooms_join_value_state_events_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: Sync_gives_rooms_join_value_state_events_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(Sync_gives_rooms_join_value_state_events_item_unsigned) }
+--: Sync_gives_rooms_join_value_state = { events = Optional(List(Sync_gives_rooms_join_value_state_events_item)) }
+--: Sync_gives_rooms_join_value_summary = { ["m.heroes"] = Optional(List(String)), ["m.invited_member_count"] = Optional(Number), ["m.joined_member_count"] = Optional(Number) }
+--: Sync_gives_rooms_join_value_timeline_events_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: Sync_gives_rooms_join_value_timeline_events_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(Sync_gives_rooms_join_value_timeline_events_item_unsigned) }
+--: Sync_gives_rooms_join_value_timeline = { events = List(Sync_gives_rooms_join_value_timeline_events_item), limited = Optional(Boolean), prev_batch = Optional(String) }
+--: Sync_gives_rooms_join_value_unread_notifications = { highlight_count = Optional(Number), notification_count = Optional(Number) }
+--: Sync_gives_rooms_join_value_unread_thread_notifications_value = { highlight_count = Optional(Number), notification_count = Optional(Number) }
+--: Sync_gives_rooms_join_value = { account_data = Optional(Sync_gives_rooms_join_value_account_data), ephemeral = Optional(Sync_gives_rooms_join_value_ephemeral), state = Optional(Sync_gives_rooms_join_value_state), summary = Optional(Sync_gives_rooms_join_value_summary), timeline = Optional(Sync_gives_rooms_join_value_timeline), unread_notifications = Optional(Sync_gives_rooms_join_value_unread_notifications), unread_thread_notifications = Optional(Map(String, Sync_gives_rooms_join_value_unread_thread_notifications_value)) }
+--: Sync_gives_rooms_knock_value_knock_state_events_item = { content = Map(String, Json), sender = String, state_key = String, type = String }
+--: Sync_gives_rooms_knock_value_knock_state = { events = Optional(List(Sync_gives_rooms_knock_value_knock_state_events_item)) }
+--: Sync_gives_rooms_knock_value = { knock_state = Optional(Sync_gives_rooms_knock_value_knock_state) }
+--: Sync_gives_rooms_leave_value_account_data_events_item = { content = Map(String, Json), type = String }
+--: Sync_gives_rooms_leave_value_account_data = { events = Optional(List(Sync_gives_rooms_leave_value_account_data_events_item)) }
+--: Sync_gives_rooms_leave_value_state_events_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: Sync_gives_rooms_leave_value_state_events_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(Sync_gives_rooms_leave_value_state_events_item_unsigned) }
+--: Sync_gives_rooms_leave_value_state = { events = Optional(List(Sync_gives_rooms_leave_value_state_events_item)) }
+--: Sync_gives_rooms_leave_value_timeline_events_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: Sync_gives_rooms_leave_value_timeline_events_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(Sync_gives_rooms_leave_value_timeline_events_item_unsigned) }
+--: Sync_gives_rooms_leave_value_timeline = { events = List(Sync_gives_rooms_leave_value_timeline_events_item), limited = Optional(Boolean), prev_batch = Optional(String) }
+--: Sync_gives_rooms_leave_value = { account_data = Optional(Sync_gives_rooms_leave_value_account_data), state = Optional(Sync_gives_rooms_leave_value_state), timeline = Optional(Sync_gives_rooms_leave_value_timeline) }
+--: Sync_gives_rooms = { invite = Optional(Map(String, Sync_gives_rooms_invite_value)), join = Optional(Map(String, Sync_gives_rooms_join_value)), knock = Optional(Map(String, Sync_gives_rooms_knock_value)), leave = Optional(Map(String, Sync_gives_rooms_leave_value)) }
+--: Sync_gives = { account_data = Optional(Sync_gives_account_data), device_lists = Optional(Map(String, Json)), device_one_time_keys_count = Optional(Map(String, Number)), next_batch = String, presence = Optional(Sync_gives_presence), rooms = Optional(Sync_gives_rooms), to_device = Optional(Map(String, Json)) }
+
+function M.is_something(value)
+	--: is(value, Optional(Json))
+	return value ~= nil and not (type(value) == "table" and value.is == "null")
+end
+function M.write_any(value)
+	--: is(value, Json)
+	return value
+end
+--: is_function(M.write_any, { Json }, { Json })
+function M.read_any(value)
+	--: is(value, Optional(Json))
+	return value
+end
+--: is_function(M.read_any, { Optional(Json) }, { Optional(Json) })
+function M.write_text(value)
+	--: is(value, String)
+	return value
+end
+--: is_function(M.write_text, { String }, { Json })
+M.read_text = schema.text
+function M.write_number(value)
+	--: is(value, Number)
+	return value
+end
+--: is_function(M.write_number, { Number }, { Json })
+M.read_number = schema.number
+function M.write_boolean(value)
+	--: is(value, Boolean)
+	return value
+end
+--: is_function(M.write_boolean, { Boolean }, { Json })
+function M.read_boolean(value)
+	--: is(value, Optional(Json))
+	if type(value) == "boolean" then return value end
+	return nil
+end
+--: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
+
+function M.write_GetTokenOwner_gives(value)
+	--: is(value, GetTokenOwner_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.device_id
+	if v1 ~= nil then fields.device_id = M.write_text(v1) end
+	local v2 = value.is_guest
+	if v2 ~= nil then fields.is_guest = M.write_boolean(v2) end
+	fields.user_id = M.write_text(value.user_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetTokenOwner_gives, { GetTokenOwner_gives }, { Json })
+function M.read_GetTokenOwner_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.device_id)
+	if v1 == nil and M.is_something(fields.device_id) then return nil end
+	local v2 = M.read_boolean(fields.is_guest)
+	if v2 == nil and M.is_something(fields.is_guest) then return nil end
+	local v3 = M.read_text(fields.user_id)
+	if v3 == nil then return nil end
+	return { device_id = v1, is_guest = v2, user_id = v3 }
+end
+--: is_function(M.read_GetTokenOwner_gives, { Optional(Json) }, { Optional(GetTokenOwner_gives) })
+
+function M.write_Map_of_any(value)
+	--: is(value, Map(String, Json))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_any(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_any, { Map(String, Json) }, { Json })
+function M.read_Map_of_any(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Json))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_any(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_any, { Optional(Json) }, { Optional(Map(String, Json)) })
+
+function M.write_GetRoomEvents_gives_chunk_item_unsigned(value)
+	--: is(value, GetRoomEvents_gives_chunk_item_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRoomEvents_gives_chunk_item_unsigned, { GetRoomEvents_gives_chunk_item_unsigned }, { Json })
+function M.read_GetRoomEvents_gives_chunk_item_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_GetRoomEvents_gives_chunk_item_unsigned, { Optional(Json) }, { Optional(GetRoomEvents_gives_chunk_item_unsigned) })
+
+function M.write_GetRoomEvents_gives_chunk_item(value)
+	--: is(value, GetRoomEvents_gives_chunk_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_GetRoomEvents_gives_chunk_item_unsigned(v7) end
+	fields.room_id = M.write_text(value.room_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRoomEvents_gives_chunk_item, { GetRoomEvents_gives_chunk_item }, { Json })
+function M.read_GetRoomEvents_gives_chunk_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_GetRoomEvents_gives_chunk_item_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	local v8 = M.read_text(fields.room_id)
+	if v8 == nil then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7, room_id = v8 }
+end
+--: is_function(M.read_GetRoomEvents_gives_chunk_item, { Optional(Json) }, { Optional(GetRoomEvents_gives_chunk_item) })
+
+function M.write_List_of_GetRoomEvents_gives_chunk_item(value)
+	--: is(value, List(GetRoomEvents_gives_chunk_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_GetRoomEvents_gives_chunk_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_GetRoomEvents_gives_chunk_item, { List(GetRoomEvents_gives_chunk_item) }, { Json })
+function M.read_List_of_GetRoomEvents_gives_chunk_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(GetRoomEvents_gives_chunk_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_GetRoomEvents_gives_chunk_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_GetRoomEvents_gives_chunk_item, { Optional(Json) }, { Optional(List(GetRoomEvents_gives_chunk_item)) })
+
+function M.write_GetRoomEvents_gives_state_item_unsigned(value)
+	--: is(value, GetRoomEvents_gives_state_item_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRoomEvents_gives_state_item_unsigned, { GetRoomEvents_gives_state_item_unsigned }, { Json })
+function M.read_GetRoomEvents_gives_state_item_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_GetRoomEvents_gives_state_item_unsigned, { Optional(Json) }, { Optional(GetRoomEvents_gives_state_item_unsigned) })
+
+function M.write_GetRoomEvents_gives_state_item(value)
+	--: is(value, GetRoomEvents_gives_state_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_GetRoomEvents_gives_state_item_unsigned(v7) end
+	fields.room_id = M.write_text(value.room_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRoomEvents_gives_state_item, { GetRoomEvents_gives_state_item }, { Json })
+function M.read_GetRoomEvents_gives_state_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_GetRoomEvents_gives_state_item_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	local v8 = M.read_text(fields.room_id)
+	if v8 == nil then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7, room_id = v8 }
+end
+--: is_function(M.read_GetRoomEvents_gives_state_item, { Optional(Json) }, { Optional(GetRoomEvents_gives_state_item) })
+
+function M.write_List_of_GetRoomEvents_gives_state_item(value)
+	--: is(value, List(GetRoomEvents_gives_state_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_GetRoomEvents_gives_state_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_GetRoomEvents_gives_state_item, { List(GetRoomEvents_gives_state_item) }, { Json })
+function M.read_List_of_GetRoomEvents_gives_state_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(GetRoomEvents_gives_state_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_GetRoomEvents_gives_state_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_GetRoomEvents_gives_state_item, { Optional(Json) }, { Optional(List(GetRoomEvents_gives_state_item)) })
+
+function M.write_GetRoomEvents_gives(value)
+	--: is(value, GetRoomEvents_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.chunk = M.write_List_of_GetRoomEvents_gives_chunk_item(value.chunk)
+	local v2 = value["end"]
+	if v2 ~= nil then fields["end"] = M.write_text(v2) end
+	fields.start = M.write_text(value.start)
+	local v4 = value.state
+	if v4 ~= nil then fields.state = M.write_List_of_GetRoomEvents_gives_state_item(v4) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRoomEvents_gives, { GetRoomEvents_gives }, { Json })
+function M.read_GetRoomEvents_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_GetRoomEvents_gives_chunk_item(fields.chunk)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields["end"])
+	if v2 == nil and M.is_something(fields["end"]) then return nil end
+	local v3 = M.read_text(fields.start)
+	if v3 == nil then return nil end
+	local v4 = M.read_List_of_GetRoomEvents_gives_state_item(fields.state)
+	if v4 == nil and M.is_something(fields.state) then return nil end
+	return { chunk = v1, ["end"] = v2, start = v3, state = v4 }
+end
+--: is_function(M.read_GetRoomEvents_gives, { Optional(Json) }, { Optional(GetRoomEvents_gives) })
+
+function M.write_SendMessage_gives(value)
+	--: is(value, SendMessage_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.event_id = M.write_text(value.event_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_SendMessage_gives, { SendMessage_gives }, { Json })
+function M.read_SendMessage_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.event_id)
+	if v1 == nil then return nil end
+	return { event_id = v1 }
+end
+--: is_function(M.read_SendMessage_gives, { Optional(Json) }, { Optional(SendMessage_gives) })
+
+function M.write_Sync_gives_account_data_events_item(value)
+	--: is(value, Sync_gives_account_data_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_account_data_events_item, { Sync_gives_account_data_events_item }, { Json })
+function M.read_Sync_gives_account_data_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.type)
+	if v2 == nil then return nil end
+	return { content = v1, type = v2 }
+end
+--: is_function(M.read_Sync_gives_account_data_events_item, { Optional(Json) }, { Optional(Sync_gives_account_data_events_item) })
+
+function M.write_List_of_Sync_gives_account_data_events_item(value)
+	--: is(value, List(Sync_gives_account_data_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_account_data_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_account_data_events_item, { List(Sync_gives_account_data_events_item) }, { Json })
+function M.read_List_of_Sync_gives_account_data_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_account_data_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_account_data_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_account_data_events_item, { Optional(Json) }, { Optional(List(Sync_gives_account_data_events_item)) })
+
+function M.write_Sync_gives_account_data(value)
+	--: is(value, Sync_gives_account_data)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_account_data_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_account_data, { Sync_gives_account_data }, { Json })
+function M.read_Sync_gives_account_data(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_account_data_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_account_data, { Optional(Json) }, { Optional(Sync_gives_account_data) })
+
+function M.write_Map_of_number(value)
+	--: is(value, Map(String, Number))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_number(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_number, { Map(String, Number) }, { Json })
+function M.read_Map_of_number(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Number))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_number(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_number, { Optional(Json) }, { Optional(Map(String, Number)) })
+
+function M.write_Sync_gives_presence_events_item(value)
+	--: is(value, Sync_gives_presence_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_presence_events_item, { Sync_gives_presence_events_item }, { Json })
+function M.read_Sync_gives_presence_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.type)
+	if v2 == nil then return nil end
+	return { content = v1, type = v2 }
+end
+--: is_function(M.read_Sync_gives_presence_events_item, { Optional(Json) }, { Optional(Sync_gives_presence_events_item) })
+
+function M.write_List_of_Sync_gives_presence_events_item(value)
+	--: is(value, List(Sync_gives_presence_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_presence_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_presence_events_item, { List(Sync_gives_presence_events_item) }, { Json })
+function M.read_List_of_Sync_gives_presence_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_presence_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_presence_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_presence_events_item, { Optional(Json) }, { Optional(List(Sync_gives_presence_events_item)) })
+
+function M.write_Sync_gives_presence(value)
+	--: is(value, Sync_gives_presence)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_presence_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_presence, { Sync_gives_presence }, { Json })
+function M.read_Sync_gives_presence(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_presence_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_presence, { Optional(Json) }, { Optional(Sync_gives_presence) })
+
+function M.write_Sync_gives_rooms_invite_value_invite_state_events_item(value)
+	--: is(value, Sync_gives_rooms_invite_value_invite_state_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.sender = M.write_text(value.sender)
+	fields.state_key = M.write_text(value.state_key)
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_invite_value_invite_state_events_item, { Sync_gives_rooms_invite_value_invite_state_events_item }, { Json })
+function M.read_Sync_gives_rooms_invite_value_invite_state_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.sender)
+	if v2 == nil then return nil end
+	local v3 = M.read_text(fields.state_key)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.type)
+	if v4 == nil then return nil end
+	return { content = v1, sender = v2, state_key = v3, type = v4 }
+end
+--: is_function(M.read_Sync_gives_rooms_invite_value_invite_state_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_invite_value_invite_state_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_invite_value_invite_state_events_item(value)
+	--: is(value, List(Sync_gives_rooms_invite_value_invite_state_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_invite_value_invite_state_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_invite_value_invite_state_events_item, { List(Sync_gives_rooms_invite_value_invite_state_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_invite_value_invite_state_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_invite_value_invite_state_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_invite_value_invite_state_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_invite_value_invite_state_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_invite_value_invite_state_events_item)) })
+
+function M.write_Sync_gives_rooms_invite_value_invite_state(value)
+	--: is(value, Sync_gives_rooms_invite_value_invite_state)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_invite_value_invite_state_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_invite_value_invite_state, { Sync_gives_rooms_invite_value_invite_state }, { Json })
+function M.read_Sync_gives_rooms_invite_value_invite_state(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_invite_value_invite_state_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_invite_value_invite_state, { Optional(Json) }, { Optional(Sync_gives_rooms_invite_value_invite_state) })
+
+function M.write_Sync_gives_rooms_invite_value(value)
+	--: is(value, Sync_gives_rooms_invite_value)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.invite_state
+	if v1 ~= nil then fields.invite_state = M.write_Sync_gives_rooms_invite_value_invite_state(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_invite_value, { Sync_gives_rooms_invite_value }, { Json })
+function M.read_Sync_gives_rooms_invite_value(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Sync_gives_rooms_invite_value_invite_state(fields.invite_state)
+	if v1 == nil and M.is_something(fields.invite_state) then return nil end
+	return { invite_state = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_invite_value, { Optional(Json) }, { Optional(Sync_gives_rooms_invite_value) })
+
+function M.write_Map_of_Sync_gives_rooms_invite_value(value)
+	--: is(value, Map(String, Sync_gives_rooms_invite_value))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_invite_value(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_Sync_gives_rooms_invite_value, { Map(String, Sync_gives_rooms_invite_value) }, { Json })
+function M.read_Map_of_Sync_gives_rooms_invite_value(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Sync_gives_rooms_invite_value))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_Sync_gives_rooms_invite_value(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_Sync_gives_rooms_invite_value, { Optional(Json) }, { Optional(Map(String, Sync_gives_rooms_invite_value)) })
+
+function M.write_Sync_gives_rooms_join_value_account_data_events_item(value)
+	--: is(value, Sync_gives_rooms_join_value_account_data_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_account_data_events_item, { Sync_gives_rooms_join_value_account_data_events_item }, { Json })
+function M.read_Sync_gives_rooms_join_value_account_data_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.type)
+	if v2 == nil then return nil end
+	return { content = v1, type = v2 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_account_data_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_account_data_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_join_value_account_data_events_item(value)
+	--: is(value, List(Sync_gives_rooms_join_value_account_data_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_account_data_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_join_value_account_data_events_item, { List(Sync_gives_rooms_join_value_account_data_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_join_value_account_data_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_join_value_account_data_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_join_value_account_data_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_join_value_account_data_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_join_value_account_data_events_item)) })
+
+function M.write_Sync_gives_rooms_join_value_account_data(value)
+	--: is(value, Sync_gives_rooms_join_value_account_data)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_join_value_account_data_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_account_data, { Sync_gives_rooms_join_value_account_data }, { Json })
+function M.read_Sync_gives_rooms_join_value_account_data(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_join_value_account_data_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_account_data, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_account_data) })
+
+function M.write_Sync_gives_rooms_join_value_ephemeral_events_item(value)
+	--: is(value, Sync_gives_rooms_join_value_ephemeral_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_ephemeral_events_item, { Sync_gives_rooms_join_value_ephemeral_events_item }, { Json })
+function M.read_Sync_gives_rooms_join_value_ephemeral_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.type)
+	if v2 == nil then return nil end
+	return { content = v1, type = v2 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_ephemeral_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_ephemeral_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_join_value_ephemeral_events_item(value)
+	--: is(value, List(Sync_gives_rooms_join_value_ephemeral_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_ephemeral_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_join_value_ephemeral_events_item, { List(Sync_gives_rooms_join_value_ephemeral_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_join_value_ephemeral_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_join_value_ephemeral_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_join_value_ephemeral_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_join_value_ephemeral_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_join_value_ephemeral_events_item)) })
+
+function M.write_Sync_gives_rooms_join_value_ephemeral(value)
+	--: is(value, Sync_gives_rooms_join_value_ephemeral)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_join_value_ephemeral_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_ephemeral, { Sync_gives_rooms_join_value_ephemeral }, { Json })
+function M.read_Sync_gives_rooms_join_value_ephemeral(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_join_value_ephemeral_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_ephemeral, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_ephemeral) })
+
+function M.write_Sync_gives_rooms_join_value_state_events_item_unsigned(value)
+	--: is(value, Sync_gives_rooms_join_value_state_events_item_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_state_events_item_unsigned, { Sync_gives_rooms_join_value_state_events_item_unsigned }, { Json })
+function M.read_Sync_gives_rooms_join_value_state_events_item_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_state_events_item_unsigned, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_state_events_item_unsigned) })
+
+function M.write_Sync_gives_rooms_join_value_state_events_item(value)
+	--: is(value, Sync_gives_rooms_join_value_state_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_join_value_state_events_item_unsigned(v7) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_state_events_item, { Sync_gives_rooms_join_value_state_events_item }, { Json })
+function M.read_Sync_gives_rooms_join_value_state_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_Sync_gives_rooms_join_value_state_events_item_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_state_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_state_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_join_value_state_events_item(value)
+	--: is(value, List(Sync_gives_rooms_join_value_state_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_state_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_join_value_state_events_item, { List(Sync_gives_rooms_join_value_state_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_join_value_state_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_join_value_state_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_join_value_state_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_join_value_state_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_join_value_state_events_item)) })
+
+function M.write_Sync_gives_rooms_join_value_state(value)
+	--: is(value, Sync_gives_rooms_join_value_state)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_join_value_state_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_state, { Sync_gives_rooms_join_value_state }, { Json })
+function M.read_Sync_gives_rooms_join_value_state(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_join_value_state_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_state, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_state) })
+
+function M.write_List_of_text(value)
+	--: is(value, List(String))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_text(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_text, { List(String) }, { Json })
+function M.read_List_of_text(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(String))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_text(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
+
+function M.write_Sync_gives_rooms_join_value_summary(value)
+	--: is(value, Sync_gives_rooms_join_value_summary)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value["m.heroes"]
+	if v1 ~= nil then fields["m.heroes"] = M.write_List_of_text(v1) end
+	local v2 = value["m.invited_member_count"]
+	if v2 ~= nil then fields["m.invited_member_count"] = M.write_number(v2) end
+	local v3 = value["m.joined_member_count"]
+	if v3 ~= nil then fields["m.joined_member_count"] = M.write_number(v3) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_summary, { Sync_gives_rooms_join_value_summary }, { Json })
+function M.read_Sync_gives_rooms_join_value_summary(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_text(fields["m.heroes"])
+	if v1 == nil and M.is_something(fields["m.heroes"]) then return nil end
+	local v2 = M.read_number(fields["m.invited_member_count"])
+	if v2 == nil and M.is_something(fields["m.invited_member_count"]) then return nil end
+	local v3 = M.read_number(fields["m.joined_member_count"])
+	if v3 == nil and M.is_something(fields["m.joined_member_count"]) then return nil end
+	return { ["m.heroes"] = v1, ["m.invited_member_count"] = v2, ["m.joined_member_count"] = v3 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_summary, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_summary) })
+
+function M.write_Sync_gives_rooms_join_value_timeline_events_item_unsigned(value)
+	--: is(value, Sync_gives_rooms_join_value_timeline_events_item_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_timeline_events_item_unsigned, { Sync_gives_rooms_join_value_timeline_events_item_unsigned }, { Json })
+function M.read_Sync_gives_rooms_join_value_timeline_events_item_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_timeline_events_item_unsigned, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_timeline_events_item_unsigned) })
+
+function M.write_Sync_gives_rooms_join_value_timeline_events_item(value)
+	--: is(value, Sync_gives_rooms_join_value_timeline_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_join_value_timeline_events_item_unsigned(v7) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_timeline_events_item, { Sync_gives_rooms_join_value_timeline_events_item }, { Json })
+function M.read_Sync_gives_rooms_join_value_timeline_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_Sync_gives_rooms_join_value_timeline_events_item_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_timeline_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_timeline_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_join_value_timeline_events_item(value)
+	--: is(value, List(Sync_gives_rooms_join_value_timeline_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_timeline_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_join_value_timeline_events_item, { List(Sync_gives_rooms_join_value_timeline_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_join_value_timeline_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_join_value_timeline_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_join_value_timeline_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_join_value_timeline_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_join_value_timeline_events_item)) })
+
+function M.write_Sync_gives_rooms_join_value_timeline(value)
+	--: is(value, Sync_gives_rooms_join_value_timeline)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.events = M.write_List_of_Sync_gives_rooms_join_value_timeline_events_item(value.events)
+	local v2 = value.limited
+	if v2 ~= nil then fields.limited = M.write_boolean(v2) end
+	local v3 = value.prev_batch
+	if v3 ~= nil then fields.prev_batch = M.write_text(v3) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_timeline, { Sync_gives_rooms_join_value_timeline }, { Json })
+function M.read_Sync_gives_rooms_join_value_timeline(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_join_value_timeline_events_item(fields.events)
+	if v1 == nil then return nil end
+	local v2 = M.read_boolean(fields.limited)
+	if v2 == nil and M.is_something(fields.limited) then return nil end
+	local v3 = M.read_text(fields.prev_batch)
+	if v3 == nil and M.is_something(fields.prev_batch) then return nil end
+	return { events = v1, limited = v2, prev_batch = v3 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_timeline, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_timeline) })
+
+function M.write_Sync_gives_rooms_join_value_unread_notifications(value)
+	--: is(value, Sync_gives_rooms_join_value_unread_notifications)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.highlight_count
+	if v1 ~= nil then fields.highlight_count = M.write_number(v1) end
+	local v2 = value.notification_count
+	if v2 ~= nil then fields.notification_count = M.write_number(v2) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_unread_notifications, { Sync_gives_rooms_join_value_unread_notifications }, { Json })
+function M.read_Sync_gives_rooms_join_value_unread_notifications(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.highlight_count)
+	if v1 == nil and M.is_something(fields.highlight_count) then return nil end
+	local v2 = M.read_number(fields.notification_count)
+	if v2 == nil and M.is_something(fields.notification_count) then return nil end
+	return { highlight_count = v1, notification_count = v2 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_unread_notifications, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_unread_notifications) })
+
+function M.write_Sync_gives_rooms_join_value_unread_thread_notifications_value(value)
+	--: is(value, Sync_gives_rooms_join_value_unread_thread_notifications_value)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.highlight_count
+	if v1 ~= nil then fields.highlight_count = M.write_number(v1) end
+	local v2 = value.notification_count
+	if v2 ~= nil then fields.notification_count = M.write_number(v2) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value_unread_thread_notifications_value, { Sync_gives_rooms_join_value_unread_thread_notifications_value }, { Json })
+function M.read_Sync_gives_rooms_join_value_unread_thread_notifications_value(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.highlight_count)
+	if v1 == nil and M.is_something(fields.highlight_count) then return nil end
+	local v2 = M.read_number(fields.notification_count)
+	if v2 == nil and M.is_something(fields.notification_count) then return nil end
+	return { highlight_count = v1, notification_count = v2 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value_unread_thread_notifications_value, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_unread_thread_notifications_value) })
+
+function M.write_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value(value)
+	--: is(value, Map(String, Sync_gives_rooms_join_value_unread_thread_notifications_value))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_join_value_unread_thread_notifications_value(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value, { Map(String, Sync_gives_rooms_join_value_unread_thread_notifications_value) }, { Json })
+function M.read_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Sync_gives_rooms_join_value_unread_thread_notifications_value))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_Sync_gives_rooms_join_value_unread_thread_notifications_value(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value, { Optional(Json) }, { Optional(Map(String, Sync_gives_rooms_join_value_unread_thread_notifications_value)) })
+
+function M.write_Sync_gives_rooms_join_value(value)
+	--: is(value, Sync_gives_rooms_join_value)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.account_data
+	if v1 ~= nil then fields.account_data = M.write_Sync_gives_rooms_join_value_account_data(v1) end
+	local v2 = value.ephemeral
+	if v2 ~= nil then fields.ephemeral = M.write_Sync_gives_rooms_join_value_ephemeral(v2) end
+	local v3 = value.state
+	if v3 ~= nil then fields.state = M.write_Sync_gives_rooms_join_value_state(v3) end
+	local v4 = value.summary
+	if v4 ~= nil then fields.summary = M.write_Sync_gives_rooms_join_value_summary(v4) end
+	local v5 = value.timeline
+	if v5 ~= nil then fields.timeline = M.write_Sync_gives_rooms_join_value_timeline(v5) end
+	local v6 = value.unread_notifications
+	if v6 ~= nil then fields.unread_notifications = M.write_Sync_gives_rooms_join_value_unread_notifications(v6) end
+	local v7 = value.unread_thread_notifications
+	if v7 ~= nil then fields.unread_thread_notifications = M.write_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value(v7) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_join_value, { Sync_gives_rooms_join_value }, { Json })
+function M.read_Sync_gives_rooms_join_value(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Sync_gives_rooms_join_value_account_data(fields.account_data)
+	if v1 == nil and M.is_something(fields.account_data) then return nil end
+	local v2 = M.read_Sync_gives_rooms_join_value_ephemeral(fields.ephemeral)
+	if v2 == nil and M.is_something(fields.ephemeral) then return nil end
+	local v3 = M.read_Sync_gives_rooms_join_value_state(fields.state)
+	if v3 == nil and M.is_something(fields.state) then return nil end
+	local v4 = M.read_Sync_gives_rooms_join_value_summary(fields.summary)
+	if v4 == nil and M.is_something(fields.summary) then return nil end
+	local v5 = M.read_Sync_gives_rooms_join_value_timeline(fields.timeline)
+	if v5 == nil and M.is_something(fields.timeline) then return nil end
+	local v6 = M.read_Sync_gives_rooms_join_value_unread_notifications(fields.unread_notifications)
+	if v6 == nil and M.is_something(fields.unread_notifications) then return nil end
+	local v7 = M.read_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value(fields.unread_thread_notifications)
+	if v7 == nil and M.is_something(fields.unread_thread_notifications) then return nil end
+	return { account_data = v1, ephemeral = v2, state = v3, summary = v4, timeline = v5, unread_notifications = v6, unread_thread_notifications = v7 }
+end
+--: is_function(M.read_Sync_gives_rooms_join_value, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value) })
+
+function M.write_Map_of_Sync_gives_rooms_join_value(value)
+	--: is(value, Map(String, Sync_gives_rooms_join_value))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_join_value(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_Sync_gives_rooms_join_value, { Map(String, Sync_gives_rooms_join_value) }, { Json })
+function M.read_Map_of_Sync_gives_rooms_join_value(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Sync_gives_rooms_join_value))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_Sync_gives_rooms_join_value(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_Sync_gives_rooms_join_value, { Optional(Json) }, { Optional(Map(String, Sync_gives_rooms_join_value)) })
+
+function M.write_Sync_gives_rooms_knock_value_knock_state_events_item(value)
+	--: is(value, Sync_gives_rooms_knock_value_knock_state_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.sender = M.write_text(value.sender)
+	fields.state_key = M.write_text(value.state_key)
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_knock_value_knock_state_events_item, { Sync_gives_rooms_knock_value_knock_state_events_item }, { Json })
+function M.read_Sync_gives_rooms_knock_value_knock_state_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.sender)
+	if v2 == nil then return nil end
+	local v3 = M.read_text(fields.state_key)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.type)
+	if v4 == nil then return nil end
+	return { content = v1, sender = v2, state_key = v3, type = v4 }
+end
+--: is_function(M.read_Sync_gives_rooms_knock_value_knock_state_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_knock_value_knock_state_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_knock_value_knock_state_events_item(value)
+	--: is(value, List(Sync_gives_rooms_knock_value_knock_state_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_knock_value_knock_state_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_knock_value_knock_state_events_item, { List(Sync_gives_rooms_knock_value_knock_state_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_knock_value_knock_state_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_knock_value_knock_state_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_knock_value_knock_state_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_knock_value_knock_state_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_knock_value_knock_state_events_item)) })
+
+function M.write_Sync_gives_rooms_knock_value_knock_state(value)
+	--: is(value, Sync_gives_rooms_knock_value_knock_state)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_knock_value_knock_state_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_knock_value_knock_state, { Sync_gives_rooms_knock_value_knock_state }, { Json })
+function M.read_Sync_gives_rooms_knock_value_knock_state(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_knock_value_knock_state_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_knock_value_knock_state, { Optional(Json) }, { Optional(Sync_gives_rooms_knock_value_knock_state) })
+
+function M.write_Sync_gives_rooms_knock_value(value)
+	--: is(value, Sync_gives_rooms_knock_value)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.knock_state
+	if v1 ~= nil then fields.knock_state = M.write_Sync_gives_rooms_knock_value_knock_state(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_knock_value, { Sync_gives_rooms_knock_value }, { Json })
+function M.read_Sync_gives_rooms_knock_value(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Sync_gives_rooms_knock_value_knock_state(fields.knock_state)
+	if v1 == nil and M.is_something(fields.knock_state) then return nil end
+	return { knock_state = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_knock_value, { Optional(Json) }, { Optional(Sync_gives_rooms_knock_value) })
+
+function M.write_Map_of_Sync_gives_rooms_knock_value(value)
+	--: is(value, Map(String, Sync_gives_rooms_knock_value))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_knock_value(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_Sync_gives_rooms_knock_value, { Map(String, Sync_gives_rooms_knock_value) }, { Json })
+function M.read_Map_of_Sync_gives_rooms_knock_value(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Sync_gives_rooms_knock_value))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_Sync_gives_rooms_knock_value(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_Sync_gives_rooms_knock_value, { Optional(Json) }, { Optional(Map(String, Sync_gives_rooms_knock_value)) })
+
+function M.write_Sync_gives_rooms_leave_value_account_data_events_item(value)
+	--: is(value, Sync_gives_rooms_leave_value_account_data_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_account_data_events_item, { Sync_gives_rooms_leave_value_account_data_events_item }, { Json })
+function M.read_Sync_gives_rooms_leave_value_account_data_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.type)
+	if v2 == nil then return nil end
+	return { content = v1, type = v2 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_account_data_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_account_data_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_leave_value_account_data_events_item(value)
+	--: is(value, List(Sync_gives_rooms_leave_value_account_data_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_leave_value_account_data_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_leave_value_account_data_events_item, { List(Sync_gives_rooms_leave_value_account_data_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_leave_value_account_data_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_leave_value_account_data_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_leave_value_account_data_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_leave_value_account_data_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_leave_value_account_data_events_item)) })
+
+function M.write_Sync_gives_rooms_leave_value_account_data(value)
+	--: is(value, Sync_gives_rooms_leave_value_account_data)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_leave_value_account_data_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_account_data, { Sync_gives_rooms_leave_value_account_data }, { Json })
+function M.read_Sync_gives_rooms_leave_value_account_data(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_leave_value_account_data_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_account_data, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_account_data) })
+
+function M.write_Sync_gives_rooms_leave_value_state_events_item_unsigned(value)
+	--: is(value, Sync_gives_rooms_leave_value_state_events_item_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_state_events_item_unsigned, { Sync_gives_rooms_leave_value_state_events_item_unsigned }, { Json })
+function M.read_Sync_gives_rooms_leave_value_state_events_item_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_state_events_item_unsigned, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_state_events_item_unsigned) })
+
+function M.write_Sync_gives_rooms_leave_value_state_events_item(value)
+	--: is(value, Sync_gives_rooms_leave_value_state_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_leave_value_state_events_item_unsigned(v7) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_state_events_item, { Sync_gives_rooms_leave_value_state_events_item }, { Json })
+function M.read_Sync_gives_rooms_leave_value_state_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_Sync_gives_rooms_leave_value_state_events_item_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_state_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_state_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_leave_value_state_events_item(value)
+	--: is(value, List(Sync_gives_rooms_leave_value_state_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_leave_value_state_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_leave_value_state_events_item, { List(Sync_gives_rooms_leave_value_state_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_leave_value_state_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_leave_value_state_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_leave_value_state_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_leave_value_state_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_leave_value_state_events_item)) })
+
+function M.write_Sync_gives_rooms_leave_value_state(value)
+	--: is(value, Sync_gives_rooms_leave_value_state)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.events
+	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_leave_value_state_events_item(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_state, { Sync_gives_rooms_leave_value_state }, { Json })
+function M.read_Sync_gives_rooms_leave_value_state(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_leave_value_state_events_item(fields.events)
+	if v1 == nil and M.is_something(fields.events) then return nil end
+	return { events = v1 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_state, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_state) })
+
+function M.write_Sync_gives_rooms_leave_value_timeline_events_item_unsigned(value)
+	--: is(value, Sync_gives_rooms_leave_value_timeline_events_item_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_timeline_events_item_unsigned, { Sync_gives_rooms_leave_value_timeline_events_item_unsigned }, { Json })
+function M.read_Sync_gives_rooms_leave_value_timeline_events_item_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_timeline_events_item_unsigned, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_timeline_events_item_unsigned) })
+
+function M.write_Sync_gives_rooms_leave_value_timeline_events_item(value)
+	--: is(value, Sync_gives_rooms_leave_value_timeline_events_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_leave_value_timeline_events_item_unsigned(v7) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_timeline_events_item, { Sync_gives_rooms_leave_value_timeline_events_item }, { Json })
+function M.read_Sync_gives_rooms_leave_value_timeline_events_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_Sync_gives_rooms_leave_value_timeline_events_item_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_timeline_events_item, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_timeline_events_item) })
+
+function M.write_List_of_Sync_gives_rooms_leave_value_timeline_events_item(value)
+	--: is(value, List(Sync_gives_rooms_leave_value_timeline_events_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_leave_value_timeline_events_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Sync_gives_rooms_leave_value_timeline_events_item, { List(Sync_gives_rooms_leave_value_timeline_events_item) }, { Json })
+function M.read_List_of_Sync_gives_rooms_leave_value_timeline_events_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Sync_gives_rooms_leave_value_timeline_events_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Sync_gives_rooms_leave_value_timeline_events_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Sync_gives_rooms_leave_value_timeline_events_item, { Optional(Json) }, { Optional(List(Sync_gives_rooms_leave_value_timeline_events_item)) })
+
+function M.write_Sync_gives_rooms_leave_value_timeline(value)
+	--: is(value, Sync_gives_rooms_leave_value_timeline)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.events = M.write_List_of_Sync_gives_rooms_leave_value_timeline_events_item(value.events)
+	local v2 = value.limited
+	if v2 ~= nil then fields.limited = M.write_boolean(v2) end
+	local v3 = value.prev_batch
+	if v3 ~= nil then fields.prev_batch = M.write_text(v3) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value_timeline, { Sync_gives_rooms_leave_value_timeline }, { Json })
+function M.read_Sync_gives_rooms_leave_value_timeline(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Sync_gives_rooms_leave_value_timeline_events_item(fields.events)
+	if v1 == nil then return nil end
+	local v2 = M.read_boolean(fields.limited)
+	if v2 == nil and M.is_something(fields.limited) then return nil end
+	local v3 = M.read_text(fields.prev_batch)
+	if v3 == nil and M.is_something(fields.prev_batch) then return nil end
+	return { events = v1, limited = v2, prev_batch = v3 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value_timeline, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value_timeline) })
+
+function M.write_Sync_gives_rooms_leave_value(value)
+	--: is(value, Sync_gives_rooms_leave_value)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.account_data
+	if v1 ~= nil then fields.account_data = M.write_Sync_gives_rooms_leave_value_account_data(v1) end
+	local v2 = value.state
+	if v2 ~= nil then fields.state = M.write_Sync_gives_rooms_leave_value_state(v2) end
+	local v3 = value.timeline
+	if v3 ~= nil then fields.timeline = M.write_Sync_gives_rooms_leave_value_timeline(v3) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms_leave_value, { Sync_gives_rooms_leave_value }, { Json })
+function M.read_Sync_gives_rooms_leave_value(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Sync_gives_rooms_leave_value_account_data(fields.account_data)
+	if v1 == nil and M.is_something(fields.account_data) then return nil end
+	local v2 = M.read_Sync_gives_rooms_leave_value_state(fields.state)
+	if v2 == nil and M.is_something(fields.state) then return nil end
+	local v3 = M.read_Sync_gives_rooms_leave_value_timeline(fields.timeline)
+	if v3 == nil and M.is_something(fields.timeline) then return nil end
+	return { account_data = v1, state = v2, timeline = v3 }
+end
+--: is_function(M.read_Sync_gives_rooms_leave_value, { Optional(Json) }, { Optional(Sync_gives_rooms_leave_value) })
+
+function M.write_Map_of_Sync_gives_rooms_leave_value(value)
+	--: is(value, Map(String, Sync_gives_rooms_leave_value))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_leave_value(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_Sync_gives_rooms_leave_value, { Map(String, Sync_gives_rooms_leave_value) }, { Json })
+function M.read_Map_of_Sync_gives_rooms_leave_value(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Sync_gives_rooms_leave_value))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_Sync_gives_rooms_leave_value(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_Sync_gives_rooms_leave_value, { Optional(Json) }, { Optional(Map(String, Sync_gives_rooms_leave_value)) })
+
+function M.write_Sync_gives_rooms(value)
+	--: is(value, Sync_gives_rooms)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.invite
+	if v1 ~= nil then fields.invite = M.write_Map_of_Sync_gives_rooms_invite_value(v1) end
+	local v2 = value.join
+	if v2 ~= nil then fields.join = M.write_Map_of_Sync_gives_rooms_join_value(v2) end
+	local v3 = value.knock
+	if v3 ~= nil then fields.knock = M.write_Map_of_Sync_gives_rooms_knock_value(v3) end
+	local v4 = value.leave
+	if v4 ~= nil then fields.leave = M.write_Map_of_Sync_gives_rooms_leave_value(v4) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives_rooms, { Sync_gives_rooms }, { Json })
+function M.read_Sync_gives_rooms(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_Sync_gives_rooms_invite_value(fields.invite)
+	if v1 == nil and M.is_something(fields.invite) then return nil end
+	local v2 = M.read_Map_of_Sync_gives_rooms_join_value(fields.join)
+	if v2 == nil and M.is_something(fields.join) then return nil end
+	local v3 = M.read_Map_of_Sync_gives_rooms_knock_value(fields.knock)
+	if v3 == nil and M.is_something(fields.knock) then return nil end
+	local v4 = M.read_Map_of_Sync_gives_rooms_leave_value(fields.leave)
+	if v4 == nil and M.is_something(fields.leave) then return nil end
+	return { invite = v1, join = v2, knock = v3, leave = v4 }
+end
+--: is_function(M.read_Sync_gives_rooms, { Optional(Json) }, { Optional(Sync_gives_rooms) })
+
+function M.write_Sync_gives(value)
+	--: is(value, Sync_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.account_data
+	if v1 ~= nil then fields.account_data = M.write_Sync_gives_account_data(v1) end
+	local v2 = value.device_lists
+	if v2 ~= nil then fields.device_lists = M.write_Map_of_any(v2) end
+	local v3 = value.device_one_time_keys_count
+	if v3 ~= nil then fields.device_one_time_keys_count = M.write_Map_of_number(v3) end
+	fields.next_batch = M.write_text(value.next_batch)
+	local v5 = value.presence
+	if v5 ~= nil then fields.presence = M.write_Sync_gives_presence(v5) end
+	local v6 = value.rooms
+	if v6 ~= nil then fields.rooms = M.write_Sync_gives_rooms(v6) end
+	local v7 = value.to_device
+	if v7 ~= nil then fields.to_device = M.write_Map_of_any(v7) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_gives, { Sync_gives }, { Json })
+function M.read_Sync_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Sync_gives_account_data(fields.account_data)
+	if v1 == nil and M.is_something(fields.account_data) then return nil end
+	local v2 = M.read_Map_of_any(fields.device_lists)
+	if v2 == nil and M.is_something(fields.device_lists) then return nil end
+	local v3 = M.read_Map_of_number(fields.device_one_time_keys_count)
+	if v3 == nil and M.is_something(fields.device_one_time_keys_count) then return nil end
+	local v4 = M.read_text(fields.next_batch)
+	if v4 == nil then return nil end
+	local v5 = M.read_Sync_gives_presence(fields.presence)
+	if v5 == nil and M.is_something(fields.presence) then return nil end
+	local v6 = M.read_Sync_gives_rooms(fields.rooms)
+	if v6 == nil and M.is_something(fields.rooms) then return nil end
+	local v7 = M.read_Map_of_any(fields.to_device)
+	if v7 == nil and M.is_something(fields.to_device) then return nil end
+	return { account_data = v1, device_lists = v2, device_one_time_keys_count = v3, next_batch = v4, presence = v5, rooms = v6, to_device = v7 }
+end
+--: is_function(M.read_Sync_gives, { Optional(Json) }, { Optional(Sync_gives) })
+
+function M.getTokenOwner(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetTokenOwner_takes)
+	--: is(done, Function({ Optional(GetTokenOwner_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	return connection.call("getTokenOwner", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_GetTokenOwner_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.getTokenOwner, { services.Connection, GetTokenOwner_takes, Function({ Optional(GetTokenOwner_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.getRoomEvents(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetRoomEvents_takes)
+	--: is(done, Function({ Optional(GetRoomEvents_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomId = M.write_text(arguments.roomId)
+	local v2 = arguments.from
+	if v2 ~= nil then own.from = M.write_text(v2) end
+	local v3 = arguments.to
+	if v3 ~= nil then own.to = M.write_text(v3) end
+	own.dir = M.write_text(arguments.dir)
+	local v5 = arguments.limit
+	if v5 ~= nil then own.limit = M.write_number(v5) end
+	local v6 = arguments.filter
+	if v6 ~= nil then own.filter = M.write_text(v6) end
+	return connection.call("getRoomEvents", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_GetRoomEvents_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.getRoomEvents, { services.Connection, GetRoomEvents_takes, Function({ Optional(GetRoomEvents_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.sendMessage(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, SendMessage_takes)
+	--: is(done, Function({ Optional(SendMessage_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomId = M.write_text(arguments.roomId)
+	own.eventType = M.write_text(arguments.eventType)
+	own.txnId = M.write_text(arguments.txnId)
+	own.body = M.write_Map_of_any(arguments.body)
+	return connection.call("sendMessage", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_SendMessage_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.sendMessage, { services.Connection, SendMessage_takes, Function({ Optional(SendMessage_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.sync(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Sync_takes)
+	--: is(done, Function({ Optional(Sync_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	local v1 = arguments.filter
+	if v1 ~= nil then own.filter = M.write_text(v1) end
+	local v2 = arguments.since
+	if v2 ~= nil then own.since = M.write_text(v2) end
+	local v3 = arguments.full_state
+	if v3 ~= nil then own.full_state = M.write_boolean(v3) end
+	local v4 = arguments.set_presence
+	if v4 ~= nil then own.set_presence = M.write_text(v4) end
+	local v5 = arguments.timeout
+	if v5 ~= nil then own.timeout = M.write_number(v5) end
+	return connection.call("sync", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Sync_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.sync, { services.Connection, Sync_takes, Function({ Optional(Sync_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+return M

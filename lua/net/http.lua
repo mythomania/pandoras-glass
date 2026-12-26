@@ -12,6 +12,7 @@
 --     arrived, but the answer didn't or not all of it. "odd": the answer isn't HTTP
 --   http.escape(text, keep) -> with everything but letters, digits, "-._~" and what's in keep as %XX
 --   http.links(value) -> what a Link header has, by relation: { next = "/items?page=2" } (RFC 8288)
+--   http.seconds(date) -> since 1970, of a date as headers have it ("Sat, 03 Jan 2026 10:00:00 GMT"), or nil
 --   http.after_ms(headers, unix_time) -> what Retry-After says, or nil
 local streams = require("net.streams")
 
@@ -74,16 +75,23 @@ function M.days(year, month, day)
 	return math.floor(365.25 * year) - math.floor(year / 100) + math.floor(year / 400) + math.floor(30.6001 * (month + 1)) + day - 719591
 end
 
+function M.seconds(date)
+	--: is(date, String)
+	local day, month, year, hour, minute, second = date:match("(%d%d) (%a%a%a) (%d%d%d%d) (%d%d):(%d%d):(%d%d) GMT")
+	if not day or not month or not year or not hour or not minute or not second then return nil end
+	local days = M.days(tonumber(year) or 1970, MONTHS[month] or 1, tonumber(day) or 1)
+	return days * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0)
+end
+--: is_function(M.seconds, { String }, { Optional(Number) })
+
 function M.after_ms(headers, unix_time)
 	--: is(headers, Map(String, String))
 	--: is(unix_time, Number)
 	local said = headers["retry-after"]
 	if not said then return nil end
 	if said:find("^%d+$") then return (tonumber(said) or 0) * 1000 end
-	local day, month, year, hour, minute, second = said:match("(%d%d) (%a%a%a) (%d%d%d%d) (%d%d):(%d%d):(%d%d) GMT")
-	if not day or not month or not year or not hour or not minute or not second then return nil end
-	local days = M.days(tonumber(year) or 1970, MONTHS[month] or 1, tonumber(day) or 1)
-	return math.max(0, days * 86400 + (tonumber(hour) or 0) * 3600 + (tonumber(minute) or 0) * 60 + (tonumber(second) or 0) - unix_time) * 1000
+	local at = M.seconds(said)
+	return at and math.max(0, at - unix_time) * 1000
 end
 --: is_function(M.after_ms, { Map(String, String), Number }, { Optional(Number) })
 

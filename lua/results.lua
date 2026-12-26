@@ -1,0 +1,96 @@
+-- What becomes of something that was asked for. What takes a Told returns at once, and calls it exactly once, later, while the program waits.
+--
+--   Result.is:
+--     "done": it happened, with its value
+--     "failed": it didn't, and the same again would fail, too. Where only a part of it can have happened, the interface says so
+--     "not now": it didn't, but the same can work later. again_in_ms: when to try it, if anybody knows
+--     "unclear": nobody knows whether it happened. To do it again could be to do it twice
+--     "stopped": it didn't, as whoever asked for it stopped it in time
+--   why: for people
+--   Running: stop() asks for its end. What became of it is still told: often "stopped", but it can be anything else
+--   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last
+--   Follower: heard(value): one more. interrupted(why): nothing can be heard for now. resumed(gap): it goes on by itself. An interruption
+--     that nothing can have been missed in needn't be told
+--
+--   results.later(tools, told, result) -> a Running: tells it, but not before this returns
+--   results.done(value), results.part(items, list_more), results.failed(why), results.nothing
+--   results.steps() -> a Steps: several things, one after the other, as a single Running. now(running) says which one is under way
+--   results.list_all(list, told) -> a Running: all parts of a list as one
+local M = {}
+
+--: function Done(T) return { is = "done", value = T } end
+--: Failed = { is = "failed", why = String }
+--: NotNow = { is = "not now", why = String, again_in_ms = Optional(Number) }
+--: Unclear = { is = "unclear", why = String }
+--: Stopped = { is = "stopped" }
+--: Trouble = OneOf(Failed, NotNow, Unclear, Stopped)
+--: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
+--: function Told(T) return Function({ Result(T) }, {}) end
+--: Running = { stop = Function({}, {}) }
+--: function Part(T) return { items = List(T), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
+--: Gap = { can_have_missed_some = Boolean }
+--: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), resumed = Function({ Gap }, {}) } end
+-- The value of what has none.
+--: Nothing = {}
+--: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: Steps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }) }
+
+M.nothing = { is = "done", value = {} } --: is(M.nothing, Done(Nothing))
+
+function M.done(value) return { is = "done", value = value } end
+--: is_function(M.done, { T }, { Done(T) })
+function M.part(items, list_more)
+	local part = { items = items, list_more = list_more } --: is(part, Part(T))
+	return { is = "done", value = part }
+end
+--: is_function(M.part, { List(T), Optional(Function({ Told(Part(T)) }, { Running })) }, { Done(Part(T)) })
+function M.failed(why)
+	--: is(why, String)
+	return { is = "failed", why = why }
+end
+--: is_function(M.failed, { String }, { Failed })
+
+function M.later(tools, told, result)
+	--: is(tools, Tools)
+	local is_over = false
+	local function tell()
+		if is_over then return end
+		is_over = true
+		told(result)
+	end
+	tools.wake(tell, tools.now_ms())
+	return { stop = tell }
+end
+--: is_function(M.later, { Tools, Told(T), Result(T) }, { Running })
+
+function M.steps()
+	local current, is_stopped = nil, false
+	--: is(current, Optional(Running))
+	return { now = function(running)
+		current = running
+		if is_stopped then running.stop() end
+	end, is_stopped = function() return is_stopped end, running = { stop = function()
+		is_stopped = true
+		local own = current
+		if own then own.stop() end
+	end } }
+end
+--: is_function(M.steps, {}, { Steps })
+
+function M.list_all(list, told)
+	local steps, all = M.steps(), {}
+	--: is(all, List(T))
+	local function hear(result)
+		--: is(result, Result(Part(T)))
+		if result.is ~= "done" then return told(result) end
+		for _, one in ipairs(result.value.items) do all[#all + 1] = one end
+		local more = result.value.list_more
+		if more then steps.now(more(hear)) else told({ is = "done", value = all }) end
+	end
+	--: is_function(hear, { Result(Part(T)) }, {})
+	steps.now(list(hear))
+	return steps.running
+end
+--: is_function(M.list_all, { Function({ Told(Part(T)) }, { Running }), Told(List(T)) }, { Running })
+
+return M

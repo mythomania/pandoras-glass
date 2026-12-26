@@ -1048,6 +1048,42 @@
 --      and allows using new-line characters.
 --: end
 
+--: function c.link(old, new)
+--:   takes_any(old)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(old)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:6023")
+--      CLASS(filename, old)(oldname);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(new)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(new)
+--:     seen_in_code("linux 7.3.5", "fs/namei.c:6024")
+--      CLASS(filename, new)(newname);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.chmod(path, mode)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   is_one_of(mode, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/chmod.2:89-90")
+--      which is a bit mask created by ORing together zero or more of the following
+-- not S_ISUID, S_ISGID and S_ISVTX, which nothing here has a use for
+--:   is_flags(mode, S_IRUSR, S_IWUSR, S_IXUSR, S_IRGRP, S_IWGRP, S_IXGRP, S_IROTH, S_IWOTH, S_IXOTH)
+--:     documented("man-pages 6d4c5b67b948", "man2/chmod.2:89-90")
+--      which is a bit mask created by ORing together zero or more of the following
+--: end
+
 --: function c.rmdir(path)
 --:   takes_any(path)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")

@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 0f127ca58391afba data/c/claims/libc/looked-up.claims
+input dbae1d50e4aeb270 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -183,6 +183,7 @@ needs UInt64s
 needs accept4	declare release_close;declare accept4;kind Descriptor;release close;
 needs access	declare access;
 needs bind	declare bind;kind Descriptor;
+needs chmod	declare chmod;
 needs clock_gettime	declare type_timespec;declare clock_gettime;layout timespec;
 needs close	declare close;kind Descriptor;
 needs closedir	declare closedir;kind DIR;
@@ -216,6 +217,7 @@ needs inotify_rm_watch	declare inotify_rm_watch;kind Descriptor;
 needs iovec	declare type_iovec;layout iovec;
 needs kill	declare kill;
 needs landlock_ruleset_attr	declare type_landlock_ruleset_attr;layout landlock_ruleset_attr;
+needs link	declare link;
 needs listen	declare listen;kind Descriptor;
 needs lseek	declare lseek;kind Descriptor;
 needs lstat	declare type_stat;declare lstat;layout stat;
@@ -285,96 +287,99 @@ needs write	declare write;kind Descriptor;
 call accept4	0 768
 call access	769 584
 call bind	1354 685
-call clock_gettime	2040 638
-call close	2679 591
-call closedir	3271 599
-call connect	3871 700
-call dup	4572 556
-call endusershell	5129 227
-call fcntl.F_GETFD	5357 551
-call fcntl.F_GETFL	5909 551
-call fcntl.F_GETLEASE	6461 563
-call fcntl.F_GETOWN	7025 554
-call fcntl.F_GETPIPE_SZ	7580 569
-call fcntl.F_GETSIG	8150 555
-call fcntl.F_GET_SEALS	8706 566
-call fcntl.F_SETFL	9273 693
-call fsync	9967 494
-call ftruncate	10462 635
-call getcwd	11098 631
-call getegid	11730 272
-call geteuid	12003 272
-call getgid	12276 270
-call getpgrp	12547 411
-call getpid	12959 270
-call getppid	13230 272
-call getsockname	13503 1050
-call getuid	14554 270
-call inotify_add_watch	14825 674
-call inotify_init1	15500 668
-call inotify_rm_watch	16169 610
-call kill	16780 521
-call listen	17302 580
-call lseek	17883 726
-call lstat	18610 552
-call memfd_create	19163 714
-call mkdir	19878 605
-call open	20484 708
-call open.O_CREAT	21193 927
-call opendir	22121 549
-call pipe2	22671 856
-call poll	23528 893
-call posix_spawn	24422 1065
-call posix_spawn_file_actions_addchdir_np	25488 617
-call posix_spawn_file_actions_addclose	26106 607
-call posix_spawn_file_actions_adddup2	26714 1065
-call posix_spawn_file_actions_addopen	27780 928
-call posix_spawn_file_actions_destroy	28709 613
-call posix_spawn_file_actions_init	29323 590
-call posix_spawnattr_destroy	29914 567
-call posix_spawnattr_init	30482 555
-call posix_spawnattr_setflags	31038 668
-call prctl.PR_SET_NO_NEW_PRIVS	31707 901
-call prctl.PR_SET_PDEATHSIG	32609 515
-call prctl.PR_SET_SECCOMP	33125 992
-call pread	34118 885
-call pwrite	35004 837
-call read	35842 789
-call readdir	36632 555
-call readlink	37188 687
-call realpath	37876 662
-call recvmsg	38539 1071
-call rename	39611 485
-call rmdir	40097 441
-call sendmsg	40539 1083
-call setrlimit	41623 690
-call setsockopt.NETLINK_ADD_MEMBERSHIP	42314 1005
-call setsockopt.SO_REUSEADDR	43320 943
-call setsockopt.TCP_NODELAY	44264 937
-call setusershell	45202 227
-call sigaddset	45430 658
-call sigemptyset	46089 531
-call sigismember	46621 658
-call sigpending	47280 528
-call sigprocmask	47809 1024
-call sigtimedwait	48834 1104
-call socket	49939 945
-call socketpair	50885 1083
-call stat	51969 548
-call statvfs	52518 570
-call strerror	53089 357
-call sync	53447 211
-call syscall.SYS_landlock_create_ruleset	53659 1091
-call syscall.SYS_landlock_restrict_self	54751 785
-call syscall.SYS_pidfd_open	55537 759
-call tzset	56297 213
-call unlink	56511 444
-call vhangup	56956 401
-call waitpid	57358 771
-call write	58130 740
+call chmod	2040 605
+call clock_gettime	2646 638
+call close	3285 591
+call closedir	3877 599
+call connect	4477 700
+call dup	5178 556
+call endusershell	5735 227
+call fcntl.F_GETFD	5963 551
+call fcntl.F_GETFL	6515 551
+call fcntl.F_GETLEASE	7067 563
+call fcntl.F_GETOWN	7631 554
+call fcntl.F_GETPIPE_SZ	8186 569
+call fcntl.F_GETSIG	8756 555
+call fcntl.F_GET_SEALS	9312 566
+call fcntl.F_SETFL	9879 693
+call fsync	10573 494
+call ftruncate	11068 635
+call getcwd	11704 631
+call getegid	12336 272
+call geteuid	12609 272
+call getgid	12882 270
+call getpgrp	13153 411
+call getpid	13565 270
+call getppid	13836 272
+call getsockname	14109 1050
+call getuid	15160 270
+call inotify_add_watch	15431 674
+call inotify_init1	16106 668
+call inotify_rm_watch	16775 610
+call kill	17386 521
+call link	17908 477
+call listen	18386 580
+call lseek	18967 726
+call lstat	19694 552
+call memfd_create	20247 714
+call mkdir	20962 605
+call open	21568 708
+call open.O_CREAT	22277 927
+call opendir	23205 549
+call pipe2	23755 856
+call poll	24612 893
+call posix_spawn	25506 1065
+call posix_spawn_file_actions_addchdir_np	26572 617
+call posix_spawn_file_actions_addclose	27190 607
+call posix_spawn_file_actions_adddup2	27798 1065
+call posix_spawn_file_actions_addopen	28864 928
+call posix_spawn_file_actions_destroy	29793 613
+call posix_spawn_file_actions_init	30407 590
+call posix_spawnattr_destroy	30998 567
+call posix_spawnattr_init	31566 555
+call posix_spawnattr_setflags	32122 668
+call prctl.PR_SET_NO_NEW_PRIVS	32791 901
+call prctl.PR_SET_PDEATHSIG	33693 515
+call prctl.PR_SET_SECCOMP	34209 992
+call pread	35202 885
+call pwrite	36088 837
+call read	36926 789
+call readdir	37716 555
+call readlink	38272 687
+call realpath	38960 662
+call recvmsg	39623 1071
+call rename	40695 485
+call rmdir	41181 441
+call sendmsg	41623 1083
+call setrlimit	42707 690
+call setsockopt.NETLINK_ADD_MEMBERSHIP	43398 1005
+call setsockopt.SO_REUSEADDR	44404 943
+call setsockopt.TCP_NODELAY	45348 937
+call setusershell	46286 227
+call sigaddset	46514 658
+call sigemptyset	47173 531
+call sigismember	47705 658
+call sigpending	48364 528
+call sigprocmask	48893 1024
+call sigtimedwait	49918 1104
+call socket	51023 945
+call socketpair	51969 1083
+call stat	53053 548
+call statvfs	53602 570
+call strerror	54173 357
+call sync	54531 211
+call syscall.SYS_landlock_create_ruleset	54743 1091
+call syscall.SYS_landlock_restrict_self	55835 785
+call syscall.SYS_pidfd_open	56621 759
+call tzset	57381 213
+call unlink	57595 444
+call vhangup	58040 401
+call waitpid	58442 771
+call write	59214 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
+declare chmod	int32_t @chmod(const char *, uint32_t) __asm__("chmod");
 declare clock_gettime	int32_t @clock_gettime(int32_t, void *) __asm__("clock_gettime");
 declare close	int32_t @close(int32_t) __asm__("close");
 declare closedir	int32_t @closedir(void *) __asm__("closedir");
@@ -404,6 +409,7 @@ declare inotify_add_watch	int32_t @inotify_add_watch(int32_t, const char *, uint
 declare inotify_init1	int32_t @inotify_init1(int32_t) __asm__("inotify_init1");
 declare inotify_rm_watch	int32_t @inotify_rm_watch(int32_t, int32_t) __asm__("inotify_rm_watch");
 declare kill	int32_t @kill(int32_t, int32_t) __asm__("kill");
+declare link	int32_t @link(const char *, const char *) __asm__("link");
 declare listen	int32_t @listen(int32_t, int32_t) __asm__("listen");
 declare lseek	int64_t @lseek(int32_t, int64_t, int32_t) __asm__("lseek");
 declare lstat	int32_t @lstat(const char *, void *) __asm__("lstat");
@@ -486,25 +492,25 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	58871 466
-layout dirent	59338 864
-layout iovec	60203 1037
-layout landlock_ruleset_attr	61241 3979
-layout msghdr	65221 2792
-layout pollfd	68014 1642
-layout rlimit	69657 739
-layout siginfo_t	70397 2295
-layout sigset_t	72693 195
-layout sock_filter	72889 1692
-layout sock_fprog	74582 995
-layout stat	75578 3062
-layout statvfs	78641 1480
-layout timespec	80122 759
+layout cmsghdr	59955 466
+layout dirent	60422 864
+layout iovec	61287 1037
+layout landlock_ruleset_attr	62325 3979
+layout msghdr	66305 2792
+layout pollfd	69098 1642
+layout rlimit	70741 739
+layout siginfo_t	71481 2295
+layout sigset_t	73777 195
+layout sock_filter	73973 1692
+layout sock_fprog	75666 995
+layout stat	76662 3062
+layout statvfs	79725 1480
+layout timespec	81206 759
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 80882
+values 81966
 
 -- accept4
 local core, library = ...
@@ -566,6 +572,29 @@ return function(fd, addr)
 	if library.callback_count > 0 or fd.cell.leads_back or addr.store.leads_back then call = core.calling(library, C, core.list(fd, addr)) end
 	core.errno[0] = 0
 	local result = call(fd.cell.pointer, addr.p, len_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- chmod
+local core, library = ...
+local C = library.find("chmod")
+local mode_masks = { 256, 128, 64, 32, 16, 8, 4, 2, 1 }
+local mode_values = { [0] = true }
+
+return function(path, mode)
+	core.text("chmod, path", path)
+	core.flags("chmod, mode", mode, mode_masks, 0, mode_values)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path)) end
+	core.errno[0] = 0
+	local result = call(path, mode)
 	local reason = core.last_errno()
 	if result == -1 then
 		core.raise()
@@ -1133,6 +1162,27 @@ return function(pid, sig)
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	core.errno[0] = 0
 	local result = call(pid, sig)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- link
+local core, library = ...
+local C = library.find("link")
+
+return function(old, new)
+	core.text("link, old", old)
+	core.text("link, new", new)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(old, new)) end
+	core.errno[0] = 0
+	local result = call(old, new)
 	local reason = core.last_errno()
 	if result == -1 then
 		core.raise()

@@ -14,6 +14,7 @@ local CHUNK = 65536
 --: local Descriptor = libc.Descriptor
 --: local Stat = path.Stat
 --: local Entry = path.Entry
+--: Status = { kind = OneOf("file", "dir", "other"), rights = Number, number = Number, size = Number, mtime = Number, mtime_ns = Number }
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -141,6 +142,20 @@ return function(c, memory)
 		return { size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
 	end
 	--: is_function(M.stat, { String }, { Optional(Stat), Optional(String) })
+
+	-- Of p itself, even if it's a link. kind: "dir", "file" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
+	-- file system have the same at one time.
+	function M.status(p)
+		--: is(p, String)
+		local st = c.new.stat(1)
+		local ok, reason = c.lstat(named(p), st)
+		if not ok then return nil, message("cannot read file information of", p, reason) end
+		local mode = st:get_st_mode(0)
+		local kind = mode - mode % 4096
+		return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or "other", rights = mode % 512, number = st:get_st_ino(0),
+			size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
+	end
+	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
 
 	-- "dir", "file" (anything else that exists) or nil, following links.
 	function M.kind(p)
@@ -318,6 +333,42 @@ return function(c, memory)
 		return nil, message("cannot rename", from, reason)
 	end
 	--: is_function(M.rename, { String, String }, { Optional(Boolean), Optional(String) })
+
+	-- A second name for a file. Unlike rename, it fails if there is something called that. So do file systems without second names, such as FAT.
+	function M.add_name(from, to)
+		--: is(from, String); is(to, String)
+		local ok, reason = c.link(named(from), named(to))
+		if ok then return true end
+		return nil, message("cannot create", to, reason)
+	end
+	--: is_function(M.add_name, { String, String }, { Optional(Boolean), Optional(String) })
+
+	-- rights: as status has them
+	function M.set_rights(p, rights)
+		--: is(p, String); is(rights, Number)
+		local ok, reason = c.chmod(named(p), rights)
+		if ok then return true end
+		return nil, message("cannot change who may use", p, reason)
+	end
+	--: is_function(M.set_rights, { String, Number }, { Optional(Boolean), Optional(String) })
+
+	-- One directory, in one that is there. It fails if there is something called that.
+	function M.make_dir(p)
+		--: is(p, String)
+		local ok, reason = c.mkdir(named(p), 511) -- 0777, less the umask
+		if not ok then return nil, message("cannot create directory", p, reason) end
+		return sync_dir(path.dirname(p))
+	end
+	--: is_function(M.make_dir, { String }, { Optional(Boolean), Optional(String) })
+
+	-- Fails if something is in it.
+	function M.remove_dir(p)
+		--: is(p, String)
+		local ok, reason = c.rmdir(named(p))
+		if ok then return true end
+		return nil, message("cannot remove", p, reason)
+	end
+	--: is_function(M.remove_dir, { String }, { Optional(Boolean), Optional(String) })
 
 	function M.remove(p)
 		--: is(p, String)
