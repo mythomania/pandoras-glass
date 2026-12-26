@@ -7,6 +7,8 @@
 --     { is = "object", fields }. text has to be valid UTF-8 already.
 --     deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone.
 --   json.text(s), json.number(n): as JSON; an error if it can't be
+--   json.any_text(s): also of what isn't UTF-8, such as the name of a file: each byte that isn't is half of a pair, U+DC00 and the byte, as Python does it (PEP 383)
+--   json.read_any(text): json.read, which also reads that
 --   json.write(value): the same for any value, with the fields of an object in the order of their names
 --   json.is_utf8(s)
 local utf8 = require("unicode.utf8")
@@ -67,7 +69,9 @@ local function hex(text, at)
 end
 
 -- Each gives the value that starts at `at`, and where it ends.
-local function read_string(text, at)
+-- is_any: also what any_text writes for bytes that aren't UTF-8
+local function read_string(text, at, is_any)
+	--: is(is_any, Boolean)
 	--: is(text, String)
 	--: is(at, Number)
 	local parts, from = {}, at + 1
@@ -83,18 +87,20 @@ local function read_string(text, at)
 		if letter == "u" then
 			local code = hex(text, stop + 2)
 			from = stop + 6
-			if code >= 0xD800 and code < 0xE000 then
+			if is_any and code >= 0xDC80 and code <= 0xDCFF then
+				parts[#parts + 1], code = string.char(code - 0xDC00), -1
+			elseif code >= 0xD800 and code < 0xE000 then
 				local second = code < 0xDC00 and text:sub(from, from + 1) == "\\u" and hex(text, from + 2) or 0
 				if second < 0xDC00 or second >= 0xE000 then error("half of a pair", 0) end
 				code, from = 0x10000 + (code - 0xD800) * 0x400 + (second - 0xDC00), from + 6
 			end
-			parts[#parts + 1] = utf8.char(code)
+			if code >= 0 then parts[#parts + 1] = utf8.char(code) end
 		else
 			parts[#parts + 1], from = ESCAPES[letter] or error("an unknown escape", 0), stop + 2
 		end
 	end
 end
---: is_function(read_string, { String, Number }, { String, Number })
+--: is_function(read_string, { String, Number, Boolean }, { String, Number })
 
 local function read_number(text, at)
 	--: is(text, String)
@@ -113,7 +119,8 @@ end
 --: is_function(read_number, { String, Number }, { Number, Number })
 
 local read_value
-local function read_list(text, at, depth)
+local function read_list(text, at, depth, is_any)
+	--: is(is_any, Boolean)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
@@ -122,7 +129,7 @@ local function read_list(text, at, depth)
 	at = skip(text, at + 1)
 	if byte(text, at) == 93 then return { is = "list", items = items }, at + 1 end
 	while true do
-		local item, after = read_value(text, at, depth)
+		local item, after = read_value(text, at, depth, is_any)
 		items[#items + 1] = item
 		after = skip(text, after)
 		local mark = byte(text, after)
@@ -131,9 +138,10 @@ local function read_list(text, at, depth)
 		at = after + 1
 	end
 end
---: is_function(read_list, { String, Number, Number }, { Items, Number })
+--: is_function(read_list, { String, Number, Number, Boolean }, { Items, Number })
 
-local function read_object(text, at, depth)
+local function read_object(text, at, depth, is_any)
+	--: is(is_any, Boolean)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
@@ -144,11 +152,11 @@ local function read_object(text, at, depth)
 	while true do
 		at = skip(text, at)
 		if byte(text, at) ~= 34 then error("a field without a name", 0) end
-		local name, colon = read_string(text, at)
+		local name, colon = read_string(text, at, is_any)
 		colon = skip(text, colon)
 		if byte(text, colon) ~= 58 then error("a field without a value", 0) end
 		if fields[name] ~= nil then error("a field twice", 0) end
-		local value, after = read_value(text, colon + 1, depth)
+		local value, after = read_value(text, colon + 1, depth, is_any)
 		fields[name] = value
 		after = skip(text, after)
 		local mark = byte(text, after)
@@ -157,41 +165,47 @@ local function read_object(text, at, depth)
 		at = after + 1
 	end
 end
---: is_function(read_object, { String, Number, Number }, { Object, Number })
+--: is_function(read_object, { String, Number, Number, Boolean }, { Object, Number })
 
 local WORDS = { { "true", true }, { "false", false }, { "null", { is = "null" } } }
 --: is(WORDS, List({ String, Json }))
 
-function read_value(text, at, depth)
+function read_value(text, at, depth, is_any)
+	--: is(is_any, Boolean)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
 	at = skip(text, at)
 	local first = byte(text, at)
-	if first == 34 then return read_string(text, at) end
+	if first == 34 then return read_string(text, at, is_any) end
 	if first == 91 or first == 123 then
 		if depth >= DEEPEST then error("too deep", 0) end
-		if first == 91 then return read_list(text, at, depth + 1) end
-		return read_object(text, at, depth + 1)
+		if first == 91 then return read_list(text, at, depth + 1, is_any) end
+		return read_object(text, at, depth + 1, is_any)
 	end
 	for _, word in ipairs(WORDS) do
 		if text:sub(at, at + #word[1] - 1) == word[1] then return word[2], at + #word[1] end
 	end
 	return read_number(text, at)
 end
---: is_function(read_value, { String, Number, Number }, { Json, Number })
+--: is_function(read_value, { String, Number, Number, Boolean }, { Json, Number })
 
-function M.read(text, deepest)
+local function read(text, deepest, is_any)
 	--: is(text, String)
 	--: is(deepest, Optional(Number))
+	--: is(is_any, Boolean)
 	return attempt(function()
-		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST))
+		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST), is_any)
 		if skip(text, after) <= #text then error("more after the value", 0) end
 		-- attempt takes false for a result like any other.
 		return value
 	end)
 end
+--: is_function(read, { String, Optional(Number), Boolean }, { Optional(Json), Optional(String) })
+function M.read(text, deepest) return read(text, deepest, false) end
 --: is_function(M.read, { String, Optional(Number) }, { Optional(Json), Optional(String) })
+function M.read_any(text) return read(text, nil, true) end
+--: is_function(M.read_any, { String }, { Optional(Json), Optional(String) })
 
 function M.text(s)
 	--: is(s, String)
@@ -203,6 +217,30 @@ function M.text(s)
 	end) .. '"'
 end
 --: is_function(M.text, { String }, { String })
+
+function M.any_text(s)
+	--: is(s, String)
+	if M.is_utf8(s) then return M.text(s) end
+	local parts, i = {}, 1
+	--: is(parts, List(String))
+	while i <= #s do
+		local ascii = s:match("^[%z\1-\127]+", i)
+		if ascii then
+			parts[#parts + 1] = M.text(ascii):sub(2, -2)
+			i = i + #ascii
+		else
+			local char = nil --: is(char, Optional(String))
+			for count = 2, 4 do
+				local some = s:sub(i, i + count - 1)
+				if not char and #some == count and M.is_utf8(some) then char = some end
+			end
+			parts[#parts + 1] = char or ("\\udc%02x"):format(byte(s, i) or 0)
+			i = i + (char and #char or 1)
+		end
+	end
+	return '"' .. table.concat(parts) .. '"'
+end
+--: is_function(M.any_text, { String }, { String })
 
 function M.number(n)
 	--: is(n, Number)

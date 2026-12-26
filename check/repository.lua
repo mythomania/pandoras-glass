@@ -40,6 +40,7 @@ return {
 		["tools/net/keep.lua"] = true,
 		["tools/net/module.lua"] = true,
 		["tools/watched/write.lua"] = true,
+		["tools/carried/write.lua"] = true,
 		["lua/locked/start.lua"] = true,
 		["lua/things/helping_start.lua"] = true,
 		["lua/linux/disk_start.lua"] = true,

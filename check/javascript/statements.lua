@@ -205,7 +205,9 @@ return function(c)
 			needs_type = c.type_text(id) ~= c.found_text(node) or other and c.gets_nil(id) and not writer.is_optional(c.type_text(other))
 				or (c.binding_of[stripped] or c.binding_of[c.id_of(stripped)] or {}).is_this
 		elseif facts.stated(id) then
-			needs_type = c.type_text(id) ~= writer.value(c.type_of(node))
+			local text = c.type_text(id)
+			-- Without arguments, TypeScript doesn't know what a generic function was called for, and takes `any`.
+			needs_type = text ~= writer.value(c.type_of(node)) or stripped.type == "Call" and #stripped.args == 0 and text:find("<", 1, true) ~= nil
 		end
 		if not needs_type then
 			return keyword, nil

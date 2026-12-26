@@ -1,0 +1,100 @@
+// The page's side of lua/web/reaching.lua: what a function of a thing far away does is a request, and the browser keeps what may be kept.
+//
+//   side(): a Side of web.carried, for the addresses beside the page
+//   begin(name, kind, told): what the device begins at, such as "home". kind: from its interface, such as folder_carried.Folder(side)
+import { ask } from "./carried.js";
+import { text_of } from "./bytes.js";
+import { is_old_wanted } from "./kept.js";
+/** @import { Asked, Carried, Heard, Side } from "./carried.js" */
+/** @import { Result, Running } from "../results.js" */
+
+const NO_CONNECTION = "The computer can't be reached.", AGAIN_MS = 1000;
+/** What a server takes at most is 16 KB, with the headers. */
+const MOST = 8000;
+
+/** @returns {never} */
+function only_there() {
+	throw new Error("only the computer gives things out");
+}
+
+/**
+ * @param {unknown} answer
+ * @returns {Heard}
+ */
+function heard_of(answer) {
+	if (typeof answer === "object" && answer !== null && "is" in answer) {
+		const why = "why" in answer && typeof answer.why === "string" ? answer.why : "";
+		switch (answer.is) {
+			case "done": return { is: "done", value: "value" in answer ? answer.value : undefined };
+			case "failed": case "unclear": return { is: answer.is, why };
+			case "stopped": return { is: "stopped" };
+			case "not now": return { is: "not now", why, again_in_ms: "again_in_ms" in answer && typeof answer.again_in_ms === "number" ? answer.again_in_ms : undefined };
+		}
+	}
+	return { is: "failed", why: "The computer answered with something that this page doesn't know." };
+}
+
+/**
+ * @param {string} address
+ * @param {RequestInit} how
+ * @returns {Promise<Heard>}
+ */
+async function get(address, how) {
+	const answer = await fetch(address, how);
+	const type = answer.headers.get("Content-Type");
+	if (type === "application/json") return heard_of(await answer.json());
+	if (type === "application/octet-stream") return { is: "done", value: text_of(await answer.bytes()) };
+	if (answer.status === 403) return { is: "failed", why: "This device isn't connected any more. Open a new link from the computer." };
+	return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
+}
+
+/**
+ * @param {Asked} asked
+ * @param {(heard: Heard) => void} hear
+ * @returns {Running}
+ */
+function ask_there({ at, name, does, given, version }, hear) {
+	const is_old = is_old_wanted(), aborting = new AbortController(), { signal } = aborting;
+	const query = [version && `as=${version}`, given === undefined ? "" : `with=${encodeURIComponent(given)}`].filter(Boolean).join("&");
+	const address = `to/${encodeURIComponent(at)}${name && `/${name}`}${query && `?${query}`}`;
+	const run = async () => {
+		if (does !== "reads") return hear({ is: "failed", why: "This can't be done from another device yet." });
+		if (address.length > MOST) return hear({ is: "failed", why: "This is too long to be asked from another device." });
+		/** @type {Heard} */
+		let heard = { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
+		if (is_old) {
+			const old = await get(address, { cache: "only-if-cached", mode: "same-origin", signal }).catch(() => null);
+			if (old?.is === "done") hear(old);
+			return;
+		}
+		// Reading can be asked for again.
+		for (let i = 0; i < 2; i++) {
+			try {
+				heard = await get(address, { cache: "no-cache", signal });
+				break;
+			} catch {
+				if (signal.aborted) return hear({ is: "stopped" });
+				if (!i) await new Promise((resolve) => setTimeout(resolve, AGAIN_MS));
+			}
+		}
+		hear(signal.aborted ? { is: "stopped" } : heard);
+	};
+	// An error of who hears it isn't one of the connection.
+	run().catch(reportError);
+	return { stop: () => aborting.abort(), follow_progress: undefined };
+}
+
+/** @returns {Side} */
+export function side() {
+	return { add: only_there, find: () => undefined, step: () => "", ask: ask_there };
+}
+
+/**
+ * @template T
+ * @param {string} name
+ * @param {Carried<T>} kind
+ * @param {(result: Result<T>) => void} told
+ */
+export function begin(name, kind, told) {
+	return ask(side(), name, "", "reads", undefined, kind, told);
+}

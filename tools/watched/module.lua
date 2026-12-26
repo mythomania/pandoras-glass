@@ -153,6 +153,7 @@ function analyzed(own_declared)
 	local function has_content(own) return next(places_in(types[own], own, {}, { [own] = true })) ~= nil end
 
 	self.fail, self.other_of, self.has_functions, self.named, self.of_results, self.function_of, self.is_thing, self.places_in, self.has_content = fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content
+	function self.call_of(node) return call_of(node, aliases) end
 	local order = own_declared.order
 	-- What a function is: { does, type, given = node, gives = node, way = "called", "listed", "followed" or "compared", takes = node }
 	local calls = {}
@@ -220,6 +221,9 @@ function analyzed(own_declared)
 	self.calls, self.by_field, self.all_places = calls, by_field, all_places
 	return self
 end
+
+-- For other modules that are made of an interface, such as those of tools/carried.
+function M.analyze(parse, name, read) return analyzed(declared(parse, name, read, {})) end
 
 function M.write(parse, name, read)
 	local all_of_it = declared(parse, name, read, {})

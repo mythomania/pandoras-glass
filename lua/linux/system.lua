@@ -45,6 +45,7 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: linux.files
+--     disk_folders() -> { at(path) -> a folder.Folder, close() }: linux.folders, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     passing(directory): linux.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
@@ -58,6 +59,8 @@ local cursor_theme = require("window.cursor_theme")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
+local folders = require("linux.folders")
+local watching = require("linux.watching")
 local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
@@ -328,6 +331,14 @@ return function(opts)
 		bus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = file,
+		disk_folders = function()
+			local watch = watching({ c = opts.c, memory = memory, socket = socket })
+			local disk = folders({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, watch = watch.file })
+			return { at = disk.at, close = function()
+				disk.close()
+				watch.close()
+			end }
+		end,
 		only_one = only_one(opts.c, memory, socket, log),
 		passing = function(directory) return passing.new({ files = file, unix_time = process.unix_time, directory = directory }) end,
 		unix_time = process.unix_time,
