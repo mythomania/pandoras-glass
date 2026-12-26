@@ -53,6 +53,7 @@ import { downloading, dragged } from "./downloading.js";
 import { uploading } from "./uploading.js";
 /** @import { Field } from "../ui/field.js" */
 /** @import { GivenFiles } from "../window/transfer.js" */
+/** @import { Given } from "../window/selections.js" */
 /** @import { Picture } from "../ui/markup.js" */
 /** @import { Thing } from "./thing.js" */
 /** @import { Seen } from "./seen.js" */
@@ -69,7 +70,7 @@ const SMALL = 320, MOST_HIDDEN = 8;
 /** How long after typing it's kept (ms). */
 const KEEP_MS = 300;
 
-/** look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called. can_change: this device can change files; can_arrange: also add, move and remove them. @type {{ look: string | null, begins: string, name: string, can_change: boolean, can_arrange: boolean }} */
+/** look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called. can_change: this device can change files; can_arrange: also add, move and remove them. has_models: the computer draws 3D models. @type {{ look: string | null, begins: string, name: string, can_change: boolean, can_arrange: boolean, has_models: boolean }} */
 const first = JSON.parse(document.querySelector('head > script[type="application/json"]')?.textContent ?? "{}");
 
 /** Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (lua/everything/web_page.lua). */
@@ -231,7 +232,9 @@ function dress() {
 const ways = [];
 const usage = usages.new(new Map(), () => {});
 
-const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow });
+const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow,
+	// Where a link leads isn't known here, so it has no thumbnail of that.
+	target_of: (at) => at });
 
 /** In seconds since 1970, with the midnight of this device. */
 function clock() {
@@ -298,7 +301,7 @@ const pasted = pasting.new({
 const uploads = uploading({ reach, doing, now_ms });
 const downloads = downloading({ types, file_of, now_ms });
 /**
- * @param {GivenFiles} given
+ * @param {Given & Partial<GivenFiles>} given
  * @param {Thing | undefined} folder
  * @param {Own | undefined} from
  */
@@ -306,7 +309,7 @@ function take(given, folder, from) {
 	// Beside a file whose window it is.
 	const folder_at = folder?.seen, near = folder_at ?? (from && thing.place_of(from.thing.at)[0]) ?? SHARED;
 	if (given.types.has(handed.OWN)) given.read(handed.OWN, (text) => { if (text !== undefined) pasted.put(text, folder_at, from); });
-	else if (given.files?.length > 0 && from) uploads.add(given.files, near, from);
+	else if (given.files && given.files.length > 0 && from) uploads.add(given.files, near, from);
 	else selections.read_text(given, (text) => {
 		if (!text) return;
 		const now = new Date(), two = (/** @type {number} */ n) => String(n).padStart(2, "0");

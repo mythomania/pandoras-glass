@@ -690,7 +690,10 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			const { x, y, width: w, height: h } = menu.getBoundingClientRect();
 			return { x, y, w, h };
 		});
-		is?.entered?.({ x: e.clientX, y: e.clientY, above, there });
+		if (node && is?.entered) {
+			const { x, y } = node.getBoundingClientRect();
+			is.entered({ x: e.clientX, y: e.clientY, in_x: e.clientX - x, in_y: e.clientY - y, above, there });
+		}
 		settle();
 	});
 	on("contextmenu", (e) => {
@@ -724,7 +727,8 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	// The rest of the page follows in the next frame: Firefox brings the caret into view only after this event, and scrolls
 	// anywhere if the page is another one by then.
 	root.addEventListener("keydown", (e) => {
-		if (e.target instanceof HTMLInputElement && field_of(e.target) && is_typing(key_of(e), false)) port.uncover(e.target);
+		const field = e.target instanceof HTMLInputElement ? field_of(e.target) : undefined;
+		if (field && e.target instanceof HTMLInputElement && is_typing(key_of(e), false, field.can_change())) port.uncover(e.target);
 	});
 	root.addEventListener("input", ({ target }) => {
 		const field = field_of(target);

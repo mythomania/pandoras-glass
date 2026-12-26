@@ -614,7 +614,7 @@ export function presentation(shared) {
 		/** @param {DragEvent} e */
 		function under({ clientX, clientY }) {
 			const { x, y } = inside({ clientX, clientY });
-			passing.under?.(window.at(x, y));
+			passing.under?.(window.at(x, y), x, y);
 		}
 		root.addEventListener("dragstart", (e) => {
 			const { target, dataTransfer } = e;
@@ -703,7 +703,7 @@ export function presentation(shared) {
 				input.type = "file";
 				input.multiple = true;
 				input.addEventListener("change", () => {
-					passing.under?.([]);
+					passing.under?.([], 0, 0);
 					take(given_files(Array.from(input.files ?? [])));
 				});
 				input.click();
