@@ -314,10 +314,21 @@ local function open_one(system, o, where, heard, uses)
 	local function dragged(e)
 		--: is(e, windows.Dragged)
 		if not passing or e.popup then return e.what == "drop" and e.given.done() end
-		if e.what == "leave" then return passing.over(false) end
-		local under = passing.under
-		if under then under(paths_at(e.x / win.scale, e.y / win.scale)) end
+		if e.what == "leave" then
+			input:let_go()
+			return passing.over(false)
+		end
+		local x, y, under = e.x / win.scale, e.y / win.scale, passing.under
+		if under then under(paths_at(x, y)) end
 		local as = passing.takes(e.given, true)
+		-- A text takes texts, but not files, even if those have a name as text.
+		local text = (not as or as == selections.text_type(e.given.types)) and input:hold(x, y, e.given) or nil
+		if text then
+			passing.over(false)
+			if e.what == "drop" then return input:drop(x, y, e.given) end
+			return e.given.take(text)
+		end
+		input:let_go()
 		if e.what == "drop" then
 			passing.over(false)
 			if as then return passing.take(e.given) end

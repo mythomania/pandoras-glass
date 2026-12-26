@@ -516,6 +516,8 @@ Not built: long lines without wrapping, which would need the same horizontally; 
 
 `text.edit` has a list of selections (`on.selected`), the main one last; `on.anchor` and `on.caret` are the main one's. Selections that overlap become one. Each edit applies to all of them and is one undo step, which also restores the selections. Pasting as many lines as there are selections gives each its line. Alt+click adds a caret or removes one.
 
+Selected text can be dragged with the pointer: within its text it is moved, as one step to undo, and into another text it is copied (`Input:hold`, `Input:drop`). A caret shows where it would go. Files that are dropped on a text go into its folder.
+
 What the keys do in a text are commands in `ui.text_commands`, each with an id, default keys, and a label if it makes sense in a menu; `ui.typing` itself only handles typed letters. `typing.actions(field)` returns the commands with a label that the field has, for menus and the palette; `typing.bind(own)` sets a person's own keys, by id.
 
 | Command | Keys |

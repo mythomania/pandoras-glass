@@ -510,6 +510,18 @@ function Text:put(texts, kind)
 	self:change(parts, kind, after)
 end
 
+-- Moves what is selected to `at`, as one step to undo, and selects it there. Several selections stay where they are.
+function Text:move(at)
+	--: is(at, Number)
+	local from, to = self:selection()
+	if not self.can_change or #self.selected > 1 or at >= from and at <= to then return end
+	local moved = self:between(from, to)
+	local out, into = { pos = from, removed = moved, inserted = "" }, { pos = at, removed = "", inserted = moved } --: is(out, Part); is(into, Part)
+	local first = at < from and at or at - #moved
+	self:change(at < from and { into, out } or { out, into }, "paste", { { anchor = first, caret = first + #moved } })
+end
+--: is_function(Text.move, { Text, Number }, {})
+
 function Text:type(text) insert(self, text, "type") end
 
 function Text:paste(text) insert(self, text, "paste") end

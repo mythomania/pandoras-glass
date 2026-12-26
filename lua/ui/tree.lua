@@ -94,13 +94,14 @@ end
 -- aside: the column of the base, if it's shown beside this text (text.comparison): where its text begins, where it ends, and where the column of this text begins.
 --: Aside = { left = Number, finish = Number, other = Number }
 -- across: how far a text whose lines aren't wrapped is scrolled sideways; nil: they are.
---: Typing = { slide = Number, across = Optional(Number), aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
+-- drop: where in the text something that is held over it would be inserted.
+--: Typing = { drop = Optional(Number), slide = Number, across = Optional(Number), aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
 
 local function typing_of(node)
 	--: is(node, Node)
 	local typing = node.typing
 	if not typing then
-		typing = { slide = 0, across = nil, aside = nil, top = 0, bottom = 0, stamp = nil }
+		typing = { drop = nil, slide = 0, across = nil, aside = nil, top = 0, bottom = 0, stamp = nil }
 		--: is(typing, Typing)
 		node.typing = typing
 	end
@@ -1639,6 +1640,14 @@ local function draw_caret(list, el, x, y, h, color)
 	list:fill(x, y, CARET, h, color)
 end
 --: is_function(draw_caret, { display.DisplayList, elements.Text, Number, Number, Number, Number }, {})
+local function draw_drop(list, node, el, on, left)
+	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(left, Number)
+	local at = typing_of(node).drop
+	if not at or at > on.on:length() then return end
+	local x, y, h = on:place_of(at)
+	if x and y and h then draw_caret(list, el, x + left, y, h, el.caret or el.color) end
+end
+--: is_function(draw_drop, { display.DisplayList, Node, elements.Text, editor.Editor, Number }, {})
 
 -- The layouts of signs for whole lines: for added and removed ones, and the number of folded ones.
 local signs = weak_map()
@@ -1837,6 +1846,7 @@ local function draw_lines(list, node, el, on)
 	if color and node.hub.active and node.hub.focus == node.path then
 		for _, one in ipairs(on:carets()) do draw_caret(list, el, one.x + left, one.y, one.h, color) end
 	end
+	draw_drop(list, node, el, on, left)
 	if changes then
 		local plus = sign_layout(el.style, "+")
 		for _, r in ipairs(changes.added) do list:text(plus, sign_x(el, plus, left), r.y, el.color, nil, el.halo) end
@@ -1898,6 +1908,7 @@ local function draw_text(list, node, el)
 	if x and y and h and el.caret and node.hub.active and node.hub.focus == node.path then
 		draw_caret(list, el, x - slide, y, h, el.caret)
 	end
+	draw_drop(list, node, el, on, -slide)
 end
 
 -- list: its content, which can extend beyond its box, for example with shadows.
@@ -2475,6 +2486,15 @@ M.above_of = above_of
 M.speaker = speaker
 M.is_one = is_one
 M.is_felt = is_felt
+-- Shows in a text where something that is held over it would be inserted; at: nil: nowhere any more.
+function M.show_drop(node, at)
+	--: is(node, Node); is(at, Optional(Number))
+	local typing = typing_of(node)
+	if typing.drop == at then return end
+	typing.drop, node.list, node.hub.stale = at, nil, true
+end
+--: is_function(M.show_drop, { Node, Optional(Number) }, {})
+
 -- How far the text of a field is scrolled to the left to show its caret; less than 0 if there are line numbers beside it.
 function M.slide_of(node)
 	--: is(node, Node)
