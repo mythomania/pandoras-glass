@@ -542,6 +542,42 @@ draws today").
 
 **What it can't do:** X11, Windows and macOS each have ways of their own.
 
+### Pinned to the screen
+
+What can be shown in a window can lie at an edge of the screen instead, above or behind the windows. **Where it is belongs to the spot**: it is data
+(`lua/window/places.lua`), handed to `windows:open(options, where)` and `opened.put(where)`, and what is drawn is never told. So there are no kinds of windows for bars, widgets or
+launchers. A place is either ordinary or pinned, and pinned is six things that don't depend on each other: how high it lies, at which edges, how far from them, how large, whether it keeps room
+free, and whether it gets the keyboard; and, if somebody wants a certain one, the screen. A bar lies at `left`, `top` and `right` and keeps free as much as it's thick; a launcher lies at
+no edge, above all, with all of the keyboard; a wallpaper lies at all four, behind all.
+
+- **Moving it while it runs keeps everything.** The window stays the same object, with its connection, devices and what the UI keeps. On Wayland a surface can't change what it is, so it gets a new
+  one inside. That one looks like a new window to the compositor: popups are closed, and the keyboard comes back when the compositor gives it.
+- **A screen that goes takes what was pinned to it along.** If a certain one was asked for, the window waits, without being shown, and comes back with it. Else it goes to another. If the screen is still there, somebody closed it,
+  and that is told as with any window.
+- **What a desktop can't do is said before**, by `windows:problem_with(where)`, and `open` and `put` fail with the same sentence.
+- **Why no free coordinates:** a Wayland program isn't told where it is, and with several screens they'd be wrong as soon as one changes. An edge and a distance from it hold everywhere.
+
+| | Wayland with layer-shell | Windows | macOS |
+|---|---|---|---|
+| above, behind | four layers | topmost and bottom, so two instead of four. The program can only order its own windows within them | a level for each window [M] |
+| keeps room free | exclusive zone | AppBar: one edge, all of its length, one after another inwards. The program has to ask again each time others change | nothing: only the Dock and the menu bar do [M] |
+| on all workspaces | yes | no documented way for a window that has a place in the taskbar [M] | collection behavior [M] |
+| keyboard never | yes | a window that doesn't activate | a panel that doesn't activate [M] |
+| keyboard when clicked | since version 4 | as any window | as any window [M] |
+| all of the keyboard | yes | no: it can be given the focus once, and loses it with a click elsewhere | the same [M] |
+
+**Where it pinches:** `keeps free` can't be had on macOS, and `all` for the keyboard means less on both: there, `problem_with` has to say so. Nothing in the data is a word of one system. An icon in the menu bar or tray
+(NSStatusItem, StatusNotifierItem) isn't a place for a window but something that the desktop draws, so it isn't in here.
+
+**In a page** it would be a place in the page: `position: fixed` with the same edges, gaps and level, and an element for the room that is kept free, as a padding of what is ordinary. `screen` and
+`behind all` have no meaning there, and `all` for the keyboard is a dialog that makes the rest inert. It isn't built.
+
+**The lock screen** (ext-session-lock) needs a surface for each screen that is neither a window nor pinned. A window can now give up one surface for another, so nothing here is in its way; it would be a third thing
+beside ordinary and pinned.
+
+**Tried** in a hidden sway 1.12: a bar over the whole top and a window at the right, both keeping room free; from there to a corner above all; the scale to 1.5, another size; a second screen that comes and goes; a popup from a pinned window; and back to
+an ordinary window, with the text still scrolled to where it was. No keyboard was there, so what the compositor does with it wasn't tried.
+
 ### Step 2: other programs' windows inside
 
 What Firefox needs was measured before; that list held up, with one addition: **without version 4 of

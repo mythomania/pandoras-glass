@@ -11,6 +11,7 @@
 --   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
 --   surface.shown_w, shown_h: the logical size of the frame presented last, or
 --     nil before the first
+--   surface.last_on: the output that it came to last, also if it's gone by now; nil if it never was on one
 --   surface:adopt(handler): handler(what) is told "scale", "resize", or "frame"
 --     when ready() may have become true
 --   surface:resize(w, h), surface:resized(), surface:update_scale()
@@ -28,7 +29,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 
 --: extends(connection.Connection, buffers.Connection)
 
---: Output = { global = wire.Global, id = Number, version = Number, scale = Number }
+--: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String) }
 --: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }) }
 -- The frame being drawn, and the size of the surface it is for.
 --: Back = { buffer = buffers.Buffer, logical_w = Number, logical_h = Number, scale = Number }
@@ -52,7 +53,8 @@ end
 
 function Surface:event(opcode, m)
 	if opcode == 0 then
-		self.entered[read_u32(m, 0)] = true
+		local id = read_u32(m, 0)
+		self.entered[id], self.last_on = true, self.shared.outputs[id]
 	elseif opcode == 1 then
 		self.entered[read_u32(m, 0)] = nil
 	elseif opcode == 2 then
@@ -191,7 +193,7 @@ return function(shared, w, h, scale, translucent)
 	-- entered: the ids of the outputs it is on; callback: of the frame that isn't shown yet;
 	-- buffer_scale: what the compositor was told last.
 	local self = setmetatable({ shared = shared, id = id, fractional_scale = fractional_scale, viewport = viewport,
-		frames = frames, pool = pool, w = w, h = h, logical_w = w, logical_h = h, scale = scale, preferred_scale = nil, entered = {},
+		frames = frames, pool = pool, w = w, h = h, logical_w = w, logical_h = h, scale = scale, preferred_scale = nil, entered = {}, last_on = nil,
 		back = nil, callback = nil, shown_w = nil, shown_h = nil, buffer_scale = nil }, Surface)
 	conn:adopt(id, function(opcode, m) self:event(opcode, m) end)
 	if fractional_scale then
