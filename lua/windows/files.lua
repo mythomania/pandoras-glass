@@ -10,6 +10,7 @@ local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local path = require("path")
 local texts = require("windows.texts")
+local handles = require("windows.opened")
 local win = require("c.win")
 
 local CHUNK, LISTED = 65536, 65536
@@ -137,6 +138,20 @@ return function(c, memory)
 		--: is(own, Optional(win.win_file)); is(p, String); is(content, Optional(String))
 		local self = setmetatable({ own = own, path = p, at = 0, content = content }, File)
 		--: is(self.own, Optional(win.win_file)); is(self.content, Optional(String))
+		handles.note(self, function(use)
+			--: is(use, Function({ win.win_file }, {}))
+			local own_file, bytes = self.own, self.content
+			if own_file then
+				use(own_file)
+				return nil
+			elseif not bytes then return no_file("read", self) end
+			local passing, code = c.win_open_passing()
+			if not passing then return message("cannot make a file for", self.path, code) end
+			local ok, reason = c.win_write(passing, memory.view(bytes))
+			if ok then use(passing) end
+			c.win_close(passing)
+			return not ok and message("cannot write", self.path, reason) or nil
+		end)
 		return self
 	end
 	--: is_function(opened, { Optional(win.win_file), String, Optional(String) }, { File })
