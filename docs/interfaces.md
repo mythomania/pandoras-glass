@@ -188,7 +188,7 @@ that the game isn't running, and that what was there is kept.
 repeats is told as each time that it happens, and what is about all of them is in `event.series`: `event.change` is for this one, `series.change_all` and
 `series.change_from_here` for the others, so nobody is asked "this one or all" by a question that a program has to answer. A time says how it was planned: by the clocks of a place, by those on the wall wherever
 one is, or whole days. Free times and conflicts are functions over any calendars. An invitation is a mail with a calendar in it (`lua/calendars/invitations.lua`): made of a calendar and a sender, and
-no interface of its own.
+no interface of its own. So is what a page announces: `lua/calendars/on_pages.lua` makes events of it.
 
 **Web** (`lua/pages/page.lua`: as the server sent it; in Chromium). A page is text, links, forms and facts, which is what it says for programs. A service on the web isn't
 one more page to its users: mail on the web is a Mailbox, and a shop a Store. This is what such an impl is made of where there is nothing better.

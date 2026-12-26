@@ -81,7 +81,7 @@ function CHECKS.finding(world, own)
 	eq(#found.items, 1)
 end
 
-neighbors.add_watched(IMPLS, "in_camt", "money.accounts", "Accounts", "accounts")
+neighbors.add_watched(IMPLS, "in_camt", require("money.accounts_watched").Accounts, "accounts")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.other_accounts_of_a_journal()

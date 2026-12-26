@@ -105,7 +105,7 @@ function CHECKS.following(world, own)
 	running.stop()
 end
 
-neighbors.add_watched(IMPLS, "in_a_folder", "people.people", "AddressBook", "book")
+neighbors.add_watched(IMPLS, "in_a_folder", require("people.people_watched").AddressBook, "book")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.birthdays_are_a_calendar()

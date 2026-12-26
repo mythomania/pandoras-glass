@@ -171,8 +171,8 @@ function CHECKS.launching(world, own)
 	world.value(world.value(game.launch).quit)
 end
 
-neighbors.add_watched(IMPLS, "from_the_menu", "games.game", "Library", "library")
-neighbors.add_watched(IMPLS, "built_in", "games.game", "Library", "library")
+neighbors.add_watched(IMPLS, "from_the_menu", require("games.game_watched").Library, "library")
+neighbors.add_watched(IMPLS, "built_in", require("games.game_watched").Library, "library")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.what_steam_knows()

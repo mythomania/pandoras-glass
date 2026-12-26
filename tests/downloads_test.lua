@@ -229,7 +229,7 @@ function CHECKS.not_too_fast(world, own)
 	end
 end
 
-neighbors.add_watched(IMPLS, "by_itself", "downloads.download", "Downloads", "downloads")
+neighbors.add_watched(IMPLS, "by_itself", require("downloads.download_watched").Downloads, "downloads")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.another_file_under_the_same_address()

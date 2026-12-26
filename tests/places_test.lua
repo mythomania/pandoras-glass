@@ -132,7 +132,7 @@ function LOOK.forecast(world, own)
 	eq(world.ask(function(told) return own.weather.read_forecast(position, told) end).is, "not now")
 end
 
-neighbors.add_watched(WEATHER, "weather_by_open_meteo", "places.place", "Weather", "weather")
+neighbors.add_watched(WEATHER, "weather_by_open_meteo", require("places.place_watched").Weather, "weather")
 
 local tests = {}
 for _, pair in ipairs({ { PLACES, FIND }, { WAYS, GO }, { WEATHER, LOOK } }) do for name, test in pairs(neighbors.each(support, pair[1], pair[2])) do tests[name] = test end end

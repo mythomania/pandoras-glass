@@ -269,8 +269,30 @@ function CHECKS.which_calendars_there_are(world, own)
 	eq(world.ask(function(told) return own.calendar.list_events(MARCH, told) end).is, "failed")
 end
 
-neighbors.add_watched(IMPLS, "in_a_folder", "calendars.calendar", "Calendar", "calendar")
+neighbors.add_watched(IMPLS, "in_a_folder", require("calendars.calendar_watched").Calendar, "calendar")
 local tests = neighbors.each(support, IMPLS, CHECKS)
+
+function tests.what_a_page_announces()
+	local world = neighbors.new(support)
+	local html, xml_names = require("pages.html"), support.read(support.root .. "/data/net/html-entities.txt")
+	local root = html.reader(xml_names)([[<script type="application/ld+json">[{"@type":"MusicEvent","name":"Concert","startDate":"2026-03-02T20:00+01:00","endDate":"2026-03-02T22:30:00+0100","url":"https://hall.example/1",
+		"location":{"@type":"Place","name":"Hall","address":{"@type":"PostalAddress","streetAddress":"Way 1","addressLocality":"Smalltown"}}},{"@type":"Festival","name":"Fair","startDate":"2026-03-05","endDate":"2026-03-07"},
+		{"@type":"Event","name":"Tea","startDate":"2026-03-04T16:00"},{"@type":"Event","name":"Some day","startDate":"soon"},{"@type":"Product","name":"Cup"}]</script>]])
+	local found = require("calendars.on_pages")({ address = "https://hall.example/", facts = require("pages.facts").of(root) })
+	eq(#found, 3)
+	eq(found[1].place, "Hall, Way 1, Smalltown")
+	eq(found[1].link, "https://hall.example/1")
+	eq(found[2].when.last_day.day, 7)
+	eq(found[3].when.is, "wall clock")
+	local own = IMPLS.in_a_folder(world)
+	for _, one in ipairs(found) do add(world, own, one) end
+	local all = world.value(function(told) return own.calendar.list_events(MARCH, told) end).value
+	eq(#all, 3)
+	eq(all[1].title, "Concert")
+	eq(all[1].when.from_unix_seconds, 1772478000)
+	eq(all[1].when.to_unix_seconds, 1772478000 + 9000)
+	world.close()
+end
 
 -- Ann, whose calendar is a file, invites Bob, whose is a folder. What is sent is written as a mail and read as one, but goes through no server; tests/mails_test.lua does that.
 function tests.inviting_by_mail()
