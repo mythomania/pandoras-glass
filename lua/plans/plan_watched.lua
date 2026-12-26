@@ -7,7 +7,7 @@ local watching = require("watching")
 --: Plan_give_up = { does = "plan.Plan.give_up", on = plan.Plan, result = Optional(results.Result(results.Nothing)) }
 --: Earlier_plan_return = { does = "plan.Earlier.plan_return", on = plan.Earlier, result = Optional(results.Result(plan.Plan)) }
 --: Call = OneOf(Plan_carry_out, Plan_give_up, Earlier_plan_return)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Plan = Optional(Function({ plan.Plan }, {})), Earlier = Optional(Function({ plan.Earlier }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -30,7 +30,7 @@ end
 --: is_function(kinds.Change, { Watcher }, { watching.Kind(plan.Change, plan.Change) })
 function texts.Change(value)
 	--: is(value, plan.Change)
-	return "Change { is = " .. texts.ChangeKind(value.is) .. ", what = " .. watching.quoted(value.what) .. ", from = " .. watching.optional_text(watching.quoted)(value.from) .. ", to = " .. watching.optional_text(watching.quoted)(value.to) .. ", waits_for_restart = " .. watching.boolean_text(value.waits_for_restart) .. " }"
+	return watching.fields("Change", watching.field("is", texts.ChangeKind(value.is)) .. watching.field("what", watching.quoted(value.what)) .. watching.field("from", watching.optional_text(watching.quoted)(value.from)) .. watching.field("to", watching.optional_text(watching.quoted)(value.to)) .. watching.field("waits_for_restart", watching.boolean_text(value.waits_for_restart)))
 end
 
 function kinds.Lost(_)
@@ -39,7 +39,7 @@ end
 --: is_function(kinds.Lost, { Watcher }, { watching.Kind(plan.Lost, plan.Lost) })
 function texts.Lost(value)
 	--: is(value, plan.Lost)
-	return "Lost { what = " .. watching.quoted(value.what) .. ", why = " .. watching.quoted(value.why) .. " }"
+	return watching.fields("Lost", watching.field("what", watching.quoted(value.what)) .. watching.field("why", watching.quoted(value.why)))
 end
 
 function kinds.Plan(watcher)
@@ -79,7 +79,7 @@ end
 --: is_function(kinds.Plan, { Watcher }, { watching.Kind(plan.Plan, plan.Plan) })
 function texts.Plan(value)
 	--: is(value, plan.Plan)
-	return "Plan { changes = " .. watching.list_text(texts.Change)(value.changes) .. ", losses = " .. watching.list_text(texts.Lost)(value.losses) .. ", unknowns = " .. watching.list_text(watching.quoted)(value.unknowns) .. ", download_bytes = " .. watching.optional_text(watching.number_text)(value.download_bytes) .. " }"
+	return watching.fields("Plan", watching.field("changes", watching.list_text(texts.Change)(value.changes)) .. watching.field("losses", watching.list_text(texts.Lost)(value.losses)) .. watching.field("unknowns", watching.list_text(watching.quoted)(value.unknowns)) .. watching.field("download_bytes", watching.optional_text(watching.number_text)(value.download_bytes)))
 end
 function walks.Plan(value, visitor)
 	--: is(value, plan.Plan)
@@ -119,7 +119,7 @@ end
 --: is_function(kinds.Earlier, { Watcher }, { watching.Kind(plan.Earlier, plan.Earlier) })
 function texts.Earlier(value)
 	--: is(value, plan.Earlier)
-	return "Earlier { name = " .. watching.quoted(value.name) .. ", made_at_unix_seconds = " .. watching.optional_text(watching.number_text)(value.made_at_unix_seconds) .. ", is_current = " .. watching.boolean_text(value.is_current) .. " }"
+	return watching.fields("Earlier", watching.field("name", watching.quoted(value.name)) .. watching.field("made_at_unix_seconds", watching.optional_text(watching.number_text)(value.made_at_unix_seconds)) .. watching.field("is_current", watching.boolean_text(value.is_current)))
 end
 function walks.Earlier(value, visitor)
 	--: is(value, plan.Earlier)
@@ -127,6 +127,13 @@ function walks.Earlier(value, visitor)
 	local take = visitor.Earlier
 	if take then take(value) end
 end
+
+function M.Plan(value, watcher)
+	--: is(value, plan.Plan)
+	--: is(watcher, Watcher)
+	return kinds.Plan(watcher).wrap(value)
+end
+--: is_function(M.Plan, { plan.Plan, Watcher }, { plan.Plan })
 
 function M.Earlier(value, watcher)
 	--: is(value, plan.Earlier)

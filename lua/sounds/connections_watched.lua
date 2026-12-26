@@ -9,7 +9,7 @@ local watching = require("watching")
 --: Connections_list_ports = { does = "connections.Connections.list_ports", on = connections.Connections, result = Optional(results.Result(List(connections.Port))) }
 --: Connections_follow = { does = "connections.Connections.follow", on = connections.Connections, heard = Optional(watching.Heard(connections.SomethingChanged)) }
 --: Call = OneOf(Port_list_connected, Port_connect, Port_disconnect, Connections_list_ports, Connections_follow)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Port = Optional(Function({ connections.Port }, {})), Connections = Optional(Function({ connections.Connections }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -83,7 +83,7 @@ end
 --: is_function(kinds.Port, { Watcher }, { watching.Kind(connections.Port, connections.Port) })
 function texts.Port(value)
 	--: is(value, connections.Port)
-	return "Port { owner_name = " .. watching.quoted(value.owner_name) .. ", name = " .. watching.quoted(value.name) .. ", kind = " .. texts.Kind(value.kind) .. ", direction = " .. texts.Direction(value.direction) .. " }"
+	return watching.fields("Port", watching.field("owner_name", watching.quoted(value.owner_name)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("kind", texts.Kind(value.kind)) .. watching.field("direction", texts.Direction(value.direction)))
 end
 function walks.Port(value, visitor)
 	--: is(value, connections.Port)
@@ -142,6 +142,13 @@ function walks.Connections(value, visitor)
 	local take = visitor.Connections
 	if take then take(value) end
 end
+
+function M.Port(value, watcher)
+	--: is(value, connections.Port)
+	--: is(watcher, Watcher)
+	return kinds.Port(watcher).wrap(value)
+end
+--: is_function(M.Port, { connections.Port, Watcher }, { connections.Port })
 
 function M.Connections(value, watcher)
 	--: is(value, connections.Connections)

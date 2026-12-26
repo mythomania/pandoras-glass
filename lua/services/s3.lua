@@ -19,6 +19,9 @@ local M = {}
 --: DeleteObject_gives = { DeleteMarker = Optional(Boolean), RequestCharged = Optional(String), VersionId = Optional(String) }
 --: GetObject_takes = { Bucket = String, ChecksumMode = Optional(String), ExpectedBucketOwner = Optional(String), IfMatch = Optional(String), IfModifiedSince = Optional(String), IfNoneMatch = Optional(String), IfUnmodifiedSince = Optional(String), Key = String, PartNumber = Optional(Number), Range = Optional(String), RequestPayer = Optional(String), ResponseCacheControl = Optional(String), ResponseContentDisposition = Optional(String), ResponseContentEncoding = Optional(String), ResponseContentLanguage = Optional(String), ResponseContentType = Optional(String), ResponseExpires = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKey = Optional(String), SSECustomerKeyMD5 = Optional(String), VersionId = Optional(String) }
 --: GetObject_gives = { AcceptRanges = Optional(String), Body = Optional(String), BucketKeyEnabled = Optional(Boolean), CacheControl = Optional(String), ChecksumCRC32 = Optional(String), ChecksumCRC32C = Optional(String), ChecksumCRC64NVME = Optional(String), ChecksumMD5 = Optional(String), ChecksumSHA1 = Optional(String), ChecksumSHA256 = Optional(String), ChecksumSHA512 = Optional(String), ChecksumType = Optional(String), ChecksumXXHASH128 = Optional(String), ChecksumXXHASH3 = Optional(String), ChecksumXXHASH64 = Optional(String), ContentDisposition = Optional(String), ContentEncoding = Optional(String), ContentLanguage = Optional(String), ContentLength = Optional(Number), ContentRange = Optional(String), ContentType = Optional(String), DeleteMarker = Optional(Boolean), ETag = Optional(String), Expiration = Optional(String), Expires = Optional(String), LastModified = Optional(String), Metadata = Optional(Map(String, String)), MissingMeta = Optional(Number), ObjectLockEventHold = Optional(String), ObjectLockEventHoldDurationDays = Optional(Number), ObjectLockEventHoldDurationYears = Optional(Number), ObjectLockLegalHoldStatus = Optional(String), ObjectLockMode = Optional(String), ObjectLockRetainUntilDate = Optional(String), PartsCount = Optional(Number), ReplicationStatus = Optional(String), RequestCharged = Optional(String), Restore = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKeyMD5 = Optional(String), SSEKMSKeyId = Optional(String), ServerSideEncryption = Optional(String), StorageClass = Optional(String), TagCount = Optional(Number), VersionId = Optional(String), WebsiteRedirectLocation = Optional(String) }
+--: GetObjectTagging_takes = { Bucket = String, ExpectedBucketOwner = Optional(String), Key = String, RequestPayer = Optional(String), VersionId = Optional(String) }
+--: Tag = { Key = String, Value = String }
+--: GetObjectTagging_gives = { TagSet = List(Tag), VersionId = Optional(String) }
 --: HeadObject_takes = { Bucket = String, ChecksumMode = Optional(String), ExpectedBucketOwner = Optional(String), IfMatch = Optional(String), IfModifiedSince = Optional(String), IfNoneMatch = Optional(String), IfUnmodifiedSince = Optional(String), Key = String, PartNumber = Optional(Number), Range = Optional(String), RequestPayer = Optional(String), ResponseCacheControl = Optional(String), ResponseContentDisposition = Optional(String), ResponseContentEncoding = Optional(String), ResponseContentLanguage = Optional(String), ResponseContentType = Optional(String), ResponseExpires = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKey = Optional(String), SSECustomerKeyMD5 = Optional(String), VersionId = Optional(String) }
 --: HeadObject_gives = { AcceptRanges = Optional(String), ArchiveStatus = Optional(String), BucketKeyEnabled = Optional(Boolean), CacheControl = Optional(String), ChecksumCRC32 = Optional(String), ChecksumCRC32C = Optional(String), ChecksumCRC64NVME = Optional(String), ChecksumMD5 = Optional(String), ChecksumSHA1 = Optional(String), ChecksumSHA256 = Optional(String), ChecksumSHA512 = Optional(String), ChecksumType = Optional(String), ChecksumXXHASH128 = Optional(String), ChecksumXXHASH3 = Optional(String), ChecksumXXHASH64 = Optional(String), ContentDisposition = Optional(String), ContentEncoding = Optional(String), ContentLanguage = Optional(String), ContentLength = Optional(Number), ContentRange = Optional(String), ContentType = Optional(String), DeleteMarker = Optional(Boolean), ETag = Optional(String), Expiration = Optional(String), Expires = Optional(String), LastModified = Optional(String), Metadata = Optional(Map(String, String)), MissingMeta = Optional(Number), ObjectLockEventHold = Optional(String), ObjectLockEventHoldDurationDays = Optional(Number), ObjectLockEventHoldDurationYears = Optional(Number), ObjectLockLegalHoldStatus = Optional(String), ObjectLockMode = Optional(String), ObjectLockRetainUntilDate = Optional(String), PartsCount = Optional(Number), ReplicationStatus = Optional(String), RequestCharged = Optional(String), Restore = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKeyMD5 = Optional(String), SSEKMSKeyId = Optional(String), ServerSideEncryption = Optional(String), StorageClass = Optional(String), TagCount = Optional(Number), VersionId = Optional(String), WebsiteRedirectLocation = Optional(String) }
 --: ListObjectsV2_takes = { Bucket = String, ContinuationToken = Optional(String), Delimiter = Optional(String), EncodingType = Optional(String), ExpectedBucketOwner = Optional(String), FetchOwner = Optional(Boolean), MaxKeys = Optional(Number), OptionalObjectAttributes = Optional(List(String)), Prefix = Optional(String), RequestPayer = Optional(String), StartAfter = Optional(String) }
@@ -29,6 +32,9 @@ local M = {}
 --: ListObjectsV2_gives = { CommonPrefixes = Optional(List(CommonPrefix)), Contents = Optional(List(Object)), ContinuationToken = Optional(String), Delimiter = Optional(String), EncodingType = Optional(String), IsTruncated = Optional(Boolean), KeyCount = Optional(Number), MaxKeys = Optional(Number), Name = Optional(String), NextContinuationToken = Optional(String), Prefix = Optional(String), RequestCharged = Optional(String), StartAfter = Optional(String) }
 --: PutObject_takes = { ACL = Optional(OneOf("authenticated-read", "aws-exec-read", "bucket-owner-full-control", "bucket-owner-read", "private", "public-read", "public-read-write")), Body = Optional(String), Bucket = String, BucketKeyEnabled = Optional(Boolean), CacheControl = Optional(String), ChecksumAlgorithm = Optional(OneOf("CRC32", "CRC32C", "CRC64NVME", "MD5", "SHA1", "SHA256", "SHA512", "XXHASH128", "XXHASH3", "XXHASH64")), ChecksumCRC32 = Optional(String), ChecksumCRC32C = Optional(String), ChecksumCRC64NVME = Optional(String), ChecksumMD5 = Optional(String), ChecksumSHA1 = Optional(String), ChecksumSHA256 = Optional(String), ChecksumSHA512 = Optional(String), ChecksumXXHASH128 = Optional(String), ChecksumXXHASH3 = Optional(String), ChecksumXXHASH64 = Optional(String), ContentDisposition = Optional(String), ContentEncoding = Optional(String), ContentLanguage = Optional(String), ContentLength = Optional(Number), ContentMD5 = Optional(String), ContentType = Optional(String), ExpectedBucketOwner = Optional(String), Expires = Optional(String), GrantFullControl = Optional(String), GrantRead = Optional(String), GrantReadACP = Optional(String), GrantWriteACP = Optional(String), IfMatch = Optional(String), IfNoneMatch = Optional(String), Key = String, Metadata = Optional(Map(String, String)), ObjectLockEventHold = Optional(OneOf("OFF", "ON")), ObjectLockEventHoldDurationDays = Optional(Number), ObjectLockEventHoldDurationYears = Optional(Number), ObjectLockLegalHoldStatus = Optional(OneOf("OFF", "ON")), ObjectLockMode = Optional(OneOf("COMPLIANCE", "GOVERNANCE")), ObjectLockRetainUntilDate = Optional(String), RequestPayer = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKey = Optional(String), SSECustomerKeyMD5 = Optional(String), SSEKMSEncryptionContext = Optional(String), SSEKMSKeyId = Optional(String), ServerSideEncryption = Optional(OneOf("AES256", "aws:backup", "aws:fsx", "aws:kms", "aws:kms:dsse")), StorageClass = Optional(OneOf("AWS_BACKUP_LOW_COST_WARM", "AWS_BACKUP_WARM", "DEEP_ARCHIVE", "EXPRESS_ONEZONE", "FSX_ONTAP", "FSX_OPENZFS", "GLACIER", "GLACIER_IR", "INTELLIGENT_TIERING", "ONEZONE_IA", "OUTPOSTS", "REDUCED_REDUNDANCY", "SNOW", "STANDARD", "STANDARD_IA")), Tagging = Optional(String), WebsiteRedirectLocation = Optional(String), WriteOffsetBytes = Optional(Number) }
 --: PutObject_gives = { BucketKeyEnabled = Optional(Boolean), ChecksumCRC32 = Optional(String), ChecksumCRC32C = Optional(String), ChecksumCRC64NVME = Optional(String), ChecksumMD5 = Optional(String), ChecksumSHA1 = Optional(String), ChecksumSHA256 = Optional(String), ChecksumSHA512 = Optional(String), ChecksumType = Optional(String), ChecksumXXHASH128 = Optional(String), ChecksumXXHASH3 = Optional(String), ChecksumXXHASH64 = Optional(String), ETag = Optional(String), Expiration = Optional(String), RequestCharged = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKeyMD5 = Optional(String), SSEKMSEncryptionContext = Optional(String), SSEKMSKeyId = Optional(String), ServerSideEncryption = Optional(String), Size = Optional(Number), VersionId = Optional(String) }
+--: Tagging = { TagSet = List(Tag) }
+--: PutObjectTagging_takes = { Bucket = String, ChecksumAlgorithm = Optional(OneOf("CRC32", "CRC32C", "CRC64NVME", "MD5", "SHA1", "SHA256", "SHA512", "XXHASH128", "XXHASH3", "XXHASH64")), ContentMD5 = Optional(String), ExpectedBucketOwner = Optional(String), Key = String, RequestPayer = Optional(String), Tagging = Tagging, VersionId = Optional(String) }
+--: PutObjectTagging_gives = { VersionId = Optional(String) }
 --: UploadPart_takes = { Body = Optional(String), Bucket = String, ChecksumAlgorithm = Optional(OneOf("CRC32", "CRC32C", "CRC64NVME", "MD5", "SHA1", "SHA256", "SHA512", "XXHASH128", "XXHASH3", "XXHASH64")), ChecksumCRC32 = Optional(String), ChecksumCRC32C = Optional(String), ChecksumCRC64NVME = Optional(String), ChecksumMD5 = Optional(String), ChecksumSHA1 = Optional(String), ChecksumSHA256 = Optional(String), ChecksumSHA512 = Optional(String), ChecksumXXHASH128 = Optional(String), ChecksumXXHASH3 = Optional(String), ChecksumXXHASH64 = Optional(String), ContentLength = Optional(Number), ContentMD5 = Optional(String), ExpectedBucketOwner = Optional(String), Key = String, PartNumber = Number, RequestPayer = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKey = Optional(String), SSECustomerKeyMD5 = Optional(String), UploadId = String }
 --: UploadPart_gives = { BucketKeyEnabled = Optional(Boolean), ChecksumCRC32 = Optional(String), ChecksumCRC32C = Optional(String), ChecksumCRC64NVME = Optional(String), ChecksumMD5 = Optional(String), ChecksumSHA1 = Optional(String), ChecksumSHA256 = Optional(String), ChecksumSHA512 = Optional(String), ChecksumXXHASH128 = Optional(String), ChecksumXXHASH3 = Optional(String), ChecksumXXHASH64 = Optional(String), ETag = Optional(String), RequestCharged = Optional(String), SSECustomerAlgorithm = Optional(String), SSECustomerKeyMD5 = Optional(String), SSEKMSKeyId = Optional(String), ServerSideEncryption = Optional(String), VersionId = Optional(String) }
 
@@ -619,6 +625,71 @@ function M.read_GetObject_gives(value)
 end
 --: is_function(M.read_GetObject_gives, { Optional(Json) }, { Optional(GetObject_gives) })
 
+function M.write_Tag(value)
+	--: is(value, Tag)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.Key = M.write_text(value.Key)
+	fields.Value = M.write_text(value.Value)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Tag, { Tag }, { Json })
+function M.read_Tag(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.Key)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.Value)
+	if v2 == nil then return nil end
+	return { Key = v1, Value = v2 }
+end
+--: is_function(M.read_Tag, { Optional(Json) }, { Optional(Tag) })
+
+function M.write_List_of_Tag(value)
+	--: is(value, List(Tag))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_Tag(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_Tag, { List(Tag) }, { Json })
+function M.read_List_of_Tag(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(Tag))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_Tag(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_Tag, { Optional(Json) }, { Optional(List(Tag)) })
+
+function M.write_GetObjectTagging_gives(value)
+	--: is(value, GetObjectTagging_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.TagSet = M.write_List_of_Tag(value.TagSet)
+	local v2 = value.VersionId
+	if v2 ~= nil then fields.VersionId = M.write_text(v2) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetObjectTagging_gives, { GetObjectTagging_gives }, { Json })
+function M.read_GetObjectTagging_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Tag(fields.TagSet)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.VersionId)
+	if v2 == nil and M.is_something(fields.VersionId) then return nil end
+	return { TagSet = v1, VersionId = v2 }
+end
+--: is_function(M.read_GetObjectTagging_gives, { Optional(Json) }, { Optional(GetObjectTagging_gives) })
+
 function M.write_HeadObject_gives(value)
 	--: is(value, HeadObject_gives)
 	local fields = {}
@@ -1170,6 +1241,43 @@ function M.read_PutObject_gives(value)
 end
 --: is_function(M.read_PutObject_gives, { Optional(Json) }, { Optional(PutObject_gives) })
 
+function M.write_Tagging(value)
+	--: is(value, Tagging)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.TagSet = M.write_List_of_Tag(value.TagSet)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Tagging, { Tagging }, { Json })
+function M.read_Tagging(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_List_of_Tag(fields.TagSet)
+	if v1 == nil then return nil end
+	return { TagSet = v1 }
+end
+--: is_function(M.read_Tagging, { Optional(Json) }, { Optional(Tagging) })
+
+function M.write_PutObjectTagging_gives(value)
+	--: is(value, PutObjectTagging_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.VersionId
+	if v1 ~= nil then fields.VersionId = M.write_text(v1) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_PutObjectTagging_gives, { PutObjectTagging_gives }, { Json })
+function M.read_PutObjectTagging_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.VersionId)
+	if v1 == nil and M.is_something(fields.VersionId) then return nil end
+	return { VersionId = v1 }
+end
+--: is_function(M.read_PutObjectTagging_gives, { Optional(Json) }, { Optional(PutObjectTagging_gives) })
+
 function M.write_UploadPart_gives(value)
 	--: is(value, UploadPart_gives)
 	local fields = {}
@@ -1498,6 +1606,27 @@ function M.GetObject(connection, arguments, done, hearing)
 end
 --: is_function(M.GetObject, { services.Connection, GetObject_takes, Function({ Optional(GetObject_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
+function M.GetObjectTagging(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetObjectTagging_takes)
+	--: is(done, Function({ Optional(GetObjectTagging_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.Bucket = M.write_text(arguments.Bucket)
+	local v2 = arguments.ExpectedBucketOwner
+	if v2 ~= nil then own.ExpectedBucketOwner = M.write_text(v2) end
+	own.Key = M.write_text(arguments.Key)
+	local v4 = arguments.RequestPayer
+	if v4 ~= nil then own.RequestPayer = M.write_text(v4) end
+	local v5 = arguments.VersionId
+	if v5 ~= nil then own.VersionId = M.write_text(v5) end
+	return connection.call("GetObjectTagging", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_GetObjectTagging_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.GetObjectTagging, { services.Connection, GetObjectTagging_takes, Function({ Optional(GetObjectTagging_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
 function M.HeadObject(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, HeadObject_takes)
@@ -1693,6 +1822,32 @@ function M.PutObject(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.PutObject, { services.Connection, PutObject_takes, Function({ Optional(PutObject_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.PutObjectTagging(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, PutObjectTagging_takes)
+	--: is(done, Function({ Optional(PutObjectTagging_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.Bucket = M.write_text(arguments.Bucket)
+	local v2 = arguments.ChecksumAlgorithm
+	if v2 ~= nil then own.ChecksumAlgorithm = M.write_text(v2) end
+	local v3 = arguments.ContentMD5
+	if v3 ~= nil then own.ContentMD5 = M.write_text(v3) end
+	local v4 = arguments.ExpectedBucketOwner
+	if v4 ~= nil then own.ExpectedBucketOwner = M.write_text(v4) end
+	own.Key = M.write_text(arguments.Key)
+	local v6 = arguments.RequestPayer
+	if v6 ~= nil then own.RequestPayer = M.write_text(v6) end
+	own.Tagging = M.write_Tagging(arguments.Tagging)
+	local v8 = arguments.VersionId
+	if v8 ~= nil then own.VersionId = M.write_text(v8) end
+	return connection.call("PutObjectTagging", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_PutObjectTagging_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.PutObjectTagging, { services.Connection, PutObjectTagging_takes, Function({ Optional(PutObjectTagging_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.UploadPart(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

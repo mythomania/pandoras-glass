@@ -10,7 +10,7 @@ local watching = require("watching")
 --: ScreenLight_follow = { does = "screen_light.ScreenLight.follow", on = screen_light.ScreenLight, heard = Optional(watching.Heard(Number)) }
 --: ScreenLights_list = { does = "screen_light.ScreenLights.list", on = screen_light.ScreenLights, result = Optional(results.Result(List(screen_light.ScreenLight))) }
 --: Call = OneOf(Contrast_find_share, Contrast_change, ScreenLight_find_brightness, ScreenLight_change_brightness, ScreenLight_follow, ScreenLights_list)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Contrast = Optional(Function({ screen_light.Contrast }, {})), ScreenLight = Optional(Function({ screen_light.ScreenLight }, {})), ScreenLights = Optional(Function({ screen_light.ScreenLights }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -108,7 +108,7 @@ end
 --: is_function(kinds.ScreenLight, { Watcher }, { watching.Kind(screen_light.ScreenLight, screen_light.ScreenLight) })
 function texts.ScreenLight(value)
 	--: is(value, screen_light.ScreenLight)
-	return "ScreenLight { screen_name = " .. watching.quoted(value.screen_name) .. ", plug_name = " .. watching.optional_text(watching.quoted)(value.plug_name) .. ", contrast = " .. watching.optional_text(texts.Contrast)(value.contrast) .. " }"
+	return watching.fields("ScreenLight", watching.field("screen_name", watching.quoted(value.screen_name)) .. watching.field("plug_name", watching.optional_text(watching.quoted)(value.plug_name)) .. watching.field("contrast", watching.optional_text(texts.Contrast)(value.contrast)))
 end
 function walks.ScreenLight(value, visitor)
 	--: is(value, screen_light.ScreenLight)
@@ -154,6 +154,20 @@ function walks.ScreenLights(value, visitor)
 	local take = visitor.ScreenLights
 	if take then take(value) end
 end
+
+function M.Contrast(value, watcher)
+	--: is(value, screen_light.Contrast)
+	--: is(watcher, Watcher)
+	return kinds.Contrast(watcher).wrap(value)
+end
+--: is_function(M.Contrast, { screen_light.Contrast, Watcher }, { screen_light.Contrast })
+
+function M.ScreenLight(value, watcher)
+	--: is(value, screen_light.ScreenLight)
+	--: is(watcher, Watcher)
+	return kinds.ScreenLight(watcher).wrap(value)
+end
+--: is_function(M.ScreenLight, { screen_light.ScreenLight, Watcher }, { screen_light.ScreenLight })
 
 function M.ScreenLights(value, watcher)
 	--: is(value, screen_light.ScreenLights)

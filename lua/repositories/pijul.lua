@@ -1,8 +1,9 @@
 -- A folder that Pijul keeps the versions of.
 --
---   pijul_repository({ tools, program, place, folder, identity, environment }) -> a repository.Repository. program: pijul, as linux.commands opens it.
+--   pijul_repository({ tools, program, place, folder, identity, environment, gzip, tar }) -> a repository.Repository. program: pijul, as linux.commands opens it.
 --     place: where to run it, with write access, and folder: the same as a folder.Folder. It's the outermost of the repository. identity: the name of
 --     that whose versions these are, which Pijul has to know. environment: what Pijul needs for it, such as "SSH_AUTH_SOCK=..."
+--     gzip, tar: these Formats, as Pijul only gives a version as a tar.gz
 --
 -- Pijul keeps changes, not versions: a version is the state after one of them, in one of its channels, which are the branches. It can't make the files as
 -- they were in a state, but it can write an archive of it. So bring_back makes the files that differ through `folder`, and that can't make links or
@@ -13,26 +14,26 @@
 -- Who wrote the lines can only be asked for in the newest version of a channel. A source is known by its address, its branches as "ADDRESS/CHANNEL", and
 -- only the channel called like the current one is brought. What is new is noted as such by list_unsaved, as with "pijul add".
 local commands = require("linux.commands")
+local contents = require("files.file")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local json = require("web.json")
 local keeping = require("repositories.keeping")
-local net_http = require("net.http")
+local insides = require("files.inside")
 local pijul = require("commands.made.pijul")
 local places = require("commands.places")
 local repositories = require("repositories.repository")
 local results = require("results")
 local running = require("repositories.running")
 local schema = require("net.schema")
-local tar = require("repositories.tar")
 local times = require("services.times")
 local words = require("commands.words")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { net_http.Decoder }) }
---: extends(Tools, results.Tools)
---: Options = { tools = Tools, program = commands.Program, place = places.Place, folder = folders.Folder, identity = String, environment = List(String) }
+--: Options = { tools = results.Tools, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.Place, folder = folders.Folder, identity = String, environment = List(String) }
 --: local Steps = results.Steps
---: Files = Map(String, tar.Entry)
+-- content: of a link where it leads
+--: Entry = { is = OneOf("file", "link"), content = String, can_run = Boolean }
+--: Files = Map(String, Entry)
 --: Logged = { hash = String, state = String, found = keeping.Found, is_first = Boolean }
 --: Status = { path = String, what = String }
 --: Statuses = { channel = String, changes = List(Status), is_new = Boolean }
@@ -151,6 +152,58 @@ return function(options)
 		end) end)
 	end
 
+	-- All files of a tar.gz.
+	local function unpack(steps, file, fail, next_)
+		--: is(steps, Steps)
+		--: is(file, contents.File)
+		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(next_, Function({ Files }, {}))
+		local files = {}
+		--: is(files, Files)
+		local function walk(folder_there, prefix, done)
+			--: is(folder_there, folders.Folder)
+			--: is(prefix, String)
+			--: is(done, Function({}, {}))
+			steps.now(results.list_all(folder_there.list, function(listed)
+				--: is(listed, results.Result(List(folders.Entry)))
+				if listed.is ~= "done" then return fail(listed) end
+				local at = 0
+				local function go_on()
+					at = at + 1
+					local entry = listed.value[at]
+					if not entry then return done() end
+					local path = prefix .. entry.name
+					if entry.is == "folder" then return walk(entry, path .. "/", go_on)
+					elseif entry.is == "link" then files[path] = { is = "link", content = entry.leads_to, can_run = false }
+					elseif entry.is == "file" then
+						local own = entry.file
+						return steps.now(own.read(function(content)
+							if content.is ~= "done" then return fail(content) end
+							files[path] = { is = "file", content = content.value, can_run = own.is_program == true }
+							go_on()
+						end))
+					else return fail(results.failed(path .. " in the version isn't a file")) end
+					go_on()
+				end
+				--: is_function(go_on, {}, {})
+				go_on()
+			end))
+		end
+		--: is_function(walk, { folders.Folder, String, Function({}, {}) }, {})
+		steps.now(options.gzip.look_inside(file, function(unpacked)
+			if unpacked.is ~= "done" then return fail(unpacked) end
+			local content = unpacked.value
+			if content.is ~= "one content" then return fail(results.failed("the version isn't one content")) end
+			steps.now(options.tar.look_inside(content.file, function(inside)
+				if inside.is ~= "done" then return fail(inside) end
+				local own = inside.value
+				if own.is ~= "folder" then return fail(results.failed("the version isn't a folder")) end
+				-- What can't be shown would be taken away by bringing it back.
+				if own.problems[1] then return fail(results.failed("the version can't be read: " .. own.problems[1])) end
+				walk(own.folder, "", function() next_(files) end)
+			end))
+		end))
+	end
 	-- next_(all files of a state)
 	local function read(steps, id, fail, next_)
 		--: is(steps, Steps)
@@ -165,23 +218,16 @@ return function(options)
 		look(steps, archive.call({ archive.state(state), archive.raw("--channel=" .. channel), archive.o(name) }), fail, function()
 			files_of.find(steps, folder, name .. ".tar.gz", fail, function(written)
 				if not written or written.is ~= "file" then return fail(results.failed("pijul hasn't written the version")) end
-				steps.now(written.read(function(content)
-					if content.is ~= "done" then return fail(content) end
-					steps.now(written.remove(function(removed)
+				local remove = written.remove
+				if not remove then return fail(results.failed("nothing can be removed from the folder")) end
+				unpack(steps, written.file, fail, function(files)
+					steps.now(remove(function(removed)
 						if removed.is ~= "done" then return fail(removed) end
-						local parts, unpacker, files = {}, options.tools.decoder(), {}
-						--: is(parts, List(String)); is(files, Files)
-						local ok, why = unpacker:push(content.value, function(part) parts[#parts + 1] = part end)
-						if ok then ok, why = unpacker:finish() end
-						if not ok then return fail(results.failed("the version can't be unpacked: " .. (why or ""))) end
-						local all, trouble = tar.read(table.concat(parts))
-						if not all then return fail(results.failed("the version can't be read: " .. (trouble or ""))) end
-						for _, one in ipairs(all) do files[one.path] = one end
 						states[id], read_last[#read_last + 1] = files, id
 						if #read_last > MOST_STATES then states[table.remove(read_last, 1) or ""] = nil end
 						next_(files)
 					end))
-				end))
+				end)
 			end)
 		end)
 	end

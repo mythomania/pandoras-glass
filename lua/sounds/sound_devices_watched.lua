@@ -14,7 +14,7 @@ local watching = require("watching")
 --: SoundDevices_list_playing = { does = "sound_devices.SoundDevices.list_playing", on = sound_devices.SoundDevices, result = Optional(results.Result(List(sound_devices.Playing))) }
 --: SoundDevices_follow = { does = "sound_devices.SoundDevices.follow", on = sound_devices.SoundDevices, heard = Optional(watching.Heard(sound_devices.SomethingChanged)) }
 --: Call = OneOf(Plug_choose, Levels_find_level, Levels_change_volume, Levels_change_is_muted, SoundDevice_make_usual, Playing_move_to, SoundDevices_list_outputs, SoundDevices_list_inputs, SoundDevices_list_playing, SoundDevices_follow)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Plug = Optional(Function({ sound_devices.Plug }, {})), Levels = Optional(Function({ sound_devices.Levels }, {})), SoundDevice = Optional(Function({ sound_devices.SoundDevice }, {})), Playing = Optional(Function({ sound_devices.Playing }, {})), SoundDevices = Optional(Function({ sound_devices.SoundDevices }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -31,7 +31,7 @@ end
 --: is_function(kinds.Level, { Watcher }, { watching.Kind(sound_devices.Level, sound_devices.Level) })
 function texts.Level(value)
 	--: is(value, sound_devices.Level)
-	return "Level { volume = " .. watching.number_text(value.volume) .. ", is_muted = " .. watching.boolean_text(value.is_muted) .. " }"
+	return watching.fields("Level", watching.field("volume", watching.number_text(value.volume)) .. watching.field("is_muted", watching.boolean_text(value.is_muted)))
 end
 
 function kinds.Plug(watcher)
@@ -65,7 +65,7 @@ end
 --: is_function(kinds.Plug, { Watcher }, { watching.Kind(sound_devices.Plug, sound_devices.Plug) })
 function texts.Plug(value)
 	--: is(value, sound_devices.Plug)
-	return "Plug { name = " .. watching.quoted(value.name) .. ", is_plugged_in = " .. watching.optional_text(watching.boolean_text)(value.is_plugged_in) .. ", is_used = " .. watching.boolean_text(value.is_used) .. " }"
+	return watching.fields("Plug", watching.field("name", watching.quoted(value.name)) .. watching.field("is_plugged_in", watching.optional_text(watching.boolean_text)(value.is_plugged_in)) .. watching.field("is_used", watching.boolean_text(value.is_used)))
 end
 function walks.Plug(value, visitor)
 	--: is(value, sound_devices.Plug)
@@ -159,7 +159,7 @@ end
 --: is_function(kinds.SoundDevice, { Watcher }, { watching.Kind(sound_devices.SoundDevice, sound_devices.SoundDevice) })
 function texts.SoundDevice(value)
 	--: is(value, sound_devices.SoundDevice)
-	return "SoundDevice { name = " .. watching.quoted(value.name) .. ", is_usual = " .. watching.boolean_text(value.is_usual) .. ", plugs = " .. watching.list_text(texts.Plug)(value.plugs) .. ", levels = " .. watching.optional_text(texts.Levels)(value.levels) .. " }"
+	return watching.fields("SoundDevice", watching.field("name", watching.quoted(value.name)) .. watching.field("is_usual", watching.boolean_text(value.is_usual)) .. watching.field("plugs", watching.list_text(texts.Plug)(value.plugs)) .. watching.field("levels", watching.optional_text(texts.Levels)(value.levels)))
 end
 function walks.SoundDevice(value, visitor)
 	--: is(value, sound_devices.SoundDevice)
@@ -204,7 +204,7 @@ end
 --: is_function(kinds.Playing, { Watcher }, { watching.Kind(sound_devices.Playing, sound_devices.Playing) })
 function texts.Playing(value)
 	--: is(value, sound_devices.Playing)
-	return "Playing { program_name = " .. watching.optional_text(watching.quoted)(value.program_name) .. ", about = " .. watching.optional_text(watching.quoted)(value.about) .. ", levels = " .. watching.optional_text(texts.Levels)(value.levels) .. " }"
+	return watching.fields("Playing", watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("levels", watching.optional_text(texts.Levels)(value.levels)))
 end
 function walks.Playing(value, visitor)
 	--: is(value, sound_devices.Playing)
@@ -274,6 +274,34 @@ function walks.SoundDevices(value, visitor)
 	local take = visitor.SoundDevices
 	if take then take(value) end
 end
+
+function M.Plug(value, watcher)
+	--: is(value, sound_devices.Plug)
+	--: is(watcher, Watcher)
+	return kinds.Plug(watcher).wrap(value)
+end
+--: is_function(M.Plug, { sound_devices.Plug, Watcher }, { sound_devices.Plug })
+
+function M.Levels(value, watcher)
+	--: is(value, sound_devices.Levels)
+	--: is(watcher, Watcher)
+	return kinds.Levels(watcher).wrap(value)
+end
+--: is_function(M.Levels, { sound_devices.Levels, Watcher }, { sound_devices.Levels })
+
+function M.SoundDevice(value, watcher)
+	--: is(value, sound_devices.SoundDevice)
+	--: is(watcher, Watcher)
+	return kinds.SoundDevice(watcher).wrap(value)
+end
+--: is_function(M.SoundDevice, { sound_devices.SoundDevice, Watcher }, { sound_devices.SoundDevice })
+
+function M.Playing(value, watcher)
+	--: is(value, sound_devices.Playing)
+	--: is(watcher, Watcher)
+	return kinds.Playing(watcher).wrap(value)
+end
+--: is_function(M.Playing, { sound_devices.Playing, Watcher }, { sound_devices.Playing })
 
 function M.SoundDevices(value, watcher)
 	--: is(value, sound_devices.SoundDevices)

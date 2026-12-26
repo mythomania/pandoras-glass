@@ -14,7 +14,7 @@ local watching = require("watching")
 --: Notice_dismiss = { does = "notices.Notice.dismiss", on = Notice, result = Optional(results.Result(results.Nothing)) }
 --: Notices_follow = { does = "notices.Notices.follow", on = notices.Notices, heard = Optional(watching.Heard(Happening)) }
 --: Call = OneOf(Notice_choose, Notice_dismiss, Notices_follow)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Notice = Optional(Function({ Notice }, {})), Notices = Optional(Function({ notices.Notices }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -89,7 +89,7 @@ end
 --: is_function(kinds.Notice, { Watcher }, { watching.Kind(notices.Notice, Notice) })
 function texts.Notice(value)
 	--: is(value, Notice)
-	return "Notice { sender_name = " .. watching.optional_text(watching.quoted)(value.sender_name) .. ", title = " .. watching.content_text(value.title) .. ", text = " .. watching.content_text(value.text) .. ", urgency = " .. texts.Urgency(value.urgency) .. ", answers = " .. watching.list_text(watching.quoted)(value.answers) .. ", sent_at_unix_seconds = " .. watching.number_text(value.sent_at_unix_seconds) .. " }"
+	return watching.fields("Notice", watching.field("sender_name", watching.optional_text(watching.quoted)(value.sender_name)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("urgency", texts.Urgency(value.urgency)) .. watching.field("answers", watching.list_text(watching.quoted)(value.answers)) .. watching.field("sent_at_unix_seconds", watching.number_text(value.sent_at_unix_seconds)))
 end
 function walks.Notice(value, visitor)
 	--: is(value, Notice)
@@ -124,7 +124,7 @@ end
 --: is_function(kinds.Came, { Watcher }, { watching.Kind(notices.Came, Came) })
 function texts.Came(value)
 	--: is(value, Came)
-	return "Came { notice = " .. texts.Notice(value.notice) .. " }"
+	return watching.fields("Came", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.Came(value, visitor)
 	--: is(value, Came)
@@ -158,7 +158,7 @@ end
 --: is_function(kinds.ChangedNotice, { Watcher }, { watching.Kind(notices.ChangedNotice, ChangedNotice) })
 function texts.ChangedNotice(value)
 	--: is(value, ChangedNotice)
-	return "ChangedNotice { notice = " .. texts.Notice(value.notice) .. " }"
+	return watching.fields("ChangedNotice", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.ChangedNotice(value, visitor)
 	--: is(value, ChangedNotice)
@@ -192,7 +192,7 @@ end
 --: is_function(kinds.TakenBack, { Watcher }, { watching.Kind(notices.TakenBack, TakenBack) })
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
-	return "TakenBack { notice = " .. texts.Notice(value.notice) .. " }"
+	return watching.fields("TakenBack", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.TakenBack(value, visitor)
 	--: is(value, TakenBack)
@@ -226,7 +226,7 @@ end
 --: is_function(kinds.SeenElsewhere, { Watcher }, { watching.Kind(notices.SeenElsewhere, SeenElsewhere) })
 function texts.SeenElsewhere(value)
 	--: is(value, SeenElsewhere)
-	return "SeenElsewhere { notice = " .. texts.Notice(value.notice) .. " }"
+	return watching.fields("SeenElsewhere", watching.field("notice", texts.Notice(value.notice)))
 end
 function walks.SeenElsewhere(value, visitor)
 	--: is(value, SeenElsewhere)
@@ -312,6 +312,13 @@ function walks.Notices(value, visitor)
 	local take = visitor.Notices
 	if take then take(value) end
 end
+
+function M.Notice(value, watcher)
+	--: is(value, notices.Notice)
+	--: is(watcher, Watcher)
+	return kinds.Notice(watcher).wrap(value)
+end
+--: is_function(M.Notice, { notices.Notice, Watcher }, { notices.Notice })
 
 function M.Notices(value, watcher)
 	--: is(value, notices.Notices)

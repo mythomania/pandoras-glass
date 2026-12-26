@@ -16,7 +16,7 @@ local watching = require("watching")
 --: NeedsPassword_go_on = { does = "secrets.NeedsPassword.go_on", on = secrets.NeedsPassword, given = KeptSecret, result = Optional(results.Result(secrets.Opening)) }
 --: Secrets_open = { does = "secrets.Secrets.open", on = secrets.Secrets, result = Optional(results.Result(secrets.Opening)) }
 --: Call = OneOf(Secret_find_notes, Secret_read_secret, Secret_replace_secret, Secret_remove, OpenSecrets_list, OpenSecrets_add, OpenSecrets_lock, NeedsPassword_go_on, Secrets_open)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }), keeps_content = Optional(Function({ "Note.content" }, { Boolean })) }
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ "Note.content" }, { Boolean })) }
 --: Visitor = { Secret = Optional(Function({ secrets.Secret }, {})), OpenSecrets = Optional(Function({ secrets.OpenSecrets }, {})), NeedsPassword = Optional(Function({ secrets.NeedsPassword }, {})), Secrets = Optional(Function({ secrets.Secrets }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -62,7 +62,7 @@ end
 --: is_function(kinds.Note, { Watcher }, { watching.Kind(secrets.Note, Note) })
 function texts.Note(value)
 	--: is(value, Note)
-	return "Note { name = " .. watching.quoted(value.name) .. ", content = " .. watching.content_text(value.content) .. " }"
+	return watching.fields("Note", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.Secret(watcher)
@@ -112,7 +112,7 @@ end
 --: is_function(kinds.Secret, { Watcher }, { watching.Kind(secrets.Secret, secrets.Secret) })
 function texts.Secret(value)
 	--: is(value, secrets.Secret)
-	return "Secret { name = " .. watching.quoted(value.name) .. " }"
+	return watching.fields("Secret", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Secret(value, visitor)
 	--: is(value, secrets.Secret)
@@ -134,7 +134,7 @@ end
 --: is_function(kinds.NewSecret, { Watcher }, { watching.Kind(secrets.NewSecret, NewSecret) })
 function texts.NewSecret(value)
 	--: is(value, NewSecret)
-	return "NewSecret { name = " .. watching.quoted(value.name) .. ", notes = " .. watching.list_text(texts.Note)(value.notes) .. " }"
+	return watching.fields("NewSecret", watching.field("name", watching.quoted(value.name)) .. watching.field("notes", watching.list_text(texts.Note)(value.notes)))
 end
 
 function kinds.OpenSecrets(watcher)
@@ -207,7 +207,7 @@ end
 --: is_function(kinds.AreOpen, { Watcher }, { watching.Kind(secrets.AreOpen, secrets.AreOpen) })
 function texts.AreOpen(value)
 	--: is(value, secrets.AreOpen)
-	return "AreOpen { secrets = " .. texts.OpenSecrets(value.secrets) .. " }"
+	return watching.fields("AreOpen", watching.field("secrets", texts.OpenSecrets(value.secrets)))
 end
 function walks.AreOpen(value, visitor)
 	--: is(value, secrets.AreOpen)
@@ -248,7 +248,7 @@ end
 --: is_function(kinds.NeedsPassword, { Watcher }, { watching.Kind(secrets.NeedsPassword, secrets.NeedsPassword) })
 function texts.NeedsPassword(value)
 	--: is(value, secrets.NeedsPassword)
-	return "NeedsPassword { is_first = " .. watching.boolean_text(value.is_first) .. " }"
+	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, secrets.NeedsPassword)
@@ -320,6 +320,27 @@ function walks.Secrets(value, visitor)
 	local take = visitor.Secrets
 	if take then take(value) end
 end
+
+function M.Secret(value, watcher)
+	--: is(value, secrets.Secret)
+	--: is(watcher, Watcher)
+	return kinds.Secret(watcher).wrap(value)
+end
+--: is_function(M.Secret, { secrets.Secret, Watcher }, { secrets.Secret })
+
+function M.OpenSecrets(value, watcher)
+	--: is(value, secrets.OpenSecrets)
+	--: is(watcher, Watcher)
+	return kinds.OpenSecrets(watcher).wrap(value)
+end
+--: is_function(M.OpenSecrets, { secrets.OpenSecrets, Watcher }, { secrets.OpenSecrets })
+
+function M.NeedsPassword(value, watcher)
+	--: is(value, secrets.NeedsPassword)
+	--: is(watcher, Watcher)
+	return kinds.NeedsPassword(watcher).wrap(value)
+end
+--: is_function(M.NeedsPassword, { secrets.NeedsPassword, Watcher }, { secrets.NeedsPassword })
 
 function M.Secrets(value, watcher)
 	--: is(value, secrets.Secrets)

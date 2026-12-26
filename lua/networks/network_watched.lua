@@ -13,7 +13,7 @@ local watching = require("watching")
 --: Networks_look_around = { does = "network.Networks.look_around", on = network.Networks, result = Optional(results.Result(results.Nothing)) }
 --: Networks_follow = { does = "network.Networks.follow", on = network.Networks, heard = Optional(watching.Heard(List(network.Network))) }
 --: Call = OneOf(NeedsPassword_go_on, Network_join, Network_leave, Network_forget, Radio_find_whether_on, Radio_change, Networks_list, Networks_look_around, Networks_follow)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { NeedsPassword = Optional(Function({ network.NeedsPassword }, {})), Network = Optional(Function({ network.Network }, {})), Radio = Optional(Function({ network.Radio }, {})), Networks = Optional(Function({ network.Networks }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -83,7 +83,7 @@ end
 --: is_function(kinds.NeedsPassword, { Watcher }, { watching.Kind(network.NeedsPassword, network.NeedsPassword) })
 function texts.NeedsPassword(value)
 	--: is(value, network.NeedsPassword)
-	return "NeedsPassword { is_first = " .. watching.boolean_text(value.is_first) .. " }"
+	return watching.fields("NeedsPassword", watching.field("is_first", watching.boolean_text(value.is_first)))
 end
 function walks.NeedsPassword(value, visitor)
 	--: is(value, network.NeedsPassword)
@@ -164,7 +164,7 @@ end
 --: is_function(kinds.Network, { Watcher }, { watching.Kind(network.Network, network.Network) })
 function texts.Network(value)
 	--: is(value, network.Network)
-	return "Network { name = " .. watching.quoted(value.name) .. ", of_kind = " .. texts.NetworkKind(value.of_kind) .. ", is_joined = " .. watching.boolean_text(value.is_joined) .. ", is_known = " .. watching.boolean_text(value.is_known) .. ", is_in_reach = " .. watching.boolean_text(value.is_in_reach) .. ", strength = " .. watching.optional_text(watching.number_text)(value.strength) .. ", protection = " .. texts.Protection(value.protection) .. " }"
+	return watching.fields("Network", watching.field("name", watching.quoted(value.name)) .. watching.field("of_kind", texts.NetworkKind(value.of_kind)) .. watching.field("is_joined", watching.boolean_text(value.is_joined)) .. watching.field("is_known", watching.boolean_text(value.is_known)) .. watching.field("is_in_reach", watching.boolean_text(value.is_in_reach)) .. watching.field("strength", watching.optional_text(watching.number_text)(value.strength)) .. watching.field("protection", texts.Protection(value.protection)))
 end
 function walks.Network(value, visitor)
 	--: is(value, network.Network)
@@ -257,7 +257,7 @@ end
 --: is_function(kinds.Networks, { Watcher }, { watching.Kind(network.Networks, network.Networks) })
 function texts.Networks(value)
 	--: is(value, network.Networks)
-	return "Networks { radio = " .. watching.optional_text(texts.Radio)(value.radio) .. " }"
+	return watching.fields("Networks", watching.field("radio", watching.optional_text(texts.Radio)(value.radio)))
 end
 function walks.Networks(value, visitor)
 	--: is(value, network.Networks)
@@ -266,6 +266,27 @@ function walks.Networks(value, visitor)
 	if take then take(value) end
 	watching.walk_optional(walks.Radio)(value.radio, visitor)
 end
+
+function M.NeedsPassword(value, watcher)
+	--: is(value, network.NeedsPassword)
+	--: is(watcher, Watcher)
+	return kinds.NeedsPassword(watcher).wrap(value)
+end
+--: is_function(M.NeedsPassword, { network.NeedsPassword, Watcher }, { network.NeedsPassword })
+
+function M.Network(value, watcher)
+	--: is(value, network.Network)
+	--: is(watcher, Watcher)
+	return kinds.Network(watcher).wrap(value)
+end
+--: is_function(M.Network, { network.Network, Watcher }, { network.Network })
+
+function M.Radio(value, watcher)
+	--: is(value, network.Radio)
+	--: is(watcher, Watcher)
+	return kinds.Radio(watcher).wrap(value)
+end
+--: is_function(M.Radio, { network.Radio, Watcher }, { network.Radio })
 
 function M.Networks(value, watcher)
 	--: is(value, network.Networks)

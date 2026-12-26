@@ -9,7 +9,7 @@ local watching = require("watching")
 --: Notifier_find_abilities = { does = "notifier.Notifier.find_abilities", on = notifier.Notifier, result = Optional(results.Result(notifier.Abilities)) }
 --: Notifier_show = { does = "notifier.Notifier.show", on = notifier.Notifier, given = Notification, result = Optional(results.Result(notifier.Reaction)) }
 --: Call = OneOf(HandedOn_take_back, Notifier_find_abilities, Notifier_show)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { HandedOn = Optional(Function({ notifier.HandedOn }, {})), Notifier = Optional(Function({ notifier.Notifier }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -46,7 +46,7 @@ end
 --: is_function(kinds.Notification, { Watcher }, { watching.Kind(notifier.Notification, Notification) })
 function texts.Notification(value)
 	--: is(value, Notification)
-	return "Notification { title = " .. watching.content_text(value.title) .. ", text = " .. watching.content_text(value.text) .. ", urgency = " .. texts.Urgency(value.urgency) .. ", answers = " .. watching.list_text(watching.quoted)(value.answers) .. ", shown_ms = " .. watching.optional_text(watching.number_text)(value.shown_ms) .. " }"
+	return watching.fields("Notification", watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("urgency", texts.Urgency(value.urgency)) .. watching.field("answers", watching.list_text(watching.quoted)(value.answers)) .. watching.field("shown_ms", watching.optional_text(watching.number_text)(value.shown_ms)))
 end
 
 function kinds.Chosen(_)
@@ -55,7 +55,7 @@ end
 --: is_function(kinds.Chosen, { Watcher }, { watching.Kind(notifier.Chosen, notifier.Chosen) })
 function texts.Chosen(value)
 	--: is(value, notifier.Chosen)
-	return "Chosen { answer = " .. watching.number_text(value.answer) .. " }"
+	return watching.fields("Chosen", watching.field("answer", watching.number_text(value.answer)))
 end
 
 function kinds.Opened(_)
@@ -168,7 +168,7 @@ end
 --: is_function(kinds.Abilities, { Watcher }, { watching.Kind(notifier.Abilities, notifier.Abilities) })
 function texts.Abilities(value)
 	--: is(value, notifier.Abilities)
-	return "Abilities { has_answers = " .. watching.boolean_text(value.has_answers) .. ", says_what_became_of_it = " .. watching.boolean_text(value.says_what_became_of_it) .. " }"
+	return watching.fields("Abilities", watching.field("has_answers", watching.boolean_text(value.has_answers)) .. watching.field("says_what_became_of_it", watching.boolean_text(value.says_what_became_of_it)))
 end
 
 function kinds.Notifier(watcher)
@@ -215,6 +215,13 @@ function walks.Notifier(value, visitor)
 	local take = visitor.Notifier
 	if take then take(value) end
 end
+
+function M.HandedOn(value, watcher)
+	--: is(value, notifier.HandedOn)
+	--: is(watcher, Watcher)
+	return kinds.HandedOn(watcher).wrap(value)
+end
+--: is_function(M.HandedOn, { notifier.HandedOn, Watcher }, { notifier.HandedOn })
 
 function M.Notifier(value, watcher)
 	--: is(value, notifier.Notifier)

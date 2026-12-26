@@ -8,13 +8,19 @@
 -- then, that one stays. Another change in the moment between looking and renaming isn't noticed. What was sent to the disk can't be stopped any more, so a
 -- change that waits for a disk that is gone is told once that is back. Only following changes waits for the disk itself, once, at its start.
 -- A File that is renamed keeps its rights, a new one gets 0644, and links are never followed.
+-- Details are extended attributes, "user.NAME" to other programs (files.named_texts): texts of any bytes. Other programs keep them if they change the file in place, but
+-- some lose them.
 local apart_values = require("apart.values")
 local disk_work = require("linux.disk_work")
 local disks = require("linux.disks")
-local files = require("linux.files")
+local files = require("files.file")
 local folders = require("folders.folder")
+local identities_of = require("files.identities")
 local libc = require("c.libc")
+local linux_files = require("linux.files")
 local memories = require("bind.memory")
+local named_texts = require("files.named_texts")
+local property = require("finding.property")
 local results = require("results")
 local sockets = require("linux.sockets")
 
@@ -22,7 +28,8 @@ local sockets = require("linux.sockets")
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
---: local Status = files.Status
+--: local Status = linux_files.Status
+--: Known = { path = String, identity = String, status = Status }
 
 -- Bytes of one message.
 local PIECE = 4 * 2 ^ 20
@@ -37,7 +44,19 @@ return function(options)
 	local tools = { now_ms = options.now_ms, wake = options.socket.wake } --: is(tools, results.Tools)
 	-- Where each folder is that was given out, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
-	local files = weak_map() --: is(files, Map(folders.File, String))
+	local known_files = weak_map() --: is(known_files, Map(files.File, Known))
+	local known_places = weak_map() --: is(known_places, Map(folders.PlacedFile, String))
+	local known_folders = weak_map() --: is(known_folders, Map(folders.Subfolder, String))
+	local identities = identities_of.new()
+	local function is_same(one, other)
+		--: is(one, Optional(Known))
+		--: is(other, Optional(Known))
+		if not one or not other then return false end
+		if one.identity == other.identity then return true end
+		-- Only then the number is of use: a disk gives it to the next file once one is gone.
+		return (one.status.places > 1 or other.status.places > 1) and one.status.number == other.status.number and one.status.device == other.status.device
+	end
+	--: is_function(is_same, { Optional(Known), Optional(Known) }, { Boolean })
 
 	local function on(disk, outermost)
 		--: is(disk, disks.Disk)
@@ -52,7 +71,7 @@ return function(options)
 			--: is(next_, Function({ List(Value) }, {}))
 			disk.ask(name, given, function(values, why)
 				if values then return next_(values) end
-				if why then return fail(results.failed(why)) end
+				if why then return fail(results.failed(why or "")) end
 				local ended = "the process that works with the disk has ended"
 				if is_change then fail({ is = "unclear", why = ended }) else fail({ is = "not now", why = ended, again_in_ms = nil }) end
 			end)
@@ -99,6 +118,8 @@ return function(options)
 						local bytes, now = values[1], disk_work.to_status(values[2])
 						local piece = type(bytes) == "string" and bytes or ""
 						parts[#parts + 1], at, last = piece, at + #piece, now
+						local problem = files.problem_of_size(at)
+						if problem then return tell(results.failed(problem)) end
 						steps.tell_progress({ done = at, total = count or now and now.size - from or nil, unit = "bytes" })
 						if #piece < size then return tell(results.done(table.concat(parts))) end
 						go_on()
@@ -123,13 +144,14 @@ return function(options)
 		end
 		--: is_function(change, { String, List(Value), results.Told(Nothing) }, { Running })
 
-		-- before: what it's to replace, or nil if there has to be nothing.
-		local function begin(full, name, before, fail, next_)
+		-- before: what it's to replace, or nil if there has to be nothing. make: of what is there then.
+		local function begin(full, name, before, make, fail, next_)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(before, Optional(Status))
 			--: is(fail, Function({ results.Trouble }, {}))
-			--: is(next_, Function({ folders.Writing }, {}))
+			--: is(make, Function({ Status }, { T }))
+			--: is(next_, Function({ results.Writing(T) }, {}))
 			local function begun(now)
 				--: is(now, List(Value))
 				local there = disk_work.to_status(now[1])
@@ -163,7 +185,7 @@ return function(options)
 						end, function(done)
 							let_go()
 							local status = disk_work.to_status(done[1])
-							if status then told(results.done(M.file(full, name, status))) end
+							if status then told(results.done(make(status))) end
 						end)
 						return { stop = function() end }
 					end, give_up = function(told)
@@ -181,27 +203,19 @@ return function(options)
 			-- So that nobody writes for hours what can't stay. What counts is looked at again at the end.
 			ask("status", { full }, false, fail, begun)
 		end
-		--: is_function(begin, { String, String, Optional(Status), Function({ results.Trouble }, {}), Function({ folders.Writing }, {}) }, {})
+		--: is_function(begin, { String, String, Optional(Status), Function({ Status }, { T }), Function({ results.Trouble }, {}), Function({ results.Writing(T) }, {}) }, {})
 
-		local function beginning(full, name, before)
+		local function beginning(full, name, before, make)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(before, Optional(Status))
+			--: is(make, Function({ Status }, { T }))
 			return function(told)
-				begin(full, name, before, told, function(writing) told(results.done(writing)) end)
+				begin(full, name, before, make, told, function(writing) told(results.done(writing)) end)
 				return { stop = function() end }
 			end
 		end
-		--: is_function(beginning, { String, String, Optional(Status) }, { Function({ results.Told(folders.Writing) }, { Running }) })
-		local function write(full, name, content, before, told)
-			--: is(full, String)
-			--: is(name, String)
-			--: is(content, String)
-			--: is(before, Optional(Status))
-			--: is(told, results.Told(folders.File))
-			return folders.write_whole(beginning(full, name, before), content, PIECE, told)
-		end
-		--: is_function(write, { String, String, String, Optional(Status), results.Told(folders.File) }, { Running })
+		--: is_function(beginning, { String, String, Optional(Status), Function({ Status }, { T }) }, { Function({ results.Told(results.Writing(T)) }, { Running }) })
 
 		-- fail for what can't be a name, and later.
 		local function checked(name, told, next_)
@@ -225,6 +239,7 @@ return function(options)
 			--: is(next_, Function({ Status }, {}))
 			ask("rename", { full, status_value(before), to }, true, told, function(values)
 				local status = disk_work.to_status(values[1])
+				if full ~= to then identities.renamed(full, to) end
 				if status then next_(status) end
 			end)
 			return { stop = function() end }
@@ -252,36 +267,110 @@ return function(options)
 			--: is(full, String)
 			--: is(name, String)
 			--: is(status, Status)
-			local beside = full:sub(1, #full - #name)
-			local own = { is = "file", name = name, is_same_as = function(other) return files[other] == full end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, is_program = status.rights % 128 >= 64,
+			local function changed(now) return M.file(full, name, now) end
+			--: is_function(changed, { Status }, { files.File })
+			local known = { path = full, identity = identities.of(full), status = status } --: is(known, Known)
+			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, is_program = status.rights % 128 >= 64,
+				unpacks_before_bytes = nil, loses_if_changed = {},
 				read = function(told) return read(full, nil, 0, nil, told) end,
 				read_part = function(range, told) return read(full, status, range.from_byte, range.count_bytes, told) end,
-				replace = function(content, told) return write(full, name, content, status, told) end,
-				replace_in_pieces = beginning(full, name, status),
-				remove = function(told) return change("remove", { full, status_value(status) }, told) end,
-				rename = function(to, told)
-					return checked(to, told, function() return rename(full, status, beside .. to, told, function(now) told(results.done(M.file(beside .. to, to, now))) end) end)
-				end,
-				move_to = function(place, told) return move(full, status, place, told, function(to, now) told(results.done(M.file(to, place.name, now))) end) end,
 				set_is_program = function(whether, told)
 					ask("set_is_program", { full, status_value(status), whether }, true, told, function(values)
 						local now = disk_work.to_status(values[1])
-						if now then told(results.done(M.file(full, name, now))) end
+						if now then told(results.done(changed(now))) end
 					end)
 					return { stop = function() end }
-				end } --: is(own, folders.File)
-			files[own] = full
+				end } --: is(own, files.File)
+			own.list_details = function(told)
+				return looking(function(tell)
+					ask("details", { full, status_value(status) }, false, tell, function(values)
+						local found, details = values[1], {}
+						--: is(details, List(property.Property))
+						for _, one in ipairs(type(found) == "table" and found.kind == "items" and found.items or {}) do
+							local own_name, text = nil, nil
+							--: is(own_name, Optional(Value)); is(text, Optional(Value))
+							if type(one) ~= "table" then own_name = nil
+							elseif one.kind == "fields" then own_name, text = one.fields.name, one.fields.text
+							else own_name = nil end
+							if type(own_name) == "string" and type(text) == "string" then details[#details + 1] = named_texts.read({ name = own_name, text = text }) end
+						end
+						tell(results.done(details))
+					end)
+				end, told)
+			end
+			local function changing(how) return function(detail, told)
+				local _, why = named_texts.write(detail)
+				-- What it can't have it doesn't have.
+				if why or detail.is ~= "text" then return results.later(tools, told, how == "remove" and results.nothing or results.failed(why or "")) end
+				return change("change_details", { full, status_value(status), how, detail.name, detail.text }, told)
+			end end
+			--: is_function(changing, { String }, { Function({ property.Property, results.Told(Nothing) }, { Running }) })
+			own.set_detail, own.add_another_detail, own.remove_detail = changing("set"), changing("add another"), changing("remove")
+			if status.places <= 1 then
+				own.delete_everywhere = function(told)
+					ask("delete", { full, status_value(status) }, true, told, function()
+						identities.removed(full)
+						told(results.nothing)
+					end)
+					return { stop = function() end }
+				end
+				local begin_again = beginning(full, name, status, changed)
+				own.replace, own.replace_in_pieces = function(content, told) return files.write_whole(begin_again, content, PIECE, told) end, function(_, told) return begin_again(told) end
+			end
+			known_files[own] = known
 			return own
 		end
-		--: is_function(M.file, { String, String, Status }, { folders.File })
+		--: is_function(M.file, { String, String, Status }, { files.File })
+
+		function M.placed(full, name, status)
+			--: is(full, String)
+			--: is(name, String)
+			--: is(status, Status)
+			local beside, file = full:sub(1, #full - #name), M.file(full, name, status)
+			local make_separate = nil
+			--: is(make_separate, Optional(Function({ results.Told(folders.PlacedFile) }, { Running })))
+			if status.places > 1 then
+				make_separate = function(told) return files.write_content(file, beginning(full, name, status, function(now)
+					--: is(now, Status)
+					return M.placed(full, name, now)
+				end), told) end
+			end
+			local own = { is = "file", name = name, file = file, count_places = status.places, make_separate = make_separate,
+				is_same_place = function(other) return known_places[other] == full end,
+				remove = function(told)
+					ask("remove", { full, status_value(status) }, true, told, function()
+						identities.removed(full)
+						told(results.nothing)
+					end)
+					return { stop = function() end }
+				end,
+				rename = function(to, told)
+					return checked(to, told, function() return rename(full, status, beside .. to, told, function(now) told(results.done(M.placed(beside .. to, to, now))) end) end)
+				end,
+				move_to = function(place, told) return move(full, status, place, told, function(to, now) told(results.done(M.placed(to, place.name, now))) end) end } --: is(own, folders.PlacedFile)
+			known_places[own] = full
+			return own
+		end
+		--: is_function(M.placed, { String, String, Status }, { folders.PlacedFile })
 
 		function M.subfolder(full, name)
 			--: is(full, String)
 			--: is(name, String)
 			local beside = full:sub(1, #full - #name)
-			local own = folders.subfolder(name, M.folder(full), function(other) return places[other] == full .. "/" end, function(told) return change("remove_folder", { full }, told) end, function(to, told)
-				return checked(to, told, function() return rename(full, nil, beside .. to, told, function() told(results.done(M.subfolder(beside .. to, to))) end) end)
-			end, function(place, told) return move(full, nil, place, told, function(to) told(results.done(M.subfolder(to, place.name))) end) end)
+			local identity = identities.of(full)
+			local own = folders.subfolder(name, M.folder(full), { is_same_as = function(other) return known_folders[other] == identity end, is_same_place = function(other) return places[other] == full .. "/" end,
+				remove_if_empty = function(told)
+					ask("remove_folder", { full }, true, told, function()
+						identities.removed(full)
+						told(results.nothing)
+					end)
+					return { stop = function() end }
+				end,
+				rename = function(to, told)
+					return checked(to, told, function() return rename(full, nil, beside .. to, told, function() told(results.done(M.subfolder(beside .. to, to))) end) end)
+				end,
+				move_to = function(place, told) return move(full, nil, place, told, function(to) told(results.done(M.subfolder(to, place.name))) end) end })
+			known_folders[own] = identity
 			places[own] = full .. "/"
 			return own
 		end
@@ -338,6 +427,14 @@ return function(options)
 		function M.folder(path)
 			--: is(path, String)
 			local below = path:sub(-1) == "/" and path or path .. "/"
+			local function adding(name)
+				--: is(name, String)
+				return beginning(below .. name, name, nil, function(now)
+					--: is(now, Status)
+					return M.placed(below .. name, name, now)
+				end)
+			end
+			--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
 			local own = {
 				list = function(told)
 					return looking(function(tell)
@@ -353,7 +450,7 @@ return function(options)
 								else name = nil end
 								if status and type(name) == "string" then
 									local full = below .. name
-									if status.kind == "file" then items[#items + 1] = M.file(full, name, status)
+									if status.kind == "file" then items[#items + 1] = M.placed(full, name, status)
 									elseif status.kind == "dir" then items[#items + 1] = M.subfolder(full, name)
 									elseif status.kind == "link" then items[#items + 1] = { is = "link", name = name, leads_to = type(leads_to) == "string" and leads_to or "", remove = removable(full) }
 									else items[#items + 1] = { is = "other", name = name, remove = removable(full) } end
@@ -363,9 +460,18 @@ return function(options)
 						end)
 					end, told)
 				end,
-				add_file = function(file, told) return checked(file.name, told, function() return write(below .. file.name, file.name, file.content, nil, told) end) end,
-				add_file_in_pieces = function(name, told)
-					return checked(name, told, function() return beginning(below .. name, name, nil)(told) end)
+				add_file = function(file, told) return checked(file.name, told, function() return files.write_whole(adding(file.name), file.content, PIECE, told) end) end,
+				add_file_in_pieces = function(file, told) return checked(file.name, told, function() return adding(file.name)(told) end) end,
+				add_same_file = function(placed, told)
+					return checked(placed.name, told, function()
+						local known, full = known_files[placed.file], below .. placed.name
+						if not known then return results.later(tools, told, results.failed("that file isn't on a disk of this computer")) end
+						ask("add_name", { known.path, status_value(known.status), full }, true, told, function(values)
+							local now = disk_work.to_status(values[1])
+							if now then told(results.done(M.placed(full, placed.name, now))) end
+						end)
+						return { stop = function() end }
+					end)
 				end,
 				add_folder = function(name, told)
 					return checked(name, told, function()

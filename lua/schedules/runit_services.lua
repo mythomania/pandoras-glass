@@ -133,13 +133,16 @@ return function(options)
 			find_down(steps, told, function(down)
 				if whether == (down == nil) then return told(results.nothing) end
 				if not down then
-					return steps.now(own_folder.add_file({ name = DOWN, content = "" }, function(added)
-						--: is(added, results.Result(folders.File))
+					local add_file = own_folder.add_file
+					if not add_file then return told(results.failed("nothing can be written there")) end
+					return steps.now(add_file({ name = DOWN, content = "" }, function(added)
 						if added.is == "done" then told(results.nothing) else told(added) end
 					end))
 				end
 				if down.is == "folder" then return told(results.failed("`down` is a folder here")) end
-				steps.now(down.remove(told))
+				local remove = down.remove
+				if not remove then return told(results.failed("nothing can be removed there")) end
+				steps.now(remove(told))
 			end)
 			return steps.running
 		end }, follow = nil }

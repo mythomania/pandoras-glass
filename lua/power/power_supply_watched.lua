@@ -6,7 +6,7 @@ local watching = require("watching")
 --: PowerSupply_find_state = { does = "power_supply.PowerSupply.find_state", on = power_supply.PowerSupply, result = Optional(results.Result(power_supply.PowerState)) }
 --: PowerSupply_follow = { does = "power_supply.PowerSupply.follow", on = power_supply.PowerSupply, heard = Optional(watching.Heard(power_supply.PowerState)) }
 --: Call = OneOf(PowerSupply_find_state, PowerSupply_follow)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { PowerSupply = Optional(Function({ power_supply.PowerSupply }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -28,7 +28,7 @@ end
 --: is_function(kinds.Battery, { Watcher }, { watching.Kind(power_supply.Battery, power_supply.Battery) })
 function texts.Battery(value)
 	--: is(value, power_supply.Battery)
-	return "Battery { name = " .. watching.quoted(value.name) .. ", charge = " .. watching.number_text(value.charge) .. ", now = " .. texts.Charging(value.now) .. ", health = " .. watching.optional_text(watching.number_text)(value.health) .. ", seconds_left = " .. watching.optional_text(watching.number_text)(value.seconds_left) .. " }"
+	return watching.fields("Battery", watching.field("name", watching.quoted(value.name)) .. watching.field("charge", watching.number_text(value.charge)) .. watching.field("now", texts.Charging(value.now)) .. watching.field("health", watching.optional_text(watching.number_text)(value.health)) .. watching.field("seconds_left", watching.optional_text(watching.number_text)(value.seconds_left)))
 end
 
 function kinds.PowerState(_)
@@ -37,7 +37,7 @@ end
 --: is_function(kinds.PowerState, { Watcher }, { watching.Kind(power_supply.PowerState, power_supply.PowerState) })
 function texts.PowerState(value)
 	--: is(value, power_supply.PowerState)
-	return "PowerState { is_plugged_in = " .. watching.optional_text(watching.boolean_text)(value.is_plugged_in) .. ", batteries = " .. watching.list_text(texts.Battery)(value.batteries) .. " }"
+	return watching.fields("PowerState", watching.field("is_plugged_in", watching.optional_text(watching.boolean_text)(value.is_plugged_in)) .. watching.field("batteries", watching.list_text(texts.Battery)(value.batteries)))
 end
 
 function kinds.PowerSupply(watcher)

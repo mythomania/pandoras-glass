@@ -15,7 +15,7 @@ local watching = require("watching")
 --: NearbyDevices_list = { does = "nearby_device.NearbyDevices.list", on = nearby_device.NearbyDevices, result = Optional(results.Result(List(nearby_device.NearbyDevice))) }
 --: NearbyDevices_look_around = { does = "nearby_device.NearbyDevices.look_around", on = nearby_device.NearbyDevices, heard = Optional(watching.Heard(nearby_device.NearbyDevice)) }
 --: Call = OneOf(Compare_go_on, TypeThere_go_on, TypeHere_go_on, NearbyDevice_pair, NearbyDevice_connect, NearbyDevice_disconnect, NearbyDevice_forget, Radio_find_whether_on, Radio_change, NearbyDevices_list, NearbyDevices_look_around)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Compare = Optional(Function({ nearby_device.Compare }, {})), TypeThere = Optional(Function({ nearby_device.TypeThere }, {})), TypeHere = Optional(Function({ nearby_device.TypeHere }, {})), NearbyDevice = Optional(Function({ nearby_device.NearbyDevice }, {})), Radio = Optional(Function({ nearby_device.Radio }, {})), NearbyDevices = Optional(Function({ nearby_device.NearbyDevices }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -69,7 +69,7 @@ end
 --: is_function(kinds.Compare, { Watcher }, { watching.Kind(nearby_device.Compare, nearby_device.Compare) })
 function texts.Compare(value)
 	--: is(value, nearby_device.Compare)
-	return "Compare { code = " .. watching.quoted(value.code) .. " }"
+	return watching.fields("Compare", watching.field("code", watching.quoted(value.code)))
 end
 function walks.Compare(value, visitor)
 	--: is(value, nearby_device.Compare)
@@ -108,7 +108,7 @@ end
 --: is_function(kinds.TypeThere, { Watcher }, { watching.Kind(nearby_device.TypeThere, nearby_device.TypeThere) })
 function texts.TypeThere(value)
 	--: is(value, nearby_device.TypeThere)
-	return "TypeThere { code = " .. watching.quoted(value.code) .. " }"
+	return watching.fields("TypeThere", watching.field("code", watching.quoted(value.code)))
 end
 function walks.TypeThere(value, visitor)
 	--: is(value, nearby_device.TypeThere)
@@ -241,7 +241,7 @@ end
 --: is_function(kinds.NearbyDevice, { Watcher }, { watching.Kind(nearby_device.NearbyDevice, nearby_device.NearbyDevice) })
 function texts.NearbyDevice(value)
 	--: is(value, nearby_device.NearbyDevice)
-	return "NearbyDevice { name = " .. watching.quoted(value.name) .. ", what = " .. watching.optional_text(watching.quoted)(value.what) .. ", belongs_here = " .. watching.boolean_text(value.belongs_here) .. ", is_connected = " .. watching.boolean_text(value.is_connected) .. ", charge = " .. watching.optional_text(watching.number_text)(value.charge) .. " }"
+	return watching.fields("NearbyDevice", watching.field("name", watching.quoted(value.name)) .. watching.field("what", watching.optional_text(watching.quoted)(value.what)) .. watching.field("belongs_here", watching.boolean_text(value.belongs_here)) .. watching.field("is_connected", watching.boolean_text(value.is_connected)) .. watching.field("charge", watching.optional_text(watching.number_text)(value.charge)))
 end
 function walks.NearbyDevice(value, visitor)
 	--: is(value, nearby_device.NearbyDevice)
@@ -329,7 +329,7 @@ end
 --: is_function(kinds.NearbyDevices, { Watcher }, { watching.Kind(nearby_device.NearbyDevices, nearby_device.NearbyDevices) })
 function texts.NearbyDevices(value)
 	--: is(value, nearby_device.NearbyDevices)
-	return "NearbyDevices { radio = " .. watching.optional_text(texts.Radio)(value.radio) .. " }"
+	return watching.fields("NearbyDevices", watching.field("radio", watching.optional_text(texts.Radio)(value.radio)))
 end
 function walks.NearbyDevices(value, visitor)
 	--: is(value, nearby_device.NearbyDevices)
@@ -338,6 +338,41 @@ function walks.NearbyDevices(value, visitor)
 	if take then take(value) end
 	watching.walk_optional(walks.Radio)(value.radio, visitor)
 end
+
+function M.Compare(value, watcher)
+	--: is(value, nearby_device.Compare)
+	--: is(watcher, Watcher)
+	return kinds.Compare(watcher).wrap(value)
+end
+--: is_function(M.Compare, { nearby_device.Compare, Watcher }, { nearby_device.Compare })
+
+function M.TypeThere(value, watcher)
+	--: is(value, nearby_device.TypeThere)
+	--: is(watcher, Watcher)
+	return kinds.TypeThere(watcher).wrap(value)
+end
+--: is_function(M.TypeThere, { nearby_device.TypeThere, Watcher }, { nearby_device.TypeThere })
+
+function M.TypeHere(value, watcher)
+	--: is(value, nearby_device.TypeHere)
+	--: is(watcher, Watcher)
+	return kinds.TypeHere(watcher).wrap(value)
+end
+--: is_function(M.TypeHere, { nearby_device.TypeHere, Watcher }, { nearby_device.TypeHere })
+
+function M.NearbyDevice(value, watcher)
+	--: is(value, nearby_device.NearbyDevice)
+	--: is(watcher, Watcher)
+	return kinds.NearbyDevice(watcher).wrap(value)
+end
+--: is_function(M.NearbyDevice, { nearby_device.NearbyDevice, Watcher }, { nearby_device.NearbyDevice })
+
+function M.Radio(value, watcher)
+	--: is(value, nearby_device.Radio)
+	--: is(watcher, Watcher)
+	return kinds.Radio(watcher).wrap(value)
+end
+--: is_function(M.Radio, { nearby_device.Radio, Watcher }, { nearby_device.Radio })
 
 function M.NearbyDevices(value, watcher)
 	--: is(value, nearby_device.NearbyDevices)

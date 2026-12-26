@@ -14,7 +14,7 @@ local watching = require("watching")
 --: Player_follow = { does = "player.Player.follow", on = player.Player, heard = Optional(watching.Heard(player.Playing)) }
 --: Players_list = { does = "player.Players.list", on = player.Players, result = Optional(results.Result(List(player.Player))) }
 --: Call = OneOf(Player_find_playing, Player_play, Player_pause, Player_stop, Player_skip, Player_skip_back, Player_jump_to, Player_change_volume, Player_follow, Players_list)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Player = Optional(Function({ player.Player }, {})), Players = Optional(Function({ player.Players }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -37,7 +37,7 @@ end
 --: is_function(kinds.Playing, { Watcher }, { watching.Kind(player.Playing, player.Playing) })
 function texts.Playing(value)
 	--: is(value, player.Playing)
-	return "Playing { is_now = " .. texts.Phase(value.is_now) .. ", title = " .. watching.optional_text(watching.quoted)(value.title) .. ", artist_names = " .. watching.list_text(watching.quoted)(value.artist_names) .. ", album = " .. watching.optional_text(watching.quoted)(value.album) .. ", address = " .. watching.optional_text(watching.quoted)(value.address) .. ", length_seconds = " .. watching.optional_text(watching.number_text)(value.length_seconds) .. ", at_seconds = " .. watching.optional_text(watching.number_text)(value.at_seconds) .. ", volume = " .. watching.optional_text(watching.number_text)(value.volume) .. " }"
+	return watching.fields("Playing", watching.field("is_now", texts.Phase(value.is_now)) .. watching.field("title", watching.optional_text(watching.quoted)(value.title)) .. watching.field("artist_names", watching.list_text(watching.quoted)(value.artist_names)) .. watching.field("album", watching.optional_text(watching.quoted)(value.album)) .. watching.field("address", watching.optional_text(watching.quoted)(value.address)) .. watching.field("length_seconds", watching.optional_text(watching.number_text)(value.length_seconds)) .. watching.field("at_seconds", watching.optional_text(watching.number_text)(value.at_seconds)) .. watching.field("volume", watching.optional_text(watching.number_text)(value.volume)))
 end
 
 function kinds.Player(watcher)
@@ -115,7 +115,7 @@ end
 --: is_function(kinds.Player, { Watcher }, { watching.Kind(player.Player, player.Player) })
 function texts.Player(value)
 	--: is(value, player.Player)
-	return "Player { name = " .. watching.quoted(value.name) .. " }"
+	return watching.fields("Player", watching.field("name", watching.quoted(value.name)))
 end
 function walks.Player(value, visitor)
 	--: is(value, player.Player)
@@ -160,6 +160,13 @@ function walks.Players(value, visitor)
 	local take = visitor.Players
 	if take then take(value) end
 end
+
+function M.Player(value, watcher)
+	--: is(value, player.Player)
+	--: is(watcher, Watcher)
+	return kinds.Player(watcher).wrap(value)
+end
+--: is_function(M.Player, { player.Player, Watcher }, { player.Player })
 
 function M.Players(value, watcher)
 	--: is(value, player.Players)

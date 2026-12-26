@@ -150,6 +150,10 @@ tests.what_a_log_of_cron_says = in_a_world(function(world, eq)
 	verdict = world.value(function(told) return tasks.find_missed(task, { from_unix_seconds = now, to_unix_seconds = now + 600 }, 30, told) end)
 	eq(verdict.is .. " " .. #verdict.due, "unknown 10")
 
+	-- Noting it from now on keeps the runs before, and they are found with those after it.
+	task, history = look("0 3 * * * a\n", { { 0, "CRON[1]: (me) CMD (a)" }, { 60, "CRON[3]: (me) CMD (" .. report .. "a)" }, { 61, "cron-ended[4]: 3 0" } })
+	eq(shown(history), "60-61 went well; 0- unknown: this cron doesn't say when something ends; since 0")
+
 	-- cron doesn't log it, so that it isn't there says nothing.
 	task = look("-* * * * * a\n", { { 0, "CRON[1]: (me) CMD (other)" } })
 	eq(task.list_runs, nil)
@@ -176,5 +180,81 @@ function tests.lines_of_a_crontab()
 	world.close()
 	if not ok then error(why, 0) end
 end
+
+-- A made-up crontab, and a log that has nothing in it. Each line is changed only by carrying out what was shown.
+tests.noting_how_runs_end = in_a_world(function(world, eq)
+	local own, empty = world.directory(), world.directory()
+	empty.write("cron.log", "")
+	local log = require("logs.syslog_files")({ tools = world.tools, folder = world.folder(empty.path), name = "cron.log", zone = assert(require("schedules.local_times")(UTC)) })
+	local report = "trap 'logger -t cron-ended \"$$ $?\"' EXIT; "
+	local function options(name, with_log, has_users)
+		return { tools = world.tools, folder = world.folder(own.path), name = name, user_name = "me", has_users = has_users, zone = assert(require("schedules.local_times")(UTC)), shell = assert(world.commands.open(world.need("sh", "SH_PROGRAM"))), place = world.commands.place(own.path, "write"), log = with_log and log or nil }
+	end
+	local function read(name) return support.files.read_file(own.path .. "/" .. name) end
+	local function plan(task, whether) return world.value(function(told) return task.noting_ends.plan_change(whether, told) end) end
+	local before = "# above\n0 3 * * *   a 1\\%%b\n#held# 0 4 * * * exec b\n-0 5 * * * c\n"
+	own.write("tab", before)
+	local tasks_of = require("schedules.cron_tasks")(options("tab", true, false))
+	local list = world.value(tasks_of.list)
+	eq(tostring(list[1].noting_ends.is_noted) .. " " .. tostring(list[3].noting_ends), "false nil")
+
+	local shown = plan(list[1], true)
+	eq(#shown.changes .. " " .. #shown.losses .. " " .. #shown.unknowns .. " " .. shown.changes[1].is, "1 0 1 changes")
+	eq(shown.changes[1].from, "0 3 * * *   a 1\\%%b")
+	eq(shown.changes[1].to, "0 3 * * *   " .. report .. "a 1\\%%b")
+	eq(read("tab"), before)
+	world.value(shown.carry_out)
+	eq(read("tab"), "# above\n0 3 * * *   " .. report .. "a 1\\%%b\n#held# 0 4 * * * exec b\n-0 5 * * * c\n")
+	eq(world.ask(shown.carry_out).is, "failed")
+	local noted = world.value(tasks_of.list)[1]
+	eq(noted.name .. " " .. tostring(noted.noting_ends.is_noted), list[1].name .. " true")
+	eq(#plan(noted, true).changes, 0)
+
+	-- What is held stays held, and what can go wrong is said.
+	shown = plan(list[2], true)
+	eq(#shown.unknowns, 2)
+	world.value(shown.carry_out)
+	eq(read("tab"):match("#held#[^\n]*"), "#held# 0 4 * * * " .. report .. "exec b")
+	-- Held or let go since it was shown: it isn't the line that was shown any more.
+	local late = plan(noted, false)
+	world.value(noted.holding.hold)
+	eq(world.ask(late.carry_out).is, "failed")
+	world.value(noted.holding.let_go)
+	for i = 1, 2 do world.value(plan(world.value(tasks_of.list)[i], false).carry_out) end
+	eq(read("tab"), before)
+
+	own.write("system", "0 3 * * * root a\n")
+	local of_all = require("schedules.cron_tasks")(options("system", true, true))
+	world.value(plan(world.value(of_all.list)[1], true).carry_out)
+	eq(read("system"), "0 3 * * * root " .. report .. "a\n")
+	-- Nowhere to read it, and a shell that has no such trap.
+	eq(world.value(require("schedules.cron_tasks")(options("tab", false, false)).list)[1].noting_ends, nil)
+	own.write("other", "SHELL=/bin/fish\n0 3 * * * a\n")
+	eq(world.value(require("schedules.cron_tasks")(options("other", true, false)).list)[1].noting_ends, nil)
+	-- The same where nobody may write.
+	local folder = world.folder(own.path)
+	local only_read = options("tab", true, false)
+	only_read.folder = { list = function(told)
+		return folder.list(function(result)
+			if result.is == "done" then for _, one in ipairs(result.value.items) do if one.is == "file" then one.file.replace = nil end end end
+			told(result)
+		end)
+	end }
+	local first = world.value(require("schedules.cron_tasks")(only_read).list)[1]
+	eq(first.noting_ends, nil)
+	eq(first.holding, nil)
+end)
+
+-- The shell writes what the log is searched for: with a `logger` that only prints it.
+tests.what_the_line_notes = in_a_world(function(world, eq)
+	local own = world.directory()
+	own.write("tab", "0 3 * * * exit 3\n")
+	local log = require("logs.syslog_files")({ tools = world.tools, folder = world.folder(own.path), name = "none", zone = assert(require("schedules.local_times")(UTC)) })
+	local task = world.value(crontab(world, "0 3 * * * exit 3\n", log).list)[1]
+	local shown = world.value(function(told) return task.noting_ends.plan_change(true, told) end)
+	local command = shown.changes[1].to:match("^0 3 %* %* %* (.*)$")
+	local _, said = support.run(60, world.need("sh", "SH_PROGRAM"), "-c", 'logger() { echo "$@"; }; ' .. command)
+	assert(said:find("^%-t cron%-ended %d+ 3$"), said)
+end)
 
 return tests

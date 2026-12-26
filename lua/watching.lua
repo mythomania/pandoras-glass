@@ -7,7 +7,7 @@
 --     what was heard. A watcher that takes the calls of several interfaces can be handed to each: OneOf(folder_watched.Call, chat_watched.Call)
 --     keeps_content(where): whether the watcher gets this content. nil: none. where: such as "Message.text" for a field, or "File.read" for what a function is
 --       given or tells
---   Call.does: "folder.File.replace", which tells its type apart from all others
+--   Call.does: "file.File.replace", which tells its type apart from all others
 --     on: the File, as whoever called it has it: with it, everything can be done that a File can. given: what the function was given, or no such field
 --     result: nil while it runs. Otherwise the Result, as it is. For a list: `part`: the first is 1, and has_more
 --     heard: for those that follow: nil at the beginning, and then a Heard each time
@@ -39,6 +39,7 @@ local M = {}
 --: HeardStopped = { is = "stopped" }
 --: function Heard(T) return OneOf(HeardStarted, HeardOne(T), HeardInterrupted, HeardStopped) end
 --: function Entry(C) return { number = Number, began_at_ms = Number, now_ms = Number, call = C } end
+--: function Began(C) return Function({ C }, { Function({ C }, {}) }) end
 --: function Kind(T, N) return { wrap = Function({ T }, { T }), unwrap = Function({ T }, { T }), note = Function({ T }, { N }) } end
 
 local BEGINNING = 60
@@ -50,6 +51,8 @@ M.number = { wrap = same, unwrap = same, note = same } --: is(M.number, Kind(Num
 M.boolean = { wrap = same, unwrap = same, note = same } --: is(M.boolean, Kind(Boolean, Boolean))
 M.nothing = { wrap = same, unwrap = same, note = same } --: is(M.nothing, Kind(results.Nothing, results.Nothing))
 M.login = { wrap = same, unwrap = same, note = function(login) return { user_name = login.user_name } end } --: is(M.login, Kind(results.Login, SeenLogin))
+
+M.loss = { wrap = same, unwrap = same, note = same } --: is(M.loss, Kind(results.Loss, results.Loss))
 
 function M.content(is_kept)
 	--: is(is_kept, Boolean)
@@ -100,7 +103,7 @@ end
 function M.called(call, kind, began, make)
 	--: is(call, Function({ results.Told(T) }, { results.Running }))
 	--: is(kind, Kind(T, N))
-	--: is(began, Function({ C }, { Function({ C }, {}) }))
+	--: is(began, Began(C))
 	--: is(make, Function({ Optional(results.Result(N)) }, { C }))
 	return function(told)
 		local went_on = began(make(nil))
@@ -116,13 +119,13 @@ function M.called(call, kind, began, make)
 		end)
 	end
 end
---: is_function(M.called, { Function({ results.Told(T) }, { results.Running }), Kind(T, N), Function({ C }, { Function({ C }, {}) }), Function({ Optional(results.Result(N)) }, { C }) }, { Function({ results.Told(T) }, { results.Running }) })
+--: is_function(M.called, { Function({ results.Told(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(results.Result(N)) }, { C }) }, { Function({ results.Told(T) }, { results.Running }) })
 
 -- make(part, result). part: which one of the list
 function M.listed(call, kind, began, make, part)
 	--: is(call, Function({ results.Told(results.Part(T)) }, { results.Running }))
 	--: is(kind, Kind(T, N))
-	--: is(began, Function({ C }, { Function({ C }, {}) }))
+	--: is(began, Began(C))
 	--: is(make, Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }))
 	--: is(part, Number)
 	local list = M.list(kind)
@@ -132,13 +135,13 @@ function M.listed(call, kind, began, make, part)
 	end, note = function(some) return { items = list.note(some.items), has_more = some.list_more ~= nil } end } --: is(parts, Kind(results.Part(T), SomeOf(N)))
 	return M.called(call, parts, began, function(result) return make(part, result) end)
 end
---: is_function(M.listed, { Function({ results.Told(results.Part(T)) }, { results.Running }), Kind(T, N), Function({ C }, { Function({ C }, {}) }), Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }), Number }, { Function({ results.Told(results.Part(T)) }, { results.Running }) })
+--: is_function(M.listed, { Function({ results.Told(results.Part(T)) }, { results.Running }), Kind(T, N), Began(C), Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }), Number }, { Function({ results.Told(results.Part(T)) }, { results.Running }) })
 
 -- is_watched: whether the watcher is told of a value.
 function M.followed_in_part(follow, kind, began, make, is_watched)
 	--: is(follow, Function({ results.Follower(T) }, { results.Running }))
 	--: is(kind, Kind(T, N))
-	--: is(began, Function({ C }, { Function({ C }, {}) }))
+	--: is(began, Began(C))
 	--: is(make, Function({ Optional(Heard(N)) }, { C }))
 	return function(follower)
 		local went_on, is_over = began(make(nil)), false
@@ -162,14 +165,14 @@ function M.followed_in_part(follow, kind, began, make, is_watched)
 		end }
 	end
 end
---: is_function(M.followed_in_part, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Function({ C }, { Function({ C }, {}) }), Function({ Optional(Heard(N)) }, { C }), Function({ T }, { Boolean }) }, { Function({ results.Follower(T) }, { results.Running }) })
+--: is_function(M.followed_in_part, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(Heard(N)) }, { C }), Function({ T }, { Boolean }) }, { Function({ results.Follower(T) }, { results.Running }) })
 function M.followed(follow, kind, began, make) return M.followed_in_part(follow, kind, began, make, function() return true end) end
---: is_function(M.followed, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Function({ C }, { Function({ C }, {}) }), Function({ Optional(Heard(N)) }, { C }) }, { Function({ results.Follower(T) }, { results.Running }) })
+--: is_function(M.followed, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Began(C), Function({ Optional(Heard(N)) }, { C }) }, { Function({ results.Follower(T) }, { results.Running }) })
 
 -- Of a function that ends something, at once and always.
 function M.ended(finish, began, make)
 	--: is(finish, Function({}, {}))
-	--: is(began, Function({ C }, { Function({ C }, {}) }))
+	--: is(began, Began(C))
 	--: is(make, Function({ Optional(results.Result(results.Nothing)) }, { C }))
 	return function()
 		local went_on = began(make(nil))
@@ -177,7 +180,7 @@ function M.ended(finish, began, make)
 		went_on(make(results.nothing))
 	end
 end
---: is_function(M.ended, { Function({}, {}), Function({ C }, { Function({ C }, {}) }), Function({ Optional(results.Result(results.Nothing)) }, { C }) }, { Function({}, {}) })
+--: is_function(M.ended, { Function({}, {}), Began(C), Function({ Optional(results.Result(results.Nothing)) }, { C }) }, { Function({}, {}) })
 
 -- Of a function that only compares, which nobody is told of.
 function M.compared(compare, kind) return function(other) return compare(kind.unwrap(other)) end end
@@ -194,7 +197,7 @@ function M.entries(tools, changed)
 		return function(now) changed({ number = number, began_at_ms = began_at_ms, now_ms = tools.now_ms(), call = now }) end
 	end
 end
---: is_function(M.entries, { results.Tools, Function({ Entry(C) }, {}) }, { Function({ C }, { Function({ C }, {}) }) })
+--: is_function(M.entries, { results.Tools, Function({ Entry(C) }, {}) }, { Began(C) })
 
 -- What visit is made of: hand over all things in a value.
 function M.walk_list(walk) return function(value, visitor) for _, one in ipairs(value) do walk(one, visitor) end end end
@@ -231,6 +234,10 @@ function M.boolean_text(value)
 end
 function M.nothing_text() return "" end
 --: is_function(M.nothing_text, { results.Nothing }, { String })
+function M.loss_text(value)
+	--: is(value, results.Loss)
+	return M.quoted(value.what .. ": " .. value.why)
+end
 function M.login_text(value)
 	--: is(value, SeenLogin)
 	return "Login { user_name = " .. M.quoted(value.user_name) .. " }"
@@ -247,6 +254,19 @@ function M.list_text(to_text) return function(value)
 	return "{ " .. table.concat(all, ", ") .. " }"
 end end
 --: is_function(M.list_text, { Function({ N }, { String }) }, { Function({ List(N) }, { String }) })
+-- What isn't there, and an empty list, aren't told. text: of the value, where only nil gives "nil" and only an empty list "{  }"
+function M.field(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "nil" or text == "{  }" then return "" end
+	return ", " .. name .. " = " .. text
+end
+function M.fields(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "" then return name end
+	return name .. " { " .. text:sub(3) .. " }"
+end
 function M.optional_text(to_text) return function(value)
 	if value == nil then return "nil" end
 	return to_text(value)

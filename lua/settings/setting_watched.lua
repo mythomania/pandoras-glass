@@ -18,7 +18,7 @@ local watching = require("watching")
 --: Setting_follow = { does = "setting.Setting.follow", on = setting.Setting, heard = Optional(watching.Heard(State)) }
 --: Settings_list = { does = "setting.Settings.list", on = setting.Settings, part = Number, result = Optional(results.Result(watching.SomeOf(setting.Setting))) }
 --: Call = OneOf(Place_change, Place_forget, Setting_find_state, Setting_change, Setting_reset, Setting_follow, Settings_list)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }), keeps_content = Optional(Function({ ContentPlace }, { Boolean })) }
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ ContentPlace }, { Boolean })) }
 --: Visitor = { Place = Optional(Function({ Place }, {})), Setting = Optional(Function({ setting.Setting }, {})), Settings = Optional(Function({ setting.Settings }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -41,7 +41,7 @@ end
 --: is_function(kinds.YesOrNoValue, { Watcher }, { watching.Kind(setting.YesOrNoValue, setting.YesOrNoValue) })
 function texts.YesOrNoValue(value)
 	--: is(value, setting.YesOrNoValue)
-	return "YesOrNoValue { yes = " .. watching.boolean_text(value.yes) .. " }"
+	return watching.fields("YesOrNoValue", watching.field("yes", watching.boolean_text(value.yes)))
 end
 
 function kinds.NumberValue(_)
@@ -50,7 +50,7 @@ end
 --: is_function(kinds.NumberValue, { Watcher }, { watching.Kind(setting.NumberValue, setting.NumberValue) })
 function texts.NumberValue(value)
 	--: is(value, setting.NumberValue)
-	return "NumberValue { number = " .. watching.number_text(value.number) .. " }"
+	return watching.fields("NumberValue", watching.field("number", watching.number_text(value.number)))
 end
 
 function kinds.TextValue(watcher)
@@ -66,7 +66,7 @@ end
 --: is_function(kinds.TextValue, { Watcher }, { watching.Kind(setting.TextValue, TextValue) })
 function texts.TextValue(value)
 	--: is(value, TextValue)
-	return "TextValue { text = " .. watching.content_text(value.text) .. " }"
+	return watching.fields("TextValue", watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.TextsValue(watcher)
@@ -82,7 +82,7 @@ end
 --: is_function(kinds.TextsValue, { Watcher }, { watching.Kind(setting.TextsValue, TextsValue) })
 function texts.TextsValue(value)
 	--: is(value, TextsValue)
-	return "TextsValue { texts = " .. watching.list_text(watching.content_text)(value.texts) .. " }"
+	return watching.fields("TextsValue", watching.field("texts", watching.list_text(watching.content_text)(value.texts)))
 end
 
 function kinds.OtherValue(watcher)
@@ -98,7 +98,7 @@ end
 --: is_function(kinds.OtherValue, { Watcher }, { watching.Kind(setting.OtherValue, OtherValue) })
 function texts.OtherValue(value)
 	--: is(value, OtherValue)
-	return "OtherValue { written = " .. watching.content_text(value.written) .. " }"
+	return watching.fields("OtherValue", watching.field("written", watching.content_text(value.written)))
 end
 
 function kinds.Value(watcher)
@@ -138,7 +138,7 @@ end
 --: is_function(kinds.AllowedNumber, { Watcher }, { watching.Kind(setting.AllowedNumber, setting.AllowedNumber) })
 function texts.AllowedNumber(value)
 	--: is(value, setting.AllowedNumber)
-	return "AllowedNumber { least = " .. watching.optional_text(watching.number_text)(value.least) .. ", most = " .. watching.optional_text(watching.number_text)(value.most) .. ", is_whole = " .. watching.boolean_text(value.is_whole) .. " }"
+	return watching.fields("AllowedNumber", watching.field("least", watching.optional_text(watching.number_text)(value.least)) .. watching.field("most", watching.optional_text(watching.number_text)(value.most)) .. watching.field("is_whole", watching.boolean_text(value.is_whole)))
 end
 
 function kinds.AllowedChoice(_)
@@ -147,7 +147,7 @@ end
 --: is_function(kinds.AllowedChoice, { Watcher }, { watching.Kind(setting.AllowedChoice, setting.AllowedChoice) })
 function texts.AllowedChoice(value)
 	--: is(value, setting.AllowedChoice)
-	return "AllowedChoice { choices = " .. watching.list_text(watching.quoted)(value.choices) .. " }"
+	return watching.fields("AllowedChoice", watching.field("choices", watching.list_text(watching.quoted)(value.choices)))
 end
 
 function kinds.AllowedText(_)
@@ -165,7 +165,7 @@ end
 --: is_function(kinds.AllowedTexts, { Watcher }, { watching.Kind(setting.AllowedTexts, setting.AllowedTexts) })
 function texts.AllowedTexts(value)
 	--: is(value, setting.AllowedTexts)
-	return "AllowedTexts { choices = " .. watching.optional_text(watching.list_text(watching.quoted))(value.choices) .. " }"
+	return watching.fields("AllowedTexts", watching.field("choices", watching.optional_text(watching.list_text(watching.quoted))(value.choices)))
 end
 
 function kinds.AllowedAnything(_)
@@ -206,7 +206,7 @@ end
 --: is_function(kinds.Changed, { Watcher }, { watching.Kind(setting.Changed, setting.Changed) })
 function texts.Changed(value)
 	--: is(value, setting.Changed)
-	return "Changed { takes_effect = " .. texts.Moment(value.takes_effect) .. ", is_overruled = " .. watching.boolean_text(value.is_overruled) .. " }"
+	return watching.fields("Changed", watching.field("takes_effect", texts.Moment(value.takes_effect)) .. watching.field("is_overruled", watching.boolean_text(value.is_overruled)))
 end
 
 function kinds.Place(watcher)
@@ -254,7 +254,7 @@ end
 --: is_function(kinds.Place, { Watcher }, { watching.Kind(setting.Place, Place) })
 function texts.Place(value)
 	--: is(value, Place)
-	return "Place { name = " .. watching.quoted(value.name) .. ", value = " .. watching.optional_text(texts.Value)(value.value) .. " }"
+	return watching.fields("Place", watching.field("name", watching.quoted(value.name)) .. watching.field("value", watching.optional_text(texts.Value)(value.value)))
 end
 function walks.Place(value, visitor)
 	--: is(value, Place)
@@ -292,7 +292,7 @@ end
 --: is_function(kinds.State, { Watcher }, { watching.Kind(setting.State, State) })
 function texts.State(value)
 	--: is(value, State)
-	return "State { in_effect = " .. watching.optional_text(texts.Value)(value.in_effect) .. ", default = " .. watching.optional_text(texts.Value)(value.default) .. ", places = " .. watching.list_text(texts.Place)(value.places) .. ", comes_from = " .. watching.optional_text(texts.Place)(value.comes_from) .. ", waits_for = " .. watching.optional_text(texts.Moment)(value.waits_for) .. " }"
+	return watching.fields("State", watching.field("in_effect", watching.optional_text(texts.Value)(value.in_effect)) .. watching.field("default", watching.optional_text(texts.Value)(value.default)) .. watching.field("places", watching.list_text(texts.Place)(value.places)) .. watching.field("comes_from", watching.optional_text(texts.Place)(value.comes_from)) .. watching.field("waits_for", watching.optional_text(texts.Moment)(value.waits_for)))
 end
 function walks.State(value, visitor)
 	--: is(value, State)
@@ -350,7 +350,7 @@ end
 --: is_function(kinds.Setting, { Watcher }, { watching.Kind(setting.Setting, setting.Setting) })
 function texts.Setting(value)
 	--: is(value, setting.Setting)
-	return "Setting { name = " .. watching.quoted(value.name) .. ", about = " .. watching.optional_text(watching.quoted)(value.about) .. ", allowed = " .. texts.Allowed(value.allowed) .. " }"
+	return watching.fields("Setting", watching.field("name", watching.quoted(value.name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("allowed", texts.Allowed(value.allowed)))
 end
 function walks.Setting(value, visitor)
 	--: is(value, setting.Setting)
@@ -395,6 +395,20 @@ function walks.Settings(value, visitor)
 	local take = visitor.Settings
 	if take then take(value) end
 end
+
+function M.Place(value, watcher)
+	--: is(value, setting.Place)
+	--: is(watcher, Watcher)
+	return kinds.Place(watcher).wrap(value)
+end
+--: is_function(M.Place, { setting.Place, Watcher }, { setting.Place })
+
+function M.Setting(value, watcher)
+	--: is(value, setting.Setting)
+	--: is(watcher, Watcher)
+	return kinds.Setting(watcher).wrap(value)
+end
+--: is_function(M.Setting, { setting.Setting, Watcher }, { setting.Setting })
 
 function M.Settings(value, watcher)
 	--: is(value, setting.Settings)

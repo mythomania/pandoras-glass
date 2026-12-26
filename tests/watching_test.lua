@@ -7,29 +7,29 @@ local eq = support.eq
 local M = {}
 
 function M.wrappers_are_what_the_interfaces_say()
+	local function source_of(name) return support.read(support.root .. "/lua/" .. name:gsub("%.", "/") .. ".lua") end
 	local module, syntax = support.made(support.root .. "/tools/watched/module.lua"), support.made(support.root .. "/check/syntax.lua")
 	local ok, paths = support.run(support.LONGEST, "sh", "-c", 'cd "$1/lua" && ls */*_watched.lua', "sh", support.root)
 	assert(ok, paths)
-	local function find(name) return support.read(support.root .. "/lua/" .. name:gsub("%.", "/") .. ".lua") end
 	for path in paths:gmatch("[^\n]+") do
 		local name = path:gsub("_watched%.lua$", "")
-		eq((module.write(syntax.parse, name:gsub("/", "."), (find(name:gsub("/", "."))), find)) == support.read(support.root .. "/lua/" .. path), true,
+		eq(module.write(syntax.parse, name:gsub("/", "."), source_of) == support.read(support.root .. "/lua/" .. path), true,
 			"run bin/luajit tools/watched/write.lua, as an interface or lua/watching.lua changed: " .. path)
 	end
 	-- What is given back is what it was, also as what it extends. What isn't there isn't there in the wrapper, and what something contains is wrapped, too.
-	local text = module.write(syntax.parse, "a.b", "--: Thing = { do_it = Optional(Function({ results.Told(String) }, { results.Running })), word = results.Password(String) }\n--: Other = { list = List(Thing) }\n")
+	local text = module.write(syntax.parse, "a.b", function() return "--: Thing = { do_it = Optional(Function({ results.Told(String) }, { results.Running })), word = results.Password(String) }\n--: Other = { list = List(Thing) }\n" end)
 	assert(text:find("do_it = own_do_it and watching.called(", 1, true) and text:find("--: Thing = { do_it = ", 1, true) and not text:find("--: Thing = [^\n]*word") and text:find("list = watching.list(kinds.Thing(watcher)).unwrap(value.list)", 1, true), text)
 	-- Types of another interface are wrapped where they are.
-	local both = module.write(syntax.parse, "c.d", "local b = require(\"a.b\")\n--: Own = { find = Function({ results.Told(b.Thing) }, { results.Running }) }\n", function(name)
-		eq(name, "a.b")
+	local both = module.write(syntax.parse, "c.d", function(name)
+		if name == "c.d" then return "local b = require(\"a.b\")\n--: Own = { find = Function({ results.Told(b.Thing) }, { results.Running }) }\n" end
 		return "--: Thing = { do_it = Function({ results.Told(String) }, { results.Running }) }\n"
 	end)
-	assert(both:find("b_watched.kinds.Thing(watcher_of_b(watcher))", 1, true) and both:find("--: Call = OneOf(Own_find, b_watched.Call)", 1, true) and both:find("b = Optional(b_watched.Visitor)", 1, true), both)
+	assert(both:find("b_watched.kinds.Thing(b_watcher(watcher))", 1, true) and both:find("--: Call = OneOf(Own_find, b_watched.Thing_do_it)", 1, true) and both:find("Thing = Optional(Function({ b.Thing }, {}))", 1, true), both)
 	-- What nobody is told of is passed on.
-	local part = module.write(syntax.parse, "a.b", "--: Often = { is = \"often\", count = Number }\n--: Seldom = { is = \"seldom\" }\n--: Happening = OneOf(results.Unwatched(Often), Seldom)\n--: Thing = { follow = Function({ results.Follower(Happening) }, { results.Running }), count = results.Unwatched(Function({}, { Number })), close = Function({}, {}) }\n")
+	local part = module.write(syntax.parse, "a.b", function() return "--: Often = { is = \"often\", count = Number }\n--: Seldom = { is = \"seldom\" }\n--: Happening = OneOf(results.Unwatched(Often), Seldom)\n--: Thing = { follow = Function({ results.Follower(Happening) }, { results.Running }), count = results.Unwatched(Function({}, { Number })), close = Function({}, {}) }\n" end)
 	assert(part:find('watching.followed_in_part(', 1, true) and part:find('function(value) return value.is ~= "often" end)', 1, true) and part:find("count = value.count,", 1, true)
 		and part:find("close = watching.ended(own_close, watcher.began", 1, true) and part:find("--: Call = OneOf(Thing_follow, Thing_close)", 1, true), part)
-	local ok_, why = pcall(module.write, syntax.parse, "a.b", "--: Thing = { do_it = Function({ String }, {}) }\n")
+	local ok_, why = pcall(module.write, syntax.parse, "a.b", function() return "--: Thing = { do_it = Function({ String }, {}) }\n" end)
 	eq(ok_, false)
 	assert(why:find("can't be watched yet", 1, true), why)
 end
@@ -48,24 +48,26 @@ function M.a_log_of_a_folder()
 	local folder = folder_watched.Folder(world.folder(world.directory().path), with_all(world))
 	local inside = world.value(function(told) return folder.add_folder("d", told) end)
 	local file = world.value(function(told) return inside.add_file({ name = "a", content = ("x\n"):rep(40) }, told) end)
-	local new = world.value(function(told) return file.replace("new", told) end)
+	local new = world.value(function(told) return file.file.replace("new", told) end)
 	eq(world.ask(function(told) return inside.remove_if_empty(told) end).is, "failed")
-	eq(#world.value(function(told) return results.list_all(inside.list, told) end), 1)
-	world.value(new.remove)
+	local all = world.value(function(told) return results.list_all(inside.list, told) end)
+	eq(#all, 1)
+	world.value(all[1].remove)
 	-- What is told to nobody is still seen.
 	folder.list(function() end).stop()
 	world.run(function() return world.log[14] end)
-	local log, first, last = world.log, 'File { name = "a", size_bytes = 80, changed_at_unix_seconds = then, is_program = false }', 'File { name = "a", size_bytes = 3, changed_at_unix_seconds = then, is_program = false }'
+	local log, first, last = world.log, "File { size_bytes = 80, changed_at_unix_seconds = then, is_program = false }", "File { size_bytes = 3, changed_at_unix_seconds = then, is_program = false }"
+	local function placed(file) return 'PlacedFile { name = "a", file = ' .. file .. ", count_places = 1 }" end
 	eq((lines(log, folder_watched.to_text):gsub("(failed: )[^\n]+", "%1WHY")), table.concat({ '1 Folder: add_folder("d")', '1 Folder: add_folder("d") -> done: Subfolder { name = "d" }',
 		'2 Subfolder { name = "d" }: add_file(NewFile { name = "a", content = "' .. ("x\\n"):rep(30) .. '"... (80 bytes) })',
-		'2 Subfolder { name = "d" }: add_file(NewFile { name = "a", content = "' .. ("x\\n"):rep(30) .. '"... (80 bytes) }) -> done: ' .. first,
+		'2 Subfolder { name = "d" }: add_file(NewFile { name = "a", content = "' .. ("x\\n"):rep(30) .. '"... (80 bytes) }) -> done: ' .. placed(first),
 		"3 " .. first .. ': replace("new")', "3 " .. first .. ': replace("new") -> done: ' .. last, '4 Subfolder { name = "d" }: remove_if_empty()', '4 Subfolder { name = "d" }: remove_if_empty() -> failed: WHY',
-		'5 Subfolder { name = "d" }: list(part 1)', '5 Subfolder { name = "d" }: list(part 1) -> done: { ' .. last .. " }", "6 " .. last .. ": remove()", "6 " .. last .. ": remove() -> done",
+		'5 Subfolder { name = "d" }: list(part 1)', '5 Subfolder { name = "d" }: list(part 1) -> done: { ' .. placed(last) .. " }", "6 " .. placed(last) .. ": remove()", "6 " .. placed(last) .. ": remove() -> done",
 		"7 Folder: list(part 1)", "7 Folder: list(part 1) -> stopped: it was stopped" }, "\n"))
 	-- What was called, on which thing, with what, and what came of it, are what they were.
 	local call = log[6].call
-	eq(call.does, "folder.File.replace")
-	eq(call.on, file)
+	eq(call.does, "file.File.replace")
+	eq(call.on.is_same_as(file.file), true)
 	eq(call.given.text, "new")
 	eq(call.result.value, new)
 	assert(log[6].began_at_ms <= log[6].now_ms)
@@ -95,21 +97,21 @@ function M.all_that_was_done_with_one_file()
 	local inner = do_it(function(told) return folder.add_folder("inner", told) end)
 	do_it(function(told) return folder.add_file({ name = "a", content = "1" }, told) end)
 	local other = do_it(function(told) return folder.add_file({ name = "b", content = "1" }, told) end)
-	do_it(find("a").read)
-	do_it(other.read)
+	do_it(find("a").file.read)
+	do_it(other.file.read)
 	local moved = do_it(function(told) return find("a").move_to({ folder = inner, name = "c" }, told) end)
 	do_it(other.remove)
-	do_it(function(told) return moved.replace("2", told) end)
+	do_it(function(told) return moved.file.replace("2", told) end)
 	-- A log of several interfaces: those of a chat are in it, too.
 	local chat = chat_watched.Chat({ can_have_lines = false, send_text = function(_, told) return results.later(world.tools, told, results.failed("no")) end, list_people = function() end, follow_messages = function() end }, world.watcher)
 	world.ask(function(told) return chat.send_text("hi", told) end)
 	local calls = {}
-	for _, one in ipairs(world.log) do if one.call.does:find("^folder") and one.call.result then calls[#calls + 1] = one.call end end
-	-- By where it is now, or by where it was.
-	for _, file in ipairs({ moved, find("inner") and calls[2].result.value }) do
-		local is_about, found = require("folders.file_log").about(file, calls), {}
+	for _, one in ipairs(world.log) do if not one.call.does:find("^chat") and one.call.result then calls[#calls + 1] = one.call end end
+	-- Whatever it was called by then.
+	for _, file in ipairs({ moved.file, calls[2].result.value.file }) do
+		local is_about, found = require("folders.file_log").about(file), {}
 		for _, call in ipairs(calls) do if is_about(call) then found[#found + 1] = call.does end end
-		eq(table.concat(found, ", "), "folder.Folder.add_file, folder.File.read, folder.File.move_to, folder.File.replace")
+		eq(table.concat(found, ", "), "folder.Folder.add_file, file.File.read, folder.PlacedFile.move_to, file.File.replace")
 	end
 	world.close()
 end
@@ -134,7 +136,7 @@ function M.followers_and_parts()
 	local all = world.value(function(told) return results.list_all(chat.list_messages, told) end)
 	eq(#all, 3)
 	eq(all[1].is_same_as(all[3]), true)
-	local shown = 'Message { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false, answers = nil, file = nil }'
+	local shown = 'Message { sender_name = "bob", text = "hi", said_at_unix_seconds = 1, is_mine = false }'
 	local on = "Chat { can_have_lines = false }"
 	local follows, lists = "1 " .. on .. ": follow_messages()", on .. ": list_messages(part "
 	eq(lines(world.log, chat_watched.to_text), table.concat({ follows, follows .. " -> started, and can have missed some", follows .. " -> heard Said { message = " .. shown .. " }", follows .. " -> interrupted: gone", follows .. " -> stopped",
@@ -159,7 +161,7 @@ function M.content_is_only_there_if_somebody_wants_that()
 		watcher = { began = require("watching").entries(world.tools, function(entry) world.log[#world.log + 1] = entry end), keeps_content = watcher }
 		local folder = folder_watched.Folder(plain, watcher)
 		local file = world.value(function(told) return folder.add_file({ name = "a", content = "private" }, told) end)
-		eq(world.value(file.read), "private")
+		eq(world.value(file.file.read), "private")
 		world.value(file.remove)
 		local sent = world.value(function(told) return chat_watched.Chat(chat, watcher).send_text("private", told) end)
 		eq(sent.text, "private")

@@ -11,6 +11,7 @@
 -- Of files that have the same name only the one in the directory that counts more is read; of all others, those later in the order of their names count more (sysctl.d(5)). A line with "*"
 -- counts only where none names the setting itself.
 local commands = require("linux.commands")
+local files = require("files.file")
 local folders = require("folders.folder")
 local knobs = require("settings.knobs")
 local places = require("commands.places")
@@ -22,7 +23,7 @@ local tee = require("commands.made.tee").itself
 --: Directory = { name = String, folder = folders.Folder, can_change = Boolean, read_linked = Function({ String }, { Optional(String) }) }
 --: Options = { tools = results.Tools, kernel = knobs.Tree, tee = commands.Program, kernel_place = places.Place, prefix = String, places = List(Directory), own_file = String }
 --: Line = { pattern = String, is_exact = Boolean, content = String }
---: Read = { name = String, file = Optional(folders.File), directory = Directory, text = String, lines = List(Line) }
+--: Read = { name = String, file = Optional(files.File), directory = Directory, text = String, lines = List(Line) }
 
 local RESTART = "after the next start of the computer"
 
@@ -128,10 +129,10 @@ return function(options)
 						return next_file()
 					elseif entry.is ~= "file" then return next_file() end
 					local file = entry
-					steps.now(file.read(function(result)
+					steps.now(file.file.read(function(result)
 						--: is(result, results.Result(String))
 						if result.is ~= "done" then return fail(result) end
-						found[#found + 1] = { name = file.name, file = file, directory = directory, text = result.value, lines = lines_of(result.value) }
+						found[#found + 1] = { name = file.name, file = file.file, directory = directory, text = result.value, lines = lines_of(result.value) }
 						next_file()
 					end))
 				end
@@ -178,14 +179,12 @@ return function(options)
 		end
 		if content then kept[#kept + 1] = name .. " = " .. content end
 		local text = #kept > 0 and table.concat(kept, "\n") .. "\n" or ""
-		local function hear(result)
-			--: is(result, results.Result(folders.File))
-			if result.is == "done" then next_() else fail(result) end
-		end
-		--: is(hear, results.Told(folders.File))
 		local file = own and own.file
 		if own and not file then return fail(results.failed(options.own_file .. " is a link: something else looks after it")) end
-		if file then steps.now(file.replace(text, hear)) else steps.now(directory.folder.add_file({ name = options.own_file, content = text }, hear)) end
+		local replace, add_file = file and file.replace, directory.folder.add_file
+		if file and replace then steps.now(replace(text, function(result) if result.is == "done" then next_() else fail(result) end end))
+		elseif not file and add_file then steps.now(add_file({ name = options.own_file, content = text }, function(result) if result.is == "done" then next_() else fail(result) end end))
+		else fail(results.failed(options.own_file .. " can't be written here")) end
 	end
 	--: is_function(write, { results.Steps, List(Read), String, String, Optional(String), Function({ results.Trouble }, {}), Function({}, {}) }, {})
 

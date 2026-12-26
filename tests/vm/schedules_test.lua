@@ -153,12 +153,16 @@ tests.what_the_real_cron_does = in_a_world(function(world, set)
 	shell("mkdir -p /var/spool/cron /etc/cron.d; chmod 700 /var/spool/cron; rm -f /run/cron-*")
 	-- An even day, and a Tuesday: of "*/2" and Tuesday, both have to fit.
 	set("2031-03-04 05:06:57")
-	support.files.replace_file("/var/spool/cron/root", "PATH=/run/current-system/sw/bin\n* * * * * echo 1 >> /run/cron-each%more\n* * */2 * 2 echo 1 >> /run/cron-both\n* * 4 * 5 echo 1 >> /run/cron-one\n30 5 * * * echo 1 >> /run/cron-later\n* * * * * " .. REPORT .. "exit 4\n* * * * * " .. REPORT .. ": \195\164\n* * * * * : \195\182\n")
+	support.files.replace_file("/var/spool/cron/root", "PATH=/run/current-system/sw/bin\n* * * * * echo 1 >> /run/cron-each%more\n* * */2 * 2 echo 1 >> /run/cron-both\n* * 4 * 5 echo 1 >> /run/cron-one\n30 5 * * * echo 1 >> /run/cron-later\n* * * * * exit 4\n* * * * * " .. REPORT .. ": \195\164\n* * * * * : \195\182\n")
 	shell("chmod 600 /var/spool/cron/root")
 	local function start() return surroundings.start(world, support.program("CROND", "crond"), { "-n", "-s", "-m", "off" }, { "PATH=/run/current-system/sw/bin" }) end
-	local cron = start()
 	local of = require("schedules.cron_tasks")({ tools = world.tools, folder = world.folder("/var/spool/cron"), name = "root", user_name = "root", has_users = false, zone = assert(require("schedules.local_times")(support.files.read_file("/etc/localtime") or support.files.read_file("/etc/zoneinfo/UTC"))),
 		shell = assert(world.commands.open("/bin/sh")), place = world.commands.place(world.home, "write"), log = journal(world).log })
+	-- For one that a person chose, the line is written by what was shown.
+	local noting = called(world, of, "exit 4").noting_ends
+	world.value(world.value(function(told) return noting.plan_change(true, told) end).carry_out)
+	support.eq(support.files.read_file("/var/spool/cron/root"):find("\n* * * * * " .. REPORT .. "exit 4\n", 1, true) ~= nil, true)
+	local cron = start()
 	surroundings.wait(world, function() return support.files.read_file("/run/cron-each") and support.files.read_file("/run/cron-one") end)
 	support.eq(support.files.read_file("/run/cron-both"), nil)
 	local first = unix_time()

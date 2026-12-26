@@ -9,7 +9,7 @@ local watching = require("watching")
 --: Log_find = { does = "log.Log.find", on = log.Log, given = log.Query, part = Number, result = Optional(results.Result(watching.SomeOf(Entry))) }
 --: Log_follow = { does = "log.Log.follow", on = log.Log, heard = Optional(watching.Heard(Entry)) }
 --: Call = OneOf(Log_find, Log_follow)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Log = Optional(Function({ log.Log }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -45,7 +45,7 @@ end
 --: is_function(kinds.Entry, { Watcher }, { watching.Kind(log.Entry, Entry) })
 function texts.Entry(value)
 	--: is(value, Entry)
-	return "Entry { at_unix_seconds = " .. watching.number_text(value.at_unix_seconds) .. ", text = " .. watching.content_text(value.text) .. ", severity = " .. watching.optional_text(texts.Severity)(value.severity) .. ", program_name = " .. watching.optional_text(watching.quoted)(value.program_name) .. ", process_number = " .. watching.optional_text(watching.number_text)(value.process_number) .. ", fields = " .. watching.list_text(texts.Field)(value.fields) .. " }"
+	return watching.fields("Entry", watching.field("at_unix_seconds", watching.number_text(value.at_unix_seconds)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("severity", watching.optional_text(texts.Severity)(value.severity)) .. watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("process_number", watching.optional_text(watching.number_text)(value.process_number)) .. watching.field("fields", watching.list_text(texts.Field)(value.fields)))
 end
 
 function kinds.Field(watcher)
@@ -61,7 +61,7 @@ end
 --: is_function(kinds.Field, { Watcher }, { watching.Kind(log.Field, Field) })
 function texts.Field(value)
 	--: is(value, Field)
-	return "Field { name = " .. watching.quoted(value.name) .. ", content = " .. watching.content_text(value.content) .. " }"
+	return watching.fields("Field", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.Query(_)
@@ -70,7 +70,7 @@ end
 --: is_function(kinds.Query, { Watcher }, { watching.Kind(log.Query, log.Query) })
 function texts.Query(value)
 	--: is(value, log.Query)
-	return "Query { from_unix_seconds = " .. watching.optional_text(watching.number_text)(value.from_unix_seconds) .. ", to_unix_seconds = " .. watching.optional_text(watching.number_text)(value.to_unix_seconds) .. ", least = " .. watching.optional_text(texts.Severity)(value.least) .. ", program_name = " .. watching.optional_text(watching.quoted)(value.program_name) .. ", words = " .. watching.optional_text(watching.quoted)(value.words) .. " }"
+	return watching.fields("Query", watching.field("from_unix_seconds", watching.optional_text(watching.number_text)(value.from_unix_seconds)) .. watching.field("to_unix_seconds", watching.optional_text(watching.number_text)(value.to_unix_seconds)) .. watching.field("least", watching.optional_text(texts.Severity)(value.least)) .. watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("words", watching.optional_text(watching.quoted)(value.words)))
 end
 
 function kinds.Log(watcher)

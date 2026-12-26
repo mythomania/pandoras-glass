@@ -64,7 +64,7 @@ function M.find(tools, folder, most, told)
 						return
 					end
 					local size = 0
-					if entry.is == "file" then size = entry.size_bytes else size = 0 end
+					if entry.is == "file" then size = entry.file.size_bytes ?? 0 else size = 0 end
 					own.size_bytes, own.files, seen = own.size_bytes + size, own.files + 1, seen + 1
 					own.largest[#own.largest + 1] = { name = entry.name, size_bytes = size, files = 1, unknown = 0, entry = entry, largest = {} }
 					if #own.largest > 4 * most + 64 then keep(own) end

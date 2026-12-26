@@ -9,6 +9,7 @@
 --       runs while the program waits: one of them is nil. Never before call has returned
 --     describe(name, done): what is known of a namespace, a type or a function, as Fields
 --     hearer(f) -> a value: a function f(values) -> answer, that the library may call. An answer is only waited for where the library needs one
+--     later_hearer(f) -> likewise, but f(values, answer) calls answer(value) when it has it, at once or later. Nothing else happens in that process until then
 --     forget(hearer): it isn't called any more
 --     stop(number): asks the library to stop that call. Whether it can is its own matter: done gets a trouble of the kind "stopped" then, and otherwise
 --       what it would have got. close() always ends all
@@ -35,12 +36,13 @@ local values = require("apart.values")
 --   network: any computer. events: what the kernel tells everybody of devices. environment: variables it gets
 --   may_be_open: also where the kernel can't limit files. For systems without Landlock, and never for files of strangers
 --: May = { read = List(String), write = List(String), sockets = List(String), network = Boolean, events = Boolean, environment = Map(String, String), may_be_open = Boolean }
--- how: "gir" with a typelib, "headers" with C's headers, or "alsa" (sounds.alsa_library). name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
+-- how: "gir" with a typelib, "headers" with C's headers, "archives" for libarchive (lua/apart/archives.lua), or "alsa" (sounds.alsa_library). name, version: as in "Vips", "8.0". path: of the typelib, or for "headers" of the library. directories: where typelibs
 --   are, or headers. library: a file by which the right C library is found, or "" for the usual. more: what only one of them needs
 --: What = { how = String, name = String, version = String, path = String, directories = List(String), library = String, may = May, more = Map(String, List(String)) }
 --: Trouble = { kind = String, text = String, domain = String, code = Number }
 --: Done = Function({ Optional(List(Value)), Optional(Trouble) }, {})
 --: Heard = Function({ List(Value) }, { Optional(Value) })
+--: HeardLater = Function({ List(Value), Function({ Value }, {}) }, {})
 --: Changed = Function({ String, Optional(String) }, {})
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
@@ -224,7 +226,18 @@ local function hear(self, message)
 			tell(self, function() done(nil, one) end)
 		end
 	elseif message.word == "heard" then
-		local f = self.hearers[tonumber(message.name) or 0]
+		local f, later = self.hearers[tonumber(message.name) or 0], self.later_hearers[tonumber(message.name) or 0]
+		if later then
+			local id, connection, is_answered = message.id, self.connection, false
+			return tell(self, function()
+				later(message.values, function(value)
+					-- The process that asked can be gone.
+					if is_answered or id == 0 or self.connection ~= connection or not connection then return end
+					is_answered = true
+					say(self, "answer", id, "", { value })
+				end)
+			end)
+		end
 		local answer = nil
 		--: is(answer, Optional(Value))
 		if f then tell(self, function() answer = f(message.values) end) end
@@ -347,8 +360,17 @@ function Library:hearer(f)
 end
 --: is_function(Library.hearer, { Library, Heard }, { values.Hearer })
 
+function Library:later_hearer(f)
+	--: is(f, HeardLater)
+	self.last_hearer = self.last_hearer + 1
+	self.later_hearers[self.last_hearer] = f
+	return { kind = "hearer", id = self.last_hearer }
+end
+--: is_function(Library.later_hearer, { Library, HeardLater }, { values.Hearer })
+
 function Library:forget(hearer)
 	--: is(hearer, values.Hearer)
+	self.later_hearers[hearer.id] = nil
 	self.hearers[hearer.id] = nil
 end
 
@@ -389,9 +411,9 @@ function M.libraries(opts)
 		if not loader then return nil, why end
 		-- out: messages that wait for room, and how much of the first is sent. counts: how often each thing came
 		local self = setmetatable({ opts = opts, programs = program, what = what, loader = loader ~= "ours" and loader or nil, now = "starting", why = nil, pid = 0, fd = nil, connection = nil, read = values.reader(),
-			refusal = nil, sent = 0, messages = 0, on_ready = function() end, changed = {}, calls = {}, out = {}, known = weak_map(), counts = {}, hearers = {}, last = 0, last_hearer = 0 }, Library)
+			refusal = nil, sent = 0, messages = 0, on_ready = function() end, changed = {}, calls = {}, out = {}, known = weak_map(), counts = {}, hearers = {}, later_hearers = {}, last = 0, last_hearer = 0 }, Library)
 		--: is(self.loader, Optional(String)); is(self.why, Optional(String)); is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.refusal, Optional(String))
-		--: is(self.changed, List(Changed)); is(self.calls, Map(Number, Done)); is(self.out, List(String)); is(self.known, Map(values.Thing, Number)); is(self.counts, Map(Number, Number)); is(self.hearers, Map(Number, Heard))
+		--: is(self.changed, List(Changed)); is(self.calls, Map(Number, Done)); is(self.out, List(String)); is(self.known, Map(values.Thing, Number)); is(self.counts, Map(Number, Number)); is(self.hearers, Map(Number, Heard)); is(self.later_hearers, Map(Number, HeardLater))
 		local trouble_ = start(self)
 		if trouble_ then return nil, trouble_ end
 		return self

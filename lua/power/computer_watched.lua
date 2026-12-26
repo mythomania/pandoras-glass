@@ -11,7 +11,7 @@ local watching = require("watching")
 --: Computer_keep_awake = { does = "computer.Computer.keep_awake", on = computer.Computer, given = String, result = Optional(results.Result(computer.Hold)) }
 --: Computer_follow = { does = "computer.Computer.follow", on = computer.Computer, heard = Optional(watching.Heard(computer.Happening)) }
 --: Call = OneOf(Hold_let_go, Computer_turn_off, Computer_restart, Computer_sleep, Computer_hibernate, Computer_keep_awake, Computer_follow)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Hold = Optional(Function({ computer.Hold }, {})), Computer = Optional(Function({ computer.Computer }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -129,6 +129,13 @@ function walks.Computer(value, visitor)
 	local take = visitor.Computer
 	if take then take(value) end
 end
+
+function M.Hold(value, watcher)
+	--: is(value, computer.Hold)
+	--: is(watcher, Watcher)
+	return kinds.Hold(watcher).wrap(value)
+end
+--: is_function(M.Hold, { computer.Hold, Watcher }, { computer.Hold })
 
 function M.Computer(value, watcher)
 	--: is(value, computer.Computer)

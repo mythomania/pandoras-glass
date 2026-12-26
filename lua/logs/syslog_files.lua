@@ -3,6 +3,7 @@
 --
 -- What lines are understood: "Jan  3 10:00:00 HOST PROGRAM[5]: TEXT" (RFC 3164), the same with a time as RFC 3339 has it, and RFC 5424. Few files say how bad something is ("<11>" at the
 -- beginning): then severity is nil. Where there is no year, it's the last one in which that isn't later than what follows. What doesn't begin like an entry belongs to the entry before.
+local files = require("files.file")
 local folders = require("folders.folder")
 local http = require("net.http")
 local local_times = require("schedules.local_times")
@@ -121,7 +122,7 @@ return function(options)
 		steps.now(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return fail(listed) end
-			local found = {} --: is(found, List({ age = Number, file = folders.File, is_gz = Boolean }))
+			local found = {} --: is(found, List({ age = Number, file = folders.PlacedFile, is_gz = Boolean }))
 			for _, one in ipairs(listed.value) do
 				if one.is == "file" then
 					if one.name == name then found[#found + 1] = { age = -math.huge, file = one, is_gz = false }
@@ -136,7 +137,7 @@ return function(options)
 			table.sort(found, function(a, b) return a.age < b.age end)
 			local all = {} --: is(all, List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})))
 			for _, one in ipairs(found) do
-				local file = one.file
+				local file, own_name = one.file.file, one.file.name
 				if one.is_gz then
 					local unzip = decompress
 					if not unzip then break end
@@ -144,17 +145,20 @@ return function(options)
 						own_steps.now(file.read(function(read)
 							if read.is ~= "done" then return failed(read) end
 							local content, why = unzip(read.value)
-							if not content then return failed(results.failed(file.name .. ": " .. (why or "it can't be read"))) end
+							if not content then return failed(results.failed(own_name .. ": " .. (why or "it can't be read"))) end
 							local whole = content
 							hear({ size = #whole, read = function(_, from, to, _, done) done(whole:sub(from + 1, to)) end })
 						end))
 					end
 				else
-					all[#all + 1] = function(_, _, hear)
-						hear({ size = file.size_bytes, read = function(own_steps, from, to, failed, done)
-							if to <= from then return done("") end
-							own_steps.now(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.is == "done" then done(read.value) else failed(read) end end))
-						end })
+					all[#all + 1] = function(size_steps, size_failed, hear)
+						size_steps.now(files.find_size(file, function(size)
+							if size.is ~= "done" then return size_failed(size) end
+							hear({ size = size.value, read = function(own_steps, from, to, failed, done)
+								if to <= from then return done("") end
+								own_steps.now(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.is == "done" then done(read.value) else failed(read) end end))
+							end })
+						end))
 					end
 				end
 			end

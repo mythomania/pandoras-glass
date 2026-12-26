@@ -1,0 +1,57 @@
+-- Sends a draft. Who keeps the drafts and who sends are two rights, and this needs both.
+--
+--   sending_drafts({ draft, mail, sender, sent_mails }, told): mail: what draft.draft.read told, or what became of it. Sends it, keeps a copy in sent_mails, and then
+--     removes the draft. "done" as soon as it's sent, even if the rest didn't work: that is told as lost, and then the draft stays, as sending all of it again would
+--     send it twice. Anything else: the draft is there as before. "failed", too, if it isn't there any more, as somebody else may have sent it. sent_mails: a
+--     mail.Mailbox with add_sent_mail; nil for no copy, or if the server keeps one itself
+local mails = require("mails.mail")
+local results = require("results")
+
+--: DraftToSend = { draft = mails.Mail, mail = mails.NewMail, sender = mails.MailSender, sent_mails = Optional(mails.Mailbox) }
+
+local function send_draft(given, told)
+	--: is(given, DraftToSend)
+	--: is(told, results.Told(results.WithLosses(mails.SentMail)))
+	local steps, own, remove, copies = results.steps(), given.draft.draft, given.draft.remove_for_good, given.sent_mails
+	local function send()
+		steps.now(given.sender.send_mail(given.mail, function(result)
+			if result.is ~= "done" then return told(result) end
+			local sent = result.value
+			local function over(losses)
+				--: is(losses, List(results.Loss))
+				told(results.with_losses(sent, losses))
+			end
+			local function clear()
+				if not remove then return over({ { what = "that the draft is gone", why = "the server can't remove it" } }) end
+				remove(function(removed)
+					over(removed.is ~= "done" and { { what = "that the draft is gone", why = results.why(removed) } } or {})
+				end)
+			end
+			if not copies then return clear() end
+			-- Nothing here is a step that can be stopped: it's sent, and the rest belongs to it.
+			local add = copies.add_sent_mail
+			local function fail(why)
+				--: is(why, String)
+				over({ { what = "a copy of what was sent", why = why }, { what = "that the draft is gone", why = "it's the only copy" } })
+			end
+			if not add then return fail(copies.name .. " isn't for mails that were sent") end
+			add({ mail = given.mail, sent = sent }, function(added)
+				if added.is == "done" then clear() else fail(results.why(added)) end
+			end)
+		end))
+	end
+	if not own then
+		-- Whether it's still there, only a draft can say.
+		steps.now(given.draft.read(function(read) told(read.is == "done" and results.failed("it isn't a draft") or read) end))
+		return steps.running
+	end
+	steps.now(own.read(function(read)
+		if read.is ~= "done" then return told(read) end
+		if steps.is_stopped() then return told({ is = "stopped" }) end
+		send()
+	end))
+	return steps.running
+end
+--: is_function(send_draft, { DraftToSend, results.Told(results.WithLosses(mails.SentMail)) }, { results.Running })
+
+return send_draft

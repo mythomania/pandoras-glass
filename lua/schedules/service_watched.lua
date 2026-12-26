@@ -12,7 +12,7 @@ local watching = require("watching")
 --: Service_follow = { does = "service.Service.follow", on = service.Service, heard = Optional(watching.Heard(service.ServiceState)) }
 --: Services_list = { does = "service.Services.list", on = service.Services, result = Optional(results.Result(List(service.Service))) }
 --: Call = OneOf(AtStart_find_whether, AtStart_change, Service_find_state, Service_start, Service_stop, Service_restart, Service_follow, Services_list)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { AtStart = Optional(Function({ service.AtStart }, {})), Service = Optional(Function({ service.Service }, {})), Services = Optional(Function({ service.Services }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -36,7 +36,7 @@ end
 --: is_function(kinds.Counted, { Watcher }, { watching.Kind(service.Counted, service.Counted) })
 function texts.Counted(value)
 	--: is(value, service.Counted)
-	return "Counted { count = " .. watching.number_text(value.count) .. " }"
+	return watching.fields("Counted", watching.field("count", watching.number_text(value.count)))
 end
 
 function kinds.Uncounted(_)
@@ -64,7 +64,7 @@ end
 --: is_function(kinds.ServiceState, { Watcher }, { watching.Kind(service.ServiceState, service.ServiceState) })
 function texts.ServiceState(value)
 	--: is(value, service.ServiceState)
-	return "ServiceState { is_now = " .. texts.Phase(value.is_now) .. ", why = " .. watching.optional_text(watching.quoted)(value.why) .. ", since_unix_seconds = " .. watching.optional_text(watching.number_text)(value.since_unix_seconds) .. ", failures = " .. texts.Failures(value.failures) .. " }"
+	return watching.fields("ServiceState", watching.field("is_now", texts.Phase(value.is_now)) .. watching.field("why", watching.optional_text(watching.quoted)(value.why)) .. watching.field("since_unix_seconds", watching.optional_text(watching.number_text)(value.since_unix_seconds)) .. watching.field("failures", texts.Failures(value.failures)))
 end
 
 function kinds.AtStart(watcher)
@@ -163,7 +163,7 @@ end
 --: is_function(kinds.Service, { Watcher }, { watching.Kind(service.Service, service.Service) })
 function texts.Service(value)
 	--: is(value, service.Service)
-	return "Service { name = " .. watching.quoted(value.name) .. ", about = " .. watching.optional_text(watching.quoted)(value.about) .. ", at_start = " .. watching.optional_text(texts.AtStart)(value.at_start) .. " }"
+	return watching.fields("Service", watching.field("name", watching.quoted(value.name)) .. watching.field("about", watching.optional_text(watching.quoted)(value.about)) .. watching.field("at_start", watching.optional_text(texts.AtStart)(value.at_start)))
 end
 function walks.Service(value, visitor)
 	--: is(value, service.Service)
@@ -209,6 +209,20 @@ function walks.Services(value, visitor)
 	local take = visitor.Services
 	if take then take(value) end
 end
+
+function M.AtStart(value, watcher)
+	--: is(value, service.AtStart)
+	--: is(watcher, Watcher)
+	return kinds.AtStart(watcher).wrap(value)
+end
+--: is_function(M.AtStart, { service.AtStart, Watcher }, { service.AtStart })
+
+function M.Service(value, watcher)
+	--: is(value, service.Service)
+	--: is(watcher, Watcher)
+	return kinds.Service(watcher).wrap(value)
+end
+--: is_function(M.Service, { service.Service, Watcher }, { service.Service })
 
 function M.Services(value, watcher)
 	--: is(value, service.Services)

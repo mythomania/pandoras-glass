@@ -100,7 +100,7 @@ return function(options)
 			if result.is ~= "done" then return fail(result) end
 			for _, one in ipairs(result.value) do
 				if one.is == "file" and one.name == "world" then
-					local file = one
+					local file = one.file
 					return steps.now(file.read(function(read)
 						--: is(read, results.Result(String))
 						if read.is ~= "done" then return fail(read) end

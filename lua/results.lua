@@ -45,6 +45,7 @@ local M = {}
 --: function Unwatched(T) return T end
 --: Login = { user_name = String, password = Password(String) }
 --: function Part(T) return { items = List(T), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
+--: function Writing(T) return { write = Function({ Content(String), Told(Nothing) }, { Running }), finish = Function({ Told(T) }, { Running }), give_up = Function({ Told(Nothing) }, { Running }) } end
 --: Gap = { can_have_missed_some = Boolean }
 --: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end
 -- The value of what has none.

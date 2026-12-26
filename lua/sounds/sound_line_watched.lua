@@ -8,7 +8,7 @@ local watching = require("watching")
 --: Line_close = { does = "sound_line.Line.close", on = sound_line.Line, result = Optional(results.Result(results.Nothing)) }
 --: SoundLines_open = { does = "sound_line.SoundLines.open", on = sound_line.SoundLines, given = sound_line.Wanted, result = Optional(results.Result(sound_line.Line)) }
 --: Call = OneOf(Line_follow, Line_choose_delay, Line_close, SoundLines_open)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Line = Optional(Function({ sound_line.Line }, {})), SoundLines = Optional(Function({ sound_line.SoundLines }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -22,7 +22,7 @@ end
 --: is_function(kinds.Wanted, { Watcher }, { watching.Kind(sound_line.Wanted, sound_line.Wanted) })
 function texts.Wanted(value)
 	--: is(value, sound_line.Wanted)
-	return "Wanted { channels = " .. watching.number_text(value.channels) .. ", delay_ms = " .. watching.number_text(value.delay_ms) .. " }"
+	return watching.fields("Wanted", watching.field("channels", watching.number_text(value.channels)) .. watching.field("delay_ms", watching.number_text(value.delay_ms)))
 end
 
 function kinds.Room(_)
@@ -31,7 +31,7 @@ end
 --: is_function(kinds.Room, { Watcher }, { watching.Kind(sound_line.Room, sound_line.Room) })
 function texts.Room(value)
 	--: is(value, sound_line.Room)
-	return "Room { samples = " .. watching.number_text(value.samples) .. " }"
+	return watching.fields("Room", watching.field("samples", watching.number_text(value.samples)))
 end
 
 function kinds.Missed(_)
@@ -40,7 +40,7 @@ end
 --: is_function(kinds.Missed, { Watcher }, { watching.Kind(sound_line.Missed, sound_line.Missed) })
 function texts.Missed(value)
 	--: is(value, sound_line.Missed)
-	return "Missed { lost_samples = " .. watching.optional_text(watching.number_text)(value.lost_samples) .. " }"
+	return watching.fields("Missed", watching.field("lost_samples", watching.optional_text(watching.number_text)(value.lost_samples)))
 end
 
 function kinds.Recorded(_)
@@ -49,7 +49,7 @@ end
 --: is_function(kinds.Recorded, { Watcher }, { watching.Kind(sound_line.Recorded, sound_line.Recorded) })
 function texts.Recorded(value)
 	--: is(value, sound_line.Recorded)
-	return "Recorded { count = " .. watching.number_text(value.count) .. " }"
+	return watching.fields("Recorded", watching.field("count", watching.number_text(value.count)))
 end
 
 function kinds.Happening(_)
@@ -109,7 +109,7 @@ end
 --: is_function(kinds.Line, { Watcher }, { watching.Kind(sound_line.Line, sound_line.Line) })
 function texts.Line(value)
 	--: is(value, sound_line.Line)
-	return "Line { samples_per_second = " .. watching.number_text(value.samples_per_second) .. ", channels = " .. watching.number_text(value.channels) .. ", is_alone = " .. watching.boolean_text(value.is_alone) .. " }"
+	return watching.fields("Line", watching.field("samples_per_second", watching.number_text(value.samples_per_second)) .. watching.field("channels", watching.number_text(value.channels)) .. watching.field("is_alone", watching.boolean_text(value.is_alone)))
 end
 function walks.Line(value, visitor)
 	--: is(value, sound_line.Line)
@@ -150,7 +150,7 @@ end
 --: is_function(kinds.SoundLines, { Watcher }, { watching.Kind(sound_line.SoundLines, sound_line.SoundLines) })
 function texts.SoundLines(value)
 	--: is(value, sound_line.SoundLines)
-	return "SoundLines { name = " .. watching.quoted(value.name) .. " }"
+	return watching.fields("SoundLines", watching.field("name", watching.quoted(value.name)))
 end
 function walks.SoundLines(value, visitor)
 	--: is(value, sound_line.SoundLines)
@@ -158,6 +158,13 @@ function walks.SoundLines(value, visitor)
 	local take = visitor.SoundLines
 	if take then take(value) end
 end
+
+function M.Line(value, watcher)
+	--: is(value, sound_line.Line)
+	--: is(watcher, Watcher)
+	return kinds.Line(watcher).wrap(value)
+end
+--: is_function(M.Line, { sound_line.Line, Watcher }, { sound_line.Line })
 
 function M.SoundLines(value, watcher)
 	--: is(value, sound_line.SoundLines)

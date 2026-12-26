@@ -9,6 +9,8 @@
 --     run_now(told): done once it has begun. What became of it is in list_runs
 --     holding: nil where that can't be. hold(told): a run that is under way ends as always, and no other begins, also after the computer was off. let_go(told): what was due
 --       in between is not made up for, unless makes_up_for_missed. is_held is as it was when the Task was told
+--     noting_ends: nil where how a run ends is noted anyway, or can't be. is_noted: whether it is for the runs from now on. plan_change(whether, told): a Plan that shows what is written for it
+--       before it is. Only for a person who has chosen it, as it changes what was written by somebody
 --   History: runs: the newest first. known_since_unix_seconds: each run that began after that is in it; nil if nobody can say since when. No runs and no known_since: nobody knows anything
 --   Run: ended_at_unix_seconds: nil while it runs, or if nobody knows. became: "cut short": it was ended from outside, such as when the computer went off. "unknown": nobody knows what became of it, or even
 --       whether it has ended. An impl never says "went well" or "running" of what it only supposes
@@ -25,6 +27,7 @@
 --     "unknown": none that is known to be missed, but nobody can say it of due
 --     What is due less than slack_seconds before the end of span can still come, and isn't told. That a task is newer than span nobody knows: it looks missed then
 --   Both fail for a task without list_runs
+local plans = require("plans.plan")
 local results = require("results")
 
 local M = {}
@@ -38,7 +41,8 @@ M.MOST_DUE = 1000
 --: History = { runs = List(Run), known_since_unix_seconds = Optional(Number) }
 --: Span = { from_unix_seconds = Number, to_unix_seconds = Number }
 --: Holding = { is_held = Boolean, hold = Function({ results.Told(Nothing) }, { Running }), let_go = Function({ results.Told(Nothing) }, { Running }) }
---: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = Function({ Span, results.Told(List(Number)) }, { Running }), list_runs = Optional(Function({ results.Told(History) }, { Running })), run_now = Function({ results.Told(Nothing) }, { Running }), holding = Optional(Holding) }
+--: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.Told(plans.Plan) }, { Running }) }
+--: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = Function({ Span, results.Told(List(Number)) }, { Running }), list_runs = Optional(Function({ results.Told(History) }, { Running })), run_now = Function({ results.Told(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
 --: Tasks = { list = Function({ results.Told(List(Task)) }, { Running }) }
 --: WentWell = { is = "went well", last = Run }
 --: Failed = { is = "failed", failures = List(Run), unknown = List(Run) }

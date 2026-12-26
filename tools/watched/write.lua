@@ -12,7 +12,7 @@ local names = { unpack(arg) }
 if #names == 0 then
 	for path in io.popen("cd '" .. ROOT .. "/lua' && LC_ALL=C ls */*_watched.lua"):lines() do names[#names + 1] = path:gsub("_watched%.lua$", ""):gsub("/", ".") end
 end
-local function find(name)
+local function read(name)
 	local file = assert(io.open(ROOT .. "/lua/" .. name:gsub("%.", "/") .. ".lua", "rb"))
 	local text = file:read("*a")
 	file:close()
@@ -20,7 +20,7 @@ local function find(name)
 end
 for _, name in ipairs(names) do
 	local path = ROOT .. "/lua/" .. name:gsub("%.", "/")
-	local text = module.write(syntax.parse, name, find(name), find)
+	local text = module.write(syntax.parse, name, read)
 	local file = assert(io.open(path .. "_watched.lua", "wb"))
 	file:write(text)
 	file:close()

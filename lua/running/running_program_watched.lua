@@ -11,7 +11,7 @@ local watching = require("watching")
 --: RunningProgram_end_now = { does = "running_program.RunningProgram.end_now", on = running_program.RunningProgram, result = Optional(results.Result(results.Nothing)) }
 --: RunningPrograms_list = { does = "running_program.RunningPrograms.list", on = running_program.RunningPrograms, result = Optional(results.Result(List(running_program.RunningProgram))) }
 --: Call = OneOf(Pausing_pause, Pausing_go_on, RunningProgram_find_state, RunningProgram_measure, RunningProgram_ask_to_end, RunningProgram_end_now, RunningPrograms_list)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Pausing = Optional(Function({ running_program.Pausing }, {})), RunningProgram = Optional(Function({ running_program.RunningProgram }, {})), RunningPrograms = Optional(Function({ running_program.RunningPrograms }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -35,7 +35,7 @@ end
 --: is_function(kinds.Use, { Watcher }, { watching.Kind(running_program.Use, running_program.Use) })
 function texts.Use(value)
 	--: is(value, running_program.Use)
-	return "Use { processor_seconds = " .. watching.optional_text(watching.number_text)(value.processor_seconds) .. ", memory_bytes = " .. watching.number_text(value.memory_bytes) .. ", read_bytes = " .. watching.optional_text(watching.number_text)(value.read_bytes) .. ", written_bytes = " .. watching.optional_text(watching.number_text)(value.written_bytes) .. " }"
+	return watching.fields("Use", watching.field("processor_seconds", watching.optional_text(watching.number_text)(value.processor_seconds)) .. watching.field("memory_bytes", watching.number_text(value.memory_bytes)) .. watching.field("read_bytes", watching.optional_text(watching.number_text)(value.read_bytes)) .. watching.field("written_bytes", watching.optional_text(watching.number_text)(value.written_bytes)))
 end
 
 function kinds.Pausing(watcher)
@@ -128,7 +128,7 @@ end
 --: is_function(kinds.RunningProgram, { Watcher }, { watching.Kind(running_program.RunningProgram, running_program.RunningProgram) })
 function texts.RunningProgram(value)
 	--: is(value, running_program.RunningProgram)
-	return "RunningProgram { name = " .. watching.quoted(value.name) .. ", command = " .. watching.optional_text(watching.quoted)(value.command) .. ", started_at_unix_seconds = " .. watching.optional_text(watching.number_text)(value.started_at_unix_seconds) .. ", pausing = " .. watching.optional_text(texts.Pausing)(value.pausing) .. " }"
+	return watching.fields("RunningProgram", watching.field("name", watching.quoted(value.name)) .. watching.field("command", watching.optional_text(watching.quoted)(value.command)) .. watching.field("started_at_unix_seconds", watching.optional_text(watching.number_text)(value.started_at_unix_seconds)) .. watching.field("pausing", watching.optional_text(texts.Pausing)(value.pausing)))
 end
 function walks.RunningProgram(value, visitor)
 	--: is(value, running_program.RunningProgram)
@@ -174,6 +174,20 @@ function walks.RunningPrograms(value, visitor)
 	local take = visitor.RunningPrograms
 	if take then take(value) end
 end
+
+function M.Pausing(value, watcher)
+	--: is(value, running_program.Pausing)
+	--: is(watcher, Watcher)
+	return kinds.Pausing(watcher).wrap(value)
+end
+--: is_function(M.Pausing, { running_program.Pausing, Watcher }, { running_program.Pausing })
+
+function M.RunningProgram(value, watcher)
+	--: is(value, running_program.RunningProgram)
+	--: is(watcher, Watcher)
+	return kinds.RunningProgram(watcher).wrap(value)
+end
+--: is_function(M.RunningProgram, { running_program.RunningProgram, Watcher }, { running_program.RunningProgram })
 
 function M.RunningPrograms(value, watcher)
 	--: is(value, running_program.RunningPrograms)

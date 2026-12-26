@@ -54,7 +54,9 @@ What nobody can tell must not look like "all is well". So neither tells a mere l
 - Where nobody keeps the runs, or whoever asks may not read them, both fail.
 
 cron never says how a run ended: each is "unknown". Its mail doesn't say it either, and silence there means only that nothing was printed. A line whose command begins with
-`trap 'logger -t cron-ended "$$ $?"' EXIT;` writes its exit code into the log of cron, and then failures are found (`lua/schedules/cron_tasks.lua`). Nothing writes that into a crontab by itself.
+`trap 'logger -t cron-ended "$$ $?"' EXIT;` writes its exit code into the log of cron, and then failures are found (`lua/schedules/cron_tasks.lua`). A person can choose that for a task:
+`noting_ends.plan_change` shows the line as it is and as it will be, and only carrying out that Plan writes it, and it can be taken out the same way. It's there if the crontab can be written, cron's log can be read and the shell knows such a trap.
+The runs from before are still found, as the log is searched for the line with it and without it. Whether cron finds `logger` nobody can say before; systemd notes all this by itself, so its tasks have no `noting_ends`.
 
 ## Sound
 

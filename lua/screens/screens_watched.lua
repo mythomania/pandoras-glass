@@ -11,7 +11,7 @@ local watching = require("watching")
 --: Trial_keep = { does = "screens.Trial.keep", on = screens.Trial, result = Optional(results.Result(results.Nothing)) }
 --: Trial_put_back = { does = "screens.Trial.put_back", on = screens.Trial, result = Optional(results.Result(results.Nothing)) }
 --: Call = OneOf(Screens_list, Screens_arrange, Screens_check, Screens_follow, Screens_change_whether_asleep, Trial_keep, Trial_put_back)
---: Watcher = { began = Function({ Call }, { Function({ Call }, {}) }) }
+--: Watcher = { began = watching.Began(Call) }
 --: Visitor = { Screens = Optional(Function({ screens.Screens }, {})), Trial = Optional(Function({ screens.Trial }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
@@ -34,7 +34,7 @@ end
 --: is_function(kinds.Mode, { Watcher }, { watching.Kind(screens.Mode, screens.Mode) })
 function texts.Mode(value)
 	--: is(value, screens.Mode)
-	return "Mode { width_pixels = " .. watching.number_text(value.width_pixels) .. ", height_pixels = " .. watching.number_text(value.height_pixels) .. ", refreshes_per_second = " .. watching.number_text(value.refreshes_per_second) .. " }"
+	return watching.fields("Mode", watching.field("width_pixels", watching.number_text(value.width_pixels)) .. watching.field("height_pixels", watching.number_text(value.height_pixels)) .. watching.field("refreshes_per_second", watching.number_text(value.refreshes_per_second)))
 end
 
 function kinds.Shown(_)
@@ -43,7 +43,7 @@ end
 --: is_function(kinds.Shown, { Watcher }, { watching.Kind(screens.Shown, screens.Shown) })
 function texts.Shown(value)
 	--: is(value, screens.Shown)
-	return "Shown { mode = " .. texts.Mode(value.mode) .. ", x = " .. watching.number_text(value.x) .. ", y = " .. watching.number_text(value.y) .. ", scale = " .. watching.number_text(value.scale) .. ", turned = " .. texts.Turn(value.turned) .. ", is_mirrored = " .. watching.boolean_text(value.is_mirrored) .. " }"
+	return watching.fields("Shown", watching.field("mode", texts.Mode(value.mode)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("scale", watching.number_text(value.scale)) .. watching.field("turned", texts.Turn(value.turned)) .. watching.field("is_mirrored", watching.boolean_text(value.is_mirrored)))
 end
 
 function kinds.Screen(_)
@@ -52,7 +52,7 @@ end
 --: is_function(kinds.Screen, { Watcher }, { watching.Kind(screens.Screen, screens.Screen) })
 function texts.Screen(value)
 	--: is(value, screens.Screen)
-	return "Screen { name = " .. watching.quoted(value.name) .. ", model = " .. watching.optional_text(watching.quoted)(value.model) .. ", width_mm = " .. watching.optional_text(watching.number_text)(value.width_mm) .. ", height_mm = " .. watching.optional_text(watching.number_text)(value.height_mm) .. ", modes = " .. watching.list_text(texts.Mode)(value.modes) .. ", shown = " .. watching.optional_text(texts.Shown)(value.shown) .. ", is_asleep = " .. watching.optional_text(watching.boolean_text)(value.is_asleep) .. " }"
+	return watching.fields("Screen", watching.field("name", watching.quoted(value.name)) .. watching.field("model", watching.optional_text(watching.quoted)(value.model)) .. watching.field("width_mm", watching.optional_text(watching.number_text)(value.width_mm)) .. watching.field("height_mm", watching.optional_text(watching.number_text)(value.height_mm)) .. watching.field("modes", watching.list_text(texts.Mode)(value.modes)) .. watching.field("shown", watching.optional_text(texts.Shown)(value.shown)) .. watching.field("is_asleep", watching.optional_text(watching.boolean_text)(value.is_asleep)))
 end
 
 function kinds.Placement(_)
@@ -61,7 +61,7 @@ end
 --: is_function(kinds.Placement, { Watcher }, { watching.Kind(screens.Placement, screens.Placement) })
 function texts.Placement(value)
 	--: is(value, screens.Placement)
-	return "Placement { screen = " .. texts.Screen(value.screen) .. ", shown = " .. watching.optional_text(texts.Shown)(value.shown) .. " }"
+	return watching.fields("Placement", watching.field("screen", texts.Screen(value.screen)) .. watching.field("shown", watching.optional_text(texts.Shown)(value.shown)))
 end
 
 function kinds.Screens(watcher)
