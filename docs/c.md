@@ -311,7 +311,7 @@ It lists all that's missing for that function, and never says which answer is li
 
 ## 3. Memory, structs and handles
 
-Only `lua/bind/raw.lua` uses `ffi`: it touches C's values, and `lua/bind/core.lua`, which has none, says when. What `derive`
+Only `lua/bind/raw.lua`, with what it needs of the system in `raw_linux.lua` and `raw_windows.lua`, uses `ffi`: it touches C's values, and `lua/bind/core.lua`, which has none, says when. What `derive`
 decides is plain data (`lua/bind/plan.lua`), from which `lua/bind/wrappers.lua` writes one text of Lua for each function and each struct. They
 can be printed and read: `data/c/kept/` has those that ship. Which things live how long is in `lua/bind/cells.lua`, which
 knows no FFI and is checked. `lua/linux.lua`, which a program starts, opens both libraries with
@@ -969,7 +969,7 @@ relies on it for every C library it compiles for, musl included.
 | each claim is true, and means what section 3 says. For the C library and HarfBuzz, 511 were looked up, and 264 of them only rest on code; for Box2D and Box3D it's 1,268 and 312 | |
 | **the type checker**, `check/`. The core trusts the types of its callers: a program that isn't checked, or a mistake in the checker, can pass a table that looks like memory | about 8,300 |
 | **the sandbox**, `lua/sandbox.lua`, which keeps `ffi`, `debug` and the rest away from checked code | 150 |
-| what touches C's values, `lua/bind/raw.lua`: the only file that uses `ffi`. No type checker sees it, see below | 730 |
+| what touches C's values, `lua/bind/raw.lua`, `raw_linux.lua` and `raw_windows.lua`: the only files that use `ffi`. No type checker sees them, see below | 900 |
 | the types of what `raw.lua` gives: declared at the top of `core.lua`, and for memory in `memory.lua`. Nothing compares them with it | 90 |
 | `lua/linux.lua`, which gives `raw.lua` the FFI and opens the libraries | 40 |
 | the core, `lua/bind/core.lua`: what C may be given and when, structs, callbacks, loading | 1,100, checked |

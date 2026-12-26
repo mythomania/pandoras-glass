@@ -40,7 +40,7 @@ local EXPECTED = {
 }
 
 local entry = require("bind.libraries")(outside.root .. "/")[name]
-local library = assert(require("bind.library")(entry, outside.read, outside.architecture))
+local library = assert(require("bind.library")(entry, outside.read, outside.platform))
 
 -- The wrapper of each function that is callable, by name.
 local function callable(claims, names)

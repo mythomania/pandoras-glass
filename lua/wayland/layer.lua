@@ -8,9 +8,9 @@
 --   layer:change(pinned, w, h) -> whether it can without a new surface; with the next commit, which is the caller's. The screen has to be the same
 --   layer:adopt(popup): an xdg_popup without a parent belongs to it
 --   layer:close(): before the surface is destroyed
-local connection = require("window.connection")
+local connection = require("wayland.connection")
 local places = require("window.places")
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 local ceil, max = math.ceil, math.max
 local u32, read_u32 = wire.u32, wire.read_u32

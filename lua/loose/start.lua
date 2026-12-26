@@ -12,7 +12,7 @@ end
 local home = os.getenv("HOME") or "."
 local cache = (os.getenv("XDG_CACHE_HOME") or home .. "/.cache") .. "/everything"
 local state = (os.getenv("XDG_STATE_HOME") or home .. "/.local/state") .. "/everything"
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "everything.loose", shm_name = "everything", font_cache = cache .. "/fonts", log = log, libraries = { "rows" } })
+local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "everything.loose", font_cache = cache .. "/fonts", log = log, libraries = { "rows" } })
 
 local store = state .. "/things"
 for _, one in ipairs(arg) do store = one:match("^state=(.+)$") or store end

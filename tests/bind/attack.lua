@@ -12,7 +12,7 @@ local gathers = outside.arguments[4] == "gc"
 local bind = require("bind.core")(outside.for_bind())
 local v, new
 do
-	local library = assert(require("bind.library")(outside.victim, outside.read, outside.architecture))
+	local library = assert(require("bind.library")(outside.victim, outside.read, outside.platform))
 	local derived = library:derive(outside.victim_names())
 	assert(#derived.missing == 0)
 	local loaded = bind.load(require("bind.wrappers").describe(derived.library), assert(bind.open(path, "victim")), "victim")

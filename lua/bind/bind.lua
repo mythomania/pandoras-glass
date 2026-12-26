@@ -1,7 +1,7 @@
 -- Calls C: from the headers and claims of a library to its functions.
 --
 -- bind(outside) -> { load, all, memory, count, library, core }. outside: what core.lua takes, and
---   read(path) -> the bytes of a file, or nil; architecture: "x86_64" or "aarch64"; provided: { [name] = true }, for the
+--   read(path) -> the bytes of a file, or nil; platform: a name of platforms.lua; provided: { [name] = true }, for the
 --   libraries that the process has, as others name them
 -- load(entry, names, path, asking) -> functions, new, constants; or nil and problems in the form of
 --     check/source_file.lua. entry: see library.lua; names: see derive.lua; path: of the library's file, or nil for the C
@@ -38,7 +38,7 @@ local TOO_LATE = "libraries have to be loaded before the first call of C, which 
 --: local Callable = make_core.Callable
 --: Outside = { ffi = Address, uncompiled = Address, compile = Address,
 --:     require = Function({ String }, { Function({ CoreOutside }, { Raw }) }),
---:     read = Function({ String }, { Optional(String) }), architecture = String, provided = Map(String, Boolean) }
+--:     read = Function({ String }, { Optional(String) }), platform = String, provided = Map(String, Boolean) }
 --: extends(Outside, CoreOutside)
 
 local NOBODY = { file = "", places = {} }
@@ -56,7 +56,7 @@ return function(outside)
 	-- deriving.lua, once it's needed.
 	local deriving = nil
 	local function derives()
-		deriving = deriving or require("bind.deriving")({ read = outside.read, architecture = outside.architecture,
+		deriving = deriving or require("bind.deriving")({ read = outside.read, platform = outside.platform,
 			provided = outside.provided }, core)
 		return deriving
 	end
@@ -102,14 +102,14 @@ return function(outside)
 	-- What was derived before, as text, if it still holds for this library, or "".
 	local function find_kept(entry, one)
 		--: is(entry, Entry); is(one, Opened)
-		local key = kept.describe(entry, outside.architecture)
+		local key = kept.describe(entry, outside.platform)
 		local text = one.kept[key]
 		if not text and core.state.is_in_use then
 			return ""
 		elseif not text then
-			text = entry.kept ~= "" and outside.read((entry.kept:gsub("ARCH", outside.architecture))) or ""
+			text = entry.kept ~= "" and outside.read((entry.kept:gsub("PLATFORM", outside.platform))) or ""
 			if kept.header(text, "file") ~= one.digest or one.digest == ""
-				or not kept.is_current(text, entry, outside.architecture, digest) then
+				or not kept.is_current(text, entry, outside.platform, digest) then
 				text = ""
 			end
 			one.kept[key] = text
@@ -126,7 +126,7 @@ return function(outside)
 		if not one then
 			return nil, trouble
 		end
-		local needs_channels = not path and not is_channel
+		local needs_channels = not path and not is_channel and outside.platform:find("^linux") ~= nil
 		local wanted = {}
 		for index, name in ipairs(names) do
 			wanted[index] = name

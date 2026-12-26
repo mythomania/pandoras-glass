@@ -436,7 +436,7 @@ local function open_harfbuzz(path)
 	local own = inner.for_bind()
 	local bind = library.require("bind.bind")(own)
 	local libraries = library.require("bind.libraries")(outside.root .. "/")
-	libraries.libc.builds[outside.architecture][bind.core.libc_build()] = libraries.libc.version
+	libraries.libc.builds[outside.platform][bind.core.libc_build()] = libraries.libc.version
 	local entry = libraries.harfbuzz
 	local names = {}
 	local all = assert(bind.library(entry))
@@ -450,7 +450,7 @@ local function open_harfbuzz(path)
 		names[#names + 1] = name
 	end
 	-- Those whose claims depend on an argument have to be named with it.
-	for name in given.read((entry.kept:gsub("ARCH", outside.architecture))):gmatch("\ncall ([%w_]+%.[%w_.]+)\t") do
+	for name in given.read((entry.kept:gsub("PLATFORM", outside.platform))):gmatch("\ncall ([%w_]+%.[%w_.]+)\t") do
 		names[#names + 1] = name
 	end
 	table.sort(names)

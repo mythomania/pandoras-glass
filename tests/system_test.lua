@@ -231,7 +231,7 @@ end
 function T.things_are_handed_out_without_a_window()
 	local said = {}
 	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
-		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) said[#said + 1] = message end })
+		root = support.root, app_id = "org.example.Test", log = function(message) said[#said + 1] = message end })
 	local handing = assert(sys.web:hand_out({ name = "test", port = 0, things = function() return {} end, stamp = "1",
 		origins = function(port) return { "http://localhost:" .. port } end,
 		content = function(path) return path == "/" and { type = "text/plain", body = "Come in" } or nil end }))

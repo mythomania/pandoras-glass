@@ -2,15 +2,15 @@
 -- (cursor-shape-v1) where it has the protocol, else the cursor theme's on a
 -- surface of ours.
 --
---   cursor(conn, opts) -> cursor; conn: window.connection; opts:
+--   cursor(conn, opts) -> cursor; conn: wayland.connection; opts:
 --     compositor, compositor_version, shm: the bound globals
---     image(shape, scale) -> an image of window.cursor_theme, or nil
---     memory: bind.memory; shared_memory(size): as window.buffers takes it
-local cursor_theme = require("window.cursor_theme")
+--     image(shape, scale) -> an image of wayland.cursor_theme, or nil
+--     memory: bind.memory; shared_memory(size): as wayland.buffers takes it
+local cursor_theme = require("wayland.cursor_theme")
 local descriptors = require("linux.descriptors")
 local libc = require("c.libc")
 local memory = require("bind.memory")
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 local u32 = wire.u32
 

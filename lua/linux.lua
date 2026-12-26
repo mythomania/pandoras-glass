@@ -17,7 +17,7 @@ local ffi = require("ffi")
 return function(opts)
 	local arch = assert(({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch], "no native libraries for " .. jit.arch)
 	local bind = require("bind.bind")({
-		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, architecture = arch,
+		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = "linux-" .. arch,
 		provided = { ["libc.musl-" .. arch .. ".so.1"] = true },
 		read = function(path)
 			local file = io.open(path, "rb")

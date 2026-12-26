@@ -1,0 +1,7 @@
+{
+	"uuid": "pinning@everything",
+	"name": "Pinning for Everything",
+	"description": "Lets the windows of Everything lie at an edge of the screen, above or behind the others, and keep room free there. It touches no other windows.",
+	"shell-version": ["49", "50", "51", "52", "53"],
+	"version": 1
+}

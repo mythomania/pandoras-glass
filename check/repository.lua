@@ -63,6 +63,8 @@ return {
 	untyped = {
 		["examples/run.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
+		["lua/bind/raw_linux.lua"] = "calls C, whose values have no types",
+		["lua/bind/raw_windows.lua"] = "calls C, whose values have no types",
 		["lua/linux.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/loose/start.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/sandbox.lua"] = "loads the files of the program, with load",

@@ -1,0 +1,299 @@
+-- What goes from program to program: the clipboard, the primary selection (what middle click pastes), and what is dragged. All three are
+-- the same: somebody offers something in several types, and somebody else reads one of them, through pipes that go on while the
+-- window's connection waits.
+--
+--   selections(conn, seat, pipes, later) -> selections
+--     conn: wayland.connection; seat: its wl_seat
+--     pipes: linux.descriptors' pipe, close, read_all and write_all
+--     later(fn): runs fn from within the window's poll
+--   selections:offer(which, offered, serial): as "clipboard" or "primary", until another program takes it; nil gives it up. serial: of
+--     the input event that caused it
+--   selections:given(which) -> what is there now, also from here, or nil
+--   selections:set(which, text, serial), selections:get(which, fn): the same with a text. fn(text or nil), from within poll
+--   selections:drag(offered, serial, from, icon) -> whether it begins: from: the wl_surface that was pressed; icon: one that goes along
+--     with the pointer, or nil. offered.ended is told
+--   selections:hear(on_drag): on_drag(what, given, on, x, y) is told what is dragged over here, from anywhere. what: "enter",
+--     "move", "leave", "drop"; on: the wl_surface; x, y: in it. After "drop", given.done() has to be called once
+local descriptors = require("linux.descriptors")
+local latin1 = require("window.latin1")
+local libc = require("c.libc")
+local selections = require("window.selections")
+local wire = require("wayland.wire")
+
+local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.read_fixed, wire.read_string
+
+--: local Descriptor = libc.Descriptor
+--: Handler = Function({ Number, String, Optional(Descriptor) }, {})
+--: Connection = { new_id = Method({ Optional(Handler), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Handler }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}), global = Method({ String }, { Optional(wire.Global) }), bind = Method({ wire.Global, Number, Optional(Handler) }, { Number, Number }) }
+
+--: local Offered = selections.Offered
+--: local Given = selections.Given
+
+
+--: Kind = { global = String, version = Number, set_selection = Number, receive = Number, offer_destroy = Number, ev_send = Number, ev_cancelled = Number, ev_selection = Number, ev_enter = Optional(Number) }
+-- offers: the mime types of each. offer: the one that is the selection now.
+-- source, ours: while we have the selection. version: of the manager
+--: Selection = { kind = Kind, manager = Number, version = Number, device = Number, offers = Map(Number, Map(String, Boolean)), offer = Optional(Number), source = Optional(Number), ours = Optional(Offered) }
+-- serial: of its "enter". taken: whether a type was accepted. action: the one that the compositor chose, 0 for none
+--: Over = { offer = Number, serial = Number, on = Number, x = Number, y = Number, given = Given, taken = Boolean, action = Number }
+
+local M = {}
+local Selections = {}
+Selections.__index = Selections
+
+-- Opcodes of the two selection protocols: wl_data_device_manager (the
+-- clipboard, and what is dragged) and
+-- zwp_primary_selection_device_manager_v1.
+local KINDS = {
+	clipboard = { global = "wl_data_device_manager", version = 3, set_selection = 1, receive = 1, offer_destroy = 2,
+		ev_send = 1, ev_cancelled = 2, ev_selection = 5, ev_enter = 1 },
+	primary = { global = "zwp_primary_selection_device_manager_v1", version = 1, set_selection = 0, receive = 0,
+		offer_destroy = 1, ev_send = 0, ev_cancelled = 1, ev_selection = 1, ev_enter = nil },
+}
+--: is(KINDS, Map(String, Kind))
+-- Of wl_data_device_manager.dnd_action, the only one that this side does: nobody who drags something away loses it here.
+local COPY = 1
+
+local function nothing() end
+
+-- Reads one type of an offer.
+local function read(self, sel, offer, mime, fn)
+	--: is(self, Selections)
+	--: is(sel, Selection)
+	--: is(offer, Number)
+	--: is(mime, String)
+	--: is(fn, Function({ Optional(String) }, {}))
+	local function answer(data)
+		--: is(data, Optional(String))
+		self.later(function() fn(data) end)
+	end
+	local types = sel.offers[offer]
+	if not types or not types[mime] then return answer(nil) end
+	local pipe = self.pipes.pipe()
+	if not pipe then return answer(nil) end
+	self.conn:send(offer, sel.kind.receive, wire.string(mime), { pipe.write })
+	self.pipes.close(pipe.write)
+	self.pipes.read_all(pipe.read, answer)
+end
+--: is_function(read, { Selections, Selection, Number, String, Function({ Optional(String) }, {}) }, {})
+
+function Selections:hear(on_drag)
+	--: is(on_drag, Function({ String, Given, Number, Number, Number }, {}))
+	self.on_drag = on_drag
+end
+
+function Selections:over_here(what)
+	--: is(what, String)
+	local over = self.over
+	if over then self.on_drag(what, over.given, over.on, over.x, over.y) end
+end
+
+-- What is dragged came over a surface of ours.
+local function entered(self, sel, payload)
+	--: is(self, Selections)
+	--: is(sel, Selection)
+	local serial, on, id = read_u32(payload, 0), read_u32(payload, 4), read_u32(payload, 16)
+	self.over = nil
+	local types = sel.offers[id]
+	if id == 0 or not types then return end
+	local conn = self.conn
+	local over = nil
+	--: is(over, Optional(Over))
+	local given = { types = types, read = function(mime, fn) read(self, sel, id, mime, fn) end, take = function(mime)
+			local now = over
+			if not now or not sel.offers[id] then return end
+			now.taken = mime ~= nil
+			conn:send(id, 0, u32(serial) .. (mime and wire.string(mime) or u32(0))) -- accept
+			if sel.version >= 3 then conn:send(id, 4, u32(mime and COPY or 0) .. u32(mime and COPY or 0)) end -- set_actions
+		end, done = function()
+			local now = over
+			-- finish, which is an error for what wasn't taken.
+			if now and sel.offers[id] and now.taken and now.action ~= 0 and sel.version >= 3 then conn:send(id, 3, "") end
+			self:drop_offer(sel, id)
+		end }
+	--: is(given, Given)
+	over = { offer = id, serial = serial, on = on, x = read_fixed(payload, 8), y = read_fixed(payload, 12), given = given, taken = false, action = 0 }
+	self.over = over
+	self:over_here("enter")
+end
+--: is_function(entered, { Selections, Selection, String }, {})
+
+function Selections:device_event(sel, opcode, payload)
+	--: is(sel, Selection)
+	--: is(payload, String)
+	local k, over = sel.kind, self.over
+	if opcode == 0 then -- data_offer: its mime types follow
+		local id, types = read_u32(payload, 0), {}
+		--: is(types, Map(String, Boolean))
+		sel.offers[id] = types
+		self.conn:adopt(id, function(op, m)
+			if op == 0 then types[(read_string(m, 0))] = true end
+			local now = self.over
+			if op == 2 and now and now.offer == id then now.action = read_u32(m, 0) end
+		end)
+	elseif opcode == k.ev_selection then
+		local id = read_u32(payload, 0)
+		if sel.offer and sel.offer ~= id then self:drop_offer(sel, sel.offer) end
+		sel.offer = id ~= 0 and id or nil
+	elseif not k.ev_enter then
+		return
+	elseif opcode == k.ev_enter then
+		entered(self, sel, payload)
+	elseif opcode == 2 and over then -- leave, also after a drop, when it's still being read
+		self:over_here("leave")
+		self:drop_offer(sel, over.offer)
+		self.over = nil
+	elseif opcode == 3 and over then
+		over.x, over.y = read_fixed(payload, 4), read_fixed(payload, 8)
+		self:over_here("move")
+	elseif opcode == 4 and over then
+		self:over_here("drop")
+		self.over = nil
+	end
+end
+
+function Selections:drop_offer(sel, id)
+	--: is(sel, Selection)
+	if sel.offers[id] then
+		sel.offers[id] = nil
+		self.conn:destroy(id, sel.kind.offer_destroy)
+	end
+end
+
+-- An object that hands out offered. ended(): nobody wants it any more. event(opcode, payload): the others.
+local function source_of(self, sel, offered, ended, event)
+	--: is(self, Selections)
+	--: is(sel, Selection)
+	--: is(offered, Offered)
+	--: is(ended, Function({ Number }, {}))
+	--: is(event, Function({ Number, String }, {}))
+	local conn, k = self.conn, sel.kind
+	local source = conn:new_id(nil, { [k.ev_send] = true })
+	conn:adopt(source, function(opcode, payload, fd)
+		if opcode == k.ev_send and fd then
+			local is_over = false
+			offered.write(read_string(payload, 0), function(bytes)
+				if is_over then return end
+				is_over = true
+				if bytes then self.pipes.write_all(fd, bytes) else self.pipes.close(fd) end
+			end)
+		elseif opcode == k.ev_cancelled then
+			conn:destroy(source, 1)
+			ended(source)
+		else event(opcode, payload) end
+	end)
+	conn:send(sel.manager, 0, u32(source)) -- create_source
+	for _, mime in ipairs(offered.types) do conn:send(source, 0, wire.string(mime)) end
+	return source
+end
+--: is_function(source_of, { Selections, Selection, Offered, Function({ Number }, {}), Function({ Number, String }, {}) }, { Number })
+
+function Selections:offer(which, offered, serial)
+	--: is(which, String)
+	--: is(offered, Optional(Offered))
+	--: is(serial, Number)
+	local sel = self.selections[which]
+	if not sel then return end
+	local conn, k = self.conn, sel.kind
+	local had = sel.source
+	if had then
+		conn:destroy(had, 1)
+		sel.source, sel.ours = nil, nil
+	end
+	if not offered then
+		if had then conn:send(sel.device, k.set_selection, u32(0) .. u32(serial)) end
+		return
+	end
+	local source = source_of(self, sel, offered, function(gone)
+		if sel.source == gone then sel.source, sel.ours = nil, nil end
+	end, nothing)
+	conn:send(sel.device, k.set_selection, u32(source) .. u32(serial))
+	sel.source, sel.ours = source, offered
+end
+
+function Selections:drag(offered, serial, from, icon)
+	--: is(offered, Offered)
+	--: is(serial, Number)
+	--: is(from, Number)
+	--: is(icon, Optional(Number))
+	local sel = self.selections.clipboard
+	if not sel then return false end
+	local conn, is_over = self.conn, false
+	local function ended(is_taken)
+		if is_over then return end
+		is_over = true
+		local tell = offered.ended
+		if tell then tell(is_taken) end
+	end
+	local ours = nil
+	--: is(ours, Optional(Number))
+	local source = source_of(self, sel, offered, function() ended(false) end, function(opcode)
+		if opcode ~= 4 or not ours then return end -- dnd_finished
+		conn:destroy(ours, 1)
+		ended(true)
+	end)
+	ours = source
+	if sel.version >= 3 then conn:send(source, 2, u32(COPY)) end -- set_actions
+	conn:send(sel.device, 0, u32(source) .. u32(from) .. u32(icon or 0) .. u32(serial)) -- start_drag
+	return true
+end
+
+function Selections:given(which)
+	--: is(which, String)
+	local sel = self.selections[which]
+	if not sel then return nil end
+	local ours, offer = sel.ours, sel.offer
+	if ours then
+		local types = {}
+		--: is(types, Map(String, Boolean))
+		for _, mime in ipairs(ours.types) do types[mime] = true end
+		return { types = types, read = function(mime, fn)
+			if not types[mime] then return self.later(function() fn(nil) end) end
+			ours.write(mime, function(bytes) self.later(function() fn(bytes) end) end)
+		end, take = nothing, done = nothing }
+	end
+	if not offer then return nil end
+	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn) end, take = nothing, done = nothing }
+end
+--: is_function(Selections.given, { Selections, String }, { Optional(Given) })
+
+function Selections:set(which, text, serial)
+	--: is(text, Optional(String))
+	self:offer(which, text and selections.text(text) or nil, serial)
+end
+
+function Selections:get(which, fn)
+	--: is(fn, Function({ Optional(String) }, {}))
+	local given = self:given(which)
+	if given then return selections.read_text(given, fn) end
+	self.later(function() fn(nil) end)
+end
+
+function M.new(conn, seat, pipes, later)
+	--: is(conn, Connection)
+	--: is(pipes, descriptors.M)
+	--: is(later, Function({ Function({}, {}) }, {}))
+	local all = {}
+	--: is(all, Map(String, Selection))
+	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end }, Selections)
+	--: is(self.over, Optional(Over))
+	--: is(self.on_drag, Function({ String, Given, Number, Number, Number }, {}))
+	for which, k in pairs(KINDS) do
+		local global = conn:global(k.global)
+		if global then
+			local manager, version = conn:bind(global, k.version)
+			local device, offers = conn:new_id(), {}
+			--: is(offers, Map(Number, Map(String, Boolean)))
+			local sel = { kind = k, manager = manager, version = version, device = device, offers = offers, offer = nil, source = nil, ours = nil }
+			--: is(sel, Selection)
+			conn:adopt(device, function(opcode, payload) self:device_event(sel, opcode, payload) end)
+			conn:send(manager, 1, u32(device) .. u32(seat)) -- get_(data_)device
+			self.selections[which] = sel
+		end
+	end
+	return self
+end
+
+M.Selections = Selections
+
+return M
