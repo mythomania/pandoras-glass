@@ -79,6 +79,27 @@ return function(c)
 	local wrong
 	-- Ends of the loops around it that a `break` goes to.
 	local breaks
+	-- Whether nothing is wrong from here to the end of the block, also in the blocks in it, but not in functions: found out by going through all of it once.
+	-- What is made for good goes the same way, so looking again from each statement on would find nothing either.
+	local is_clean = false
+	-- Many statements are gone through often, and nothing here changes what is known of an expression.
+	local kinds_by_node, shape_by_node = {}, {}
+	local function kinds_of(node)
+		local kinds = kinds_by_node[node]
+		if not kinds then
+			kinds = c.kinds_of(node)
+			kinds_by_node[node] = kinds
+		end
+		return kinds
+	end
+	local function shape_of(node)
+		local shape = shape_by_node[node]
+		if shape == nil then
+			shape = c.shape_of(node) or false
+			shape_by_node[node] = shape
+		end
+		return shape
+	end
 	local block, expression
 
 	-- Whether something else than the code around it can set it.
@@ -96,7 +117,7 @@ return function(c)
 			end
 		elseif node.type == "Index" and strip(node.key).type == "String" and not c.library_name(node) then
 			local id, root, path = place(state, node.object)
-			local shape = id and c.shape_of(node.object)
+			local shape = id and shape_of(node.object)
 			if shape and shape ~= "map" and shape ~= "set" and shape ~= "list" then
 				return id, root, path .. "." .. strip(node.key).value
 			end
@@ -167,7 +188,7 @@ return function(c)
 			end
 		end
 		state.beliefs[root] = paths
-		local kinds = value and c.kinds_of(value) or {}
+		local kinds = value and kinds_of(value) or {}
 		if value and next(kinds) and not kinds.any then
 			local type = target.type == "Index" and c.place_of(target) or target.type ~= "Index" and facts.stated(id)
 			paths[path] = { kinds = kinds, literal = literal_of(type or nil, value), origin = {}, is_doubtful = false }
@@ -189,7 +210,7 @@ return function(c)
 				or use.type == "String" and (belief.literal ~= nil and belief.literal ~= use.value or not belief.kinds.string)
 				or use.type == "Number" and not belief.kinds.number
 		else
-			for kind in pairs(c.kinds_of(node)) do
+			for kind in pairs(kinds_of(node)) do
 				is_wrong = is_wrong or kind ~= "nil" and not belief.kinds[kind]
 			end
 		end
@@ -222,7 +243,7 @@ return function(c)
 		end
 		local before = state.beliefs[root] and state.beliefs[root][path]
 		local kinds = {}
-		for kind in pairs(before and before.kinds or c.kinds_of(node)) do
+		for kind in pairs(before and before.kinds or kinds_of(node)) do
 			kinds[kind] = keep(kind) or nil
 		end
 		believe(state, node, { kinds = kinds, literal = literal or before and before.literal, origin = before and before.origin or {},
@@ -284,10 +305,10 @@ return function(c)
 
 	local function in_function(func)
 		if not wrong then
-			local outer = breaks
-			breaks = nil
+			local outer, was_clean = breaks, is_clean
+			breaks, is_clean = nil, false
 			block({ beliefs = {}, others = {}, is_over = false }, func.body)
-			breaks = outer
+			breaks, is_clean = outer, was_clean
 		end
 	end
 
@@ -372,7 +393,7 @@ return function(c)
 		end
 		for index, id in ipairs(node.names) do
 			local value = node.values[index]
-			local kinds = value and c.kinds_of(value) or {}
+			local kinds = value and kinds_of(value) or {}
 			if can_change(id) and next(kinds) and not kinds.any then
 				state.beliefs[id] = { [""] = { kinds = kinds, literal = literal_of(facts.stated(id), value), origin = {}, is_doubtful = false } }
 			end
@@ -500,7 +521,7 @@ return function(c)
 		return has_origin
 	end
 
-	-- Declares other names before that statement, if they help in it or behind it.
+	-- Declares other names before that statement, if they help in it or behind it. Returns whether nothing is wrong from there on.
 	local function renew(state, statements, index)
 		local node, tried = statements[index], {}
 		local all, at = find_wrong(state, statements, index), 1
@@ -530,20 +551,22 @@ return function(c)
 				end
 			end
 		end
+		return #all == 0
 	end
 
 	-- The other names that are declared in it are gone behind it.
 	function block(state, statements)
-		local before = copy(state.others)
+		local before, was_clean = copy(state.others), is_clean
 		for index, node in ipairs(statements) do
 			if state.is_over then
 				break
 			end
-			if not wrong then
-				renew(state, statements, index)
+			if not wrong and not is_clean then
+				is_clean = renew(state, statements, index)
 			end
 			run(state, node)
 		end
+		is_clean = was_clean
 		for id, other in pairs(state.others) do
 			state.others[id] = before[id] == other and other or nil
 		end
