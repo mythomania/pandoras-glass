@@ -1,0 +1,83 @@
+-- org.freedesktop.NetworkManager.PPP, made by tools/dbus/write.lua from data/dbus/org.freedesktop.NetworkManager.PPP.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.NetworkManager.PPP"
+
+--: NeedSecretsAnswer = { username = String, password = String }
+
+local call = {}
+local writing = {}
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.NeedSecrets(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(NeedSecretsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "NeedSecrets", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "ss", function(from)
+		--: is(from, wire.Reader)
+		local all = { username = from:s(), password = from:s() }
+		--: is(all, NeedSecretsAnswer)
+		return all
+	end, done)
+end
+
+function call.SetIp4Config(object, config, options, done)
+	--: is(object, services.Object)
+	--: is(config, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetIp4Config", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, config)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetIp6Config(object, config, options, done)
+	--: is(object, services.Object)
+	--: is(config, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetIp6Config", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, config)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetState(object, state, options, done)
+	--: is(object, services.Object)
+	--: is(state, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetState", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(state)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetIfindex(object, ifindex, options, done)
+	--: is(object, services.Object)
+	--: is(ifindex, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetIfindex", signature = "i", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:i(ifindex)
+	end }, "", calls.nothing, done)
+end
+
+return { call = call, NAME = NAME }

@@ -1,0 +1,19 @@
+<node>
+ <!-- geoclue 2.8.2 -->
+ <interface name="org.freedesktop.GeoClue2.Manager">
+  <method name="GetClient">
+   <arg name="client" type="o" direction="out"/>
+  </method>
+  <method name="CreateClient">
+   <arg name="client" type="o" direction="out"/>
+  </method>
+  <method name="DeleteClient">
+   <arg name="client" type="o" direction="in"/>
+  </method>
+  <method name="AddAgent">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <property name="InUse" type="b" access="read"/>
+  <property name="AvailableAccuracyLevel" type="u" access="read"/>
+ </interface>
+</node>

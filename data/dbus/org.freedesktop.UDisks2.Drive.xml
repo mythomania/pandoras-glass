@@ -1,0 +1,44 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.Drive">
+  <method name="Eject">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetConfiguration">
+   <arg name="value" type="a{sv}" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="PowerOff">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="Vendor" type="s" access="read"/>
+  <property name="Model" type="s" access="read"/>
+  <property name="Revision" type="s" access="read"/>
+  <property name="Serial" type="s" access="read"/>
+  <property name="WWN" type="s" access="read"/>
+  <property name="Id" type="s" access="read"/>
+  <property name="Configuration" type="a{sv}" access="read"/>
+  <property name="Media" type="s" access="read"/>
+  <property name="MediaCompatibility" type="as" access="read"/>
+  <property name="MediaRemovable" type="b" access="read"/>
+  <property name="MediaAvailable" type="b" access="read"/>
+  <property name="MediaChangeDetected" type="b" access="read"/>
+  <property name="Size" type="t" access="read"/>
+  <property name="TimeDetected" type="t" access="read"/>
+  <property name="TimeMediaDetected" type="t" access="read"/>
+  <property name="Optical" type="b" access="read"/>
+  <property name="OpticalBlank" type="b" access="read"/>
+  <property name="OpticalNumTracks" type="u" access="read"/>
+  <property name="OpticalNumAudioTracks" type="u" access="read"/>
+  <property name="OpticalNumDataTracks" type="u" access="read"/>
+  <property name="OpticalNumSessions" type="u" access="read"/>
+  <property name="RotationRate" type="i" access="read"/>
+  <property name="ConnectionBus" type="s" access="read"/>
+  <property name="Seat" type="s" access="read"/>
+  <property name="Removable" type="b" access="read"/>
+  <property name="Ejectable" type="b" access="read"/>
+  <property name="SortKey" type="s" access="read"/>
+  <property name="CanPowerOff" type="b" access="read"/>
+  <property name="SiblingId" type="s" access="read"/>
+ </interface>
+</node>

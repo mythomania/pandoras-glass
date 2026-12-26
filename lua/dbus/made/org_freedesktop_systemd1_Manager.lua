@@ -1,0 +1,3960 @@
+-- org.freedesktop.systemd1.Manager, made by tools/dbus/write.lua from data/dbus/org.freedesktop.systemd1.Manager.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+-- Nobody is told when these properties change: LogLevel LogTarget NNames NJobs NInstalledJobs NFailedJobs TransactionsWithOrderingCycle Progress Environment ShowStatus WatchdogLastPingTimestamp WatchdogLastPingTimestampMonotonic RuntimeWatchdogUSec RuntimeWatchdogPreUSec RuntimeWatchdogPreGovernor RebootWatchdogUSec KExecWatchdogUSec ServiceWatchdogs ControlGroup SystemState ExitCode DefaultTimeoutAbortUSec DefaultTasksMax DefaultMemoryPressureThresholdUSec DefaultMemoryPressureWatch DefaultCPUPressureThresholdUSec DefaultCPUPressureWatch DefaultIOPressureThresholdUSec DefaultIOPressureWatch ReloadCount
+local calls = require("dbus.calls")
+local libc = require("c.libc")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.systemd1.Manager"
+
+--: GetUnitAnswer = { unit = String }
+--: GetUnitByPIDAnswer = { unit = String }
+--: GetUnitByInvocationIDAnswer = { unit = String }
+--: GetUnitByControlGroupAnswer = { unit = String }
+--: GetUnitByPIDFDAnswer = { unit = String, unit_id = String, invocation_id = String }
+--: LoadUnitAnswer = { unit = String }
+--: StartUnitAnswer = { job = String }
+--: StartUnitWithFlagsAnswer = { job = String }
+--: StartUnitReplaceAnswer = { job = String }
+--: StopUnitAnswer = { job = String }
+--: ReloadUnitAnswer = { job = String }
+--: RestartUnitAnswer = { job = String }
+--: TryRestartUnitAnswer = { job = String }
+--: ReloadOrRestartUnitAnswer = { job = String }
+--: ReloadOrTryRestartUnitAnswer = { job = String }
+--: Struct_uosos = { item1 = Number, item2 = String, item3 = String, item4 = String, item5 = String }
+--: EnqueueUnitJobAnswer = { job_id = Number, job_path = String, unit_id = String, unit_path = String, job_type = String, affected_jobs = List(Struct_uosos) }
+--: EnqueueUnitJobManyAnswer = { jobs = List(Struct_uosos) }
+--: Struct_sv = { item1 = String, item2 = values.Variant }
+--: Struct_ss = { item1 = String, item2 = String }
+--: Struct_saSsvE = { item1 = String, item2 = List(Struct_sv) }
+--: StartTransientUnitAnswer = { job = String }
+--: Struct_sus = { item1 = String, item2 = Number, item3 = String }
+--: GetUnitProcessesAnswer = { processes = List(Struct_sus) }
+--: GetJobAnswer = { job = String }
+--: Struct_usssoo = { item1 = Number, item2 = String, item3 = String, item4 = String, item5 = String, item6 = String }
+--: GetJobAfterAnswer = { jobs = List(Struct_usssoo) }
+--: GetJobBeforeAnswer = { jobs = List(Struct_usssoo) }
+--: Struct_ssssssouso = { item1 = String, item2 = String, item3 = String, item4 = String, item5 = String, item6 = String, item7 = String, item8 = Number, item9 = String, item10 = String }
+--: ListUnitsAnswer = { units = List(Struct_ssssssouso) }
+--: ListUnitsFilteredAnswer = { units = List(Struct_ssssssouso) }
+--: ListUnitsByPatternsAnswer = { units = List(Struct_ssssssouso) }
+--: ListUnitsByNamesAnswer = { units = List(Struct_ssssssouso) }
+--: ListJobsAnswer = { jobs = List(Struct_usssoo) }
+--: DumpAnswer = { output = String }
+--: DumpUnitsMatchingPatternsAnswer = { output = String }
+--: DumpByFileDescriptorAnswer = { fd = libc.Descriptor }
+--: DumpUnitsMatchingPatternsByFileDescriptorAnswer = { fd = libc.Descriptor }
+--: EnqueueMarkedJobsAnswer = { jobs = List(String) }
+--: ListUnitFilesAnswer = { unit_files = List(Struct_ss) }
+--: ListUnitFilesByPatternsAnswer = { unit_files = List(Struct_ss) }
+--: GetUnitFileStateAnswer = { state = String }
+--: Struct_sss = { item1 = String, item2 = String, item3 = String }
+--: EnableUnitFilesAnswer = { carries_install_info = Boolean, changes = List(Struct_sss) }
+--: DisableUnitFilesAnswer = { changes = List(Struct_sss) }
+--: EnableUnitFilesWithFlagsAnswer = { carries_install_info = Boolean, changes = List(Struct_sss) }
+--: DisableUnitFilesWithFlagsAnswer = { changes = List(Struct_sss) }
+--: DisableUnitFilesWithFlagsAndInstallInfoAnswer = { carries_install_info = Boolean, changes = List(Struct_sss) }
+--: ReenableUnitFilesAnswer = { carries_install_info = Boolean, changes = List(Struct_sss) }
+--: LinkUnitFilesAnswer = { changes = List(Struct_sss) }
+--: PresetUnitFilesAnswer = { carries_install_info = Boolean, changes = List(Struct_sss) }
+--: PresetUnitFilesWithModeAnswer = { carries_install_info = Boolean, changes = List(Struct_sss) }
+--: MaskUnitFilesAnswer = { changes = List(Struct_sss) }
+--: UnmaskUnitFilesAnswer = { changes = List(Struct_sss) }
+--: RevertUnitFilesAnswer = { changes = List(Struct_sss) }
+--: SetDefaultTargetAnswer = { changes = List(Struct_sss) }
+--: GetDefaultTargetAnswer = { name = String }
+--: PresetAllUnitFilesAnswer = { changes = List(Struct_sss) }
+--: AddDependencyUnitFilesAnswer = { changes = List(Struct_sss) }
+--: GetUnitFileLinksAnswer = { links = List(String) }
+--: LookupDynamicUserByNameAnswer = { uid = Number }
+--: LookupDynamicUserByUIDAnswer = { name = String }
+--: Struct_us = { item1 = Number, item2 = String }
+--: GetDynamicUsersAnswer = { users = List(Struct_us) }
+--: Struct_suuutuusu = { item1 = String, item2 = Number, item3 = Number, item4 = Number, item5 = wire.Whole, item6 = Number, item7 = Number, item8 = String, item9 = Number }
+--: DumpUnitFileDescriptorStoreAnswer = { entries = List(Struct_suuutuusu) }
+--: UnitNewSignal = { id = String, unit = String }
+--: UnitRemovedSignal = { id = String, unit = String }
+--: JobNewSignal = { id = Number, job = String, unit = String }
+--: JobRemovedSignal = { id = Number, job = String, unit = String, result = String }
+--: StartupFinishedSignal = { firmware = wire.Whole, loader = wire.Whole, kernel = wire.Whole, initrd = wire.Whole, userspace = wire.Whole, total = wire.Whole }
+--: ReloadingSignal = { active = Boolean }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { Version = Optional(String),
+--:     Features = Optional(String),
+--:     Virtualization = Optional(String),
+--:     ConfidentialVirtualization = Optional(String),
+--:     Architecture = Optional(String),
+--:     Tainted = Optional(String),
+--:     FirmwareTimestamp = Optional(wire.Whole),
+--:     FirmwareTimestampMonotonic = Optional(wire.Whole),
+--:     LoaderTimestamp = Optional(wire.Whole),
+--:     LoaderTimestampMonotonic = Optional(wire.Whole),
+--:     KernelTimestamp = Optional(wire.Whole),
+--:     KernelTimestampMonotonic = Optional(wire.Whole),
+--:     InitRDTimestamp = Optional(wire.Whole),
+--:     InitRDTimestampMonotonic = Optional(wire.Whole),
+--:     UserspaceTimestamp = Optional(wire.Whole),
+--:     UserspaceTimestampMonotonic = Optional(wire.Whole),
+--:     FinishTimestamp = Optional(wire.Whole),
+--:     FinishTimestampMonotonic = Optional(wire.Whole),
+--:     ShutdownStartTimestamp = Optional(wire.Whole),
+--:     ShutdownStartTimestampMonotonic = Optional(wire.Whole),
+--:     ShutdownFinishTimestamp = Optional(wire.Whole),
+--:     ShutdownFinishTimestampMonotonic = Optional(wire.Whole),
+--:     PreviousShutdownStartTimestamp = Optional(wire.Whole),
+--:     PreviousShutdownStartTimestampMonotonic = Optional(wire.Whole),
+--:     PreviousShutdownFinishTimestamp = Optional(wire.Whole),
+--:     PreviousShutdownFinishTimestampMonotonic = Optional(wire.Whole),
+--:     PreviousShutdownLateStartTimestamp = Optional(wire.Whole),
+--:     PreviousShutdownLateStartTimestampMonotonic = Optional(wire.Whole),
+--:     PreviousShutdownLateFinishTimestamp = Optional(wire.Whole),
+--:     PreviousShutdownLateFinishTimestampMonotonic = Optional(wire.Whole),
+--:     SecurityStartTimestamp = Optional(wire.Whole),
+--:     SecurityStartTimestampMonotonic = Optional(wire.Whole),
+--:     SecurityFinishTimestamp = Optional(wire.Whole),
+--:     SecurityFinishTimestampMonotonic = Optional(wire.Whole),
+--:     GeneratorsStartTimestamp = Optional(wire.Whole),
+--:     GeneratorsStartTimestampMonotonic = Optional(wire.Whole),
+--:     GeneratorsFinishTimestamp = Optional(wire.Whole),
+--:     GeneratorsFinishTimestampMonotonic = Optional(wire.Whole),
+--:     UnitsLoadStartTimestamp = Optional(wire.Whole),
+--:     UnitsLoadStartTimestampMonotonic = Optional(wire.Whole),
+--:     UnitsLoadFinishTimestamp = Optional(wire.Whole),
+--:     UnitsLoadFinishTimestampMonotonic = Optional(wire.Whole),
+--:     UnitsLoadTimestamp = Optional(wire.Whole),
+--:     UnitsLoadTimestampMonotonic = Optional(wire.Whole),
+--:     InitRDSecurityStartTimestamp = Optional(wire.Whole),
+--:     InitRDSecurityStartTimestampMonotonic = Optional(wire.Whole),
+--:     InitRDSecurityFinishTimestamp = Optional(wire.Whole),
+--:     InitRDSecurityFinishTimestampMonotonic = Optional(wire.Whole),
+--:     InitRDGeneratorsStartTimestamp = Optional(wire.Whole),
+--:     InitRDGeneratorsStartTimestampMonotonic = Optional(wire.Whole),
+--:     InitRDGeneratorsFinishTimestamp = Optional(wire.Whole),
+--:     InitRDGeneratorsFinishTimestampMonotonic = Optional(wire.Whole),
+--:     InitRDUnitsLoadStartTimestamp = Optional(wire.Whole),
+--:     InitRDUnitsLoadStartTimestampMonotonic = Optional(wire.Whole),
+--:     InitRDUnitsLoadFinishTimestamp = Optional(wire.Whole),
+--:     InitRDUnitsLoadFinishTimestampMonotonic = Optional(wire.Whole),
+--:     LogLevel = Optional(String),
+--:     LogTarget = Optional(String),
+--:     NNames = Optional(Number),
+--:     NFailedUnits = Optional(Number),
+--:     NJobs = Optional(Number),
+--:     NInstalledJobs = Optional(Number),
+--:     NFailedJobs = Optional(Number),
+--:     TransactionsWithOrderingCycle = Optional(List(wire.Whole)),
+--:     Progress = Optional(Number),
+--:     Environment = Optional(List(String)),
+--:     ConfirmSpawn = Optional(Boolean),
+--:     ShowStatus = Optional(Boolean),
+--:     UnitPath = Optional(List(String)),
+--:     DefaultStandardOutput = Optional(String),
+--:     DefaultStandardError = Optional(String),
+--:     WatchdogDevice = Optional(String),
+--:     WatchdogLastPingTimestamp = Optional(wire.Whole),
+--:     WatchdogLastPingTimestampMonotonic = Optional(wire.Whole),
+--:     RuntimeWatchdogUSec = Optional(wire.Whole),
+--:     RuntimeWatchdogPreUSec = Optional(wire.Whole),
+--:     RuntimeWatchdogPreGovernor = Optional(String),
+--:     RebootWatchdogUSec = Optional(wire.Whole),
+--:     KExecWatchdogUSec = Optional(wire.Whole),
+--:     ServiceWatchdogs = Optional(Boolean),
+--:     ControlGroup = Optional(String),
+--:     SystemState = Optional(String),
+--:     ExitCode = Optional(Number),
+--:     DefaultTimerAccuracyUSec = Optional(wire.Whole),
+--:     DefaultTimeoutStartUSec = Optional(wire.Whole),
+--:     DefaultTimeoutStopUSec = Optional(wire.Whole),
+--:     DefaultTimeoutAbortUSec = Optional(wire.Whole),
+--:     DefaultDeviceTimeoutUSec = Optional(wire.Whole),
+--:     DefaultRestartUSec = Optional(wire.Whole),
+--:     DefaultStartLimitIntervalUSec = Optional(wire.Whole),
+--:     DefaultStartLimitBurst = Optional(Number),
+--:     EventLoopRateLimitIntervalUSec = Optional(wire.Whole),
+--:     EventLoopRateLimitBurst = Optional(Number),
+--:     DefaultIOAccounting = Optional(Boolean),
+--:     DefaultIPAccounting = Optional(Boolean),
+--:     DefaultMemoryAccounting = Optional(Boolean),
+--:     DefaultTasksAccounting = Optional(Boolean),
+--:     DefaultLimitCPU = Optional(wire.Whole),
+--:     DefaultLimitCPUSoft = Optional(wire.Whole),
+--:     DefaultLimitFSIZE = Optional(wire.Whole),
+--:     DefaultLimitFSIZESoft = Optional(wire.Whole),
+--:     DefaultLimitDATA = Optional(wire.Whole),
+--:     DefaultLimitDATASoft = Optional(wire.Whole),
+--:     DefaultLimitSTACK = Optional(wire.Whole),
+--:     DefaultLimitSTACKSoft = Optional(wire.Whole),
+--:     DefaultLimitCORE = Optional(wire.Whole),
+--:     DefaultLimitCORESoft = Optional(wire.Whole),
+--:     DefaultLimitRSS = Optional(wire.Whole),
+--:     DefaultLimitRSSSoft = Optional(wire.Whole),
+--:     DefaultLimitNOFILE = Optional(wire.Whole),
+--:     DefaultLimitNOFILESoft = Optional(wire.Whole),
+--:     DefaultLimitAS = Optional(wire.Whole),
+--:     DefaultLimitASSoft = Optional(wire.Whole),
+--:     DefaultLimitNPROC = Optional(wire.Whole),
+--:     DefaultLimitNPROCSoft = Optional(wire.Whole),
+--:     DefaultLimitMEMLOCK = Optional(wire.Whole),
+--:     DefaultLimitMEMLOCKSoft = Optional(wire.Whole),
+--:     DefaultLimitLOCKS = Optional(wire.Whole),
+--:     DefaultLimitLOCKSSoft = Optional(wire.Whole),
+--:     DefaultLimitSIGPENDING = Optional(wire.Whole),
+--:     DefaultLimitSIGPENDINGSoft = Optional(wire.Whole),
+--:     DefaultLimitMSGQUEUE = Optional(wire.Whole),
+--:     DefaultLimitMSGQUEUESoft = Optional(wire.Whole),
+--:     DefaultLimitNICE = Optional(wire.Whole),
+--:     DefaultLimitNICESoft = Optional(wire.Whole),
+--:     DefaultLimitRTPRIO = Optional(wire.Whole),
+--:     DefaultLimitRTPRIOSoft = Optional(wire.Whole),
+--:     DefaultLimitRTTIME = Optional(wire.Whole),
+--:     DefaultLimitRTTIMESoft = Optional(wire.Whole),
+--:     DefaultTasksMax = Optional(wire.Whole),
+--:     DefaultMemoryPressureThresholdUSec = Optional(wire.Whole),
+--:     DefaultMemoryPressureWatch = Optional(String),
+--:     DefaultCPUPressureThresholdUSec = Optional(wire.Whole),
+--:     DefaultCPUPressureWatch = Optional(String),
+--:     DefaultIOPressureThresholdUSec = Optional(wire.Whole),
+--:     DefaultIOPressureWatch = Optional(String),
+--:     TimerSlackNSec = Optional(wire.Whole),
+--:     DefaultOOMPolicy = Optional(String),
+--:     DefaultOOMScoreAdjust = Optional(Number),
+--:     DefaultRestrictSUIDSGID = Optional(Boolean),
+--:     CtrlAltDelBurstAction = Optional(String),
+--:     SoftRebootsCount = Optional(Number),
+--:     KExecCount = Optional(Number),
+--:     ReloadCount = Optional(wire.Whole),
+--:     DefaultMemoryZSwapWriteback = Optional(Boolean) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local write = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.SuososE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:u(), item2 = from:o(), item3 = from:s(), item4 = from:o(), item5 = from:s() }
+	--: is(struct, Struct_uosos)
+	return struct
+end
+--: is_function(reading.SuososE, { wire.Reader }, { Struct_uosos })
+
+function reading.aSuososE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SuososE)
+	--: is(list, List(Struct_uosos))
+	return list
+end
+--: is_function(reading.aSuososE, { wire.Reader }, { List(Struct_uosos) })
+
+function reading.SsusE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = from:u(), item3 = from:s() }
+	--: is(struct, Struct_sus)
+	return struct
+end
+--: is_function(reading.SsusE, { wire.Reader }, { Struct_sus })
+
+function reading.aSsusE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SsusE)
+	--: is(list, List(Struct_sus))
+	return list
+end
+--: is_function(reading.aSsusE, { wire.Reader }, { List(Struct_sus) })
+
+function reading.SusssooE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:u(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:o(), item6 = from:o() }
+	--: is(struct, Struct_usssoo)
+	return struct
+end
+--: is_function(reading.SusssooE, { wire.Reader }, { Struct_usssoo })
+
+function reading.aSusssooE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SusssooE)
+	--: is(list, List(Struct_usssoo))
+	return list
+end
+--: is_function(reading.aSusssooE, { wire.Reader }, { List(Struct_usssoo) })
+
+function reading.SssssssousoE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:s(), item4 = from:s(), item5 = from:s(), item6 = from:s(), item7 = from:o(), item8 = from:u(), item9 = from:s(), item10 = from:o() }
+	--: is(struct, Struct_ssssssouso)
+	return struct
+end
+--: is_function(reading.SssssssousoE, { wire.Reader }, { Struct_ssssssouso })
+
+function reading.aSssssssousoE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SssssssousoE)
+	--: is(list, List(Struct_ssssssouso))
+	return list
+end
+--: is_function(reading.aSssssssousoE, { wire.Reader }, { List(Struct_ssssssouso) })
+
+function reading.ao(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.o)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.ao, { wire.Reader }, { List(String) })
+
+function reading.SssE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = from:s() }
+	--: is(struct, Struct_ss)
+	return struct
+end
+--: is_function(reading.SssE, { wire.Reader }, { Struct_ss })
+
+function reading.aSssE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SssE)
+	--: is(list, List(Struct_ss))
+	return list
+end
+--: is_function(reading.aSssE, { wire.Reader }, { List(Struct_ss) })
+
+function reading.SsssE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = from:s(), item3 = from:s() }
+	--: is(struct, Struct_sss)
+	return struct
+end
+--: is_function(reading.SsssE, { wire.Reader }, { Struct_sss })
+
+function reading.aSsssE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SsssE)
+	--: is(list, List(Struct_sss))
+	return list
+end
+--: is_function(reading.aSsssE, { wire.Reader }, { List(Struct_sss) })
+
+function reading.as(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.s)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.as, { wire.Reader }, { List(String) })
+
+function reading.SusE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:u(), item2 = from:s() }
+	--: is(struct, Struct_us)
+	return struct
+end
+--: is_function(reading.SusE, { wire.Reader }, { Struct_us })
+
+function reading.aSusE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SusE)
+	--: is(list, List(Struct_us))
+	return list
+end
+--: is_function(reading.aSusE, { wire.Reader }, { List(Struct_us) })
+
+function reading.SsuuutuusuE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = from:u(), item3 = from:u(), item4 = from:u(), item5 = from:t(), item6 = from:u(), item7 = from:u(), item8 = from:s(), item9 = from:u() }
+	--: is(struct, Struct_suuutuusu)
+	return struct
+end
+--: is_function(reading.SsuuutuusuE, { wire.Reader }, { Struct_suuutuusu })
+
+function reading.aSsuuutuusuE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SsuuutuusuE)
+	--: is(list, List(Struct_suuutuusu))
+	return list
+end
+--: is_function(reading.aSsuuutuusuE, { wire.Reader }, { List(Struct_suuutuusu) })
+
+function reading.at(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, calls.reading.t)
+	--: is(list, List(wire.Whole))
+	return list
+end
+--: is_function(reading.at, { wire.Reader }, { List(wire.Whole) })
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function writing.SsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Struct_sv)
+	to:struct()
+	to:s(value.item1)
+	values.write_variant(to, value.item2)
+end
+
+function writing.aSsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Struct_sv))
+	wire.write_items(to, 8, value, writing.SsvE)
+end
+
+function writing.SssE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Struct_ss)
+	to:struct()
+	to:s(value.item1)
+	to:s(value.item2)
+end
+
+function writing.aSssE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Struct_ss))
+	wire.write_items(to, 8, value, writing.SssE)
+end
+
+function writing.SsaSsvEE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Struct_saSsvE)
+	to:struct()
+	to:s(value.item1)
+	writing.aSsvE(to, value.item2)
+end
+
+function writing.aSsaSsvEE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Struct_saSsvE))
+	wire.write_items(to, 8, value, writing.SsaSsvEE)
+end
+
+function writing.au(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Number))
+	wire.write_items(to, 4, value, calls.writing.u)
+end
+
+function call.GetUnit(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnit", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit = from:o() }
+		--: is(all, GetUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.GetUnitByPID(object, pid, options, done)
+	--: is(object, services.Object)
+	--: is(pid, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitByPIDAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnitByPID", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(pid)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit = from:o() }
+		--: is(all, GetUnitByPIDAnswer)
+		return all
+	end, done)
+end
+
+function call.GetUnitByInvocationID(object, invocation_id, options, done)
+	--: is(object, services.Object)
+	--: is(invocation_id, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitByInvocationIDAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnitByInvocationID", signature = "ay", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:ay(invocation_id)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit = from:o() }
+		--: is(all, GetUnitByInvocationIDAnswer)
+		return all
+	end, done)
+end
+
+function call.GetUnitByControlGroup(object, cgroup, options, done)
+	--: is(object, services.Object)
+	--: is(cgroup, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitByControlGroupAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnitByControlGroup", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(cgroup)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit = from:o() }
+		--: is(all, GetUnitByControlGroupAnswer)
+		return all
+	end, done)
+end
+
+function call.GetUnitByPIDFD(object, pidfd, options, done)
+	--: is(object, services.Object)
+	--: is(pidfd, libc.Descriptor)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitByPIDFDAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnitByPIDFD", signature = "h", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:h(pidfd)
+	end }, "osay", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit = from:o(), unit_id = from:s(), invocation_id = from:ay() }
+		--: is(all, GetUnitByPIDFDAnswer)
+		return all
+	end, done)
+end
+
+function call.LoadUnit(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(LoadUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "LoadUnit", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit = from:o() }
+		--: is(all, LoadUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.StartUnit(object, name, mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(StartUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "StartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, StartUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.StartUnitWithFlags(object, name, mode, flags, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(flags, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(StartUnitWithFlagsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "StartUnitWithFlags", signature = "sst", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+		to:t(flags)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, StartUnitWithFlagsAnswer)
+		return all
+	end, done)
+end
+
+function call.StartUnitReplace(object, old_unit, new_unit, mode, options, done)
+	--: is(object, services.Object)
+	--: is(old_unit, String)
+	--: is(new_unit, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(StartUnitReplaceAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "StartUnitReplace", signature = "sss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(old_unit)
+		to:s(new_unit)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, StartUnitReplaceAnswer)
+		return all
+	end, done)
+end
+
+function call.StopUnit(object, name, mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(StopUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "StopUnit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, StopUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.ReloadUnit(object, name, mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ReloadUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ReloadUnit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, ReloadUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.RestartUnit(object, name, mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(RestartUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, RestartUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.TryRestartUnit(object, name, mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(TryRestartUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "TryRestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, TryRestartUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.ReloadOrRestartUnit(object, name, mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ReloadOrRestartUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ReloadOrRestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, ReloadOrRestartUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.ReloadOrTryRestartUnit(object, name, mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ReloadOrTryRestartUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ReloadOrTryRestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, ReloadOrTryRestartUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.EnqueueUnitJob(object, name, job_type, job_mode, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(job_type, String)
+	--: is(job_mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(EnqueueUnitJobAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "EnqueueUnitJob", signature = "sss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(job_type)
+		to:s(job_mode)
+	end }, "uososa(uosos)", function(from)
+		--: is(from, wire.Reader)
+		local all = { job_id = from:u(), job_path = from:o(), unit_id = from:s(), unit_path = from:o(), job_type = from:s(), affected_jobs = reading.aSuososE(from) }
+		--: is(all, EnqueueUnitJobAnswer)
+		return all
+	end, done)
+end
+
+function call.EnqueueUnitJobMany(object, units, job_type, job_mode, flags, options, done)
+	--: is(object, services.Object)
+	--: is(units, List(String))
+	--: is(job_type, String)
+	--: is(job_mode, String)
+	--: is(flags, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(EnqueueUnitJobManyAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "EnqueueUnitJobMany", signature = "assst", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, units)
+		to:s(job_type)
+		to:s(job_mode)
+		to:t(flags)
+	end }, "a(uosos)", function(from)
+		--: is(from, wire.Reader)
+		local all = { jobs = reading.aSuososE(from) }
+		--: is(all, EnqueueUnitJobManyAnswer)
+		return all
+	end, done)
+end
+
+function call.KillUnit(object, name, whom, signal, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(whom, String)
+	--: is(signal, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "KillUnit", signature = "ssi", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(whom)
+		to:i(signal)
+	end }, "", calls.nothing, done)
+end
+
+function call.KillUnitSubgroup(object, name, whom, subgroup, signal, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(whom, String)
+	--: is(subgroup, String)
+	--: is(signal, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "KillUnitSubgroup", signature = "sssi", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(whom)
+		to:s(subgroup)
+		to:i(signal)
+	end }, "", calls.nothing, done)
+end
+
+function call.QueueSignalUnit(object, name, whom, signal, value, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(whom, String)
+	--: is(signal, Number)
+	--: is(value, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "QueueSignalUnit", signature = "ssii", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(whom)
+		to:i(signal)
+		to:i(value)
+	end }, "", calls.nothing, done)
+end
+
+function call.CleanUnit(object, name, mask, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mask, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "CleanUnit", signature = "sas", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		writing.as(to, mask)
+	end }, "", calls.nothing, done)
+end
+
+function call.FreezeUnit(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "FreezeUnit", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.ThawUnit(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ThawUnit", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.ResetFailedUnit(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ResetFailedUnit", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetUnitProperties(object, name, runtime, properties, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(runtime, Boolean)
+	--: is(properties, List(Struct_sv))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetUnitProperties", signature = "sba(sv)", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:b(runtime)
+		writing.aSsvE(to, properties)
+	end }, "", calls.nothing, done)
+end
+
+function call.BindMountUnit(object, name, source, destination, read_only, mkdir, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(source, String)
+	--: is(destination, String)
+	--: is(read_only, Boolean)
+	--: is(mkdir, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "BindMountUnit", signature = "sssbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(source)
+		to:s(destination)
+		to:b(read_only)
+		to:b(mkdir)
+	end }, "", calls.nothing, done)
+end
+
+function call.MountImageUnit(object, name, source, destination, read_only, mkdir, options_, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(source, String)
+	--: is(destination, String)
+	--: is(read_only, Boolean)
+	--: is(mkdir, Boolean)
+	--: is(options_, List(Struct_ss))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "MountImageUnit", signature = "sssbba(ss)", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(source)
+		to:s(destination)
+		to:b(read_only)
+		to:b(mkdir)
+		writing.aSssE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.RefUnit(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RefUnit", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnrefUnit(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnrefUnit", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.StartTransientUnit(object, name, mode, properties, aux, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(mode, String)
+	--: is(properties, List(Struct_sv))
+	--: is(aux, List(Struct_saSsvE))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(StartTransientUnitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "StartTransientUnit", signature = "ssa(sv)a(sa(sv))", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:s(mode)
+		writing.aSsvE(to, properties)
+		writing.aSsaSsvEE(to, aux)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, StartTransientUnitAnswer)
+		return all
+	end, done)
+end
+
+function call.GetUnitProcesses(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitProcessesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnitProcesses", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "a(sus)", function(from)
+		--: is(from, wire.Reader)
+		local all = { processes = reading.aSsusE(from) }
+		--: is(all, GetUnitProcessesAnswer)
+		return all
+	end, done)
+end
+
+function call.AttachProcessesToUnit(object, unit_name, subcgroup, pids, options, done)
+	--: is(object, services.Object)
+	--: is(unit_name, String)
+	--: is(subcgroup, String)
+	--: is(pids, List(Number))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "AttachProcessesToUnit", signature = "ssau", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(unit_name)
+		to:s(subcgroup)
+		writing.au(to, pids)
+	end }, "", calls.nothing, done)
+end
+
+function call.RemoveSubgroupFromUnit(object, unit_name, subcgroup, flags, options, done)
+	--: is(object, services.Object)
+	--: is(unit_name, String)
+	--: is(subcgroup, String)
+	--: is(flags, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RemoveSubgroupFromUnit", signature = "sst", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(unit_name)
+		to:s(subcgroup)
+		to:t(flags)
+	end }, "", calls.nothing, done)
+end
+
+function call.AbandonScope(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "AbandonScope", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "", calls.nothing, done)
+end
+
+function call.GetJob(object, id, options, done)
+	--: is(object, services.Object)
+	--: is(id, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetJobAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetJob", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(id)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { job = from:o() }
+		--: is(all, GetJobAnswer)
+		return all
+	end, done)
+end
+
+function call.GetJobAfter(object, id, options, done)
+	--: is(object, services.Object)
+	--: is(id, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetJobAfterAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetJobAfter", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(id)
+	end }, "a(usssoo)", function(from)
+		--: is(from, wire.Reader)
+		local all = { jobs = reading.aSusssooE(from) }
+		--: is(all, GetJobAfterAnswer)
+		return all
+	end, done)
+end
+
+function call.GetJobBefore(object, id, options, done)
+	--: is(object, services.Object)
+	--: is(id, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetJobBeforeAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetJobBefore", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(id)
+	end }, "a(usssoo)", function(from)
+		--: is(from, wire.Reader)
+		local all = { jobs = reading.aSusssooE(from) }
+		--: is(all, GetJobBeforeAnswer)
+		return all
+	end, done)
+end
+
+function call.CancelJob(object, id, options, done)
+	--: is(object, services.Object)
+	--: is(id, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "CancelJob", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(id)
+	end }, "", calls.nothing, done)
+end
+
+function call.ClearJobs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ClearJobs", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.ResetFailed(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ResetFailed", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.SetShowStatus(object, mode, options, done)
+	--: is(object, services.Object)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetShowStatus", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(mode)
+	end }, "", calls.nothing, done)
+end
+
+function call.ListUnits(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListUnitsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListUnits", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "a(ssssssouso)", function(from)
+		--: is(from, wire.Reader)
+		local all = { units = reading.aSssssssousoE(from) }
+		--: is(all, ListUnitsAnswer)
+		return all
+	end, done)
+end
+
+function call.ListUnitsFiltered(object, states, options, done)
+	--: is(object, services.Object)
+	--: is(states, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListUnitsFilteredAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListUnitsFiltered", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, states)
+	end }, "a(ssssssouso)", function(from)
+		--: is(from, wire.Reader)
+		local all = { units = reading.aSssssssousoE(from) }
+		--: is(all, ListUnitsFilteredAnswer)
+		return all
+	end, done)
+end
+
+function call.ListUnitsByPatterns(object, states, patterns, options, done)
+	--: is(object, services.Object)
+	--: is(states, List(String))
+	--: is(patterns, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListUnitsByPatternsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListUnitsByPatterns", signature = "asas", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, states)
+		writing.as(to, patterns)
+	end }, "a(ssssssouso)", function(from)
+		--: is(from, wire.Reader)
+		local all = { units = reading.aSssssssousoE(from) }
+		--: is(all, ListUnitsByPatternsAnswer)
+		return all
+	end, done)
+end
+
+function call.ListUnitsByNames(object, names, options, done)
+	--: is(object, services.Object)
+	--: is(names, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListUnitsByNamesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListUnitsByNames", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, names)
+	end }, "a(ssssssouso)", function(from)
+		--: is(from, wire.Reader)
+		local all = { units = reading.aSssssssousoE(from) }
+		--: is(all, ListUnitsByNamesAnswer)
+		return all
+	end, done)
+end
+
+function call.ListJobs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListJobsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListJobs", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "a(usssoo)", function(from)
+		--: is(from, wire.Reader)
+		local all = { jobs = reading.aSusssooE(from) }
+		--: is(all, ListJobsAnswer)
+		return all
+	end, done)
+end
+
+function call.Subscribe(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Subscribe", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Unsubscribe(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Unsubscribe", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Dump(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DumpAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Dump", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { output = from:s() }
+		--: is(all, DumpAnswer)
+		return all
+	end, done)
+end
+
+function call.DumpUnitsMatchingPatterns(object, patterns, options, done)
+	--: is(object, services.Object)
+	--: is(patterns, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DumpUnitsMatchingPatternsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DumpUnitsMatchingPatterns", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, patterns)
+	end }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { output = from:s() }
+		--: is(all, DumpUnitsMatchingPatternsAnswer)
+		return all
+	end, done)
+end
+
+function call.DumpByFileDescriptor(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DumpByFileDescriptorAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DumpByFileDescriptor", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "h", function(from)
+		--: is(from, wire.Reader)
+		local all = { fd = from:h() }
+		--: is(all, DumpByFileDescriptorAnswer)
+		return all
+	end, done)
+end
+
+function call.DumpUnitsMatchingPatternsByFileDescriptor(object, patterns, options, done)
+	--: is(object, services.Object)
+	--: is(patterns, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DumpUnitsMatchingPatternsByFileDescriptorAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DumpUnitsMatchingPatternsByFileDescriptor", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, patterns)
+	end }, "h", function(from)
+		--: is(from, wire.Reader)
+		local all = { fd = from:h() }
+		--: is(all, DumpUnitsMatchingPatternsByFileDescriptorAnswer)
+		return all
+	end, done)
+end
+
+function call.Reload(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Reload", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Reexecute(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Reexecute", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, silent = true, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Exit(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Exit", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Reboot(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Reboot", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.SoftReboot(object, new_root, options, done)
+	--: is(object, services.Object)
+	--: is(new_root, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SoftReboot", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(new_root)
+	end }, "", calls.nothing, done)
+end
+
+function call.PowerOff(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "PowerOff", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Halt(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Halt", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.KExec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "KExec", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.SwitchRoot(object, new_root, init, options, done)
+	--: is(object, services.Object)
+	--: is(new_root, String)
+	--: is(init, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SwitchRoot", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(new_root)
+		to:s(init)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetEnvironment(object, assignments, options, done)
+	--: is(object, services.Object)
+	--: is(assignments, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetEnvironment", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, assignments)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnsetEnvironment(object, names, options, done)
+	--: is(object, services.Object)
+	--: is(names, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnsetEnvironment", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, names)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnsetAndSetEnvironment(object, names, assignments, options, done)
+	--: is(object, services.Object)
+	--: is(names, List(String))
+	--: is(assignments, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnsetAndSetEnvironment", signature = "asas", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, names)
+		writing.as(to, assignments)
+	end }, "", calls.nothing, done)
+end
+
+function call.EnqueueMarkedJobs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(EnqueueMarkedJobsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "EnqueueMarkedJobs", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
+		--: is(from, wire.Reader)
+		local all = { jobs = reading.ao(from) }
+		--: is(all, EnqueueMarkedJobsAnswer)
+		return all
+	end, done)
+end
+
+function call.ListUnitFiles(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListUnitFiles", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "a(ss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit_files = reading.aSssE(from) }
+		--: is(all, ListUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.ListUnitFilesByPatterns(object, states, patterns, options, done)
+	--: is(object, services.Object)
+	--: is(states, List(String))
+	--: is(patterns, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListUnitFilesByPatternsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListUnitFilesByPatterns", signature = "asas", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, states)
+		writing.as(to, patterns)
+	end }, "a(ss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { unit_files = reading.aSssE(from) }
+		--: is(all, ListUnitFilesByPatternsAnswer)
+		return all
+	end, done)
+end
+
+function call.GetUnitFileState(object, file, options, done)
+	--: is(object, services.Object)
+	--: is(file, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitFileStateAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnitFileState", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(file)
+	end }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { state = from:s() }
+		--: is(all, GetUnitFileStateAnswer)
+		return all
+	end, done)
+end
+
+function call.EnableUnitFiles(object, files, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(EnableUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "EnableUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:b(runtime)
+		to:b(force)
+	end }, "ba(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { carries_install_info = from:b(), changes = reading.aSsssE(from) }
+		--: is(all, EnableUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.DisableUnitFiles(object, files, runtime, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(runtime, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DisableUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DisableUnitFiles", signature = "asb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:b(runtime)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, DisableUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.EnableUnitFilesWithFlags(object, files, flags, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(flags, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(EnableUnitFilesWithFlagsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "EnableUnitFilesWithFlags", signature = "ast", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:t(flags)
+	end }, "ba(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { carries_install_info = from:b(), changes = reading.aSsssE(from) }
+		--: is(all, EnableUnitFilesWithFlagsAnswer)
+		return all
+	end, done)
+end
+
+function call.DisableUnitFilesWithFlags(object, files, flags, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(flags, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DisableUnitFilesWithFlagsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DisableUnitFilesWithFlags", signature = "ast", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:t(flags)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, DisableUnitFilesWithFlagsAnswer)
+		return all
+	end, done)
+end
+
+function call.DisableUnitFilesWithFlagsAndInstallInfo(object, files, flags, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(flags, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DisableUnitFilesWithFlagsAndInstallInfoAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DisableUnitFilesWithFlagsAndInstallInfo", signature = "ast", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:t(flags)
+	end }, "ba(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { carries_install_info = from:b(), changes = reading.aSsssE(from) }
+		--: is(all, DisableUnitFilesWithFlagsAndInstallInfoAnswer)
+		return all
+	end, done)
+end
+
+function call.ReenableUnitFiles(object, files, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ReenableUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ReenableUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:b(runtime)
+		to:b(force)
+	end }, "ba(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { carries_install_info = from:b(), changes = reading.aSsssE(from) }
+		--: is(all, ReenableUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.LinkUnitFiles(object, files, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(LinkUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "LinkUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:b(runtime)
+		to:b(force)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, LinkUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.PresetUnitFiles(object, files, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(PresetUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "PresetUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:b(runtime)
+		to:b(force)
+	end }, "ba(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { carries_install_info = from:b(), changes = reading.aSsssE(from) }
+		--: is(all, PresetUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.PresetUnitFilesWithMode(object, files, mode, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(mode, String)
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(PresetUnitFilesWithModeAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "PresetUnitFilesWithMode", signature = "assbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:s(mode)
+		to:b(runtime)
+		to:b(force)
+	end }, "ba(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { carries_install_info = from:b(), changes = reading.aSsssE(from) }
+		--: is(all, PresetUnitFilesWithModeAnswer)
+		return all
+	end, done)
+end
+
+function call.MaskUnitFiles(object, files, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(MaskUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "MaskUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:b(runtime)
+		to:b(force)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, MaskUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.UnmaskUnitFiles(object, files, runtime, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(runtime, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(UnmaskUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnmaskUnitFiles", signature = "asb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:b(runtime)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, UnmaskUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.RevertUnitFiles(object, files, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(RevertUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RevertUnitFiles", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, RevertUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.SetDefaultTarget(object, name, force, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(SetDefaultTargetAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDefaultTarget", signature = "sb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:b(force)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, SetDefaultTargetAnswer)
+		return all
+	end, done)
+end
+
+function call.GetDefaultTarget(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetDefaultTargetAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetDefaultTarget", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { name = from:s() }
+		--: is(all, GetDefaultTargetAnswer)
+		return all
+	end, done)
+end
+
+function call.PresetAllUnitFiles(object, mode, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(mode, String)
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(PresetAllUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "PresetAllUnitFiles", signature = "sbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(mode)
+		to:b(runtime)
+		to:b(force)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, PresetAllUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.AddDependencyUnitFiles(object, files, target, type_, runtime, force, options, done)
+	--: is(object, services.Object)
+	--: is(files, List(String))
+	--: is(target, String)
+	--: is(type_, String)
+	--: is(runtime, Boolean)
+	--: is(force, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(AddDependencyUnitFilesAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "AddDependencyUnitFiles", signature = "asssbb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, files)
+		to:s(target)
+		to:s(type_)
+		to:b(runtime)
+		to:b(force)
+	end }, "a(sss)", function(from)
+		--: is(from, wire.Reader)
+		local all = { changes = reading.aSsssE(from) }
+		--: is(all, AddDependencyUnitFilesAnswer)
+		return all
+	end, done)
+end
+
+function call.GetUnitFileLinks(object, name, runtime, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(runtime, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUnitFileLinksAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUnitFileLinks", signature = "sb", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+		to:b(runtime)
+	end }, "as", function(from)
+		--: is(from, wire.Reader)
+		local all = { links = reading.as(from) }
+		--: is(all, GetUnitFileLinksAnswer)
+		return all
+	end, done)
+end
+
+function call.SetExitCode(object, number, options, done)
+	--: is(object, services.Object)
+	--: is(number, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetExitCode", signature = "y", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:y(number)
+	end }, "", calls.nothing, done)
+end
+
+function call.LookupDynamicUserByName(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(LookupDynamicUserByNameAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "LookupDynamicUserByName", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "u", function(from)
+		--: is(from, wire.Reader)
+		local all = { uid = from:u() }
+		--: is(all, LookupDynamicUserByNameAnswer)
+		return all
+	end, done)
+end
+
+function call.LookupDynamicUserByUID(object, uid, options, done)
+	--: is(object, services.Object)
+	--: is(uid, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(LookupDynamicUserByUIDAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "LookupDynamicUserByUID", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(uid)
+	end }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { name = from:s() }
+		--: is(all, LookupDynamicUserByUIDAnswer)
+		return all
+	end, done)
+end
+
+function call.GetDynamicUsers(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetDynamicUsersAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetDynamicUsers", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "a(us)", function(from)
+		--: is(from, wire.Reader)
+		local all = { users = reading.aSusE(from) }
+		--: is(all, GetDynamicUsersAnswer)
+		return all
+	end, done)
+end
+
+function call.DumpUnitFileDescriptorStore(object, name, options, done)
+	--: is(object, services.Object)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(DumpUnitFileDescriptorStoreAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DumpUnitFileDescriptorStore", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(name)
+	end }, "a(suuutuusu)", function(from)
+		--: is(from, wire.Reader)
+		local all = { entries = reading.aSsuuutuusuE(from) }
+		--: is(all, DumpUnitFileDescriptorStoreAnswer)
+		return all
+	end, done)
+end
+
+function hear.UnitNew(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(UnitNewSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "UnitNew", "so", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:s(), unit = from:o() }
+		--: is(all, UnitNewSignal)
+		return all
+	end, heard)
+end
+
+function hear.UnitRemoved(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(UnitRemovedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "UnitRemoved", "so", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:s(), unit = from:o() }
+		--: is(all, UnitRemovedSignal)
+		return all
+	end, heard)
+end
+
+function hear.JobNew(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(JobNewSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "JobNew", "uos", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:u(), job = from:o(), unit = from:s() }
+		--: is(all, JobNewSignal)
+		return all
+	end, heard)
+end
+
+function hear.JobRemoved(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(JobRemovedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "JobRemoved", "uoss", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:u(), job = from:o(), unit = from:s(), result = from:s() }
+		--: is(all, JobRemovedSignal)
+		return all
+	end, heard)
+end
+
+function hear.StartupFinished(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(StartupFinishedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "StartupFinished", "tttttt", function(from)
+		--: is(from, wire.Reader)
+		local all = { firmware = from:t(), loader = from:t(), kernel = from:t(), initrd = from:t(), userspace = from:t(), total = from:t() }
+		--: is(all, StartupFinishedSignal)
+		return all
+	end, heard)
+end
+
+function hear.UnitFilesChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "UnitFilesChanged", "", calls.nothing, heard)
+end
+
+function hear.Reloading(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(ReloadingSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "Reloading", "b", function(from)
+		--: is(from, wire.Reader)
+		local all = { active = from:b() }
+		--: is(all, ReloadingSignal)
+		return all
+	end, heard)
+end
+
+function read.Version(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Version", "s", calls.reading.s, options, done)
+end
+
+function read.Features(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Features", "s", calls.reading.s, options, done)
+end
+
+function read.Virtualization(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Virtualization", "s", calls.reading.s, options, done)
+end
+
+function read.ConfidentialVirtualization(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ConfidentialVirtualization", "s", calls.reading.s, options, done)
+end
+
+function read.Architecture(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Architecture", "s", calls.reading.s, options, done)
+end
+
+function read.Tainted(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Tainted", "s", calls.reading.s, options, done)
+end
+
+function read.FirmwareTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "FirmwareTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.FirmwareTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "FirmwareTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.LoaderTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "LoaderTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.LoaderTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "LoaderTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.KernelTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "KernelTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.KernelTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "KernelTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.UserspaceTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UserspaceTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.UserspaceTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UserspaceTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.FinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "FinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.FinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "FinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.ShutdownStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ShutdownStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.ShutdownStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ShutdownStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.ShutdownFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ShutdownFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.ShutdownFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ShutdownFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownLateStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownLateStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownLateStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownLateStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownLateFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownLateFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.PreviousShutdownLateFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "PreviousShutdownLateFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.SecurityStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SecurityStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.SecurityStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SecurityStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.SecurityFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SecurityFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.SecurityFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SecurityFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.GeneratorsStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "GeneratorsStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.GeneratorsStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "GeneratorsStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.GeneratorsFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "GeneratorsFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.GeneratorsFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "GeneratorsFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.UnitsLoadStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UnitsLoadStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.UnitsLoadStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UnitsLoadStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.UnitsLoadFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UnitsLoadFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.UnitsLoadFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UnitsLoadFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.UnitsLoadTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UnitsLoadTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.UnitsLoadTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UnitsLoadTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDSecurityStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDSecurityStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDSecurityStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDSecurityStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDSecurityFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDSecurityFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDSecurityFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDSecurityFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDGeneratorsStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDGeneratorsStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDGeneratorsStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDGeneratorsStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDGeneratorsFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDGeneratorsFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDGeneratorsFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDGeneratorsFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDUnitsLoadStartTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDUnitsLoadStartTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDUnitsLoadStartTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDUnitsLoadStartTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDUnitsLoadFinishTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDUnitsLoadFinishTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.InitRDUnitsLoadFinishTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "InitRDUnitsLoadFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.LogLevel(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "LogLevel", "s", calls.reading.s, options, done)
+end
+
+function write.LogLevel(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "LogLevel", "s", function(to)
+		--: is(to, wire.Writer)
+		to:s(value)
+	end, options, done)
+end
+
+function read.LogTarget(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "LogTarget", "s", calls.reading.s, options, done)
+end
+
+function write.LogTarget(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "LogTarget", "s", function(to)
+		--: is(to, wire.Writer)
+		to:s(value)
+	end, options, done)
+end
+
+function read.NNames(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "NNames", "u", calls.reading.u, options, done)
+end
+
+function read.NFailedUnits(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "NFailedUnits", "u", calls.reading.u, options, done)
+end
+
+function read.NJobs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "NJobs", "u", calls.reading.u, options, done)
+end
+
+function read.NInstalledJobs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "NInstalledJobs", "u", calls.reading.u, options, done)
+end
+
+function read.NFailedJobs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "NFailedJobs", "u", calls.reading.u, options, done)
+end
+
+function read.TransactionsWithOrderingCycle(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(wire.Whole)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "TransactionsWithOrderingCycle", "at", reading.at, options, done)
+end
+
+function read.Progress(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Progress", "d", calls.reading.d, options, done)
+end
+
+function read.Environment(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Environment", "as", reading.as, options, done)
+end
+
+function read.ConfirmSpawn(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ConfirmSpawn", "b", calls.reading.b, options, done)
+end
+
+function read.ShowStatus(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ShowStatus", "b", calls.reading.b, options, done)
+end
+
+function read.UnitPath(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "UnitPath", "as", reading.as, options, done)
+end
+
+function read.DefaultStandardOutput(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultStandardOutput", "s", calls.reading.s, options, done)
+end
+
+function read.DefaultStandardError(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultStandardError", "s", calls.reading.s, options, done)
+end
+
+function read.WatchdogDevice(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "WatchdogDevice", "s", calls.reading.s, options, done)
+end
+
+function read.WatchdogLastPingTimestamp(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "WatchdogLastPingTimestamp", "t", calls.reading.t, options, done)
+end
+
+function read.WatchdogLastPingTimestampMonotonic(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "WatchdogLastPingTimestampMonotonic", "t", calls.reading.t, options, done)
+end
+
+function read.RuntimeWatchdogUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "RuntimeWatchdogUSec", "t", calls.reading.t, options, done)
+end
+
+function write.RuntimeWatchdogUSec(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "RuntimeWatchdogUSec", "t", function(to)
+		--: is(to, wire.Writer)
+		to:t(value)
+	end, options, done)
+end
+
+function read.RuntimeWatchdogPreUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "RuntimeWatchdogPreUSec", "t", calls.reading.t, options, done)
+end
+
+function write.RuntimeWatchdogPreUSec(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "RuntimeWatchdogPreUSec", "t", function(to)
+		--: is(to, wire.Writer)
+		to:t(value)
+	end, options, done)
+end
+
+function read.RuntimeWatchdogPreGovernor(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "RuntimeWatchdogPreGovernor", "s", calls.reading.s, options, done)
+end
+
+function write.RuntimeWatchdogPreGovernor(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "RuntimeWatchdogPreGovernor", "s", function(to)
+		--: is(to, wire.Writer)
+		to:s(value)
+	end, options, done)
+end
+
+function read.RebootWatchdogUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "RebootWatchdogUSec", "t", calls.reading.t, options, done)
+end
+
+function write.RebootWatchdogUSec(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "RebootWatchdogUSec", "t", function(to)
+		--: is(to, wire.Writer)
+		to:t(value)
+	end, options, done)
+end
+
+function read.KExecWatchdogUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "KExecWatchdogUSec", "t", calls.reading.t, options, done)
+end
+
+function write.KExecWatchdogUSec(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, wire.Whole)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "KExecWatchdogUSec", "t", function(to)
+		--: is(to, wire.Writer)
+		to:t(value)
+	end, options, done)
+end
+
+function read.ServiceWatchdogs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ServiceWatchdogs", "b", calls.reading.b, options, done)
+end
+
+function write.ServiceWatchdogs(object, value, options, done)
+	--: is(object, services.Object)
+	--: is(value, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.write(object, NAME, "ServiceWatchdogs", "b", function(to)
+		--: is(to, wire.Writer)
+		to:b(value)
+	end, options, done)
+end
+
+function read.ControlGroup(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ControlGroup", "s", calls.reading.s, options, done)
+end
+
+function read.SystemState(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SystemState", "s", calls.reading.s, options, done)
+end
+
+function read.ExitCode(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ExitCode", "y", calls.reading.y, options, done)
+end
+
+function read.DefaultTimerAccuracyUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultTimerAccuracyUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultTimeoutStartUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultTimeoutStartUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultTimeoutStopUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultTimeoutStopUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultTimeoutAbortUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultTimeoutAbortUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultDeviceTimeoutUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultDeviceTimeoutUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultRestartUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultRestartUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultStartLimitIntervalUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultStartLimitIntervalUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultStartLimitBurst(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultStartLimitBurst", "u", calls.reading.u, options, done)
+end
+
+function read.EventLoopRateLimitIntervalUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "EventLoopRateLimitIntervalUSec", "t", calls.reading.t, options, done)
+end
+
+function read.EventLoopRateLimitBurst(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "EventLoopRateLimitBurst", "u", calls.reading.u, options, done)
+end
+
+function read.DefaultIOAccounting(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultIOAccounting", "b", calls.reading.b, options, done)
+end
+
+function read.DefaultIPAccounting(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultIPAccounting", "b", calls.reading.b, options, done)
+end
+
+function read.DefaultMemoryAccounting(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultMemoryAccounting", "b", calls.reading.b, options, done)
+end
+
+function read.DefaultTasksAccounting(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultTasksAccounting", "b", calls.reading.b, options, done)
+end
+
+function read.DefaultLimitCPU(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitCPU", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitCPUSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitCPUSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitFSIZE(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitFSIZE", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitFSIZESoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitFSIZESoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitDATA(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitDATA", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitDATASoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitDATASoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitSTACK(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitSTACK", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitSTACKSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitSTACKSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitCORE(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitCORE", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitCORESoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitCORESoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitRSS(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitRSS", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitRSSSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitRSSSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitNOFILE(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitNOFILE", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitNOFILESoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitNOFILESoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitAS(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitAS", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitASSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitASSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitNPROC(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitNPROC", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitNPROCSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitNPROCSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitMEMLOCK(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitMEMLOCK", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitMEMLOCKSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitMEMLOCKSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitLOCKS(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitLOCKS", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitLOCKSSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitLOCKSSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitSIGPENDING(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitSIGPENDING", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitSIGPENDINGSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitSIGPENDINGSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitMSGQUEUE(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitMSGQUEUE", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitMSGQUEUESoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitMSGQUEUESoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitNICE(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitNICE", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitNICESoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitNICESoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitRTPRIO(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitRTPRIO", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitRTPRIOSoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitRTPRIOSoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitRTTIME(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitRTTIME", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultLimitRTTIMESoft(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultLimitRTTIMESoft", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultTasksMax(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultTasksMax", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultMemoryPressureThresholdUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultMemoryPressureThresholdUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultMemoryPressureWatch(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultMemoryPressureWatch", "s", calls.reading.s, options, done)
+end
+
+function read.DefaultCPUPressureThresholdUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultCPUPressureThresholdUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultCPUPressureWatch(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultCPUPressureWatch", "s", calls.reading.s, options, done)
+end
+
+function read.DefaultIOPressureThresholdUSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultIOPressureThresholdUSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultIOPressureWatch(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultIOPressureWatch", "s", calls.reading.s, options, done)
+end
+
+function read.TimerSlackNSec(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "TimerSlackNSec", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultOOMPolicy(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultOOMPolicy", "s", calls.reading.s, options, done)
+end
+
+function read.DefaultOOMScoreAdjust(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultOOMScoreAdjust", "i", calls.reading.i, options, done)
+end
+
+function read.DefaultRestrictSUIDSGID(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultRestrictSUIDSGID", "b", calls.reading.b, options, done)
+end
+
+function read.CtrlAltDelBurstAction(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "CtrlAltDelBurstAction", "s", calls.reading.s, options, done)
+end
+
+function read.SoftRebootsCount(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SoftRebootsCount", "u", calls.reading.u, options, done)
+end
+
+function read.KExecCount(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "KExecCount", "u", calls.reading.u, options, done)
+end
+
+function read.ReloadCount(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ReloadCount", "t", calls.reading.t, options, done)
+end
+
+function read.DefaultMemoryZSwapWriteback(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultMemoryZSwapWriteback", "b", calls.reading.b, options, done)
+end
+
+local ROWS = {
+	["Version"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Version = from:s()
+	end },
+	["Features"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Features = from:s()
+	end },
+	["Virtualization"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Virtualization = from:s()
+	end },
+	["ConfidentialVirtualization"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ConfidentialVirtualization = from:s()
+	end },
+	["Architecture"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Architecture = from:s()
+	end },
+	["Tainted"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Tainted = from:s()
+	end },
+	["FirmwareTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.FirmwareTimestamp = from:t()
+	end },
+	["FirmwareTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.FirmwareTimestampMonotonic = from:t()
+	end },
+	["LoaderTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.LoaderTimestamp = from:t()
+	end },
+	["LoaderTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.LoaderTimestampMonotonic = from:t()
+	end },
+	["KernelTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.KernelTimestamp = from:t()
+	end },
+	["KernelTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.KernelTimestampMonotonic = from:t()
+	end },
+	["InitRDTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDTimestamp = from:t()
+	end },
+	["InitRDTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDTimestampMonotonic = from:t()
+	end },
+	["UserspaceTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UserspaceTimestamp = from:t()
+	end },
+	["UserspaceTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UserspaceTimestampMonotonic = from:t()
+	end },
+	["FinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.FinishTimestamp = from:t()
+	end },
+	["FinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.FinishTimestampMonotonic = from:t()
+	end },
+	["ShutdownStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ShutdownStartTimestamp = from:t()
+	end },
+	["ShutdownStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ShutdownStartTimestampMonotonic = from:t()
+	end },
+	["ShutdownFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ShutdownFinishTimestamp = from:t()
+	end },
+	["ShutdownFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ShutdownFinishTimestampMonotonic = from:t()
+	end },
+	["PreviousShutdownStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownStartTimestamp = from:t()
+	end },
+	["PreviousShutdownStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownStartTimestampMonotonic = from:t()
+	end },
+	["PreviousShutdownFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownFinishTimestamp = from:t()
+	end },
+	["PreviousShutdownFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownFinishTimestampMonotonic = from:t()
+	end },
+	["PreviousShutdownLateStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownLateStartTimestamp = from:t()
+	end },
+	["PreviousShutdownLateStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownLateStartTimestampMonotonic = from:t()
+	end },
+	["PreviousShutdownLateFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownLateFinishTimestamp = from:t()
+	end },
+	["PreviousShutdownLateFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.PreviousShutdownLateFinishTimestampMonotonic = from:t()
+	end },
+	["SecurityStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SecurityStartTimestamp = from:t()
+	end },
+	["SecurityStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SecurityStartTimestampMonotonic = from:t()
+	end },
+	["SecurityFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SecurityFinishTimestamp = from:t()
+	end },
+	["SecurityFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SecurityFinishTimestampMonotonic = from:t()
+	end },
+	["GeneratorsStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.GeneratorsStartTimestamp = from:t()
+	end },
+	["GeneratorsStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.GeneratorsStartTimestampMonotonic = from:t()
+	end },
+	["GeneratorsFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.GeneratorsFinishTimestamp = from:t()
+	end },
+	["GeneratorsFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.GeneratorsFinishTimestampMonotonic = from:t()
+	end },
+	["UnitsLoadStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UnitsLoadStartTimestamp = from:t()
+	end },
+	["UnitsLoadStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UnitsLoadStartTimestampMonotonic = from:t()
+	end },
+	["UnitsLoadFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UnitsLoadFinishTimestamp = from:t()
+	end },
+	["UnitsLoadFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UnitsLoadFinishTimestampMonotonic = from:t()
+	end },
+	["UnitsLoadTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UnitsLoadTimestamp = from:t()
+	end },
+	["UnitsLoadTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UnitsLoadTimestampMonotonic = from:t()
+	end },
+	["InitRDSecurityStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDSecurityStartTimestamp = from:t()
+	end },
+	["InitRDSecurityStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDSecurityStartTimestampMonotonic = from:t()
+	end },
+	["InitRDSecurityFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDSecurityFinishTimestamp = from:t()
+	end },
+	["InitRDSecurityFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDSecurityFinishTimestampMonotonic = from:t()
+	end },
+	["InitRDGeneratorsStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDGeneratorsStartTimestamp = from:t()
+	end },
+	["InitRDGeneratorsStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDGeneratorsStartTimestampMonotonic = from:t()
+	end },
+	["InitRDGeneratorsFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDGeneratorsFinishTimestamp = from:t()
+	end },
+	["InitRDGeneratorsFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDGeneratorsFinishTimestampMonotonic = from:t()
+	end },
+	["InitRDUnitsLoadStartTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDUnitsLoadStartTimestamp = from:t()
+	end },
+	["InitRDUnitsLoadStartTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDUnitsLoadStartTimestampMonotonic = from:t()
+	end },
+	["InitRDUnitsLoadFinishTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDUnitsLoadFinishTimestamp = from:t()
+	end },
+	["InitRDUnitsLoadFinishTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.InitRDUnitsLoadFinishTimestampMonotonic = from:t()
+	end },
+	["LogLevel"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.LogLevel = from:s()
+	end },
+	["LogTarget"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.LogTarget = from:s()
+	end },
+	["NNames"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.NNames = from:u()
+	end },
+	["NFailedUnits"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.NFailedUnits = from:u()
+	end },
+	["NJobs"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.NJobs = from:u()
+	end },
+	["NInstalledJobs"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.NInstalledJobs = from:u()
+	end },
+	["NFailedJobs"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.NFailedJobs = from:u()
+	end },
+	["TransactionsWithOrderingCycle"] = { signature = "at", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.TransactionsWithOrderingCycle = reading.at(from)
+	end },
+	["Progress"] = { signature = "d", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Progress = from:d()
+	end },
+	["Environment"] = { signature = "as", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Environment = reading.as(from)
+	end },
+	["ConfirmSpawn"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ConfirmSpawn = from:b()
+	end },
+	["ShowStatus"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ShowStatus = from:b()
+	end },
+	["UnitPath"] = { signature = "as", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.UnitPath = reading.as(from)
+	end },
+	["DefaultStandardOutput"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultStandardOutput = from:s()
+	end },
+	["DefaultStandardError"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultStandardError = from:s()
+	end },
+	["WatchdogDevice"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.WatchdogDevice = from:s()
+	end },
+	["WatchdogLastPingTimestamp"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.WatchdogLastPingTimestamp = from:t()
+	end },
+	["WatchdogLastPingTimestampMonotonic"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.WatchdogLastPingTimestampMonotonic = from:t()
+	end },
+	["RuntimeWatchdogUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.RuntimeWatchdogUSec = from:t()
+	end },
+	["RuntimeWatchdogPreUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.RuntimeWatchdogPreUSec = from:t()
+	end },
+	["RuntimeWatchdogPreGovernor"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.RuntimeWatchdogPreGovernor = from:s()
+	end },
+	["RebootWatchdogUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.RebootWatchdogUSec = from:t()
+	end },
+	["KExecWatchdogUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.KExecWatchdogUSec = from:t()
+	end },
+	["ServiceWatchdogs"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ServiceWatchdogs = from:b()
+	end },
+	["ControlGroup"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ControlGroup = from:s()
+	end },
+	["SystemState"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SystemState = from:s()
+	end },
+	["ExitCode"] = { signature = "y", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ExitCode = from:y()
+	end },
+	["DefaultTimerAccuracyUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultTimerAccuracyUSec = from:t()
+	end },
+	["DefaultTimeoutStartUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultTimeoutStartUSec = from:t()
+	end },
+	["DefaultTimeoutStopUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultTimeoutStopUSec = from:t()
+	end },
+	["DefaultTimeoutAbortUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultTimeoutAbortUSec = from:t()
+	end },
+	["DefaultDeviceTimeoutUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultDeviceTimeoutUSec = from:t()
+	end },
+	["DefaultRestartUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultRestartUSec = from:t()
+	end },
+	["DefaultStartLimitIntervalUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultStartLimitIntervalUSec = from:t()
+	end },
+	["DefaultStartLimitBurst"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultStartLimitBurst = from:u()
+	end },
+	["EventLoopRateLimitIntervalUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.EventLoopRateLimitIntervalUSec = from:t()
+	end },
+	["EventLoopRateLimitBurst"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.EventLoopRateLimitBurst = from:u()
+	end },
+	["DefaultIOAccounting"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultIOAccounting = from:b()
+	end },
+	["DefaultIPAccounting"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultIPAccounting = from:b()
+	end },
+	["DefaultMemoryAccounting"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultMemoryAccounting = from:b()
+	end },
+	["DefaultTasksAccounting"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultTasksAccounting = from:b()
+	end },
+	["DefaultLimitCPU"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitCPU = from:t()
+	end },
+	["DefaultLimitCPUSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitCPUSoft = from:t()
+	end },
+	["DefaultLimitFSIZE"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitFSIZE = from:t()
+	end },
+	["DefaultLimitFSIZESoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitFSIZESoft = from:t()
+	end },
+	["DefaultLimitDATA"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitDATA = from:t()
+	end },
+	["DefaultLimitDATASoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitDATASoft = from:t()
+	end },
+	["DefaultLimitSTACK"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitSTACK = from:t()
+	end },
+	["DefaultLimitSTACKSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitSTACKSoft = from:t()
+	end },
+	["DefaultLimitCORE"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitCORE = from:t()
+	end },
+	["DefaultLimitCORESoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitCORESoft = from:t()
+	end },
+	["DefaultLimitRSS"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitRSS = from:t()
+	end },
+	["DefaultLimitRSSSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitRSSSoft = from:t()
+	end },
+	["DefaultLimitNOFILE"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitNOFILE = from:t()
+	end },
+	["DefaultLimitNOFILESoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitNOFILESoft = from:t()
+	end },
+	["DefaultLimitAS"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitAS = from:t()
+	end },
+	["DefaultLimitASSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitASSoft = from:t()
+	end },
+	["DefaultLimitNPROC"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitNPROC = from:t()
+	end },
+	["DefaultLimitNPROCSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitNPROCSoft = from:t()
+	end },
+	["DefaultLimitMEMLOCK"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitMEMLOCK = from:t()
+	end },
+	["DefaultLimitMEMLOCKSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitMEMLOCKSoft = from:t()
+	end },
+	["DefaultLimitLOCKS"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitLOCKS = from:t()
+	end },
+	["DefaultLimitLOCKSSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitLOCKSSoft = from:t()
+	end },
+	["DefaultLimitSIGPENDING"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitSIGPENDING = from:t()
+	end },
+	["DefaultLimitSIGPENDINGSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitSIGPENDINGSoft = from:t()
+	end },
+	["DefaultLimitMSGQUEUE"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitMSGQUEUE = from:t()
+	end },
+	["DefaultLimitMSGQUEUESoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitMSGQUEUESoft = from:t()
+	end },
+	["DefaultLimitNICE"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitNICE = from:t()
+	end },
+	["DefaultLimitNICESoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitNICESoft = from:t()
+	end },
+	["DefaultLimitRTPRIO"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitRTPRIO = from:t()
+	end },
+	["DefaultLimitRTPRIOSoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitRTPRIOSoft = from:t()
+	end },
+	["DefaultLimitRTTIME"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitRTTIME = from:t()
+	end },
+	["DefaultLimitRTTIMESoft"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultLimitRTTIMESoft = from:t()
+	end },
+	["DefaultTasksMax"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultTasksMax = from:t()
+	end },
+	["DefaultMemoryPressureThresholdUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultMemoryPressureThresholdUSec = from:t()
+	end },
+	["DefaultMemoryPressureWatch"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultMemoryPressureWatch = from:s()
+	end },
+	["DefaultCPUPressureThresholdUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultCPUPressureThresholdUSec = from:t()
+	end },
+	["DefaultCPUPressureWatch"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultCPUPressureWatch = from:s()
+	end },
+	["DefaultIOPressureThresholdUSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultIOPressureThresholdUSec = from:t()
+	end },
+	["DefaultIOPressureWatch"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultIOPressureWatch = from:s()
+	end },
+	["TimerSlackNSec"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.TimerSlackNSec = from:t()
+	end },
+	["DefaultOOMPolicy"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultOOMPolicy = from:s()
+	end },
+	["DefaultOOMScoreAdjust"] = { signature = "i", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultOOMScoreAdjust = from:i()
+	end },
+	["DefaultRestrictSUIDSGID"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultRestrictSUIDSGID = from:b()
+	end },
+	["CtrlAltDelBurstAction"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.CtrlAltDelBurstAction = from:s()
+	end },
+	["SoftRebootsCount"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SoftRebootsCount = from:u()
+	end },
+	["KExecCount"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.KExecCount = from:u()
+	end },
+	["ReloadCount"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ReloadCount = from:t()
+	end },
+	["DefaultMemoryZSwapWriteback"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultMemoryZSwapWriteback = from:b()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		Version = calls.newer(all.Version, old.Version),
+		Features = calls.newer(all.Features, old.Features),
+		Virtualization = calls.newer(all.Virtualization, old.Virtualization),
+		ConfidentialVirtualization = calls.newer(all.ConfidentialVirtualization, old.ConfidentialVirtualization),
+		Architecture = calls.newer(all.Architecture, old.Architecture),
+		Tainted = calls.newer(all.Tainted, old.Tainted),
+		FirmwareTimestamp = calls.newer(all.FirmwareTimestamp, old.FirmwareTimestamp),
+		FirmwareTimestampMonotonic = calls.newer(all.FirmwareTimestampMonotonic, old.FirmwareTimestampMonotonic),
+		LoaderTimestamp = calls.newer(all.LoaderTimestamp, old.LoaderTimestamp),
+		LoaderTimestampMonotonic = calls.newer(all.LoaderTimestampMonotonic, old.LoaderTimestampMonotonic),
+		KernelTimestamp = calls.newer(all.KernelTimestamp, old.KernelTimestamp),
+		KernelTimestampMonotonic = calls.newer(all.KernelTimestampMonotonic, old.KernelTimestampMonotonic),
+		InitRDTimestamp = calls.newer(all.InitRDTimestamp, old.InitRDTimestamp),
+		InitRDTimestampMonotonic = calls.newer(all.InitRDTimestampMonotonic, old.InitRDTimestampMonotonic),
+		UserspaceTimestamp = calls.newer(all.UserspaceTimestamp, old.UserspaceTimestamp),
+		UserspaceTimestampMonotonic = calls.newer(all.UserspaceTimestampMonotonic, old.UserspaceTimestampMonotonic),
+		FinishTimestamp = calls.newer(all.FinishTimestamp, old.FinishTimestamp),
+		FinishTimestampMonotonic = calls.newer(all.FinishTimestampMonotonic, old.FinishTimestampMonotonic),
+		ShutdownStartTimestamp = calls.newer(all.ShutdownStartTimestamp, old.ShutdownStartTimestamp),
+		ShutdownStartTimestampMonotonic = calls.newer(all.ShutdownStartTimestampMonotonic, old.ShutdownStartTimestampMonotonic),
+		ShutdownFinishTimestamp = calls.newer(all.ShutdownFinishTimestamp, old.ShutdownFinishTimestamp),
+		ShutdownFinishTimestampMonotonic = calls.newer(all.ShutdownFinishTimestampMonotonic, old.ShutdownFinishTimestampMonotonic),
+		PreviousShutdownStartTimestamp = calls.newer(all.PreviousShutdownStartTimestamp, old.PreviousShutdownStartTimestamp),
+		PreviousShutdownStartTimestampMonotonic = calls.newer(all.PreviousShutdownStartTimestampMonotonic, old.PreviousShutdownStartTimestampMonotonic),
+		PreviousShutdownFinishTimestamp = calls.newer(all.PreviousShutdownFinishTimestamp, old.PreviousShutdownFinishTimestamp),
+		PreviousShutdownFinishTimestampMonotonic = calls.newer(all.PreviousShutdownFinishTimestampMonotonic, old.PreviousShutdownFinishTimestampMonotonic),
+		PreviousShutdownLateStartTimestamp = calls.newer(all.PreviousShutdownLateStartTimestamp, old.PreviousShutdownLateStartTimestamp),
+		PreviousShutdownLateStartTimestampMonotonic = calls.newer(all.PreviousShutdownLateStartTimestampMonotonic, old.PreviousShutdownLateStartTimestampMonotonic),
+		PreviousShutdownLateFinishTimestamp = calls.newer(all.PreviousShutdownLateFinishTimestamp, old.PreviousShutdownLateFinishTimestamp),
+		PreviousShutdownLateFinishTimestampMonotonic = calls.newer(all.PreviousShutdownLateFinishTimestampMonotonic, old.PreviousShutdownLateFinishTimestampMonotonic),
+		SecurityStartTimestamp = calls.newer(all.SecurityStartTimestamp, old.SecurityStartTimestamp),
+		SecurityStartTimestampMonotonic = calls.newer(all.SecurityStartTimestampMonotonic, old.SecurityStartTimestampMonotonic),
+		SecurityFinishTimestamp = calls.newer(all.SecurityFinishTimestamp, old.SecurityFinishTimestamp),
+		SecurityFinishTimestampMonotonic = calls.newer(all.SecurityFinishTimestampMonotonic, old.SecurityFinishTimestampMonotonic),
+		GeneratorsStartTimestamp = calls.newer(all.GeneratorsStartTimestamp, old.GeneratorsStartTimestamp),
+		GeneratorsStartTimestampMonotonic = calls.newer(all.GeneratorsStartTimestampMonotonic, old.GeneratorsStartTimestampMonotonic),
+		GeneratorsFinishTimestamp = calls.newer(all.GeneratorsFinishTimestamp, old.GeneratorsFinishTimestamp),
+		GeneratorsFinishTimestampMonotonic = calls.newer(all.GeneratorsFinishTimestampMonotonic, old.GeneratorsFinishTimestampMonotonic),
+		UnitsLoadStartTimestamp = calls.newer(all.UnitsLoadStartTimestamp, old.UnitsLoadStartTimestamp),
+		UnitsLoadStartTimestampMonotonic = calls.newer(all.UnitsLoadStartTimestampMonotonic, old.UnitsLoadStartTimestampMonotonic),
+		UnitsLoadFinishTimestamp = calls.newer(all.UnitsLoadFinishTimestamp, old.UnitsLoadFinishTimestamp),
+		UnitsLoadFinishTimestampMonotonic = calls.newer(all.UnitsLoadFinishTimestampMonotonic, old.UnitsLoadFinishTimestampMonotonic),
+		UnitsLoadTimestamp = calls.newer(all.UnitsLoadTimestamp, old.UnitsLoadTimestamp),
+		UnitsLoadTimestampMonotonic = calls.newer(all.UnitsLoadTimestampMonotonic, old.UnitsLoadTimestampMonotonic),
+		InitRDSecurityStartTimestamp = calls.newer(all.InitRDSecurityStartTimestamp, old.InitRDSecurityStartTimestamp),
+		InitRDSecurityStartTimestampMonotonic = calls.newer(all.InitRDSecurityStartTimestampMonotonic, old.InitRDSecurityStartTimestampMonotonic),
+		InitRDSecurityFinishTimestamp = calls.newer(all.InitRDSecurityFinishTimestamp, old.InitRDSecurityFinishTimestamp),
+		InitRDSecurityFinishTimestampMonotonic = calls.newer(all.InitRDSecurityFinishTimestampMonotonic, old.InitRDSecurityFinishTimestampMonotonic),
+		InitRDGeneratorsStartTimestamp = calls.newer(all.InitRDGeneratorsStartTimestamp, old.InitRDGeneratorsStartTimestamp),
+		InitRDGeneratorsStartTimestampMonotonic = calls.newer(all.InitRDGeneratorsStartTimestampMonotonic, old.InitRDGeneratorsStartTimestampMonotonic),
+		InitRDGeneratorsFinishTimestamp = calls.newer(all.InitRDGeneratorsFinishTimestamp, old.InitRDGeneratorsFinishTimestamp),
+		InitRDGeneratorsFinishTimestampMonotonic = calls.newer(all.InitRDGeneratorsFinishTimestampMonotonic, old.InitRDGeneratorsFinishTimestampMonotonic),
+		InitRDUnitsLoadStartTimestamp = calls.newer(all.InitRDUnitsLoadStartTimestamp, old.InitRDUnitsLoadStartTimestamp),
+		InitRDUnitsLoadStartTimestampMonotonic = calls.newer(all.InitRDUnitsLoadStartTimestampMonotonic, old.InitRDUnitsLoadStartTimestampMonotonic),
+		InitRDUnitsLoadFinishTimestamp = calls.newer(all.InitRDUnitsLoadFinishTimestamp, old.InitRDUnitsLoadFinishTimestamp),
+		InitRDUnitsLoadFinishTimestampMonotonic = calls.newer(all.InitRDUnitsLoadFinishTimestampMonotonic, old.InitRDUnitsLoadFinishTimestampMonotonic),
+		LogLevel = calls.newer(all.LogLevel, old.LogLevel),
+		LogTarget = calls.newer(all.LogTarget, old.LogTarget),
+		NNames = calls.newer(all.NNames, old.NNames),
+		NFailedUnits = calls.newer(all.NFailedUnits, old.NFailedUnits),
+		NJobs = calls.newer(all.NJobs, old.NJobs),
+		NInstalledJobs = calls.newer(all.NInstalledJobs, old.NInstalledJobs),
+		NFailedJobs = calls.newer(all.NFailedJobs, old.NFailedJobs),
+		TransactionsWithOrderingCycle = calls.newer(all.TransactionsWithOrderingCycle, old.TransactionsWithOrderingCycle),
+		Progress = calls.newer(all.Progress, old.Progress),
+		Environment = calls.newer(all.Environment, old.Environment),
+		ConfirmSpawn = calls.newer(all.ConfirmSpawn, old.ConfirmSpawn),
+		ShowStatus = calls.newer(all.ShowStatus, old.ShowStatus),
+		UnitPath = calls.newer(all.UnitPath, old.UnitPath),
+		DefaultStandardOutput = calls.newer(all.DefaultStandardOutput, old.DefaultStandardOutput),
+		DefaultStandardError = calls.newer(all.DefaultStandardError, old.DefaultStandardError),
+		WatchdogDevice = calls.newer(all.WatchdogDevice, old.WatchdogDevice),
+		WatchdogLastPingTimestamp = calls.newer(all.WatchdogLastPingTimestamp, old.WatchdogLastPingTimestamp),
+		WatchdogLastPingTimestampMonotonic = calls.newer(all.WatchdogLastPingTimestampMonotonic, old.WatchdogLastPingTimestampMonotonic),
+		RuntimeWatchdogUSec = calls.newer(all.RuntimeWatchdogUSec, old.RuntimeWatchdogUSec),
+		RuntimeWatchdogPreUSec = calls.newer(all.RuntimeWatchdogPreUSec, old.RuntimeWatchdogPreUSec),
+		RuntimeWatchdogPreGovernor = calls.newer(all.RuntimeWatchdogPreGovernor, old.RuntimeWatchdogPreGovernor),
+		RebootWatchdogUSec = calls.newer(all.RebootWatchdogUSec, old.RebootWatchdogUSec),
+		KExecWatchdogUSec = calls.newer(all.KExecWatchdogUSec, old.KExecWatchdogUSec),
+		ServiceWatchdogs = calls.newer(all.ServiceWatchdogs, old.ServiceWatchdogs),
+		ControlGroup = calls.newer(all.ControlGroup, old.ControlGroup),
+		SystemState = calls.newer(all.SystemState, old.SystemState),
+		ExitCode = calls.newer(all.ExitCode, old.ExitCode),
+		DefaultTimerAccuracyUSec = calls.newer(all.DefaultTimerAccuracyUSec, old.DefaultTimerAccuracyUSec),
+		DefaultTimeoutStartUSec = calls.newer(all.DefaultTimeoutStartUSec, old.DefaultTimeoutStartUSec),
+		DefaultTimeoutStopUSec = calls.newer(all.DefaultTimeoutStopUSec, old.DefaultTimeoutStopUSec),
+		DefaultTimeoutAbortUSec = calls.newer(all.DefaultTimeoutAbortUSec, old.DefaultTimeoutAbortUSec),
+		DefaultDeviceTimeoutUSec = calls.newer(all.DefaultDeviceTimeoutUSec, old.DefaultDeviceTimeoutUSec),
+		DefaultRestartUSec = calls.newer(all.DefaultRestartUSec, old.DefaultRestartUSec),
+		DefaultStartLimitIntervalUSec = calls.newer(all.DefaultStartLimitIntervalUSec, old.DefaultStartLimitIntervalUSec),
+		DefaultStartLimitBurst = calls.newer(all.DefaultStartLimitBurst, old.DefaultStartLimitBurst),
+		EventLoopRateLimitIntervalUSec = calls.newer(all.EventLoopRateLimitIntervalUSec, old.EventLoopRateLimitIntervalUSec),
+		EventLoopRateLimitBurst = calls.newer(all.EventLoopRateLimitBurst, old.EventLoopRateLimitBurst),
+		DefaultIOAccounting = calls.newer(all.DefaultIOAccounting, old.DefaultIOAccounting),
+		DefaultIPAccounting = calls.newer(all.DefaultIPAccounting, old.DefaultIPAccounting),
+		DefaultMemoryAccounting = calls.newer(all.DefaultMemoryAccounting, old.DefaultMemoryAccounting),
+		DefaultTasksAccounting = calls.newer(all.DefaultTasksAccounting, old.DefaultTasksAccounting),
+		DefaultLimitCPU = calls.newer(all.DefaultLimitCPU, old.DefaultLimitCPU),
+		DefaultLimitCPUSoft = calls.newer(all.DefaultLimitCPUSoft, old.DefaultLimitCPUSoft),
+		DefaultLimitFSIZE = calls.newer(all.DefaultLimitFSIZE, old.DefaultLimitFSIZE),
+		DefaultLimitFSIZESoft = calls.newer(all.DefaultLimitFSIZESoft, old.DefaultLimitFSIZESoft),
+		DefaultLimitDATA = calls.newer(all.DefaultLimitDATA, old.DefaultLimitDATA),
+		DefaultLimitDATASoft = calls.newer(all.DefaultLimitDATASoft, old.DefaultLimitDATASoft),
+		DefaultLimitSTACK = calls.newer(all.DefaultLimitSTACK, old.DefaultLimitSTACK),
+		DefaultLimitSTACKSoft = calls.newer(all.DefaultLimitSTACKSoft, old.DefaultLimitSTACKSoft),
+		DefaultLimitCORE = calls.newer(all.DefaultLimitCORE, old.DefaultLimitCORE),
+		DefaultLimitCORESoft = calls.newer(all.DefaultLimitCORESoft, old.DefaultLimitCORESoft),
+		DefaultLimitRSS = calls.newer(all.DefaultLimitRSS, old.DefaultLimitRSS),
+		DefaultLimitRSSSoft = calls.newer(all.DefaultLimitRSSSoft, old.DefaultLimitRSSSoft),
+		DefaultLimitNOFILE = calls.newer(all.DefaultLimitNOFILE, old.DefaultLimitNOFILE),
+		DefaultLimitNOFILESoft = calls.newer(all.DefaultLimitNOFILESoft, old.DefaultLimitNOFILESoft),
+		DefaultLimitAS = calls.newer(all.DefaultLimitAS, old.DefaultLimitAS),
+		DefaultLimitASSoft = calls.newer(all.DefaultLimitASSoft, old.DefaultLimitASSoft),
+		DefaultLimitNPROC = calls.newer(all.DefaultLimitNPROC, old.DefaultLimitNPROC),
+		DefaultLimitNPROCSoft = calls.newer(all.DefaultLimitNPROCSoft, old.DefaultLimitNPROCSoft),
+		DefaultLimitMEMLOCK = calls.newer(all.DefaultLimitMEMLOCK, old.DefaultLimitMEMLOCK),
+		DefaultLimitMEMLOCKSoft = calls.newer(all.DefaultLimitMEMLOCKSoft, old.DefaultLimitMEMLOCKSoft),
+		DefaultLimitLOCKS = calls.newer(all.DefaultLimitLOCKS, old.DefaultLimitLOCKS),
+		DefaultLimitLOCKSSoft = calls.newer(all.DefaultLimitLOCKSSoft, old.DefaultLimitLOCKSSoft),
+		DefaultLimitSIGPENDING = calls.newer(all.DefaultLimitSIGPENDING, old.DefaultLimitSIGPENDING),
+		DefaultLimitSIGPENDINGSoft = calls.newer(all.DefaultLimitSIGPENDINGSoft, old.DefaultLimitSIGPENDINGSoft),
+		DefaultLimitMSGQUEUE = calls.newer(all.DefaultLimitMSGQUEUE, old.DefaultLimitMSGQUEUE),
+		DefaultLimitMSGQUEUESoft = calls.newer(all.DefaultLimitMSGQUEUESoft, old.DefaultLimitMSGQUEUESoft),
+		DefaultLimitNICE = calls.newer(all.DefaultLimitNICE, old.DefaultLimitNICE),
+		DefaultLimitNICESoft = calls.newer(all.DefaultLimitNICESoft, old.DefaultLimitNICESoft),
+		DefaultLimitRTPRIO = calls.newer(all.DefaultLimitRTPRIO, old.DefaultLimitRTPRIO),
+		DefaultLimitRTPRIOSoft = calls.newer(all.DefaultLimitRTPRIOSoft, old.DefaultLimitRTPRIOSoft),
+		DefaultLimitRTTIME = calls.newer(all.DefaultLimitRTTIME, old.DefaultLimitRTTIME),
+		DefaultLimitRTTIMESoft = calls.newer(all.DefaultLimitRTTIMESoft, old.DefaultLimitRTTIMESoft),
+		DefaultTasksMax = calls.newer(all.DefaultTasksMax, old.DefaultTasksMax),
+		DefaultMemoryPressureThresholdUSec = calls.newer(all.DefaultMemoryPressureThresholdUSec, old.DefaultMemoryPressureThresholdUSec),
+		DefaultMemoryPressureWatch = calls.newer(all.DefaultMemoryPressureWatch, old.DefaultMemoryPressureWatch),
+		DefaultCPUPressureThresholdUSec = calls.newer(all.DefaultCPUPressureThresholdUSec, old.DefaultCPUPressureThresholdUSec),
+		DefaultCPUPressureWatch = calls.newer(all.DefaultCPUPressureWatch, old.DefaultCPUPressureWatch),
+		DefaultIOPressureThresholdUSec = calls.newer(all.DefaultIOPressureThresholdUSec, old.DefaultIOPressureThresholdUSec),
+		DefaultIOPressureWatch = calls.newer(all.DefaultIOPressureWatch, old.DefaultIOPressureWatch),
+		TimerSlackNSec = calls.newer(all.TimerSlackNSec, old.TimerSlackNSec),
+		DefaultOOMPolicy = calls.newer(all.DefaultOOMPolicy, old.DefaultOOMPolicy),
+		DefaultOOMScoreAdjust = calls.newer(all.DefaultOOMScoreAdjust, old.DefaultOOMScoreAdjust),
+		DefaultRestrictSUIDSGID = calls.newer(all.DefaultRestrictSUIDSGID, old.DefaultRestrictSUIDSGID),
+		CtrlAltDelBurstAction = calls.newer(all.CtrlAltDelBurstAction, old.CtrlAltDelBurstAction),
+		SoftRebootsCount = calls.newer(all.SoftRebootsCount, old.SoftRebootsCount),
+		KExecCount = calls.newer(all.KExecCount, old.KExecCount),
+		ReloadCount = calls.newer(all.ReloadCount, old.ReloadCount),
+		DefaultMemoryZSwapWriteback = calls.newer(all.DefaultMemoryZSwapWriteback, old.DefaultMemoryZSwapWriteback)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, write = write, hear = hear, NAME = NAME, follow = follow }

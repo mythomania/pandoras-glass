@@ -1,0 +1,74 @@
+-- org.freedesktop.Application, made by tools/dbus/write.lua from data/dbus/org.freedesktop.Application.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.Application"
+
+local call = {}
+local writing = {}
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function writing.av(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(values.Variant))
+	wire.write_items(to, 1, value, values.write_variant)
+end
+
+function call.Activate(object, platform_data, options, done)
+	--: is(object, services.Object)
+	--: is(platform_data, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Activate", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, platform_data)
+	end }, "", calls.nothing, done)
+end
+
+function call.Open(object, uris, platform_data, options, done)
+	--: is(object, services.Object)
+	--: is(uris, List(String))
+	--: is(platform_data, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Open", signature = "asa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, uris)
+		writing.aDsvE(to, platform_data)
+	end }, "", calls.nothing, done)
+end
+
+function call.ActivateAction(object, action_name, parameter, platform_data, options, done)
+	--: is(object, services.Object)
+	--: is(action_name, String)
+	--: is(parameter, List(values.Variant))
+	--: is(platform_data, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ActivateAction", signature = "sava{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(action_name)
+		writing.av(to, parameter)
+		writing.aDsvE(to, platform_data)
+	end }, "", calls.nothing, done)
+end
+
+return { call = call, NAME = NAME }

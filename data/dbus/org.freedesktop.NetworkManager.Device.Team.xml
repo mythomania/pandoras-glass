@@ -1,0 +1,9 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Team">
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Carrier" type="b" access="read"/>
+  <property name="Slaves" type="ao" access="read"/>
+  <property name="Config" type="s" access="read"/>
+ </interface>
+</node>

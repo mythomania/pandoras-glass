@@ -1,0 +1,11 @@
+<node>
+ <!-- dolphin 26.08.3, as the program says it -->
+ <interface name="org.kde.KDBusService">
+  <method name="CommandLine">
+   <arg name="arguments" type="as" direction="in"/>
+   <arg name="working-dir" type="s" direction="in"/>
+   <arg name="platform-data" type="a{sv}" direction="in"/>
+   <arg name="exit-status" type="i" direction="out"/>
+  </method>
+ </interface>
+</node>

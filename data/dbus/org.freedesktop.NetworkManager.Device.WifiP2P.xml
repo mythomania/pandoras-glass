@@ -1,0 +1,17 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.WifiP2P">
+  <method name="StartFind">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="StopFind"/>
+  <signal name="PeerAdded">
+   <arg name="peer" type="o"/>
+  </signal>
+  <signal name="PeerRemoved">
+   <arg name="peer" type="o"/>
+  </signal>
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Peers" type="ao" access="read"/>
+ </interface>
+</node>

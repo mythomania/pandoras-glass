@@ -1,0 +1,6 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.systemd1.Device">
+  <property name="SysFSPath" type="s" access="read"/>
+ </interface>
+</node>

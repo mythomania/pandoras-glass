@@ -1,0 +1,8 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.WiMax.Nsp">
+  <property name="Name" type="s" access="read"/>
+  <property name="SignalQuality" type="u" access="read"/>
+  <property name="NetworkType" type="u" access="read"/>
+ </interface>
+</node>

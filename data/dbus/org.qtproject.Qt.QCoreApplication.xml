@@ -1,0 +1,15 @@
+<node>
+ <!-- dolphin 26.08.3, as the program says it -->
+ <interface name="org.qtproject.Qt.QCoreApplication">
+  <method name="quit"/>
+  <method name="exit">
+   <arg name="retcode" type="i" direction="in"/>
+  </method>
+  <method name="exit"/>
+  <property name="applicationName" type="s" access="readwrite"/>
+  <property name="applicationVersion" type="s" access="readwrite"/>
+  <property name="organizationName" type="s" access="readwrite"/>
+  <property name="organizationDomain" type="s" access="readwrite"/>
+  <property name="quitLockEnabled" type="b" access="readwrite"/>
+ </interface>
+</node>

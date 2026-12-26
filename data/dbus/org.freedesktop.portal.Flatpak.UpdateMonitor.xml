@@ -1,0 +1,16 @@
+<node>
+ <!-- flatpak 1.18.4 -->
+ <interface name="org.freedesktop.portal.Flatpak.UpdateMonitor">
+  <method name="Close"/>
+  <method name="Update">
+   <arg name="parent_window" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <signal name="UpdateAvailable">
+   <arg name="update_info" type="a{sv}"/>
+  </signal>
+  <signal name="Progress">
+   <arg name="info" type="a{sv}"/>
+  </signal>
+ </interface>
+</node>

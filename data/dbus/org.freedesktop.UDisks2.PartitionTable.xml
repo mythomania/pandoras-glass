@@ -1,0 +1,25 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.PartitionTable">
+  <method name="CreatePartition">
+   <arg name="offset" type="t" direction="in"/>
+   <arg name="size" type="t" direction="in"/>
+   <arg name="type" type="s" direction="in"/>
+   <arg name="name" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="created_partition" type="o" direction="out"/>
+  </method>
+  <method name="CreatePartitionAndFormat">
+   <arg name="offset" type="t" direction="in"/>
+   <arg name="size" type="t" direction="in"/>
+   <arg name="type" type="s" direction="in"/>
+   <arg name="name" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="format_type" type="s" direction="in"/>
+   <arg name="format_options" type="a{sv}" direction="in"/>
+   <arg name="created_partition" type="o" direction="out"/>
+  </method>
+  <property name="Partitions" type="ao" access="read"/>
+  <property name="Type" type="s" access="read"/>
+ </interface>
+</node>

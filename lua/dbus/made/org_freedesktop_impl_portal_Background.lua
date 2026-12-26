@@ -1,0 +1,97 @@
+-- org.freedesktop.impl.portal.Background, made by tools/dbus/write.lua from data/dbus/org.freedesktop.impl.portal.Background.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.impl.portal.Background"
+
+--: GetAppStateAnswer = { apps = Map(String, values.Variant) }
+--: NotifyBackgroundAnswer = { response = Number, results = Map(String, values.Variant) }
+--: EnableAutostartAnswer = { result = Boolean }
+
+local call = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function call.GetAppState(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetAppStateAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetAppState", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "a{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { apps = reading.aDsvE(from) }
+		--: is(all, GetAppStateAnswer)
+		return all
+	end, done)
+end
+
+function call.NotifyBackground(object, handle, app_id, name, options, done)
+	--: is(object, services.Object)
+	--: is(handle, String)
+	--: is(app_id, String)
+	--: is(name, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(NotifyBackgroundAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "NotifyBackground", signature = "oss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(handle)
+		to:s(app_id)
+		to:s(name)
+	end }, "ua{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { response = from:u(), results = reading.aDsvE(from) }
+		--: is(all, NotifyBackgroundAnswer)
+		return all
+	end, done)
+end
+
+function call.EnableAutostart(object, app_id, enable, commandline, flags, options, done)
+	--: is(object, services.Object)
+	--: is(app_id, String)
+	--: is(enable, Boolean)
+	--: is(commandline, List(String))
+	--: is(flags, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(EnableAutostartAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "EnableAutostart", signature = "sbasu", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(app_id)
+		to:b(enable)
+		writing.as(to, commandline)
+		to:u(flags)
+	end }, "b", function(from)
+		--: is(from, wire.Reader)
+		local all = { result = from:b() }
+		--: is(all, EnableAutostartAnswer)
+		return all
+	end, done)
+end
+
+function hear.RunningApplicationsChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "RunningApplicationsChanged", "", calls.nothing, heard)
+end
+
+return { call = call, hear = hear, NAME = NAME }

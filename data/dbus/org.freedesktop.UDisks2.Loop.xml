@@ -1,0 +1,18 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.Loop">
+  <method name="Delete">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetAutoclear">
+   <arg name="value" type="b" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetCapacity">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="BackingFile" type="ay" access="read"/>
+  <property name="Autoclear" type="b" access="read"/>
+  <property name="SetupByUID" type="u" access="read"/>
+ </interface>
+</node>

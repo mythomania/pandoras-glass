@@ -1,0 +1,48 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Settings">
+  <method name="ListConnections">
+   <arg name="connections" type="ao" direction="out"/>
+  </method>
+  <method name="GetConnectionByUuid">
+   <arg name="uuid" type="s" direction="in"/>
+   <arg name="connection" type="o" direction="out"/>
+  </method>
+  <method name="AddConnection">
+   <arg name="connection" type="a{sa{sv}}" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="AddConnectionUnsaved">
+   <arg name="connection" type="a{sa{sv}}" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="AddConnection2">
+   <arg name="settings" type="a{sa{sv}}" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="args" type="a{sv}" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+   <arg name="result" type="a{sv}" direction="out"/>
+  </method>
+  <method name="LoadConnections">
+   <arg name="filenames" type="as" direction="in"/>
+   <arg name="status" type="b" direction="out"/>
+   <arg name="failures" type="as" direction="out"/>
+  </method>
+  <method name="ReloadConnections">
+   <arg name="status" type="b" direction="out"/>
+  </method>
+  <method name="SaveHostname">
+   <arg name="hostname" type="s" direction="in"/>
+  </method>
+  <signal name="NewConnection">
+   <arg name="connection" type="o"/>
+  </signal>
+  <signal name="ConnectionRemoved">
+   <arg name="connection" type="o"/>
+  </signal>
+  <property name="Connections" type="ao" access="read"/>
+  <property name="Hostname" type="s" access="read"/>
+  <property name="CanModify" type="b" access="read"/>
+  <property name="VersionId" type="t" access="read"/>
+ </interface>
+</node>

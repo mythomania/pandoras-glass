@@ -1,0 +1,49 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.portal.GameMode">
+  <method name="QueryStatus">
+   <arg name="pid" type="i" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="RegisterGame">
+   <arg name="pid" type="i" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="UnregisterGame">
+   <arg name="pid" type="i" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="QueryStatusByPid">
+   <arg name="target" type="i" direction="in"/>
+   <arg name="requester" type="i" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="RegisterGameByPid">
+   <arg name="target" type="i" direction="in"/>
+   <arg name="requester" type="i" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="UnregisterGameByPid">
+   <arg name="target" type="i" direction="in"/>
+   <arg name="requester" type="i" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="QueryStatusByPIDFd">
+   <arg name="target" type="h" direction="in"/>
+   <arg name="requester" type="h" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="RegisterGameByPIDFd">
+   <arg name="target" type="h" direction="in"/>
+   <arg name="requester" type="h" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <method name="UnregisterGameByPIDFd">
+   <arg name="target" type="h" direction="in"/>
+   <arg name="requester" type="h" direction="in"/>
+   <arg name="result" type="i" direction="out"/>
+  </method>
+  <property name="Active" type="b" access="read"/>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

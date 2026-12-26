@@ -1,0 +1,21 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.PPP">
+  <method name="NeedSecrets">
+   <arg name="username" type="s" direction="out"/>
+   <arg name="password" type="s" direction="out"/>
+  </method>
+  <method name="SetIp4Config">
+   <arg name="config" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetIp6Config">
+   <arg name="config" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetState">
+   <arg name="state" type="u" direction="in"/>
+  </method>
+  <method name="SetIfindex">
+   <arg name="ifindex" type="i" direction="in"/>
+  </method>
+ </interface>
+</node>

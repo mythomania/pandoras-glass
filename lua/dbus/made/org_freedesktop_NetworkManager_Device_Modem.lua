@@ -1,0 +1,116 @@
+-- org.freedesktop.NetworkManager.Device.Modem, made by tools/dbus/write.lua from data/dbus/org.freedesktop.NetworkManager.Device.Modem.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.NetworkManager.Device.Modem"
+
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { ModemCapabilities = Optional(Number),
+--:     CurrentCapabilities = Optional(Number),
+--:     DeviceId = Optional(String),
+--:     OperatorCode = Optional(String),
+--:     Apn = Optional(String) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local read = {}
+
+function read.ModemCapabilities(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ModemCapabilities", "u", calls.reading.u, options, done)
+end
+
+function read.CurrentCapabilities(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "CurrentCapabilities", "u", calls.reading.u, options, done)
+end
+
+function read.DeviceId(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DeviceId", "s", calls.reading.s, options, done)
+end
+
+function read.OperatorCode(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "OperatorCode", "s", calls.reading.s, options, done)
+end
+
+function read.Apn(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Apn", "s", calls.reading.s, options, done)
+end
+
+local ROWS = {
+	["ModemCapabilities"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ModemCapabilities = from:u()
+	end },
+	["CurrentCapabilities"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.CurrentCapabilities = from:u()
+	end },
+	["DeviceId"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DeviceId = from:s()
+	end },
+	["OperatorCode"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.OperatorCode = from:s()
+	end },
+	["Apn"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Apn = from:s()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		ModemCapabilities = calls.newer(all.ModemCapabilities, old.ModemCapabilities),
+		CurrentCapabilities = calls.newer(all.CurrentCapabilities, old.CurrentCapabilities),
+		DeviceId = calls.newer(all.DeviceId, old.DeviceId),
+		OperatorCode = calls.newer(all.OperatorCode, old.OperatorCode),
+		Apn = calls.newer(all.Apn, old.Apn)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { read = read, NAME = NAME, follow = follow }

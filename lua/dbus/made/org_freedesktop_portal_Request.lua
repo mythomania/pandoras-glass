@@ -1,0 +1,44 @@
+-- org.freedesktop.portal.Request, made by tools/dbus/write.lua from data/dbus/org.freedesktop.portal.Request.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.portal.Request"
+
+--: ResponseSignal = { response = Number, results = Map(String, values.Variant) }
+
+local call = {}
+local hear = {}
+local reading = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function call.Close(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Close", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function hear.Response(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(ResponseSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "Response", "ua{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { response = from:u(), results = reading.aDsvE(from) }
+		--: is(all, ResponseSignal)
+		return all
+	end, heard)
+end
+
+return { call = call, hear = hear, NAME = NAME }

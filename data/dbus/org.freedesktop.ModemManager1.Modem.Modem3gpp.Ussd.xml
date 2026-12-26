@@ -1,0 +1,17 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Modem3gpp.Ussd">
+  <method name="Initiate">
+   <arg name="command" type="s" direction="in"/>
+   <arg name="reply" type="s" direction="out"/>
+  </method>
+  <method name="Respond">
+   <arg name="response" type="s" direction="in"/>
+   <arg name="reply" type="s" direction="out"/>
+  </method>
+  <method name="Cancel"/>
+  <property name="State" type="u" access="read"/>
+  <property name="NetworkNotification" type="s" access="read"/>
+  <property name="NetworkRequest" type="s" access="read"/>
+ </interface>
+</node>

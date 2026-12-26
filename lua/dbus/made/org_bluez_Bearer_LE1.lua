@@ -1,0 +1,25 @@
+-- org.bluez.Bearer.LE1, made by tools/dbus/write.lua from data/dbus/org.bluez.Bearer.LE1.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.bluez.Bearer.LE1"
+
+--: DisconnectedSignal = { name = String, message = String }
+
+local hear = {}
+
+function hear.Disconnected(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(DisconnectedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "Disconnected", "ss", function(from)
+		--: is(from, wire.Reader)
+		local all = { name = from:s(), message = from:s() }
+		--: is(all, DisconnectedSignal)
+		return all
+	end, heard)
+end
+
+return { hear = hear, NAME = NAME }

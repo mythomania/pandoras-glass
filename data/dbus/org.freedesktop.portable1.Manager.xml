@@ -1,0 +1,116 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.portable1.Manager">
+  <method name="GetImage">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="object" type="o" direction="out"/>
+  </method>
+  <method name="ListImages">
+   <arg name="images" type="a(ssbtttso)" direction="out"/>
+  </method>
+  <method name="GetImageOSRelease">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="os_release" type="a{ss}" direction="out"/>
+  </method>
+  <method name="GetImageMetadata">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="image" type="s" direction="out"/>
+   <arg name="os_release" type="ay" direction="out"/>
+   <arg name="units" type="a{say}" direction="out"/>
+  </method>
+  <method name="GetImageMetadataWithExtensions">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="image" type="s" direction="out"/>
+   <arg name="os_release" type="ay" direction="out"/>
+   <arg name="extensions" type="a{say}" direction="out"/>
+   <arg name="units" type="a{say}" direction="out"/>
+  </method>
+  <method name="GetImageState">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="state" type="s" direction="out"/>
+  </method>
+  <method name="GetImageStateWithExtensions">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="state" type="s" direction="out"/>
+  </method>
+  <method name="AttachImage">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="runtime" type="b" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="AttachImageWithExtensions">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="DetachImage">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="runtime" type="b" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="DetachImageWithExtensions">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="ReattachImage">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="runtime" type="b" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="changes_removed" type="a(sss)" direction="out"/>
+   <arg name="changes_updated" type="a(sss)" direction="out"/>
+  </method>
+  <method name="ReattachImageWithExtensions">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="changes_removed" type="a(sss)" direction="out"/>
+   <arg name="changes_updated" type="a(sss)" direction="out"/>
+  </method>
+  <method name="RemoveImage">
+   <arg name="image" type="s" direction="in"/>
+  </method>
+  <method name="MarkImageReadOnly">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+  </method>
+  <method name="SetImageLimit">
+   <arg name="image" type="s" direction="in"/>
+   <arg name="limit" type="t" direction="in"/>
+  </method>
+  <method name="SetPoolLimit">
+   <arg name="limit" type="t" direction="in"/>
+  </method>
+  <property name="PoolPath" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="PoolUsage" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="PoolLimit" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="Profiles" type="as" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+ </interface>
+</node>

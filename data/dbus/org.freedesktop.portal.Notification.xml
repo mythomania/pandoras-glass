@@ -1,0 +1,19 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.portal.Notification">
+  <method name="AddNotification">
+   <arg name="id" type="s" direction="in"/>
+   <arg name="notification" type="a{sv}" direction="in"/>
+  </method>
+  <method name="RemoveNotification">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <signal name="ActionInvoked">
+   <arg name="id" type="s"/>
+   <arg name="action" type="s"/>
+   <arg name="parameter" type="av"/>
+  </signal>
+  <property name="SupportedOptions" type="a{sv}" access="read"/>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

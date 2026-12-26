@@ -1,0 +1,17 @@
+<node>
+ <!-- geoclue 2.8.2 -->
+ <interface name="org.freedesktop.GeoClue2.Client">
+  <method name="Start"/>
+  <method name="Stop"/>
+  <signal name="LocationUpdated">
+   <arg name="old" type="o"/>
+   <arg name="new" type="o"/>
+  </signal>
+  <property name="Location" type="o" access="read"/>
+  <property name="DistanceThreshold" type="u" access="readwrite"/>
+  <property name="TimeThreshold" type="u" access="readwrite"/>
+  <property name="DesktopId" type="s" access="readwrite"/>
+  <property name="RequestedAccuracyLevel" type="u" access="readwrite"/>
+  <property name="Active" type="b" access="read"/>
+ </interface>
+</node>

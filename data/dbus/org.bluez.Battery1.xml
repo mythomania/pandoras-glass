@@ -1,0 +1,7 @@
+<node>
+ <!-- bluez 5.87, as the program says it -->
+ <interface name="org.bluez.Battery1">
+  <property name="Percentage" type="y" access="read"/>
+  <property name="Source" type="s" access="read"/>
+ </interface>
+</node>

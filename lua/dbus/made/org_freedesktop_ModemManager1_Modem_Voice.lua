@@ -1,0 +1,219 @@
+-- org.freedesktop.ModemManager1.Modem.Voice, made by tools/dbus/write.lua from data/dbus/org.freedesktop.ModemManager1.Modem.Voice.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.ModemManager1.Modem.Voice"
+
+--: ListCallsAnswer = { result = List(String) }
+--: CreateCallAnswer = { path = String }
+--: CallWaitingQueryAnswer = { status = Boolean }
+--: CallAddedSignal = { path = String }
+--: CallDeletedSignal = { path = String }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { Calls = Optional(List(String)),
+--:     EmergencyOnly = Optional(Boolean) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.ao(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.o)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.ao, { wire.Reader }, { List(String) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.ListCalls(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListCallsAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ListCalls", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
+		--: is(from, wire.Reader)
+		local all = { result = reading.ao(from) }
+		--: is(all, ListCallsAnswer)
+		return all
+	end, done)
+end
+
+function call.DeleteCall(object, path, options, done)
+	--: is(object, services.Object)
+	--: is(path, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "DeleteCall", signature = "o", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(path)
+	end }, "", calls.nothing, done)
+end
+
+function call.CreateCall(object, properties, options, done)
+	--: is(object, services.Object)
+	--: is(properties, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(CreateCallAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "CreateCall", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, properties)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { path = from:o() }
+		--: is(all, CreateCallAnswer)
+		return all
+	end, done)
+end
+
+function call.HoldAndAccept(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "HoldAndAccept", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.HangupAndAccept(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "HangupAndAccept", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.HangupAll(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "HangupAll", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Transfer(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Transfer", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.CallWaitingSetup(object, enable, options, done)
+	--: is(object, services.Object)
+	--: is(enable, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "CallWaitingSetup", signature = "b", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:b(enable)
+	end }, "", calls.nothing, done)
+end
+
+function call.CallWaitingQuery(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(CallWaitingQueryAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "CallWaitingQuery", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
+		--: is(from, wire.Reader)
+		local all = { status = from:b() }
+		--: is(all, CallWaitingQueryAnswer)
+		return all
+	end, done)
+end
+
+function hear.CallAdded(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(CallAddedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "CallAdded", "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { path = from:o() }
+		--: is(all, CallAddedSignal)
+		return all
+	end, heard)
+end
+
+function hear.CallDeleted(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(CallDeletedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "CallDeleted", "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { path = from:o() }
+		--: is(all, CallDeletedSignal)
+		return all
+	end, heard)
+end
+
+function read.Calls(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Calls", "ao", reading.ao, options, done)
+end
+
+function read.EmergencyOnly(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "EmergencyOnly", "b", calls.reading.b, options, done)
+end
+
+local ROWS = {
+	["Calls"] = { signature = "ao", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Calls = reading.ao(from)
+	end },
+	["EmergencyOnly"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.EmergencyOnly = from:b()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		Calls = calls.newer(all.Calls, old.Calls),
+		EmergencyOnly = calls.newer(all.EmergencyOnly, old.EmergencyOnly)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

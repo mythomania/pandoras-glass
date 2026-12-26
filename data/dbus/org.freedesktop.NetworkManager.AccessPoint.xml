@@ -1,0 +1,16 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.AccessPoint">
+  <property name="Flags" type="u" access="read"/>
+  <property name="WpaFlags" type="u" access="read"/>
+  <property name="RsnFlags" type="u" access="read"/>
+  <property name="Ssid" type="ay" access="read"/>
+  <property name="Frequency" type="u" access="read"/>
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Mode" type="u" access="read"/>
+  <property name="MaxBitrate" type="u" access="read"/>
+  <property name="Bandwidth" type="u" access="read"/>
+  <property name="Strength" type="y" access="read"/>
+  <property name="LastSeen" type="i" access="read"/>
+ </interface>
+</node>

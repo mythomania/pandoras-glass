@@ -1,0 +1,36 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Sim">
+  <method name="SendPin">
+   <arg name="pin" type="s" direction="in"/>
+  </method>
+  <method name="SendPuk">
+   <arg name="puk" type="s" direction="in"/>
+   <arg name="pin" type="s" direction="in"/>
+  </method>
+  <method name="EnablePin">
+   <arg name="pin" type="s" direction="in"/>
+   <arg name="enabled" type="b" direction="in"/>
+  </method>
+  <method name="ChangePin">
+   <arg name="old_pin" type="s" direction="in"/>
+   <arg name="new_pin" type="s" direction="in"/>
+  </method>
+  <method name="SetPreferredNetworks">
+   <arg name="preferred_networks" type="a(su)" direction="in"/>
+  </method>
+  <property name="Active" type="b" access="read"/>
+  <property name="SimIdentifier" type="s" access="read"/>
+  <property name="Imsi" type="s" access="read"/>
+  <property name="Eid" type="s" access="read"/>
+  <property name="OperatorIdentifier" type="s" access="read"/>
+  <property name="OperatorName" type="s" access="read"/>
+  <property name="EmergencyNumbers" type="as" access="read"/>
+  <property name="PreferredNetworks" type="a(su)" access="read"/>
+  <property name="Gid1" type="ay" access="read"/>
+  <property name="Gid2" type="ay" access="read"/>
+  <property name="SimType" type="u" access="read"/>
+  <property name="EsimStatus" type="u" access="read"/>
+  <property name="Removability" type="u" access="read"/>
+ </interface>
+</node>

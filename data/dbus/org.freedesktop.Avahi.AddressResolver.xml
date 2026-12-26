@@ -1,0 +1,18 @@
+<node>
+ <!-- avahi 0.8 -->
+ <interface name="org.freedesktop.Avahi.AddressResolver">
+  <method name="Free"/>
+  <method name="Start"/>
+  <signal name="Found">
+   <arg name="interface" type="i"/>
+   <arg name="protocol" type="i"/>
+   <arg name="aprotocol" type="i"/>
+   <arg name="address" type="s"/>
+   <arg name="name" type="s"/>
+   <arg name="flags" type="u"/>
+  </signal>
+  <signal name="Failure">
+   <arg name="error" type="s"/>
+  </signal>
+ </interface>
+</node>

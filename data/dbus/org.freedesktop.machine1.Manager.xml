@@ -1,0 +1,236 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.machine1.Manager">
+  <method name="GetMachine">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="machine" type="o" direction="out"/>
+  </method>
+  <method name="GetImage">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="image" type="o" direction="out"/>
+  </method>
+  <method name="GetMachineByPID">
+   <arg name="pid" type="u" direction="in"/>
+   <arg name="machine" type="o" direction="out"/>
+  </method>
+  <method name="ListMachines">
+   <arg name="machines" type="a(ssso)" direction="out"/>
+  </method>
+  <method name="ListImages">
+   <arg name="images" type="a(ssbttto)" direction="out"/>
+  </method>
+  <method name="CreateMachine">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="id" type="ay" direction="in"/>
+   <arg name="service" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="leader" type="u" direction="in"/>
+   <arg name="root_directory" type="s" direction="in"/>
+   <arg name="scope_properties" type="a(sv)" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="CreateMachineWithNetwork">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="id" type="ay" direction="in"/>
+   <arg name="service" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="leader" type="u" direction="in"/>
+   <arg name="root_directory" type="s" direction="in"/>
+   <arg name="ifindices" type="ai" direction="in"/>
+   <arg name="scope_properties" type="a(sv)" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="CreateMachineEx">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="properties" type="a(sv)" direction="in"/>
+   <arg name="scope_properties" type="a(sv)" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="RegisterMachine">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="id" type="ay" direction="in"/>
+   <arg name="service" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="leader" type="u" direction="in"/>
+   <arg name="root_directory" type="s" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="RegisterMachineWithNetwork">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="id" type="ay" direction="in"/>
+   <arg name="service" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="leader" type="u" direction="in"/>
+   <arg name="root_directory" type="s" direction="in"/>
+   <arg name="ifindices" type="ai" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="RegisterMachineEx">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="properties" type="a(sv)" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="UnregisterMachine">
+   <arg name="name" type="s" direction="in"/>
+  </method>
+  <method name="TerminateMachine">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <method name="KillMachine">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="whom" type="s" direction="in"/>
+   <arg name="signal" type="i" direction="in"/>
+  </method>
+  <method name="GetMachineAddresses">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="addresses" type="a(iay)" direction="out"/>
+  </method>
+  <method name="GetMachineSSHInfo">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="ssh_address" type="s" direction="out"/>
+   <arg name="ssh_private_key_path" type="s" direction="out"/>
+  </method>
+  <method name="GetMachineOSRelease">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="fields" type="a{ss}" direction="out"/>
+  </method>
+  <method name="OpenMachinePTY">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="pty" type="h" direction="out"/>
+   <arg name="pty_path" type="s" direction="out"/>
+  </method>
+  <method name="OpenMachineLogin">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="pty" type="h" direction="out"/>
+   <arg name="pty_path" type="s" direction="out"/>
+  </method>
+  <method name="OpenMachineShell">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="user" type="s" direction="in"/>
+   <arg name="path" type="s" direction="in"/>
+   <arg name="args" type="as" direction="in"/>
+   <arg name="environment" type="as" direction="in"/>
+   <arg name="pty" type="h" direction="out"/>
+   <arg name="pty_path" type="s" direction="out"/>
+  </method>
+  <method name="BindMountMachine">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+   <arg name="mkdir" type="b" direction="in"/>
+  </method>
+  <method name="CopyFromMachine">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+  </method>
+  <method name="CopyToMachine">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+  </method>
+  <method name="CopyFromMachineWithFlags">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="CopyToMachineWithFlags">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="OpenMachineRootDirectory">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <method name="GetMachineUIDShift">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="shift" type="u" direction="out"/>
+  </method>
+  <method name="RemoveImage">
+   <arg name="name" type="s" direction="in"/>
+  </method>
+  <method name="RenameImage">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="new_name" type="s" direction="in"/>
+  </method>
+  <method name="CloneImage">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="new_name" type="s" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+  </method>
+  <method name="MarkImageReadOnly">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+  </method>
+  <method name="GetImageHostname">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="hostname" type="s" direction="out"/>
+  </method>
+  <method name="GetImageMachineID">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="id" type="ay" direction="out"/>
+  </method>
+  <method name="GetImageMachineInfo">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="machine_info" type="a{ss}" direction="out"/>
+  </method>
+  <method name="GetImageOSRelease">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="os_release" type="a{ss}" direction="out"/>
+  </method>
+  <method name="SetPoolLimit">
+   <arg name="size" type="t" direction="in"/>
+  </method>
+  <method name="SetImageLimit">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="size" type="t" direction="in"/>
+  </method>
+  <method name="CleanPool">
+   <arg name="mode" type="s" direction="in"/>
+   <arg name="images" type="a(st)" direction="out"/>
+  </method>
+  <method name="MapFromMachineUser">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="uid_inner" type="u" direction="in"/>
+   <arg name="uid_outer" type="u" direction="out"/>
+  </method>
+  <method name="MapToMachineUser">
+   <arg name="uid_outer" type="u" direction="in"/>
+   <arg name="machine_name" type="s" direction="out"/>
+   <arg name="machine_path" type="o" direction="out"/>
+   <arg name="uid_inner" type="u" direction="out"/>
+  </method>
+  <method name="MapFromMachineGroup">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="gid_inner" type="u" direction="in"/>
+   <arg name="gid_outer" type="u" direction="out"/>
+  </method>
+  <method name="MapToMachineGroup">
+   <arg name="gid_outer" type="u" direction="in"/>
+   <arg name="machine_name" type="s" direction="out"/>
+   <arg name="machine_path" type="o" direction="out"/>
+   <arg name="gid_inner" type="u" direction="out"/>
+  </method>
+  <signal name="MachineNew">
+   <arg name="machine" type="s"/>
+   <arg name="path" type="o"/>
+  </signal>
+  <signal name="MachineRemoved">
+   <arg name="machine" type="s"/>
+   <arg name="path" type="o"/>
+  </signal>
+  <property name="PoolPath" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="PoolUsage" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="PoolLimit" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+ </interface>
+</node>

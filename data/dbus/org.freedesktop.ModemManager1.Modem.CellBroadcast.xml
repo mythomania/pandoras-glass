@@ -1,0 +1,22 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.CellBroadcast">
+  <method name="List">
+   <arg name="result" type="ao" direction="out"/>
+  </method>
+  <method name="Delete">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+  <method name="SetChannels">
+   <arg name="channels" type="a(uu)" direction="in"/>
+  </method>
+  <signal name="Added">
+   <arg name="path" type="o"/>
+  </signal>
+  <signal name="Deleted">
+   <arg name="path" type="o"/>
+  </signal>
+  <property name="CellBroadcasts" type="ao" access="read"/>
+  <property name="Channels" type="a(uu)" access="read"/>
+ </interface>
+</node>

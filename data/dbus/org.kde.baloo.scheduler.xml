@@ -1,0 +1,19 @@
+<node>
+ <!-- baloo 6.32.0 -->
+ <interface name="org.kde.baloo.scheduler">
+  <method name="suspend"/>
+  <method name="resume"/>
+  <method name="getRemainingTime">
+   <arg type="u" direction="out"/>
+  </method>
+  <method name="checkUnindexedFiles"/>
+  <method name="checkStaleIndexEntries"/>
+  <method name="getBatchSize">
+   <arg type="u" direction="out"/>
+  </method>
+  <signal name="stateChanged">
+   <arg name="state" type="i"/>
+  </signal>
+  <property name="state" type="i" access="read"/>
+ </interface>
+</node>

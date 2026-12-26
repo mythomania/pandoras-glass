@@ -1,0 +1,22 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.Manager.NVMe">
+  <method name="SetHostNQN">
+   <arg name="hostnqn" type="ay" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetHostID">
+   <arg name="hostid" type="ay" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Connect">
+   <arg name="subsysnqn" type="ay" direction="in"/>
+   <arg name="transport" type="s" direction="in"/>
+   <arg name="transport_addr" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="nvme_ctrl" type="o" direction="out"/>
+  </method>
+  <property name="HostNQN" type="ay" access="read"/>
+  <property name="HostID" type="ay" access="read"/>
+ </interface>
+</node>

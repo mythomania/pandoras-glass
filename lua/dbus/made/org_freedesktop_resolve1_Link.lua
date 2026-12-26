@@ -1,0 +1,460 @@
+-- org.freedesktop.resolve1.Link, made by tools/dbus/write.lua from data/dbus/org.freedesktop.resolve1.Link.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+-- Nobody is told when these properties change: ScopesMask DNS DNSEx CurrentDNSServer CurrentDNSServerEx Domains DefaultRoute LLMNR MulticastDNS DNSOverTLS DNSSEC DNSSECNegativeTrustAnchors DNSSECSupported
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.resolve1.Link"
+
+--: Struct_iay = { item1 = Number, item2 = String }
+--: Struct_iayqs = { item1 = Number, item2 = String, item3 = Number, item4 = String }
+--: Struct_sb = { item1 = String, item2 = Boolean }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { ScopesMask = Optional(wire.Whole),
+--:     DNS = Optional(List(Struct_iay)),
+--:     DNSEx = Optional(List(Struct_iayqs)),
+--:     CurrentDNSServer = Optional(Struct_iay),
+--:     CurrentDNSServerEx = Optional(Struct_iayqs),
+--:     Domains = Optional(List(Struct_sb)),
+--:     DefaultRoute = Optional(Boolean),
+--:     LLMNR = Optional(String),
+--:     MulticastDNS = Optional(String),
+--:     DNSOverTLS = Optional(String),
+--:     DNSSEC = Optional(String),
+--:     DNSSECNegativeTrustAnchors = Optional(List(String)),
+--:     DNSSECSupported = Optional(Boolean) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local reading = {}
+local writing = {}
+
+function reading.SiayE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:i(), item2 = from:ay() }
+	--: is(struct, Struct_iay)
+	return struct
+end
+--: is_function(reading.SiayE, { wire.Reader }, { Struct_iay })
+
+function reading.aSiayE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SiayE)
+	--: is(list, List(Struct_iay))
+	return list
+end
+--: is_function(reading.aSiayE, { wire.Reader }, { List(Struct_iay) })
+
+function reading.SiayqsE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:i(), item2 = from:ay(), item3 = from:q(), item4 = from:s() }
+	--: is(struct, Struct_iayqs)
+	return struct
+end
+--: is_function(reading.SiayqsE, { wire.Reader }, { Struct_iayqs })
+
+function reading.aSiayqsE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SiayqsE)
+	--: is(list, List(Struct_iayqs))
+	return list
+end
+--: is_function(reading.aSiayqsE, { wire.Reader }, { List(Struct_iayqs) })
+
+function reading.SsbE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = from:b() }
+	--: is(struct, Struct_sb)
+	return struct
+end
+--: is_function(reading.SsbE, { wire.Reader }, { Struct_sb })
+
+function reading.aSsbE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SsbE)
+	--: is(list, List(Struct_sb))
+	return list
+end
+--: is_function(reading.aSsbE, { wire.Reader }, { List(Struct_sb) })
+
+function reading.as(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.s)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.as, { wire.Reader }, { List(String) })
+
+function writing.SiayE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Struct_iay)
+	to:struct()
+	to:i(value.item1)
+	to:ay(value.item2)
+end
+
+function writing.aSiayE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Struct_iay))
+	wire.write_items(to, 8, value, writing.SiayE)
+end
+
+function writing.SiayqsE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Struct_iayqs)
+	to:struct()
+	to:i(value.item1)
+	to:ay(value.item2)
+	to:q(value.item3)
+	to:s(value.item4)
+end
+
+function writing.aSiayqsE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Struct_iayqs))
+	wire.write_items(to, 8, value, writing.SiayqsE)
+end
+
+function writing.SsbE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Struct_sb)
+	to:struct()
+	to:s(value.item1)
+	to:b(value.item2)
+end
+
+function writing.aSsbE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(Struct_sb))
+	wire.write_items(to, 8, value, writing.SsbE)
+end
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function call.SetDNS(object, addresses, options, done)
+	--: is(object, services.Object)
+	--: is(addresses, List(Struct_iay))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDNS", signature = "a(iay)", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aSiayE(to, addresses)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetDNSEx(object, addresses, options, done)
+	--: is(object, services.Object)
+	--: is(addresses, List(Struct_iayqs))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDNSEx", signature = "a(iayqs)", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aSiayqsE(to, addresses)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetDomains(object, domains, options, done)
+	--: is(object, services.Object)
+	--: is(domains, List(Struct_sb))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDomains", signature = "a(sb)", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aSsbE(to, domains)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetDefaultRoute(object, enable, options, done)
+	--: is(object, services.Object)
+	--: is(enable, Boolean)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDefaultRoute", signature = "b", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:b(enable)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetLLMNR(object, mode, options, done)
+	--: is(object, services.Object)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetLLMNR", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(mode)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetMulticastDNS(object, mode, options, done)
+	--: is(object, services.Object)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetMulticastDNS", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(mode)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetDNSOverTLS(object, mode, options, done)
+	--: is(object, services.Object)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDNSOverTLS", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(mode)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetDNSSEC(object, mode, options, done)
+	--: is(object, services.Object)
+	--: is(mode, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDNSSEC", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(mode)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetDNSSECNegativeTrustAnchors(object, names, options, done)
+	--: is(object, services.Object)
+	--: is(names, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetDNSSECNegativeTrustAnchors", signature = "as", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, names)
+	end }, "", calls.nothing, done)
+end
+
+function call.Revert(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Revert", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function read.ScopesMask(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ScopesMask", "t", calls.reading.t, options, done)
+end
+
+function read.DNS(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(Struct_iay)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DNS", "a(iay)", reading.aSiayE, options, done)
+end
+
+function read.DNSEx(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(Struct_iayqs)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DNSEx", "a(iayqs)", reading.aSiayqsE, options, done)
+end
+
+function read.CurrentDNSServer(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Struct_iay), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "CurrentDNSServer", "(iay)", reading.SiayE, options, done)
+end
+
+function read.CurrentDNSServerEx(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Struct_iayqs), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "CurrentDNSServerEx", "(iayqs)", reading.SiayqsE, options, done)
+end
+
+function read.Domains(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(Struct_sb)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Domains", "a(sb)", reading.aSsbE, options, done)
+end
+
+function read.DefaultRoute(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DefaultRoute", "b", calls.reading.b, options, done)
+end
+
+function read.LLMNR(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "LLMNR", "s", calls.reading.s, options, done)
+end
+
+function read.MulticastDNS(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "MulticastDNS", "s", calls.reading.s, options, done)
+end
+
+function read.DNSOverTLS(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DNSOverTLS", "s", calls.reading.s, options, done)
+end
+
+function read.DNSSEC(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DNSSEC", "s", calls.reading.s, options, done)
+end
+
+function read.DNSSECNegativeTrustAnchors(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DNSSECNegativeTrustAnchors", "as", reading.as, options, done)
+end
+
+function read.DNSSECSupported(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "DNSSECSupported", "b", calls.reading.b, options, done)
+end
+
+local ROWS = {
+	["ScopesMask"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ScopesMask = from:t()
+	end },
+	["DNS"] = { signature = "a(iay)", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DNS = reading.aSiayE(from)
+	end },
+	["DNSEx"] = { signature = "a(iayqs)", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DNSEx = reading.aSiayqsE(from)
+	end },
+	["CurrentDNSServer"] = { signature = "(iay)", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.CurrentDNSServer = reading.SiayE(from)
+	end },
+	["CurrentDNSServerEx"] = { signature = "(iayqs)", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.CurrentDNSServerEx = reading.SiayqsE(from)
+	end },
+	["Domains"] = { signature = "a(sb)", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Domains = reading.aSsbE(from)
+	end },
+	["DefaultRoute"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DefaultRoute = from:b()
+	end },
+	["LLMNR"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.LLMNR = from:s()
+	end },
+	["MulticastDNS"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.MulticastDNS = from:s()
+	end },
+	["DNSOverTLS"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DNSOverTLS = from:s()
+	end },
+	["DNSSEC"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DNSSEC = from:s()
+	end },
+	["DNSSECNegativeTrustAnchors"] = { signature = "as", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DNSSECNegativeTrustAnchors = reading.as(from)
+	end },
+	["DNSSECSupported"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.DNSSECSupported = from:b()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		ScopesMask = calls.newer(all.ScopesMask, old.ScopesMask),
+		DNS = calls.newer(all.DNS, old.DNS),
+		DNSEx = calls.newer(all.DNSEx, old.DNSEx),
+		CurrentDNSServer = calls.newer(all.CurrentDNSServer, old.CurrentDNSServer),
+		CurrentDNSServerEx = calls.newer(all.CurrentDNSServerEx, old.CurrentDNSServerEx),
+		Domains = calls.newer(all.Domains, old.Domains),
+		DefaultRoute = calls.newer(all.DefaultRoute, old.DefaultRoute),
+		LLMNR = calls.newer(all.LLMNR, old.LLMNR),
+		MulticastDNS = calls.newer(all.MulticastDNS, old.MulticastDNS),
+		DNSOverTLS = calls.newer(all.DNSOverTLS, old.DNSOverTLS),
+		DNSSEC = calls.newer(all.DNSSEC, old.DNSSEC),
+		DNSSECNegativeTrustAnchors = calls.newer(all.DNSSECNegativeTrustAnchors, old.DNSSECNegativeTrustAnchors),
+		DNSSECSupported = calls.newer(all.DNSSECSupported, old.DNSSECSupported)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, NAME = NAME, follow = follow }

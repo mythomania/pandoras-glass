@@ -1,0 +1,13 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.AgentManager">
+  <method name="Register">
+   <arg name="identifier" type="s" direction="in"/>
+  </method>
+  <method name="RegisterWithCapabilities">
+   <arg name="identifier" type="s" direction="in"/>
+   <arg name="capabilities" type="u" direction="in"/>
+  </method>
+  <method name="Unregister"/>
+ </interface>
+</node>

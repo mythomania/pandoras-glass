@@ -1,0 +1,12 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Time">
+  <method name="GetNetworkTime">
+   <arg name="time" type="s" direction="out"/>
+  </method>
+  <signal name="NetworkTimeChanged">
+   <arg name="time" type="s"/>
+  </signal>
+  <property name="NetworkTimezone" type="a{sv}" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,54 @@
+-- org.freedesktop.impl.portal.Account, made by tools/dbus/write.lua from data/dbus/org.freedesktop.impl.portal.Account.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.impl.portal.Account"
+
+--: GetUserInformationAnswer = { response = Number, results = Map(String, values.Variant) }
+
+local call = {}
+local reading = {}
+local writing = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.GetUserInformation(object, handle, app_id, window, options_, options, done)
+	--: is(object, services.Object)
+	--: is(handle, String)
+	--: is(app_id, String)
+	--: is(window, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetUserInformationAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetUserInformation", signature = "ossa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(handle)
+		to:s(app_id)
+		to:s(window)
+		writing.aDsvE(to, options_)
+	end }, "ua{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { response = from:u(), results = reading.aDsvE(from) }
+		--: is(all, GetUserInformationAnswer)
+		return all
+	end, done)
+end
+
+return { call = call, NAME = NAME }

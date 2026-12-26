@@ -1,0 +1,135 @@
+-- org.freedesktop.UDisks2.Manager.NVMe, made by tools/dbus/write.lua from data/dbus/org.freedesktop.UDisks2.Manager.NVMe.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.UDisks2.Manager.NVMe"
+
+--: ConnectAnswer = { nvme_ctrl = String }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { HostNQN = Optional(String),
+--:     HostID = Optional(String) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local writing = {}
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.SetHostNQN(object, hostnqn, options_, options, done)
+	--: is(object, services.Object)
+	--: is(hostnqn, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetHostNQN", signature = "aya{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:ay(hostnqn)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetHostID(object, hostid, options_, options, done)
+	--: is(object, services.Object)
+	--: is(hostid, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetHostID", signature = "aya{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:ay(hostid)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.Connect(object, subsysnqn, transport, transport_addr, options_, options, done)
+	--: is(object, services.Object)
+	--: is(subsysnqn, String)
+	--: is(transport, String)
+	--: is(transport_addr, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ConnectAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Connect", signature = "ayssa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:ay(subsysnqn)
+		to:s(transport)
+		to:s(transport_addr)
+		writing.aDsvE(to, options_)
+	end }, "o", function(from)
+		--: is(from, wire.Reader)
+		local all = { nvme_ctrl = from:o() }
+		--: is(all, ConnectAnswer)
+		return all
+	end, done)
+end
+
+function read.HostNQN(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "HostNQN", "ay", calls.reading.ay, options, done)
+end
+
+function read.HostID(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "HostID", "ay", calls.reading.ay, options, done)
+end
+
+local ROWS = {
+	["HostNQN"] = { signature = "ay", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.HostNQN = from:ay()
+	end },
+	["HostID"] = { signature = "ay", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.HostID = from:ay()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		HostNQN = calls.newer(all.HostNQN, old.HostNQN),
+		HostID = calls.newer(all.HostID, old.HostID)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, NAME = NAME, follow = follow }

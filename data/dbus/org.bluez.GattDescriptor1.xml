@@ -1,0 +1,17 @@
+<node>
+ <!-- bluez 5.87, as the program says it -->
+ <interface name="org.bluez.GattDescriptor1">
+  <method name="ReadValue">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="value" type="ay" direction="out"/>
+  </method>
+  <method name="WriteValue">
+   <arg name="value" type="ay" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="Handle" type="q" access="read"/>
+  <property name="UUID" type="s" access="read"/>
+  <property name="Characteristic" type="o" access="read"/>
+  <property name="Value" type="ay" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,8 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Statistics">
+  <property name="RefreshRateMs" type="u" access="readwrite"/>
+  <property name="TxBytes" type="t" access="read"/>
+  <property name="RxBytes" type="t" access="read"/>
+ </interface>
+</node>

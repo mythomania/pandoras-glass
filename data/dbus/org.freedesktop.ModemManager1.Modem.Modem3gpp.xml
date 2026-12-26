@@ -1,0 +1,42 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Modem3gpp">
+  <method name="Register">
+   <arg name="operator_id" type="s" direction="in"/>
+  </method>
+  <method name="Scan">
+   <arg name="results" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="SetEpsUeModeOperation">
+   <arg name="mode" type="u" direction="in"/>
+  </method>
+  <method name="SetInitialEpsBearerSettings">
+   <arg name="settings" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetNr5gRegistrationSettings">
+   <arg name="properties" type="a{sv}" direction="in"/>
+  </method>
+  <method name="DisableFacilityLock">
+   <arg name="properties" type="(us)" direction="in"/>
+  </method>
+  <method name="SetCarrierLock">
+   <arg name="data" type="ay" direction="in"/>
+  </method>
+  <method name="SetPacketServiceState">
+   <arg name="state" type="u" direction="in"/>
+  </method>
+  <property name="Imei" type="s" access="read"/>
+  <property name="RegistrationState" type="u" access="read"/>
+  <property name="NetworkRejection" type="a{sv}" access="read"/>
+  <property name="OperatorCode" type="s" access="read"/>
+  <property name="OperatorName" type="s" access="read"/>
+  <property name="EnabledFacilityLocks" type="u" access="read"/>
+  <property name="SubscriptionState" type="u" access="read"/>
+  <property name="EpsUeModeOperation" type="u" access="read"/>
+  <property name="Pco" type="a(ubay)" access="read"/>
+  <property name="InitialEpsBearer" type="o" access="read"/>
+  <property name="InitialEpsBearerSettings" type="a{sv}" access="read"/>
+  <property name="PacketServiceState" type="u" access="read"/>
+  <property name="Nr5gRegistrationSettings" type="a{sv}" access="read"/>
+ </interface>
+</node>

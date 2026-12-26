@@ -1,0 +1,12 @@
+<node>
+ <!-- dolphin 26.08.3, as the program says it -->
+ <interface name="org.qtproject.Qt.QGuiApplication">
+  <method name="setBadgeNumber">
+   <arg name="number" type="x" direction="in"/>
+  </method>
+  <property name="applicationDisplayName" type="s" access="readwrite"/>
+  <property name="desktopFileName" type="s" access="readwrite"/>
+  <property name="platformName" type="s" access="read"/>
+  <property name="quitOnLastWindowClosed" type="b" access="readwrite"/>
+ </interface>
+</node>

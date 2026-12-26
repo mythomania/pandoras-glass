@@ -1,0 +1,20 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Signal">
+  <method name="Setup">
+   <arg name="rate" type="u" direction="in"/>
+  </method>
+  <method name="SetupThresholds">
+   <arg name="settings" type="a{sv}" direction="in"/>
+  </method>
+  <property name="Rate" type="u" access="read"/>
+  <property name="RssiThreshold" type="u" access="read"/>
+  <property name="ErrorRateThreshold" type="b" access="read"/>
+  <property name="Cdma" type="a{sv}" access="read"/>
+  <property name="Evdo" type="a{sv}" access="read"/>
+  <property name="Gsm" type="a{sv}" access="read"/>
+  <property name="Umts" type="a{sv}" access="read"/>
+  <property name="Lte" type="a{sv}" access="read"/>
+  <property name="Nr5g" type="a{sv}" access="read"/>
+ </interface>
+</node>

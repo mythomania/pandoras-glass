@@ -1,0 +1,135 @@
+-- org.freedesktop.UDisks2.Loop, made by tools/dbus/write.lua from data/dbus/org.freedesktop.UDisks2.Loop.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.UDisks2.Loop"
+
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { BackingFile = Optional(String),
+--:     Autoclear = Optional(Boolean),
+--:     SetupByUID = Optional(Number) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local writing = {}
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.Delete(object, options_, options, done)
+	--: is(object, services.Object)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Delete", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetAutoclear(object, value, options_, options, done)
+	--: is(object, services.Object)
+	--: is(value, Boolean)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetAutoclear", signature = "ba{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:b(value)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetCapacity(object, options_, options, done)
+	--: is(object, services.Object)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetCapacity", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function read.BackingFile(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "BackingFile", "ay", calls.reading.ay, options, done)
+end
+
+function read.Autoclear(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Autoclear", "b", calls.reading.b, options, done)
+end
+
+function read.SetupByUID(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SetupByUID", "u", calls.reading.u, options, done)
+end
+
+local ROWS = {
+	["BackingFile"] = { signature = "ay", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.BackingFile = from:ay()
+	end },
+	["Autoclear"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Autoclear = from:b()
+	end },
+	["SetupByUID"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SetupByUID = from:u()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		BackingFile = calls.newer(all.BackingFile, old.BackingFile),
+		Autoclear = calls.newer(all.Autoclear, old.Autoclear),
+		SetupByUID = calls.newer(all.SetupByUID, old.SetupByUID)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, NAME = NAME, follow = follow }

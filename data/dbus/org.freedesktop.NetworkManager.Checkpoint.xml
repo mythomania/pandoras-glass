@@ -1,0 +1,8 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Checkpoint">
+  <property name="Devices" type="ao" access="read"/>
+  <property name="Created" type="x" access="read"/>
+  <property name="RollbackTimeout" type="u" access="read"/>
+ </interface>
+</node>

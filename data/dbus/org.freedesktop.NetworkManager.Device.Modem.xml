@@ -1,0 +1,10 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Modem">
+  <property name="ModemCapabilities" type="u" access="read"/>
+  <property name="CurrentCapabilities" type="u" access="read"/>
+  <property name="DeviceId" type="s" access="read"/>
+  <property name="OperatorCode" type="s" access="read"/>
+  <property name="Apn" type="s" access="read"/>
+ </interface>
+</node>

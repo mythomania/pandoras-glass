@@ -1,0 +1,13 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Firmware">
+  <method name="List">
+   <arg name="selected" type="s" direction="out"/>
+   <arg name="installed" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="Select">
+   <arg name="uniqueid" type="s" direction="in"/>
+  </method>
+  <property name="UpdateSettings" type="(ua{sv})" access="read"/>
+ </interface>
+</node>

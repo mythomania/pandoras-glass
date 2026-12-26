@@ -1,0 +1,20 @@
+<node>
+ <!-- as programs with GLib say it -->
+ <interface name="org.gtk.Application">
+  <method name="Activate">
+   <arg name="platform-data" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Open">
+   <arg name="uris" type="as" direction="in"/>
+   <arg name="hint" type="s" direction="in"/>
+   <arg name="platform-data" type="a{sv}" direction="in"/>
+  </method>
+  <method name="CommandLine">
+   <arg name="path" type="o" direction="in"/>
+   <arg name="arguments" type="aay" direction="in"/>
+   <arg name="platform-data" type="a{sv}" direction="in"/>
+   <arg name="exit-status" type="i" direction="out"/>
+  </method>
+  <property name="Busy" type="b" access="read"/>
+ </interface>
+</node>

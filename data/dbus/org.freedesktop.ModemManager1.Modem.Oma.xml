@@ -1,0 +1,25 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Oma">
+  <method name="Setup">
+   <arg name="features" type="u" direction="in"/>
+  </method>
+  <method name="StartClientInitiatedSession">
+   <arg name="session_type" type="u" direction="in"/>
+  </method>
+  <method name="AcceptNetworkInitiatedSession">
+   <arg name="session_id" type="u" direction="in"/>
+   <arg name="accept" type="b" direction="in"/>
+  </method>
+  <method name="CancelSession"/>
+  <signal name="SessionStateChanged">
+   <arg name="old_session_state" type="i"/>
+   <arg name="new_session_state" type="i"/>
+   <arg name="session_state_failed_reason" type="u"/>
+  </signal>
+  <property name="Features" type="u" access="read"/>
+  <property name="PendingNetworkInitiatedSessions" type="a(uu)" access="read"/>
+  <property name="SessionType" type="u" access="read"/>
+  <property name="SessionState" type="i" access="read"/>
+ </interface>
+</node>

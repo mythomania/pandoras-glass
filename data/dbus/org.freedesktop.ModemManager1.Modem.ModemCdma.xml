@@ -1,0 +1,23 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.ModemCdma">
+  <method name="Activate">
+   <arg name="carrier_code" type="s" direction="in"/>
+  </method>
+  <method name="ActivateManual">
+   <arg name="properties" type="a{sv}" direction="in"/>
+  </method>
+  <signal name="ActivationStateChanged">
+   <arg name="activation_state" type="u"/>
+   <arg name="activation_error" type="u"/>
+   <arg name="status_changes" type="a{sv}"/>
+  </signal>
+  <property name="ActivationState" type="u" access="read"/>
+  <property name="Meid" type="s" access="read"/>
+  <property name="Esn" type="s" access="read"/>
+  <property name="Sid" type="u" access="read"/>
+  <property name="Nid" type="u" access="read"/>
+  <property name="Cdma1xRegistrationState" type="u" access="read"/>
+  <property name="EvdoRegistrationState" type="u" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,22 @@
+<node>
+ <!-- dolphin 26.08.3 -->
+ <interface name="org.freedesktop.FileManager1">
+  <method name="ShowFolders">
+   <arg name="uriList" type="as" direction="in"/>
+   <arg name="startUpId" type="s" direction="in"/>
+  </method>
+  <method name="ShowItems">
+   <arg name="uriList" type="as" direction="in"/>
+   <arg name="startUpId" type="s" direction="in"/>
+  </method>
+  <method name="ShowItemProperties">
+   <arg name="uriList" type="as" direction="in"/>
+   <arg name="startUpId" type="s" direction="in"/>
+  </method>
+  <method name="SortOrderForUrl">
+   <arg name="url" type="s" direction="in"/>
+   <arg name="role" type="s" direction="out"/>
+   <arg name="order" type="s" direction="out"/>
+  </method>
+ </interface>
+</node>

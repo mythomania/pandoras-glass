@@ -1,0 +1,26 @@
+<node>
+ <!-- avahi 0.8 -->
+ <interface name="org.freedesktop.Avahi.ServiceTypeBrowser">
+  <method name="Free"/>
+  <method name="Start"/>
+  <signal name="ItemNew">
+   <arg name="interface" type="i"/>
+   <arg name="protocol" type="i"/>
+   <arg name="type" type="s"/>
+   <arg name="domain" type="s"/>
+   <arg name="flags" type="u"/>
+  </signal>
+  <signal name="ItemRemove">
+   <arg name="interface" type="i"/>
+   <arg name="protocol" type="i"/>
+   <arg name="type" type="s"/>
+   <arg name="domain" type="s"/>
+   <arg name="flags" type="u"/>
+  </signal>
+  <signal name="Failure">
+   <arg name="error" type="s"/>
+  </signal>
+  <signal name="AllForNow"/>
+  <signal name="CacheExhausted"/>
+ </interface>
+</node>

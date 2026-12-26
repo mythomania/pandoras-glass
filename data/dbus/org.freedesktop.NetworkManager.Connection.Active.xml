@@ -1,0 +1,26 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Connection.Active">
+  <signal name="StateChanged">
+   <arg name="state" type="u"/>
+   <arg name="reason" type="u"/>
+  </signal>
+  <property name="Connection" type="o" access="read"/>
+  <property name="SpecificObject" type="o" access="read"/>
+  <property name="Id" type="s" access="read"/>
+  <property name="Uuid" type="s" access="read"/>
+  <property name="Type" type="s" access="read"/>
+  <property name="Devices" type="ao" access="read"/>
+  <property name="State" type="u" access="read"/>
+  <property name="StateFlags" type="u" access="read"/>
+  <property name="Default" type="b" access="read"/>
+  <property name="Ip4Config" type="o" access="read"/>
+  <property name="Dhcp4Config" type="o" access="read"/>
+  <property name="Default6" type="b" access="read"/>
+  <property name="Ip6Config" type="o" access="read"/>
+  <property name="Dhcp6Config" type="o" access="read"/>
+  <property name="Vpn" type="b" access="read"/>
+  <property name="Controller" type="o" access="read"/>
+  <property name="Master" type="o" access="read"/>
+ </interface>
+</node>

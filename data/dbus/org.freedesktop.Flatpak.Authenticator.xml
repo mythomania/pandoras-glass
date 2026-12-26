@@ -1,0 +1,16 @@
+<node>
+ <!-- flatpak 1.18.4 -->
+ <interface name="org.freedesktop.Flatpak.Authenticator">
+  <method name="RequestRefTokens">
+   <arg name="handle_token" type="s" direction="in"/>
+   <arg name="authenticator_options" type="a{sv}" direction="in"/>
+   <arg name="remote" type="s" direction="in"/>
+   <arg name="remote_uri" type="s" direction="in"/>
+   <arg name="refs" type="a(ssia{sv})" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="parent_window" type="s" direction="in"/>
+   <arg name="handle" type="o" direction="out"/>
+  </method>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

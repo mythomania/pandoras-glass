@@ -1,0 +1,31 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Call">
+  <method name="Start"/>
+  <method name="Accept"/>
+  <method name="Deflect">
+   <arg name="number" type="s" direction="in"/>
+  </method>
+  <method name="JoinMultiparty"/>
+  <method name="LeaveMultiparty"/>
+  <method name="Hangup"/>
+  <method name="SendDtmf">
+   <arg name="dtmf" type="s" direction="in"/>
+  </method>
+  <signal name="DtmfReceived">
+   <arg name="dtmf" type="s"/>
+  </signal>
+  <signal name="StateChanged">
+   <arg name="old" type="i"/>
+   <arg name="new" type="i"/>
+   <arg name="reason" type="u"/>
+  </signal>
+  <property name="State" type="i" access="read"/>
+  <property name="StateReason" type="i" access="read"/>
+  <property name="Direction" type="i" access="read"/>
+  <property name="Number" type="s" access="read"/>
+  <property name="Multiparty" type="b" access="read"/>
+  <property name="AudioPort" type="s" access="read"/>
+  <property name="AudioFormat" type="a{sv}" access="read"/>
+ </interface>
+</node>

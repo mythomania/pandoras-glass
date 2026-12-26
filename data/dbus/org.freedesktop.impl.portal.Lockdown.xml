@@ -1,0 +1,12 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.impl.portal.Lockdown">
+  <property name="disable-printing" type="b" access="readwrite"/>
+  <property name="disable-save-to-disk" type="b" access="readwrite"/>
+  <property name="disable-application-handlers" type="b" access="readwrite"/>
+  <property name="disable-location" type="b" access="readwrite"/>
+  <property name="disable-camera" type="b" access="readwrite"/>
+  <property name="disable-microphone" type="b" access="readwrite"/>
+  <property name="disable-sound-output" type="b" access="readwrite"/>
+ </interface>
+</node>

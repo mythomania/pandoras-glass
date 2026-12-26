@@ -1,0 +1,33 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Voice">
+  <method name="ListCalls">
+   <arg name="result" type="ao" direction="out"/>
+  </method>
+  <method name="DeleteCall">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+  <method name="CreateCall">
+   <arg name="properties" type="a{sv}" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="HoldAndAccept"/>
+  <method name="HangupAndAccept"/>
+  <method name="HangupAll"/>
+  <method name="Transfer"/>
+  <method name="CallWaitingSetup">
+   <arg name="enable" type="b" direction="in"/>
+  </method>
+  <method name="CallWaitingQuery">
+   <arg name="status" type="b" direction="out"/>
+  </method>
+  <signal name="CallAdded">
+   <arg name="path" type="o"/>
+  </signal>
+  <signal name="CallDeleted">
+   <arg name="path" type="o"/>
+  </signal>
+  <property name="Calls" type="ao" access="read"/>
+  <property name="EmergencyOnly" type="b" access="read"/>
+ </interface>
+</node>

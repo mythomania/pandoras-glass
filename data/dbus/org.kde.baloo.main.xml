@@ -1,0 +1,7 @@
+<node>
+ <!-- baloo 6.32.0 -->
+ <interface name="org.kde.baloo.main">
+  <method name="quit"/>
+  <method name="updateConfig"/>
+ </interface>
+</node>

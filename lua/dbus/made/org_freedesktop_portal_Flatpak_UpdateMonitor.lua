@@ -1,0 +1,77 @@
+-- org.freedesktop.portal.Flatpak.UpdateMonitor, made by tools/dbus/write.lua from data/dbus/org.freedesktop.portal.Flatpak.UpdateMonitor.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.portal.Flatpak.UpdateMonitor"
+
+--: UpdateAvailableSignal = { update_info = Map(String, values.Variant) }
+--: ProgressSignal = { info = Map(String, values.Variant) }
+
+local call = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.Close(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Close", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Update(object, parent_window, options_, options, done)
+	--: is(object, services.Object)
+	--: is(parent_window, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Update", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(parent_window)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function hear.UpdateAvailable(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(UpdateAvailableSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "UpdateAvailable", "a{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { update_info = reading.aDsvE(from) }
+		--: is(all, UpdateAvailableSignal)
+		return all
+	end, heard)
+end
+
+function hear.Progress(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(ProgressSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "Progress", "a{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { info = reading.aDsvE(from) }
+		--: is(all, ProgressSignal)
+		return all
+	end, heard)
+end
+
+return { call = call, hear = hear, NAME = NAME }

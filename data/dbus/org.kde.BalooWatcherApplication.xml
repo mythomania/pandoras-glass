@@ -1,0 +1,10 @@
+<node>
+ <!-- baloo 6.32.0 -->
+ <interface name="org.kde.BalooWatcherApplication">
+  <method name="renamedFiles">
+   <arg name="from" type="s" direction="in"/>
+   <arg name="to" type="s" direction="in"/>
+   <arg name="listFiles" type="as" direction="in"/>
+  </method>
+ </interface>
+</node>

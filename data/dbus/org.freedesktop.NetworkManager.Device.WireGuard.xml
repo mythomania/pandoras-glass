@@ -1,0 +1,8 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.WireGuard">
+  <property name="PublicKey" type="ay" access="read"/>
+  <property name="ListenPort" type="q" access="read"/>
+  <property name="FwMark" type="u" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,25 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Sms">
+  <method name="Send"/>
+  <method name="Store">
+   <arg name="storage" type="u" direction="in"/>
+  </method>
+  <property name="State" type="u" access="read"/>
+  <property name="PduType" type="u" access="read"/>
+  <property name="Number" type="s" access="read"/>
+  <property name="Text" type="s" access="read"/>
+  <property name="Data" type="ay" access="read"/>
+  <property name="SMSC" type="s" access="read"/>
+  <property name="Validity" type="(uv)" access="read"/>
+  <property name="Class" type="i" access="read"/>
+  <property name="TeleserviceId" type="u" access="read"/>
+  <property name="ServiceCategory" type="u" access="read"/>
+  <property name="DeliveryReportRequest" type="b" access="read"/>
+  <property name="MessageReference" type="u" access="read"/>
+  <property name="Timestamp" type="s" access="read"/>
+  <property name="DischargeTimestamp" type="s" access="read"/>
+  <property name="DeliveryState" type="u" access="read"/>
+  <property name="Storage" type="u" access="read"/>
+ </interface>
+</node>

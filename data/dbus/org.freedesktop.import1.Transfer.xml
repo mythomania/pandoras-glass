@@ -1,0 +1,31 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.import1.Transfer">
+  <method name="Cancel"/>
+  <signal name="LogMessage">
+   <arg name="priority" type="u"/>
+   <arg name="line" type="s"/>
+  </signal>
+  <signal name="ProgressUpdate">
+   <arg name="progress" type="d"/>
+  </signal>
+  <property name="Id" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Local" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Remote" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Type" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Verify" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Progress" type="d" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+ </interface>
+</node>

@@ -1,0 +1,10 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Cbm">
+  <property name="State" type="u" access="read"/>
+  <property name="Text" type="s" access="read"/>
+  <property name="Channel" type="u" access="read"/>
+  <property name="MessageCode" type="u" access="read"/>
+  <property name="Update" type="u" access="read"/>
+ </interface>
+</node>

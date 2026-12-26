@@ -1,0 +1,37 @@
+<node>
+ <!-- as a program that has it says it -->
+ <interface name="org.kde.StatusNotifierItem">
+  <method name="Activate">
+   <arg type="i" direction="in"/>
+   <arg type="i" direction="in"/>
+  </method>
+  <method name="SecondaryActivate">
+   <arg type="i" direction="in"/>
+   <arg type="i" direction="in"/>
+  </method>
+  <method name="ContextMenu">
+   <arg type="i" direction="in"/>
+   <arg type="i" direction="in"/>
+  </method>
+  <method name="Scroll">
+   <arg type="i" direction="in"/>
+   <arg type="s" direction="in"/>
+  </method>
+  <signal name="NewTitle"/>
+  <signal name="NewIcon"/>
+  <signal name="NewToolTip"/>
+  <signal name="NewStatus">
+   <arg type="s"/>
+  </signal>
+  <property name="Category" type="s" access="read"/>
+  <property name="Id" type="s" access="read"/>
+  <property name="Title" type="s" access="read"/>
+  <property name="Status" type="s" access="read"/>
+  <property name="WindowId" type="i" access="read"/>
+  <property name="IconName" type="s" access="read"/>
+  <property name="IconPixmap" type="a(iiay)" access="read"/>
+  <property name="ToolTip" type="(sa(iiay)ss)" access="read"/>
+  <property name="ItemIsMenu" type="b" access="read"/>
+  <property name="Menu" type="o" access="read"/>
+ </interface>
+</node>

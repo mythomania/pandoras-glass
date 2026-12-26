@@ -1,0 +1,15 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.IP6Config">
+  <property name="Addresses" type="a(ayuay)" access="read"/>
+  <property name="AddressData" type="aa{sv}" access="read"/>
+  <property name="Gateway" type="s" access="read"/>
+  <property name="Routes" type="a(ayuayu)" access="read"/>
+  <property name="RouteData" type="aa{sv}" access="read"/>
+  <property name="Nameservers" type="aay" access="read"/>
+  <property name="Domains" type="as" access="read"/>
+  <property name="Searches" type="as" access="read"/>
+  <property name="DnsOptions" type="as" access="read"/>
+  <property name="DnsPriority" type="i" access="read"/>
+ </interface>
+</node>
