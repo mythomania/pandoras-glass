@@ -43,7 +43,7 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
---: Control = { toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
+--: Control = { toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
 --: Tool = { id = String, run = Function({}, {}) }
 -- What is dragged and dropped, as ui.window's Passing.
 --: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }

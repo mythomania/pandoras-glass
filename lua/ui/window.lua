@@ -562,6 +562,8 @@ end
 
 -- For how long the desktop may take to give a new window the focus. If it never does, the keys go where they went before.
 local HEIR_MS = 1000
+-- Memory is given back after so long without events, or after LONGEST_MS if there is no such pause, for example while a film is playing.
+local PAUSE_MS, LONGEST_MS = 400, 10000
 
 local Windows = {}
 Windows.__index = Windows
@@ -677,7 +679,8 @@ function Windows:is_open() return #self.all > 0 end
 --: is_function(Windows.is_open, { Windows }, { Boolean })
 
 function Windows:run()
-	local has_closed = false
+	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
+	local has_closed, used_ms, clean_ms, is_clean = false, self.system.now_ms(), self.system.now_ms(), true
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
@@ -697,16 +700,25 @@ function Windows:run()
 			end
 		end
 		local before_waiting = self.system.before_waiting
-		if wait ~= 0 and before_waiting then
-			before_waiting(has_closed)
-			has_closed = false
+		-- That can take longer than a frame, so it's only done in a pause.
+		if wait ~= 0 and before_waiting and not is_clean then
+			local rest = max(0, ceil(min(used_ms + PAUSE_MS, clean_ms + LONGEST_MS) - now))
+			if rest == 0 then
+				before_waiting(has_closed)
+				has_closed, clean_ms, is_clean = false, now, true
+			else wait = wait < 0 and rest or min(wait, rest) end
 		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}
 		--: is(left, List(Shown))
 		for i, shown in ipairs(self.all) do
 			self.used, self.passed = shown.win, nil
-			if shown.handle(shown.win:poll(i == 1 and wait or 0), function(e) return goes_on(self, shown, e) end) then
+			local events = shown.win:poll(i == 1 and wait or 0)
+			if #events > 0 then 
+				used_ms = self.system.now_ms()
+				if is_clean then clean_ms, is_clean = used_ms, false end
+			end
+			if shown.handle(events, function(e) return goes_on(self, shown, e) end) then
 				left[#left + 1] = shown
 			else
 				local heir = self.heir
@@ -715,7 +727,7 @@ function Windows:run()
 				shown.closed()
 				shown.win:close()
 				-- Whoever is remembered keeps its whole view.
-				self.used, has_closed = nil, true
+				self.used, has_closed, is_clean = nil, true, false
 			end
 		end
 		self.all = left

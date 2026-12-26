@@ -371,6 +371,13 @@ function M.image(s, src, w, h, x, y)
 	end
 end
 
+-- Draws the premultiplied color c over the pixel at `at`, with coverage k (0 to 255).
+local function blend_at(px, at, c, k)
+	--: is(px, Pixels)
+	if k < 255 then c = mix(0, c, k) end
+	if rshift(c, 24) == 255 then px:set(at, c) elseif c ~= 0 then px:set(at, over(px:get(at), c)) end
+end
+
 -- Fills what source (draw.cover) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
 -- rows (draw.paint).
 function M.paint(s, source, x0, y0, x1, y1, color, rows)
@@ -388,12 +395,22 @@ function M.paint(s, source, x0, y0, x1, y1, color, rows)
 			-- The row is empty.
 		elseif rows then
 			rows:row(y, colors, a, b)
-			for x = a, b - 1 do
-				local c = colors:get(x)
-				local k = floor((x >= m0 and x < m1 and v or out:get(x)) * 255 + 0.5)
-				if k < 255 then c = mix(0, c, k) end
-				if rshift(c, 24) == 255 then px:set(row + x, c) elseif c ~= 0 then px:set(row + x, over(px:get(row + x), c)) end
+			-- Most of a picture is copied as it is.
+			local whole_from, whole_to = b, b
+			if rows.is_opaque and v * 255 >= 254.5 and m1 > m0 then
+				whole_from, whole_to = m0, m1
+				px:copy(row + m0, colors, m0, m1 - m0)
 			end
+			if whole_from == b and v * 255 >= 254.5 and m1 > m0 then
+				-- Without the coverage, which is the same for all of them.
+				whole_from, whole_to = m0, m1
+				for x = m0, m1 - 1 do
+					local c = colors:get(x)
+					if c >= 0xff000000 then px:set(row + x, c) elseif c ~= 0 then px:set(row + x, over(px:get(row + x), c)) end
+				end
+			end
+			for x = a, whole_from - 1 do blend_at(px, row + x, colors:get(x), floor((x >= m0 and x < m1 and v or out:get(x)) * 255 + 0.5)) end
+			for x = whole_to, b - 1 do blend_at(px, row + x, colors:get(x), floor(out:get(x) * 255 + 0.5)) end
 		else
 			for x = a, m0 - 1 do
 				local k = floor(out:get(x) * ca + 0.5)

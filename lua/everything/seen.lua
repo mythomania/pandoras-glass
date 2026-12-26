@@ -15,7 +15,10 @@ local looks = require("ui.looks")
 local grid_shown = require("ui.grid_shown")
 local markings = require("ui.marking")
 
-local M = {}
+-- The least opacity of the marking menu and similar panels, unless it's set for them.
+local READABLE = 0.9
+
+local M = { READABLE = READABLE }
 
 local color = looks.color
 -- How far what is around letters goes, in parts of their size; times the look's own.
@@ -92,7 +95,8 @@ function M.new(look, is_blurred)
 	local paper, ink, pale, line, accent = c.paper or 0xffffffff, c.ink or 0xff000000, c.pale or 0xff000000, c.line or 0xff000000, c.accent or 0xff000000
 	local letters, round, space = look.sizes.letters or 1, look.sizes.round or 1, look.sizes.space or 1
 	local window, finder, menu = look.opacity.window or 1, look.opacity.finder or 1, look.opacity.menu or 1
-	local marking = look.opacity.marking or menu
+	-- It's over the text of the window, so with less it couldn't be read.
+	local marking = look.opacity.marking or math.max(menu, READABLE)
 	local small, edge = look.opacity.small or window, look.opacity.line or 1
 	-- Without a word of the look, nothing at all is behind the letters if their paper is nothing.
 	local function blurs_at(opacity)
