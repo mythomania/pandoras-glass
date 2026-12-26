@@ -1,26 +1,26 @@
--- picture.looks for Linux: freedesktop.org's Thumbnail Managing Standard, 0.9.0 (specifications.freedesktop.org/thumbnail/latest), which GNOME's and KDE's file managers follow. So
--- each has what the others made.
+-- picture.looks by freedesktop.org's Thumbnail Managing Standard, 0.9.0 (specifications.freedesktop.org/thumbnail/latest), which GNOME's and KDE's file managers follow. So
+-- each has what the others made. Where file managers have something else, it takes a folder of our own.
 --
---   thumbnails.new({ files, memory, tools, unix_time, root, own, name, most_bytes, log }) -> a Looks
+--   thumbnails.new({ files, may_keep, memory, tools, unix_time, root, own, name, most_bytes, log }) -> a Looks
+--     may_keep(path, root): whether something of the file there may stay behind in root, which needn't be there yet
 --     root: $XDG_CACHE_HOME/thumbnails; with any other folder it's only ours. own: a folder that only this program has, for the list of what it made. name: what this program is called there.
 --     most_bytes(): of what this program made, above which goes what nobody has looked at for the longest
 --
 -- The files are small, so they're read and written at once.
 local hash = require("web.hash")
 local inflates = require("inflate")
-local linux_files = require("linux.files")
 local looks = require("picture.looks")
 local memories = require("bind.memory")
+local on_disk = require("files.on_disk")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local results = require("results")
 
 local M = {}
 
---: Options = { files = linux_files.M, memory = memories.Memory, tools = results.Tools, unix_time = Function({}, { Number }), root = String, own = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { files = on_disk.Files, may_keep = Function({ String, String }, { Boolean }), memory = memories.Memory, tools = results.Tools, unix_time = Function({}, { Number }), root = String, own = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
 -- seen_at: when it was last looked at (Unix seconds), as noted once a day.
 --: Own = { bytes = Number, seen_at = Number }
---: Mount = { path = String, source = String }
 
 local SIZES = { { name = "normal", side = 128 }, { name = "large", side = 256 }, { name = "x-large", side = 512 }, { name = "xx-large", side = 1024 } }
 -- One is enough with so much of what is asked for.
@@ -89,7 +89,7 @@ function M.new(o)
 
 	-- "x-large/<name>": what is known of it. As a list of its own, since the folder has everybody's, and can have a great many. The last line about one counts.
 	local owned, total, list = nil, 0, nil
-	--: is(owned, Optional(Map(String, Own))); is(total, Number); is(list, Optional(linux_files.File))
+	--: is(owned, Optional(Map(String, Own))); is(total, Number); is(list, Optional(on_disk.File))
 	local function line(name, own)
 		--: is(name, String)
 		--: is(own, Own)
@@ -113,7 +113,7 @@ function M.new(o)
 		local new = o.own .. "/made.new"
 		if files.status(new) then files.remove(new) end
 		local ok, why = files.make_private(o.own)
-		local file = nil --: is(file, Optional(linux_files.File))
+		local file = nil --: is(file, Optional(on_disk.File))
 		if ok then file, why = files.create(new) end
 		if file then
 			ok, why = file:write(o.memory.view(table.concat(lines)))
@@ -159,57 +159,6 @@ function M.new(o)
 		end
 	end
 
-	-- Where nothing may be left behind ------------------------------------------------------------
-
-	-- proc_pid_mountinfo(5): what would break the line is written in octal.
-	local function plain(text)
-		--: is(text, String)
-		return (text:gsub("\\(%d%d%d)", function(digits) return string.char((tonumber(digits, 8) or 0) % 256) end))
-	end
-	local function mount_of(path)
-		--: is(path, String)
-		local best = nil --: is(best, Optional(Mount))
-		for each in (files.read_file("/proc/self/mountinfo") or ""):gmatch("[^\n]+") do
-			local at, source = each:match("^%d+ %d+ %S+ %S+ (%S+) .- %- %S+ (%S+)")
-			local place = at and plain(at)
-			-- The last one at a place is what is seen there.
-			if place and source and (place == "/" or path == place or path:sub(1, #place + 1) == place .. "/") and (not best or #place >= #best.path) then best = { path = place, source = plain(source) } end
-		end
-		return best
-	end
-	--: is_function(mount_of, { String }, { Optional(Mount) })
-	-- Whether a disk stays where it is, and isn't one that is only readable for now.
-	local function is_fixed(device)
-		--: is(device, String)
-		local own = files.realpath("/sys/class/block/" .. device)
-		if not own or (files.read_file(own .. "/dm/uuid") or ""):sub(1, 6) == "CRYPT-" then return false end
-		-- LVM and the like: as what is below it.
-		local below = files.list(own .. "/slaves") or {}
-		for _, one in ipairs(below) do if not is_fixed(one.name) then return false end end
-		if #below > 0 then return true end
-		-- A partition's own disk is the folder around it. What is virtual here is a file that is mounted.
-		local disk = files.kind(own .. "/partition") and own:match("^(.*)/") or own
-		return files.read_file(disk .. "/removable") == "0\n" and not own:find("/usb%d") and not own:find("/devices/virtual/", 1, true) and files.read_file(disk .. "/device/type") ~= "SD\n"
-	end
-	--: is_function(is_fixed, { String }, { Boolean })
-	-- Nothing is left behind of what is only open or plugged in for now: an encrypted folder or disk, an archive, a stick, another computer's; nor of what is in memory. If the looks are kept in
-	-- the same place, it's as well protected as they are.
-	local function may_keep_from(own, there)
-		--: is(own, Mount)
-		--: is(there, Mount)
-		if own.path == there.path then return true end
-		if own.source:sub(1, 5) ~= "/dev/" then return false end
-		return own.source == there.source or is_fixed((files.realpath(own.source) or own.source):match("[^/]*$") or "")
-	end
-	--: is_function(may_keep_from, { Mount, Mount }, { Boolean })
-	local function may_keep(path)
-		--: is(path, String)
-		local real, place = files.realpath(path), root
-		while place ~= "" and not files.kind(place) do place = place:match("^(.*)/") or "" end
-		local own, there = real and mount_of(real), mount_of(files.realpath(place == "" and "/" or place) or "/")
-		return own ~= nil and there ~= nil and may_keep_from(own, there)
-	end
-
 	-- The looks -----------------------------------------------------------------------------------
 
 	local count = 0
@@ -223,7 +172,7 @@ function M.new(o)
 		if ok and folder == failed_in then ok, why = files.make_private(root .. "/fail") end
 		if ok then ok, why = files.make_private(root .. "/" .. folder) end
 		local new, file = ("%s/%s/%s-%d-%s"):format(root, folder, o.name, count, name), nil
-		--: is(file, Optional(linux_files.File))
+		--: is(file, Optional(on_disk.File))
 		if ok then
 			if files.status(new) then files.remove(new) end
 			file, why = files.create(new)
@@ -270,7 +219,7 @@ function M.new(o)
 		local bytes = nil --: is(bytes, Optional(String))
 		for _, one in ipairs(SIZES) do if one.side >= side * SHARE then bytes = bytes or at(one.name) end end
 		if not bytes and at(failed_in) then return told({ bytes = nil, has_failed = true, side = own_side, keep = nil }) end
-		if not may_keep(path) then return told({ bytes = bytes, has_failed = false, side = own_side, keep = nil }) end
+		if not o.may_keep(path, root) then return told({ bytes = bytes, has_failed = false, side = own_side, keep = nil }) end
 		local texts = { "Software\0" .. o.name, "Thumb::URI\0" .. address, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. bytes_count } --: is(texts, List(String))
 		local function keep(image, kept)
 			--: is(image, Optional(raster.Image))

@@ -6,7 +6,7 @@
 --   Changes that come together are told once, after TOGETHER_MS
 --
 -- following.look(runner, steps, call, fail, next): running.look, for a program of a sound server: "not now" if there is no server, as it can be there again later
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local results = require("results")
 local running = require("repositories.running")
 local sound_devices = require("sounds.sound_devices")

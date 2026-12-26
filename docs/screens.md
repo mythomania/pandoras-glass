@@ -566,6 +566,8 @@ no edge, above all, with all of the keyboard; a wallpaper lies at all four, behi
 | keyboard when clicked | since version 4 | yes | as any window | as any window [M] |
 | all of the keyboard | yes | yes, taken back after a click elsewhere | no: it can be given the focus once, and loses it with a click elsewhere | the same [M] |
 
+The column for Windows is built (docs/windows.md); in Wine, `above all`, `keeps free` and `never` were seen.
+
 **Where it pinches:** `keeps free` can't be had on macOS, and `all` for the keyboard means less on both: there, `problem_with` has to say so. Nothing in the data is a word of one system. An icon in the menu bar or tray
 (NSStatusItem, StatusNotifierItem) isn't a place for a window but something that the desktop draws, so it isn't in here.
 

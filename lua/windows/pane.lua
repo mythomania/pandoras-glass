@@ -1,0 +1,89 @@
+-- One window of Windows with a picture in it, as windows.window and windows.popup both are: how large it is, what was drawn, and when the next can be.
+--
+--   pane(sys, looks, above, title) -> pane, or nil and why. sys: a System, with all windows of the program, and what each does when screens or bars change; looks: of win.h's WIN_FRAMED and so on, added up; above: a pane that it lies over, or nil
+--   pane.window, pane.number: the win_window and its number. pane.x, pane.y, pane.w, pane.h: its place on the screen; pane.scale, pane.state: as win_window_about has them. They are
+--     what they were at the last pane:look()
+--   pane:put(x, y, w, h). pane:look() -> whether it has another size than before
+--   pane:ready(), pane:buffer(), pane:present(rects), pane:picture(), as window.window has them. pane:framed(): the screen can take the next one
+--   pane:close()
+local desks = require("windows.desk")
+local memories = require("bind.memory")
+local passings = require("windows.passing")
+local raster = require("draw.raster")
+local region = require("draw.region")
+local texts_of = require("windows.texts")
+local turns_of = require("windows.turns")
+local win = require("c.win")
+local windows = require("window.window")
+
+--: System = { c = win.Library, memory = memories.Memory, turns = turns_of.M, desk = desks.Desk, passing = passings.M, windows = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+
+local Pane = {}
+Pane.__index = Pane
+
+local function whole(n) return math.floor(n + 0.5) end
+--: is_function(whole, { Number }, { Number })
+
+function Pane:look()
+	local c, about = self.sys.c, self.about
+	if self.is_closed or not c.win_window_about(self.window, about) then return false end
+	self.x, self.y, self.outer_w, self.outer_h, self.scale, self.state = about:get(0), about:get(1), about:get(6), about:get(7), about:get(8), about:get(9)
+	local w, h = about:get(2), about:get(3)
+	-- One that is minimized has none.
+	if self.state == 1 or w < 1 or h < 1 or w == self.w and h == self.h then return false end
+	self.w, self.h, self.surface, self.is_drawn = w, h, nil, false
+	return true
+end
+
+function Pane:put(x, y, w, h)
+	--: is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	self.sys.c.win_window_put(self.window, whole(x), whole(y), math.max(1, whole(w)), math.max(1, whole(h)))
+end
+
+function Pane:ready() return not self.is_pending and not self.is_closed end
+
+function Pane:framed() self.is_pending = false end
+
+function Pane:picture() return self.is_drawn and self.surface or nil end
+
+function Pane:buffer()
+	if not self:ready() then return nil end
+	local surface = self.surface or raster.new(self.sys.memory, self.w, self.h)
+	self.surface = surface
+	return surface
+end
+
+function Pane:present(rects)
+	--: is(rects, List(region.Rect))
+	local c, surface = self.sys.c, self.surface
+	if not surface or self.is_closed then return end
+	local w, h = surface.w, surface.h
+	for _, rect in ipairs(rects) do
+		local x0, y0, x1, y1 = math.max(0, math.floor(rect[1])), math.max(0, math.floor(rect[2])), math.min(w, math.ceil(rect[3])), math.min(h, math.ceil(rect[4]))
+		if x0 < x1 and y0 < y1 then
+			local ok, code = c.win_window_draw(self.window, surface.px, w, h, x0, y0, x1, y1)
+			if not ok then self.sys.log("cannot show a picture: " .. texts_of(c, self.sys.memory).why(code)) end
+		end
+	end
+	if c.win_window_present(self.window) then self.is_pending = true end
+	self.is_drawn = true
+end
+
+function Pane:close()
+	if self.is_closed then return end
+	self.is_closed = true
+	self.sys.desk.own(self.number, nil)
+	self.sys.c.win_window_close(self.window)
+end
+
+return function(sys, looks, above, title)
+	--: is(sys, System); is(looks, Number); is(above, Optional(Pane)); is(title, String)
+	local c = sys.c
+	local window, code = c.win_window_open(looks, above and above.window, title)
+	if not window then return nil, "Windows opens no window: " .. texts_of(c, sys.memory).why(code) end
+	local self = setmetatable({ sys = sys, window = window, number = c.win_window_number(window), about = sys.memory.Doubles(c.WIN_WINDOW_ABOUT), x = 0, y = 0, w = 0, h = 0, outer_w = 0, outer_h = 0,
+		scale = 1, state = 0, surface = nil, is_drawn = false, is_pending = false, is_closed = false }, Pane)
+	--: is(self, Pane)
+	self:look()
+	return self
+end

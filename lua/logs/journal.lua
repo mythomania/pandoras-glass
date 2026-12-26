@@ -8,7 +8,7 @@
 --     read(steps, arguments, fail, next): next(list of Raw): for impls that look for certain fields: arguments besides those that say how it's printed. It fails if whoever
 --       runs this doesn't see all entries, as what is missing would look as if it never was
 --   Raw: first: each field's first content, by name. fields: all of them, as one can be there several times
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local journalctl = require("commands.made.journalctl")
 local finding = require("finding.finding")
 local json = require("web.json")

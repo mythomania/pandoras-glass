@@ -125,7 +125,7 @@ local function check(kind)
 		local function has(name) return (pcall(directory.read, name)) end
 		while not has("out") and sys.now_ms() < last do
 			sys.wait(10)
-			-- As linux.stores does it, a piece each time.
+			-- As things.keepers does it, a piece each time.
 			if now then
 				if not is_standing() then now.keeper.work(500) end
 				local time = support.now_ms()

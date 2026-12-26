@@ -213,14 +213,16 @@ function Header:read_attributes(list)
 	local cursor = self.cursor
 	while true do
 		local text = self:text()
-		if text == "__attribute__" or text == "__attribute" then
+		if text == "__attribute__" or text == "__attribute" or text == "__declspec" then
+			-- One has two brackets, and the other, of Windows, one.
+			local depth_of_names = text == "__declspec" and 1 or 2
 			cursor.at = cursor.at + 1
 			local start = cursor.at
 			local stop = self:skip_brackets()
-			local index = start + 2
-			while index < stop - 1 do
+			local index = start + depth_of_names
+			while index < stop - depth_of_names + 1 do
 				local token = cursor.items[index]
-				local name = (token and token.text or ""):gsub("^__(.*)__$", "%1")
+				local name = (token and token.text or ""):gsub("^__(.*)__$", "%1"):gsub("^align$", "aligned")
 				local arguments = {}
 				--: is(arguments, List(String))
 				index = index + 1
@@ -260,7 +262,7 @@ function Header:read_attributes(list)
 				return
 			end
 			self:skip_brackets()
-		elseif text == "_Alignas" or text == "alignas" or text == "__declspec" then
+		elseif text == "_Alignas" or text == "alignas" then
 			self:fail(text .. " isn't known")
 			return
 		else

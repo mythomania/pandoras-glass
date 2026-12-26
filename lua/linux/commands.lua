@@ -2,46 +2,29 @@
 --
 --   commands(opts) -> { place, open }; opts: { c, memory, socket, now_ms, environment, shut_in }: as linux.system has them.
 --     environment: "NAME=value", what every program gets; shut_in: a Wall, or nil: programs may then do all that the user may
---   place(path, access) -> a Place (commands.places), which is what a program can be given
---   open(path) -> a Program, or nil, why and a Refusal. path: absolute. Whoever has a Program can run that one and no other
---   Program: name. is_shut_in: whether a Wall is around it, so that it gets at nothing but the places it is given, and at the network only if a How says so
---     run(call, how, on) -> a Run, or nil, why and a Refusal; call: of commands.words; how: How; on: On
---   Run: write(bytes), finish_input(), waiting() -> bytes that the program hasn't taken yet
---     hold(), go_on(): the program has to wait once its pipes are full, so nothing piles up here
---     stop(): asks it to end, and ends it if it hasn't after a while. The Ending says that it was stopped
---
--- On other systems this file is another one; the parts in commands/ stay.
+--   what it gives is commands.running's Commands
 local libc = require("c.libc")
 local descriptors_of = require("linux.descriptors")
 local files_of = require("linux.files")
 local memories = require("bind.memory")
 local path = require("path")
 local places_of = require("commands.places")
+local running = require("commands.running")
 local sockets = require("linux.sockets")
 local words = require("commands.words")
 
 --: local Call = words.Call
 --: local Place = places_of.Place
 
--- Why it can't be started: it isn't there, it may not be, or it could be later ("not_now": no memory, too many processes or files, or
--- the program is being replaced).
---: Refusal = OneOf("missing", "not_allowed", "not_now", "wrong")
+--: local Refusal = running.Refusal
+--: local How = running.How
+--: local Limits = running.Limits
+--: local Change = running.Change
+--: local Changes = running.Changes
+--: local Ending = running.Ending
+--: local On = running.On
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
--- directory: where it runs. environment: more than all get. input: whether write is used; without, there's nothing to read.
--- network: whether it may use it, which only a Wall can refuse. notes_files: whether the Ending says which files changed. limits: nil: none
---: How = { directory = Place, environment = Optional(List(String)), input = Optional(Boolean), on_3_and_4 = Optional(Boolean), network = Optional(Boolean), notes_files = Optional(Boolean), limits = Optional(Limits) }
--- memory_bytes: how much each of its processes can write to in memory; asking for more fails, and most programs end then. In a Wall, that's also how much there can be in its /tmp. seconds: it's
--- stopped after so many; nil: it can go on. It's for programs that take more than they should, and no wall for one that wants to: it can start others
---: Limits = { memory_bytes = Number, seconds = Optional(Number) }
--- on_3_and_4: whether the program reads what is written to it from its descriptor 3 and writes its output to 4, as web engines do. What it writes to 1 is lost then.
--- name: below its place. is_whole: whether all files could be looked at
---: Change = { path = String, how = OneOf("new", "changed", "gone") }
---: Changes = { list = List(Change), is_whole = Boolean }
--- code: what it returned, or nil if a signal ended it. stopped: whether stop() was called. is_too_long: whether it was stopped after the seconds of its limits. files: if they were to be noted
---: Ending = { code = Optional(Number), signal = Optional(Number), stopped = Boolean, is_too_long = Boolean, ms = Number, files = Optional(Changes) }
--- output: its descriptor 1. said: its descriptor 2, which people are to read. A run without `output` drops it
---: On = { output = Optional(Function({ String }, {})), said = Optional(Function({ String }, {})), ended = Function({ Ending }, {}) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall) }
 --: Seen = { size = Number, mtime = Number, mtime_ns = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
@@ -292,7 +275,7 @@ return function(opts)
 		--: is_function(give_up, { Optional(Number), String }, { Optional(Run), String, Refusal })
 		-- It takes 3 and 4 if they are free. If one of the pipes were these, it would be gone before the program has it.
 		local spare_read, spare_write = nil, nil --: is(spare_read, Optional(libc.Descriptor)); is(spare_write, Optional(libc.Descriptor))
-		if how.on_3_and_4 then
+		if how.on_pipes_of_its_own then
 			local spare_reason
 			spare_read, spare_write, spare_reason = pipe(false)
 			if not spare_read or not spare_write then return give_up(spare_reason, "cannot make a pipe") end
@@ -320,11 +303,11 @@ return function(opts)
 		-- this program was started in.
 		local ok, why = c.posix_spawnattr_setflags(attributes, c.POSIX_SPAWN_SETSID)
 		if ok then
-			if in_read and not how.on_3_and_4 then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 0)
+			if in_read and not how.on_pipes_of_its_own then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 0)
 			else ok, why = c.posix_spawn_file_actions_addopen(actions, 0, "/dev/null", c.O_RDONLY, 0) end
 		end
 		if ok then
-			if how.on_3_and_4 then ok, why = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0)
+			if how.on_pipes_of_its_own then ok, why = c.posix_spawn_file_actions_addopen(actions, 1, "/dev/null", c.O_RDONLY, 0)
 			else ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 1) end
 		end
 		if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, said_write, 2) end
@@ -332,7 +315,7 @@ return function(opts)
 			local fd = tonumber(entry.name) or 0
 			if ok and fd > 2 then ok, why = c.posix_spawn_file_actions_addclose(actions, fd) end
 		end
-		if how.on_3_and_4 and in_read then
+		if how.on_pipes_of_its_own and in_read then
 			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, in_read, 3) end
 			if ok then ok, why = c.posix_spawn_file_actions_adddup2(actions, out_write, 4) end
 		end
@@ -412,5 +395,6 @@ return function(opts)
 	end
 	--: is_function(M.open, { String }, { Optional(Program), Optional(String), Optional(Refusal) })
 
+	--: extends(Run, running.Run); extends(Program, running.Program)
 	return M
 end

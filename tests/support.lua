@@ -31,6 +31,10 @@ M.memory = bind.memory
 M.libc, M.harfbuzz = c, hb
 M.files = require("linux.files")(c, M.memory)
 M.now_ms = require("linux.processes")(c).now_ms
+-- What starts processes of our own: companions.lua's start.
+function M.companions(sockets)
+	return require("linux.companions").new({ c = c, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
+end
 M.zlib = require("inflate")(M.memory)
 M.hb = require("text.harfbuzz")(hb, M.memory)
 M.png = require("draw.png")(M.memory, M.zlib)

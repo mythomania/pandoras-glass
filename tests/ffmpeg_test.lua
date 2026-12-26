@@ -21,10 +21,10 @@ local SMALL = support.root .. "/tests/film/small.mkv"
 -- What a process answers about a film, or nil and why; and its shared memory
 -- from the start.
 local function ask(path, text, numbers, bytes)
-	local film = assert(c.open(path, c.O_RDONLY + c.O_CLOEXEC))
+	local film = assert(support.files.open(path))
 	local process = assert(start({ directory = support.root .. "/tests/", module = "film/read", libraries = { "ffmpeg" }, film = film,
 		limits = { memory = 2 ^ 30, file = 2 ^ 24 }, start_ms = 20000 }))
-	c.close(film)
+	film:close()
 	local answer, why, is_done
 	process:ask(numbers or {}, text, 20000, function(...)
 		answer, why = ...
