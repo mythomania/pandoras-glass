@@ -42,6 +42,7 @@
 --     ({ x0, y0, x1, y1 }, device pixels) were drawn.
 --   resize(w, h) -> whether it did: false while the window is maximized,
 --     fullscreen or tiled. Logical pixels.
+--   set_title(title): what it's called from now on
 --   begin_move(), begin_resize(edge): the pointer, whose button was just
 --     pressed, moves the window or its edge: "n", "ne", "e", "se", "s",
 --     "sw", "w" or "nw".
@@ -495,6 +496,11 @@ local function grab(self, opcode, payload)
 	--: is(self, Window)
 	local seat, serial = self.seat, self.button_serial
 	if seat and serial then self.conn:send(self.toplevel, opcode, u32(seat.id) .. u32(serial) .. payload) end
+end
+
+function Window:set_title(title)
+	--: is(title, String)
+	self.conn:send(self.toplevel, 2, wire.string(title))
 end
 
 function Window:begin_move() grab(self, 5, "") end

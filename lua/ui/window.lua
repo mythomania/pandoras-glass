@@ -2,6 +2,7 @@
 --
 --   window.new(system, reader) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil
 --   windows:open(options) -> opened, or nil and why there is none; also while they run. options: as below
+--   opened.set_title(title): what it's called from now on, also in the frame
 --   opened.close(): as if the person did; opened.copy(offered): to the clipboard, from there
 --   windows:copy(text): to the clipboard, from the window that is being used
 --   windows:run(): until the person has closed the last of them
@@ -32,7 +33,7 @@ local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted }, { Optional(windows.Window), Optional(String) }) }
--- frame(program, close): the program with a title bar, for compositors that draw none. A press on an element there of the
+-- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
 -- size() -> how large it would like to be (logical pixels), nil for the usual; asked again after each time that something changed, and it gets that size when
@@ -47,7 +48,7 @@ local M = {}
 --   again whenever that moves. over(is_over): something that it takes is held over it. take(given): it was dropped or pasted there, and given.done() is
 --   to be called once it's read.
 --: Passing = { lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
---: Options = { size = Optional(Function({}, { Number, Number })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
+--: Options = { size = Optional(Function({}, { Number, Number })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
@@ -129,9 +130,9 @@ end
 --: is_function(field_of, { editor.Input }, { windows.Field })
 
 -- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
---: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), next_ms = Function({}, { Optional(Number) }) }
+--: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
---: Opened = { close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
+--: Opened = { close = Function({}, {}), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
 
 local function open_one(system, o)
 	--: is(system, System)
@@ -143,7 +144,7 @@ local function open_one(system, o)
 	local opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
 		bare = o.bare, floats = o.floats })
 	if not opened then return nil, why end
-	local win, open, frame = opened, true, changes.new()
+	local win, open, frame, title = opened, true, changes.new(), o.title
 	--: is(win, windows.Window)
 	local function close() open = false end
 	local function root(given)
@@ -152,7 +153,7 @@ local function open_one(system, o)
 		if win.csd and not o.bare then
 			local program = elements.part("program", o.root)
 			program.key = nil
-			return o.frame(program, close)
+			return o.frame(program, close, title)
 		end
 		return o.root(given)
 	end
@@ -187,7 +188,7 @@ local function open_one(system, o)
 		if not asked then return end
 		close_menu()
 		local problem
-		menu, problem = popped.open({ win = win, person = o.person, glyphs = system.glyphs, now_ms = system.now_ms, look = asked.look, name = o.title,
+		menu, problem = popped.open({ win = win, person = o.person, glyphs = system.glyphs, now_ms = system.now_ms, look = asked.look, name = title,
 			items = asked.items, place = { x = x, y = y, w = 1, h = 1 } })
 		if problem then o.log(problem) end
 	end
@@ -324,7 +325,12 @@ local function open_one(system, o)
 		local field, x, y = input:field()
 		win:set_text_input(field and field_of(typing.of(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil)
 	end
-	local shown = { ui = ui, win = win, show = show, close = close, next_ms = function() return menu and menu:next_ms() end, closed = function()
+	local shown = { ui = ui, win = win, show = show, close = close, set_title = function(new)
+			if new == title then return end
+			title = new
+			win:set_title(new)
+			frame:wrote("")
+		end, next_ms = function() return menu and menu:next_ms() end, closed = function()
 			close_menu()
 			o.closed(win.dead)
 		end,
@@ -357,7 +363,10 @@ function Windows:open(o)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return { close = shown.close, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
+	return { close = shown.close, set_title = function(new)
+		shown.set_title(new)
+		if self.reader then self.reader:set_title(shown.ui, new) end
+	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
 end
 --: is_function(Windows.open, { Windows, Options }, { Optional(Opened), Optional(String) })
 
