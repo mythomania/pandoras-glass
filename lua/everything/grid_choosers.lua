@@ -1,6 +1,6 @@
 -- The controls for sorting and filtering a grid (ui.grid), beside its window (ui.chooser). The grid itself has the state, so it's the same as in the menu and in the column headers.
 --
---   grid_choosers.new(grid, around) -> a function that returns the Choosers "sort" and "filter", for View.choosers
+--   grid_choosers.new(grid, around) -> a function that returns the Choosers "sort" and "filter_rows", for View.choosers
 local choosers = require("ui.chooser")
 local grids = require("ui.grid")
 local keeping = require("ui.kept")
@@ -178,7 +178,7 @@ function M.new(grid, around)
 			if id == "up" then grid:sort(own, "up") else grid:sort(own, "down") end
 		end } --: is(sorting, choosers.Chooser)
 		local conditions = grid.conditions
-		local filtering = { id = "filter", label = around.label("filter"), field = contains, says = function()
+		local filtering = { id = "filter_rows", label = around.label("filter_rows"), field = contains, says = function()
 			if #conditions == 0 then return nil end
 			local all, count, total = {}, grid.count, grid.total --: is(all, List(String))
 			for i, one in ipairs(conditions) do all[i] = grid:say(one) end

@@ -67,6 +67,7 @@ local SIGNS = {
 		list:round_rect(w / 2 - 3, h / 2 - 3, 6, 6, 3, args[1])
 	end,
 } --: is(SIGNS, Map(String, elements.Draw))
+SIGNS.filter_rows = SIGNS.filter
 local function sign(name, colors, color)
 	--: is(name, String); is(colors, markings.Colors); is(color, Number)
 	return { kind = "drawing", w = SIGN, h = SIGN, draw = SIGNS[name] or line, args = { color, colors.halo and colors.halo.color or 0 } }

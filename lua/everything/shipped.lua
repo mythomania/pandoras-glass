@@ -28,6 +28,7 @@ M.people = {
 	copy_path = { label = "Copy path" },
 	sort = { label = "Sort", words = "order arrange by", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
+	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
 	sort_by_date = { label = "Sort by date modified", words = "newest oldest recent time order", is_here = true },
 	sort_by_size = { label = "Sort by size", words = "largest smallest order", is_here = true },
@@ -196,6 +197,8 @@ M.bindings = {
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
+	-- In a table, Ctrl+F searches. These keys are those of Excel.
+	{ id = "filter_rows", scope = "thing", keys = { "ctrl+shift+l" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
@@ -257,7 +260,7 @@ M.slots = {
 
 -- What stands beside a window, and where: "top_left", "top_right", "bottom_left" or "bottom_end" (the right end of the bottom). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
-M.beside = { { id = "handle", side = "top_right" }, { id = "filter", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
+M.beside = { { id = "handle", side = "top_right" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- How everything looks until the person has it otherwise (everything.look says what each word means).
