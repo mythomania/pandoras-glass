@@ -19,8 +19,10 @@ local marks = require("ui.marks")
 local menus = require("ui.menu")
 local paints = require("draw.paint")
 local radios = require("ui.radios")
+local searching = require("ui.search")
 local selects = require("ui.select")
 local surfaces = require("ui.plane")
+local texts = require("unicode.texts")
 local things = require("ui.things")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
@@ -33,8 +35,9 @@ local max, min, huge = math.max, math.min, math.huge
 -- draw(list, w, h, seen, scale): what is there of it by now, as large as w and h; seen: which part of that is, scale: how many device pixels
 -- a logical one has. changes: "" when it would draw something else.
 --: Large = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
--- A document: its element, and the bar that it shows where it is with. pages.window's Window is one.
---: Shown = { element = Method({ String }, { elements.Element }), bar = bars.Bar }
+-- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.part's Part is one.
+-- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched.
+--: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched) }
 --: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { Shown })), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
@@ -92,15 +95,16 @@ end
 -- Two pieces that a window with a title bar has: what is always there, and what is left.
 local SPLIT, ALONE, PLAIN = arrange.column(0, { 0, 1 }), arrange.column(0, { 1 }), arrange.behind(0, 0)
 
--- What scrolls by itself, with its bar beside it. high: nil for as high as the room is.
-local function beside_bar(high)
-	--: is(high, Optional(Number))
+-- What scrolls by itself, with its bar beside it. most: how high it can be; nil: it is as high as the room.
+local function beside_bar(most)
+	--: is(most, Optional(Number))
 	return {
 		widths = function() return BAR, TABLE * 16 end,
 		place = function(children, room)
 			--: is(children, elements.Items); is(room, elements.Room)
-			local own, bar, h = children.at(1), children.at(2), high or room.h or 0
-			own:measure(max(0, room.w - BAR), h)
+			local own, bar, h = children.at(1), children.at(2), room.h or 0
+			local _, high = own:measure(max(0, room.w - BAR), most or h)
+			if most then h = high end
 			own:put(room.rtl and BAR or 0, 0)
 			bar:measure(BAR, h)
 			bar:put(room.rtl and 0 or room.w - BAR, 0)
@@ -109,7 +113,7 @@ local function beside_bar(high)
 	}
 end
 --: is_function(beside_bar, { Optional(Number) }, { elements.Arrange })
-local WHOLE, PART = beside_bar(nil), beside_bar(LINES * 16)
+local WHOLE, PART = beside_bar(nil), beside_bar(TABLE * 16)
 
 -- In a box of w by h. A mark without corners is a dot.
 local function draw_mark(list, mark, w, h, color)
@@ -835,13 +839,70 @@ function M.new(o)
 	end
 	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
 
+	local search, named = searching.new(o.kept), {}
+	--: is(named, Map(String, String))
+	-- The documents of a page that can be searched.
+	local function searchable(page)
+		--: is(page, things.Page)
+		local documents, found = o.documents, {}
+		--: is(found, List(things.Document))
+		if not documents then return found end
+		local function look(all)
+			--: is(all, List(things.Thing))
+			for _, el in ipairs(all) do
+				if el.kind == "document" then if documents(el.document).searched then found[#found + 1] = el end
+				elseif el.kind == "group" then look(el.children)
+				elseif el.kind == "unfold" then if el.open then look({ el.inside }) end
+				else end
+			end
+		end
+		--: is_function(look, { List(things.Thing) }, {})
+		look({ page.main })
+		if page.side then look({ page.side }) end
+		look(page.top)
+		return found
+	end
+	--: is_function(searchable, { things.Page }, { List(things.Document) })
+
+	-- What the program describes, and the bar while something in there is searched.
+	local function described()
+		local page, bar, documents = o.page(), search:bar(), o.documents
+		if not bar or not documents then return page end
+		local is_there = false
+		for _, el in ipairs(searchable(page)) do is_there = is_there or documents(el.document).searched == search.searched end
+		if not is_there then return page end
+		local top = {}
+		--: is(top, List(things.Thing))
+		for i, el in ipairs(page.top) do top[i] = el end
+		top[#top + 1] = bar
+		return { menu = page.menu, title = page.title, look = page.look, top = top, main = page.main, side = page.side, dialogs = page.dialogs }
+	end
+	--: is_function(described, {}, { things.Page })
+
+	-- The document that has the focus, or else the first; whether there is one that can be searched.
+	local function open_search()
+		local page, documents = o.page(), o.documents
+		if not documents then return false end
+		local found, at = searchable(page), o.kept:state().at
+		local one = found[1]
+		for _, el in ipairs(found) do
+			for path, name in pairs(named) do if name == el.document and at and texts.starts(at, path .. "/") then one = el end end
+		end
+		local searched = one and documents(one.document).searched
+		if not one or not searched then return false end
+		search:open(one.label, searched)
+		return true
+	end
+	--: is_function(open_search, {}, { Boolean })
+
 	local function document_of(around, el, fills_page)
 		--: is(around, Around); is(el, things.Document); is(fills_page, Boolean)
 		local documents = o.documents
 		if not documents then error("nobody has said what the document " .. el.document .. " is", 0) end
 		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end
 		local one, path = documents(el.document), around.path .. "/" .. tree.step(el.key)
-		return { kind = "group", key = el.key, arrange = fills_page and WHOLE or PART, clip = { border = 0, round = 0 }, children = { one:element("document"), thumb_of(el.label, one.bar, around.ink, path) } }
+		named[path] = el.document
+		return { kind = "group", key = el.key, arrange = fills_page and WHOLE or PART, clip = { border = 0, round = 0 }, children = { one:element("document", not fills_page), thumb_of(el.label, one.bar, around.ink, path) } }
 	end
 	--: is_function(document_of, { Around, things.Document, Boolean }, { elements.Element })
 
@@ -1083,7 +1144,7 @@ function M.new(o)
 	-- The dialog of that key, if there is one and it is open.
 	local function dialog_at(key)
 		--: is(key, String)
-		for _, one in ipairs(o.page().dialogs or {}) do
+		for _, one in ipairs(described().dialogs or {}) do
 			if one.key == key and one.open then return one end
 		end
 		return nil
@@ -1127,7 +1188,7 @@ function M.new(o)
 	-- The first button that opens the dialog of that key.
 	local function opener_of(key)
 		--: is(key, String)
-		local page = o.page()
+		local page = described()
 		local all = {}
 		--: is(all, List(things.Thing))
 		for i, el in ipairs(page.top) do all[i] = el end
@@ -1215,7 +1276,7 @@ function M.new(o)
 	-- path: of the elements around what is in it.
 	local function page_now(path)
 		--: is(path, String)
-		local page = o.page()
+		local page = described()
 		local dress = dresser.of(page.look)
 		local around, worn, mask, may = page_ink(dress)
 		around.path = path
@@ -1287,7 +1348,7 @@ function M.new(o)
 						return true
 					end
 				end
-				if not found then return false end
+				if not found then return keys == "ctrl+f" and open_search() end
 				if found.press and not found.off and not e.again then found.press() end
 				return true
 			end } })
@@ -1295,7 +1356,7 @@ function M.new(o)
 	looked.key = nil
 	-- Made again only for another description, and not because somebody points at something: elements.View's holds.
 	return function()
-		o.page()
+		described()
 		return looked
 	end
 end
