@@ -194,6 +194,20 @@ local function fitted(source, holder, old)
 end
 --: is_function(fitted, { String, Optional(Node), Optional(Node) }, { Optional(String), Optional(String) })
 
+-- A list or record in brackets as lines, as it's written among others in lines.
+local function in_lines(node)
+	--: is(node, Node)
+	local out = {} --: is(out, List(String))
+	for i, one in ipairs(node.items) do
+		local source = inline(one)
+		-- Nothing stands around it now that a text would have to be told from.
+		if one.kind == "text" and one.tag == "" then source = text_source(one.value, one.style == "'" and "'" or "plain", false) or source end
+		out[i] = (node.kind == "record" and name_as(one.entry.name or "", "", false) .. ": " or "- ") .. source
+	end
+	return table.concat(out, "\n")
+end
+--: is_function(in_lines, { Node }, { String })
+
 -- How much further in what is below a name begins, as the first time in the file: lists, for which that can be 0, and records.
 local function dash_in(text)
 	--: is(text, String)
@@ -299,6 +313,12 @@ end, add = function(text, holder, after, new)
 		local name = one.name and name_as(one.name, like, in_brackets) or nil
 		local source, why = fitted(one.source, holder, nil)
 		if not source then return nil, after, why end
+		local fresh = value(source)
+		if not in_brackets and fresh and fresh.style == "flow" and #fresh.items > 0 and fresh.tag == "" and fresh.anchor == "" then
+			local are_in_lines = first == nil
+			for _, each in ipairs(holder.items) do are_in_lines = are_in_lines or each.kind == fresh.kind and each.style == "block" end
+			if are_in_lines then source = in_lines(fresh) end
+		end
 		sources[i] = in_brackets and (name and name .. ": " .. source or source) or entry_source(text, name, source, col)
 	end
 	if in_brackets then return parts.add(text, inside, after, sources, first and (parts.margin(text, first.entry.first)) or "", first ~= nil and parts.are_in_lines(text, inside)), after, nil end

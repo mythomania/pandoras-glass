@@ -73,6 +73,7 @@ function M.finish(text, root, comments, twice)
 		last_at = entry.from
 		starts[#starts + 1] = entry
 	end
+	local begins = text:find("%S") or 0
 	local function hold(node)
 		--: is(node, Node)
 		local own, items, entries, names = node.entry, {}, {}, {}
@@ -93,7 +94,9 @@ function M.finish(text, root, comments, twice)
 				if not each or each.from >= place then break end
 				at = at + 1
 			end
-			if entry then
+			-- What a file begins with is about all of it, and stays if its first entry goes.
+			local top = held[first_of]
+			if entry and not (top and first_of < at and top.from + 1 == begins) then
 				for i = at - 1, first_of, -1 do
 					local each = held[i]
 					if not each or lines_between(text, each.to + 1, entry.first) > 1 then break end
