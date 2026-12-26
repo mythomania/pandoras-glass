@@ -109,10 +109,27 @@ return function(c, memory)
 		return room:view(0, got)
 	end
 	--: is_function(File.bytes, { File, Number, Number }, { Optional(View), Optional(String) })
+	-- What is only a text becomes a file as soon as somebody writes it or another process gets it, and stays one, so that both have the same.
+	local function made(self)
+		--: is(self, File)
+		local content = self.content
+		if self.own or not content then return self.own, no_file("write", self) end
+		local own, code = c.win_open_passing()
+		if not own then return nil, message("cannot make a file for", self.path, code) end
+		local ok, reason = c.win_write(own, memory.view(content))
+		if ok then ok, reason = c.win_seek(own, self.at) end
+		if not ok then
+			c.win_close(own)
+			return nil, message("cannot write", self.path, reason)
+		end
+		self.own, self.content = own, nil
+		return own, nil
+	end
+	--: is_function(made, { File }, { Optional(win.win_file), Optional(String) })
 	function File:write(bytes)
 		--: is(bytes, View)
-		local own = self.own
-		if not own then return nil, no_file("write", self) end
+		local own, why = made(self)
+		if not own then return nil, why end
 		local ok, code = c.win_write(own, bytes)
 		if not ok then return nil, message("cannot write", self.path, code) end
 		self.at = self.at + bytes:size()
@@ -140,17 +157,10 @@ return function(c, memory)
 		--: is(self.own, Optional(win.win_file)); is(self.content, Optional(String))
 		handles.note(self, function(use)
 			--: is(use, Function({ win.win_file }, {}))
-			local own_file, bytes = self.own, self.content
-			if own_file then
-				use(own_file)
-				return nil
-			elseif not bytes then return no_file("read", self) end
-			local passing, code = c.win_open_passing()
-			if not passing then return message("cannot make a file for", self.path, code) end
-			local ok, reason = c.win_write(passing, memory.view(bytes))
-			if ok then use(passing) end
-			c.win_close(passing)
-			return not ok and message("cannot write", self.path, reason) or nil
+			local own_file, why = made(self)
+			if not own_file then return why end
+			use(own_file)
+			return nil
 		end)
 		return self
 	end

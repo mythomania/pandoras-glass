@@ -2,7 +2,7 @@ Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version colors 2
 entry colors colors 2 linux-x86_64 colors.h ; data/c/colors/ data/c/LIBC/ ; data/c/claims/colors/looked-up.claims ; ;
 file 00286a5dba888002
-input 58298ece320e34ce data/c/claims/colors/looked-up.claims
+input a3c0c0a25a54b211 data/c/claims/colors/looked-up.claims
 input - data/c/colors/bits/alltypes.h
 input - data/c/colors/bits/stdint.h
 input 35f5be7c14805baa data/c/colors/colors.h

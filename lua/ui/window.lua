@@ -436,7 +436,8 @@ local function open_one(system, o, where)
 		end
 		local told = field and field.on.can_change and field_of(typing.of(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil
 		if told then told.popup = popup end
-		win:set_text_input(told)
+		-- A field that was just made has no place until it's drawn, and is told then.
+		if not told or math.abs(told.rect.x) < math.huge and math.abs(told.rect.y) < math.huge then win:set_text_input(told) end
 	end
 	local shown = { ui = ui, win = win, show = show, close = close, set_title = function(new)
 			if new == title then return end

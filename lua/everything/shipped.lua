@@ -131,8 +131,8 @@ local WORDS = {
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
 	edit_look = "change look as a text settings colors theme opacity transparency",
-	open_with = "register default program file types explorer",
-	not_open_with = "unregister default program file types explorer",
+	open_with = "open with register default program file types explorer",
+	not_open_with = "open with unregister default program file types explorer",
 }
 for id, words in pairs(WORDS) do
 	local person = M.people[id]

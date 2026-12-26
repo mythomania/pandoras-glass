@@ -542,7 +542,7 @@ return function(opts)
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
 		read_picture = media.read_picture,
-		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
 			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, wake = socket.wake, now_ms = process.now_ms, languages = list, log = log })
