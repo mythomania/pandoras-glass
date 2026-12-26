@@ -149,7 +149,7 @@ function Meaning:about(id)
 		local _, view, key = unmade(self, id)
 		if not view or not key then return nil end
 		local is = changes.aside(function()
-			local said = is_in(view.item(key)) or { role = view.is and view.is.role == "grid" and "row" or "option", name = view.source.name(key) }
+			local said = is_in(view.item(key)) or { role = view.is and (view.is.role == "grid" or view.is.role == "treegrid") and "row" or "option", name = view.source.name(key) }
 			--: is(said, controls.Is)
 			return said
 		end)

@@ -1,0 +1,412 @@
+-- For impls of tables that can only be read from the beginning on, such as files: any place in them, conditions and orders, without anybody else waiting while all rows are gone through.
+--
+--   walked.new({ tools, columns, blocks }) -> { read_rows, count_rows } of a Table, for these columns
+--     Blocks: size: so many rows are in each but the last. read(i, told): the rows of block i, from 1 on, in their order, or nil if it's past the end. count(told): how many rows there are. guess() -> about the same, as far as it's known now, and whether it is that
+--       index_of(key), which counts from 1, or nil: which row that key is; the row need not be there
+--   walked.sign_of(conditions, order) -> the question as a text, to know it again
+--   walked.in_slices(tools, steps, step, next): step(from) -> the next `from`, from 1 on, or nil once all is done; others have their turn in between. next() also if it was stopped
+--   walked.reader(tools, advance, is_over) -> ensure(is_enough, next): for what is read from the beginning on, as far as somebody needs it. advance(next): reads one piece more. next() once is_enough() or is_over(), which can be at once
+--   walked.sort(tools, steps, list, is_before, next): a list of Numbers, in place, in slices; those of which neither is before the other stay as they are
+--
+-- A question with conditions or an order goes through all rows once. Which rows it found is kept, so that whoever moves through them doesn't ask it again.
+local property = require("finding.property")
+local results = require("results")
+local tables = require("tables.table")
+
+local M = {}
+
+--: local Running = results.Running
+--: local Row = tables.Row
+--: Blocks = { size = Number, read = Function({ Number, results.Told(Optional(List(Row))) }, { Running }), count = Function({ results.Told(Number) }, { Running }), guess = Function({}, { Number, Boolean }), index_of = Function({ String }, { Optional(Number) }) }
+--: Options = { tools = results.Tools, columns = List(tables.Column), blocks = Blocks }
+--: Walked = { read_rows = Function({ tables.Asked, results.Told(tables.Rows) }, { Running }), count_rows = Function({ List(property.Condition), results.Told(Number) }, { Running }) }
+-- at: the rows that were found, by their place in the table. place_of: the way back.
+--: Found = { sign = String, at = List(Number), place_of = Map(Number, Number) }
+
+-- So long others can wait. So many blocks and questions are kept.
+local SLICE_MS, BLOCKS, QUESTIONS = 6, 64, 3
+local RUN = 512
+
+-- list[a..a_end] and list[b..b_end] in one order, at the end of `into`.
+local function merge(list, into, a, a_end, b, b_end, is_before)
+	--: is(list, List(Number)); is(into, List(Number)); is(is_before, Function({ Number, Number }, { Boolean }))
+	while a <= a_end or b <= b_end do
+		local one, other = list[a] or 0, list[b] or 0
+		if b > b_end or a <= a_end and not is_before(other, one) then
+			into[#into + 1] = one
+			a = a + 1
+		else
+			into[#into + 1] = other
+			b = b + 1
+		end
+	end
+end
+--: is_function(merge, { List(Number), List(Number), Number, Number, Number, Number, Function({ Number, Number }, { Boolean }) }, {})
+
+function M.in_slices(tools, steps, step, next_)
+	--: is(tools, results.Tools); is(steps, results.Steps); is(step, Function({ Number }, { Optional(Number) })); is(next_, Function({}, {}))
+	local at = 1
+	local function go()
+		if steps.is_stopped() then return next_() end
+		local ends_ms = tools.now_ms() + SLICE_MS
+		repeat
+			local following = step(at)
+			if not following then return next_() end
+			at = following
+		until tools.now_ms() >= ends_ms
+		tools.wake(go, tools.now_ms())
+	end
+	--: is_function(go, {}, {})
+	go()
+end
+--: is_function(M.in_slices, { results.Tools, results.Steps, Function({ Number }, { Optional(Number) }), Function({}, {}) }, {})
+
+function M.sort(tools, steps, list, is_before, next_)
+	--: is(tools, results.Tools); is(steps, results.Steps); is(list, List(Number)); is(is_before, Function({ Number, Number }, { Boolean })); is(next_, Function({}, {}))
+	local count = #list
+	local function pass(width)
+		--: is(width, Number)
+		if width >= count or steps.is_stopped() then return next_() end
+		local into = {}
+		--: is(into, List(Number))
+		M.in_slices(tools, steps, function(from)
+			if from > count then return nil end
+			merge(list, into, from, math.min(from + width - 1, count), from + width, math.min(from + 2 * width - 1, count), is_before)
+			return from + 2 * width
+		end, function()
+			if steps.is_stopped() then return next_() end
+			for i = 1, count do list[i] = into[i] or 0 end
+			pass(width * 2)
+		end)
+	end
+	--: is_function(pass, { Number }, {})
+	M.in_slices(tools, steps, function(from)
+		if from > count then return nil end
+		local run, places = {}, {}
+		--: is(run, List(Number)); is(places, Map(Number, Number))
+		for i = from, math.min(count, from + RUN - 1) do
+			local one = list[i] or 0
+			run[#run + 1] = one
+			places[one] = i
+		end
+		table.sort(run, function(a, b)
+			if is_before(a, b) then return true elseif is_before(b, a) then return false end
+			return (places[a] or 0) < (places[b] or 0)
+		end)
+		for i, one in ipairs(run) do list[from + i - 1] = one end
+		return from + RUN
+	end, function() pass(RUN) end)
+end
+--: is_function(M.sort, { results.Tools, results.Steps, List(Number), Function({ Number, Number }, { Boolean }), Function({}, {}) }, {})
+
+--: Ensure = Function({ Function({}, { Boolean }), Function({}, {}) }, {})
+--: Waiting = { is_enough = Function({}, { Boolean }), go = Function({}, {}) }
+function M.reader(tools, advance, is_over)
+	--: is(tools, results.Tools); is(advance, Function({ Function({}, {}) }, {})); is(is_over, Function({}, { Boolean }))
+	local waiting, is_busy = {}, false
+	--: is(waiting, List(Waiting))
+	local function go_on()
+		local before = waiting
+		waiting = {}
+		for _, one in ipairs(before) do if is_over() or one.is_enough() then one.go() else waiting[#waiting + 1] = one end end
+		is_busy = #waiting > 0
+		if is_busy then advance(function() tools.wake(go_on, tools.now_ms()) end) end
+	end
+	--: is_function(go_on, {}, {})
+	return function(is_enough, next_)
+		--: is(is_enough, Function({}, { Boolean })); is(next_, Function({}, {}))
+		if is_over() or is_enough() then return next_() end
+		waiting[#waiting + 1] = { is_enough = is_enough, go = next_ }
+		if is_busy then return end
+		is_busy = true
+		go_on()
+	end
+end
+--: is_function(M.reader, { results.Tools, Function({ Function({}, {}) }, {}), Function({}, { Boolean }) }, { Ensure })
+
+-- A question as a text, to know it again.
+local function sign_of(conditions, order)
+	--: is(conditions, List(property.Condition)); is(order, List(tables.Order))
+	local out = {}
+	--: is(out, List(String))
+	local function add(...)
+		for _, one in ipairs({ ... }) do
+			--: is(one, OneOf(String, Number, Boolean))
+			local text = type(one) == "string" and one or type(one) == "number" and ("%.17g"):format(one) or tostring(one)
+			out[#out + 1] = #text .. ":" .. text
+		end
+	end
+	local function about(one)
+		--: is(one, property.Condition)
+		add(one.is)
+		if one.is == "not" then return about(one.condition) end
+		if one.is == "any of" then
+			add(#one.conditions)
+			for _, each in ipairs(one.conditions) do about(each) end
+			return
+		end
+		add(one.name ~= nil, one.name or "")
+		if one.is == "text has" or one.is == "text is" then add(one.text)
+		elseif one.is == "number from to" then add(one.from or "", one.to or "")
+		elseif one.is == "time from before" then add(one.from_unix_seconds or "", one.before_unix_seconds or "")
+		elseif one.is == "is so" then add(one.is_so)
+		else add("") end
+	end
+	--: is_function(about, { property.Condition }, {})
+	for _, one in ipairs(conditions) do about(one) end
+	add("order")
+	for _, one in ipairs(order) do add(one.column, one.is_descending) end
+	return table.concat(out, " ")
+end
+--: is_function(sign_of, { List(property.Condition), List(tables.Order) }, { String })
+M.sign_of = sign_of
+
+-- Nobody is told before the function that they called has returned.
+local function soon(tools, steps, start)
+	--: is(tools, results.Tools); is(steps, results.Steps); is(start, Function({}, {}))
+	tools.wake(start, tools.now_ms())
+	return steps
+end
+--: is_function(soon, { results.Tools, results.Steps, Function({}, {}) }, { results.Steps })
+
+function M.new(o)
+	--: is(o, Options)
+	local tools, blocks, columns = o.tools, o.blocks, o.columns
+	local size = blocks.size
+	local kept, order_of_use, questions = {}, {}, {}
+	--: is(kept, Map(Number, List(Row))); is(order_of_use, List(Number)); is(questions, List(Found))
+	-- next_(rows of the block, or nil past the end)
+	local function block(steps, i, fail, next_)
+		--: is(steps, results.Steps); is(i, Number); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(List(Row)) }, {}))
+		local known = kept[i]
+		if known then return next_(known) end
+		steps.now(blocks.read(i, function(read)
+			if read.is ~= "done" then return fail(read) end
+			local rows = read.value
+			if rows then
+				kept[i] = rows
+				order_of_use[#order_of_use + 1] = i
+				local oldest = order_of_use[#order_of_use - BLOCKS]
+				if #order_of_use > BLOCKS and oldest then
+					kept[oldest] = nil
+					table.remove(order_of_use, 1)
+				end
+			end
+			next_(rows)
+		end))
+	end
+	--: is_function(block, { results.Steps, Number, Function({ results.Trouble }, {}), Function({ Optional(List(Row)) }, {}) }, {})
+
+	local number_of = {}
+	--: is(number_of, Map(String, Number))
+	for i, column in ipairs(columns) do number_of[column.id] = i end
+
+	-- Goes through all rows once.
+	local function find(steps, conditions, order, fail, next_)
+		--: is(steps, results.Steps); is(conditions, List(property.Condition)); is(order, List(tables.Order)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Found }, {}))
+		local sign = sign_of(conditions, order)
+		for i, one in ipairs(questions) do
+			if one.sign == sign then
+				table.remove(questions, i)
+				questions[#questions + 1] = one
+				return next_(one)
+			end
+		end
+		local at, by, wanted = {}, {}, {}
+		--: is(at, List(Number)); is(by, List(Map(Number, tables.Value))); is(wanted, List(Number))
+		for i, one in ipairs(order) do
+			local number = number_of[one.column]
+			if not number then return fail(results.failed("there is no column " .. one.column)) end
+			by[i], wanted[i] = {}, number
+		end
+		local function finish()
+			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			local place_of = {}
+			--: is(place_of, Map(Number, Number))
+			for i, one in ipairs(at) do place_of[one] = i end
+			local found = { sign = sign, at = at, place_of = place_of }
+			--: is(found, Found)
+			questions[#questions + 1] = found
+			if #questions > QUESTIONS then table.remove(questions, 1) end
+			next_(found)
+		end
+		--: is_function(finish, {}, {})
+		local ends_ms = tools.now_ms() + SLICE_MS
+		local function go(i)
+			--: is(i, Number)
+			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			-- Not by way of what is kept, as this would drive out all that is in sight.
+			local function look(rows)
+				--: is(rows, Optional(List(Row)))
+				if not rows then
+					if #order == 0 then return finish() end
+					return M.sort(tools, steps, at, function(a, b)
+						for k, one in ipairs(order) do
+							local values = by[k]
+							local how = values and tables.compare(tables.given(values[a]), tables.given(values[b])) or 0
+							if how ~= 0 then
+								-- Nothing comes last, whichever way it goes: whoever sorts wants to see what is there.
+								local is_nothing = values and values[a] == nil or false
+								if is_nothing or values and values[b] == nil then return not is_nothing end
+								if one.is_descending then return how > 0 end
+								return how < 0
+							end
+						end
+						return false
+					end, finish)
+				end
+				for k, row in ipairs(rows) do
+					if tables.fits(columns, row.values, conditions) then
+						local index = (i - 1) * size + k
+						at[#at + 1] = index
+						for n, number in ipairs(wanted) do
+							local values, column = by[n], columns[number]
+							local value = tables.read(row.values[number], column and column.reads)
+							if values and tables.kind(value) ~= "nothing" then values[index] = value end
+						end
+					end
+				end
+				if tools.now_ms() < ends_ms then return go(i + 1) end
+				tools.wake(function()
+					ends_ms = tools.now_ms() + SLICE_MS
+					go(i + 1)
+				end, tools.now_ms())
+			end
+			--: is_function(look, { Optional(List(Row)) }, {})
+			local known = kept[i]
+			if known then return look(known) end
+			steps.now(blocks.read(i, function(read)
+				if read.is ~= "done" then return fail(read) end
+				look(read.value)
+			end))
+		end
+		--: is_function(go, { Number }, {})
+		go(1)
+	end
+	--: is_function(find, { results.Steps, List(property.Condition), List(tables.Order), Function({ results.Trouble }, {}), Function({ Found }, {}) }, {})
+
+	local function sliced(row, at, from, to)
+		--: is(row, Row); is(at, Number); is(from, Number); is(to, Number)
+		local values, looks = row.values, row.looks
+		if from > 1 or to < #values then
+			local own_values, own_looks = {}, {}
+			--: is(own_values, List(tables.Value)); is(own_looks, List(tables.Look))
+			for i = from, math.min(to, #values) do
+				own_values[#own_values + 1] = tables.given(values[i])
+				own_looks[#own_looks + 1] = looks and looks[i] or {}
+			end
+			values, looks = own_values, looks and own_looks or nil
+		end
+		return { key = row.key, at = at, number = row.number, values = values, looks = looks, is_hidden = row.is_hidden }
+	end
+	--: is_function(sliced, { Row, Number, Number, Number }, { Row })
+
+	local function read_rows(asked, told)
+		--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
+		local steps, place, count = results.steps(), asked.place, math.max(1, asked.count)
+		-- all: how many there are, or a guess. is_whole: whether it isn't one. row_at(i): the place in the table of the i-th row that was asked for
+		local function tell(first, last, all, is_whole, row_at)
+			--: is(first, Number); is(last, Number); is(all, Number); is(is_whole, Boolean); is(row_at, Function({ Number }, { Optional(Number) }))
+			first = math.max(1, first)
+			local rows = {}
+			--: is(rows, List(Row))
+			local from, to = asked.from_column or 1, asked.to_column or math.huge
+			local function go(i)
+				--: is(i, Number)
+				local index = i <= last and row_at(i) or nil
+				if not index then
+					local ended, whole = i - 1, is_whole and all or math.max(all, i)
+					local told_rows = { rows = rows, from = whole > 0 and (first - 1) / whole or 0, to = whole > 0 and math.min(1, ended / whole) or 1, is_first = first == 1, is_last = is_whole and ended >= all }
+					--: is(told_rows, tables.Rows)
+					return told(results.done(told_rows))
+				end
+				block(steps, math.floor((index - 1) / size) + 1, told, function(own)
+					local row = own and own[(index - 1) % size + 1]
+					if not row then
+						-- There are fewer than was guessed.
+						all, is_whole = i - 1, true
+						last = i - 1
+						return go(i)
+					end
+					rows[#rows + 1] = sliced(row, i, from, to)
+					go(i + 1)
+				end)
+			end
+			--: is_function(go, { Number }, {})
+			go(first)
+		end
+		--: is_function(tell, { Number, Number, Number, Boolean, Function({ Number }, { Optional(Number) }) }, {})
+		-- index_of(place in the table) -> the i-th that was asked for, or nil
+		local function by_place(all, is_whole, row_at, index_of)
+			--: is(all, Number); is(is_whole, Boolean); is(row_at, Function({ Number }, { Optional(Number) })); is(index_of, Function({ Number }, { Optional(Number) }))
+			if place.is == "first" then return tell(1, count, all, is_whole, row_at)
+			elseif place.is == "last" then return tell(all - count + 1, all, all, is_whole, row_at)
+			elseif place.is == "about" then
+				local first = math.floor((place.part or 0) * all) + 1
+				return tell(math.min(first, all - count + 1), math.max(first, 1) + count - 1, all, is_whole, row_at)
+			end
+			local own = blocks.index_of(place.key or "")
+			-- is_it: whether the one at that index is the row, or else the first behind it.
+			local function beside(index, is_it)
+				--: is(index, Number); is(is_it, Boolean)
+				if place.is == "before" then return tell(index - count, index - 1, all, is_whole, row_at) end
+				local first = place.is == "after" and is_it and index + 1 or index
+				tell(first, first + count - 1, all, is_whole, row_at)
+			end
+			--: is_function(beside, { Number, Boolean }, {})
+			local index = own and index_of(own)
+			if index then return beside(index, true) end
+			if not own or #asked.conditions == 0 then return told(results.failed("this row isn't there any more")) end
+			if #asked.order == 0 then
+				local low, high = 1, all + 1
+				while low < high do
+					local middle = math.floor((low + high) / 2)
+					if (row_at(middle) or 0) < own then low = middle + 1 else high = middle end
+				end
+				return beside(low, false)
+			end
+			find(steps, {}, asked.order, told, function(every)
+				local at = every.place_of[own]
+				if not at then return told(results.failed("this row isn't there any more")) end
+				while every.at[at] and not index_of(every.at[at] or 0) do at = at + 1 end
+				beside(index_of(every.at[at] or 0) or all + 1, false)
+			end)
+		end
+		--: is_function(by_place, { Number, Boolean, Function({ Number }, { Optional(Number) }), Function({ Number }, { Optional(Number) }) }, {})
+		local function as_it_is(i) return i end
+		--: is_function(as_it_is, { Number }, { Number })
+		if #asked.conditions == 0 and #asked.order == 0 then
+			-- Where the end is has to be known only for these.
+			if place.is == "last" or place.is == "about" then
+				steps.now(blocks.count(function(counted)
+					if counted.is ~= "done" then return told(counted) end
+					by_place(counted.value, true, as_it_is, as_it_is)
+				end))
+			else soon(tools, steps, function()
+				local all, is_whole = blocks.guess()
+				by_place(all, is_whole, as_it_is, as_it_is)
+			end) end
+			return steps.running
+		end
+		soon(tools, steps, function()
+			find(steps, asked.conditions, asked.order, told, function(found)
+				by_place(#found.at, true, function(i) return found.at[i] end, function(i) return found.place_of[i] end)
+			end)
+		end)
+		return steps.running
+	end
+	--: is_function(read_rows, { tables.Asked, results.Told(tables.Rows) }, { Running })
+
+	return { read_rows = read_rows, count_rows = function(conditions, told)
+		--: is(conditions, List(property.Condition)); is(told, results.Told(Number))
+		if #conditions == 0 then return blocks.count(told) end
+		local steps = results.steps()
+		soon(tools, steps, function()
+			find(steps, conditions, {}, told, function(found) told(results.done(#found.at)) end)
+		end)
+		return steps.running
+	end }
+end
+--: is_function(M.new, { Options }, { Walked })
+
+return M

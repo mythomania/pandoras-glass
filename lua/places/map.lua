@@ -1,13 +1,14 @@
 -- A piece of OpenStreetMap as a file, for places and ways without anybody else (https://wiki.openstreetmap.org/wiki/OSM_XML). For a town, not for a country: all of it is in
--- memory, and it's searched from one end to the other.
+-- memory.
 --
 --   map.read(text) -> a Map, or nil and why not
 --   map.places({ tools, map }) -> Places. map.ways({ tools, map, by }) -> Ways
 -- Which way goes where, it takes from "highway", "oneway", "maxspeed", "access", "foot", "bicycle" and "junction". What signs at a crossing forbid, it doesn't know.
 -- Whoever shows any of it has to say that it's from "OpenStreetMap contributors" (ODbL).
 local folding = require("unicode.folding")
+local by_pieces = require("finding.by_pieces")
+local nearest_of = require("places.nearest")
 local places = require("places.place")
-local property = require("finding.property")
 local results = require("results")
 local xml = require("net.xml")
 
@@ -79,26 +80,29 @@ function M.read(text)
 end
 --: is_function(M.read, { String }, { Optional(Map_), Optional(String) })
 
-local function properties_of(place)
-	--: is(place, places.Place)
-	local all = { property.title(place.name), { is = "text", name = "address", text = place.address } }
-	--: is(all, List(property.Property))
-	for _, one in ipairs(place.tags) do all[#all + 1] = property.tag(one) end
-	return all
-end
---: is_function(properties_of, { places.Place }, { List(property.Property) })
-
 --: PlacesOptions = { tools = results.Tools, map = Map_ }
 function M.places(options)
 	--: is(options, PlacesOptions)
-	local tools, map = options.tools, options.map
+	local tools, map, positions = options.tools, options.map, {}
+	--: is(positions, List(Position))
+	local pieces = by_pieces.new() --: is(pieces, by_pieces.Pieces(Number))
+	for i, one in ipairs(map.named) do
+		local texts = { one.name, one.address } --: is(texts, List(String))
+		for _, tag in ipairs(one.tags) do texts[#texts + 1] = tag end
+		pieces.add(i, texts)
+		positions[i] = one.position
+	end
+	local nearest = nearest_of(positions)
 	return { find = function(search, told)
 		local text, near = search.words, search.near
 		local all, order = {}, {}
 		--: is(all, List(places.Place)); is(order, Map(places.Place, Number))
-		local whole, wanted = folding(text), property.typed(text)
-		for i, one in ipairs(map.named) do
-			if text:find("%S") and property.fits(properties_of(one), wanted) then
+		local whole, wanted = folding(text), {}
+		--: is(wanted, List(String))
+		for word in text:gmatch("%S+") do wanted[#wanted + 1] = word end
+		for _, i in ipairs(#wanted > 0 and pieces.find(wanted) or {}) do
+			local one = map.named[i]
+			if one then
 				all[#all + 1] = one
 				-- The name itself first, then by the way there.
 				order[one] = (folding(one.name) == whole and 0 or 1e9) + (near and places.meters(near, one.position) or i)
@@ -107,14 +111,9 @@ function M.places(options)
 		table.sort(all, function(a, b) return (order[a] or 0) < (order[b] or 0) end)
 		return results.later(tools, told, results.part(all, nil))
 	end, find_at = function(position, told)
-		local best, least = nil, math.huge
-		--: is(best, Optional(places.Place))
-		for _, one in ipairs(map.named) do
-			local meters = places.meters(position, one.position)
-			if meters < least then best, least = one, meters end
-		end
+		local best = map.named[nearest(position) or 0]
 		-- What is further away isn't there.
-		if not best or least > 100 then return results.later(tools, told, results.failed("nothing is known there")) end
+		if not best or places.meters(position, best.position) > 100 then return results.later(tools, told, results.failed("nothing is known there")) end
 		return results.later(tools, told, results.done(best))
 	end }
 end
@@ -161,17 +160,13 @@ function M.ways(options)
 			if one_way == "no" or one_way == "-1" then at_b[#at_b + 1] = { to = a, meters = meters, seconds = seconds, road = tags.name or tags.ref or "" } end
 		end
 	end
-	local function nearest(position)
-		--: is(position, Position)
-		local best, least = nil, math.huge
-		--: is(best, Optional(String))
-		for id in pairs(edges) do
-			local own = map.nodes[id]
-			local meters = own and places.meters(position, own) or math.huge
-			if meters < least or meters == least and best and id < best then best, least = id, meters end
-		end
-		return best
-	end
+	local ids, positions = {}, {}
+	--: is(ids, List(String)); is(positions, List(Position))
+	for id in pairs(edges) do ids[#ids + 1] = id end
+	table.sort(ids)
+	for i, id in ipairs(ids) do positions[i] = map.nodes[id] end
+	local number_nearest = nearest_of(positions)
+	local function nearest(position) return ids[number_nearest(position) or 0] end
 	--: is_function(nearest, { Position }, { Optional(String) })
 	-- Dijkstra, with a heap of { seconds, id }.
 	local function find(from, to)

@@ -165,7 +165,7 @@ function M.all(tools, sources)
 						waiting[#waiting + 1] = found
 					end
 					for _, one in ipairs(part.value.losses) do
-						local own = { what = source.name .. ": " .. one.what, content = one.content, why = one.why } --: is(own, results.Loss)
+						local own = { what = source.name .. ": " .. one.what, content = one.content, why = one.why, since_unix_seconds = one.since_unix_seconds } --: is(own, results.Loss)
 						losses[#losses + 1] = own
 					end
 					more[i] = part.value.list_more

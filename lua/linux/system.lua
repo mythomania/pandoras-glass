@@ -12,7 +12,7 @@
 --     app_id: the program's id, for the compositor, input methods and the sound server
 --     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
 --       reads them all when it first needs them
---     draws_on: "card": a graphics card draws windows as soon as it's ready (linux.card); "software": a driver of Vulkan that calculates on the
+--     draws_on, or without it DRAWS_ON in the environment: "card": a graphics card draws windows as soon as it's ready (linux.card); "software": a driver of Vulkan that calculates on the
 --       processor does, for trying that without a card; nil: draw.raster always does
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
@@ -30,13 +30,15 @@
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
---       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (finding.indexes)
+--       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     place_of(path, directory) -> a finding.indexed Place: what `path` is on, for an index in `directory` (linux.places)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
+--     languages: those of texts that come with it (writing.languages). colorer(list) -> a writing.colorer for these texts, whose grammars run in processes of their own. list(): the languages by now
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
@@ -87,6 +89,7 @@ local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
 local input_method = require("input.input_method")
 local keyboard = require("input.keyboard")
+local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
@@ -102,6 +105,7 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
+local index_places = require("linux.places")
 local keepers = require("things.keepers")
 local indexes = require("finding.indexes")
 local mounts = require("linux.mounts")
@@ -110,7 +114,9 @@ local system_fonts = require("text.system_fonts")
 local thumbnails = require("picture.thumbnails")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
+local tree_colors = require("writing.tree_colors")
 local window = require("wayland.window")
+local windows = require("window.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
 local GLYPH_BYTES = 32 * 1024 * 1024
@@ -118,7 +124,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local BUS_MS = 250
 
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
---: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)
@@ -324,7 +330,9 @@ return function(opts)
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
 	-- Its process starts with the first window.
+	local wanted = opts.getenv("DRAWS_ON")
 	local which, card = opts.draws_on, nil
+	if not which and wanted == "card" then which = "card" elseif not which and wanted == "software" then which = "software" end
 	--: is(card, Optional(cards.Card))
 	local function card_of_all()
 		if not which then return nil end
@@ -371,7 +379,7 @@ return function(opts)
 					end,
 				}, callbacks)
 			end,
-		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height,
+		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, size = o.size, fit = o.fit, session = o.session,
 			touch = o.touch, bare = o.bare, floats = o.floats }, where)
 	end
 
@@ -402,10 +410,16 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		place_of = index_places({ c = opts.c, memory = memory }),
 		sound = output,
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
+		colorer = function(list)
+			--: is(list, Function({}, { List(languages.Language) }))
+			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, languages = list, log = log })
+		end,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,
 		wait = socket.wait,

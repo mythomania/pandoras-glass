@@ -5,69 +5,108 @@
 --   timers:after(ms, f) -> timer: runs f once, that long after the next run
 --   timers:stop(timer): f isn't run any more
 --   timers:run(now) -> in how many ms it has to be run again, or nil. now: ms of a clock of which only differences count.
---     To be called after each event, and when that time is over.
+--     To be called after each event, and when that time is over. Those that are due run in the order in which they were
 local M = {}
 
-local max, min = math.max, math.min
+local floor, max = math.floor, math.max
 
--- at: when it is due; nil: it hasn't seen a clock yet.
---: Timer = { ms = Number, at = Optional(Number), run = Function({}, {}) }
+-- at: when it is due. place: where it is in `waiting`, 0: in none. order: of two that are due at the same time, the first one that was made comes first
+--: Timer = { ms = Number, at = Number, order = Number, place = Number, is_over = Boolean, run = Function({}, {}) }
 
 local Timers = {}
 Timers.__index = Timers
 
+-- waiting: a heap, in which each is due before the two at twice its place. new: those that haven't seen a clock yet
 function M.new()
-	local all = {}
-	--: is(all, List(Timer))
-	return setmetatable({ all = all }, Timers)
+	local waiting, new = {}, {}
+	--: is(waiting, List(Timer)); is(new, List(Timer))
+	return setmetatable({ waiting = waiting, new = new, made = 0 }, Timers)
 end
+
+local function is_before(a, b)
+	--: is(a, Timer); is(b, Timer)
+	return a.at < b.at or a.at == b.at and a.order < b.order
+end
+
+-- Puts one where it belongs, beginning at a place that is free.
+local function settle(waiting, timer, place)
+	--: is(waiting, List(Timer)); is(timer, Timer); is(place, Number)
+	while place > 1 do
+		local above = floor(place / 2)
+		local other = waiting[above]
+		if not other or not is_before(timer, other) then break end
+		waiting[place], other.place, place = other, place, above
+	end
+	while true do
+		local child = place * 2
+		local first, second = waiting[child], waiting[child + 1]
+		if second and first and is_before(second, first) then first, child = second, child + 1 end
+		if not first or not is_before(first, timer) then break end
+		waiting[place], first.place, place = first, place, child
+	end
+	waiting[place], timer.place = timer, place
+end
+--: is_function(settle, { List(Timer), Timer, Number }, {})
+
+local function take_out(waiting, timer)
+	--: is(waiting, List(Timer)); is(timer, Timer)
+	local place, last = timer.place, table.remove(waiting)
+	timer.place = 0
+	if last and last ~= timer then settle(waiting, last, place) end
+end
+--: is_function(take_out, { List(Timer), Timer }, {})
 
 function Timers:after(ms, f)
 	--: is(ms, Number)
 	--: is(f, Function({}, {}))
-	local timer = { ms = ms, at = nil, run = f }
+	self.made = self.made + 1
+	local timer = { ms = ms, at = 0, order = self.made, place = 0, is_over = false, run = f }
 	--: is(timer, Timer)
-	self.all[#self.all + 1] = timer
+	self.new[#self.new + 1] = timer
 	return timer
 end
 --: is_function(Timers.after, { Timers, Number, Function({}, {}) }, { Timer })
 
 function Timers:stop(timer)
 	--: is(timer, Timer)
-	local left = {}
-	--: is(left, List(Timer))
-	for _, one in ipairs(self.all) do
-		if one ~= timer then left[#left + 1] = one end
+	timer.is_over = true
+	if timer.place > 0 then take_out(self.waiting, timer) end
+end
+
+local function begin_new(self, now)
+	--: is(self, Timers); is(now, Number)
+	local new, none = self.new, {}
+	--: is(none, List(Timer))
+	self.new = none
+	for _, timer in ipairs(new) do
+		if not timer.is_over then
+			timer.at = now + timer.ms
+			settle(self.waiting, timer, #self.waiting + 1)
+		end
 	end
-	self.all = left
 end
 
 function Timers:run(now)
 	--: is(now, Number)
-	local due = {}
+	begin_new(self, now)
+	local due, waiting = {}, self.waiting
 	--: is(due, List(Timer))
-	for _, timer in ipairs(self.all) do
-		local at = timer.at or now + timer.ms
-		timer.at = at
-		if at <= now then due[#due + 1] = timer end
+	while true do
+		local first = waiting[1]
+		if not first or first.at > now then break end
+		take_out(waiting, first)
+		due[#due + 1] = first
 	end
 	for _, timer in ipairs(due) do
 		-- One that ran before it can have stopped it.
-		local there = false
-		for _, one in ipairs(self.all) do there = there or one == timer end
-		if there then
-			self:stop(timer)
+		if not timer.is_over then
+			timer.is_over = true
 			timer.run()
 		end
 	end
-	local soonest = nil
-	--: is(soonest, Optional(Number))
-	for _, timer in ipairs(self.all) do
-		local at = timer.at or now + timer.ms
-		timer.at = at
-		soonest = min(soonest or at, at)
-	end
-	return soonest and max(0, soonest - now)
+	begin_new(self, now)
+	local soonest = waiting[1]
+	return soonest and max(0, soonest.at - now)
 end
 --: is_function(Timers.run, { Timers, Number }, { Optional(Number) })
 

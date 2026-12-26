@@ -72,7 +72,7 @@ local function shift(into, ops, x, y)
 			into:stroke(points, op.t, op.color)
 		elseif op.kind == "text" then into:text(op.layout, op.x + x, op.y + y, op.color, op.over)
 		elseif op.kind == "line" then
-			into:text_line({ size = op.size }, op.line, op.x + x, op.y + y, op.color, op.over)
+			into:text_line({ size = op.size }, op.line, op.x + x, op.y + y, op.color, op.over, op.colors)
 		elseif op.kind == "image" then into:image(op.image, op.x + x, op.y + y, op.x1 - op.x0, op.y1 - op.y0)
 		elseif op.kind == "shape" then into:shape(shape(op.shape, x, y), paint(op.paint, x, y))
 		else

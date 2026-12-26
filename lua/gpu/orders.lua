@@ -72,6 +72,8 @@ function M.pack(memory, words, count, steps)
 	--: is(words, memories.UInt32s)
 	--: is(count, Number)
 	--: is(steps, List(Number))
+	-- A buffer on the card has at least one, also if only pictures are let go of.
+	count = math.max(1, count)
 	local all = memory.UInt32s(HEAD + #steps + count)
 	all:set(0, SIGN)
 	all:set(1, #steps)

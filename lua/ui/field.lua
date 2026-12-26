@@ -1,11 +1,17 @@
 -- A text that is being edited, and who has to know that it changed. Get one from ui.kept. How it's drawn is said in ui.typing.
 --
 --   field.on: the text, as text.edit has it; whoever does something to it calls field:touched() afterwards
---   field:adopt(options): takes over changed
+--   field:adopt(options): takes over changed, and can_change if that says something
+--   field:can_change(), field:let_change(so): whether a person can type in it. If not, it can still be read, selected and copied, the caret goes
+--     through it, and keys that would change it are left to whoever is around it
+--   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
+--   field:colored() -> a number that is another after each change of its colors alone
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
 --   field:ask(): it wants the focus; field.asks: until it has it
 --   field:text(); field:has_lines(): whether it can have several
 local changes = require("things.changes")
+local colorers = require("writing.colorer")
+local colorings = require("writing.coloring")
 local edits = require("text.edit")
 
 local M = {}
@@ -13,7 +19,7 @@ local M = {}
 -- What is kept of it for the next start. As text.edit has it.
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
 -- changed(text): told of another text, but not of the one that the field begins with.
---: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ String }, {})) }
+--: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ String }, {})) }
 
 local Field = {}
 Field.__index = Field
@@ -26,8 +32,12 @@ function M.new(o, saved)
 	if saved then
 		before = { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
 	end
-	local on = edits.new({ text = o.text, password = o.password, multiline = o.multiline, now_ms = o.now_ms, saved = before })
-	return setmetatable({ on = on, stamp = 0, changes = changes.new(), changed = o.changed, before = on.text,
+	local on = edits.new({ text = o.text, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
+	local coloring = nil
+	--: is(coloring, Optional(colorings.Coloring))
+	local unfollow = nil
+	--: is(unfollow, Optional(Function({}, {})))
+	return setmetatable({ on = on, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.text,
 		asks = false }, Field)
 end
 
@@ -44,6 +54,19 @@ function Field:has_lines() return self.on.multiline end
 function Field:adopt(o)
 	--: is(o, Options)
 	self.changed = o.changed
+	if o.can_change ~= nil then self:let_change(o.can_change) end
+end
+
+function Field:can_change()
+	self.changes:read("")
+	return self.on.can_change
+end
+
+function Field:let_change(so)
+	--: is(so, Boolean)
+	if self.on.can_change == so then return end
+	self.on:let_change(so)
+	self:touched()
 end
 
 function Field:touched()
@@ -54,6 +77,30 @@ function Field:touched()
 		self.before = text
 		if changed then changed(text) end
 	end
+end
+
+function Field:color(colored)
+	--: is(colored, Optional(colorers.Colored))
+	local before = self.coloring
+	if before then before:close() end
+	local unfollow = self.unfollow
+	if unfollow then unfollow() end
+	self.coloring, self.unfollow = nil, nil
+	local function told()
+		self.color_stamp = self.color_stamp + 1
+		self.changes:wrote("")
+	end
+	if colored then
+		local own = colorings.new(colored, told)
+		self.coloring = own
+		self.unfollow = self.on:follow(function(from, to, text) own:replaced(from, to, text) end)
+	end
+	told()
+end
+
+function Field:colored()
+	self.changes:read("")
+	return self.color_stamp
 end
 
 function Field:shown()

@@ -9,7 +9,7 @@
 --   dresser.met(worn, near) -> mask, may; dresser.rule(worn, mask) -> the rule at the moment
 --   dresser.box(worn, mask, may, ink, dressed) -> element: children in a box with all that the rule says
 --   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
---   dresser.ink(size, color, weight, align), dresser.inked(ink, rule), dresser.style(ink): what is passed on to texts inside
+--   dresser.ink(size, color, weight, align), dresser.inked(ink, rule), dresser.style(ink, letters, tab): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
 local bars = require("ui.bar")
 local display = require("draw.list")
@@ -644,9 +644,12 @@ end
 -- The kinds that say themselves how they are drawn while the pointer is over them, as nothing in them can be pressed.
 local ALONE = { link = true, button = true, field = true, item = true, check = true, box = true, one_of = true, summary = true }
 --: is(ALONE, Map(String, Boolean))
--- Those that always show that the keys go there. The others only do if they came by Tab.
-local ALWAYS = { field = true, row = true, item = true }
+-- Those that always show that the keys go there. The others only do while the keys are used, and not after a press of the pointer.
+local ALWAYS = { field = true, item = true }
 --: is(ALWAYS, Map(String, Boolean))
+-- Those that ask while they are drawn whether the keys go there, as that changes with each key.
+local QUICK = { field = true, row = true, item = true }
+--: is(QUICK, Map(String, Boolean))
 -- Those that can't have the focus themselves, but what is in them can.
 local HOLDS = { group = true, table = true, plane = true, cell = true, dialog = true, unfold = true, choices = true }
 --: is(HOLDS, Map(String, Boolean))
@@ -715,19 +718,23 @@ function M.new(o)
 	--: is_function(ink_in, { Ink, looks.Rule }, { Ink })
 
 	-- At which edge lines begin is a matter of the page and not of the language that a text is in.
-	local function style_of(ink)
+	-- letters, tab: as a field has them (ui.things).
+	local function style_of(ink, letters, tab)
 		--: is(ink, Ink)
+		--: is(letters, Optional(String))
+		--: is(tab, Optional(Number))
 		local align = ink.align == "center" and "center" or (ink.align == "end") == rtl and "left" or "right"
-		local name = ink.size .. " " .. ink.weight .. " " .. align
+		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "")
 		local known = styles[name]
 		if known then return known end
-		local base = person.style(ink.size * 16, ink.weight)
-		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language }
+		local lettered = person.lettered
+		local base = letters and lettered and lettered(ink.size * 16, letters) or person.style(ink.size * 16, ink.weight)
+		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab }
 		--: is(style, layouts.Wanted)
 		styles[name] = style
 		return style
 	end
-	--: is_function(style_of, { Ink }, { layouts.Wanted })
+	--: is_function(style_of, { Ink, Optional(String), Optional(Number) }, { layouts.Wanted })
 
 	local function dress_of(sheet)
 		--: is(sheet, looks.Sheet)
@@ -781,7 +788,7 @@ function M.new(o)
 		for i, w in ipairs(rule.when or {}) do
 			local pointer, alone = w.hovered or w.pressed, ALONE[kind] == true
 			-- A drawing isn't told of what is inside.
-			local fluid = not w.within and not (w.active and HOLDS[kind]) and (pointer and alone or w.active and not pointer) and (not w.active or ALWAYS[kind] or alone) and not moves(w, rule)
+			local fluid = not w.within and not (w.active and HOLDS[kind]) and (pointer and alone or w.active and not pointer) and (not w.active or QUICK[kind] or alone) and not moves(w, rule)
 			conditions[i] = { when = w, fluid = fluid or false }
 			plate, front, rings, boxed = plate or paints_on(w), front or w.front ~= nil, rings or w.ring ~= nil, boxed or boxes(w)
 			if pointer and not w.within then felt = true end

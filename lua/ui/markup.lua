@@ -130,6 +130,7 @@ local function field_of(on, el, id)
 	--: is(el, things.Field)
 	--: is(id, String)
 	local all, text = attributes():add("id", id):add("class", class(el.look, el.states)), el.field:text()
+	all:on("readonly", not el.field:can_change())
 	if el.field.asks then on.asks = all end
 	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label).list, { words(text) }, { is = "thing", thing = el, before = on.before }) end
 	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { is = "thing", thing = el, before = on.before })
@@ -272,6 +273,12 @@ local function row_of(on, el, id, index)
 	on.before = before
 	local all = attributes():add("id", own):add("class", class(el.row_look, states and states(id))):add("aria-rowindex", ("%d"):format(index + 1))
 	if list then
+		local level = list.o.level
+		if level then
+			local at, is_open = level(id)
+			if at then all:add("aria-level", ("%d"):format(at.level)):add("aria-posinset", ("%d"):format(at.index)):add("aria-setsize", ("%d"):format(at.count)) end
+			if is_open ~= nil then all:add("aria-expanded", is_open and "true" or "false") end
+		end
 		all:add("aria-selected", list.o.choice:has(id) and "true" or "false"):add("tabindex", list.o.choice.active == id and "0" or "-1")
 	end
 	return element("tr", all.list, cells, { is = "row", table = el, id = id, before = before })
@@ -293,7 +300,7 @@ local function table_of(on, el)
 			reached = reached or list ~= nil and list.o.choice.active == id
 		end
 	end
-	local all = attributes():add("id", own):add("class", class(el.look, el.states)):add("role", list and "grid" or nil):add("aria-label", el.name)
+	local all = attributes():add("id", own):add("class", class(el.look, el.states)):add("role", list and (list.o.level and "treegrid" or "grid") or nil):add("aria-label", el.name)
 		:add("aria-multiselectable", list and "true" or nil):add("aria-rowcount", ("%d"):format(count + 1))
 	local keys = shortcuts(el.keys)
 	-- Tab gets to the active row, or to all of it if that isn't there.

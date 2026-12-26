@@ -36,7 +36,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 
 --: extends(connection.Connection, buffers.Connection)
 
---: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String) }
+--: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String), extent = Optional({ w = Number, h = Number }) }
 --: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), glyphs = images.M, card = Optional(cards.Card) }
 
 -- Who hears of its frames. starved: whether ready() was false for want of a

@@ -2,7 +2,7 @@
 -- nothing else here gives any.
 --
 --   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
--- What isn't there yet: sound; pictures and films, which are only read by a process that is shut in (locked.process); a bus of programs (bus is nil) and screen
+-- What isn't there yet: sound; pictures, films and the colors of code, which are only read by a process that is shut in (locked.process); a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -21,6 +21,7 @@ local harfbuzz = require("text.harfbuzz")
 local indexes = require("finding.indexes")
 local inflate = require("inflate")
 local keepers = require("things.keepers")
+local languages = require("writing.languages")
 local memories = require("bind.memory")
 local net_http = require("net.http")
 local networks = require("windows.network")
@@ -191,6 +192,8 @@ return function(opts)
 		open_index = index.open,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms }),
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages"),
+		colorer = function(_) return { open = function(_, _) return nil end } end,
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),

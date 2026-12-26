@@ -38,6 +38,7 @@ local ROLES = {
 	button = { number = 43, name = "button" }, checkbox = { number = 7, name = "check box" },
 	columnheader = { number = 57, name = "table column header" }, combobox = { number = 11, name = "combo box" }, dialog = { number = 16, name = "dialog" },
 	cell = { number = 56, name = "table cell" }, grid = { number = 55, name = "table" },
+	treegrid = { number = 66, name = "tree table" },
 	gridcell = { number = 56, name = "table cell" }, row = { number = 90, name = "table row" },
 	table = { number = 55, name = "table" }, group = { number = 39, name = "panel" }, heading = { number = 83, name = "heading" }, img = { number = 27, name = "image" },
 	listbox = { number = 98, name = "list box" }, menu = { number = 33, name = "menu" },
@@ -57,7 +58,7 @@ local UNKNOWN = { number = 67, name = "unknown" }
 local ACTIVE, CHECKED, COLLAPSED, EDITABLE, ENABLED, EXPANDABLE, EXPANDED = 1, 4, 5, 7, 8, 9, 10
 local FOCUSABLE, FOCUSED, HORIZONTAL, MODAL, MULTI_LINE, MULTISELECTABLE, SELECTABLE, SELECTED = 11, 12, 14, 16, 17, 18, 22, 23
 local SENSITIVE, SHOWING, SINGLE_LINE, VERTICAL, VISIBLE, MANAGES, INDETERMINATE = 24, 25, 26, 29, 30, 31, 32
-local SELECTABLE_TEXT, CHECKABLE, HAS_POPUP = 38, 41, 42
+local SELECTABLE_TEXT, CHECKABLE, HAS_POPUP, READ_ONLY = 38, 41, 42, 43
 -- Those that somebody who has asked is told of.
 local TOLD = { [CHECKED] = "checked", [ENABLED] = "enabled", [EXPANDED] = "expanded", [SELECTED] = "selected",
 	[SENSITIVE] = "sensitive", [SHOWING] = "showing", [INDETERMINATE] = "indeterminate" }
@@ -130,7 +131,7 @@ end
 
 local function is_table(is)
 	--: is(is, controls.Is)
-	return is.role == "grid" or is.role == "table"
+	return is.role == "grid" or is.role == "treegrid" or is.role == "table"
 end
 
 local function is_cell(is)
@@ -155,7 +156,7 @@ local function states_of(object)
 	if is.popup then states[HAS_POPUP] = true end
 	if is.modal then states[MODAL] = true end
 	if is.edit then
-		states[EDITABLE], states[SELECTABLE_TEXT], states[is.edit.on.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
+		states[is.edit.on.can_change and EDITABLE or READ_ONLY], states[SELECTABLE_TEXT], states[is.edit.on.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
 	end
 	if about.many then states[MANAGES] = true end
 	if is.choice and is.choice.many then states[MULTISELECTABLE] = true end
@@ -338,7 +339,7 @@ local function interfaces_of(object)
 	if is.press then list[#list + 1] = SPI .. "Action" end
 	if is.edit then
 		list[#list + 1] = SPI .. "Text"
-		list[#list + 1] = SPI .. "EditableText"
+		if is.edit.on.can_change then list[#list + 1] = SPI .. "EditableText" end
 	end
 	if is.bar or is.role == "progressbar" then list[#list + 1] = SPI .. "Value" end
 	if is.choice then list[#list + 1] = SPI .. "Selection" end
@@ -392,6 +393,8 @@ local ACCESSIBLE = {
 			local above, index = o.window.meaning:parent(o.id)
 			local about = above and o.window.meaning:about(above)
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.count or 0)
+			local level = o.about.is.level
+			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.level), tostring(level.index), tostring(level.count) end
 		-- Orca reads every item of a list to count them, unless this says it.
 		elseif o.about.many then attributes.setsize = tostring(o.about.count) end
 		return answered("a{ss}", { pairs_of(attributes) })
@@ -556,15 +559,18 @@ end
 
 local EDITABLE_TEXT = {
 	SetTextContents = function(_, s, args)
+		if not s.on.can_change then return flag(false) end
 		s.on:set_text(v.as_text(args[1]) or "")
 		return edited(s)
 	end,
 	InsertText = function(_, s, args)
+		if not s.on.can_change then return flag(false) end
 		select(s, number_at(args, 1), number_at(args, 1))
 		s.on:paste(v.as_text(args[2]) or "")
 		return edited(s)
 	end,
 	DeleteText = function(_, s, args)
+		if not s.on.can_change then return flag(false) end
 		select(s, number_at(args, 1), number_at(args, 2))
 		if s.on.anchor ~= s.on.caret then s.ed:delete(-1, "char") end
 		return edited(s)

@@ -53,7 +53,7 @@ function M.source(options)
 		--: is_function(again, {}, {})
 		tools.wake(again, tools.now_ms() + options.poll_ms)
 		return { stop = function() is_over = true end }
-	end, again_ms = options.poll_ms, is_tree = false, version = "1" }
+	end, is_heard = function() return false end, again_ms = options.poll_ms, is_tree = false, version = "1" }
 end
 --: is_function(M.source, { ToFind(T) }, { sources.Source(T) })
 

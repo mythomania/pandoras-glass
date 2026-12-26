@@ -68,11 +68,24 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 ## The UI
 
 - "there is no correct ui", "direct manip applies to the ui itself too", "why would anything have one form".
-- "'direct manip' does not mean 'drag and drop and call it a day'".
+- "'direct manip' does not mean 'drag and drop and call it a day'", "wysiwyg css + html editor", "diegetic", "dont games do direct manip". On finding out what is under the pointer: "id buffer". "cranking is not direct
+  manip".
+- On pasting nowhere in particular: "it's just what the mouse hits when there's no window there. nobody really *means* 'put things on desktop' that often. and we shouldnt really have a desktop at all i think". On a pasted
+  picture being there "as itself, on the screen the same way a window is now": "on most systems that'd be as an actual window".
+- "ms office toolbars SUCK no?", "youd have to rearrange the entire toolbar to get something usable". What is missing today: "lack of marking menus/gestures (hello it's 2026)", "lack of composed actions (vocabulary too big)".
+- "its complicated bc what about hover controls near/outside the thing itself". On a menu that can't be seen: "right click?". On touch: "handle + flick?", "what about tapping the handle".
+- "i hope none of this gets hardcoded". "what about interact's keybinds architecture": actions, bindings and menus come from ~/git/interact.
+- "conventional ui should still technically be possible right".
+- "basic ui is still ui yes? how to make it fun is separate question". ARIA is what they named for how elements behave.
 - "not ur place to design": where a published pattern exists (ARIA, the platforms' guidelines), use it. How it looks and feels is
   settled with the user, on something they can open.
 - "dude i hope we dont manually virtualize": in a page, long lists are the browser's work.
 - Searching what is shown (Ctrl+F) belongs to the UI, for everything.
+- On texts that wrote themselves into their files: "preserved history doesnt mean write everything all the time no?". On texts that could be changed at once: "seems like text files are editable by default too which is maybe not ideal".
+  On crop marks: "idk if that (edit mode) should be default behavior".
+- "what if i want to quit the app and have it bring back all the windows next time".
+- "why click away from selection (but still in window) no unselect?", "why right click cant close !!". After that: "clicking away unselects but still have blue border". "'new folder' didnt select the folder once it was done".
+- "also i prefer transparent background, i guess we should be able to do theming", "transparent bg for transparent images when", "also why previews not rounded corner".
 
 ### Settled by using it (December 26)
 
@@ -86,6 +99,14 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - What can be exchanged is a function, and which one is used can be changed for everything, a type, a thing or a spot: how something is shown, how things are sorted ("its just a type of
   sort"), how a picture is interpolated ("what about changing default/current interpolation mode"), what opens a file, which font code has ("not necessarily" fixed-width).
 - What only one computer or one version has isn't the measure: "we should support this for all versions of hyprland, + the new wayland version right".
+- "my standard setup is fully transparent": how see-through something is goes down to nothing, without a limit for the sake of reading. And of what is empty in a transparent picture:
+  "transparent image no have clickthrough" was a complaint.
+- A data file (JSON, YAML, TOML) opens as its structure: asked about it, "yes OR depends on size BUT text means you can break syntax". So which one opens first may be decided by a
+  function of the file, its size included.
+- "super careful about repo size", and "it's kinda fair that we can't fit EVERYTHING in a git repo. just almost everything". Git keeps each version of a library for good, so one is only
+  committed when there's a reason. The full FFmpeg for films is fetched or built, with its checksum here. Pictures, databases and all else work in a fresh clone.
+- What the program says uses the words that people know from other programs: Reload, Unsaved changes, Drag to move. Of "Once more removes “port” and the comment that belongs to it": "this ui prose
+  idk about". The docs and comments here are written in a style of their own; it doesn't belong in the UI.
 
 ### Ideas, neither settled nor asked to be built
 
@@ -93,6 +114,10 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
   below", and "multiple layers to scratch off". "you mean images are fields??": an image is a function from a place to a color, so layers, masks, areas that lead somewhere and how deep
   something is scratched off are fields as well. What was scratched off is kept, forgotten or grows back: somebody may "want to scratch it off every time".
 - Comparing two versions of a picture: "the standard way is one of those bars you can drag", and "imagine lasso tool mask". Which area shows which version is a field, too.
+- Of low priority, by the user's word: "armature, rigging, drawing guides (perspective, ortho etc)" and "midi controllers". A "3d model preview" is wanted, and comes after drawing on the graphics card;
+  ~/git/rhizone/unshape has glTF, meshes and rigs.
+- "diff tool", and "previewing edits": the same view, of now and before, or of now and what would be.
+- "lsp support eventually would be funny". ~/git/rhizone/normalize has a language server of its own, and takes its grammars from arborium.
 - Turning and scaling a whole window, momentum, controls dragged "to another monitor for funsies", see-through things that one clicks through "for art references", sounds "for arbitrary
   things", "file bundle".
 

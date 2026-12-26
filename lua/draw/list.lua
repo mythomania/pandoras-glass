@@ -30,6 +30,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: extends(layouts.Layout, Sized)
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Over = { color = Number, rects = List(Rect) }
+--: local Colored = layouts.Colored
 --: local Glyphs = images.M
 -- What is drawn, each within x0, y0, x1, y1.
 --: Fill = { kind = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
@@ -37,7 +38,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Stroke = { kind = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
 --: Text = { kind = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, over = Optional(Over) }
 -- size: its layout's.
---: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over) }
+--: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over), colors = Optional(List(Colored)) }
 --: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number }
 --: local Affine = harfbuzz.Affine
 --: local Painter = painters.Painter
@@ -167,14 +168,18 @@ end
 
 -- One line of a text layout with its origin (line.x, line.top in the
 -- layout) at (x, y); over as for text, its rectangles relative to (x, y).
-function DisplayList:text_line(layout, line, x, y, color, over)
+-- colors: stretches of it that have another color, in the order of the text,
+-- none in another. A glyph has the color of the place that its cluster begins
+-- at. What over covers is in the color of that all the same.
+function DisplayList:text_line(layout, line, x, y, color, over, colors)
 	--: is(layout, Sized)
 	--: is(line, layouts.Drawn)
 	--: is(over, Optional(Over))
+	--: is(colors, Optional(List(Colored)))
 	local ink = layouts.line_ink(line, layout.size)
 	if ink.x0 > ink.x1 then return end
 	add(self, { kind = "line", x0 = x + ink.x0, y0 = y + ink.y0, x1 = x + ink.x1, y1 = y + ink.y1,
-		size = layout.size, line = line, x = x, y = y, color = color, over = over })
+		size = layout.size, line = line, x = x, y = y, color = color, over = over, colors = colors })
 end
 
 -- An image { px, w, h } of premultiplied pixels drawn one image pixel per
@@ -271,12 +276,28 @@ local function device_rect(x, y, w, h, scale)
 	return round(x * scale), round(y * scale), round((x + w) * scale), round((y + h) * scale)
 end
 
+local function color_at(colors, cp)
+	--: is(colors, List(Colored))
+	--: is(cp, Number)
+	local from, to = 1, #colors
+	while from <= to do
+		local middle = floor((from + to) / 2)
+		local one = colors[middle]
+		if not one then return nil end
+		if cp < one.from then to = middle - 1 elseif cp > one.to then from = middle + 1 else return one.color end
+	end
+	return nil
+end
+--: is_function(color_at, { List(Colored), Number }, { Optional(Number) })
+
 -- The glyphs of a layout line at px pixels per em, its origin at logical
 -- (x, y).
-local function draw_line(on, glyphs, line, px, x, y, scale, color)
+local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(line, layouts.Drawn)
+	--: is(usual, Number)
+	--: is(colors, Optional(List(Colored)))
 	local ink = layouts.line_ink(line, px / scale)
 	if (y + ink.y0) * scale - 1 >= on.y1 or (y + ink.y1) * scale + 1 <= on.y0 then return end
 	local by = round((y + line.ascent) * scale)
@@ -287,6 +308,7 @@ local function draw_line(on, glyphs, line, px, x, y, scale, color)
 			local at = (x + (shift and pen + shift.x or pen)) * scale
 			-- Two pixels more than the outline for the image's own margins.
 			if at + box.x0 * unit - 2 < on.x1 and at + box.x1 * unit + 2 > on.x0 then
+				local color = colors and color_at(colors, run.base + g.cp) or usual
 				local m, whole = glyphs.get(run.face, g.gid, px, at, color)
 				local left, top = whole + m.left, by + (shift and round(shift.y * scale) or 0) - m.top
 				if m.px then
@@ -301,17 +323,17 @@ local function draw_line(on, glyphs, line, px, x, y, scale, color)
 end
 
 -- Draws one line of a layout at (x, y), or all of them.
-local function draw_lines(on, glyphs, op, x, y, scale, color)
+local function draw_lines(on, glyphs, op, x, y, scale, color, is_over)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
 	if op.kind == "line" then
-		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color)
+		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil)
 		return
 	end
 	local layout = op.layout
 	for _, line in ipairs(layout.lines) do
-		draw_line(on, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color)
+		draw_line(on, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color, nil)
 	end
 end
 
@@ -321,13 +343,13 @@ local function draw_text(on, glyphs, op, ox, oy, scale)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
 	local over = op.over
-	draw_lines(on, glyphs, op, ox, oy, scale, op.color)
+	draw_lines(on, glyphs, op, ox, oy, scale, op.color, false)
 	if not over then return end
 	local a, b, c, d = on.x0, on.y0, on.x1, on.y1
 	for _, r in ipairs(over.rects) do
 		local x0, y0, x1, y1 = device_rect(ox + r.x, oy + r.y, r.w, r.h, scale)
 		on:clip(max(a, x0), max(b, y0), min(c, x1), min(d, y1))
-		if on.x0 < on.x1 and on.y0 < on.y1 then draw_lines(on, glyphs, op, ox, oy, scale, over.color) end
+		if on.x0 < on.x1 and on.y0 < on.y1 then draw_lines(on, glyphs, op, ox, oy, scale, over.color, true) end
 	end
 	on:clip(a, b, c, d)
 end
@@ -341,11 +363,13 @@ end
 
 -- Draws the glyphs of a line whose origin is at (x, y) as they are once turned: outlines anew, and
 -- the pictures of colored ones bent.
-local function draw_bent_line(on, glyphs, line, size, x, y, place, color)
+local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(line, layouts.Drawn)
 	--: is(place, painters.Place)
+	--: is(usual, Number)
+	--: is(colors, Optional(List(Colored)))
 	local by = place.by
 	local k, base = sqrt(abs(by.a * by.d - by.b * by.c)), y + line.ascent
 	if k == 0 then return end
@@ -356,6 +380,7 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, color)
 			local at, down = shift and pen + shift.x or pen, shift and base + shift.y or base
 			local x0, y0, x1, y1 = box_at(place, at + box.x0 * unit, down - box.y1 * unit, at + box.x1 * unit, down - box.y0 * unit)
 			if x0 < on.x1 and x1 > on.x0 and y0 < on.y1 and y1 > on.y0 then
+				local color = colors and color_at(colors, run.base + g.cp) or usual
 				if face.color and face.font:color_kind(g.gid) then
 					local m = glyphs.get(face, g.gid, size * k, 0, color)
 					if m.px and m.w > 0 and m.h > 0 then
@@ -506,24 +531,25 @@ local function draw_bent(on, op, place, glyphs, depth)
 			draw_text(on, glyphs, op, op.x + by.e / by.a, op.y + by.f / by.a, by.a)
 			return
 		end
-		local function lines(on, color)
+		local function lines(on, color, is_over)
 			--: is(on, Painter)
+			--: is(is_over, Boolean)
 			if op.kind == "line" then
-				draw_bent_line(on, glyphs, op.line, op.size, op.x, op.y, place, color)
+				draw_bent_line(on, glyphs, op.line, op.size, op.x, op.y, place, color, not is_over and op.colors or nil)
 			else
 				for _, line in ipairs(op.layout.lines) do
-					draw_bent_line(on, glyphs, line, op.layout.size, op.x + line.x, op.y + line.top, place, color)
+					draw_bent_line(on, glyphs, line, op.layout.size, op.x + line.x, op.y + line.top, place, color, nil)
 				end
 			end
 		end
-		lines(on, op.color)
+		lines(on, op.color, false)
 		local other = op.over
 		if not other then return end
 		for _, r in ipairs(other.rects) do
 			local cut = { x = op.x + r.x, y = op.y + r.y, w = r.w, h = r.h }
 			--: is(cut, shapes.Shape)
 			local x0, y0, x1, y1 = box_at(place, op.x + r.x, op.y + r.y, op.x + r.x + r.w, op.y + r.y + r.h)
-			draw_whole(on, x0, y0, x1, y1, place, cut, 1, "normal", false, true, depth, function(on) lines(on, other.color) end)
+			draw_whole(on, x0, y0, x1, y1, place, cut, 1, "normal", false, true, depth, function(on) lines(on, other.color, true) end)
 		end
 	elseif op.kind == "image" then
 		local w, h = op.x1 - op.x0, op.y1 - op.y0

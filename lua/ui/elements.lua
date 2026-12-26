@@ -12,10 +12,11 @@ local M = {}
 
 -- What the person asked for, whatever the UI looks like.
 --   style(size, weight): a text style at that size times the person's text scale, and at that weight (400) if there is a font
---   for it. rtl: the UI runs from right to left.
+--   for it. lettered(size, letters): the same for text in other letters: "fixed", which are all as wide as each other as far as the font has
+--   them, or the name of a family. nil if there is none. rtl: the UI runs from right to left.
 --   dark, still, no_hover: they want dark colors, or less movement; they have no pointer that can be over something without
 --   pressing it. Nobody finds that out yet.
---: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
+--: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), lettered = Optional(Function({ Number, String }, { Optional(layouts.Wanted) })), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
 
 -- An arrangement asks its children how wide they'd be, gives each a room, and puts them somewhere.
 -- over, under: of a view: how much further than to its first item and past its last one it can be scrolled. x: where it is from side to
@@ -51,9 +52,10 @@ local M = {}
 -- counts for the moment, and nothing is kept.
 -- editor: shows its text, selection and caret, on one line, or broken into lines if it is of several, for which a view
 -- goes around it (arrange.whole); stamp: another number if anything in it is different.
+-- colors: what is drawn in which color, by the names of the marks of its editor's coloring; colored: another number if anything in that is different.
 -- wide: it takes all the room it is given, as a paragraph does, and not only as much as its longest line. whole: it stays on
 -- one line, and what doesn't fit isn't seen.
---: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean) }
+--: Text = { kind = "text", key = Optional(String), is = Optional(controls.Is), text = String, style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), selection = Optional(Number), caret = Optional(Number), wide = Optional(Boolean), whole = Optional(Boolean) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or status differ. So it must not be a function
 -- that is made in the part. w, h: 0 for as large as there is room. parted: it is told which part of it is seen, and called again when that is another.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})

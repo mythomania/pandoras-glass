@@ -28,7 +28,6 @@
 --     window: opens a window with the link, a picture of it to scan and who is connected, instead of printing it, and the songs in
 --     another; closing the last one ends it.
 --     The page of the controls has the whole program with it, and nothing of that is kept. So have the songs with page=DIR.
--- DRAWS_ON in the environment: "card" or "software", as linux.system has it.
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -42,7 +41,7 @@ local function log(message)
 	io.stderr:write(message, "\n")
 end
 local sys = dofile(root .. "/lua/computer.lua")({
-	root = root, app_id = "org.example.Window", draws_on = ({ card = "card", software = "software" })[os.getenv("DRAWS_ON") or ""],
+	root = root, app_id = "org.example.Window",
 	name = "example-window", log = log, libraries = arg[1] == "falling" and { "box2d" } or (arg[1] == "songs" or arg[1] == "controls" or arg[1] == "scans") and { "rows" } or {},
 })
 local font = root .. "/data/fonts/MPLUS1p-Regular.ttf"

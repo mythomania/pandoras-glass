@@ -10,6 +10,7 @@ local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local display = require("draw.list")
 local dresses = require("ui.dress")
+local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local harfbuzz = require("text.harfbuzz")
@@ -562,10 +563,10 @@ function M.new(o)
 		local mask, may = met(worn, near_of("field", el.look, around, path .. (several and "/all/all" or "") .. "/field", false, el.states))
 		local rule = rule_of(worn, mask)
 		local ink = inked(around.ink, rule)
-		local style = dresser.style(ink)
+		local style = dresser.style(ink, el.letters, el.tab)
 		local ed = typing.wear(field, style)
 		local text = { kind = "text", key = "field", text = field.on.text, style = style, color = ink.color.value, editor = ed,
-			stamp = field:shown(), selection = dresses.thin(ink.color.value, 0.25), caret = ink.color.value,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = dresses.thin(ink.color.value, 0.25), caret = ink.color.value,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }

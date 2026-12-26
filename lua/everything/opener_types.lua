@@ -1,0 +1,19 @@
+-- From lua/everything/opener.lua. Made by tools/carried/write.lua: don't change it here.
+local described = require("web.described")
+
+local own = {
+	["everything.opener.Where"] = { is = "record",
+		fields = {
+			{ name = "path", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["everything.opener.Opener"] = { is = "record",
+		fields = {},
+		functions = {
+			{ name = "open_folder", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.opener.Where" }, gives = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
+		},
+		key = nil, counts_as = {  } },
+} --: is(own, described.Types)
+
+return described.with(own, { require("folders.folder_types") })

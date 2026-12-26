@@ -8,12 +8,12 @@
 --   Answer: status, type and body as HTTP has them; lasts: the same address gives the same for good, as the function is results.Lasting, and each thing that it's
 --     about has a hash in its address with the time of its last change in it; holds: what is in it, by what results.Content and Password mark; again_in_seconds: only for a 503
 --   For whoever shows things in this very program:
---   reached:find(at, told): the Entry of what is there. reached:call(at, name, given, hear) -> a Running: any function; given: what it takes, or nil. What comes of one that changes something is at
+--   reached:find(at, told): the Entry of what is there by now, for which the last function on the way is called again. reached:call(at, name, given, hear) -> a Running: any function; given: what it takes, or nil. What comes of one that changes something is at
 --     "calls/…", which is there as long as it's kept, and the way to it is never gone again, as that would change something again
 --   reached:follow(at, name, hear) -> a Running
 --   reached:change(key, at, name, given, hear): as call, but hear gets an Answer, and what comes of it is at "calls/{key}/…"
 --   reached:close(): every results.Writing that such a call gave, and that is neither finished nor given up, is given up. Until then it's there, however much else was given out
---   reached:way_of(at, name, given) -> the address of what a function that reads gives
+--   reached:way_of(at, name, given) -> the address of what a function that reads gives. reached:way_beside(at, key) -> that of another one in the same list
 --
 -- A thing that was given out is kept for a while. If it's no longer there, the way is gone again from where something is, by calling what reads. An address ends in "#" and a
 -- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
@@ -321,10 +321,28 @@ function Reached:get(at, name, query, hear)
 end
 --: is_function(Reached.get, { Reached, String, String, String, Function({ Answer }, {}) }, { results.Running })
 
+-- Forgets a thing and what it's a part of, up to what a function gave, so that this function is called again.
+local function forget(self, way)
+	--: is(self, Reached)
+	--: is(way, String)
+	-- What came of a change can't be had again, nor what nothing tells from others beside it.
+	if way:sub(1, 6) == "calls/" or way:find("/~", 1, true) then return end
+	while true do
+		self.now[way], self.before[way] = nil, nil
+		local around, part = way:match("^(.*)/([^/]*)$")
+		if not around or not part then return end
+		local given = look(self, around)
+		if given and given.entry.calls[part:match("^[%w_]*") or ""] then return end
+		way = around
+	end
+end
+--: is_function(forget, { Reached, String }, {})
+
 function Reached:find(at, told)
 	--: is(at, String)
 	--: is(told, results.Told(carried.Entry))
 	local steps = results.steps()
+	forget(self, at:match("^[^#]*") or "")
 	go(self, at, steps, told)
 	return steps.running
 end
@@ -371,6 +389,13 @@ end
 
 function Reached:way_of(at, name, given) return way_of(at, name, given) end
 --: is_function(Reached.way_of, { Reached, String, String, Optional(Json) }, { String })
+
+function Reached:way_beside(at, key)
+	--: is(at, String)
+	--: is(key, String)
+	return ((at:match("^[^#]*") or ""):gsub("[^/]*$", "")) .. escaped(key)
+end
+--: is_function(Reached.way_beside, { Reached, String, String }, { String })
 
 M.Reached = Reached
 
