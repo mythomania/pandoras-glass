@@ -1234,7 +1234,8 @@ function M.open(program, first, saved, told, as, spot)
 			remembered = remembered, remember = function(name, one)
 				remembered[name] = one
 				program.save()
-			end, restored = function(workspace) program.restored(now_own, workspace) end, came_forward = function() program.came_forward(now_own) end, used = program.save,
+			end, restored = function(workspace) program.restored(now_own, workspace) end, came_forward = function() program.came_forward(now_own) end,
+			move_refused = function() say("This desktop doesn't move windows by their controls. Hold Super and drag the window instead.") end, used = program.save,
 			picks = function(paths)
 				local asked = program.asked
 				if not asked then return false end
