@@ -1,0 +1,112 @@
+-- From lua/finding/property.lua. Made by tools/carried/write.lua: don't change it here.
+local described = require("web.described")
+
+local own = {
+	["finding.property.Text"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "text" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "text", kind = { is = "text", holds = "content" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.UnreadText"] = { is = "record",
+		fields = {
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {
+			{ name = "read", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "text", holds = "content" }, is_optional = false },
+		},
+		key = nil, counts_as = {  } },
+	["finding.property.OwnNumber"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "number" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "number", kind = { is = "number" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.Time"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "time" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "unix_seconds", kind = { is = "number" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.YesOrNo"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "yes or no" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "is_so", kind = { is = "yes or no" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.Property"] = { is = "cases", field = "is", of = { "finding.property.Text", "finding.property.OwnNumber", "finding.property.Time", "finding.property.YesOrNo" } },
+	["finding.property.Has"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "has" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.TextHas"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "text has" } },
+			{ name = "name", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "text", kind = { is = "text", holds = "content" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.TextIs"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "text is" } },
+			{ name = "name", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "text", kind = { is = "text", holds = "content" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.NumberFromTo"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "number from to" } },
+			{ name = "name", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "from", kind = { is = "optional", of = { is = "number" } } },
+			{ name = "to", kind = { is = "optional", of = { is = "number" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.TimeFromBefore"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "time from before" } },
+			{ name = "name", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "from_unix_seconds", kind = { is = "optional", of = { is = "number" } } },
+			{ name = "before_unix_seconds", kind = { is = "optional", of = { is = "number" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.IsSo"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "is so" } },
+			{ name = "name", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "is_so", kind = { is = "yes or no" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.Not"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "not" } },
+			{ name = "condition", kind = { is = "type", name = "finding.property.Condition" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.AnyOf"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "any of" } },
+			{ name = "conditions", kind = { is = "list", of = { is = "type", name = "finding.property.Condition" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["finding.property.Condition"] = { is = "cases", field = "is", of = { "finding.property.Has", "finding.property.TextHas", "finding.property.TextIs", "finding.property.NumberFromTo", "finding.property.TimeFromBefore", "finding.property.IsSo", "finding.property.Not", "finding.property.AnyOf" } },
+} --: is(own, described.Types)
+
+return described.with(own, {  })

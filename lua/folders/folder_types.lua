@@ -1,0 +1,122 @@
+-- From lua/folders/folder.lua. Made by tools/carried/write.lua: don't change it here.
+local described = require("web.described")
+
+local own = {
+	["folders.folder.NewFile"] = { is = "record",
+		fields = {
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "content", kind = { is = "text", holds = "content" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["folders.folder.ComingFile"] = { is = "record",
+		fields = {
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "size_bytes", kind = { is = "optional", of = { is = "number" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["folders.folder.NewLink"] = { is = "record",
+		fields = {
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "leads_to", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["folders.folder.NewPlace"] = { is = "record",
+		fields = {
+			{ name = "folder", kind = { is = "type", name = "folders.folder.Folder" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["folders.folder.NewPlaceOfFile"] = { is = "record",
+		fields = {
+			{ name = "file", kind = { is = "type", name = "files.file.File" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["folders.folder.NewFileWriting"] = { is = "record",
+		fields = {},
+		functions = {
+			{ name = "write", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "content" }, gives = { is = "nothing" }, is_optional = false },
+			{ name = "finish", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = false },
+			{ name = "give_up", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = false },
+		},
+		key = nil, counts_as = {  } },
+	["folders.folder.PlacedFile"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "file" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "file", kind = { is = "type", name = "files.file.File" } },
+			{ name = "count_places", kind = { is = "optional", of = { is = "number" } } },
+		},
+		functions = {
+			{ name = "remove", does = "can repeat", destroys = true, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+			{ name = "rename", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
+			{ name = "move_to", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlace" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
+			{ name = "make_separate", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
+		},
+		key = "name", counts_as = {  } },
+	["folders.folder.Folder"] = { is = "record",
+		fields = {},
+		functions = {
+			{ name = "list", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "folders.folder.Entry" } }, is_optional = false },
+			{ name = "add_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
+			{ name = "add_file_in_pieces", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.ComingFile" }, gives = { is = "type", name = "folders.folder.NewFileWriting" }, is_optional = true },
+			{ name = "add_same_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlaceOfFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
+			{ name = "add_folder", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
+			{ name = "add_link", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewLink" }, gives = { is = "type", name = "folders.folder.Link" }, is_optional = true },
+			{ name = "follow_changes", does = "reads", destroys = false, way = "followed", takes = nil, gives = { is = "text", holds = "nothing private" }, is_optional = true },
+		},
+		key = nil, counts_as = {  } },
+	["folders.folder.Subfolder"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "folder" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {
+			{ name = "remove_if_empty", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+			{ name = "rename", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
+			{ name = "move_to", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlace" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
+			{ name = "list", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "folders.folder.Entry" } }, is_optional = false },
+			{ name = "add_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
+			{ name = "add_file_in_pieces", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.ComingFile" }, gives = { is = "type", name = "folders.folder.NewFileWriting" }, is_optional = true },
+			{ name = "add_same_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlaceOfFile" }, gives = { is = "type", name = "folders.folder.PlacedFile" }, is_optional = true },
+			{ name = "add_folder", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
+			{ name = "add_link", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewLink" }, gives = { is = "type", name = "folders.folder.Link" }, is_optional = true },
+			{ name = "follow_changes", does = "reads", destroys = false, way = "followed", takes = nil, gives = { is = "text", holds = "nothing private" }, is_optional = true },
+		},
+		key = "name", counts_as = { "folders.folder.Folder" } },
+	["folders.folder.Link"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "link" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "leads_to", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {
+			{ name = "remove", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+		},
+		key = "name", counts_as = {  } },
+	["folders.folder.Other"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "other" } },
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {
+			{ name = "remove", does = "can repeat", destroys = true, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+		},
+		key = "name", counts_as = {  } },
+	["folders.folder.Entry"] = { is = "cases", field = "is", of = { "folders.folder.PlacedFile", "folders.folder.Subfolder", "folders.folder.Link", "folders.folder.Other" } },
+	["folders.folder.InAnother"] = { is = "record",
+		fields = {},
+		functions = {
+			{ name = "remove_if_empty", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+			{ name = "rename", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
+			{ name = "move_to", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "folders.folder.NewPlace" }, gives = { is = "type", name = "folders.folder.Subfolder" }, is_optional = true },
+		},
+		key = nil, counts_as = {  } },
+} --: is(own, described.Types)
+
+return described.with(own, { require("files.file_types") })

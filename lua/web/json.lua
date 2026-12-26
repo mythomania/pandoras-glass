@@ -10,6 +10,7 @@
 --   json.any_text(s): also of what isn't UTF-8, such as the name of a file: each byte that isn't is half of a pair, U+DC00 and the byte, as Python does it (PEP 383)
 --   json.read_any(text): json.read, which also reads that
 --   json.write(value): the same for any value, with the fields of an object in the order of their names
+--   json.write_any(value): json.write, for texts of any bytes; json.read_any reads it
 --   json.is_utf8(s)
 local utf8 = require("unicode.utf8")
 
@@ -251,16 +252,17 @@ function M.number(n)
 	return tonumber(short) == n and short or ("%.17g"):format(n)
 end
 
-function M.write(value)
+local function write(value, write_text)
 	--: is(value, Json)
-	if type(value) == "string" then return M.text(value) end
+	--: is(write_text, Function({ String }, { String }))
+	if type(value) == "string" then return write_text(value) end
 	if type(value) == "number" then return M.number(value) end
 	if type(value) == "boolean" then return value and "true" or "false" end
 	if value.is == "null" then return "null" end
 	local parts = {}
 	--: is(parts, List(String))
 	if value.is == "list" then
-		for _, item in ipairs(value.items) do parts[#parts + 1] = M.write(item) end
+		for _, item in ipairs(value.items) do parts[#parts + 1] = write(item, write_text) end
 		return "[" .. table.concat(parts, ",") .. "]"
 	end
 	local names = {}
@@ -269,10 +271,14 @@ function M.write(value)
 	table.sort(names)
 	for _, name in ipairs(names) do
 		local item = value.fields[name]
-		if item ~= nil then parts[#parts + 1] = M.text(name) .. ":" .. M.write(item) end
+		if item ~= nil then parts[#parts + 1] = write_text(name) .. ":" .. write(item, write_text) end
 	end
 	return "{" .. table.concat(parts, ",") .. "}"
 end
+--: is_function(write, { Json, Function({ String }, { String }) }, { String })
+function M.write(value) return write(value, M.text) end
 --: is_function(M.write, { Json }, { String })
+function M.write_any(value) return write(value, M.any_text) end
+--: is_function(M.write_any, { Json }, { String })
 
 return M
