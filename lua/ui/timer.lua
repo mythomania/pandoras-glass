@@ -16,11 +16,12 @@ local floor, max = math.floor, math.max
 local Timers = {}
 Timers.__index = Timers
 
--- waiting: a heap, in which each is due before the two at twice its place. new: those that haven't seen a clock yet
+-- waiting: a binary heap ordered by due time, with indexes 1 to count. It's a Map because JavaScript code can't prove that a heap index is within a list.
+-- new: timers that don't have a due time yet
 function M.new()
 	local waiting, new = {}, {}
-	--: is(waiting, List(Timer)); is(new, List(Timer))
-	return setmetatable({ waiting = waiting, new = new, made = 0 }, Timers)
+	--: is(waiting, Map(Number, Timer)); is(new, List(Timer))
+	return setmetatable({ waiting = waiting, count = 0, new = new, made = 0 }, Timers)
 end
 
 local function is_before(a, b)
@@ -28,9 +29,9 @@ local function is_before(a, b)
 	return a.at < b.at or a.at == b.at and a.order < b.order
 end
 
--- Puts one where it belongs, beginning at a place that is free.
+-- Inserts a timer at a free index and restores the heap order.
 local function settle(waiting, timer, place)
-	--: is(waiting, List(Timer)); is(timer, Timer); is(place, Number)
+	--: is(waiting, Map(Number, Timer)); is(timer, Timer); is(place, Number)
 	while place > 1 do
 		local above = floor(place / 2)
 		local other = waiting[above]
@@ -46,15 +47,17 @@ local function settle(waiting, timer, place)
 	end
 	waiting[place], timer.place = timer, place
 end
---: is_function(settle, { List(Timer), Timer, Number }, {})
+--: is_function(settle, { Map(Number, Timer), Timer, Number }, {})
 
-local function take_out(waiting, timer)
-	--: is(waiting, List(Timer)); is(timer, Timer)
-	local place, last = timer.place, table.remove(waiting)
+local function take_out(self, timer)
+	--: is(self, Timers); is(timer, Timer)
+	local place, last = timer.place, self.waiting[self.count]
+	self.waiting[self.count] = nil
+	self.count = self.count - 1
 	timer.place = 0
-	if last and last ~= timer then settle(waiting, last, place) end
+	if last and last ~= timer then settle(self.waiting, last, place) end
 end
---: is_function(take_out, { List(Timer), Timer }, {})
+--: is_function(take_out, { Timers, Timer }, {})
 
 function Timers:after(ms, f)
 	--: is(ms, Number)
@@ -70,7 +73,7 @@ end
 function Timers:stop(timer)
 	--: is(timer, Timer)
 	timer.is_over = true
-	if timer.place > 0 then take_out(self.waiting, timer) end
+	if timer.place > 0 then take_out(self, timer) end
 end
 
 local function begin_new(self, now)
@@ -81,7 +84,8 @@ local function begin_new(self, now)
 	for _, timer in ipairs(new) do
 		if not timer.is_over then
 			timer.at = now + timer.ms
-			settle(self.waiting, timer, #self.waiting + 1)
+			self.count = self.count + 1
+			settle(self.waiting, timer, self.count)
 		end
 	end
 end
@@ -94,7 +98,7 @@ function Timers:run(now)
 	while true do
 		local first = waiting[1]
 		if not first or first.at > now then break end
-		take_out(waiting, first)
+		take_out(self, first)
 		due[#due + 1] = first
 	end
 	for _, timer in ipairs(due) do
