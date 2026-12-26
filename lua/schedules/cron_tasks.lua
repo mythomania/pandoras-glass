@@ -107,7 +107,7 @@ return function(options)
 				if found.is ~= "done" then return told(found) end
 				local all, ends = {}, {}
 				--: is(all, List(tasks.Run)); is(ends, List(Number))
-				local began, ended = "(" .. user .. ") CMD (" .. command .. ")", "(" .. user .. ") CMDEND (" .. command .. ")"
+				local began, ended = "(" .. user .. ") CMD (" .. first .. ")", "(" .. user .. ") CMDEND (" .. first .. ")"
 				-- The newest first: an end belongs to the last beginning before it.
 				for _, entry in ipairs(found.value) do
 					if entry.text == ended then ends[#ends + 1] = entry.at_unix_seconds

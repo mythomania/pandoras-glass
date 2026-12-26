@@ -76,6 +76,8 @@ in
     resolveLocalQueries = false;
     settings = { port = 0; interface = [ "wlan2" "wlan3" ]; dhcp-range = [ "10.9.0.10,10.9.0.99,1h" "10.8.0.10,10.8.0.99,1h" ]; bind-dynamic = true; };
   };
+  # The access points give addresses.
+  networking.firewall.allowedUDPPorts = [ 67 ];
   networking.interfaces.wlan2.ipv4.addresses = [ { address = "10.9.0.1"; prefixLength = 24; } ];
   networking.interfaces.wlan3.ipv4.addresses = [ { address = "10.8.0.1"; prefixLength = 24; } ];
 
@@ -126,7 +128,9 @@ in
     wantedBy = [ "multi-user.target" ];
     wants = [ "NetworkManager.service" "iwd.service" "made-up-radios.service" "access-points.service" "bluetooth.service" "udisks2.service" "upower.service" ];
     after = [ "NetworkManager.service" "iwd.service" "made-up-radios.service" "access-points.service" "bluetooth.service" "udisks2.service" "upower.service" "multi-user.target" ];
-    path = with pkgs; [ bash util-linux systemd coreutils findutils gnugrep gnused gawk procps podman networkmanager iw bluez ];
+    # A shell that needs nothing else, for a container.
+    environment.SHELL_ALONE = "${pkgs.busybox-sandbox-shell}/bin/busybox";
+    path = with pkgs; [ bash upower iproute2 networkmanager e2fsprogs dbus kdePackages.kdeconnect-kde util-linux systemd coreutils findutils gnugrep gnused gawk procps podman cronie iw bluez ];
     unitConfig.DefaultDependencies = true;
     serviceConfig = { Type = "oneshot"; StandardOutput = "journal+console"; StandardError = "journal+console"; TimeoutStartSec = "infinity"; };
     script = ''

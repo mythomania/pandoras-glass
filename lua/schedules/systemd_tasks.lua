@@ -3,7 +3,8 @@
 -- can say when something ran
 --
 -- A run comes up to a minute after it was due, unless the timer says otherwise (AccuracySec, RandomizedDelaySec): slack_seconds should be more. Times that depend on something else, such as some
--- time after the computer was started, can't be listed: list_due fails then. Holding one also takes it out of what is started with the computer, which fails where that can't be changed.
+-- time after the computer was started, can't be listed: list_due fails then. Holding one also takes it out of what is started with the computer, which fails where that can't be changed. One that was never in it, and
+-- can't be, makes up for what was due when it's let go, if it ran since the computer was started.
 local commands = require("linux.commands")
 local journals = require("logs.journal")
 local journalctl = require("commands.made.journalctl")

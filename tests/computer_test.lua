@@ -82,4 +82,39 @@ M.a_virtual_computer_sleeps_and_wakes_up = with(function(world)
 	world.run(function() return heard[#heard] == "woke up" end, function() return table.concat(heard, ", ") end)
 end)
 
+
+-- A stand-in for logind: the virtual computer of tests/in_vm can't really sleep, as its shared folders keep the kernel from it. slept_ms: how long this one says it slept
+local function with_a_stand_in(slept_ms, f)
+	return with(function(world)
+		local bus, uptime, is_offered = surroundings.bus(world, support), 0, false
+		local far = bus.connect()
+		local function tell(is_start) far.connection:signal("/org/freedesktop/login1", "org.freedesktop.login1.Manager", "PrepareForSleep", "b", function(to) to:b(is_start) end) end
+		far.offer("org.freedesktop.login1", function(call)
+			local member = call.message.member
+			if member == "CanSuspend" then call.answer("s", function(to) to:s("yes") end)
+			elseif member == "CanHibernate" then call.answer("s", function(to) to:s("na") end)
+			elseif member == "ListInhibitors" then call.answer("a(ssssuu)", function(to) to:array(8, function() end) end)
+			elseif member == "Suspend" then
+				call.answer("", function() end)
+				tell(true)
+				uptime = slept_ms
+				tell(false)
+			else call.refuse("org.freedesktop.DBus.Error.UnknownMethod", member) end
+		end, function(problem) is_offered = assert(not problem) end)
+		world.run(function() return is_offered end)
+		local options = { tools = world.tools, service = bus.bus.service("org.freedesktop.login1"), close = support.libc.close, name = "A test", uptime_ms = function() return world.tools.now_ms() + uptime end }
+		f(world, world.value(function(told) return require("power.logind").find(options, told) end))
+	end)
+end
+
+M.this_computer_sleeps = with_a_stand_in(60000, function(world, computer)
+	local heard = following(world, computer)
+	world.value(computer.sleep)
+	world.run(function() return #heard >= 3 end)
+	support.eq(table.concat(heard, ", "), "started, goes to sleep, woke up")
+	support.eq(computer.hibernate, nil)
+end)
+
+M.this_computer_is_refused_its_rest = with_a_stand_in(0, function(world, computer) support.eq(world.ask(computer.sleep).is, "failed") end)
+
 return M
