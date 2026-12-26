@@ -21,6 +21,12 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Films and models
 - **Dragging turns a 3D model,** Shift+drag and the middle button pan. Taken: yes.
+- **The light on a model.** Taken: one light from behind the viewer's left shoulder, above, and a weaker light from all around that is brighter from above. It stays where it is while the model is turned.
+- **The view when a model opens.** Taken: from the front right and a bit above, all of it in the picture with a tenth of room around. The file's own cameras are choices beside the window, not the opening view.
+- **Behind a model.** Taken: nothing, as for pictures, so the desktop shows through; `behind` in look.json changes it, for all models or one.
+- **Which card draws models.** Taken: they are to follow the setting for windows. For now the driver that calculates on the processor draws them whatever the setting says, because a model made to take long could make the kernel reset a real card for every program on it; that changes when a frame's work is split into limited pieces.
+- **Other input on a model:** Ctrl+wheel and the keys for larger and smaller zoom toward the pointer, Home returns to the opening view, the arrow keys turn. Taken: these, all of them bindings.
+- **A model that can't be read** says why in the window, and is shown by the next way (a `.gltf` as data, a `.glb` as an unknown file). Taken: yes.
 
 ## Fonts and look
 - **With nothing set, the app's own font comes before the system's.** Taken: yes; the system's default can be chosen.

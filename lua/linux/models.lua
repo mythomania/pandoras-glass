@@ -6,8 +6,8 @@
 --     files: files.on_disk's. reading: model.reading's options. read(from, done) -> { cancel }: model.reading's read
 --       for { path } or { bytes }, as film.source has them. Whoever gets a model closes it
 --     card: linux.card's options, without new_writer. share(size): linux.descriptors' shared_memory
---     which, choose(which): the card that draws windows, as linux.card's choose has it. Models are drawn on the same
---       one, and with "none" by the driver that calculates on the processor
+--     which, choose(which): the card that draws windows, as linux.card's choose has it. Models are to be drawn on the
+--       same one; for now the driver that calculates on the processor draws them (see `on`)
 --     drawing: model.card_drawer's Card
 local cards = require("linux.card")
 local card_drawers = require("model.card_drawer")
@@ -25,17 +25,20 @@ local M = {}
 --:     files = on_disk.Files, reading = readings.Options }
 --: Own = { read = Function({ sources.From, readings.Done }, { readings.Request }), drawing = card_drawers.Card, choose = Function({ String }, {}) }
 
-local function on(which)
-	--: is(which, String)
-	return which == "none" and "software" or which
-end
---: is_function(on, { String }, { String })
 
 function M.new(o)
 	--: is(o, Options)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
+	-- TODO: draw on the card that draws windows (`which`, unless it's "none") once a frame's work on a card has a limit:
+	-- an order that runs into the kernel's timeout resets the card for every program on it (docs/models.md, "In which
+	-- order"). Until then MODELS_ON in the environment names a card, as linux.card's choose has it, for trials.
+	local function on(_)
+		--: is(_, String)
+		return o.card.getenv("MODELS_ON") or "software"
+	end
+	--: is_function(on, { String }, { String })
 	local function started()
 		local before = card
 		if before then return before end

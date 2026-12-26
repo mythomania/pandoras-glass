@@ -38,7 +38,7 @@ constant	VkAttachmentDescription-format-06907
 registry	VkAttachmentDescription-format-parameter
 registry	VkAttachmentDescription-initialLayout-parameter
 registry	VkAttachmentDescription-loadOp-parameter
-constant	VkAttachmentDescription-samples-08745
+compared	VkAttachmentDescription-samples-08745
 registry	VkAttachmentDescription-samples-parameter
 constant	VkAttachmentDescription-separateDepthStencilLayouts-03284
 constant	VkAttachmentDescription-separateDepthStencilLayouts-03285
@@ -2053,7 +2053,7 @@ constant	vkCmdCopyImageToBuffer-srcImage-07276
 same	vkCmdCopyImageToBuffer-srcImage-07966
 constant	vkCmdCopyImageToBuffer-srcImage-07969
 constant	vkCmdCopyImageToBuffer-srcImage-07973
-constant	vkCmdCopyImageToBuffer-srcImage-07975
+same	vkCmdCopyImageToBuffer-srcImage-07975
 constant	vkCmdCopyImageToBuffer-srcImage-07976
 same	vkCmdCopyImageToBuffer-srcImage-07978
 constant	vkCmdCopyImageToBuffer-srcImage-07979
@@ -2188,7 +2188,7 @@ constant	vkCmdDraw-None-09369
 constant	vkCmdDraw-None-09462
 constant	vkCmdDraw-None-09548
 constant	vkCmdDraw-None-09549
-constant	vkCmdDraw-None-09600
+derived	vkCmdDraw-None-09600
 constant	vkCmdDraw-None-09637
 constant	vkCmdDraw-None-09642
 constant	vkCmdDraw-None-09643
@@ -2465,7 +2465,7 @@ constant	vkCmdPipelineBarrier-dependencyFlags-07891
 registry	vkCmdPipelineBarrier-dependencyFlags-parameter
 constant	vkCmdPipelineBarrier-dstAccessMask-02816
 constant	vkCmdPipelineBarrier-dstAccessMask-06257
-constant	vkCmdPipelineBarrier-dstStageMask-03937
+derived	vkCmdPipelineBarrier-dstStageMask-03937
 constant	vkCmdPipelineBarrier-dstStageMask-04090
 constant	vkCmdPipelineBarrier-dstStageMask-04091
 constant	vkCmdPipelineBarrier-dstStageMask-04092
@@ -2497,7 +2497,7 @@ constant	vkCmdPipelineBarrier-srcAccessMask-02815
 constant	vkCmdPipelineBarrier-srcAccessMask-06257
 same	vkCmdPipelineBarrier-srcQueueFamilyIndex-01182
 same	vkCmdPipelineBarrier-srcQueueFamilyIndex-10388
-constant	vkCmdPipelineBarrier-srcStageMask-03937
+derived	vkCmdPipelineBarrier-srcStageMask-03937
 constant	vkCmdPipelineBarrier-srcStageMask-04090
 constant	vkCmdPipelineBarrier-srcStageMask-04091
 constant	vkCmdPipelineBarrier-srcStageMask-04092

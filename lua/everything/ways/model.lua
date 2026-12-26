@@ -127,8 +127,11 @@ return function(o)
 		local path = is_model(around.thing.name) and o.path_of(around.at()) or nil
 		if not path then return told(nil) end
 		local own_path = path
-		o.read(own_path, function(model)
-			if not model then return told(nil) end
+		o.read(own_path, function(model, why)
+			if not model then
+				around.refuse(why or "Can't read this model.")
+				return told(nil)
+			end
 			local scene, noted, timers = model.scene, changes.new(), around.kept:timers()
 			local showing, trouble, is_closed = nil, nil, false
 			--: is(showing, Optional(drawing.Shown)); is(trouble, Optional(String))
@@ -199,7 +202,14 @@ return function(o)
 					timers:after(0, request)
 				end
 				local last = frames[#frames]
-				if last then list:image(last, 0, 0, w, h, false) end
+				if last and last.w == device_w and last.h == device_h then
+					list:image(last, 0, 0, w, h, false)
+				elseif last then
+					-- A frame of another size, as while the view moves or the window is resized, fills the same place.
+					local smaller = display.new()
+					smaller:image(last, 0, 0, last.w / scale, last.h / scale, false)
+					list:group(smaller, { map = { device_w / last.w, 0, 0, device_h / last.h, 0, 0 } })
+				end
 			end
 			--: is(draw, elements.Draw)
 
