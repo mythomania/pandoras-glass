@@ -738,7 +738,18 @@ function M.new(o)
 	local share = o.share
 	program = { files_at = function(at)
 			local path = disk.path_of(at)
-			return path and { path = path, texts = texts } or nil
+			return path and { path = path, texts = texts, open = function(which, place)
+				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
+					local field = own and own.text()
+					if field and own then
+						field:show_place(place)
+						-- Not that it was open already.
+						own.say("")
+					end
+					local front = all[#all]
+					if trouble ~= "" and front then front.say(trouble) end
+				end)
+			end } or nil
 		end, cut = cutting, stop_copying = stop_copying, clock = o.clock, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end

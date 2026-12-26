@@ -1,7 +1,7 @@
 -- Finding and replacing in the files of a folder, shown in the folder's window in place of its items. The search is everything.file_search; its matches are proposed edits (ui.edit_review), which are only made
 -- when the person says so, as unsaved changes (everything.texts_at). Without a replacement it only shows the matches; deleting them has to be asked for first.
 --
---   finding_in_files({ search, coloring }) -> begin(around, texts, path, saved, close) -> a Searching (everything.way). path: of the folder. saved: an earlier out(), or nil. close(): shows the items again
+--   finding_in_files({ search, coloring }) -> begin(around, files, saved, close) -> a Searching (everything.way). files: around.files. saved: an earlier out(), or nil. close(): shows the items again
 local changes = require("things.changes")
 local edit_reviews = require("ui.edit_review")
 local edit_set = require("text.edit_set")
@@ -53,8 +53,9 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return function(around, texts, path, saved, close)
-		--: is(around, way.Around); is(texts, texts_at.Texts); is(path, String); is(saved, Optional(Json)); is(close, Function({}, {}))
+	return function(around, of_folder, saved, close)
+		--: is(around, way.Around); is(of_folder, way.Files); is(saved, Optional(Json)); is(close, Function({}, {}))
+		local texts, path = of_folder.texts, of_folder.path
 		local noted, before = changes.new(), saved and attempt(function() return values.fields(saved) end) or {}
 		--: is(before, Map(String, Json))
 		local timer, shows, running = nil, nil, nil --: is(timer, Optional(timers.Timer)); is(shows, Optional(timers.Timer)); is(running, Optional(results.Running))
@@ -112,6 +113,15 @@ return function(o)
 			entry.label = by == "" and edit_reviews.line(own.content, own.match.from, own.match.to, own.content:sub(own.match.from + 1, own.match.to)) or nil
 		end
 		--: is_function(put_replacement, { edit_set.EditEntry, Matched, matching.Matching, String }, {})
+		local function open_match(index)
+			--: is(index, Number)
+			local own, one = review, matched[index]
+			local entry = own and own.set.entries[index]
+			local part = entry and entry.parts[1]
+			local text = own and part and own.set.texts[part.text]
+			if not one or not text then return end
+			of_folder.open(text.address, { from_byte = one.match.from, to_byte = one.match.to, text = one.content:sub(one.match.from + 1, one.match.to) })
+		end
 		local function show(found, with)
 			--: is(found, List(file_search.Found)); is(with, matching.Matching)
 			local new_texts, entries, new_matched, by = {}, {}, {}, typed_in("replace")
@@ -136,7 +146,7 @@ return function(o)
 			if now then now:add(new_texts, entries)
 			elseif #entries > 0 then
 				in_list = new_texts
-				review = edit_reviews.new({ set = { title = "Matches", texts = new_texts, entries = entries, check = nil }, proposes = replaces(), now_ms = around.now_ms, kept = around.kept, name = function(address) return names[address] or address end, colors = function(index, read)
+				review = edit_reviews.new({ set = { title = "Matches", texts = new_texts, entries = entries, check = nil }, proposes = replaces(), open = open_match, now_ms = around.now_ms, kept = around.kept, name = function(address) return names[address] or address end, colors = function(index, read)
 					local language = language_of(index)
 					if not language or language.name == "" then return nil end
 					return o.coloring.colorer.open(language.name, read, language.outer)
@@ -355,6 +365,8 @@ return function(o)
 				end }
 			end
 			if can_apply() then add("apply_changes", apply) elseif is_ready() then add("delete_matches", function() set_deletes(true) end) end
+			local active = review and review:active()
+			if active then add("open_match", function() open_match(active) end) end
 			add("close_search", close)
 			return out
 		end, ask = function() if first then first:ask() end end, again = search_soon, close = function()

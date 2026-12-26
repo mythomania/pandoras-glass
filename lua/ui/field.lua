@@ -16,6 +16,7 @@
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
 --   field:can_step(is_forth), field:step(is_forth): undo and redo
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. field:go_to_change(): moves the caret to the first difference
+--   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
@@ -42,6 +43,9 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 
 -- line: the marker for line comments. around: the markers for block comments (as in writing.languages). indent: one level of indentation if the text has none yet; a tab by default.
 --: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String) }
+
+-- text: what was between these bytes when somebody saw it.
+--: Place = { from_byte = Number, to_byte = Number, text = String }
 
 local Field = {}
 Field.__index = Field
@@ -202,6 +206,27 @@ function Field:go_to_change()
 	if not first then return end
 	self.on:select(first.from_after, first.from_after)
 	self:touched()
+end
+
+function Field:show_place(place)
+	--: is(place, Place)
+	local on, from, to = self.on, place.from_byte, place.to_byte
+	if pieces.between(on.content, from, to) ~= place.text then
+		local text = on:text()
+		local after, before = text:find(place.text, math.min(from, #text) + 1, true), nil --: is(before, Optional(Number))
+		local at = text:find(place.text, 1, true)
+		while at and at <= from do
+			before = at
+			at = text:find(place.text, at + 1, true)
+		end
+		local nearest = before and (not after or from + 1 - before <= after - from - 1) and before or after
+		-- The place can also be in the middle of a character now.
+		from = nearest and nearest - 1 or math.min(from, #text)
+		while from > 0 and is_middle(text, from) do from = from - 1 end
+		to = nearest and from + #place.text or from
+	end
+	on:select(from, to)
+	self:ask()
 end
 
 function Field:write_as(code)
