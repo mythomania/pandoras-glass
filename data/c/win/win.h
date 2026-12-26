@@ -15,6 +15,7 @@ typedef struct win_container win_container;
 typedef struct win_program win_program;
 typedef struct win_window win_window;
 typedef struct win_trashing win_trashing;
+typedef struct win_sound win_sound;
 
 // "win-1". Another number as soon as anything here changes.
 const char *win_version(void);
@@ -278,6 +279,23 @@ int win_has_event(void);
 #define WIN_GIVEN 18 // the number that win_ask gave, and how many bytes there are, or -1
 #define WIN_OFFER_GONE 19 // another program has the clipboard now
 #define WIN_WENT 20 // it lies elsewhere on the screen
+
+// Sound -------------------------------------------------------------------------------------------
+
+// What is played on the speaker that the person chose, with others. Samples are from -1 to 1, those of one moment beside each other; "frames" is how many moments. channels: 1, 2, 6 or 8.
+// delay_ms: how much is on its way at most, besides some 20 ms of Windows'. win_wait ends when it's open, and when there's room after win_sound_has_room said that there is none
+win_sound *win_sound_open(int channels, double delay_ms);
+// frames a second; the frames that there's room for; those that aren't heard yet; whether that is all of them; how many of silence were heard since the last time as nothing was written.
+// Fails with WIN_NOT_YET until it's open, and with why once it's over, as when the speaker is gone or another one was chosen
+int win_sound_about(win_sound *sound, double *about);
+#define WIN_SOUND_ABOUT 5
+// Whether there's room for more than 10 ms, or it's over
+int win_sound_has_room(win_sound *sound);
+// Returns how many frames it took
+int win_sound_write(win_sound *sound, const float *samples, size_t count);
+// That was all for now, so silence after it is as it should be
+int win_sound_rest(win_sound *sound);
+void win_sound_close(win_sound *sound);
 
 // The clipboard, and what is dragged --------------------------------------------------------------
 

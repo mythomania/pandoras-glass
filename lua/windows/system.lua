@@ -2,7 +2,7 @@
 -- nothing else here gives any.
 --
 --   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
--- What isn't there yet: sound; a bus of programs (bus is nil) and screen
+-- What isn't there yet: recording sound; a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -25,6 +25,7 @@ local keepers = require("things.keepers")
 local locked = require("locked.process")
 local lockeds = require("windows.locked")
 local memories = require("bind.memory")
+local mixed_output = require("sounds.mixed_output")
 local net_http = require("net.http")
 local networks = require("windows.network")
 local on_disk = require("files.on_disk")
@@ -38,8 +39,7 @@ local pictures = require("picture.picture")
 local players = require("film.player")
 local png = require("draw.png")
 local servers = require("web.server")
-local sockets = require("linux.sockets")
-local sound = require("sound.output")
+local sound_lines = require("windows.sound_lines")
 local system_fonts = require("text.system_fonts")
 local texts = require("windows.texts")
 local indexed = require("finding.indexed")
@@ -56,7 +56,6 @@ local windows = require("window.window")
 
 -- Bytes of glyph images kept, as on Linux.
 local GLYPH_BYTES = 32 * 1024 * 1024
-local NOT_YET = "that isn't there on Windows yet"
 
 --: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
@@ -147,9 +146,7 @@ return function(opts)
 
 	local network = networks({ c = c, memory = memory, turns = turns, now_ms = now_ms, unix_time = unix_time, certificates = function() return files.about(c.WIN_CERTIFICATES) end, random = random, decoder = unpacker.decoder, tls = opts.tls, log = log })
 	local socket = { wake = turns.wake, wait = turns.wait } --: is(socket, waiting.Waiting)
-	local function connect_sound() return nil, NOT_YET end
-	--: is_function(connect_sound, {}, { Optional(sockets.Socket), Optional(String) })
-	local output = sound.output({ connect = connect_sound, key = function() return nil end, watch = function() end, wake = turns.wake, now_ms = now_ms, memory = memory, log = log, name = opts.app_id, id = opts.app_id })
+	local output = mixed_output({ lines = sound_lines({ c = c, memory = memory, turns = turns, now_ms = now_ms }), tools = { now_ms = now_ms, wake = turns.wake }, memory = memory, log = log, channels = 2, delay_ms = 50 })
 	local start_locked = locked({ start = lockeds({ c = c, memory = memory, turns = turns, root = opts.root, random = random, now_ms = now_ms, log = log }), wake = turns.wake, now_ms = now_ms, log = log })
 	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms })
 	local rows = opts.rows

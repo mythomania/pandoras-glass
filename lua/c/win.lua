@@ -20,6 +20,7 @@ local memory = require("bind.memory")
 --: win_list = { is_open = Method({}, { Boolean }) }
 --: win_listener = { is_open = Method({}, { Boolean }) }
 --: win_program = { is_open = Method({}, { Boolean }) }
+--: win_sound = { is_open = Method({}, { Boolean }) }
 --: win_stream = { is_open = Method({}, { Boolean }) }
 --: win_trashing = { is_open = Method({}, { Boolean }) }
 --: win_watch = { is_open = Method({}, { Boolean }) }
@@ -83,6 +84,12 @@ local memory = require("bind.memory")
 --: 	win_shut = Function({ String, Number }, { Optional(win_container), Optional(Number) }),
 --: 	win_shut_tight = Function({ String }, { Optional(win_container), Optional(Number) }),
 --: 	win_size = Function({ win_file }, { Optional(Number), Optional(Number) }),
+--: 	win_sound_about = Function({ win_sound, Doubles }, { Optional(Number), Optional(Number) }),
+--: 	win_sound_close = Function({ win_sound }, {}),
+--: 	win_sound_has_room = Function({ win_sound }, { Number }),
+--: 	win_sound_open = Function({ Number, Number }, { Optional(win_sound), Optional(Number) }),
+--: 	win_sound_rest = Function({ win_sound }, { Optional(Number), Optional(Number) }),
+--: 	win_sound_write = Function({ win_sound, Floats }, { Optional(Number), Optional(Number) }),
 --: 	win_start = Function({ String, String, String, View, Optional(win_container), Number, Number }, { Optional(win_program), Optional(Number) }),
 --: 	win_start_locked = Function({ String, String, String, win_container, Optional(win_file), Number, Number }, { Optional(win_program), Optional(Number) }),
 --: 	win_stream_close = Function({ win_stream }, {}),
@@ -198,6 +205,7 @@ local memory = require("bind.memory")
 --: 	WIN_SCREEN = Number,
 --: 	WIN_SHARED_DATA = Number,
 --: 	WIN_SIZED = Number,
+--: 	WIN_SOUND_ABOUT = Number,
 --: 	WIN_SPENT = Number,
 --: 	WIN_TEMPORARY = Number,
 --: 	WIN_THAW = Number,

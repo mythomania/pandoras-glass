@@ -1,10 +1,10 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file f058c7c7dc3127fd
-input 4e1bf12a496fa66b data/c/claims/win/looked-up.claims
+file 358b230515b05f97
+input 6fd144f3690e1507 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 53592c0d8bafc562 data/c/win/win.h
+input 089b2354c4e56321 data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 8f9d0d47329163c7 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
@@ -98,6 +98,12 @@ needs win_shown	declare win_shown;
 needs win_shut	declare release_win_unshut;declare win_shut;kind win_container;release win_unshut;
 needs win_shut_tight	declare release_win_unshut;declare win_shut_tight;kind win_container;release win_unshut;
 needs win_size	declare win_size;kind win_file;
+needs win_sound_about	declare win_sound_about;kind win_sound;
+needs win_sound_close	declare win_sound_close;kind win_sound;
+needs win_sound_has_room	declare win_sound_has_room;kind win_sound;
+needs win_sound_open	declare release_win_sound_close;declare win_sound_open;kind win_sound;release win_sound_close;
+needs win_sound_rest	declare win_sound_rest;kind win_sound;
+needs win_sound_write	declare win_sound_write;kind win_sound;
 needs win_start	declare release_win_program_close;declare win_start;kind win_container;kind win_program;release win_program_close;
 needs win_start_locked	declare release_win_program_close;declare win_start_locked;kind win_container;kind win_file;kind win_program;release win_program_close;
 needs win_stream_close	declare win_stream_close;kind win_stream;
@@ -198,52 +204,59 @@ call win_shown	30375 630
 call win_shut	31006 664
 call win_shut_tight	31671 581
 call win_size	32253 457
-call win_start	32711 1529
-call win_start_locked	34241 1381
-call win_stream_close	35623 477
-call win_stream_finish	36101 496
-call win_stream_is_ready	36598 431
-call win_stream_read	37030 822
-call win_stream_waiting	37853 428
-call win_stream_write	38282 825
-call win_sync	39108 455
-call win_take	39564 649
-call win_trash	40214 570
-call win_trash_close	40785 482
-call win_trash_result	41268 846
-call win_unix_time	42115 284
-call win_unshut	42400 462
-call win_version	42863 286
-call win_wait	43150 426
-call win_was_called	43577 286
-call win_watch_close	43864 467
-call win_watch_folder	44332 681
-call win_watch_next	45014 736
-call win_window_about	45751 728
-call win_window_close	46480 477
-call win_window_draw	46958 1250
-call win_window_fill	48209 582
-call win_window_grab	48792 570
-call win_window_keep_free	49363 937
-call win_window_least	50301 631
-call win_window_margin	50933 832
-call win_window_menu	51766 626
-call win_window_name	52393 555
-call win_window_number	52949 425
-call win_window_open	53375 857
-call win_window_pointer	54233 586
-call win_window_present	54820 499
-call win_window_put	55320 755
-call win_window_shape	56076 576
-call win_window_take_keyboard	56653 517
-call win_window_takes	57171 1025
-call win_window_typing	58197 862
-call win_write	59060 765
-call win_written	59826 640
+call win_sound_about	32711 713
+call win_sound_close	33425 467
+call win_sound_has_room	33893 421
+call win_sound_open	34315 713
+call win_sound_rest	35029 480
+call win_sound_write	35510 902
+call win_start	36413 1529
+call win_start_locked	37943 1381
+call win_stream_close	39325 477
+call win_stream_finish	39803 496
+call win_stream_is_ready	40300 431
+call win_stream_read	40732 822
+call win_stream_waiting	41555 428
+call win_stream_write	41984 825
+call win_sync	42810 455
+call win_take	43266 649
+call win_trash	43916 570
+call win_trash_close	44487 482
+call win_trash_result	44970 846
+call win_unix_time	45817 284
+call win_unshut	46102 462
+call win_version	46565 286
+call win_wait	46852 426
+call win_was_called	47279 286
+call win_watch_close	47566 467
+call win_watch_folder	48034 681
+call win_watch_next	48716 736
+call win_window_about	49453 728
+call win_window_close	50182 477
+call win_window_draw	50660 1250
+call win_window_fill	51911 582
+call win_window_grab	52494 570
+call win_window_keep_free	53065 937
+call win_window_least	54003 631
+call win_window_margin	54635 832
+call win_window_menu	55468 626
+call win_window_name	56095 555
+call win_window_number	56651 425
+call win_window_open	57077 857
+call win_window_pointer	57935 586
+call win_window_present	58522 499
+call win_window_put	59022 755
+call win_window_shape	59778 576
+call win_window_take_keyboard	60355 517
+call win_window_takes	60873 1025
+call win_window_typing	61899 862
+call win_write	62762 765
+call win_written	63528 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
 declare release_win_program_close	void @release_win_program_close(void *) __asm__("win_program_close");
+declare release_win_sound_close	void @release_win_sound_close(void *) __asm__("win_sound_close");
 declare release_win_stream_close	void @release_win_stream_close(void *) __asm__("win_stream_close");
 declare release_win_trash_close	void @release_win_trash_close(void *) __asm__("win_trash_close");
 declare release_win_unshut	void @release_win_unshut(void *) __asm__("win_unshut");
@@ -307,6 +320,12 @@ declare win_shown	int32_t @win_shown(const char *, void *, uint64_t) __asm__("wi
 declare win_shut	void * @win_shut(const char *, int32_t) __asm__("win_shut");
 declare win_shut_tight	void * @win_shut_tight(const char *) __asm__("win_shut_tight");
 declare win_size	int64_t @win_size(void *) __asm__("win_size");
+declare win_sound_about	int32_t @win_sound_about(void *, void *) __asm__("win_sound_about");
+declare win_sound_close	void @win_sound_close(void *) __asm__("win_sound_close");
+declare win_sound_has_room	int32_t @win_sound_has_room(void *) __asm__("win_sound_has_room");
+declare win_sound_open	void * @win_sound_open(int32_t, double) __asm__("win_sound_open");
+declare win_sound_rest	int32_t @win_sound_rest(void *) __asm__("win_sound_rest");
+declare win_sound_write	int32_t @win_sound_write(void *, void *, uint64_t) __asm__("win_sound_write");
 declare win_start	void * @win_start(const char *, const char *, const char *, void *, uint64_t, void *, double, int32_t) __asm__("win_start");
 declare win_start_locked	void * @win_start_locked(const char *, const char *, const char *, void *, void *, double, double) __asm__("win_start_locked");
 declare win_stream_close	void @win_stream_close(void *) __asm__("win_stream_close");
@@ -354,6 +373,7 @@ kind win_file	address
 kind win_list	address
 kind win_listener	address
 kind win_program	address
+kind win_sound	address
 kind win_stream	address
 kind win_trashing	address
 kind win_watch	address
@@ -362,12 +382,13 @@ release win_close	release_win_close
 release win_list_close	release_win_list_close
 release win_listener_close	release_win_listener_close
 release win_program_close	release_win_program_close
+release win_sound_close	release_win_sound_close
 release win_stream_close	release_win_stream_close
 release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 60467
+values 64169
 
 -- win_about
 local core, library = ...
@@ -1466,6 +1487,119 @@ return function(file)
 	return o1
 end
 
+-- win_sound_about
+local core, library = ...
+local C = library.find("win_sound_about")
+
+return function(sound, about)
+	core.handle("win_sound_about, sound", library.kinds.win_sound, sound)
+	core.memory("win_sound_about, about", library.layouts.Doubles, about, 5)
+	core.writable(about)
+	core.apart("win_sound_about, sound and about", sound.cell, about.store, true, true)
+	local call = C
+	if library.callback_count > 0 or sound.cell.leads_back or about.store.leads_back then call = core.calling(library, C, core.list(sound, about)) end
+	local result = call(sound.cell.pointer, about.p)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_sound_close
+local core, library = ...
+local C = library.find("win_sound_close")
+
+return function(sound)
+	core.handle("win_sound_close, sound", library.kinds.win_sound, sound)
+	local cell = core.ending("win_sound_close", sound, "win_sound_close", true)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	call(cell.pointer)
+	core.drop(cell)
+	core.raise()
+end
+
+-- win_sound_has_room
+local core, library = ...
+local C = library.find("win_sound_has_room")
+
+return function(sound)
+	core.handle("win_sound_has_room, sound", library.kinds.win_sound, sound)
+	local call = C
+	if library.callback_count > 0 or sound.cell.leads_back then call = core.calling(library, C, core.list(sound)) end
+	local result = call(sound.cell.pointer)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_sound_open
+local core, library = ...
+local C = library.find("win_sound_open")
+
+return function(channels, delay_ms)
+	core.sweep()
+	core.whole("win_sound_open, channels", channels, -2147483648, 2147483647)
+	core.float("win_sound_open, delay_ms", delay_ms, -math.huge, math.huge)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call(channels, delay_ms)
+	local reason = core.last_errno()
+	if result == nil then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.win_sound, result, library.endings.win_sound_close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- win_sound_rest
+local core, library = ...
+local C = library.find("win_sound_rest")
+
+return function(sound)
+	core.handle("win_sound_rest, sound", library.kinds.win_sound, sound)
+	local call = C
+	if library.callback_count > 0 or sound.cell.leads_back then call = core.calling(library, C, core.list(sound)) end
+	local result = call(sound.cell.pointer)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_sound_write
+local core, library = ...
+local C = library.find("win_sound_write")
+
+return function(sound, samples)
+	core.handle("win_sound_write, sound", library.kinds.win_sound, sound)
+	core.memory("win_sound_write, samples", library.layouts.Floats, samples, 0)
+	core.apart("win_sound_write, sound and samples", sound.cell, samples.store, true, false)
+	core.connect("win_sound_write, samples", samples, true, core.none, library)
+	local count_size = samples.length
+	core.whole("win_sound_write, count", count_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or sound.cell.leads_back or samples.store.leads_back then call = core.calling(library, C, core.list(sound, samples)) end
+	local result = call(sound.cell.pointer, samples.p, count_size)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
 -- win_start
 local core, library = ...
 local C = library.find("win_start")
@@ -2368,6 +2502,7 @@ constant WIN_SCALED	2
 constant WIN_SCREEN	10
 constant WIN_SHARED_DATA	9
 constant WIN_SIZED	1
+constant WIN_SOUND_ABOUT	5
 constant WIN_SPENT	2
 constant WIN_TEMPORARY	6
 constant WIN_THAW	9
