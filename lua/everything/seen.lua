@@ -1,7 +1,7 @@
 -- What a look (everything.look) means for each thing that is drawn: its sheets and colors.
 --
 --   seen.new(look, is_blurred) -> Seen. is_blurred: the desktop blurs what is behind the program's own windows, so less is needed to read what is on them
---     Seen: folder(size), text(size), data(size), table(size): sheets for things, or letters, of that size. cells: the colors of the cells of a table. unknown, palette, sharing: sheets. picture(behind): "nothing", "color" or "checkerboard"; behind: which of them the look says
+--     Seen: folder(size, wides), text(size), data(size), table(size): sheets for things, or letters, of that size. cells: the colors of the cells of a table. unknown, palette, sharing: sheets. picture(behind): "nothing", "color" or "checkerboard"; behind: which of them the look says
 --       through: whether clicks on what is empty in the window go to what is behind it. sort, filter: of a folder, as everything.arranging has them. help: what is shown by itself while typing
 --       marking: the colors of the marking menu
 --       colors: of what is drawn without a sheet: the marking menu and the controls. line: of the edge of a window. round: how round, in logical pixels: window, control. window: how opaque it is. blurs: whether what is behind a window, or the finder, is to be blurred
@@ -9,6 +9,8 @@
 --
 -- Everything is as opaque as the look says, down to nothing. Where letters could then have less contrast than the look wants, something of the paper's color is around them, and what is chosen is opaque, with a line around it (ui.highlight).
 local highlights = require("ui.highlight")
+local lay_types = require("ui.lays.types")
+local lays = require("ui.lays")
 local looks = require("ui.looks")
 local grid_shown = require("ui.grid_shown")
 local markings = require("ui.marking")
@@ -22,8 +24,8 @@ local floor, max, min = math.floor, math.max, math.min
 
 -- As ui.field_help has it, which isn't for pages.
 --: Help = { problems = Boolean, completion = Boolean, explanations = Boolean }
---: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, blur = Optional(Boolean), through = Boolean, sort = Map(String, String), filter = Map(String, String), help = Map(String, Boolean) }
---: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), help = Help, colors = markings.Colors, marking = markings.Colors, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, blur = Optional(Boolean), through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Map(String, Boolean) }
+--: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, colors = markings.Colors, marking = markings.Colors, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -32,6 +34,12 @@ M.CHECKERS = "checkers"
 local SQUARE = 0.5
 -- Logical pixels, and heights of the text for what is in a list; times the look's own.
 local WINDOW, CONTROL, ITEM, INNER = 9, 6, 0.5, 0.25
+-- The small picture before a name in a list, in heights of the text.
+local ICON = 1.5
+-- What the rows of a window leave free for the scroll bar, in heights of the usual text.
+local BAR = 0.875
+-- How wide the names of a list are at least, before its columns go below them.
+local NAME = 11
 
 -- Colors -----------------------------------------------------------------------------------------------------
 
@@ -154,7 +162,7 @@ function M.new(look, is_blurred)
 
 	-- Sheets are kept, as a rule that is another table is another rule.
 	local texts, datas, folders, pictures, grids = {}, {}, {}, {}, {} --: is(grids, Map(Number, looks.Sheet))
-	--: is(datas, Map(Number, looks.Sheet)); is(texts, Map(Number, looks.Sheet)); is(folders, Map(Number, looks.Sheet)); is(pictures, Map(String, looks.Sheet))
+	--: is(datas, Map(Number, looks.Sheet)); is(texts, Map(Number, looks.Sheet)); is(folders, Map(String, looks.Sheet)); is(pictures, Map(String, looks.Sheet))
 	local function text(size)
 		--: is(size, Number)
 		local known = texts[size] or looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = space }, trouble = { size = 0.875 },
@@ -243,13 +251,43 @@ function M.new(look, is_blurred)
 	end
 	--: is_function(search, { Number }, { looks.Sheet })
 	local cells = { chosen = window_clear and selected or nil, ink = ink, ground = 0, solid = paper, accent = accent, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil } --: is(cells, grid_shown.Colors)
-	local function folder(size)
-		--: is(size, Number)
-		local side = M.SIDE * size
-		local known = folders[size] or looks.sheet({
+	-- wides: of the list's columns after the name, in heights of the text; nil: as tiles.
+	local function folder(size, wides)
+		--: is(size, Number); is(wides, Optional(List(Number)))
+		local side, key = M.SIDE * size, tostring(size) .. (wides and " " .. table.concat(wides, " ") or "")
+		local known = folders[key]
+		if known then return known end
+		local rows = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { state = "cut", solid = 0.4 }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { chosen = true, active = true, shadows = chosen_around } } --: is(rows, List(looks.When))
+		local table_lay, row_lay, head_lay = { kind = "tiles", gap = 0.5 * space, least = side + 1 }, { kind = "down", gap = 0.375, to_start = true }, nil
+		--: is(table_lay, Optional(lays.Lay)); is(row_lay, lays.Lay); is(head_lay, Optional(lays.Lay))
+		-- Where the columns have no room, what they say is on a second line.
+		local narrow, row_below, head_below = 0, nil, nil --: is(row_below, Optional(lays.Lay)); is(head_below, Optional(lays.Lay))
+		if wides then
+			local columns, line, head = { { kind = "fixed", size = ICON }, { kind = "share", of = 1 } }, { "icon", "title" }, { ".", "head_title" }
+			--: is(columns, List(lay_types.Size)); is(line, List(String)); is(head, List(String))
+			for i, wide in ipairs(wides) do
+				columns[#columns + 1] = { kind = "fixed", size = wide }
+				line[#line + 1], head[#head + 1] = "part_" .. i, "head_" .. i
+				narrow = narrow + wide + 0.75
+			end
+			if #wides > 0 then
+				local shares, first, second, head_first, head_second = { { kind = "fixed", size = ICON } }, { "icon" }, { "icon" }, { "." }, { "." }
+				--: is(shares, List(lay_types.Size)); is(first, List(String)); is(second, List(String)); is(head_first, List(String)); is(head_second, List(String))
+				for i, wide in ipairs(wides) do
+					shares[#shares + 1] = { kind = "share", of = wide }
+					first[#first + 1], second[#second + 1], head_first[#head_first + 1], head_second[#head_second + 1] = "title", "part_" .. i, "head_title", "head_" .. i
+				end
+				narrow = (narrow + ICON + NAME) * size
+				row_below, head_below = { kind = "places", gap = 0.5, columns = shares, lines = { first, second } }, { kind = "places", gap = 0.5, columns = shares, lines = { head_first, head_second } }
+				rows[#rows + 1] = { below = narrow, lay = row_below }
+			end
+			table_lay, row_lay = nil, { kind = "places", gap = 0.75, columns = columns, lines = { line } }
+			head_lay = { kind = "places", gap = 0.75, columns = columns, lines = { head } }
+		end
+		local rules = {
 			page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 0.5 * space, down = 0.5 * space },
-			table = { lay = { kind = "tiles", gap = 0.5 * space, least = side + 1 }, down = 0.25, when = { { active = true, ring = looks.NONE }, { state = "over", fill = soft } } },
-			row = { lay = { kind = "down", gap = 0.375 }, across = 0.5, down = 0.5, round = ITEM * round, when = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { state = "cut", solid = 0.4 }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { chosen = true, active = true, shadows = chosen_around } } },
+			table = { lay = table_lay, down = 0.25, when = { { active = true, ring = looks.NONE }, { state = "over", fill = soft } } },
+			row = { lay = row_lay, across = 0.5, down = wides and 0.1875 or 0.5, round = ITEM * round, when = rows },
 			-- `of`, as a page writes its style sheet before it knows what is in the rows.
 			small = { of = "cell", least_h = side, most_h = side },
 			middle = { of = "group", least_h = side, lay = { kind = "places", to_end = true, columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "seen", "." } } } },
@@ -261,13 +299,28 @@ function M.new(look, is_blurred)
 			-- Something that others are in.
 			place = { of = "cell", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), round = INNER * round, across = 0.5, down = 0.375, size = 0.75, least_h = side, most_h = side },
 			other = { of = "cell", fill = color("other", thin(ink, OVER * tint)), line = lined, round = INNER * round, color = palest, align = "center", down = side / 2 - 0.75, least_h = side, most_h = side },
-			title = { of = "cell", align = "center", size = 0.875 },
+			title = { of = "cell", align = wides and "start" or "center", size = 0.875, least_w = wides and 1 or nil },
+			note = { of = "cell", align = "center", size = 0.75, color = palest },
 			nothing = { color = palest, across = 1, down = 1 },
-		})
-		folders[size] = known
+		} --: is(rules, looks.Sheet)
+		if wides and head_lay then
+			rules.icon = { of = "cell", least_h = ICON, most_h = ICON }
+			rules.icon_middle = { of = "group", least_h = ICON, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "icon_seen", "." } } } }
+			rules.icon_seen = { of = "picture", most_h = ICON, most_w = ICON }
+			rules.icon_place = { of = "group", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), round = INNER * round, least_h = ICON }
+			rules.icon_other = { of = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, round = INNER * round, least_h = ICON }
+			rules.head = { of = "group", lay = head_lay, before = 0.5, after = 0.5 + BAR, down = 0.125, when = head_below and { { below = narrow, lay = head_below } } or nil }
+			rules.head_title = { of = "button", size = 0.8125, color = palest, down = 0.125, round = INNER * round, when = { { hovered = true, fill = over }, { active = true, ring = accented } } }
+			for i in ipairs(wides) do
+				rules["part_" .. i] = { of = "cell", size = 0.8125, color = palest }
+				rules["head_" .. i] = { of = "button", size = 0.8125, color = palest, down = 0.125, round = INNER * round, when = { { hovered = true, fill = over }, { active = true, ring = accented } } }
+			end
+		end
+		known = looks.sheet(rules)
+		folders[key] = known
 		return known
 	end
-	--: is_function(folder, { Number }, { looks.Sheet })
+	--: is_function(folder, { Number, Optional(List(Number)) }, { looks.Sheet })
 	-- “mark”: what goes when it's cropped.
 	local function picture(behind)
 		--: is(behind, String)
@@ -281,7 +334,7 @@ function M.new(look, is_blurred)
 	--: is_function(picture, { String }, { looks.Sheet })
 	local own_button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
 	return {
-		search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter, help = { problems = look.help.problems ~= false, completion = look.help.completion ~= false, explanations = look.help.explanations ~= false },
+		search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter, layout = look.layout, help = { problems = look.help.problems ~= false, completion = look.help.completion ~= false, explanations = look.help.explanations ~= false },
 		unknown = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1, down = 1 }, text = {} }),
 		sharing = looks.sheet({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = 1.25 * space },

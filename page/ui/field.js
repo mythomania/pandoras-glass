@@ -33,10 +33,16 @@ export const sharing = (one, _other) => one;
  * @property {string | undefined} [text]
  * @property {boolean} [multiline]
  * @property {boolean} [can_change]
+ * @property {boolean} [password]
  * @property {((text: () => string) => void) | undefined} [changed] told of another text, but not of the one that it begins with
  */
 
+/** @typedef {{ line?: string, around?: string[], indent?: string }} Code */
+/** @typedef {{ from_byte: number, to_byte: number, text: string }} Place */
+
 export class Field {
+	/** Lines are only folded in windows. @type {undefined} */
+	folding;
 	#changes = new Changes();
 	#has_lines;
 	#can_change;
@@ -61,6 +67,7 @@ export class Field {
 			select_all() {
 				this.is_selected = true;
 			},
+			multiline: this.#has_lines,
 			/** Of the window's text, whose places are bytes: as many UTF-16 units from there, which is enough for guessing its size. @param {number} from @param {number} to */
 			between(from, to) {
 				return this.text.slice(from, to);
@@ -69,6 +76,10 @@ export class Field {
 			heard: undefined,
 			/** @param {string} text */
 			set_text(text) {
+				this.text = text;
+			},
+			/** @param {string} text */
+			start_over(text) {
 				this.text = text;
 			},
 		};

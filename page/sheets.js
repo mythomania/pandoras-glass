@@ -27,7 +27,7 @@ let count = 0;
 export function sheets(pictures, root) {
 	/** @param {Page} page */
 	return (page) => {
-		const key = [page.main, ...page.top].map(kinds).join(), all = shared.get(page.look) ?? new Map();
+		const key = [page.main, ...page.top, ...(page.dialogs ?? []).flatMap((one) => one.children)].map(kinds).join(), all = shared.get(page.look) ?? new Map();
 		shared.set(page.look, all);
 		let known = all.get(key);
 		if (!known) {
