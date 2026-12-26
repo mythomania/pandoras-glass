@@ -71,7 +71,20 @@ export default function opening_models({ models, file_of }) {
 			const again = (then) => own.open(file_of(around.part), (read) => {
 				if (read.is !== "done") return then(why_of(read));
 				({ id } = read.value);
-				own.show(id, (shown) => then(shown.is === "done" ? undefined : why_of(shown)));
+				own.show(id, (shown) => {
+					if (shown.is !== "done") return then(why_of(shown));
+					await_textures();
+					then(undefined);
+				});
+			});
+			/** What `show` gave, and who hears of its changes. @type {Shown | undefined} */
+			let now;
+			/** @type {(() => void)[]} */
+			const hears = [];
+			const await_textures = () => own.await_textures(id, (there) => {
+				if (there.is !== "done" || is_closed || !now) return;
+				now.lacks = there.value.lacks;
+				for (const hear of hears) hear();
 			});
 			/** @type {Shown["draw"]} */
 			function draw({ to_screen, eye, light }, width, height, done, is_again = false) {
@@ -81,7 +94,7 @@ export default function opening_models({ models, file_of }) {
 					if (is_closed) return;
 					if (frame.is !== "done") {
 						if (why_of(frame) !== GONE || is_again) return done(false, why_of(frame));
-						return void again((why) => why === undefined ? draw({ to_screen, eye }, width, height, done, true) : done(false, why));
+						return void again((why) => why === undefined ? draw({ to_screen, eye, light }, width, height, done, true) : done(false, why));
 					}
 					try {
 						const both = await decoded(frame.value, "image/jpeg"), one = joined(both);
@@ -118,7 +131,9 @@ export default function opening_models({ models, file_of }) {
 				show: (done) => void own.show(id, (shown) => {
 					if (shown.is !== "done") return done(undefined, why_of(shown));
 					const { least, most, lacks } = shown.value;
-					done({ least, most, lacks, draw, changed: (hear) => void own.await_textures(id, (there) => { if (there.is === "done" && !is_closed) hear(); }) }, undefined);
+					now = { least, most, lacks, draw, changed: (hear) => void hears.push(hear) };
+					done(now, undefined);
+					await_textures();
 				}),
 				close() {
 					is_closed = true;
