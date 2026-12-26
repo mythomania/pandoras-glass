@@ -19,12 +19,16 @@
 --     link: an address with more about it, or ""
 --     change(changes, told): of what repeats, only this one time. remove(told): likewise. Fails if somebody else has changed it since
 --     series: of what repeats, or nil
---     answer(answer, told): whether one comes. Only there if whoever has the calendar is invited. Who else hears of it is up to the server;
---       calendars.invitations sends it by mail
+--     answer(answer, told): whether one comes. Only there if whoever has the calendar is invited. This only writes it down, and some servers
+--       tell the others then; calendars.invitations tells them by mail
+
+--     icalendar: with all its times, as the text of a file that others can read (RFC 5545). nil if it isn't kept as one
 --   Series: all times of what repeats
+
 --     change_all(changes, told): `when` is for the first time, and moves all others as much. The times that were changed on their own keep what was different
 --     change_from_here(changes, told), remove_from_here(told): this one time and all after it. The first tells the Event of this time, in a series of its own
 --     repeat_differently(repeats, told): the first time stays
+--     answer_all(answer, told): as an Event's, for all times but those that were changed on their own
 --     repeats: nil in it stands for what can't be said (lua/times/repeats.lua): then only the times themselves are known
 --     extra_clocks, left_out_clocks: when it begins besides, and when it doesn't although it would
 --   EventChanges: nil: stays as it is. A text is taken away with ""
@@ -35,6 +39,7 @@
 --     what is by the clocks of wherever one is
 local days = require("times.days")
 local repeats = require("times.repeats")
+local has_words = require("finding.words")
 local results = require("results")
 
 local M = {}
@@ -52,8 +57,8 @@ local M = {}
 --: Reminder = { seconds_before = Number }
 --: local Repeats = repeats.Repeats
 --: EventChanges = { title = Optional(results.Content(String)), when = Optional(When), place = Optional(results.Content(String)), notes = Optional(results.Content(String)), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(Invited)), reminders = Optional(List(Reminder)) }
---: Series = { repeats = Optional(Repeats), extra_clocks = List(Number), left_out_clocks = List(Number), change_all = Function({ EventChanges, results.Told(Event) }, { Running }), change_from_here = Function({ EventChanges, results.Told(Event) }, { Running }), repeat_differently = Function({ Repeats, results.Told(Event) }, { Running }), remove_all = Function({ results.Told(Nothing) }, { Running }), remove_from_here = Function({ results.Told(Nothing) }, { Running }) }
---: Event = { title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(Function({ EventChanges, results.Told(Event) }, { Running })), remove = Optional(Function({ results.Told(Nothing) }, { Running })), answer = Optional(Function({ Answer, results.Told(Event) }, { Running })) }
+--: Series = { repeats = Optional(Repeats), extra_clocks = List(Number), left_out_clocks = List(Number), change_all = Function({ EventChanges, results.Told(Event) }, { Running }), change_from_here = Function({ EventChanges, results.Told(Event) }, { Running }), repeat_differently = Function({ Repeats, results.Told(Event) }, { Running }), remove_all = Function({ results.Told(Nothing) }, { Running }), remove_from_here = Function({ results.Told(Nothing) }, { Running }), answer_all = Optional(Function({ Answer, results.Told(Event) }, { Running })) }
+--: Event = { icalendar = Optional(results.Content(String)), title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(Function({ EventChanges, results.Told(Event) }, { Running })), remove = Optional(Function({ results.Told(Nothing) }, { Running })), answer = Optional(Function({ Answer, results.Told(Event) }, { Running })) }
 --: NewEvent = { title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, guests = List(Invited), reminders = List(Reminder), repeats = Optional(Repeats) }
 --: Period = { from_unix_seconds = Number, before_unix_seconds = Number }
 --: EventAdded = { is = "added", event = Event }
@@ -92,9 +97,7 @@ function M.search(calendar, search, told)
 		local found = {}
 		--: is(found, List(Event))
 		for _, event in ipairs(result.value.value) do
-			local text, has_all = (event.title .. "\n" .. event.place .. "\n" .. event.notes):lower(), true
-			for word in search.words:lower():gmatch("%S+") do has_all = has_all and text:find(word, 1, true) ~= nil end
-			if has_all then found[#found + 1] = event end
+			if has_words(event.title .. "\n" .. event.place .. "\n" .. event.notes, search.words) then found[#found + 1] = event end
 		end
 		told(results.done(found))
 	end)

@@ -1,19 +1,20 @@
 -- Cards in one file, all together, as programs export them and as calendars are published on the web.
 --
---   in_file.of({ tools, folder, name, kind }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
+--   in_file.of({ folder, name, kind }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
 --   in_file.only_read(read, kind) -> card.Cards that can't be changed. read(told): the text of all
 --
 -- What is changed is the lines of that card alone: all others stay byte for byte.
 local card = require("cards.card")
 local folders = require("folders.folder")
 local results = require("results")
+local text_file = require("kept.text_file")
 
 local M = {}
 
 --: local Card = card.Card
 --: local Running = results.Running
 --: Kind = OneOf("calendar", "contacts")
---: Options = { tools = results.Tools, folder = folders.Folder, name = String, kind = Kind }
+--: Options = { folder = folders.Folder, name = String, kind = Kind }
 -- before: the lines that are in no block, such as "VERSION:2.0" of a calendar, with what begins and ends it.
 --: Block = { name = String, uid = String, text = String }
 --: Whole = { head = String, blocks = List(Block), foot = String }
@@ -118,91 +119,50 @@ end
 
 function M.of(options)
 	--: is(options, Options)
-	local folder, name, kind = options.folder, options.name, options.kind
-	-- The file and what is in it; nil, "": there is none yet.
-	local function look(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
-		--: is(next_, Function({ Optional(folders.File), String }, {}))
-		steps.now(results.list_all(folder.list, function(listed)
-			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
-			for _, one in ipairs(listed.value) do
-				if one.name == name then
-					if one.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
-					local file = one
-					return steps.now(file.read(function(read) if read.is == "done" then next_(file, read.value) else fail(read) end end))
-				end
-			end
-			next_(nil, "")
-		end))
-	end
-	--: is_function(look, { results.Steps, Function({ results.Trouble }, {}), Function({ Optional(folders.File), String }, {}) }, {})
-
+	local file, kind = text_file.open(options.folder, options.name), options.kind
 	local make
 	-- before: the text that is to be replaced, or nil if there has to be none. new: nil: none is left
-	local function change(uid, before, new, fail, next_)
+	local function change(uid, before, new, told)
 		--: is(uid, String)
 		--: is(before, Optional(String))
 		--: is(new, Optional(String))
-		--: is(fail, Function({ results.Trouble }, {}))
-		--: is(next_, Function({}, {}))
-		local steps = results.steps()
-		look(steps, fail, function(file, text)
+		--: is(told, results.Told(String))
+		return file.change(function(text)
 			local whole = split(text, kind)
-			local now = cards_in(whole, kind)[uid]
-			if now ~= before then return fail(results.failed(before and "it was changed since" or "there is one already")) end
-			local content = with(whole, uid, new, kind)
-			local function written(result)
-				--: is(result, results.Result(folders.File))
-				if result.is == "done" then next_() else fail(result) end
-			end
-			steps.now(file and file.replace(content, written) or folder.add_file({ name = name, content = content }, written))
-		end)
-		return steps.running
+			if cards_in(whole, kind)[uid] ~= before then return nil, before and "it was changed since" or "there is one already" end
+			return with(whole, uid, new, kind), nil
+		end, told)
 	end
-	--: is_function(change, { String, Optional(String), Optional(String), Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
-	-- As list would tell it.
-	local function told_text(uid, new)
+	--: is_function(change, { String, Optional(String), Optional(String), results.Told(String) }, { Running })
+	-- Its zones and its head are those of the whole file, so what it is then is read from that.
+	local function tell(uid, told)
 		--: is(uid, String)
-		--: is(new, String)
-		return cards_in(split(new, kind), kind)[uid] or new
+		--: is(told, results.Told(Card))
+		return function(result)
+			--: is(result, results.Result(String))
+			if result.is ~= "done" then return told(result) end
+			told(results.done(make(uid, cards_in(split(result.value, kind), kind)[uid] or "")))
+		end
 	end
+	--: is_function(tell, { String, results.Told(Card) }, { results.Told(String) })
 	make = function(uid, text)
 		--: is(uid, String)
 		--: is(text, String)
-		return { key = uid, text = text, replace = function(new, told)
-			-- Its zones and its head are those of the whole file, so what it is then has to be read.
-			local steps = results.steps()
-			steps.now(change(uid, text, new, told, function()
-				look(steps, function(trouble) told({ is = "unclear", why = results.why(trouble) }) end, function(_, all) told(results.done(make(uid, cards_in(split(all, kind), kind)[uid] or told_text(uid, new)))) end)
-			end))
-			return steps.running
-		end, remove = function(told) return change(uid, text, nil, told, function() told(results.nothing) end) end }
+		return { key = uid, text = text, replace = function(new, told) return change(uid, text, new, tell(uid, told)) end,
+			remove = function(told) return change(uid, text, nil, function(result) if result.is == "done" then told(results.nothing) else told(result) end end) end }
 	end
 	--: is_function(make, { String, String }, { Card })
 
 	return { list = function(_, told)
-		local steps = results.steps()
-		look(steps, told, function(_, text)
-			local texts, order = cards_in(split(text, kind), kind)
+		return file.read(function(read)
+			if read.is ~= "done" then return told(read) end
+			local texts, order = cards_in(split(read.value, kind), kind)
 			local all = {}
 			--: is(all, List(Card))
 			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end
 			told(results.done(all))
 		end)
-		return steps.running
-	end, add = function(new, told)
-		local steps = results.steps()
-		steps.now(change(new.uid, nil, new.text, told, function()
-			look(steps, function(trouble) told({ is = "unclear", why = results.why(trouble) }) end, function(_, all) told(results.done(make(new.uid, cards_in(split(all, kind), kind)[new.uid] or new.text))) end)
-		end))
-		return steps.running
-	end, remove_all = function(told)
-		local steps = results.steps()
-		look(steps, told, function(file) if file then steps.now(file.remove(told)) else told(results.nothing) end end)
-		return steps.running
-	end }
+	end, add = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, remove_all = file.remove }
 end
 --: is_function(M.of, { Options }, { card.Cards })
 

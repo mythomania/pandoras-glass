@@ -12,9 +12,11 @@
 --     change(changes, told), remove(told): fail if somebody else has changed them since
 --   PersonChanges: nil: stays as it is. A text is taken away with "", and a list is all that there is then. is_without_birthday, is_without_picture: takes that away
 --   A book that can't keep something of a NewPerson fails, and adds nothing.
+local has_words = require("finding.words")
 local results = require("results")
 
-local M = {}
+local M
+ = {}
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
@@ -51,9 +53,7 @@ function M.has_words(person, words)
 	for _, one in ipairs(person.mail_addresses) do all[#all + 1] = one.address end
 	for _, one in ipairs(person.phone_numbers) do all[#all + 1] = one.number .. " " .. one.number:gsub("[^%d+]", "") end
 	for _, one in ipairs(person.postal_addresses) do all[#all + 1] = table.concat({ one.street, one.postal_code, one.city, one.region, one.country }, " ") end
-	local text = table.concat(all, "\n"):lower()
-	for word in words:lower():gmatch("%S+") do if not text:find(word, 1, true) then return false end end
-	return true
+	return has_words(table.concat(all, "\n"), words)
 end
 --: is_function(M.has_words, { Person, String }, { Boolean })
 

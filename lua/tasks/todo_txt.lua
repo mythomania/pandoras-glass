@@ -1,0 +1,214 @@
+-- Tasks in a file with a line for each, as todo.txt has them (https://github.com/todotxt/todo.txt).
+--
+--   todo_txt({ tools, folder, name }) -> a task.TaskList
+--
+-- It has no notes, no times of a day, no parts, and nothing that comes back. "+project" and "@context" are both labels; a new one is written with "@".
+-- Priorities are letters there: A is high, B is normal, and those after it are low. A letter stays as long as it means the same.
+local days = require("times.days")
+local folders = require("folders.folder")
+local results = require("results")
+local tasks = require("tasks.task")
+local text_file = require("kept.text_file")
+
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, results.Tools)
+--: Options = { tools = Tools, folder = folders.Folder, name = String }
+--: local Task = tasks.Task
+--: local Running = results.Running
+-- words: with the labels where they stand. more: such as "due:2026-01-02", but for that one
+--: Line = { is_done = Boolean, done_on = Optional(String), letter = Optional(String), made_on = Optional(String), text = String, due = Optional(String) }
+
+local function day_of(text)
+	--: is(text, Optional(String))
+	local year, month, day = (text or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
+	return days.is_real(own) and own or nil
+end
+--: is_function(day_of, { Optional(String) }, { Optional(days.Day) })
+local function written(day)
+	--: is(day, days.Day)
+	return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
+end
+
+local DATE = "(%d%d%d%d%-%d%d%-%d%d) (.*)$"
+local function read(line)
+	--: is(line, String)
+	local own = { is_done = false, done_on = nil, letter = nil, made_on = nil, text = line, due = nil } --: is(own, Line)
+	local rest = line:match("^x (.*)$")
+	if rest then
+		own.is_done = true
+		local date, after = rest:match("^" .. DATE)
+		if type(date) == "string" and type(after) == "string" then own.done_on, rest = date, after end
+	end
+	local text = rest or line
+	local letter, after = text:match("^%((%u)%) (.*)$")
+	if letter and after then own.letter, text = letter, after end
+	local made, last = text:match("^" .. DATE)
+	if type(made) == "string" and type(last) == "string" then own.made_on, text = made, last end
+	text = (" " .. text .. " "):gsub(" due:(%d%d%d%d%-%d%d%-%d%d) ", function(due)
+		--: is(due, String)
+		own.due = due
+		return " "
+	end)
+	own.text = text:sub(2, -2)
+	return own
+end
+--: is_function(read, { String }, { Line })
+local function write(own)
+	--: is(own, Line)
+	local parts = {}
+	--: is(parts, List(String))
+	if own.is_done then
+		parts[1] = "x"
+		parts[#parts + 1] = own.done_on
+	end
+	local letter = own.letter
+	if letter then parts[#parts + 1] = "(" .. letter .. ")" end
+	parts[#parts + 1] = own.made_on
+	parts[#parts + 1] = own.text
+	local due = own.due
+	if due then parts[#parts + 1] = "due:" .. due end
+	return table.concat(parts, " ")
+end
+--: is_function(write, { Line }, { String })
+local function labels_in(text)
+	--: is(text, String)
+	local all, words = {}, {}
+	--: is(all, List(String)); is(words, List(String))
+	for word in text:gmatch("%S+") do
+		local label = word:match("^[@+](%S+)$")
+		if label then all[#all + 1] = label else words[#words + 1] = word end
+	end
+	return all, table.concat(words, " ")
+end
+--: is_function(labels_in, { String }, { List(String), String })
+local function priority_of(letter)
+	--: is(letter, Optional(String))
+	return letter == "A" and "high" or letter == "B" and "normal" or letter and "low" or nil
+end
+--: is_function(priority_of, { Optional(String) }, { Optional(tasks.Priority) })
+
+-- Puts the changes into it, or says why that can't be.
+local function apply(own, changes)
+	--: is(own, Line)
+	--: is(changes, tasks.TaskChanges)
+	local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
+	if notes and notes ~= "" then return "a todo.txt has no notes" end
+	local before, words = labels_in(own.text)
+	if title then
+		if title:find("[\r\n]") then return "a task in a todo.txt is one line" end
+		if title:find("^%s*$") then return "a task in a todo.txt needs a title" end
+		local text = " " .. title .. " "
+		if text:find(" [@+]%S") or text:find(" due:%d") or title:find("^x ") or title:find("^%(%u%) ") or title:find("^%d%d%d%d%-%d%d%-%d%d ") then return "in a todo.txt, this would mean something else" end
+	end
+	if title or labels then
+		local all, known = {}, {}
+		--: is(all, List(String)); is(known, Map(String, String))
+		for word in own.text:gmatch("%S+") do
+			local sign, label = word:match("^([@+])(%S+)$")
+			if sign and label then known[label] = sign end
+		end
+		for i, one in ipairs(labels or before) do
+			if one == "" or one:find("%s") then return "a label in a todo.txt has no blanks" end
+			all[i] = (known[one] or "@") .. one
+		end
+		own.text = (title or words) .. (#all > 0 and " " .. table.concat(all, " ") or "")
+	end
+	if changes.is_without_priority then own.letter = nil end
+	if priority and priority ~= priority_of(own.letter) then own.letter = priority == "high" and "A" or priority == "normal" and "B" or "C" end
+	if changes.is_without_due then own.due = nil end
+	if due then
+		if due.is ~= "day" then return "a todo.txt only has days, no times" end
+		if not days.is_real(due.day) then return "there is no such day" end
+		own.due = written(due.day)
+	end
+	return nil
+end
+--: is_function(apply, { Line, tasks.TaskChanges }, { Optional(String) })
+
+local function todo_txt(options)
+	--: is(options, Options)
+	local tools, file = options.tools, text_file.open(options.folder, options.name)
+	local function today() return written((days.parts(math.floor(tools.unix_time())))) end
+	--: is_function(today, {}, { String })
+	local function no(told, why)
+		--: is(told, Function({ results.Trouble }, {}))
+		--: is(why, String)
+		local trouble = results.failed(why)
+		tools.wake(function() told(trouble) end, tools.now_ms())
+		return { stop = function() end }
+	end
+	--: is_function(no, { Function({ results.Trouble }, {}), String }, { Running })
+	-- This line, and no other: new: nil: it goes.
+	local function put(line, new, told)
+		--: is(line, String)
+		--: is(new, Optional(String))
+		--: is(told, results.Told(String))
+		return file.change(function(text)
+			local before, after = ("\n" .. text .. "\n"):find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n")
+			if not before or not after then return nil, "it was changed since" end
+			-- In the text itself, which has no line break in front.
+			local head, tail = text:sub(1, before - 1), text:sub(after)
+			return head .. (new and new .. text:sub(before + #line, after - 1) or "") .. tail, nil
+		end, told)
+	end
+	--: is_function(put, { String, Optional(String), results.Told(String) }, { Running })
+	local make
+	local function edited(line, edit, told)
+		--: is(line, String)
+		--: is(edit, Function({ Line }, { Optional(String) }))
+		--: is(told, results.Told(Task))
+		local own = read(line)
+		local why = edit(own)
+		if why then return no(told, why) end
+		local new = write(own)
+		return put(line, new, function(result) if result.is == "done" then told(results.done(make(new))) else told(result) end end)
+	end
+	--: is_function(edited, { String, Function({ Line }, { Optional(String) }), results.Told(Task) }, { Running })
+	make = function(line)
+		--: is(line, String)
+		local own = read(line)
+		local labels, title = labels_in(own.text)
+		local due, done = day_of(own.due), day_of(own.done_on)
+		return { title = title, notes = "", due = due and { is = "day", day = due } or nil, priority = priority_of(own.letter), labels = labels, is_done = own.is_done,
+			done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = false, parts = {}, finish = function(told)
+				return edited(line, function(new)
+					if not new.is_done then
+						new.is_done = true
+						-- A date alone would be the one on which it was made.
+						new.done_on = today()
+					end
+					return nil
+				end, told)
+			end, reopen = function(told)
+				return edited(line, function(new)
+					new.is_done, new.done_on = false, nil
+					return nil
+				end, told)
+			end, change = function(changes, told) return edited(line, function(new) return apply(new, changes) end, told) end,
+			remove = function(told) return put(line, nil, function(result) if result.is == "done" then told(results.nothing) else told(result) end end) end }
+	end
+	--: is_function(make, { String }, { Task })
+	local function list(told)
+		--: is(told, results.Told(List(Task)))
+		return file.read(function(result)
+			if result.is ~= "done" then return told(result) end
+			local all = {}
+			--: is(all, List(Task))
+			for line in result.value:gmatch("[^\r\n]+") do if line:find("%S") then all[#all + 1] = make(line) end end
+			told(results.done(all))
+		end)
+	end
+	--: is_function(list, { results.Told(List(Task)) }, { Running })
+	return { name = options.name, list_tasks = list, add_task = function(task, told)
+		local own = { is_done = false, done_on = nil, letter = nil, made_on = today(), text = "", due = nil } --: is(own, Line)
+		if task.comes_back_after then return no(told, "nothing comes back in a todo.txt") end
+		local why = apply(own, { title = task.title, notes = task.notes, due = task.due, priority = task.priority, labels = task.labels })
+		if why then return no(told, why) end
+		local line = write(own)
+		return file.change(function(text) return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. line .. "\n", nil end, function(result) if result.is == "done" then told(results.done(make(line))) else told(result) end end)
+	end, remove_with_all_tasks = file.remove }
+end
+--: is_function(todo_txt, { Options }, { tasks.TaskList })
+
+return todo_txt

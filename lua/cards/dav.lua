@@ -4,6 +4,7 @@
 --     kind: "calendar" or "contacts"
 --   dav_cards.collections({ connection, path, kind }, told): { path, name, components } of each that is directly in `path`. components: what can be in it, or nil if it
 --     doesn't say
+--   dav_cards.home({ connection, path, kind }, told): the path in which they are, as the server says. path: where to ask, such as "/"
 --   dav_cards.add_collection({ connection, path, kind, component, name, folder_name }, told): the path of the new one
 local card = require("cards.card")
 local days = require("times.days")
@@ -145,6 +146,46 @@ function M.collections(place, told)
 	end))
 end
 --: is_function(M.collections, { Place, results.Told(List(Collection)) }, { Running })
+
+-- Asks along the way that RFC 6764, section 6 says.
+function M.home(place, told)
+	--: is(place, Place)
+	--: is(told, results.Told(String))
+	local steps = results.steps()
+	local function ask(path, prop, next_)
+		--: is(path, String)
+		--: is(prop, String)
+		--: is(next_, Function({ dav.DAV_prop }, { Optional(String) }))
+		return function(found)
+			--: is(found, Function({ Optional(String) }, {}))
+			steps.now(dav.propfind(place.connection, { href = href(path), depth = "0", propfind = { prop = { prop } } }, outcomes.expect(false, told, function(answer)
+				--: is(answer, dav.DAV_multistatus)
+				for _, response in ipairs(answer.response or {}) do
+					for _, some in ipairs(response.propstat or {}) do
+						local own = next_(some.prop)
+						if own then return found(path_of(own)) end
+					end
+				end
+				found(nil)
+			end)))
+		end
+	end
+	--: is_function(ask, { String, String, Function({ dav.DAV_prop }, { Optional(String) }) }, { Function({ Function({ Optional(String) }, {}) }, {}) })
+	ask(place.path, "current-user-principal", function(prop)
+		local own = prop["current-user-principal"]
+		return own and own.href
+	end)(function(principal)
+		ask(principal or place.path, place.kind == "calendar" and "calendar-home-set" or "addressbook-home-set", function(prop)
+			local own = place.kind == "calendar" and prop["calendar-home-set"] or prop["addressbook-home-set"]
+			local all = own and own.href
+			return all and all[1]
+		end)(function(home)
+			if home then told(results.done(home)) else told(results.failed("the server doesn't say where its " .. (place.kind == "calendar" and "calendars" or "address books") .. " are")) end
+		end)
+	end)
+	return steps.running
+end
+--: is_function(M.home, { Place, results.Told(String) }, { Running })
 
 function M.add_collection(new, told)
 	--: is(new, NewCollection)

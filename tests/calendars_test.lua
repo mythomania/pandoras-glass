@@ -234,6 +234,27 @@ function CHECKS.searching_and_free_times(world, own)
 	eq(table.concat(all, " "), "1-3 5-8")
 end
 
+function CHECKS.all_that_somebody_has(world, own)
+	if not own.connection then return end
+	local accounts = require("cards.accounts")
+	local zones_of = exchanged.zones_of(world, support)
+	local options = { tools = world.tools, connection = own.connection, path = "/", format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), poll_ms = 50, my_addresses = {} }
+	local function names(all)
+		local found = {}
+		for _, one in ipairs(all) do found[one.name] = one end
+		return found
+	end
+	local calendar_account, task_account = accounts.calendars(options), accounts.tasks(options)
+	add(world, { calendar = world.value(function(told) return calendar_account.add_calendar("Work", told) end) }, calendars.new("A", at(MONDAY)))
+	world.value(function(told) return task_account.add_task_list("To do", told) end)
+	local found, lists = names(world.value(calendar_account.list_calendars)), names(world.value(task_account.list_task_lists))
+	eq(#list(world, { calendar = found.Work }), 1)
+	assert(found["Mine ä"] and not found["To do"] and lists["To do"] and not lists.Work)
+	local books = accounts.address_books({ tools = world.tools, connection = own.connection, path = "/", format = exchanged.format(support, "contacts"), poll_ms = 50 })
+	world.value(function(told) return books.add_address_book("Friends", told) end)
+	assert(names(world.value(books.list_address_books)).Friends)
+end
+
 function CHECKS.which_calendars_there_are(world, own)
 	if not own.collections then return end
 	local all = {}
@@ -246,6 +267,74 @@ function CHECKS.which_calendars_there_are(world, own)
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)
+
+-- Ann, whose calendar is a file, invites Bob, whose is a folder. What is sent is written as a mail and read as one, but goes through no server; tests/mails_test.lua does that.
+function tests.inviting_by_mail()
+	local message = require("mails.message")
+	local world = neighbors.new(support)
+	format = format or exchanged.format(support, "calendar")
+	local zones_of = exchanged.zones_of(world, support)
+	local function person(address, place)
+		local own, last = { calendar = nil }, nil
+		local options = { tools = world.tools, cards = place(world, support, "calendar", "VEVENT").cards, format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), name = address, poll_ms = 50, my_addresses = { address } }
+		own.calendar = kept.calendar(options)
+		own.invitations = require("calendars.invitations").of(options, { send_mail = function(mail, told)
+			local bytes = message.write(mail, { name = "", address = address }, { unix_time = MONDAY, unique = "x" })
+			assert(bytes:find("Content%-Type: text/calendar; method=%u+; charset=utf%-8"))
+			last = { to = mail.recipients[1].address, content = message.read(bytes) }
+			world.tools.wake(function() told({ is = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())
+			return { stop = function() end }
+		end })
+		own.sent = function(to)
+			eq(last.to, to)
+			return last.content
+		end
+		return own
+	end
+	local ann, bob = person("ann@example.org", exchanged.places.in_a_file), person("bob@example.org", exchanged.places.in_a_folder)
+	local new = calendars.new("Meeting", at(MONDAY))
+	new.repeats, new.guests, new.reminders = weekly(3), { { name = "Bob", address = "bob@example.org", is_needed = true }, { name = "Ann", address = "ann@example.org", is_needed = true } }, { { seconds_before = 60 } }
+	local event = add(world, ann, new)
+	eq(event.organizer.is_me, true)
+	eq(#world.value(function(told) return ann.invitations.invite(event, told) end), 0)
+	local function received(own, content)
+		local all = own.invitations.read(content)
+		eq(#all, 1)
+		return all[1]
+	end
+	local asked = received(bob, ann.sent("bob@example.org"))
+	eq(asked.is, "invited")
+	eq(asked.event.organizer.address, "ann@example.org")
+	eq(#asked.event.reminders, 0)
+	eq(asked.event.change, nil)
+	eq(#list(world, bob), 0)
+	world.value(function(told) return asked.answer("comes", told) end)
+	eq(shown(list(world, bob)), "Meeting 0, Meeting 7, Meeting 14")
+	eq(list(world, bob)[3].guests[1].answer, "comes")
+	local reply = received(ann, bob.sent("ann@example.org"))
+	eq(reply.is, "answered")
+	eq(reply.guest.answer, "comes")
+	event = world.value(reply.accept)
+	eq(event.guests[1].answer, "comes")
+	eq(#event.guests, 2)
+	-- A new plan, and an old mail that comes after it.
+	event = world.value(function(told) return event.series.change_all({ when = at(MONDAY + DAY) }, told) end)
+	world.value(function(told) return ann.invitations.invite(event, told) end)
+	world.value(function(told) return received(bob, ann.sent("bob@example.org")).answer("may come", told) end)
+	eq(shown(list(world, bob)), "Meeting 1, Meeting 8, Meeting 15")
+	eq(world.ask(function(told) return asked.answer("comes", told) end).is, "failed")
+	-- One time of it is off.
+	local second = world.value(function(told) return list(world, ann)[2].change({ is_canceled = true }, told) end)
+	world.value(function(told) return ann.invitations.invite(second, told) end)
+	local off = received(bob, ann.sent("bob@example.org"))
+	eq(off.is, "canceled")
+	world.value(off.accept)
+	local states = {}
+	for i, one in ipairs(list(world, bob)) do states[i] = tostring(one.is_canceled) end
+	eq(table.concat(states, " "), "false true false")
+	eq(#bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", content = "nothing" }, { name = "b", content_type = "text/plain", content = "" } } }), 0)
+	world.close()
+end
 
 -- What python-dateutil 2.9 makes of random rules: START|RULE|FROM|BEFORE|all times
 function tests.repeats_as_others_understand_them()

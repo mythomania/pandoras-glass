@@ -63,7 +63,30 @@ local function length_of(component, start, moments)
 end
 --: is_function(length_of, { Component, fields.Moment, Function({ fields.Property }, { List(fields.Moment) }) }, { Number })
 
-function M.calendar(options)
+-- Whoever has one of these addresses answers so. whose: in small letters.
+local function set_answer(component, answer, whose)
+	--: is(component, Component)
+	--: is(answer, calendars.Answer)
+	--: is(whose, Set(String))
+	local all = fields.all(component, "ATTENDEE")
+	for i, one in ipairs(all) do
+		if whose[fields.plain(one.value):lower():gsub("^mailto:", "")] then
+			local parameters = {}
+			--: is(parameters, schema.Fields)
+			for name, value in pairs(one.parameters) do parameters[name] = value end
+			parameters.PARTSTAT = answer == "comes" and "ACCEPTED" or answer == "doesn't come" and "DECLINED" or answer == "may come" and "TENTATIVE" or "NEEDS-ACTION"
+			parameters.RSVP = nil
+			all[i] = { value = one.value, parameters = parameters }
+		end
+	end
+	fields.put_all(component, "ATTENDEE", all)
+end
+--: is_function(set_answer, { Component, calendars.Answer, Set(String) }, {})
+M.set_answer = set_answer
+
+-- event_of(card, clock): the Event of this one of its times; nil: of the first.
+--: Kept = { calendar = calendars.Calendar, event_of = Function({ card.Card, Optional(Number) }, { Optional(Event) }) }
+function M.of(options)
 	--: is(options, Options)
 	local tools, cards, format, here = options.tools, options.cards, options.format, options.here
 	local mine = {}
@@ -178,7 +201,8 @@ function M.calendar(options)
 		if not zone then return nil, 0, "there is no zone called " .. (name or "") end
 		if to < from then return nil, 0, "it ends before it begins" end
 		local clock = zones.clock(zone, from)
-		return { clock = clock, is_day = false, zone = zone }, zones.clock(zone, to) - clock, nil
+		return { clock = clock
+, is_day = false, zone = zone }, zones.clock(zone, to) - clock, nil
 	end
 	--: is_function(start_of, { calendars.When }, { Optional(fields.Moment), Number, Optional(String) })
 
@@ -206,14 +230,16 @@ function M.calendar(options)
 	end
 	--: is_function(add_zone, { Component, fields.Moment }, {})
 
-	local function stamp(component, is_new)
+	-- sequence: which version of the plan it is. Whoever only answers leaves it as it is (RFC 5546, section 2.1.4).
+	local function stamp(component, is_new, is_answer)
 		--: is(component, Component)
 		--: is(is_new, Boolean)
+		--: is(is_answer, Boolean)
 		local now = fields.written(math.floor(tools.unix_time()), false) .. "Z"
 		fields.put(component, "DTSTAMP", fields.property(now, nil))
 		if is_new then return fields.put(component, "CREATED", fields.property(now, nil)) end
 		fields.put(component, "LAST-MODIFIED", fields.property(now, nil))
-		fields.put(component, "SEQUENCE", fields.property((tonumber(fields.text(component, "SEQUENCE")) or 0) + 1, nil))
+		if not is_answer then fields.put(component, "SEQUENCE", fields.property((tonumber(fields.text(component, "SEQUENCE")) or 0) + 1, nil)) end
 	end
 	local function set_guests(component, invited)
 		--: is(component, Component)
@@ -445,6 +471,12 @@ function M.calendar(options)
 	--: is_function(with_uid, { Component, String }, {})
 	local function new_uid() return hash.hex(tools.random(16)) end
 
+	local function is_invited(component)
+		--: is(component, Component)
+		for _, one in ipairs(fields.all(component, "ATTENDEE")) do if guest(one).is_me then return true end end
+		return false
+	end
+	--: is_function(is_invited, { Component }, { Boolean })
 	local function series_of(found, clock)
 		--: is(found, Read)
 		--: is(clock, Number)
@@ -471,7 +503,7 @@ function M.calendar(options)
 				new, others, at, moment = all, shifted, to.clock, to
 			end
 			apply(new, changes)
-			stamp(new, false)
+			stamp(new, false, false)
 			local whole = put_events(which, new, others)
 			add_zone(whole, moment)
 			return next_(whole, at)
@@ -511,14 +543,19 @@ function M.calendar(options)
 			--: is(others, Map(Number, Component))
 			local why = set_rule(new, rule, start)
 			if why then return not_now(told, why) end
-			stamp(new, false)
+			stamp(new, false, false)
 			-- Of those that were changed on their own, the ones that still come up.
 			for at, one in pairs(found.others) do if repeats.clocks(rule, first, at, at + 1)[1] then others[at] = one end end
 			return replace(text_of(put_events(found, new, others)), tell(first, told))
 		end, remove_all = remove, remove_from_here = function(told)
 			if clock == first then return remove(told) end
 			return remove_from_here(function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
-		end }
+		end, answer_all = is_invited(master) and function(said, told)
+			local new = fields.copy(master)
+			set_answer(new, said, mine)
+			stamp(new, false, true)
+			return replace(text_of(put_events(found, new, found.others)), tell(clock, told))
+		end or nil }
 	end
 	--: is_function(series_of, { Read, Number }, { Optional(calendars.Series) })
 
@@ -567,8 +604,9 @@ function M.calendar(options)
 		local is_single = not found.rule and #found.extra == 0
 
 		-- This one time with something else in it: itself, or beside the whole.
-		local function change_this(edit, told)
+		local function change_this(edit, is_answer, told)
 			--: is(edit, Function({ Component }, {}))
+			--: is(is_answer, Boolean)
 			--: is(told, results.Told(Event))
 			if not replace then return not_now(told, "it can only be read") end
 			local own = fields.copy(component)
@@ -589,13 +627,13 @@ function M.calendar(options)
 				edit(own)
 				whole = put_events(found, own, found.others)
 			end
-			stamp(own, false)
+			stamp(own, false, is_answer)
 			local begins_now = fields.first(own, "DTSTART")
 			local now = begins_now and found.moments(begins_now)[1]
 			add_zone(whole, now or moment)
 			return replace(text_of(whole), tell(not other and is_single and now and now.clock or at, told))
 		end
-		--: is_function(change_this, { Function({ Component }, {}), results.Told(Event) }, { Running })
+		--: is_function(change_this, { Function({ Component }, {}), Boolean, results.Told(Event) }, { Running })
 
 		local change = replace and function(changes, told)
 			--: is(changes, EventChanges)
@@ -611,7 +649,7 @@ function M.calendar(options)
 			return change_this(function(own)
 				if when then set_time(own, to, new_length) end
 				apply(own, changes)
-			end, told)
+			end, false, told)
 		end or nil
 		local remove_this = replace and remove and function(told)
 			--: is(told, results.Told(results.Nothing))
@@ -622,29 +660,17 @@ function M.calendar(options)
 			for i, one in ipairs(found.left_out) do left_out[i] = one end
 			left_out[#left_out + 1] = at
 			put_moments(own, "EXDATE", left_out, whole_start)
-			stamp(own, false)
+			stamp(own, false, false)
 			for key, one in pairs(found.others) do if key ~= at then others[key] = one end end
 			return replace(text_of(put_events(found, own, others)), function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
 		end or nil
 		local answer = replace and i_am and function(said, told)
 			--: is(said, calendars.Answer)
 			--: is(told, results.Told(Event))
-			return change_this(function(own)
-				local all = fields.all(own, "ATTENDEE")
-				for i, one in ipairs(all) do
-					if guest(one).is_me then
-						local parameters = {}
-						--: is(parameters, schema.Fields)
-						for name, value in pairs(one.parameters) do parameters[name] = value end
-						parameters.PARTSTAT = said == "comes" and "ACCEPTED" or said == "doesn't come" and "DECLINED" or said == "may come" and "TENTATIVE" or "NEEDS-ACTION"
-						parameters.RSVP = nil
-						all[i] = { value = one.value, parameters = parameters }
-					end
-				end
-				fields.put_all(own, "ATTENDEE", all)
-			end, told)
+			return change_this(function(own) set_answer(own, said, mine) end, true, told)
 		end or nil
-		return { title = fields.text(component, "SUMMARY"), when = when_of(moment, long), place = fields.text(component, "LOCATION"), notes = fields.text(component, "DESCRIPTION"), link = fields.text(component, "URL"),
+		return { icalendar = found.card.text, title = fields.text(component, "SUMMARY"),
+ when = when_of(moment, long), place = fields.text(component, "LOCATION"), notes = fields.text(component, "DESCRIPTION"), link = fields.text(component, "URL"),
 			labels = fields.texts(component, "CATEGORIES"), is_busy = fields.text(component, "TRANSP"):upper() ~= "TRANSPARENT", is_canceled = fields.text(component, "STATUS"):upper() == "CANCELLED", guests = guests,
 			organizer = organizer and guest(organizer) or nil, reminders = reminders, series = series_of(found, at), change = change, remove = remove_this, answer = answer }
 	end
@@ -653,7 +679,7 @@ function M.calendar(options)
 	local add = cards.add
 	local function look(told) return cards.list({ component = "VEVENT", from_unix_seconds = nil, before_unix_seconds = nil }, told) end
 	--: is_function(look, { results.Told(List(card.Card)) }, { Running })
-	return { name = options.name, list_events = function(period, told)
+	local calendar = { name = options.name, list_events = function(period, told)
 		local function unix_of(clock) return zones.unix_seconds(here, clock) end
 		return cards.list({ component = "VEVENT", from_unix_seconds = period.from_unix_seconds, before_unix_seconds = period.before_unix_seconds }, function(listed)
 			if listed.is ~= "done" then return told(listed) end
@@ -698,7 +724,7 @@ function M.calendar(options)
 		local own, whole, uid = {}, {}, new_uid()
 		--: is(own, Component); is(whole, Component)
 		fields.put(own, "UID", fields.property(uid, nil))
-		stamp(own, true)
+		stamp(own, true, false)
 		set_time(own, start, length)
 		apply(own, { title = event.title, place = event.place, notes = event.notes, link = event.link, labels = event.labels, is_busy = event.is_busy, guests = event.guests, reminders = event.reminders })
 		local rule = event.repeats
@@ -716,8 +742,15 @@ function M.calendar(options)
 			if not event then return end
 			if changed.is == "added" then follower.heard({ is = "added", event = event }) elseif changed.is == "changed" then follower.heard({ is = "changed", event = event }) else follower.heard({ is = "removed", event = event }) end
 		end })
-	end, remove_with_all_events = cards.remove_all }
+	end, remove_with_all_events = cards.remove_all } --: is(calendar, calendars.Calendar)
+	return { calendar = calendar, event_of
+ = function(own, clock)
+		local found = read(own)
+		return found and make(found, clock)
+	end }
 end
+--: is_function(M.of, { Options }, { Kept })
+function M.calendar(options) return M.of(options).calendar end
 --: is_function(M.calendar, { Options }, { calendars.Calendar })
 
 return M

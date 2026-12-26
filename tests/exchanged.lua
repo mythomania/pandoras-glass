@@ -28,7 +28,8 @@ local function served(start)
 		local module = require("cards.dav")
 		local path = world.value(function(told) return module.add_collection({ connection = connection, path = home, kind = kind, component = component, name = "Mine ä", folder_name = "mine" }, told) end)
 		local ending = kind == "calendar" and ".ics" or ".vcf"
-		return { cards = module.cards({ tools = world.tools, connection = connection, path = path, kind = kind }), collections = function(told) return module.collections({ connection = connection, path = home, kind = kind }, told) end,
+		return { connection = connection, cards = module.cards(
+{ tools = world.tools, connection = connection, path = path, kind = kind }), collections = function(told) return module.collections({ connection = connection, path = home, kind = kind }, told) end,
 			put = function(name, text)
 				local ended
 				connection.call("put", { href = path .. name .. ending, content = text, ["content-type"] = kind == "calendar" and "text/calendar" or "text/vcard" }, { ended = function(outcome) ended = outcome end })
@@ -50,7 +51,7 @@ end
 function M.places.in_a_file(world, support, kind)
 	local own = world.directory()
 	local name = kind == "calendar" and "all.ics" or "all.vcf"
-	return { cards = require("cards.in_file").of({ tools = world.tools, folder = world.folder(own.path), name = name, kind = kind }), put = function(_, text)
+	return { cards = require("cards.in_file").of({ folder = world.folder(own.path), name = name, kind = kind }), put = function(_, text)
 		local before = support.read(own.path .. "/" .. name) or ""
 		if kind == "calendar" and before ~= "" then
 			local inner = text:match("^.-(BEGIN:V[ETJ].*)END:VCALENDAR%s*$")
