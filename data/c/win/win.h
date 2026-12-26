@@ -98,6 +98,9 @@ int win_do(int what, const char *from, const char *to);
 #define WIN_FREEZE 8 // nobody can write it until WIN_THAW
 #define WIN_THAW 9
 #define WIN_MAKE_OWN_FOLDER 10 // only this user, and who administers the computer, can look into it
+// Whether Windows offers this program of ours, a path, to this user to open files with; and to offer it, by this title, for files with these endings (without dots, spaces between them), or no longer. Nobody needs more rights for it.
+int win_is_open_with(const char *program);
+int win_open_with(const char *program, const char *title, const char *endings, int is_on);
 // Whether this user may write into it, by its rights and as it's marked: 1 or 0. Whether another program has it now makes no difference
 int win_can_write(const char *path);
 // Puts something into the Recycle Bin, which goes on by itself. Fails if Windows could only delete it for good.

@@ -3,6 +3,7 @@
 --
 --   program.new(options) -> Program_; options:
 --     reach; ways: the first that can show something does; windows: ui.window's; person; smalls: everything.smalls
+--     open_with: nil: the system has no such thing, or not yet
 --     shipped: what holds until the person has it otherwise: people, bindings, slots, layout. look: everything.look's. look_file(): where its file is, which is there then, or nil and why. applied(path): if the program goes by the file there, what everything.way says of it
 --     tools: actions of every window that need the window itself (thing_window's Tool), such as lenses; their labels are in shipped.people
 --     trash: files.trash' Trash. date_text(): now, here: "2026-12-26T21:15:00". shown(path): how people of this system write it. file_with(name, content): the path of a file with it for another program, or nil home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
@@ -56,7 +57,7 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { tools = List(thing_windows.Tool), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { open_with = Optional(thing_windows.OpenWith), tools = List(thing_windows.Tool), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -649,7 +650,7 @@ function M.new(o)
 		open_finder(from, "all", "", function() end)
 	end
 
-	program = { tools = o.tools, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, hands = o.shipped.hands, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+	program = { open_with = o.open_with, tools = o.tools, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, hands = o.shipped.hands, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
 			local path, why = o.look_file()
 			if not path then return own.say(why) end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)

@@ -2,6 +2,7 @@
 -- nothing else here gives any.
 --
 --   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
+-- open_with(endings) -> what offers this program in "Open with" for files with these endings, or nil: is_on(), set(is_on) -> whether that worked, and why not. Only this system has it.
 -- What isn't there yet: recording sound; the colors of code; a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
 local c_harfbuzz = require("c.harfbuzz")
@@ -267,7 +268,18 @@ return function(opts)
 		end,
 		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
 		random = random,
-		launch_token = function() return nil end,
+		open_with = function(endings)
+			--: is(endings, String)
+			local program = opts.root .. "/bin/everything.exe"
+			if not opts.name or disk.kind(program) ~= "file" then return nil end
+			return { is_on = function() return c.win_is_open_with(program) ~= 0 end, set = function(is_on)
+				--: is(is_on, Boolean)
+				local ok, code = c.win_open_with(program, "Everything", endings, is_on and 1 or 0)
+				return ok ~= nil, not ok and why_of(code) or nil
+			end }
+		end,
+		-- Whoever was started just now lets the one that runs come to the front (win_only_one): windows.window's TOKEN
+		launch_token = function() return "windows" end,
 		only_one = function(name, asked)
 			--: is(name, String); is(asked, Function({}, {}))
 			local is_first, code = c.win_only_one(name)

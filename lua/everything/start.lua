@@ -234,7 +234,10 @@ for i, kind in ipairs(lenses) do
 	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, log = log }, kind)
 end
 
-program = require("everything.program").new({ tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+local endings = shipped.opens
+for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
+
+program = require("everything.program").new({ open_with = sys.open_with and sys.open_with(endings), tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	picture_of = function(list, w, h, scale)
 		local surface = require("draw.raster").new(sys.memory, w, h)
 		list:replay(surface, 0, 0, scale, sys.glyphs)

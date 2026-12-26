@@ -1,10 +1,10 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file 9c34faf8a7acc33e
-input d4ae496a2c816caa data/c/claims/win/looked-up.claims
+file 3e56891237d447d4
+input 94f85c98a00ab574 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 583774d93285e5b1 data/c/win/win.h
+input 8e35a5e646b5f8ca data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 940f87f70b494e3d lua/bind/cells.lua
 input ee49edfed0e3e55c lua/bind/checks.lua
@@ -61,6 +61,7 @@ needs win_has_event	declare win_has_event;
 needs win_is_alive	declare win_is_alive;
 needs win_is_connected	declare win_is_connected;kind win_stream;
 needs win_is_dark	declare win_is_dark;
+needs win_is_open_with	declare win_is_open_with;
 needs win_leave	declare win_leave;
 needs win_let_at	declare win_let_at;kind win_container;
 needs win_let_ours_read	declare win_let_ours_read;
@@ -82,6 +83,7 @@ needs win_only_one	declare win_only_one;
 needs win_open	declare release_win_close;declare win_open;kind win_file;release win_close;
 needs win_open_note	declare release_win_close;declare win_open_note;kind win_file;release win_close;
 needs win_open_passing	declare release_win_close;declare win_open_passing;kind win_file;release win_close;
+needs win_open_with	declare win_open_with;
 needs win_parent	declare release_win_stream_close;declare win_parent;kind win_stream;release win_stream_close;
 needs win_place_read	declare win_place_read;kind win_program;
 needs win_process_id	declare win_process_id;
@@ -173,97 +175,99 @@ call win_has_event	9112 284
 call win_is_alive	9397 367
 call win_is_connected	9765 493
 call win_is_dark	10259 280
-call win_leave	10540 652
-call win_let_at	11193 646
-call win_let_ours_read	11840 419
-call win_list_close	12260 457
-call win_list_next	12718 792
-call win_list_open	13511 577
-call win_listen	14089 598
-call win_listener_close	14688 497
-call win_listener_port	15186 439
-call win_look	15626 616
-call win_look_open	16243 695
-call win_message	16939 589
-call win_modifiers	17529 284
-call win_next_event	17814 772
-call win_now_ms	18587 278
-call win_offer	18866 653
-call win_offered	19520 614
-call win_only_one	20135 404
-call win_open	20540 684
-call win_open_note	21225 738
-call win_open_passing	21964 526
-call win_parent	22491 598
-call win_place_read	23090 908
-call win_process_id	23999 286
-call win_program_close	24286 487
-call win_program_id	24774 423
-call win_program_result	25198 437
-call win_program_spent	25636 741
-call win_program_stream	26378 767
-call win_random	27146 580
-call win_read	27727 762
-call win_read_link	28490 650
-call win_real_path	29141 650
-call win_screen	29792 827
-call win_seek	30620 532
-call win_shown	31153 630
-call win_shut	31784 722
-call win_shut_tight	32507 645
-call win_size	33153 457
-call win_sound_about	33611 713
-call win_sound_close	34325 467
-call win_sound_has_room	34793 421
-call win_sound_open	35215 713
-call win_sound_rest	35929 480
-call win_sound_write	36410 902
-call win_start	37313 1529
-call win_start_locked	38843 1381
-call win_stream_close	40225 477
-call win_stream_finish	40703 496
-call win_stream_is_ready	41200 431
-call win_stream_read	41632 822
-call win_stream_waiting	42455 428
-call win_stream_write	42884 825
-call win_sync	43710 455
-call win_take	44166 649
-call win_trash	44816 570
-call win_trash_close	45387 482
-call win_trash_result	45870 846
-call win_unix_time	46717 284
-call win_unshut	47002 462
-call win_version	47465 286
-call win_wait	47752 426
-call win_was_called	48179 286
-call win_watch_close	48466 467
-call win_watch_folder	48934 681
-call win_watch_next	49616 736
-call win_window_about	50353 728
-call win_window_close	51082 477
-call win_window_desktop	51560 840
-call win_window_draw	52401 1250
-call win_window_fill	53652 582
-call win_window_grab	54235 570
-call win_window_hide	54806 590
-call win_window_is_on_desktop	55397 446
-call win_window_keep_free	55844 937
-call win_window_least	56782 631
-call win_window_margin	57414 832
-call win_window_menu	58247 626
-call win_window_name	58874 555
-call win_window_number	59430 425
-call win_window_open	59856 857
-call win_window_pointer	60714 586
-call win_window_present	61301 499
-call win_window_put	61801 755
-call win_window_shape	62557 576
-call win_window_take_keyboard	63134 517
-call win_window_takes	63652 1025
-call win_window_to_desktop	64678 589
-call win_window_typing	65268 862
-call win_write	66131 765
-call win_written	66897 640
+call win_is_open_with	10540 360
+call win_leave	10901 652
+call win_let_at	11554 646
+call win_let_ours_read	12201 419
+call win_list_close	12621 457
+call win_list_next	13079 792
+call win_list_open	13872 577
+call win_listen	14450 598
+call win_listener_close	15049 497
+call win_listener_port	15547 439
+call win_look	15987 616
+call win_look_open	16604 695
+call win_message	17300 589
+call win_modifiers	17890 284
+call win_next_event	18175 772
+call win_now_ms	18948 278
+call win_offer	19227 653
+call win_offered	19881 614
+call win_only_one	20496 404
+call win_open	20901 684
+call win_open_note	21586 738
+call win_open_passing	22325 526
+call win_open_with	22852 640
+call win_parent	23493 598
+call win_place_read	24092 908
+call win_process_id	25001 286
+call win_program_close	25288 487
+call win_program_id	25776 423
+call win_program_result	26200 437
+call win_program_spent	26638 741
+call win_program_stream	27380 767
+call win_random	28148 580
+call win_read	28729 762
+call win_read_link	29492 650
+call win_real_path	30143 650
+call win_screen	30794 827
+call win_seek	31622 532
+call win_shown	32155 630
+call win_shut	32786 722
+call win_shut_tight	33509 645
+call win_size	34155 457
+call win_sound_about	34613 713
+call win_sound_close	35327 467
+call win_sound_has_room	35795 421
+call win_sound_open	36217 713
+call win_sound_rest	36931 480
+call win_sound_write	37412 902
+call win_start	38315 1529
+call win_start_locked	39845 1381
+call win_stream_close	41227 477
+call win_stream_finish	41705 496
+call win_stream_is_ready	42202 431
+call win_stream_read	42634 822
+call win_stream_waiting	43457 428
+call win_stream_write	43886 825
+call win_sync	44712 455
+call win_take	45168 649
+call win_trash	45818 570
+call win_trash_close	46389 482
+call win_trash_result	46872 846
+call win_unix_time	47719 284
+call win_unshut	48004 462
+call win_version	48467 286
+call win_wait	48754 426
+call win_was_called	49181 286
+call win_watch_close	49468 467
+call win_watch_folder	49936 681
+call win_watch_next	50618 736
+call win_window_about	51355 728
+call win_window_close	52084 477
+call win_window_desktop	52562 840
+call win_window_draw	53403 1250
+call win_window_fill	54654 582
+call win_window_grab	55237 570
+call win_window_hide	55808 590
+call win_window_is_on_desktop	56399 446
+call win_window_keep_free	56846 937
+call win_window_least	57784 631
+call win_window_margin	58416 832
+call win_window_menu	59249 626
+call win_window_name	59876 555
+call win_window_number	60432 425
+call win_window_open	60858 857
+call win_window_pointer	61716 586
+call win_window_present	62303 499
+call win_window_put	62803 755
+call win_window_shape	63559 576
+call win_window_take_keyboard	64136 517
+call win_window_takes	64654 1025
+call win_window_to_desktop	65680 589
+call win_window_typing	66270 862
+call win_write	67133 765
+call win_written	67899 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -295,6 +299,7 @@ declare win_has_event	int32_t @win_has_event(void) __asm__("win_has_event");
 declare win_is_alive	int32_t @win_is_alive(int32_t) __asm__("win_is_alive");
 declare win_is_connected	int32_t @win_is_connected(void *) __asm__("win_is_connected");
 declare win_is_dark	int32_t @win_is_dark(void) __asm__("win_is_dark");
+declare win_is_open_with	int32_t @win_is_open_with(const char *) __asm__("win_is_open_with");
 declare win_leave	int32_t @win_leave(int32_t, void *, uint64_t) __asm__("win_leave");
 declare win_let_at	int32_t @win_let_at(void *, const char *, int32_t) __asm__("win_let_at");
 declare win_let_ours_read	int32_t @win_let_ours_read(const char *) __asm__("win_let_ours_read");
@@ -316,6 +321,7 @@ declare win_only_one	int32_t @win_only_one(const char *) __asm__("win_only_one")
 declare win_open	void * @win_open(const char *, int32_t) __asm__("win_open");
 declare win_open_note	void * @win_open_note(const char *, const char *, int32_t) __asm__("win_open_note");
 declare win_open_passing	void * @win_open_passing(void) __asm__("win_open_passing");
+declare win_open_with	int32_t @win_open_with(const char *, const char *, const char *, int32_t) __asm__("win_open_with");
 declare win_parent	void * @win_parent(int32_t) __asm__("win_parent");
 declare win_place_read	int32_t @win_place_read(void *, int64_t, void *, uint64_t) __asm__("win_place_read");
 declare win_process_id	int32_t @win_process_id(void) __asm__("win_process_id");
@@ -406,7 +412,7 @@ release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 67538
+values 68540
 
 -- win_about
 local core, library = ...
@@ -776,6 +782,20 @@ return function()
 	local call = C
 	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
 	local result = call()
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_is_open_with
+local core, library = ...
+local C = library.find("win_is_open_with")
+
+return function(program)
+	core.text("win_is_open_with, program", program)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(program)) end
+	local result = call(program)
 	local o1 = tonumber(result)
 	core.raise()
 	return o1
@@ -1178,6 +1198,27 @@ return function()
 		return nil, reason ~= 0 and reason or nil
 	end
 	local o1 = core.object(library.kinds.win_file, result, library.endings.win_close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
+-- win_open_with
+local core, library = ...
+local C = library.find("win_open_with")
+
+return function(program, title, endings, is_on)
+	core.text("win_open_with, program", program)
+	core.text("win_open_with, title", title)
+	core.text("win_open_with, endings", endings)
+	core.whole("win_open_with, is_on", is_on, -2147483648, 2147483647)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(program, title, endings)) end
+	local result = call(program, title, endings, is_on)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
 	core.raise()
 	return o1
 end
