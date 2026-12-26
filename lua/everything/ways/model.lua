@@ -339,8 +339,36 @@ function M.new(o)
 				return seen and view_json(seen) or around.saved or { is = "null" }
 			end, choosers = function() return has_cameras and { chooser } or {} end, actions = function()
 				if not view then return {} end
-				return { action("reset_view", reset), action("turn_left", function() turn(-STEP, 0) end), action("turn_right", function() turn(STEP, 0) end),
+				local all = { action("reset_view", reset), action("turn_left", function() turn(-STEP, 0) end), action("turn_right", function() turn(STEP, 0) end),
 					action("turn_up", function() turn(0, STEP) end), action("turn_down", function() turn(0, -STEP) end) }
+				local set_model = around.set_model
+				if not set_model then return all end
+				-- Each changes what look.json says of this model, from what counts for it now.
+				local function step(id, name, usual, by, least, most, turns)
+					--: is(id, String); is(name, String); is(usual, Number); is(by, Number); is(least, Number); is(most, Number); is(turns, Boolean)
+					all[#all + 1] = action(id, function()
+						local new = (around.seen("model", around.thing).model[name] or usual) + by
+						if turns then new = (new - least) % (most - least) + least else new = max(least, min(most, new)) end
+						set_model(name, new)
+						local seen = view
+						if name == "field" and seen and not seen.pose and not seen.half then
+							look(cameras.zoom({ target = seen.target, yaw = seen.yaw, pitch = seen.pitch, distance = seen.distance, field = new * pi / 180, pose = nil, half = nil }, 1, 0, 0))
+						end
+					end)
+				end
+				--: is_function(step, { String, String, Number, Number, Number, Number, Boolean }, {})
+				step("model_light_stronger", "light", 1, 0.25, 0, 10, false)
+				step("model_light_weaker", "light", 1, -0.25, 0, 10, false)
+				step("model_around_stronger", "around", 1, 0.25, 0, 10, false)
+				step("model_around_weaker", "around", 1, -0.25, 0, 10, false)
+				step("model_light_left", "light_side", LIGHT_SIDE, -15, -180, 180, true)
+				step("model_light_right", "light_side", LIGHT_SIDE, 15, -180, 180, true)
+				step("model_light_higher", "light_height", LIGHT_HEIGHT, 15, -90, 90, false)
+				step("model_light_lower", "light_height", LIGHT_HEIGHT, -15, -90, 90, false)
+				step("model_wider", "field", cameras.FIELD * 180 / pi, 5, 1, 170, false)
+				step("model_narrower", "field", cameras.FIELD * 180 / pi, -5, 1, 170, false)
+				all[#all + 1] = action("model_file_camera", function() set_model("file_camera", around.seen("model", around.thing).model.file_camera == 0 and 1 or 0) end)
+				return all
 			end, looked = function() end, close = function(done)
 				is_closed = true
 				opened.close()
