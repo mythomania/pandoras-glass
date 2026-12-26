@@ -109,10 +109,12 @@ M.sources = weak_map() --: is(M.sources, Map(TaskList, sources.Source(Task)))
 
 function M.source(tools, list, unix_of)
 	--: is(tools, results.Tools); is(list, TaskList); is(unix_of, Function({ Number }, { Number }))
-	local known, follow = M.sources[list], list.follow_changes
+	local known, follow_changes, follow, is_heard = M.sources[list], list.follow_changes, nil, nil
+	--: is(follow, Optional(sources.Follow)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
+	if follow_changes then follow, is_heard = sources.following(follow_changes, function(happening) return happening.task.key end) end
 	return sources.listed({ tools = tools, list = listing(list), key_of = function(task) return task.key end, find_one = list.find_one, properties_of = function(task) return M.properties_of(task, unix_of) end,
-		follow = follow and sources.following(follow, function(happening) return happening.task.key end), again_ms = sources.AGAIN_MS })
+		follow = follow, is_heard = is_heard, again_ms = sources.AGAIN_MS })
 end
 --: is_function(M.source, { results.Tools, TaskList, Function({ Number }, { Number }) }, { sources.Source(Task) })
 

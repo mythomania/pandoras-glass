@@ -1,5 +1,5 @@
 -- What the process does that helps others with a store: the work that takes long, and that nobody should have to wait for. It sorts,
--- puts words into the index, brings in large contents, and waits for the disk. things.keepers starts it, with lua/things/helping_start.lua.
+-- files what things say, brings in large contents, and waits for the disk. things.keepers starts it, with lua/things/helping_start.lua.
 --
 --   helping.serve({ library, memory, path, contents, random, clock, now_ms, wait, say }): returns when nobody needs it any more
 --     contents: things.contents

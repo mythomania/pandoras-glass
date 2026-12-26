@@ -7,6 +7,7 @@
 --   tags.attribute(element, name) -> its value, or nil
 --   tags.child(element, name) -> the first Element in it with this name, or nil. tags.children(element, name): all; name: nil for any
 --   tags.escaped(text) -> as it's written in a text or an attribute of both
+--   tags.said(text, is_html) -> what a piece of the source without any tags says
 --   Element: name: without a prefix, and small in HTML. prefix: such as "w". from, to: all of it, with its tags; the first byte is 0. inner_from, inner_to: without. If something has
 --     no end of its own, its end is where it's clear that it's over. is_single: written as one tag
 local utf8 = require("unicode.utf8")
@@ -286,5 +287,6 @@ function M.escaped(text)
 	--: is(text, String)
 	return (text:gsub('[<>&"]', ESCAPES))
 end
+M.said = said
 
 return M

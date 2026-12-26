@@ -109,7 +109,7 @@ function M.new(options)
 
 	local function read_sheet(steps, sheet, file, told)
 		--: is(steps, results.Steps); is(sheet, Sheet); is(file, files.File); is(told, results.Told(Optional(String)))
-		steps.now(sheet.open(file).list(function(listed)
+		steps.now(tables.open_all(sheet.open(file), function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local lines, at = {}, 0
 			--: is(lines, List(String))
@@ -118,7 +118,7 @@ function M.new(options)
 				local one = listed.value[at]
 				if not one then return told(results.done(table.concat(lines, "\n"))) end
 				lines[#lines + 1] = one.name
-				steps.now(results.list_all(one.list_rows, function(rows)
+				steps.now(results.list_all(tables.list_rows(one, {}), function(rows)
 					--: is(rows, results.Result(List(tables.Row)))
 					if rows.is ~= "done" then return told(rows) end
 					for _, row in ipairs(rows.value) do for _, value in ipairs(row.values) do lines[#lines + 1] = tables.text(value) end end

@@ -6,7 +6,7 @@
 --   Unfinished: a text that outlives the program, in a place of its own for each notebook: read(told): "" if there is none. write(text, told)
 --
 -- Notes are read once, and again if whoever keeps them says that there is another version. So everything is asked for by listing all of them, but while somebody follows the notebook: then it's as it was
--- until something else is heard.
+-- until something else is heard, and then only what was heard of is asked for, if the Keeping can say which one it is.
 local days = require("times.days")
 local html = require("documents.html")
 local documents = require("documents.document")
@@ -108,12 +108,6 @@ local function same_meaning(a, b)
 end
 --: is_function(same_meaning, { keepings.Meaning, keepings.Meaning }, { Boolean })
 
-local function same_note(meaning, key)
-	--: is(meaning, keepings.Meaning); is(key, String)
-	if meaning.is == "note" then return meaning.key == key else return false end
-end
---: is_function(same_note, { keepings.Meaning, String }, { Boolean })
-
 -- As a new change that takes these back.
 local function reversed(writes, wrote)
 	--: is(writes, List(Write)); is(wrote, List(keepings.Wrote))
@@ -178,10 +172,16 @@ return function(options)
 	local notes_told, files_told = weak_map(), weak_map()
 	--: is(notes_told, Map(Note, Told)); is(files_told, Map(notebooks.AttachedFile, String))
 	local is_whole = unfinished == nil
-	-- How many follow, how often something was heard or written, and what there is, if it was looked at since then and somebody hears what changes.
-	local count_following, count_heard, current = 0, 0, nil
-	--: is(current, Optional(Index))
-	local function heard_something() count_heard, current = count_heard + 1, nil end
+	-- How many follow, how often something was heard or written, and what there is, if somebody hears what changes. to_look_at: all in it that may be another by now, and when that was heard.
+	local count_following, count_heard, current, to_look_at = 0, 0, nil, {}
+	--: is(current, Optional(Index)); is(to_look_at, Map(String, Number))
+	-- key: nil: it can be any.
+	local function heard_something(key)
+		--: is(key, Optional(String))
+		count_heard = count_heard + 1
+		if key and current and keeping.find_one then to_look_at[key] = count_heard else current, to_look_at = nil, {} end
+	end
+	--: is_function(heard_something, { Optional(String) }, {})
 	local readers = {}
 	--: is(readers, Map(String, Function({ results.Told(String) }, { Running })))
 	local names_of_files = {}
@@ -210,15 +210,20 @@ return function(options)
 	local function write_all(steps, writes, fail_with, go_on_with)
 		--: is(steps, results.Steps); is(writes, List(Write)); is(fail_with, Function({ results.Trouble }, {})); is(go_on_with, Function({ List(keepings.Wrote) }, {}))
 		local at_once = keeping.write_all
-		heard_something()
+		local function heard_of(wrote)
+			--: is(wrote, List(keepings.Wrote))
+			for _, one in ipairs(writes) do for _, key in ipairs({ one.key or "", one.new_key or "" }) do if key ~= "" then heard_something(key) end end end
+			for _, one in ipairs(wrote) do if one.key ~= "" then heard_something(one.key) end end
+		end
+		heard_of({})
 		local function next_(done)
 			--: is(done, List(keepings.Wrote))
-			heard_something()
+			heard_of(done)
 			go_on_with(done)
 		end
 		local function fail(trouble)
 			--: is(trouble, results.Trouble)
-			heard_something()
+			heard_something(nil)
 			fail_with(trouble)
 		end
 		--: is_function(fail, { results.Trouble }, {})
@@ -318,10 +323,91 @@ return function(options)
 	--: is_function(make_whole, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 	-- All that is there now.
+	-- next_(what it is now, or nil: it's gone since it was listed)
+	local function look_at(steps, one, fail, next_)
+		--: is(steps, results.Steps); is(one, keepings.Listed); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(Seen) }, {}))
+		local key, known = one.key, seen[one.key]
+		steps.now(one.read(function(content)
+			if content.is == "failed" then return next_(nil) end
+			if content.is ~= "done" then return fail(content) end
+			local head = known and known.head
+			if not head or head.content ~= content.value then
+				local read = notation.read(key, content.value)
+				head = nil
+				if read then
+					local own = { key = key, content = content.value, read = read } --: is(own, Head)
+					head = own
+				end
+			end
+			next_({ version = one.version, head = head })
+		end))
+	end
+	--: is_function(look_at, { results.Steps, keepings.Listed, Function({ results.Trouble }, {}), Function({ Optional(Seen) }, {}) }, {})
+
+	-- What there is, with this one as it is now: a note, a file that isn't one, or neither.
+	local function put_instead(key, head, is_file)
+		--: is(key, String); is(head, Optional(Head)); is(is_file, Boolean)
+		local index = current
+		if not index then return end
+		local was = index.by_key[key]
+		if was and head then
+			if was == head then return end
+			local new = keepings.instead(notation, index, was, head)
+			if new then
+				current = new
+				return
+			end
+		elseif not was and not head and is_file == (index.files[key] == true) then return end
+		local heads, files = {}, {}
+		--: is(heads, List(Head)); is(files, List(String))
+		for _, one in ipairs(index.heads) do if one.key ~= key then heads[#heads + 1] = one end end
+		if head then heads[#heads + 1] = head end
+		table.sort(heads, function(a, b) return a.key < b.key end)
+		for one in pairs(index.files) do if one ~= key then files[#files + 1] = one end end
+		if is_file then files[#files + 1] = key end
+		table.sort(files)
+		current = keepings.index(notation, heads, files)
+	end
+	--: is_function(put_instead, { String, Optional(Head), Boolean }, {})
+
 	local function load(steps, fail, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index }, {}))
-		local known_index, before = current, count_heard
-		if known_index then return steps.now(later(function() next_(known_index) end, results.nothing)) end
+		local known_index, before, find_one = current, count_heard, keeping.find_one
+		local key, heard_at = next(to_look_at)
+		if known_index and not key then return steps.now(later(function() next_(known_index) end, results.nothing)) end
+		if known_index and key and find_one then
+			local again = load
+			local function lose(trouble)
+				--: is(trouble, results.Trouble)
+				heard_something(nil)
+				fail(trouble)
+			end
+			local function over(head, is_file)
+				--: is(head, Optional(Head)); is(is_file, Boolean)
+				-- Else somebody else has done it, or it's another again.
+				if to_look_at[key] == heard_at then
+					to_look_at[key] = nil
+					put_instead(key, head, is_file)
+				end
+				again(steps, fail, next_)
+			end
+			--: is_function(over, { Optional(Head), Boolean }, {})
+			return steps.now(find_one(key, function(found)
+				if found.is ~= "done" then return lose(found) end
+				local one, known = found.value, seen[key]
+				readers[key], names_of_files[key] = one and one.read or nil, one and one.name or nil
+				if not one then
+					seen[key] = nil
+					return over(nil, false)
+				end
+				if not one.is_note then return over(nil, true) end
+				if known and known.version == one.version and one.version ~= "" then return over(known.head, known.head == nil) end
+				look_at(steps, one, lose, function(own)
+					seen[key] = own
+					over(own and own.head, own ~= nil and own.head == nil)
+				end)
+			end))
+		end
 		make_whole(steps, fail, function()
 			steps.now(keeping.list(function(listed)
 				if listed.is ~= "done" then return fail(listed) end
@@ -346,27 +432,15 @@ return function(options)
 						elseif known and known.version == one.version and one.version ~= "" then take(key, known)
 						else
 							if steps.is_stopped() then return fail({ is = "stopped" }) end
-							return steps.now(one.read(function(content)
-								-- It's gone since it was listed.
-								if content.is == "failed" then return go_on() end
-								if content.is ~= "done" then return fail(content) end
-								local head = known and known.head
-								if not head or head.content ~= content.value then
-									local read = notation.read(key, content.value)
-									head = nil
-									if read then
-										local own = { key = key, content = content.value, read = read } --: is(own, Head)
-										head = own
-									end
-								end
-								take(key, { version = one.version, head = head })
+							return look_at(steps, one, fail, function(own)
+								if own then take(key, own) end
 								go_on()
-							end))
+							end)
 						end
 					end
 					seen = now
 					local index = keepings.index(notation, heads, files)
-					if count_following > 0 and before == count_heard then current = index end
+					if count_following > 0 and before == count_heard then current, to_look_at = index, {} end
 					next_(index)
 				end
 				--: is_function(go_on, {}, {})
@@ -401,17 +475,13 @@ return function(options)
 			find(steps, told, function(index, now)
 				local all = {}
 				--: is(all, List(notebooks.Reference))
-				for _, one in ipairs(index.heads) do
-					local page = nil
-					--: is(page, Optional(Page))
-					for i, link in ipairs(one.read.links) do
-						local meaning = notation.meaning(index, one.key, link.address)
-						if same_note(meaning, now.key) then
-							page = page or make_page(index, one)
-							local there = page and page.links[i]
-							if page and there then all[#all + 1] = { page = page, link = there } end
-						end
-					end
+				local page, last = nil, nil
+				--: is(page, Optional(Page)); is(last, Optional(Head))
+				for _, one in ipairs(keepings.leading_to(notation, index, now.key)) do
+					local own = one.head == last and page or make_page(index, one.head)
+					page, last = own, one.head
+					local there = own.links[one.number]
+					if there then all[#all + 1] = { page = own, link = there } end
 				end
 				told(results.done(all))
 			end)
@@ -1067,10 +1137,8 @@ return function(options)
 			--: is(day, days.Day); is(told, results.Told(Note))
 			if not days.is_real(day) then return later(told, results.failed("there is no such day")) end
 			return place(function(index)
-				for _, head in ipairs(index.heads) do
-					local its = head.read.day
-					if its and its.year == day.year and its.month == day.month and its.day == day.day then return { key = head.key, content = head.content }, nil end
-				end
+				local head = index.of_day[keepings.day_text(day)]
+				if head then return { key = head.key, content = head.content }, nil end
 				return notation.add(index, { title = nil, day = day, text = "", properties = {} })
 			end, told)
 		end
@@ -1091,6 +1159,9 @@ return function(options)
 			local is_over, is_looking, is_again, known, following = false, false, false, nil, nil
 			--: is(known, Optional(Map(String, Head))); is(following, Optional(Running))
 			local steady = results.steady(follower)
+			-- What was heard of since it was looked at last; is_any: it can be more than that.
+			local heard, is_any = {}, true
+			--: is(heard, Map(String, Boolean)); is(is_any, Boolean)
 			local function look()
 				if is_over then return end
 				if is_looking then
@@ -1102,13 +1173,29 @@ return function(options)
 					is_looking = false
 					if is_again then look() end
 				end
+				local wanted, is_all = heard, is_any
+				heard, is_any = {}, false
 				load(results.steps(), function(trouble)
 					if is_over then return end
+					is_any = true
 					steady.interrupted(results.why(trouble))
 					ended()
 				end, function(index)
 					if is_over then return end
-					local last, now = known, {}
+					local last = known
+					if last and not is_all then
+						steady.started({ can_have_missed_some = false })
+						for key in pairs(wanted) do
+							local old, head = last[key], index.by_key[key]
+							last[key] = head
+							if old and not head then steady.heard({ is = "removed", note = make_note(old) })
+							elseif head and not old then steady.heard({ is = "added", note = make_note(head) })
+							elseif old and head and old.content ~= head.content then steady.heard({ is = "changed", note = make_note(head) }) end
+							if is_over then return end
+						end
+						return ended()
+					end
+					local now = {}
 					--: is(now, Map(String, Head))
 					for _, head in ipairs(index.heads) do now[head.key] = head end
 					known = now
@@ -1127,12 +1214,13 @@ return function(options)
 			end
 			--: is_function(look, {}, {})
 			count_following = count_following + 1
-			following = follow(function()
-				heard_something()
+			following = follow(function(key)
+				heard_something(key)
+				if key then heard[key] = true else is_any = true end
 				look()
 			end, function(trouble)
 				-- Nobody hears anything from here on, so nothing is known without looking.
-				heard_something()
+				heard_something(nil)
 				count_following = count_following - 1
 				if is_over then return end
 				steady.interrupted(results.why(trouble))
@@ -1141,7 +1229,7 @@ return function(options)
 			return { stop = function()
 				if is_over then return end
 				is_over = true
-				heard_something()
+				heard_something(nil)
 				count_following = count_following - 1
 				if following then following.stop() end
 			end }
@@ -1150,6 +1238,9 @@ return function(options)
 
 	local heads_of, follow_changes = weak_map(), own.follow_changes
 	--: is(heads_of, Map(Note, Head))
+	local follow_all, is_hearing = nil, nil
+	--: is(follow_all, Optional(sources.Follow)); is(is_hearing, Optional(Function({}, { Boolean })))
+	if follow_changes then follow_all, is_hearing = sources.following(follow_changes, function(happening) return happening.note.key end) end
 	local function whole(head)
 		--: is(head, Head)
 		local note, known = make_note(head), seen[head.key]
@@ -1192,6 +1283,6 @@ return function(options)
 		local known, head = notebooks.properties_of(note), heads_of[note]
 		if head then known[#known + 1] = text_of(head) end
 		return next_(known, nil)
-	end, follow = follow_changes and sources.following(follow_changes, function(happening) return happening.note.key end), again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
+	end, follow = follow_all, is_heard = function() return is_hearing ~= nil and is_hearing() and not keeping.is_heard_late end, again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
 	return own
 end
