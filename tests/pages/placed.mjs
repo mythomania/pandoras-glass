@@ -1,5 +1,5 @@
 // placed.mjs <chromium> <directory>: where the browser has everything of the pages in <directory>/pages.json, a list of { html, width }, to <directory>/places.json: for each page { elements, words, height }.
-// elements: of each element from <html> on, in their order, the rectangles that it has, as [x, y, w, h], or null if that can't be compared; words: of each word, by its node and what stands between spaces, [text, rectangle, ...]. The pages run no scripts.
+// elements: of each element from <html> on, in their order, the rectangles that it has, as [x, y, w, h], or null if that can't be compared; words: of each word, by its node and what stands between spaces, [text, rectangle, ...], none if it isn't shown. The pages run no scripts.
 // With a third argument a picture of each page goes to <directory>/<number>.png.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,7 +40,7 @@ async function places(pages) {
 				range.setStart(node, word.index);
 				range.setEnd(node, word.index + word[0].length);
 				const found = rects(range);
-				if (found.length) words.push([word[0], ...found]);
+				words.push([word[0], ...found]);
 			}
 		}
 		all.push({ elements, words, height: round(page.documentElement.getBoundingClientRect().height) });

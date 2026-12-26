@@ -12,6 +12,7 @@ local html = require("pages.html")
 local inline = require("pages.inline")
 local json = require("web.json")
 local laid = require("pages.laid")
+local outside = require("pages.outside")
 local paint = require("pages.paint")
 local raster = require("draw.raster")
 local styles = require("pages.styles")
@@ -19,6 +20,7 @@ local system_fonts = require("text.system_fonts")
 local tree = require("pages.tree")
 
 local T = {}
+local os_from = support.setting("FROM", 0) == 1 and support.root .. "/../pages-work/from.txt" or nil
 local os_page = support.setting("ONE", 0) == 1 and support.read(support.root .. "/../pages-work/page.html") or nil
 
 -- For the random pages, each has the letters of Arabic, as browsers have ways of their own to find another font.
@@ -50,16 +52,15 @@ local function laid_out(source, width, all, own_fonts)
 	local page = html.read(source)
 	local zero = function(families, size) return own_fonts.of(families, 400, false).metrics(size or 1000).zero / (size or 1000) end
 	local setting = { w = width, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = zero }
-	local styling = styles.at(styles.open(page, {}), setting)
+	local sheets = styles.open(page, {})
+	local styling = styles.at(sheets, setting)
 	local marks = {}
-	for _, element in ipairs(tree.all(page.root)) do
-		for _, mark in ipairs(styling.of(element).marks) do marks[#marks + 1] = mark.what end
-	end
+	for _, item in ipairs(outside.of(page, sheets, { setting = setting, is_any_width = false, is_any_look = false }).items) do marks[#marks + 1] = item.what .. (item.why == "" and "" or " (" .. item.why .. ")") end
 	local boxed = boxes.of(page, styling, {})
 	local function formula(element, style)
 		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "DejaVu Math TeX Gyre" }, weight, is_italic).list end, size = style.font_size })
 	end
-	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks ~= "no", picture = function(element)
+	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks ~= "no", is_quirky = page.quirks == "quirks", picture = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
 	end, formula = formula })
@@ -175,8 +176,9 @@ local function compared(source, width, theirs, all, own_fonts)
 			local is_there = want and want[1] == text
 			if is_there then at = at + 1 end
 			if own then table.remove(list, 1) end
-			if is_there and not own then differ(("%q in <%s> isn't there"):format(text, element.name))
-			elseif own and is_there then
+			local is_seen = is_there and #want > 1
+			if is_seen and not own then differ(("%q in <%s> isn't there"):format(text, element.name))
+			elseif own and is_seen then
 				local rects = {}
 				for k = 2, #want do rects[#rects + 1] = want[k] end
 				local a, b = around(own.rects), around(rects)
@@ -188,7 +190,9 @@ local function compared(source, width, theirs, all, own_fonts)
 	table.insert(every, 1, page.root)
 	for i, element in ipairs(every) do
 		local want, own = theirs.elements[i], elements[element]
-		if not want.is_missing and not is_hidden(element.parent) and element.name ~= "br" and element.name ~= "col" and element.name ~= "colgroup" then
+		-- An old page is at least as high as the window, which is only to be seen by its background.
+		local is_whole = page.quirks == "quirks" and (element.name == "html" or element.name == "body")
+		if not want.is_missing and not is_whole and not is_hidden(element.parent) and element.name ~= "br" and element.name ~= "col" and element.name ~= "colgroup" then
 			local real = {}
 			for _, one in ipairs(want) do if one[3] > 0.01 and one[4] > 0.01 then real[#real + 1] = one end end
 			local mine = {}
@@ -316,13 +320,16 @@ local function shrunk(page, families)
 	return page
 end
 
+-- For each page that is inside. is_outside: it may be outside, and then nothing is said of it. -> how many are inside
 local function against_browser(pages, families)
-	local wrong, bad, out = 0, 0, {}
+	local wrong, bad, inside, out = 0, 0, 0, {}
 	for i, one in ipairs(compared_all(pages, families)) do
 		local page = pages[i]
 		local count, list, marks = one.count, one.list, one.marks
 		one = page
 		assert(#marks == 0 or one.is_outside, "outside of the subset: " .. table.concat(marks, "; ") .. " in " .. one.html)
+		if os_page then assert(#marks == 0, "outside: " .. table.concat(marks, "; ")) end
+		if #marks == 0 then inside = inside + 1 else count = 0 end
 		if count > 0 and support.setting("SHRINK", 0) > bad then
 			one = shrunk(one, families)
 			list = compared_all({ one }, families)[1].list
@@ -332,13 +339,17 @@ local function against_browser(pages, families)
 			if #out < support.setting("SHOWN", 5) then out[#out + 1] = ("%d places, %s:\n%s\n  %s"):format(count, one.name or "random " .. i, one.name and support.setting("SHOWN", 5) == 5 and "" or one.html, table.concat(list, "\n  ")) end
 		end
 	end
-	assert(wrong == 0, ("%d of %d pages have %d things in other places:\n%s"):format(bad, #pages, wrong, table.concat(out, "\n\n")))
+	assert(wrong == 0, ("%d of %d pages (%d are inside) have %d things in other places:\n%s"):format(bad, #pages, inside, wrong, table.concat(out, "\n\n")))
+	return inside
 end
 
 local PAGES = {
 	{ "headings and paragraphs", "<!doctype html><body><h1>One heading of it</h1><p>Some words <b>in bold</b> and <i>in italics</i>, <a href=x>a link</a>.</p><h2>Two</h2><p>More of it.</p><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6><hr><p>x<sub>1</sub> and x<sup>2</sup> <small>small</small> <big>big</big></p>" },
 	{ "lines", "<!doctype html><body><p style='width: 300px'>The quick brown fox jumps over the lazy dog, and <code>some code()</code> in between, which is as long as it takes to go around more than once.</p><p style='width: 300px; text-align: justify'>The quick brown fox jumps over the lazy dog, and it does so again and again, until there are lines enough.</p><p style='text-align: center'>In the middle<br>of it all<p align=right>right" },
 	{ "lists", "<!doctype html><body><ul><li>one<li>two<ul><li>two and<li>a half</ul><li><p>three</p><p>and more</p></ul><ol start=9><li>nine<li>ten</ol><dl><dt>what<dd>that</dl><ul><li></ul>" },
+	{ "items without a line of text at their beginning", "<!doctype html><body><ul><li><pre>code\nmore</pre><p>text</p><li><hr><li><p style='font-size: 8px'>small</p><li><h2>large</h2><li><div style='height: 5px'></div><p>later</p><li><ol><li><pre>x</pre></ol><li><div style='font-size: 9px; height: 30px'>small in a box</div><li><img style='display: block' src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4'/>\"><li><ul><li></ul></ul><ul><li style='height: 40px'><pre>x</pre><li style='min-height: 9px'><hr></ul>" },
+	{ "pictures in tables", "<!doctype html><body><table border=1><tr><td><img  src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='10'/>\"><td><p>x <img width=50 src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='10'/>\"> y<tr><td><img width=50% src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='10'/>\"><td><img style='min-width: 50%' src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='10'/>\"><img style='max-width: 50%' src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='10'/>\"></table>" },
+	{ "an old page", "<p>first<table><td><p>in a cell</p><p>and more</p><td><p style='margin: 1em 0'>kept</p></table><p>after", is_old = true },
 	{ "tables", "<!doctype html><body><table><tr><th>one<th>two and more<tr><td>a<td>b</table><table border=1 cellpadding=5><caption>What it is</caption><tr><td colspan=2>wide as it is<td rowspan=2>tall<br>a<br>b<br>c<tr><td>x<td>yy</table><table style='border-collapse: collapse; width: 60%'><tr><td style='border: 1px solid'>a<td style='border: 3px solid'>b b b b<tr><td style='border: 1px solid; vertical-align: bottom'>c<td>d<br>e</table>" },
 	{ "code and quotes", "<!doctype html><body><pre>one\n  two\n\tthree\n</pre><blockquote><p>said <q>so</q></p><blockquote>deeper</blockquote></blockquote><p><kbd>k</kbd> <samp>s</samp> <var>v</var></p><pre><code>x = 1\ny = 2\n</code></pre>" },
 	{ "boxes", "<!doctype html><style>.b { border: 2px solid; padding: 5px 10px; margin: 20px } .c { width: 50%; margin: 0 auto } .d { height: 50px }</style><body><div class=b><p>in it</p><div class='b c'>middle</div></div><div class='b d'>a<p>b</div><div style='background: red'><p>c</p></div><div class=b></div><div></div><p>e<span style='border: 1px solid; padding: 0 5px; margin: 0 7px'>edges all around</span>f" },
@@ -395,15 +406,23 @@ local function random_page(random)
 		return #out > 0 and ' style="' .. table.concat(out, "; ") .. '"' or ""
 	end
 	local blocks
+	-- For Arabic in italics, browsers have ways of their own to find a font.
+	local is_italic = false
 	local function text(deep)
 		local out = {}
 		for _ = 1, random(7) do
 			local which = random(12)
 			if which == 1 and deep > 0 then
 				local name = one_of({ "b", "i", "span", "a href=x", "code", "small", "sup", "sub", "q", "u" })
+				local outer = is_italic
+				is_italic = is_italic or name == "i"
 				out[#out + 1] = "<" .. name .. said({ "any", "inline" }) .. ">" .. text(deep - 1) .. "</" .. name:match("%a+") .. ">"
+				is_italic = outer
 			elseif which == 2 and deep > 0 and random(3) == 1 then out[#out + 1] = "<span style='display: inline-block'>" .. blocks(deep - 1) .. "</span>"
-			else out[#out + 1] = one_of(WORDS) end
+			else
+				local word = one_of(WORDS)
+				out[#out + 1] = is_italic and word:find("[\216-\219]") and "word" or word
+			end
 			if random(5) > 1 then out[#out + 1] = " " end
 		end
 		return table.concat(out)
@@ -441,6 +460,35 @@ local function random_page(random)
 		return table.concat(out)
 	end
 	return one_of({ "<!doctype html>", "<!doctype html>", "<!doctype html>", '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">' }) .. "<body>" .. blocks(3)
+end
+
+-- What Chromium has in a way of its own: the margin above a list twice if there's nothing but an empty block in its first item, and bold letters made bolder once more.
+local PECULIAR = { ["<ul>\n<li>\n<div>\n</li>\n<li>foo</li>\n</ul>"] = true, ["<p><strong>foo, <strong>bar</strong>, baz</strong></p>"] = true }
+-- The examples of CommonMark, as pages: what programs make of Markdown.
+function T.commonmark()
+	local path = support.program("COMMONMARK_SPEC", "", nil, nil) or support.skip("COMMONMARK_SPEC doesn't say where CommonMark's spec.txt is (tests/servers)")
+	local pages = {}
+	for example in support.read(path):gmatch("\n`+ example\n(.-)\n````+") do
+		local made = example:match("\n%.\n(.*)$")
+		-- A picture that isn't there is its text; Chromium draws an icon before that.
+		local whole = made and made:gsub("→", "\t"):gsub('src="[^"]*"', "src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='10'/>\"")
+		if whole and not PECULIAR[whole] then pages[#pages + 1] = { html = "<!doctype html><body>" .. whole, width = 300, name = "example " .. #pages + 1, is_outside = true } end
+	end
+	assert(#pages > 600, "only " .. #pages .. " examples")
+	support.eq(#pages - against_browser(pages, PLAIN), 1, "outside is only the one with a text field")
+end
+
+-- With pictures that are there, as Chromium draws something of its own for one that isn't.
+local function with_pictures(source)
+	return (source:gsub('(<[iI][mM][gG][^>]-%ssrc=)"[^"]*"', "%1\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='10'/>\""))
+end
+
+-- Pages of whoever runs this: each *.html right in the directory that PAGES_FROM says.
+function T.pages_from()
+	local from = os_from or support.skip("PAGES_FROM names no list of pages")
+	local pages, outside_count = {}, 0
+	for path in support.read(from):gmatch("[^\n]+") do pages[#pages + 1] = { html = with_pictures(support.read(path)), width = support.setting("WIDTH", 600), name = path, is_outside = true } end
+	against_browser(pages, PLAIN)
 end
 
 local function drawn(source, width, w, h, all, own_fonts)
