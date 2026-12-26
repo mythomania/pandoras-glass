@@ -97,7 +97,9 @@ local M = {}
 -- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
 -- origin_of: everything.origins'. open_link(address, told): in the browser. told(why) if it can't. download: everything.downloads'
 -- stands(): window.stands' Stands, or nil
---: Options = { stands = Function({}, { Optional(stands.Stands) }), origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })), target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+-- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
+--: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}) }
+--: Options = { versions = Optional(Versions), stands = Function({}, { Optional(stands.Stands) }), origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })), target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}), stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -707,6 +709,11 @@ function M.new(o)
 		if drop_surface then drop_surface.close() end
 		for _, one in ipairs(all) do one.close() end
 	end
+	local has_newer = false
+	local function restart()
+		if o.versions then o.versions.restart() end
+		quit()
+	end
 	-- A key that the desktop gives: followed while the person wants one. is_new: they asked for it just now, so they're told how it's pressed, or what to do if the desktop gives none.
 	local key_running, find_anywhere = nil, nil --: is(key_running, Optional(results.Running)); is(find_anywhere, Optional(Function({}, {})))
 	local function follow_key(is_new)
@@ -858,6 +865,7 @@ function M.new(o)
 				end
 				--: is_function(offer, { String, Function({}, {}) }, {})
 				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
+				if has_newer then offer("restart", restart) end
 				offer(stays and "no_stay" or "stay", function()
 					stays = not stays
 					save()
@@ -1068,7 +1076,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, held = held, origin_of = function(at)
+		end, cut = pasted.cut, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.origin_of and o.origin_of(path) or nil
 		end, open_link = o.open_link, download_from = pasted.download, stop_copying = pasted.stop_copying, clock = o.clock, written = o.written, share = share and function(path, own)
@@ -1104,6 +1112,13 @@ function M.new(o)
 			local path = o.file_with(name, content)
 			return path and handing.address_of(path)
 		end, add = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, came_forward = function(own)
+			if o.versions and not has_newer then
+				o.versions.check(function()
+					if has_newer then return end
+					has_newer = true
+					own.say("A new version is available.")
+				end)
+			end
 			if is_starting or is_ending or all[#all] == own then return end
 			for i, one in ipairs(all) do if one == own then
 				table.remove(all, i)
