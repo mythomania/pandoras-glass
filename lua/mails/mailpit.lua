@@ -6,6 +6,7 @@
 --   mailpit.sender({ tools, connection, from }) -> a mail.MailSender. from: a mail.Person: who all of it is from
 local hash = require("web.hash")
 local mailpit = require("services.mailpit")
+local finding = require("mails.finding")
 local mails = require("mails.mail")
 local message = require("mails.message")
 local outcomes = require("services.outcomes")
@@ -16,13 +17,14 @@ local times = require("services.times")
 local M = {}
 
 --: MailboxOptions = { tools = results.Tools, connection = services.Connection, poll_ms = Number }
---: SenderOptions = { tools = results.Tools, connection = services.Connection, from = mails.Person }
+--: SenderTools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(SenderTools, results.Tools)
+--: SenderOptions = { tools = SenderTools, connection = services.Connection, from = mails.Person }
 --: local Mail = mails.Mail
 --: local Nothing = results.Nothing
 --: Summaries = List(mailpit.MessageSummary)
 
 -- What it finds is more than what was asked for, so that has to be looked at again: `fits`.
---: Wanted = { query = Optional(String), fits = Function({ Mail }, { Boolean }) }
 
 -- How many mails are told at a time.
 local PART = 50
@@ -121,7 +123,7 @@ function M.mailbox(options)
 		--: is(labels, List(String))
 		local message_id = about.MessageID or ""
 		local made = { is_same_as = function(other) return known[other] == id end, sender = about.From and person(about.From), recipients = persons(about.To), copy_recipients = persons(about.Cc), hidden_recipients = persons(about.Bcc), subject = about.Subject or "",
-			message_id = message_id ~= "" and "<" .. message_id .. ">" or "", arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
+			reference = message_id ~= "" and { message_id = "<" .. message_id .. ">", earlier_message_ids = {} } or nil, arrived_at_unix_seconds = times.seconds(about.Created or "") or 0, is_read = is_read,
 			labels = labels, set_labels = function(wanted, told) return set_labels(id, about, is_read, wanted, told) end,
 			read = function(told)
 				-- Its other ways to read one mark it as read.
@@ -169,8 +171,8 @@ function M.mailbox(options)
 
 	-- Mails that came or went since the last part have moved the others, so it begins with one that was told before.
 	-- before: the ids of all that were told, or left out, and newest: when the newest of them came; nil at first.
-	local function list(wanted, from, before, newest, told)
-		--: is(wanted, Wanted)
+	local function list(query, from, before, newest, told)
+		--: is(query, Optional(String))
 		--: is(from, Number)
 		--: is(before, Set(String))
 		--: is(newest, Optional(Number))
@@ -178,7 +180,7 @@ function M.mailbox(options)
 		local steps = results.steps()
 		local function look(at)
 			--: is(at, Number)
-			ask(steps, wanted.query, at, PART, told, function(found)
+			ask(steps, query, at, PART, told, function(found)
 				local first = found[1]
 				if at > 0 and not (first and before[first.ID or ""]) then return look(math.max(0, at - PART)) end
 				local all, ids, last = {}, {}, newest or first and came_at(first) or 0
@@ -186,8 +188,7 @@ function M.mailbox(options)
 				for id in pairs(before) do ids[id] = true end
 				for _, one in ipairs(found) do
 					if not before[one.ID or ""] and came_at(one) <= last then
-						local mail_ = told_mail(one)
-						if wanted.fits(mail_) then all[#all + 1] = mail_ end
+						all[#all + 1] = told_mail(one)
 						ids[one.ID or ""] = true
 					end
 				end
@@ -196,54 +197,43 @@ function M.mailbox(options)
 					before, newest = ids, last
 					return look(at + PART - 1)
 				end
-				told(results.part(all, function(more) return list(wanted, at + PART - 1, ids, last, more) end))
+				told(results.part(all, function(more) return list(query, at + PART - 1, ids, last, more) end))
 			end)
 		end
 		--: is_function(look, { Number }, {})
 		look(from)
 		return steps.running
 	end
-	--: is_function(list, { Wanted, Number, Set(String), Optional(Number), results.Told(results.Part(Mail)) }, { results.Running })
+	--: is_function(list, { Optional(String), Number, Set(String), Optional(Number), results.Told(results.Part(Mail)) }, { results.Running })
 
-	return { name = "Mailpit", is_for = "inbox", list_mails = function(told) return list({ query = nil, fits = function() return true end }, 0, {}, nil, told) end, search = function(wanted, told)
-		--: is(wanted, mails.Search)
-		--: is(told, results.Told(results.Part(Mail)))
-		local problem = mails.problem_of_search(wanted)
-		if problem then return results.later(tools, told, results.failed(problem)) end
-		local query, has_quote = {}, false
-		--: is(query, List(String))
+	return { name = "Mailpit", is_for = "inbox", list_mails = function(told) return list(nil, 0, {}, nil, told) end, find = function(wanted, told) return finding.find(tools, function(narrowed, hear)
+		--: is(narrowed, finding.Narrowed)
+		--: is(hear, results.Told(results.Part(Mail)))
+		local query = {} --: is(query, List(String))
 		local function add(prefix, value)
 			--: is(prefix, String)
 			--: is(value, Optional(String))
-			if not value then return end
-			has_quote = has_quote or value:find('"', 1, true) ~= nil
-			query[#query + 1] = '"' .. prefix .. value .. '"'
+			if value then query[#query + 1] = '"' .. prefix .. value .. '"' end
 		end
 		-- It takes the U+FEFF away only once it has looked for "to:" or "-" at the beginning.
-		add("\239\187\191", wanted.words)
-		add("from:", wanted.sender)
-		-- To, Cc, and more than these.
-		add("addressed:", wanted.recipient)
-		add("subject:", wanted.subject)
-		add("tag:", wanted.label)
-		if has_quote then return results.later(tools, told, results.failed("Mailpit can't search for quotation marks")) end
-		if wanted.is_read ~= nil then query[#query + 1] = wanted.is_read and "is:read" or "is:unread" end
+		add("\239\187\191", narrowed.word)
+		add("from:", narrowed.sender)
+		-- To, Cc, Bcc and Reply-To.
+		add("addressed:", narrowed.recipient)
+		add("subject:", narrowed.subject)
+		add("tag:", narrowed.label)
+		if narrowed.is_read ~= nil then query[#query + 1] = narrowed.is_read and "is:read" or "is:unread" end
 		local function add_time(prefix, seconds)
 			--: is(prefix, String)
 			--: is(seconds, Optional(Number))
 			-- It takes ten digits to be seconds since 1970, and what it can't read it leaves out.
 			if seconds and seconds >= 1e9 and seconds < 1e10 - 1 then query[#query + 1] = ("%s%d"):format(prefix, seconds) end
 		end
-		local sender, recipient, before = wanted.sender, wanted.recipient, wanted.arrived_before_unix_seconds
-		add_time("after:", wanted.arrived_since_unix_seconds)
+		local before = narrowed.arrived_before_unix_seconds
+		add_time("after:", narrowed.arrived_since_unix_seconds)
 		add_time("before:", before and before + 1)
-		return list({ query = #query > 0 and table.concat(query, " ") or nil, fits = function(one)
-			--: is(one, Mail)
-			local from = one.sender
-			return mails.arrived_in(wanted, one) and (not sender or from ~= nil and mails.names({ from }, sender))
-				and (not recipient or mails.names(one.recipients, recipient) or mails.names(one.copy_recipients, recipient))
-		end }, 0, {}, nil, told)
-	end, follow_new_mails = function(given)
+		return list(#query > 0 and table.concat(query, " ") or nil, 0, {}, nil, hear)
+	end, wanted, told) end, follow_new_mails = function(given)
 		--: is(given, results.Follower(Mail))
 		local steps, is_over, follower = results.steps(), false, results.steady(given)
 		-- The newest mails that were told, and when the newest of them came; nil: not looked yet.
@@ -321,11 +311,11 @@ function M.sender(options)
 		for i, one in ipairs(mail.hidden_recipients) do hidden[i] = one.address end
 		for i, one in ipairs(mail.attachments) do attachments[i] = { Filename = one.name, ContentType = one.content_type, Content = hash.base64(one.content), ContentID = nil } end
 		local answered = mail.replies_to
-		if answered and answered.message_id ~= "" then headers["In-Reply-To"], headers.References = answered.message_id, answered.message_id end
+		if answered then headers["In-Reply-To"], headers.References = answered.message_id, table.concat(message.reference(mail, "").earlier_message_ids, " ") end
 		return mailpit.SendMessageParams(options.connection, { body = { From = { Email = from.address, Name = from.name }, To = to, Cc = cc, Bcc = hidden,
-			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = nil, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
-			-- It takes all or none.
-			local sent = { not_sent_to = {} } --: is(sent, mails.SentMail)
+			Subject = message.one_line(mail.subject), Text = mail.text, Attachments = attachments, Headers = headers, HTML = mail.html, ReplyTo = nil, Tags = nil } }, outcomes.expect(true, told, function()
+			-- It takes all or none, and doesn't tell which Message-ID it has given the mail.
+			local sent = { not_sent_to = {}, reference = nil, sent_at_unix_seconds = options.tools.unix_time() } --: is(sent, mails.SentMail)
 			told(results.done(sent))
 		end))
 	end }

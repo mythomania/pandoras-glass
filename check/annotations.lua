@@ -178,7 +178,7 @@ return function(types)
 			if node.type == "String" then
 				return types.literal(node.value)
 			elseif node.type == "Table" then
-				return declare("record", node, function() end, true)
+				return declare("record", node, function() end)
 			elseif node.type == "Name" then
 				if named(node, true) and constructors[node.name] then
 					return wrong_arguments(node, node.name)
@@ -189,7 +189,7 @@ return function(types)
 			elseif node.type ~= "Call" or node.callee.type ~= "Name" and node.callee.type ~= "Index" then
 				return fail(node, messages.value_as_type(text(node)))
 			end
-			local constructor = node.callee.type == "Name" and named(node.callee, true) and constructors[node.callee.name]
+			local constructor = named(node.callee, true) and constructors[node.callee.name]
 			if not constructor then
 				local type = named(node.callee, false, true)
 				if type and type.kind == "constructor" then
@@ -264,13 +264,13 @@ return function(types)
 			return result
 		end
 
-		-- is_inside: it isn't a declaration, but a part of another type
-		function declare(name, node, begin, is_inside)
+		function declare(name, node, begin)
 			local outer = params_read
 			params_read = {}
 			depth = depth + 1
 			local type = (node.type == "Table" and read_table or read_union)(name, node, begin)
-			if is_inside and #params_read > 0 then
+			if #params_read > 0 then
+				-- Only a part of another type can have some.
 				type = depends_on(type, params_read)
 				for _, param in ipairs(params_read) do
 					if not outer[param] then
@@ -288,7 +288,7 @@ return function(types)
 		local function declare_constructor(name, node, begin)
 			local func = node.func
 			local last = func.body[1]
-			if #func.params == 0 or func.vararg or node.method or #func.body ~= 1 or last.type ~= "Return" or #last.values ~= 1 then
+			if #func.params == 0 or func.vararg or #func.body ~= 1 or last.type ~= "Return" or #last.values ~= 1 then
 				fail(node, messages.type_function(name))
 				return nil
 			end

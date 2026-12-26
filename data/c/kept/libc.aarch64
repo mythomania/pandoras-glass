@@ -1,9 +1,9 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version musl 1.2.6
-entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
+entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input a4db0ceabc917439 data/c/claims/libc/looked-up.claims
+input 12b494267363f23b data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -72,6 +72,7 @@ input - data/c/libc/aarch64/sys/syscall.h
 input - data/c/libc/aarch64/sys/time.h
 input - data/c/libc/aarch64/sys/types.h
 input - data/c/libc/aarch64/sys/wait.h
+input - data/c/libc/aarch64/sys/xattr.h
 input - data/c/libc/aarch64/termios.h
 input - data/c/libc/aarch64/time.h
 input - data/c/libc/aarch64/unistd.h
@@ -124,6 +125,7 @@ input 568aa2be797ed3a3 data/c/libc/sys/syscall.h
 input f24cc4cf40b34af8 data/c/libc/sys/time.h
 input d6ad81aa6c0ccefe data/c/libc/sys/types.h
 input 4b499e80ef9bf512 data/c/libc/sys/wait.h
+input 4cc71f2b4a3c9035 data/c/libc/sys/xattr.h
 input 18aaafe311b19f41 data/c/libc/termios.h
 input 7270d06eeea12e62 data/c/libc/time.h
 input 7b8aa8b34d5a07b0 data/c/libc/unistd.h
@@ -164,7 +166,7 @@ input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
 input 3630ff5bb6d056ba lua/bind/core.lua
 input 63b8016c20bfcc20 lua/bind/declarations.lua
-input 8a275b95ff6bfb55 lua/bind/derive.lua
+input 9ec2efedae40ba34 lua/bind/derive.lua
 input a3ccc8998c9f2663 lua/bind/deriving.lua
 input d021fd7ffc9a9f5a lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua
@@ -227,9 +229,13 @@ needs inotify_rm_watch	declare inotify_rm_watch;kind Descriptor;
 needs iovec	declare type_iovec;layout iovec;
 needs kill	declare kill;
 needs landlock_ruleset_attr	declare type_landlock_ruleset_attr;layout landlock_ruleset_attr;
+needs lgetxattr	declare lgetxattr;
 needs link	declare link;
 needs listen	declare listen;kind Descriptor;
+needs llistxattr	declare llistxattr;
+needs lremovexattr	declare lremovexattr;
 needs lseek	declare lseek;kind Descriptor;
+needs lsetxattr	declare lsetxattr;
 needs lstat	declare type_stat;declare lstat;layout stat;
 needs memfd_create	declare release_close;declare memfd_create;kind Descriptor;release close;
 needs mkdir	declare mkdir;
@@ -339,74 +345,78 @@ call inotify_add_watch	16067 674
 call inotify_init1	16742 668
 call inotify_rm_watch	17411 610
 call kill	18022 521
-call link	18544 477
-call listen	19022 580
-call lseek	19603 726
-call lstat	20330 552
-call memfd_create	20883 714
-call mkdir	21598 605
-call open	22204 708
-call open.O_CREAT	22913 927
-call opendir	23841 549
-call pipe2	24391 856
-call poll	25248 893
-call posix_openpt	26142 675
-call posix_spawn	26818 1065
-call posix_spawn_file_actions_addchdir_np	27884 617
-call posix_spawn_file_actions_addclose	28502 607
-call posix_spawn_file_actions_adddup2	29110 1065
-call posix_spawn_file_actions_addopen	30176 928
-call posix_spawn_file_actions_destroy	31105 613
-call posix_spawn_file_actions_init	31719 590
-call posix_spawnattr_destroy	32310 567
-call posix_spawnattr_init	32878 555
-call posix_spawnattr_setflags	33434 668
-call prctl.PR_SET_NO_NEW_PRIVS	34103 901
-call prctl.PR_SET_PDEATHSIG	35005 515
-call prctl.PR_SET_SECCOMP	35521 992
-call pread	36514 885
-call ptsname_r	37400 732
-call pwrite	38133 837
-call read	38971 789
-call readdir	39761 555
-call readlink	40317 687
-call realpath	41005 662
-call recvmsg	41668 1071
-call rename	42740 485
-call renameat2	43226 892
-call rmdir	44119 441
-call sendmsg	44561 1083
-call setrlimit	45645 690
-call setsid	46336 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	46746 1005
-call setsockopt.SO_REUSEADDR	47752 943
-call setsockopt.TCP_NODELAY	48696 937
-call setusershell	49634 227
-call sigaddset	49862 658
-call sigemptyset	50521 531
-call sigismember	51053 658
-call sigpending	51712 528
-call sigprocmask	52241 1024
-call sigtimedwait	53266 1104
-call socket	54371 945
-call socketpair	55317 1083
-call stat	56401 548
-call statvfs	56950 570
-call strerror	57521 357
-call symlink	57879 489
-call sync	58369 211
-call syscall.SYS_ioctl	58581 921
-call syscall.SYS_landlock_create_ruleset	59503 1091
-call syscall.SYS_landlock_restrict_self	60595 785
-call syscall.SYS_pidfd_open	61381 759
-call tcgetattr	62141 701
-call tcsetwinsize	62843 689
-call tzset	63533 213
-call unlink	63747 444
-call unlockpt	64192 503
-call vhangup	64696 401
-call waitpid	65098 771
-call write	65870 740
+call lgetxattr	18544 746
+call link	19291 477
+call listen	19769 580
+call llistxattr	20350 769
+call lremovexattr	21120 519
+call lseek	21640 726
+call lsetxattr	22367 862
+call lstat	23230 552
+call memfd_create	23783 714
+call mkdir	24498 605
+call open	25104 708
+call open.O_CREAT	25813 927
+call opendir	26741 549
+call pipe2	27291 856
+call poll	28148 893
+call posix_openpt	29042 675
+call posix_spawn	29718 1065
+call posix_spawn_file_actions_addchdir_np	30784 617
+call posix_spawn_file_actions_addclose	31402 607
+call posix_spawn_file_actions_adddup2	32010 1065
+call posix_spawn_file_actions_addopen	33076 928
+call posix_spawn_file_actions_destroy	34005 613
+call posix_spawn_file_actions_init	34619 590
+call posix_spawnattr_destroy	35210 567
+call posix_spawnattr_init	35778 555
+call posix_spawnattr_setflags	36334 668
+call prctl.PR_SET_NO_NEW_PRIVS	37003 901
+call prctl.PR_SET_PDEATHSIG	37905 515
+call prctl.PR_SET_SECCOMP	38421 992
+call pread	39414 885
+call ptsname_r	40300 732
+call pwrite	41033 837
+call read	41871 789
+call readdir	42661 555
+call readlink	43217 687
+call realpath	43905 662
+call recvmsg	44568 1071
+call rename	45640 485
+call renameat2	46126 892
+call rmdir	47019 441
+call sendmsg	47461 1083
+call setrlimit	48545 690
+call setsid	49236 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	49646 1005
+call setsockopt.SO_REUSEADDR	50652 943
+call setsockopt.TCP_NODELAY	51596 937
+call setusershell	52534 227
+call sigaddset	52762 658
+call sigemptyset	53421 531
+call sigismember	53953 658
+call sigpending	54612 528
+call sigprocmask	55141 1024
+call sigtimedwait	56166 1104
+call socket	57271 945
+call socketpair	58217 1083
+call stat	59301 548
+call statvfs	59850 570
+call strerror	60421 357
+call symlink	60779 489
+call sync	61269 211
+call syscall.SYS_ioctl	61481 921
+call syscall.SYS_landlock_create_ruleset	62403 1091
+call syscall.SYS_landlock_restrict_self	63495 785
+call syscall.SYS_pidfd_open	64281 759
+call tcgetattr	65041 701
+call tcsetwinsize	65743 689
+call tzset	66433 213
+call unlink	66647 444
+call unlockpt	67092 503
+call vhangup	67596 401
+call waitpid	67998 771
+call write	68770 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -441,9 +451,13 @@ declare inotify_add_watch	int32_t @inotify_add_watch(int32_t, const char *, uint
 declare inotify_init1	int32_t @inotify_init1(int32_t) __asm__("inotify_init1");
 declare inotify_rm_watch	int32_t @inotify_rm_watch(int32_t, int32_t) __asm__("inotify_rm_watch");
 declare kill	int32_t @kill(int32_t, int32_t) __asm__("kill");
+declare lgetxattr	int64_t @lgetxattr(const char *, const char *, void *, uint64_t) __asm__("lgetxattr");
 declare link	int32_t @link(const char *, const char *) __asm__("link");
 declare listen	int32_t @listen(int32_t, int32_t) __asm__("listen");
+declare llistxattr	int64_t @llistxattr(const char *, void *, uint64_t) __asm__("llistxattr");
+declare lremovexattr	int32_t @lremovexattr(const char *, const char *) __asm__("lremovexattr");
 declare lseek	int64_t @lseek(int32_t, int64_t, int32_t) __asm__("lseek");
+declare lsetxattr	int32_t @lsetxattr(const char *, const char *, void *, uint64_t, int32_t) __asm__("lsetxattr");
 declare lstat	int32_t @lstat(const char *, void *) __asm__("lstat");
 declare memfd_create	int32_t @memfd_create(const char *, uint32_t) __asm__("memfd_create");
 declare mkdir	int32_t @mkdir(const char *, uint32_t) __asm__("mkdir");
@@ -535,27 +549,27 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	66611 466
-layout dirent	67078 864
-layout iovec	67943 1037
-layout landlock_ruleset_attr	68981 3979
-layout msghdr	72961 2792
-layout pollfd	75754 1642
-layout rlimit	77397 739
-layout siginfo_t	78137 2295
-layout sigset_t	80433 195
-layout sock_filter	80629 1692
-layout sock_fprog	82322 995
-layout stat	83318 3062
-layout statvfs	86381 1480
-layout termios	87862 817
-layout timespec	88680 759
-layout winsize	89440 1230
+layout cmsghdr	69511 466
+layout dirent	69978 864
+layout iovec	70843 1037
+layout landlock_ruleset_attr	71881 3979
+layout msghdr	75861 2792
+layout pollfd	78654 1642
+layout rlimit	80297 739
+layout siginfo_t	81037 2295
+layout sigset_t	83333 195
+layout sock_filter	83529 1692
+layout sock_fprog	85222 995
+layout stat	86218 3062
+layout statvfs	89281 1480
+layout termios	90762 817
+layout timespec	91580 759
+layout winsize	92340 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 90671
+values 93571
 
 -- accept4
 local core, library = ...
@@ -1240,6 +1254,31 @@ return function(pid, sig)
 	return o1
 end
 
+-- lgetxattr
+local core, library = ...
+local C = library.find("lgetxattr")
+
+return function(path, name, val)
+	core.text("lgetxattr, path", path)
+	core.text("lgetxattr, name", name)
+	core.memory("lgetxattr, val", library.layouts.Bytes, val, 0)
+	core.writable(val)
+	local size_size = val.length
+	core.whole("lgetxattr, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or val.store.leads_back then call = core.calling(library, C, core.list(path, name, val)) end
+	core.errno[0] = 0
+	local result = call(path, name, val.p, size_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
 -- link
 local core, library = ...
 local C = library.find("link")
@@ -1282,6 +1321,53 @@ return function(fd, backlog)
 	return o1
 end
 
+-- llistxattr
+local core, library = ...
+local C = library.find("llistxattr")
+
+return function(path, list)
+	core.text("llistxattr, path", path)
+	if list ~= nil then
+		core.memory("llistxattr, list", library.layouts.Bytes, list, 0)
+		core.writable(list)
+	end
+	local size_size = (list and list.length or 0)
+	core.whole("llistxattr, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or list and list.store.leads_back then call = core.calling(library, C, core.list(path, list)) end
+	core.errno[0] = 0
+	local result = call(path, (list and list.p), size_size)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- lremovexattr
+local core, library = ...
+local C = library.find("lremovexattr")
+
+return function(path, name)
+	core.text("lremovexattr, path", path)
+	core.text("lremovexattr, name", name)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(path, name)) end
+	core.errno[0] = 0
+	local result = call(path, name)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
 -- lseek
 local core, library = ...
 local C = library.find("lseek")
@@ -1301,6 +1387,33 @@ return function(fd, offset, whence)
 		return nil, reason ~= 0 and reason or nil
 	end
 	local o1 = core.exact(result)
+	core.raise()
+	return o1
+end
+
+-- lsetxattr
+local core, library = ...
+local C = library.find("lsetxattr")
+local flags_masks = { 1, 2 }
+local flags_values = { [0] = true }
+
+return function(path, name, val, flags)
+	core.text("lsetxattr, path", path)
+	core.text("lsetxattr, name", name)
+	core.memory("lsetxattr, val", library.layouts.Bytes, val, 0)
+	core.flags("lsetxattr, flags", flags, flags_masks, 0, flags_values)
+	local size_size = val.length
+	core.whole("lsetxattr, size", size_size, 0, 9007199254740991)
+	local call = C
+	if library.callback_count > 0 or val.store.leads_back then call = core.calling(library, C, core.list(path, name, val)) end
+	core.errno[0] = 0
+	local result = call(path, name, val.p, size_size, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
 	core.raise()
 	return o1
 end
@@ -6106,6 +6219,8 @@ constant WORD_BIT	32
 constant WSTOPPED	2
 constant WUNTRACED	2
 constant W_OK	2
+constant XATTR_CREATE	1
+constant XATTR_REPLACE	2
 constant XCASE	4
 constant XTABS	6144
 constant X_OK	1

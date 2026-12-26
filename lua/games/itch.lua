@@ -1,0 +1,126 @@
+-- The games that somebody has installed with itch.io's app, through its butler (net.butlerd).
+--
+--   itch(options) -> a game.Library. options:
+--     tools. connect(answer, hear) -> a Connection: net.butlerd's, a new one for each game that runs, as what it says in between belongs to none else
+--     accept_license(text) -> whether the user has accepted it: what a game shows before it runs the first time
+--
+-- Closing its connection ends a game, so it ends with this program, too. Games that are web pages need somebody to show them, which isn't here: they are "failed".
+local butlerd = require("services.butlerd")
+local games = require("games.game")
+local json = require("web.json")
+local outcomes = require("services.outcomes")
+local results = require("results")
+local schema = require("net.schema")
+local services = require("net.service")
+local times = require("services.times")
+
+--: Connect = Function({ Function({ String, schema.Fields }, { Optional(json.Json) }), Function({ String, schema.Fields }, {}) }, { services.Connection })
+--: Options = { tools = results.Tools, connect = Connect, accept_license = Function({ String }, { Boolean }) }
+--: local Told = results.Told(results.Nothing)
+--: local Running = results.Running
+
+return function(options)
+	--: is(options, Options)
+	local tools, plays = options.tools, {}
+	--: is(plays, Map(String, List(games.Play)))
+	local connection = options.connect(function() return nil end, function() end)
+
+	local function launch(cave_id, told)
+		--: is(cave_id, String)
+		--: is(told, results.Told(games.Play))
+		local waiting, ending, is_told, is_asked = {}, nil, false, false
+		--: is(waiting, List(Told)); is(ending, Optional(results.Result(results.Nothing)))
+		local mine = plays[cave_id] or {}
+		plays[cave_id] = mine
+		local play = nil
+		--: is(play, Optional(games.Play))
+		local own = options.connect(function(name, arguments)
+			if name == "AcceptLicense" then return { is = "object", fields = { accept = options.accept_license(schema.text(arguments.text) or "") } } end
+			-- The first way is the one that whoever made it put first.
+			if name == "PickManifestAction" then return { is = "object", fields = { index = 0 } } end
+			return nil
+		end, function(name)
+			local new = play
+			if name ~= "LaunchRunning" or is_told or not new then return end
+			is_told = true
+			mine[#mine + 1] = new
+			told(results.done(new))
+		end)
+		local function close() if own.close then own.close() end end
+		local function wait(hear)
+			--: is(hear, Told)
+			local result = ending
+			if result then return results.later(tools, hear, result) end
+			waiting[#waiting + 1] = hear
+			return { stop = function() for i, one in ipairs(waiting) do if one == hear then return table.remove(waiting, i) end end end }
+		end
+		--: is_function(wait, { Told }, { Running })
+		local made = { wait_for_end = wait, quit = function(hear)
+			is_asked = true
+			close()
+			return wait(hear)
+		end } --: is(made, games.Play)
+		play = made
+		local call = butlerd.Launch(own, { caveId = cave_id }, function(_, outcome)
+			local result = (outcome.is == "answer" or is_asked) and results.nothing or outcomes.trouble(outcome, true)
+			ending = result
+			for i, one in ipairs(mine) do if one == made then
+				table.remove(mine, i)
+				break
+			end end
+			for _, hear in ipairs(waiting) do hear(result) end
+			tools.wake(close, tools.now_ms())
+			if is_told then return end
+			is_told = true
+			if result.is == "done" then told(results.done(made)) else told(result) end
+		end)
+		return { stop = function()
+			is_told = true
+			call.stop()
+			close()
+		end }
+	end
+	--: is_function(launch, { String, results.Told(games.Play) }, { Running })
+
+	local function entry_of(cave)
+		--: is(cave, butlerd.Cave)
+		local id, game, stats, info = cave.id, cave.game, cave.stats, cave.installInfo
+		local title = game and game.title
+		if not id or not title then return nil end
+		local about, last = games.about(title), stats and stats.lastTouchedAt
+		about.description = game and game.shortText or ""
+		about.played_seconds = stats and stats.secondsRun
+		about.last_played_unix_seconds = last and times.seconds(last) or nil
+		about.size_bytes = info and info.installedSize
+		return { about = about, game = { launch = function(told) return launch(id, told) end, list_plays = function(told)
+			local some = {}
+			--: is(some, List(games.Play))
+			for i, one in ipairs(plays[id] or {}) do some[i] = one end
+			return results.later(tools, told, results.done(some))
+		end }, install = nil, uninstall = function(told)
+			return butlerd.Uninstall_Perform(connection, { caveId = id }, function(_, outcome) if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end end)
+		end, saves = nil, list_mods = nil, language = nil, ways = {} }
+	end
+	--: is_function(entry_of, { butlerd.Cave }, { Optional(games.Entry) })
+
+	return { name = "itch.io", list_games = function(told)
+		local steps, all = results.steps(), {}
+		--: is(all, List(games.Entry))
+		local function ask(cursor)
+			--: is(cursor, Optional(String))
+			steps.now(butlerd.Fetch_Caves(connection, { limit = 100, cursor = cursor }, function(answer, outcome)
+				if outcome.is ~= "answer" or not answer then return told(outcomes.trouble(outcome, false)) end
+				for _, one in ipairs(answer.items or {}) do
+					local entry = entry_of(one)
+					if entry then all[#all + 1] = entry end
+				end
+				local more = answer.nextCursor
+				if more and more ~= "" then return ask(more) end
+				told(results.with_losses(all, {}))
+			end))
+		end
+		--: is_function(ask, { Optional(String) }, {})
+		ask(nil)
+		return steps.running
+	end }
+end

@@ -14,7 +14,8 @@
 --   Types with content in them, such as Message, are there once more under the same name: the same, but Content instead of the text. The functions are there, too.
 --     A password isn't there at all
 --   whole_Message(message) -> the chat.Message that this was, if the watcher got all of its content; else nil
---   visit(call, visitor): hands over all things that the call has in it, whether it was called on them, given them, or told them: { File = function(file) end }
+--   visit(call, visitor): hands over all things that the call has in it, whether it was called on them, given them, or told them: { File = function(file) end }. If two of the
+--     interfaces in it have a File, theirs are folder_File and page_File
 --   to_text(call) -> a line for people. It has the beginnings of the content that was kept
 --
 --   Content: "left out": only how many bytes. In an interface, results.Content and results.Password say what is content
@@ -32,7 +33,7 @@ local M = {}
 --: LeftOut = { is = "left out", size_bytes = Number }
 --: Content = OneOf(Kept, LeftOut)
 --: SeenLogin = { user_name = String }
---: function SomeOf(T) return { items = List(T), has_more = Boolean } end
+--: function SomeOf(T) return { items = List(T), losses = List(SeenLoss), has_more = Boolean } end
 --: HeardStarted = { is = "started", can_have_missed_some = Boolean }
 --: function HeardOne(T) return { is = "heard", value = T } end
 --: HeardInterrupted = { is = "interrupted", why = String }
@@ -51,6 +52,8 @@ M.number = { wrap = same, unwrap = same, note = same } --: is(M.number, Kind(Num
 M.boolean = { wrap = same, unwrap = same, note = same } --: is(M.boolean, Kind(Boolean, Boolean))
 M.nothing = { wrap = same, unwrap = same, note = same } --: is(M.nothing, Kind(results.Nothing, results.Nothing))
 M.login = { wrap = same, unwrap = same, note = function(login) return { user_name = login.user_name } end } --: is(M.login, Kind(results.Login, SeenLogin))
+
+M.loss = { wrap = same, unwrap = same, note = same } --: is(M.loss, Kind(results.Loss, results.Loss))
 
 function M.content(is_kept)
 	--: is(is_kept, Boolean)
@@ -90,12 +93,27 @@ function M.optional(kind)
 end
 --: is_function(M.optional, { Kind(T, N) }, { Kind(Optional(T), Optional(N)) })
 
+--: SeenLoss = { what = String, content = Optional(Content), why = String }
+--: function SeenWithLosses(T) return { value = T, losses = List(SeenLoss) } end
+-- What was lost in somebody's words is content, which nobody can ask for, as losses have no place of their own in an interface.
+local function seen_losses(losses)
+	--: is(losses, List(results.Loss))
+	local all = {} --: is(all, List(SeenLoss))
+	for i, loss in ipairs(losses) do
+		local content = loss.content
+		local seen = nil --: is(seen, Optional(Content))
+		if content then seen = { is = "left out", size_bytes = #content } end
+		all[i] = { what = loss.what, content = seen, why = loss.why }
+	end
+	return all
+end
+--: is_function(seen_losses, { List(results.Loss) }, { List(SeenLoss) })
 function M.with_losses(kind)
 	--: is(kind, Kind(T, N))
 	return { wrap = function(value) return { value = kind.wrap(value.value), losses = value.losses } end, unwrap = function(value) return { value = kind.unwrap(value.value), losses = value.losses } end,
-		note = function(value) return { value = kind.note(value.value), losses = value.losses } end }
+		note = function(value) return { value = kind.note(value.value), losses = seen_losses(value.losses) } end }
 end
---: is_function(M.with_losses, { Kind(T, N) }, { Kind(results.WithLosses(T), results.WithLosses(N)) })
+--: is_function(M.with_losses, { Kind(T, N) }, { Kind(results.WithLosses(T), SeenWithLosses(N)) })
 
 -- make(result): the Call, with that
 function M.called(call, kind, began, make)
@@ -129,8 +147,8 @@ function M.listed(call, kind, began, make, part)
 	local list = M.list(kind)
 	local parts = { unwrap = same, wrap = function(some)
 		local more = some.list_more
-		return { items = list.wrap(some.items), list_more = more and M.listed(more, kind, began, make, part + 1) or nil }
-	end, note = function(some) return { items = list.note(some.items), has_more = some.list_more ~= nil } end } --: is(parts, Kind(results.Part(T), SomeOf(N)))
+		return { items = list.wrap(some.items), losses = some.losses, list_more = more and M.listed(more, kind, began, make, part + 1) or nil }
+	end, note = function(some) return { items = list.note(some.items), losses = seen_losses(some.losses), has_more = some.list_more ~= nil } end } --: is(parts, Kind(results.Part(T), SomeOf(N)))
 	return M.called(call, parts, began, function(result) return make(part, result) end)
 end
 --: is_function(M.listed, { Function({ results.Told(results.Part(T)) }, { results.Running }), Kind(T, N), Began(C), Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }), Number }, { Function({ results.Told(results.Part(T)) }, { results.Running }) })
@@ -187,7 +205,7 @@ function M.walk_list(walk) return function(value, visitor) for _, one in ipairs(
 function M.walk_optional(walk) return function(value, visitor) if value ~= nil then walk(value, visitor) end end end
 --: is_function(M.walk_optional, { Function({ N, V }, {}) }, { Function({ Optional(N), V }, {}) })
 function M.walk_losses(walk) return function(value, visitor) walk(value.value, visitor) end end
---: is_function(M.walk_losses, { Function({ N, V }, {}) }, { Function({ results.WithLosses(N), V }, {}) })
+--: is_function(M.walk_losses, { Function({ N, V }, {}) }, { Function({ SeenWithLosses(N), V }, {}) })
 function M.walk_some(walk) return function(value, visitor) for _, one in ipairs(value.items) do walk(one, visitor) end end end
 --: is_function(M.walk_some, { Function({ N, V }, {}) }, { Function({ SomeOf(N), V }, {}) })
 function M.walk_result(walk) return function(value, visitor)
@@ -216,6 +234,10 @@ function M.boolean_text(value)
 end
 function M.nothing_text() return "" end
 --: is_function(M.nothing_text, { results.Nothing }, { String })
+function M.loss_text(value)
+	--: is(value, results.Loss)
+	return M.quoted(value.what .. ": " .. value.why)
+end
 function M.login_text(value)
 	--: is(value, SeenLogin)
 	return "Login { user_name = " .. M.quoted(value.user_name) .. " }"
@@ -232,18 +254,38 @@ function M.list_text(to_text) return function(value)
 	return "{ " .. table.concat(all, ", ") .. " }"
 end end
 --: is_function(M.list_text, { Function({ N }, { String }) }, { Function({ List(N) }, { String }) })
+-- What isn't there, and an empty list, aren't told. text: of the value, where only nil gives "nil" and only an empty list "{  }"
+function M.field(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "nil" or text == "{  }" then return "" end
+	return ", " .. name .. " = " .. text
+end
+function M.fields(name, text)
+	--: is(name, String)
+	--: is(text, String)
+	if text == "" then return name end
+	return name .. " { " .. text:sub(3) .. " }"
+end
 function M.optional_text(to_text) return function(value)
 	if value == nil then return "nil" end
 	return to_text(value)
 end end
 --: is_function(M.optional_text, { Function({ N }, { String }) }, { Function({ Optional(N) }, { String }) })
-function M.losses_text(to_text) return function(value)
-	local all = { to_text(value.value) } --: is(all, List(String))
-	for _, loss in ipairs(value.losses) do all[#all + 1] = "lost " .. loss.what .. ": " .. loss.why end
+local function with_lost(text, losses)
+	--: is(text, String)
+	--: is(losses, List(SeenLoss))
+	local all = { text } --: is(all, List(String))
+	for _, loss in ipairs(losses) do
+		local content = loss.content
+		all[#all + 1] = "lost " .. loss.what .. (content and " (" .. M.content_text(content) .. ")" or "") .. ": " .. loss.why
+	end
 	return table.concat(all, "; ")
-end end
---: is_function(M.losses_text, { Function({ N }, { String }) }, { Function({ results.WithLosses(N) }, { String }) })
-function M.some_text(to_text) return function(value) return M.list_text(to_text)(value.items) .. (value.has_more and " and more" or "") end end
+end
+--: is_function(with_lost, { String, List(SeenLoss) }, { String })
+function M.losses_text(to_text) return function(value) return with_lost(to_text(value.value), value.losses) end end
+--: is_function(M.losses_text, { Function({ N }, { String }) }, { Function({ SeenWithLosses(N) }, { String }) })
+function M.some_text(to_text) return function(value) return with_lost(M.list_text(to_text)(value.items) .. (value.has_more and " and more" or ""), value.losses) end end
 --: is_function(M.some_text, { Function({ N }, { String }) }, { Function({ SomeOf(N) }, { String }) })
 function M.result_text(to_text) return function(value)
 	if value == nil then return "" end

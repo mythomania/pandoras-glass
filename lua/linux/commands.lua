@@ -4,7 +4,7 @@
 --     environment: "NAME=value", what every program gets; shut_in: a Wall, or nil: programs may then do all that the user may
 --   place(path, access) -> a Place (commands.places), which is what a program can be given
 --   open(path) -> a Program, or nil, why and a Refusal. path: absolute. Whoever has a Program can run that one and no other
---   Program: name
+--   Program: name. is_shut_in: whether a Wall is around it, so that it gets at nothing but the places it is given, and at the network only if a How says so
 --     run(call, how, on) -> a Run, or nil, why and a Refusal; call: of commands.words; how: How; on: On
 --   Run: write(bytes), finish_input(), waiting() -> bytes that the program hasn't taken yet
 --     hold(), go_on(): the program has to wait once its pipes are full, so nothing piles up here
@@ -365,7 +365,7 @@ return function(opts)
 		--: is(where, String)
 		if not path.is_abs(where) then return nil, "a program needs an absolute path", "wrong" end
 		if files.kind(where) ~= "file" then return nil, where .. " isn't there", "missing" end
-		return setmetatable({ path = where, name = where:match("[^/]*$") or where }, Program)
+		return setmetatable({ path = where, name = where:match("[^/]*$") or where, is_shut_in = opts.shut_in ~= nil }, Program)
 	end
 	--: is_function(M.open, { String }, { Optional(Program), Optional(String), Optional(Refusal) })
 

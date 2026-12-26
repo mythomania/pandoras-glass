@@ -1069,6 +1069,115 @@
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
+--: function c.lgetxattr(path, name, val, size)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:866")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_string(name)
+--:     documented("man-pages 6d4c5b67b948", "man2/getxattr.2:87")
+--      is a null-terminated string.
+--:   takes_any(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:619-620")
+--      if (error == 0 || error == sizeof(kname->name))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:617")
+--      strncpy_from_user(kname->name, name,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(val)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:810")
+--      if (ctx->size && copy_to_user(ctx->value, kvalue, error))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.llistxattr(path, list, size)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:992")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(list)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:943")
+--      if (size && copy_to_user(list, klist, error))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.lsetxattr(path, name, val, size, flags)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:726")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_string(name)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:89")
+--      An extended attribute name is a null-terminated string.
+--:   takes_any(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:619-620")
+--      if (error == 0 || error == sizeof(kname->name))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:617")
+--      strncpy_from_user(kname->name, name,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_length_of(size, val)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:95-98")
+--      binary data of specified length.
+--:     overrules("syzkaller a52fedbfba45", "man2/setxattr.2, which says so")
+--:   is_plain(val)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:95-98")
+--      binary data of specified length.
+--:   takes_any(val)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:95-98")
+--      binary data of specified length.
+--:   keeps_nothing(val)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:645")
+--      ctx->kvalue = vmemdup_user(ctx->cvalue, ctx->size);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:100-105")
+--      the extended attribute will be created if it does not exist,
+--:   is_flags(flags, XATTR_CREATE, XATTR_REPLACE)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:100-114")
+--      one of the following values can be specified in
+--: end
+
+--: function c.lremovexattr(path, name)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:1089")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_string(name)
+--:     documented("man-pages 6d4c5b67b948", "man7/xattr.7:40")
+--      Attribute names are null-terminated strings.
+--:   takes_any(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:619-620")
+--      if (error == 0 || error == sizeof(kname->name))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:617")
+--      strncpy_from_user(kname->name, name,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
 --: function c.symlink(old, new)
 --:   takes_any(old)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")

@@ -4,9 +4,14 @@
 --     tools: as linux.network has them. to(port) -> a Reach on this machine. program(path, arguments, environment): a Reach that starts it
 --     breakable(reach) -> a Reach, a function that breaks it and one that mends it
 --     commands: linux.commands', whose programs get no more of the environment than HOME, a directory of the world, and what is said there
+--     shut_in_commands(): the same, but its programs are shut in by bubblewrap (BWRAP): they get no network, and of the files only what they are given and where programs are. Its places are its own
 --     directory(): a new one: support.directory's
+--     finally(f): what close() calls, too, the last one first
 --     folder(path) -> a folder.Folder
 --     watcher: for a wrapper (lua/watching.lua), whose entries are the list `log`. texts_in_log()
+--     s3() -> a port, connect(reach): a server of S3
+--     format(name) -> such as "ZIP" and "7z"
+--     libarchive() -> a files.libarchive, or the test is skipped
 --     need(name, variable): where a program is: what the variable of the environment says, or in PATH. Without it the test is skipped
 --     serve(path, arguments, environment, port) -> { stop(), start() }: goes on once something listens there
 --     port(): one that nothing listens on
@@ -30,7 +35,7 @@ function M.new(support)
 	end
 	local tools = { now_ms = processes.now_ms, unix_time = processes.unix_time, wake = sockets.wake, decoder = support.zlib.decoder, random = random }
 	local dial = require("linux.dialing")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
-	local world = { tools = tools, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
+	local world = { tools = tools, c = c, memory = memory, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
 	-- What a log has of all that is wrapped with this watcher: the entries of watching.entries, but no content.
 	world.log = {}
@@ -85,6 +90,7 @@ function M.new(support)
 			open = {}
 		end, function() is_broken = false end
 	end
+	function world.finally(f) closing[#closing + 1] = f end
 	function world.directory()
 		local own = support.directory()
 		closing[#closing + 1] = own.remove
@@ -92,7 +98,8 @@ function M.new(support)
 	end
 	local home = world.directory()
 	world.home = home.path
-	world.commands = require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" } })
+	local function commands(wall) return require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" }, shut_in = wall }) end
+	world.commands = commands(nil)
 	local watching = require("linux.watching")({ c = c, memory = memory, socket = sockets })
 	local disk = require("linux.folders")({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets, now_ms = processes.now_ms, watch = watching.file })
 	world.folder = disk.at
@@ -105,6 +112,38 @@ function M.new(support)
 		if not path then support.skip("there is no " .. name .. " (" .. variable .. ")") end
 		return assert(support.files.realpath(path)):match("^.*/") .. name
 	end
+	local shut_in = nil
+	function world.shut_in_commands()
+		shut_in = shut_in or commands({ path = world.need("bwrap", "BWRAP"), reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } })
+		return shut_in
+	end
+	-- A server of S3 with an empty bucket "things" -> its port, and connect(reach) -> a connection for it
+	function world.s3()
+		local own, port = world.directory(), world.port()
+		support.run(5, "mkdir", own.path .. "/things")
+		world.serve(world.need("versitygw", "VERSITYGW"), { "--port", "127.0.0.1:" .. port, "--access", "made-up", "--secret", "also made up", "--quiet", "posix", own.path }, {}, port)
+		local read = assert(require("net.smithy").read(assert(require("web.json").read(support.read(support.root .. "/data/net/s3.json"), 100))))
+		local sign = require("net.sigv4").sign({ id = "made-up", secret = "also made up", region = "us-east-1", service = read.signs_as, host = "127.0.0.1:" .. port }, tools.unix_time)
+		return port, function(reach) return require("net.routes").connect(tools, reach, read.about, read.routes, { base = "", headers = {}, failure = read.failure, sign = sign }) end
+	end
+	-- libarchive, as files.libarchive has it
+	local start = require("apart.libraries").libraries({ c = c, memory = memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = sockets, now_ms = processes.now_ms, log = function(text) problems[#problems + 1] = text end })
+	function world.libarchive()
+		local path = support.program("LIBARCHIVE")
+		if not path then support.skip("there is no libarchive (LIBARCHIVE)") end
+		path = assert(support.files.realpath(path))
+		return require("files.libarchive")(tools, function() return start({ how = "archives", name = "libarchive", version = "", path = path, directories = {}, library = path, may = require("apart.libraries").nothing(), more = {} }) end)
+	end
+	-- A Format of lua/files/formats by its name
+	function world.format(name)
+		local own = { memory = memory }
+		for key, value in pairs(tools) do own[key] = value end
+		if name == "7z" or name == "RAR" then return require("files.formats.solid")({ tools = tools, libarchive = world.libarchive() }, name) end
+		if name == "zstd" or name == "xz" or name == "bzip2" then return require("files.formats.packed")({ tools = tools, libarchive = world.libarchive() }, name) end
+		local make = name == "ZIP" and require("files.formats.zip") or name == "tar" and require("files.formats.tar") or name == "gzip" and require("files.formats.gzip") or name == "asar" and require("files.formats.asar")
+			or name == "Windows program" and require("files.formats.windows_program") or name == "Linux program" and require("files.formats.linux_program")
+		return make(own)
+	end
 	function world.run(is_done, what)
 		local last = processes.now_ms() + PATIENCE_MS
 		while not is_done() do
@@ -114,6 +153,8 @@ function M.new(support)
 		end
 	end
 
+	-- Those given out: one that nothing listens on yet could be given twice.
+	local given = {}
 	function world.port()
 		while true do
 			count = count + 1
@@ -125,7 +166,10 @@ function M.new(support)
 				if stream then stream:close() end
 			end)
 			world.run(function() return is_free ~= nil end)
-			if is_free then return port end
+			if is_free and not given[port] then
+				given[port] = true
+				return port
+			end
 		end
 	end
 
@@ -180,11 +224,24 @@ function M.new(support)
 		if result.is ~= "done" then error(result.is .. ": " .. (result.why or ""), 2) end
 		return result.value
 	end
+	-- What has to be done at the end besides, the last first.
+	function world.at_close(finish) closing[#closing + 1] = finish end
 	function world.close()
 		for i = #closing, 1, -1 do closing[i]() end
 		closing = {}
 	end
 	return world
+end
+
+-- One more of `impls`, as "name_watched": the same, but own[field] is wrapped with wrap(thing, watcher) (lua/watching.lua). So a wrapper is seen to be what
+-- it wraps.
+function M.add_watched(impls, name, wrap, field)
+	local make = impls[name]
+	impls[name .. "_watched"] = function(world)
+		local own = make(world)
+		own[field] = wrap(own[field], world.watcher)
+		return own
+	end
 end
 
 -- The tests of a file: each of `checks` for each of `impls`, as "check_name_of_impl". make(world) gives what the checks get after the world.

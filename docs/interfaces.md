@@ -37,7 +37,8 @@ now. It goes on by itself, and tells `started` again then, with whether somethin
 said on the way, there is none.
 
 **Done, but something was lost.** That isn't an outcome of its own, as most functions can't lose anything, and who asks them shouldn't have to
-think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it.
+think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it. Which one it is, in the words of whoever wrote it, is the `content` of a loss and nowhere else, so that a log can leave it out.
+A `Part` of a list has `losses`, too: what else would be there, but can't be read. Without them, whoever looks for an event would take "it can't be read" for "there is none".
 
 **Something has to be asked in between.** Nothing asks by itself. The function tells what it needs as its value, with a function to go on: a merge tells
 `conflicted`, with the conflicts and `finish`; sending versions tells `needs login`, with `go_on(login, told)`. So its type says that it can ask, the
@@ -66,11 +67,11 @@ watcher, and so do those of all that it gives out, such as the files in it. One 
 there in the wrapper. A thing that is given back, as in `file.move_to`, is unwrapped before the impl gets it.
 
 **A watcher is told what really happened, not a text about it**: which function, on which thing, with what, and the Result as it is. Each function has
-a type for that, and a log of folders has entries of any of them:
+a type for that, and a log of folders has entries of any of them, also of those that are declared in another interface, such as File:
 
-    File_replace = { does = "folder.File.replace", on = folder.File, given = watching.Content, result = Optional(results.Result(folder.File)) }
+    File_replace = { does = "file.File.replace", on = file.File, given = watching.Content, result = Optional(results.Result(file.File)) }
 
-`does` tells the types apart, so after `if call.does == "folder.File.replace"` the typechecker knows the rest. One log for several interfaces takes
+`does` tells the types apart, so after `if call.does == "file.File.replace"` the typechecker knows the rest. One log for several interfaces takes
 `OneOf(folder_watched.Call, chat_watched.Call)`, and nothing of that is lost. Text is made by whoever shows an entry, with `folder_watched.to_text(call)`
 or in another way.
 
@@ -81,7 +82,8 @@ or in another way.
   changed and the same functions. Names, addresses and why something failed aren't content. `results.Password(String)` is never there.
   This is about what is in an entry: a File in it can still be read, as that is a right.
 - **All that was done with one thing** is found with `visit(call, { File = function(file) … end })`, which hands over the files in a call, and
-  `file.is_same_as(other)`. That is about the place, so a file with a new name is another one. `lua/folders/file_log.lua` follows a file through its names.
+  `file.is_same_as(other)`. That holds under whatever name it had by then, so `lua/folders/file_log.lua` needs nothing else. What another program renames is only known
+  to be the same file where the disk says so.
 
 A wrapper for all interfaces can't be a function that the typechecker accepts: it would have to replace functions with any
 parameters in tables with any fields, and there is no `any`. What it does with one function it can: `lua/watching.lua` has that once, for any
@@ -92,15 +94,79 @@ wrote. A test writes the wrappers again and fails if one differs.
 
 Each is in its file, with what it promises. Why they are so:
 
-**Folder** (disk, SFTP, WebDAV, S3, ZIP). `add_file` never overwrites. `replace` and `remove` fail if the file isn't the one that was listed any
-more, so nothing is lost that nobody has seen. Only an empty folder can be removed: removing all that is in it is done with
-`folder.remove_with_contents`, so each removal goes through the interface and is seen by who watches. Reading a part is everywhere, and
-writing in pieces where something can be put together over there. Renaming and moving, links, programs and hearing of changes are optional.
-A disk is reached through a process of its own, so that a slow one doesn't stop the program.
+### Files
+
+What a file is, what holds it, and what is in it are three questions, each with an interface of its own.
+
+**File** (`lua/files/file.lua`) has content, and what is known about it: how large it is, when it was changed, and any **properties** that somebody or some
+program gave it, such as a tag, a rating or who is on a picture. A property is a `property.Property` (docs/finding.md), as with everything that can be found. It knows no name and no place: the same file can be in two folders, have ten tags, and be a part of an
+album. `replace` fails if the file isn't the one that was told any more, so nothing is lost that nobody has seen. What only looks at files, such as a
+printer or a picture viewer, depends on this and nothing else.
+
+**What holds files:**
+
+- **Collection** (`lua/files/collection.lua`: our own store, TMSU, a disk with extended attributes, S3 with its tags, the parts of a program) is asked for files by what
+  is known about them, with `find(wanted, told)`. So it's a `finding.Findable(File)`, and one search over everything takes it as it is. A file can turn up in any number of them, and in one of them for any number of reasons.
+- **Folder** (`lua/folders/folder.lua`: disk, SFTP, WebDAV, S3, ZIP, tar, 7z, RAR, asar) is the special case in which each has one name, and folders are in each other.
+  What is told is a **PlacedFile**: the name, what can be done with the place, such as `rename` and `move_to`, and in the field `file` the File. Only what is about folders
+  depends on it.
+
+**Taking away and deleting.** `file.remove_property(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
+`file.delete_everywhere` deletes the file, whatever has it. It isn't there where that can't be done, as for a file with several names on a disk: nobody knows the others.
+
+**Changing a file and then its place.** `file.replace` tells a new File, and knows nothing of places. `placed.rename`, `placed.move_to` and `placed.remove` still work after it,
+as they fail only for what somebody else has changed: a change through this very `placed.file` is one's own, also if it was made further inside, in an archive that the file is. So
+whoever is handed only the File can change it, and whoever has the place needn't be told. Another PlacedFile of the same place, told by listing once more, knows nothing of that and fails,
+as before.
+
+**One file, several names.** On a disk a file can be at several places (hard links). `is_same_as` asks for the same file, `is_same_place` for the same place: after
+renaming it's the same file at another place, and after deleting it and making a new one another file at the same place. `folder.add_same_file` gives a file one more place.
+Such a file can't be replaced: the disk can only do that at one of its places, in one step. So `replace` is nil then, and `placed.make_separate` gives that place a
+file of its own. A symbolic link is a Link, and nothing follows it.
+
+**What is in a file** (`lua/files/inside.lua`). A ZIP is a file and holds files. That isn't a kind of file but a way of looking at it, so nothing says "archive" where a
+File is told. A **Format** takes a File and tells what is in it that way:
+
+| | is | written back |
+|---|---|---|
+| gzip, zstd, xz, bzip2 | one content: a File | yes |
+| tar, ZIP (jar, docx), asar | a Folder | yes |
+| 7z, RAR | a Folder | no |
+| exe (PE), ELF | a Collection: sections, resources, and what is behind the end | no |
+
+- `inside.find_formats(formats, file, told)` tries the formats that it's handed on the content. There can be several, and none is preferred: an installer is a
+  program with a ZIP behind it.
+- What comes out are ordinary Files and Folders, and what goes in is any File. So a tar.zst is two formats that know nothing of each other, on any depth and wherever the outermost
+  file is. Nothing looks inside by itself, so an archive that contains itself is one more file.
+- **Changing something inside** replaces the file around it, and that the one around it, up to the outermost, which is replaced in one step. So all of it is there or
+  nothing. Where one of them can't be replaced, what is in it can't be changed either: the functions aren't there.
+- **`file.loses_if_changed`** says beforehand what breaks by changing a file, such as the signature of a jar, also of one further out.
+- **C code never sees a stranger's archive inside the program.** Our own code reads ZIP, tar, gzip, asar, PE and ELF. 7z, RAR and zstd are read by libarchive, in a process of its own for
+  each archive that is being read (`lua/apart/archives.lua`). It has no files, no network and no other programs, only the bytes that it asks for, so whatever a broken archive does to it, the result is a
+  failed `read`. It ends by itself when nobody has read on for a while.
+- **`file.unpacks_before_bytes`** says what it costs to begin in the middle: nil if any part can be read right away, and otherwise how many bytes come
+  before its first one. Reading on where the last part ended never starts over.
+
+**Archives come from strangers.** What a Folder can't hold as it's meant isn't hidden: `problems` says it.
+
+| | what becomes of it |
+|---|---|
+| a name that leads out ("../a", "/a") | isn't there; in `problems`; kept if the archive is changed |
+| two with one name | the last one is there, as when unpacking; the others are in `problems`, and kept |
+| a name that is a file and a folder | the folder is there; as above |
+| a link that leads out | is a Link that says so. Nothing follows it, and `copy_folder` leaves it out and tells that as a loss |
+| something that unpacks to terabytes | sizes that are told are only what the archive says. `read` fails above 256 MB, reading in pieces can be stopped, and `copy_folder` takes `most_bytes` |
+| more content than was said, or less | fails |
+| entries that share their bytes, as in small ZIPs that unpack to petabytes | the ZIP fails; in an asar they still share them after a change |
+| an archive in itself | is a File in it |
+| encrypted | is there, and reading it fails and says so |
 
 **Mailbox**, **MailAccount** and **MailSender** (IMAP; SMTP; Mailpit's API). Whoever may read one mailbox needn't get the others. Reading and
 sending are often two servers, and a script that sends a report needs no mailbox. Reading a mail doesn't mark it as read. `remove_for_good`
 says what it does, and `move_to_trash` is only there where there is a trash. `send_mail` tells whom it won't go to, as a server can refuse some and take the others.
+A mail that is a draft has `draft`, to read it as a new mail and to put another in its place; what a new mail can't have is told as lost. Sending one needs
+both rights, the mailbox and the sender, so it's a function that takes both (`lua/mails/sending_drafts.lua`). Once it's sent, the result is "done", even if the copy or
+removing the draft failed: that is told as lost, since trying again would send it twice.
 
 **Chat** (IRC; Matrix). What was said before is optional, as IRC gives it to nobody. Those who
 follow hear what was said, edited, removed and reacted to. A text that is too long, or has lines where there are none, fails: several messages are
@@ -111,7 +177,44 @@ nothing, can be taken back the same way, and means the same whether a program ke
 isn't saved, or if a file that is ignored, and so in no version, is in the way. Which changes to save is a choice of what `list_unsaved` told: how git
 keeps that choice is its own matter. In Subversion what is saved is seen by all at once, so `is_seen_by_others` says that, and there
 is nothing to send. Merging and what others have saved can end in conflicts, which are a value like any other.
+Another repository is reached over HTTP with a login that is asked for, or over SSH only if the impl was handed that, with its keys and the servers that are known. A server that
+isn't known fails: whether to trust it isn't asked yet.
 
 **Printer** (IPP; PDF files in any Folder). `print_pdf` tells `done` when the paper is there, not when the printer has taken it, and stopping it
 cancels the job. That can take long, so `list_problems` says what somebody has to see to. Copies, sides, paper, trays and pages are values to
 choose from, as far as the printer says that it has them.
+
+**Game** (`lua/games/game.lua`: Steam, run-game, itch through its butler, desktop entries, and games of this program such as minesweeper). `game.launch()` starts
+it, and all that takes, such as Steam's number, a path or nothing at all, is in the function. Nothing is there that games are handed to. What is known about a game (`About`)
+is something else than the game: one can know a cover and a playtime without having it, so `entry.game` is nil until it's installed. `launch` is `unclear` where nobody can see
+whether it runs, as with a program from the menu that hands over to another one. Its saves are a Folder, so copying them is what copying folders is; `games.saves` only sees to it
+that the game isn't running, and that what was there is kept.
+
+**Calendar**, **TaskList** and **AddressBook** (CalDAV, CardDAV, one file, a folder of files, todo.txt; birthdays as a calendar; people from mails as an address book). An event that
+repeats is told as each time that it happens, and what is about all of them is in `event.series`: `event.change` is for this one, `series.change_all` and
+`series.change_from_here` for the others, so nobody is asked "this one or all" by a question that a program has to answer. A time says how it was planned: by the clocks of a place, by those on the wall wherever
+one is, or whole days. Free times and conflicts are functions over any calendars. An invitation is a mail with a calendar in it (`lua/calendars/invitations.lua`): made of a calendar and a sender, and
+no interface of its own. So is what a page announces: `lua/calendars/on_pages.lua` makes events of it.
+
+**Web** (`lua/pages/page.lua`: as the server sent it; in Chromium). A page is text, links, forms and facts, which is what it says for programs. A service on the web isn't
+one more page to its users: mail on the web is a Mailbox, and a shop a Store. This is what such an impl is made of where there is nothing better.
+
+**Downloads** (own; aria2; Transmission). They outlive the program, so they're a list and not a Running. For something that is only wanted now, there is `downloads.saving`.
+
+**Feed** (Atom, RSS, JSON Feed; yt-dlp). A blog, a podcast and a channel with videos are the same: entries, some with media that can be saved.
+
+**Store** (Steam; itch.io; any shop whose pages say what they sell). It finds and shows, and tells where a person can buy. Games one has are a Library, not a store.
+
+**Accounts** (statements of banks as CAMT.053, MT940, OFX and tables; hledger). Read only. An Amount has its currency and no fraction, and amounts of two currencies don't add up.
+
+**What costs something** isn't built, as no program here may pay. If it ever is: a function tells an Offer with its Amount and `go_on(amount, told)`, as with all that has to be asked in
+between, and it fails unless exactly that amount is given back, also if the price has changed since. So no code pays without having been told a price, and who
+answers is up to whoever calls.
+
+**Places**, **Ways** and **Weather** (a map in a file; Nominatim, OSRM; Open-Meteo, MET Norway). Three interfaces, as one can have each without the others. A Position is
+two numbers. Weather services learn it only to two digits, about a kilometer.
+
+**Model** (`lua/language_models/model.lua`: OpenAI's way of asking, which llama.cpp and others have, too; Anthropic's). A question with all that was said before, and an answer in parts. It says why it ended,
+since one that is too long or refused reads like a whole one. It can do nothing: what it writes is text, and no function of this program is called because of it.
+
+**Finding and bookmarks** are the same for all of these: docs/finding.md.

@@ -8,10 +8,12 @@
 -- removing it is removed, too.
 -- There's no writing in pieces, as a PUT is one request with all of it, and most servers don't take a part; nor links, programs, or being told of changes.
 local dav = require("services.dav")
+local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
 local http = require("net.http")
 local outcomes = require("services.outcomes")
+local places_of = require("folders.places")
 local results = require("results")
 local services = require("net.service")
 
@@ -22,6 +24,7 @@ local services = require("net.service")
 --: local Nothing = results.Nothing
 -- tag: differs once the content does.
 --: Found = { path = String, is_folder = Boolean, size = Number, changed_at = Optional(Number), tag = String }
+--: Latest = { found = Found }
 
 local PROPERTIES = { prop = { "resourcetype", "getcontentlength", "getlastmodified", "getetag" } }
 --: is(PROPERTIES, dav.Propfind_propfind)
@@ -51,9 +54,7 @@ return function(options)
 	--: is(options, Options)
 	local tools, connection = options.tools, options.connection
 	local M = {}
-	-- Where each folder is that was given out, for what is moved into one.
-	local places = weak_map() --: is(places, Map(folders.Folder, String))
-	local files = weak_map() --: is(files, Map(folders.File, String))
+	local places = places_of.new()
 
 	local function href(path)
 		--: is(path, String)
@@ -82,13 +83,14 @@ return function(options)
 		return results.failed("there is something called " .. name .. " already")
 	end
 
-	-- before: what it's to replace, or nil if there has to be nothing.
-	local function write(path, name, content, before, told)
+	-- before: what it's to replace, or nil if there has to be nothing. make: of what is there then.
+	local function write(path, name, content, before, make, told)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(content, String)
 		--: is(before, Optional(Found))
-		--: is(told, results.Told(folders.File))
+		--: is(make, Function({ Found }, { T }))
+		--: is(told, results.Told(T))
 		local steps = results.steps()
 		local part = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
 		local function give_up(trouble)
@@ -113,7 +115,7 @@ return function(options)
 					return give_up(outcomes.trouble(outcome, true))
 				end
 				look(steps, path, function() told({ is = "unclear", why = "it was written, but can't be found" }) end, function(now)
-					if now then told(results.done(M.file(name, now))) else told({ is = "unclear", why = "it was written, but isn't there" }) end
+					if now then told(results.done(make(now))) else told({ is = "unclear", why = "it was written, but isn't there" }) end
 				end)
 			end))
 		end
@@ -122,13 +124,15 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(write, { String, String, String, Optional(Found), results.Told(folders.File) }, { Running })
+	--: is_function(write, { String, String, String, Optional(Found), Function({ Found }, { T }), results.Told(T) }, { Running })
 
 	local function remove(path, told)
 		--: is(path, String)
 		--: is(told, results.Told(Nothing))
 		return dav.delete(connection, { href = href(path) }, function(_, outcome)
-			if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
+			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+			places.removed((path:gsub("/$", "")))
+			told(results.nothing)
 		end)
 	end
 	--: is_function(remove, { String, results.Told(Nothing) }, { Running })
@@ -160,6 +164,7 @@ return function(options)
 						if outcome.is == "refused" and outcome.code == "412" then return told(there(to_name)) end
 						return told(outcomes.trouble(outcome, true))
 					end
+					places.renamed((path:gsub("/$", "")), to)
 					look(steps, target, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, function(moved)
 						if moved then next_(moved) else told({ is = "unclear", why = "it was done, but it isn't there" }) end
 					end)
@@ -173,27 +178,24 @@ return function(options)
 	local function into(place, told)
 		--: is(place, folders.NewPlace)
 		--: is(told, Function({ results.Trouble }, {}))
-		local own = places[place.folder]
-		if own then return own .. place.name end
+		local own = places.path_of(place.folder)
+		if own then return own .. "/" .. place.name end
 		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
 		return nil
 	end
 	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}) }, { Optional(String) })
 
-	function M.file(name, found)
+	-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+	function M.file(name, found, latest)
 		--: is(name, String)
 		--: is(found, Found)
+		--: is(latest, Latest)
 		local path = found.path
-		local function renamed(to, to_name, told)
-			--: is(to, String)
-			--: is(to_name, String)
-			--: is(told, results.Told(folders.File))
-			return rename(path, name, found, to, to_name, told, function(now) told(results.done(M.file(to_name, now))) end)
-		end
-		--: is_function(renamed, { String, String, results.Told(folders.File) }, { Running })
-		local own = {
-			is = "file", name = name, is_same_as = function(other) return files[other] == path end, size_bytes = found.size, changed_at_unix_seconds = found.changed_at,
+		return places.file(path, {
+			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, loses_if_changed = {},
 			read = function(told)
+				local problem = files.problem_of_size(found.size)
+				if problem then return results.later(tools, told, results.failed(problem)) end
 				return dav.get(connection, { href = href(path) }, outcomes.expect(false, told, function(answer)
 					--: is(answer, dav.Get_gives)
 					told(results.done(answer.content or ""))
@@ -217,7 +219,30 @@ return function(options)
 				end)
 				return steps.running
 			end,
-			replace = function(content, told) return write(path, name, content, found, told) end,
+			replace = function(content, told)
+				return write(path, name, content, found, function(now)
+					latest.found = now
+					return M.file(name, now, latest)
+				end, told)
+			end,
+		})
+	end
+	--: is_function(M.file, { String, Found, Latest }, { files.File })
+
+	function M.placed(name, found)
+		--: is(name, String)
+		--: is(found, Found)
+		local path, latest = found.path, { found = found }
+		--: is(latest, Latest)
+		local function renamed(to, to_name, told)
+			--: is(to, String)
+			--: is(to_name, String)
+			--: is(told, results.Told(folders.PlacedFile))
+			return rename(path, name, latest.found, to, to_name, told, function(now) told(results.done(M.placed(to_name, now))) end)
+		end
+		--: is_function(renamed, { String, String, results.Told(folders.PlacedFile) }, { Running })
+		return places.placed(path, {
+			is = "file", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
 			rename = function(to, told) return renamed(path:sub(1, #path - #name) .. to, to, told) end,
 			move_to = function(place, told)
 				local to = into(place, told)
@@ -227,16 +252,14 @@ return function(options)
 			remove = function(told)
 				local steps = results.steps()
 				look(steps, path, told, function(now)
-					if not now or now.is_folder or now.tag ~= found.tag then return told(results.failed(name .. " was changed since")) end
+					if not now or now.is_folder or now.tag ~= latest.found.tag then return told(results.failed(name .. " was changed since")) end
 					steps.now(remove(path, told))
 				end)
 				return steps.running
 			end,
-		} --: is(own, folders.File)
-		files[own] = path
-		return own
+		})
 	end
-	--: is_function(M.file, { String, Found }, { folders.File })
+	--: is_function(M.placed, { String, Found }, { folders.PlacedFile })
 
 	local function list(path, told)
 		--: is(path, String)
@@ -248,7 +271,7 @@ return function(options)
 			for _, response in ipairs(answer.response or {}) do
 				local found = read(response)
 				local name = found and found.path:sub(1, #path) == path and found.path:sub(#path + 1):match("^([^/]+)/?$")
-				if found and name then items[#items + 1] = found.is_folder and M.subfolder(path .. name .. "/", name) or M.file(name, found) end
+				if found and name then items[#items + 1] = found.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, found) end
 			end
 			told(results.done(items))
 		end))
@@ -265,7 +288,7 @@ return function(options)
 			return rename(path, name, nil, to, to_name, told, function() told(results.done(M.subfolder(to .. "/", to_name))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
-		local own = folders.subfolder(name, M.folder(path), function(other) return places[other] == path end, function(told)
+		return places.subfolder((path:gsub("/$", "")), folders.subfolder(name, M.folder(path), { is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
 			local steps = results.steps()
 			-- To delete one is to delete all that is in it.
 			steps.now(list(path, function(listed)
@@ -274,19 +297,17 @@ return function(options)
 				steps.now(remove(path, told))
 			end))
 			return steps.running
-		end, function(to, told) return renamed(path:sub(1, -#name - 2) .. to, to, told) end, function(place, told)
+		end, rename = function(to, told) return renamed(path:sub(1, -#name - 2) .. to, to, told) end, move_to = function(place, told)
 			local to = into(place, told)
 			if not to then return { stop = function() end } end
 			return renamed(to, place.name, told)
-		end)
-		places[own] = path
-		return own
+		end }))
 	end
 	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
 	function M.folder(path)
 		--: is(path, String)
-		local own = {
+		return places.folder((path:gsub("/$", "")), {
 			list = function(told)
 				return list(path, function(listed)
 					if listed.is == "done" then told(results.part(listed.value, nil)) else told(listed) end
@@ -295,7 +316,7 @@ return function(options)
 			add_file = function(file, told)
 				local problem = folders.problem_of_name(file.name)
 				if problem then return results.later(tools, told, results.failed(problem)) end
-				return write(path .. file.name, file.name, file.content, nil, told)
+				return write(path .. file.name, file.name, file.content, nil, function(now) return M.placed(file.name, now) end, told)
 			end,
 			add_folder = function(name, told)
 				local problem = folders.problem_of_name(name)
@@ -313,9 +334,7 @@ return function(options)
 				end)
 				return steps.running
 			end,
-		} --: is(own, folders.Folder)
-		places[own] = path
-		return own
+		})
 	end
 	--: is_function(M.folder, { String }, { folders.Folder })
 

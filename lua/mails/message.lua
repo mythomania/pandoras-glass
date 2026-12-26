@@ -1,10 +1,13 @@
 -- What a mail is on its way: RFC 5322, with MIME (RFC 2045 to 2047, RFC 2231).
 --
 --   message.read(bytes) -> a mail.MailContent. What can't be understood is left as it is: strangers wrote it
+--   message.draft(bytes, mail) -> what was written there, as a mail.NewMail to go on with, and what of it that can't have. mail: the mail.Mail, for whom it's for
 --   message.words(text) -> a header's value as UTF-8, whatever RFC 2047 has made of it
 --   message.one_line(text) -> a header's value with a blank for each line break and the like, as message.write has it
 --   message.write(mail, from, stamp) -> bytes. mail: a mail.NewMail; hidden recipients aren't named. from: a mail.Person
---     stamp: { unix_time, unique, shows_hidden }: unique: letters and digits that no other mail has. shows_hidden: names them after all, in a draft
+--     stamp: { unix_time, message_id, shows_hidden }: message_id: from message.new_id, or that of the same mail. shows_hidden: names them after all, in a draft
+--   message.new_id(from, unique) -> a message_id. unique: letters and digits that no other mail has
+--   message.reference(mail, message_id) -> the mail.Reference to a NewMail that was sent with it
 --   message.day(seconds) -> "1-Jan-2026", in UTC
 --
 -- Characters: UTF-8, ASCII, ISO 8859-1 and Windows-1252. In any other set, what isn't ASCII becomes U+FFFD.
@@ -12,12 +15,13 @@ local hash = require("web.hash")
 local http = require("net.http")
 local json = require("web.json")
 local mails = require("mails.mail")
+local results = require("results")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
 --: Headers = Map(String, String)
---: Stamp = { unix_time = Number, unique = String, shows_hidden = Optional(Boolean) }
+--: Stamp = { unix_time = Number, message_id = String, shows_hidden = Optional(Boolean) }
 
 -- How deep parts may be in parts.
 local DEEPEST = 20
@@ -27,7 +31,7 @@ local WINDOWS = { 0x20AC, 0x81, 0x201A, 0x192, 0x201E, 0x2026, 0x2020, 0x2021, 0
 local WESTERN = { ["iso-8859-1"] = true, ["windows-1252"] = true, latin1 = true, ["us-ascii"] = true, ascii = true, [""] = true }
 --: is(WESTERN, Set(String))
 
-local function to_utf8(text, set)
+function M.to_utf8(text, set)
 	--: is(text, String)
 	--: is(set, String)
 	if not text:find("[\128-\255]") or json.is_utf8(text) and (set == "utf-8" or set == "utf8" or set == "us-ascii" or set == "") then return text end
@@ -46,7 +50,7 @@ local function to_utf8(text, set)
 	end
 	return (text:gsub("[\128-\255]", "\239\191\189"))
 end
---: is_function(to_utf8, { String, String }, { String })
+--: is_function(M.to_utf8, { String, String }, { String })
 
 local function from_equals(text)
 	--: is(text, String)
@@ -69,15 +73,15 @@ function M.words(text)
 		-- Blanks between two words aren't part of the text.
 		if raw_set and between:find("^%s*$") then between = "" end
 		if between ~= "" or set ~= raw_set then
-			out[#out + 1] = to_utf8(raw, raw_set or "")
+			out[#out + 1] = M.to_utf8(raw, raw_set or "")
 			raw = ""
 		end
-		out[#out + 1] = to_utf8(between, "")
+		out[#out + 1] = M.to_utf8(between, "")
 		raw, raw_set = raw .. (how:lower() == "b" and hash.from_base64(value) or from_equals((value:gsub("_", " ")))), set
 		at = to + 1
 	end
-	out[#out + 1] = to_utf8(raw, raw_set or "")
-	out[#out + 1] = to_utf8(text:sub(at), "")
+	out[#out + 1] = M.to_utf8(raw, raw_set or "")
+	out[#out + 1] = M.to_utf8(text:sub(at), "")
 	return table.concat(out)
 end
 --: is_function(M.words, { String }, { String })
@@ -145,7 +149,7 @@ local function parameters(value)
 			end
 			all = all .. one
 		end
-		found[name] = to_utf8(all, set)
+		found[name] = M.to_utf8(all, set)
 	end
 	return main:lower(), found
 end
@@ -200,7 +204,7 @@ function M.read(bytes)
 		body = decoded(body, (headers["content-transfer-encoding"] or ""):lower())
 		local name = about.filename or more.name
 		if place ~= "attachment" and not name and (kind == "text/plain" or kind == "text/html") then
-			local text = to_utf8(body, (more.charset or ""):lower()):gsub("\r\n", "\n")
+			local text = M.to_utf8(body, (more.charset or ""):lower()):gsub("\r\n", "\n")
 			-- Several are one after the other, as a list of recipients adds its footer.
 			if kind == "text/plain" then content.text = (content.text or "") .. text else content.html = (content.html or "") .. text end
 			return
@@ -211,6 +215,36 @@ function M.read(bytes)
 	return content
 end
 --: is_function(M.read, { String }, { mails.MailContent })
+
+local function ids(text)
+	--: is(text, String)
+	local all = {}
+	--: is(all, List(String))
+	for one in text:gmatch("<[^<>%s]+>") do all[#all + 1] = one end
+	return all
+end
+--: is_function(ids, { String }, { List(String) })
+
+function M.draft(bytes, mail)
+	--: is(bytes, String)
+	--: is(mail, mails.Mail)
+	local headers, content, losses = split(bytes), M.read(bytes), {}
+	--: is(losses, List(results.Loss))
+	local function lose(what)
+		--: is(what, String)
+		losses[#losses + 1] = { what = what, why = "a new mail doesn't have that here" }
+	end
+	if content.html and content.html:lower():find("[\"'(]%s*cid:") then lose("where the pictures in the text belong") end
+	if headers["reply-to"] then lose("that answers go to " .. M.words(headers["reply-to"])) end
+	local answered, earlier = ids(headers["in-reply-to"] or ""), {}
+	--: is(earlier, List(String))
+	local last = answered[#answered]
+	for _, one in ipairs(ids(headers.references or "")) do if one ~= last then earlier[#earlier + 1] = one end end
+	local new = { recipients = mail.recipients, copy_recipients = mail.copy_recipients, hidden_recipients = mail.hidden_recipients, subject = mail.subject, text = content.text or "", html = content.html,
+		attachments = content.attachments, replies_to = last and { message_id = last, earlier_message_ids = earlier } or nil } --: is(new, mails.NewMail)
+	return new, losses
+end
+--: is_function(M.draft, { String, mails.Mail }, { mails.NewMail, List(results.Loss) })
 
 -- Nothing that somebody gives can begin another header.
 function M.one_line(text)
@@ -287,6 +321,25 @@ function M.day(seconds)
 end
 --: is_function(M.day, { Number }, { String })
 
+function M.new_id(from, unique)
+	--: is(from, mails.Person)
+	--: is(unique, String)
+	return "<" .. unique .. "@" .. clean(from.address:match("@(.*)$") or "localhost") .. ">"
+end
+--: is_function(M.new_id, { mails.Person, String }, { String })
+function M.reference(mail, message_id)
+	--: is(mail, mails.NewMail)
+	--: is(message_id, String)
+	local earlier, answered = {}, mail.replies_to
+	--: is(earlier, List(String))
+	if answered then
+		for i, one in ipairs(answered.earlier_message_ids) do earlier[i] = one end
+		earlier[#earlier + 1] = answered.message_id
+	end
+	return { message_id = message_id, earlier_message_ids = earlier }
+end
+--: is_function(M.reference, { mails.NewMail, String }, { mails.Reference })
+
 function M.write(mail, from, stamp)
 	--: is(mail, mails.NewMail)
 	--: is(from, mails.Person)
@@ -302,20 +355,35 @@ function M.write(mail, from, stamp)
 	if stamp.shows_hidden and #mail.hidden_recipients > 0 then add("Bcc", persons(mail.hidden_recipients)) end
 	-- RFC 5322, section 3.6: a mail needs none of them.
 	add("Subject", encoded(mail.subject))
-	add("Message-ID", "<" .. stamp.unique .. "@" .. clean(from.address:match("@(.*)$") or "localhost") .. ">")
+	add("Message-ID", clean(stamp.message_id))
 	local answered = mail.replies_to
-	if answered and answered.message_id ~= "" then
+	if answered then
 		add("In-Reply-To", clean(answered.message_id))
-		add("References", clean(answered.message_id))
+		add("References", clean(table.concat(M.reference(mail, "").earlier_message_ids, " ")):gsub(" ", "\r\n "))
 	end
 	add("MIME-Version", "1.0")
-	local text = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" .. base64_lines((mail.text:gsub("\r?\n", "\r\n")))
+	local function written(kind, content)
+		--: is(kind, String)
+		--: is(content, String)
+		return "Content-Type: " .. kind .. "; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" .. base64_lines((content:gsub("\r?\n", "\r\n")))
+	end
+	--: is_function(written, { String, String }, { String })
+	local mark, html = "part-" .. stamp.message_id:gsub("[^%w]", ""):sub(1, 40), mail.html
+	local text = written("text/plain", mail.text)
+	if html then
+		local own = mark .. "-either"
+		local looks = written("text/html", html)
+		-- The last is the best (RFC 2046, section 5.1.4).
+		text = mail.text == "" and looks or 'Content-Type: multipart/alternative; boundary="' .. own .. '"\r\n\r\n--' .. own .. "\r\n" .. text .. "\r\n--" .. own .. "\r\n" .. looks .. "\r\n--" .. own .. "--"
+	end
 	if #mail.attachments == 0 then return table.concat(lines, "\r\n") .. "\r\n" .. text .. "\r\n" end
-	local mark = "part-" .. stamp.unique
 	add("Content-Type", 'multipart/mixed; boundary="' .. mark .. '"')
 	local parts = { table.concat(lines, "\r\n") .. "\r\n", text }
 	for _, one in ipairs(mail.attachments) do
-		parts[#parts + 1] = "Content-Type: " .. (one.content_type:match("^[%w!#$&^_.+-]+/[%w!#$&^_.+-]+$") or "application/octet-stream")
+		local kind, said = one.content_type:match("^([%w!#$&^_.+-]+/[%w!#$&^_.+-]+)(.*)$")
+		-- Parameters such as "; method=REQUEST", which others need to see an invitation in it.
+		for each in (said or ""):gmatch(";%s*([%w-]+=[%w!#$&^_.+-]+)") do kind = (kind or "") .. "; " .. each end
+		parts[#parts + 1] = "Content-Type: " .. (kind or "application/octet-stream")
 			.. "\r\nContent-Disposition: attachment; filename" .. parameter(one.name) .. "\r\nContent-Transfer-Encoding: base64\r\n\r\n" .. base64_lines(one.content)
 	end
 	return table.concat(parts, "\r\n--" .. mark .. "\r\n") .. "\r\n--" .. mark .. "--\r\n"
