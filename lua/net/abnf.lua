@@ -1184,7 +1184,7 @@ function M.speaker(grammar, options)
 		--: is(name, String)
 		--: is(value, Json)
 		local text = write_rule(name:lower(), value)
-		if not text then return nil, name .. " can't say " .. json.write(value):sub(1, 200) end
+		if not text then return nil, name .. " has no way to say this" end
 		return text, nil
 	end
 	--: is_function(write, { String, Json }, { Optional(String), Optional(String) })

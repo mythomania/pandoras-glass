@@ -5,6 +5,7 @@
 -- kind: abnf: all rules, or those of the sections, such as 9 or 3.8
 --       dtd: all declarations of elements and attributes. After each, "<!-- property -->" if the text describes it as one of WebDAV's
 --       methods: IANA's registry of HTTP's methods, as XML: each with whether it's safe and whether it's idempotent
+--       packets: numbers and binary packets, as the documents about SSH write them. After "->" those that the text after it names
 --       rnc: a schema in RELAX NG's compact form, from the first "namespace" on
 -- What looks like it and can't be read is told on stderr.
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
@@ -106,6 +107,65 @@ elseif kind == "rnc" then
 		if line:find("^%s+namespace ") then is_in = true end
 		if is_in and line:find("^%S") then break end
 		if is_in and line:find("%S") then io.write((line:gsub("^   ", "")), "\n") end
+	end
+elseif kind == "packets" then
+	io.write("# From ", path:match("[^/]*$"):gsub("%.txt$", ""):upper(), " by tools/net/extract.lua.\n")
+	for name, value in text:gmatch("#define%s+([%w_]+)%s+(%w+)") do io.write(name, " = ", value, "\n") end
+	local WORDS = { byte = true, boolean = true, uint32 = true, uint64 = true, string = true, mpint = true, ["name-list"] = true, ATTRS = true }
+	local done, before, i, last = {}, {}, 1, nil
+	-- What a packet is answered with is in the text after it.
+	local function answers()
+		if not last then return end
+		local found, seen = {}, {}
+		for name in table.concat(before, " "):gmatch("SSH_FXP_%u[%u_]*") do
+			if not seen[name] then
+				seen[name] = true
+				found[#found + 1] = name
+			end
+		end
+		last.after = found
+	end
+	local packets = {}
+	while i <= #lines do
+		local word, name = lines[i]:match("^%s+([%w-]+)%s+(%w[%w%s_/]*)")
+		if word and WORDS[word] and lines[i]:find("^%s*\t") then
+			answers()
+			local called = {}
+			-- The last paragraph that names one which wasn't there yet.
+			local paragraphs = {}
+			for one in (table.concat(before, "\n") .. "\n\n"):gmatch("(.-)\n%s*\n") do paragraphs[#paragraphs + 1] = one end
+			for j = #paragraphs, 1, -1 do
+				for one in paragraphs[j]:gmatch("SSH_FXP_%u[%u_]*") do
+					if not done[one] then
+						done[one] = true
+						called[#called + 1] = one
+					end
+				end
+				if #called > 0 then break end
+			end
+			last = { names = called, fields = {} }
+			packets[#packets + 1] = last
+			while lines[i]:find("%S") do
+				word, name = lines[i]:match("^%s+([%w-]+)%s+([%w%s_/]*%w)")
+				if word == "repeats" then last.fields[#last.fields + 1] = "repeated:"
+				elseif word and WORDS[word] then
+					local flag = name:match("present only if flag%s+([%w_]+)")
+					last.fields[#last.fields + 1] = word .. " " .. name:gsub("%s+present only.*", ""):gsub("[%s/]+", "-") .. (flag and " if " .. flag or "")
+				end
+				i = i + 1
+			end
+			before = {}
+		else
+			before[#before + 1] = lines[i]
+			i = i + 1
+		end
+	end
+	answers()
+	for _, one in ipairs(packets) do
+		if #one.names > 0 or #one.fields > 1 then
+			io.write("\n", #one.names > 0 and table.concat(one.names, " ") or "?", one.after and #one.after > 0 and " -> " .. table.concat(one.after, " ") or "", "\n")
+			for _, field in ipairs(one.fields) do io.write("  ", field, "\n") end
+		end
 	end
 elseif kind == "methods" then
 	for record in text:gmatch("<record.->(.-)</record>") do
