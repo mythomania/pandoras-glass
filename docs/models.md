@@ -335,9 +335,11 @@ which the user wants taken as a model of a constrained computer).
   size when the pointer rests, as letters are soft while they move and sharp at rest (screens.md, section 7). On lavapipe that is the difference between 240 ms
   (twice the size, for smooth edges) and 100 ms for a million triangles; on a card it's rarely needed. The window never waits for a frame: one order is
   on its way, the newest view replaces the one that waits, and the last frame stays on the screen meanwhile.
-- **Drawing with real indices** (`vkCmdDrawIndexed`) would run the vertex shader once for each vertex instead of three times for each triangle. Both
-  ways measured here run it 3 million times; an index buffer would run it 500,000 times, which could take most of lavapipe's 100 ms away. It adds an
-  index buffer and its rules, and isn't built: the built-in graphics doesn't need it, and lavapipe is the fallback.
+- **Real indices** (`vkCmdDrawIndexed`): the card reads the indices of a triangle list itself where they are 16 or 32 bits each, lie one after the
+  other at a multiple of their size, and, with 32 bits, the primitive has at most 2^24 vertices (Vulkan promises no larger index without
+  `fullDrawIndexUint32`). The records' buffer is the index buffer too, so nothing is copied. Strips, fans, 8-bit indices and the rest go through the
+  shader's lookup as before. A driver can then calculate a vertex once for the triangles that share it: on lavapipe the torus takes 72 to 81 ms per
+  picture with it at 800x600 and 102 to 116 without. The limit counts an indexed draw like any other, one vertex per index.
 - **The measured model is far from the 6 s** after which an order counts as hung, but a file can be made that isn't: the same mesh under many
   nodes, or large triangles behind each other. So a frame is split into several orders ("In which order", step 3).
 - **Reading back isn't needed where the window is painted on the same card.** The drawer's result is `{ image, picture }`: the pixels, and the number of
