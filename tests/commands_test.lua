@@ -376,6 +376,23 @@ function T.shut_in_it_sees_only_what_it_was_given()
 	eq(said:find("No such file", 1, true) ~= nil, true, said)
 end
 
+function T.limits_of_memory_and_time()
+	for _, walled in ipairs({ false, true }) do
+		local commands, place, done = programs(walled)
+		local program = open(commands, "sh", "SH")
+		local function run(script, limits) return select(3, done(program, words.call("sh", {}, { words.raw("-c"), words.raw(script) }), { directory = place, limits = limits })) end
+		-- A variable of 2^24 letters
+		local grow = "a=x; i=0; while [ $i -lt 24 ]; do a=$a$a; i=$((i+1)); done; exit 0"
+		eq(run(grow, { memory_bytes = 2 ^ 30 }).code, 0)
+		eq(run(grow, { memory_bytes = 2 ^ 24 }).code ~= 0, true)
+		local ending = run("while :; do :; done", { memory_bytes = 2 ^ 30, seconds = 0.3 })
+		eq(ending.is_too_long, true)
+		eq(ending.stopped, false)
+		eq(ending.ms >= 300 and ending.ms < 5000, true, ending.ms)
+		eq(run("exit 3", { memory_bytes = 2 ^ 30, seconds = 60 }).code, 3)
+	end
+end
+
 function T.the_pages_that_are_installed()
 	local git_path = found("git", "GIT")
 	local directory = git_path:gsub("/bin/[^/]*$", "") .. "/share/man"
