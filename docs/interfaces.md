@@ -119,6 +119,11 @@ as they fail only for what somebody else has changed: a change through this very
 whoever is handed only the File can change it, and whoever has the place needn't be told. Another PlacedFile of the same place, told by listing once more, knows nothing of that and fails,
 as before.
 
+**What was listed, and nothing else.** What a person does with an entry is done to the very thing that they saw, and fails if another one has its name by then. So an impl is told
+what was listed with every question, for folders, links and others as well as for files, and there is no way to leave it out. `told_by` says which thing it is, for whoever has only the
+values: it's `""` where a server says nothing that tells one folder from another, as SFTP and most WebDAV servers do. Looking and doing are two steps on nearly every system, so what is
+removed is given a name that nobody else knows first, and is looked at under that. What still can't be noticed is at the top of each impl (`lua/linux/disk_work.lua` for the disk).
+
 **One file, several names.** On a disk a file can be at several places (hard links). `is_same_as` asks for the same file, `is_same_place` for the same place: after
 renaming it's the same file at another place, and after deleting it and making a new one another file at the same place. `folder.add_same_file` gives a file one more place.
 Such a file can't be replaced: the disk can only do that at one of its places, in one step. So `replace` is nil then, and `placed.make_separate` gives that place a
@@ -230,7 +235,6 @@ As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **wha
 | `lua/web/kept.lua`, `page/web/kept.js` | `both`: the old answer, then the new one; in a window only the new one |
 | `lua/picture/tiles.lua`, `page/web/pictures.js`, `page/tiles.js` | pictures as small files or in tiles of fixed steps |
 | `lua/picture/looks.lua`, `lua/picture/thumbnails.lua` | small looks of files, kept on disk with those of other programs |
-| `lua/picture/small.lua` | pictures in the size that they're shown in; the tiles take its place |
 
 ### Things that give out things
 

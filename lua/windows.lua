@@ -7,8 +7,11 @@ local ffi = require("ffi")
 return function(opts)
 	assert(jit.arch == "x64", "no native libraries for " .. jit.arch)
 	local platform = "windows-x86_64"
+	-- What each Windows has. As the libraries' own table of imports calls them, in lowercase.
+	local provided = {}
+	for name in ("advapi32 bcrypt crypt32 dwmapi gdi32 imm32 kernel32 msvcrt mswsock ntdll ole32 shell32 shlwapi user32 userenv ws2_32"):gmatch("%S+") do provided[name .. ".dll"] = true end
 	local bind = require("bind.bind")({
-		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = platform, provided = {},
+		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = platform, provided = provided,
 		read = function(path)
 			local file = io.open(path, "rb")
 			local bytes = file and file:read("*a")

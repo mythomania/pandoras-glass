@@ -7,6 +7,8 @@
 --   large.scaling: how it's made larger and smaller (draw.scaling), or nil
 --   large.why: what went wrong when it was read last, or nil. changes: "" when there is something else to see
 --   large:stop(): nobody wants to see it any more
+--   larges.say_first(picture, begin): begin(told) gets a small one of the whole, such as what is kept of it (picture.looks): told(image or nil), once. That is seen until something of the
+--     picture itself is there. It's asked when somebody shows it
 --   larges.say_part(source, picture, part): it's this part of that one, so it has the same tiles
 local controls = require("ui.control")
 local display = require("draw.list")
@@ -29,6 +31,7 @@ local SHORTEST = 0.02
 --: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, read = Method({ pictures.Wanted, pictures.Shown }, { pictures.Request }) }
 --: extends(pictures.Picture, Source)
 --: extends(controls.Box, steps.Box)
+--: Begin = Function({ Function({ Optional(pictures.Image) }, {}) }, {})
 --: extends(pictures.Image, scaled.Image)
 --: Within = { of = Source, part = pictures.Part }
 
@@ -37,10 +40,17 @@ local room = steppeds.room(MOST)
 local Large = {}
 Large.__index = Large
 
--- shown: all that show it now.
---: Shared = { of = steppeds.Stepped(pictures.Image), shown = List(Large) }
+-- shown: all that show it now. first: what is seen before anything else is there.
+--: Shared = { of = steppeds.Stepped(pictures.Image), shown = List(Large), first = Optional(pictures.Image) }
 local shares = weak_map() --: is(shares, Map(Source, Shared))
 local within = weak_map() --: is(within, Map(Source, Within))
+local firsts = weak_map() --: is(firsts, Map(Source, Begin))
+
+function M.say_first(picture, begin)
+	--: is(picture, Source)
+	--: is(begin, Begin)
+	firsts[picture] = begin
+end
 
 function M.say_part(source, picture, part)
 	--: is(source, Source)
@@ -70,9 +80,19 @@ local function share_of(picture)
 			return function() request:cancel() end
 		end }
 	--: is(source, steppeds.Source(pictures.Image))
-	local new = { of = steppeds.new({ source = source, room = room, at_once = 1 }), shown = shown }
+	local new = { of = steppeds.new({ source = source, room = room, at_once = 1 }), shown = shown, first = nil }
 	--: is(new, Shared)
 	shares[picture] = new
+	local begin = firsts[picture]
+	if begin then
+		begin(function(image)
+			if not image then return end
+			-- Another program may have put something around it, or made it of another picture. Its sides are whole pixels, so they are off by up to one.
+			if math.abs(image.w * picture.height - image.h * picture.width) > max(picture.width, picture.height) then return end
+			new.first = image
+			new.of.changes:wrote("")
+		end)
+	end
 	return new
 end
 --: is_function(share_of, { Source }, { Shared })
@@ -118,6 +138,9 @@ function Large:draw(list, w, h, seen, scale)
 	local across, down = part.width / w, part.height / h
 	local x0, y0, x1, y1 = max(0, seen.x * across), max(0, seen.y * down), min(part.width, (seen.x + seen.w) * across), min(part.height, (seen.y + seen.h) * down)
 	local box = { x = part.x + x0, y = part.y + y0, w = x1 - x0, h = y1 - y0 }
+	-- Until the first tile is there. Not below one, since transparent parts would show both.
+	local before = self.shared.first
+	if before then list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = before, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down }) end
 	--: is(box, steps.Box)
 	list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "steps", of = of, number = self.number, x = -part.x / across, y = -part.y / down, w = whole.width / across, h = whole.height / down,
 		seen = box, scaling = self.scaling })

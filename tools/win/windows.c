@@ -458,6 +458,27 @@ static LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam,
 	case WM_MOVE:
 		own_say(WIN_WENT, window, NULL, NULL);
 		return 0;
+	case WM_SIZING: {
+		RECT *whole = (RECT *)lparam, frame = { 0 };
+		if (window->shape <= 0)
+			break;
+		with_frame(window, &frame);
+		int around_w = frame.right - frame.left, around_h = frame.bottom - frame.top, w = whole->right - whole->left - around_w, h = whole->bottom - whole->top - around_h;
+		bool is_side = wparam == WMSZ_LEFT || wparam == WMSZ_RIGHT, is_top = wparam == WMSZ_TOP || wparam == WMSZ_TOPLEFT || wparam == WMSZ_TOPRIGHT;
+		if (is_side || (wparam != WMSZ_TOP && wparam != WMSZ_BOTTOM && w < h * window->shape))
+			h = max(1, (int)(w / window->shape + 0.5));
+		else
+			w = max(1, (int)(h * window->shape + 0.5));
+		if (wparam == WMSZ_LEFT || wparam == WMSZ_TOPLEFT || wparam == WMSZ_BOTTOMLEFT)
+			whole->left = whole->right - w - around_w;
+		else
+			whole->right = whole->left + w + around_w;
+		if (is_top)
+			whole->top = whole->bottom - h - around_h;
+		else
+			whole->bottom = whole->top + h + around_h;
+		return TRUE;
+	}
 	case WM_GETMINMAXINFO: {
 		RECT rect = { 0, 0, window->least_w, window->least_h };
 		if (!window->least_w && !window->least_h)
@@ -848,6 +869,19 @@ GIVEN int win_window_least(win_window *window, int w, int h)
 	return own_there(least_there, &a);
 }
 
+static int shape_there(void *with)
+{
+	asked *a = with;
+	a->window->shape = *a->numbers;
+	return 0;
+}
+
+GIVEN int win_window_shape(win_window *window, double shape)
+{
+	asked a = { .window = window, .numbers = &shape };
+	return own_there(shape_there, &a);
+}
+
 static int margin_there(void *with)
 {
 	asked *a = with;
@@ -883,6 +917,8 @@ GIVEN int win_window_about(win_window *window, double *about)
 static int take_keyboard_there(void *with)
 {
 	win_window *window = with;
+	if (IsIconic(window->hwnd))
+		ShowWindow(window->hwnd, SW_RESTORE);
 	SetForegroundWindow(window->hwnd);
 	SetFocus(window->hwnd);
 	return 0;

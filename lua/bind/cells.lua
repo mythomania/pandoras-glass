@@ -57,6 +57,13 @@ function Handle:is_open()
 	return self.cell ~= nil
 end
 
+-- Only of a kind that is a number has its type this. What it says can't be given to C, but the system has names with it, such as /proc/self/fd/7.
+function Handle:get_number()
+	local cell = self.cell
+	if not cell or not self.kind.is_number then error("get_number: there is no number, or it's closed", 2) end
+	return cell.key
+end
+
 local function new_handle(kind, cell, guard)
 	--: is(kind, Kind); is(cell, Optional(Cell)); is(guard, Guard)
 	return setmetatable({ kind = kind, cell = cell, guard = guard }, Handle)

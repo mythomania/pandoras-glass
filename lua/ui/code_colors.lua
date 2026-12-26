@@ -15,24 +15,26 @@ end
 --: is_function(named, { List(Group) }, { Map(String, Number) })
 
 M.light = named({
+	{ color = 0xffb3261e, names = "diff.minus" },
 	{ color = 0xff66707c, names = "comment punctuation.special" },
-	{ color = 0xff8a2fb0, names = "keyword repeat conditional preproc function.macro" },
-	{ color = 0xff1f7a34, names = "string text.literal" },
-	{ color = 0xffa03a12, names = "escape string.escape string.special number constant.builtin boolean" },
-	{ color = 0xff1f5fc4, names = "function method tag text.title text.uri" },
-	{ color = 0xff0d7377, names = "type constructor attribute label" },
-	{ color = 0xff8b5a00, names = "constant variable.builtin" },
-	{ color = 0xff3f5a86, names = "property field string.special.key text.reference" },
+	{ color = 0xff8a2fb0, names = "keyword repeat conditional preproc include import exception storageclass storage function.macro" },
+	{ color = 0xff1f7a34, names = "string character char text.literal markup.raw diff.plus" },
+	{ color = 0xffa03a12, names = "escape string.escape string.special string.regexp regexp character.special character.escape number float constant.builtin boolean" },
+	{ color = 0xff1f5fc4, names = "function method tag text.title text.uri markup.heading markup.link.url" },
+	{ color = 0xff0d7377, names = "type constructor attribute label module namespace" },
+	{ color = 0xff8b5a00, names = "constant symbol variable.builtin parameter.builtin" },
+	{ color = 0xff3f5a86, names = "property field variable.member variable.other.member string.special.key text.reference markup.link" },
 })
 M.dark = named({
+	{ color = 0xffff9a90, names = "diff.minus" },
 	{ color = 0xff98a2b0, names = "comment punctuation.special" },
-	{ color = 0xffd3a0f0, names = "keyword repeat conditional preproc function.macro" },
-	{ color = 0xff9fd58a, names = "string text.literal" },
-	{ color = 0xfff0a888, names = "escape string.escape string.special number constant.builtin boolean" },
-	{ color = 0xff8fbcff, names = "function method tag text.title text.uri" },
-	{ color = 0xff74d3cf, names = "type constructor attribute label" },
-	{ color = 0xffe8c57a, names = "constant variable.builtin" },
-	{ color = 0xffb4c6e4, names = "property field string.special.key text.reference" },
+	{ color = 0xffd3a0f0, names = "keyword repeat conditional preproc include import exception storageclass storage function.macro" },
+	{ color = 0xff9fd58a, names = "string character char text.literal markup.raw diff.plus" },
+	{ color = 0xfff0a888, names = "escape string.escape string.special string.regexp regexp character.special character.escape number float constant.builtin boolean" },
+	{ color = 0xff8fbcff, names = "function method tag text.title text.uri markup.heading markup.link.url" },
+	{ color = 0xff74d3cf, names = "type constructor attribute label module namespace" },
+	{ color = 0xffe8c57a, names = "constant symbol variable.builtin parameter.builtin" },
+	{ color = 0xffb4c6e4, names = "property field variable.member variable.other.member string.special.key text.reference markup.link" },
 })
 
 function M.on(ink)

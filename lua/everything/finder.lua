@@ -125,6 +125,7 @@ function M.open(o)
 			return seen.line, seen.round.window
 		end), behind = function(can, is_free)
 			o.blurs(can)
+			if not o.seen().blurs.finder then return nil end
 			return is_free and o.seen().round.window or 0
 		end, frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = palette.page, pictures = palette.pictures }),
 		passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function() end, take = function(given)

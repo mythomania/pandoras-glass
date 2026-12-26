@@ -395,7 +395,7 @@ In return all of it is seen: VS Code stops drawing a line after 10,000 letters (
 
 ### Where the colors come from
 
-**An interface, `writing.colorer`:** `open(language, text)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
+**An interface, `writing.colorer`:** `open(language, read, around)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
 impl; a language server's semantic tokens can be a second, laid over the first. The same reader tells what is around a place: for folding, for selecting more, for the other bracket.
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
@@ -405,7 +405,7 @@ impl; a language server's semantic tokens can be a second, laid over the first. 
   wall goes up (`colors_shut`), which already refuses network, programs and all files but these libraries; then comes the second. Where the kernel can't do that, only those that ship are loaded.
 - **One question at a time:** what was typed since the last one, through memory that both have, and which lines are in sight. The answer has the marks for these. While it calculates, edits are collected, so it's never behind by more than one.
   A first reading is never begun again because somebody types: on a long text it would never end.
-- **If it takes too long or too much memory, it's ended,** and the text stays plain until it's opened again. That's the limit, besides 32 MB: 5 seconds for what was typed, 2 and a bit more for each MB for a whole text.
+- **If it takes too long or too much memory, it's ended,** and the text is plain. Once it has changed it's tried again, after 2 seconds, and after twice as long each time that fails, up to a minute. That's the limit, besides 32 MB: 5 seconds for what was typed, 2 and a bit more for each MB for a whole text.
 
 | tried with grammar and queries for C, shut in [T] | 0.2 MB | 3.7 MB | one list of 250,000 numbers, 1.2 MB |
 |---|---|---|---|
@@ -420,31 +420,46 @@ So it does **not** read only what changed: what a letter costs still grows with 
 **Which pattern counts:** of several for the same node the last, as tree-sitter's own highlighter has it ([R](https://github.com/tree-sitter/tree-sitter/blob/master/crates/highlight/src/highlight.rs)). Conditions such as `#match?` aren't
 done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
 
-**What a language costs** is its library, two or three files with queries, and a line in `writing/languages.lua`. Nothing is loaded before a text needs it. For all below the source is as its authors publish it, and the
-license is MIT, for the queries too. "By hand": lines of `ours.scm`, which has what their queries leave out or get wrong. [T]
+**What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
+A text whose language has no library here is plain, and nothing else happens. So it is with seven large grammars that aren't in the repository (agda, d, fsharp, hlsl, lean, tlaplus, verilog), and with all of them on aarch64, where
+none has been run yet: `tools/native.sh DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
 
-| | library, for x86-64 | has a scanner written by hand in C | by hand | first colors of a page of it | a letter in 1 MB |
+**Where they come from:** [arborium](https://github.com/bearcove/arborium), which looks after about a hundred grammars and their queries, from version 2.17.0 of its packages; only the C sources and the queries are taken. Three don't: Rust, as
+its grammar there is twice as large and comes from a source that says nothing about its license; Markdown, as there is none there for what is within a line; and Jinja2, whose grammar is from normalize, with queries written here.
+Each license is beside the queries, as `LICENSE`: nearly all MIT, some Apache-2.0, BSD, ISC, CC0 or public domain; that of Uiua is MPL-2.0, which asks for the source of its own files alone.
+
+**Not all that is there is good.** Each was looked at in the colors of the program, on a real piece of code. Left out: SCSS, KDL and batch files, which their grammars often misread; COBOL, whose scanner never ends on a text such as `x`; zsh, which
+lacks its scanner; nginx (GPL), Prolog (AGPL at its source, whatever its package says), Visual Basic and Styx (no license found). Go, GraphQL, HCL, HLSL, GLSL, Dot, D, MATLAB, Typst, Verilog, Starlark and
+device trees want the first pattern to count, and say so nowhere.
+
+**On disk each is compressed** (`NAME.so.gz`), and decompressed into a memfd by the process that needs it: 12.6 MB instead of 152 for all of them on one architecture, 8.7 for those that are committed. That takes 1 ms, and 20 for the largest.
+`gzip -n` keeps the file the same when the library is; another version of the compiler gives another library, so rebuild only what changed.
+
+| | library, for x86-64 | packed | by hand (`ours.scm`) | first colors of a page of it, with starting the process [T] | a letter in 1 MB [T] |
 |---|---|---|---|---|---|
-| Lua | 72 KB | yes | 2 | 16 ms | 6 ms |
-| C | 624 KB | no | 13: many keywords, operators, brackets | 22 ms | 20 ms |
-| JavaScript | 424 KB | yes | 5 | 22 ms | 14 ms |
-| TypeScript, and with elements | 1,405 and 1,437 KB | yes | 3, on top of JavaScript's | 28 ms | 4 ms |
-| Python | 476 KB | yes | 13: brackets, parameters, methods | 14 ms | 10 ms |
-| Rust | 1,109 KB | yes | 7: a stray `'` in the pattern for constants | 22 ms | 10 ms |
-| Nix | 99 KB | yes | 2; its queries want the first pattern to count | 30 ms | 21 ms |
-| shell | 1,336 KB | yes | 9: many keywords, operators | 19 ms | 53 ms |
-| HTML | 36 KB | yes | 2 | 26 ms | 4 ms |
-| CSS | 128 KB | yes | 7: the general name came last | 10 ms | 7 ms |
-| JSON | 15 KB | no | 3: likewise | 13 ms | 3 ms |
-| Markdown | 370 and 350 KB | yes | 9 | 79 ms, as it loads all others | 53 ms |
+| Lua | 70 KB | 16 KB | 2 lines | 11 ms | 6 ms |
+| C | 640 KB | 80 KB | 13: many keywords, operators, brackets | 15 ms | 20 ms |
+| JavaScript | 435 KB | 55 KB | 5 | 19 ms | 14 ms |
+| TypeScript, and with elements | 1,471 and 1,529 KB | 143 and 150 KB | 3, on top of JavaScript's | 32 ms | 4 ms |
+| Python | 488 KB | 70 KB | 13: brackets, parameters, methods | 17 ms | 10 ms |
+| Rust | 1,136 KB | 121 KB | 7: a stray `'` in the pattern for constants | 28 ms | 10 ms |
+| Nix | 99 KB | 19 KB | 2; its queries want the first pattern to count | 19 ms | 21 ms |
+| shell | 1,393 KB | 195 KB | 9: many keywords, operators | 18 ms | 53 ms |
+| HTML | 37 KB | 12 KB | 2 | 21 ms | 4 ms |
+| CSS | 132 KB | 27 KB | 7: the general name came last | 12 ms | 7 ms |
+| JSON | 20 KB | 4 KB | 3: likewise | 10 ms | 3 ms |
+| Markdown | 380 and 359 KB | 66 and 66 KB | 9 | 16 ms, and 50 for what is in other languages | 53 ms |
+| the slowest to start: Haskell, Swift, SQL | 3.9, 3.3 and 9.7 MB | 300, 326 and 749 KB | | 126, 75 and 56 ms, mostly for their queries | |
 
-All of them take 7.8 MB. The first colors include starting the process. 1 MB is a text of about 25 lines, written again and again.
+1 MB is a text of about 25 lines, written again and again, measured with the grammars as their authors publish them; those of arborium are the same but for the version they were generated with.
 
 **With a bad text** nothing waits, but its colors come late or not at all. 0.25 MB of brackets, quotes and words by chance: 2 to 300 ms after each letter, and for Lua none, as it took too long. 0.2 MB of `({[` that never close: 90 to 380 ms, and
 none for Lua, JavaScript, TypeScript, Python, Rust and shell. In Nix, 1 MB that isn't one expression takes 5 seconds for each letter.
 
-**Languages within others** (`injections.scm`): the same process reads each part with its own grammar, up to four deep, so JavaScript and CSS in HTML, shell in Nix and all in Markdown have their colors. What can occur in a language is part of its line in
-`writing/languages.lua`, as its grammar has to be there before the process locks itself.
+**Languages within others** (`injections.scm`): the same process reads each part with its own grammar, up to four deep, so JavaScript and CSS in HTML, shell in Nix and all in Markdown have their colors. A grammar has to be there before the process locks itself, so what nearly
+every text has is part of the line of its language, such as JavaScript for HTML. What a text only names, such as Go after `` ``` `` in Markdown, the process asks for, and another one begins with it, while the colors that are there stay.
+
+**Templates:** a file like `page.html.j2` is in Jinja2, and its name tells what is around that. What lies between the statements is read as one text in that language, as if the statements weren't there.
 
 ### How colors move along
 

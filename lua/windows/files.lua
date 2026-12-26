@@ -209,18 +209,50 @@ return function(c, memory)
 		return { size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4) }, nil
 	end
 	--: is_function(M.stat, { String }, { Optional(path.Stat), Optional(String) })
-	function M.status(p)
-		--: is(p, String)
-		local about, code = look(p, false)
-		if not about then return nil, message("cannot read file information of", p, code) end
+	local function status_from(p, about)
+		--: is(p, String); is(about, memories.Doubles)
 		local kind = about:get(0)
 		local is_program = kind == c.WIN_FOLDER or kind == c.WIN_FILE and PROGRAMS[(p:match("%.(%w+)$") or ""):lower()] == true
 		return { kind = kind == c.WIN_FILE and "file" or kind == c.WIN_FOLDER and "dir" or kind == c.WIN_LINK and "link" or "other",
 			rights = 256 + (about:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
-			-- The upper 16 bits of NTFS' 64 only count how often the lower ones were given to another file, and all of them don't fit into a Number.
-			number = about:get(7) % 65536 * 2 ^ 32 + about:get(6), device = about:get(5), places = about:get(8), size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4), ctime = about:get(9), ctime_ns = about:get(10) }, nil
+			-- The upper 16 bits of NTFS' 64 count how often the lower ones were given to another file, and all of them don't fit into a Number: they are in `born`. When it was made can be set by programs, and a new file gets it from one of the same name that is just gone.
+			number = about:get(7) % 65536 * 2 ^ 32 + about:get(6), device = about:get(5), places = about:get(8), size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4), ctime = about:get(9), ctime_ns = about:get(10),
+			born = ("%.0f %.0f.%09.0f"):format(math.floor(about:get(7) / 65536), about:get(11), about:get(12)) }
+	end
+	--: is_function(status_from, { String, memories.Doubles }, { Status })
+	function M.status(p)
+		--: is(p, String)
+		local about, code = look(p, false)
+		if not about then return nil, message("cannot read file information of", p, code) end
+		return status_from(p, about), nil
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
+	function M.hold(p, follows)
+		--: is(p, String); is(follows, Boolean)
+		local held, code = c.win_open(named(p), follows and c.WIN_HOLD_TARGET or c.WIN_HOLD)
+		if not held then return nil, message("cannot find", p, code) end
+		local own = held
+		return { path = p, status = function()
+			local about = memory.Doubles(c.WIN_ABOUT)
+			local ok, why = c.win_look_open(own, about)
+			if not ok then return nil, message("cannot read file information of", p, why) end
+			return status_from(p, about), nil
+		end, close = function() c.win_close(own) end }, nil
+	end
+	--: is_function(M.hold, { String, Boolean }, { Optional(on_disk.Held), Optional(String) })
+	-- NTFS can't.
+	function M.exchange(p, _)
+		--: is(p, String); is(_, String)
+		return nil, "cannot rename " .. p .. ": Windows can't exchange two names"
+	end
+	--: is_function(M.exchange, { String, String }, { Optional(Boolean), Optional(String) })
+	function M.is_encrypted(p)
+		--: is(p, String)
+		local about = look(p, true)
+		if not about then return nil end
+		return about:get(13) ~= 0
+	end
+	--: is_function(M.is_encrypted, { String }, { Optional(Boolean) })
 	function M.kind(p)
 		--: is(p, String)
 		local about = look(p, true)
@@ -397,17 +429,16 @@ return function(c, memory)
 	end
 	--: is_function(M.remove_attribute, { String, String }, { Optional(Boolean), Optional(String) })
 
-	function M.can_write(p)
-		--: is(p, String)
-		local about = look(p, true)
-		return about ~= nil and about:get(1) ~= 0
-	end
-	--: is_function(M.can_write, { String }, { Boolean })
 	function M.set_rights(p, rights)
 		--: is(p, String); is(rights, Number)
 		return done("cannot change who may use", p, c.win_do(math.floor(rights / 128) % 2 == 1 and c.WIN_THAW or c.WIN_FREEZE, "", named(p)))
 	end
 	--: is_function(M.set_rights, { String, Number }, { Optional(Boolean), Optional(String) })
+	function M.can_write(p)
+		--: is(p, String)
+		return c.win_can_write(named(p)) == 1
+	end
+	--: is_function(M.can_write, { String }, { Boolean })
 	function M.make_dir(p)
 		--: is(p, String)
 		return done("cannot create directory", p, c.win_do(c.WIN_MAKE_FOLDER, "", named(p)))
@@ -450,6 +481,6 @@ return function(c, memory)
 	end
 	--: is_function(random, { Number }, { String })
 
-	local own = { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written } --: is(own, on_disk.Files)
+	local own = { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written } --: is(own, on_disk.Files)
 	return { on_disk = own, random = random, about = about }
 end
