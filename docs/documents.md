@@ -66,7 +66,7 @@ A row of a spreadsheet can't be removed: whatever speaks of the rows below it wo
 
 ## Seeing, moving through and changing tables
 
-The interface and what is behind it are built, the control isn't. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
+Built: the interface and what is behind it; the control in a window for looking, moving, choosing, sorting, filtering, finding and copying text; the looks of sheets; the small look. Not yet: `tables/changed.lua`, typing, pasting and saving; the cells for screen readers, who only get the active one; HTML when copying; the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
 ### Asking for the rows that are in sight
 
@@ -116,7 +116,7 @@ it's said under the name: "Saving removes 214 results until Excel or LibreOffice
 
 ### The control
 
-`lua/ui/grid.lua` has what is active and chosen, the keys, widths and what stays in sight, and asks for rows. It knows neither files nor fonts, so a page runs the same code. `ui.things` gets it as the way a `table` is described; what now
+`lua/ui/grid.lua` has what is active and chosen, the keys, widths and what stays in sight, and asks for rows. It knows neither files nor fonts, so a page runs the same code. `lua/ui/grid_shown.lua` draws it in a window and has the pointer. `ui.things` gets it as the way a `table` is described; what now
 chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one table, also for a folder, tasks and songs. A cell can have a thing in it, such as a picture.
 
 - **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
@@ -124,7 +124,7 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 - **Scrolling** holds on to a row and a column. All rows have one height, a line of text. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
   position beyond that write "it will never feel natural" ([R](https://deephaven.io/blog/2022/01/24/displaying-a-quadrillion-rows/)). So a page of more than 500,000 rows has a bar of ours. *Not tried.*
 - **Too long for its cell:** it goes on over empty cells beside it, as titles in sheets rely on that; else it's cut, and the active cell shows all of it.
-- **Widths** are those that the file says, or by the names and the first rows read, up to 40 letters. They don't change while scrolling. By hand at the edge of a column's name; a double click fits it to what is in sight. They belong to the window, not to the file.
+- **Widths** are those that the file says, or by the names and the first rows read, up to 40 letters. A column gets wider if what comes needs it, as a number that is cut is another number, and never narrower by itself. By hand at the edge of a column's name; a double click fits it to what is in sight. They belong to the window, not to the file.
 - **Staying in sight:** the names of the columns, and what the sheet says. "Keep in sight" does it for all above and before the active cell. If that takes more than half of the window, it scrolls along.
 - **Chosen** are areas, each from one row and column to another, so a million rows are as quick as one. Sorting or filtering leaves only the active cell chosen, as the same area would have other rows in it.
 - **A changed cell stays where it is,** also if it would now be elsewhere in the order or not fit the filter, until one asks again.
@@ -155,6 +155,7 @@ chosen; what is larger than the table adds rows if it can, and else says so and 
 
 **A workbook or a database is a thing that has tables in it, as a folder has files.** So each table is a thing: it has a name and a window, can be found, copied and opened beside another, and there's nothing new to learn and no room taken by tabs.
 
+- **The list** is a table itself (`tables/listed.lua`), whose rows are the names; Enter opens one.
 - **Opening the file** shows the sheet that was open when it was saved, as the file says so. A database doesn't, so it shows its tables, each by its small look; with only one, that one. VisiData begins with the list, too ([R](https://www.visidata.org/man/)).
 - **From one to the next:** Ctrl+Page Down; or the finder, where the tables of the file one is in come first; or up to the list. The name of the window says both: "Budget › Costs".
 
@@ -169,7 +170,7 @@ file untouched. Also not there: adding, removing and moving columns, joining tab
 ### Small, in a folder
 
 The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first 4 KB. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
-much from the beginning as these cells need (256 KB at once). For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
+much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
 
 ### In which order
 
