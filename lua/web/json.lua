@@ -5,7 +5,9 @@
 --   json.read(text) -> value, or nil and why not. A text, a number or a boolean is itself; the others are tables that
 --     say which they are, as an empty list and an empty object would be the same: { is = "null" }, { is = "list", items },
 --     { is = "object", fields }. text has to be valid UTF-8 already.
+--     deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone.
 --   json.text(s), json.number(n): as JSON; an error if it can't be
+--   json.write(value): the same for any value, with the fields of an object in the order of their names
 --   json.is_utf8(s)
 local utf8 = require("unicode.utf8")
 
@@ -179,16 +181,17 @@ function read_value(text, at, depth)
 end
 --: is_function(read_value, { String, Number, Number }, { Json, Number })
 
-function M.read(text)
+function M.read(text, deepest)
 	--: is(text, String)
+	--: is(deepest, Optional(Number))
 	return attempt(function()
-		local value, after = read_value(text, 1, 0)
+		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST))
 		if skip(text, after) <= #text then error("more after the value", 0) end
 		-- attempt takes false for a result like any other.
 		return value
 	end)
 end
---: is_function(M.read, { String }, { Optional(Json), Optional(String) })
+--: is_function(M.read, { String, Optional(Number) }, { Optional(Json), Optional(String) })
 
 function M.text(s)
 	--: is(s, String)
@@ -207,5 +210,29 @@ function M.number(n)
 	if n == floor(n) and n > -2 ^ 53 and n < 2 ^ 53 then return ("%d"):format(n) end
 	return ("%.17g"):format(n)
 end
+
+function M.write(value)
+	--: is(value, Json)
+	if type(value) == "string" then return M.text(value) end
+	if type(value) == "number" then return M.number(value) end
+	if type(value) == "boolean" then return value and "true" or "false" end
+	if value.is == "null" then return "null" end
+	local parts = {}
+	--: is(parts, List(String))
+	if value.is == "list" then
+		for _, item in ipairs(value.items) do parts[#parts + 1] = M.write(item) end
+		return "[" .. table.concat(parts, ",") .. "]"
+	end
+	local names = {}
+	--: is(names, List(String))
+	for name in pairs(value.fields) do names[#names + 1] = name end
+	table.sort(names)
+	for _, name in ipairs(names) do
+		local item = value.fields[name]
+		if item ~= nil then parts[#parts + 1] = M.text(name) .. ":" .. M.write(item) end
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+--: is_function(M.write, { Json }, { String })
 
 return M

@@ -46,6 +46,7 @@
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
+local connections = require("linux.connections")
 local cursor_theme = require("window.cursor_theme")
 local dbus = require("input.dbus")
 local dbus_value = require("input.dbus_value")
@@ -87,7 +88,7 @@ local BUS_MS = 250
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
 --: extends(files.File, font_file.File)
---: extends(listeners.Connection, servers.Connection)
+--: extends(connections.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)
 
 return function(opts)

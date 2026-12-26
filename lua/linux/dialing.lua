@@ -1,0 +1,209 @@
+-- Connections (TCP) to other machines, and to this one.
+--
+--   dialing(opts) -> to; opts: { c, memory, socket, now_ms, read_file, random }: as linux.system has them; socket: linux.sockets
+--   to(host, port) -> a Reach (net.streams) to that place alone. host: a name, or an address that is written out. Nothing happens
+--     until it's opened
+--
+-- It asks the name servers of resolv.conf itself, as getaddrinfo would let everything else wait. So names that only another
+-- part of the system knows (nsswitch.conf: mDNS, NIS) are only found if the name server knows them, as systemd-resolved does.
+local connections = require("linux.connections")
+local dns = require("net.dns")
+local libc = require("c.libc")
+local memories = require("bind.memory")
+local sockets = require("linux.sockets")
+local streams = require("net.streams")
+
+-- After how long the next address is tried as well (RFC 8305, section 5), the next name server is asked (resolv.conf.5: 5 s; other
+-- resolvers use less), and all of it is given up (ms).
+local NEXT_MS, ASK_MS, GIVE_UP_MS = 250, 2000, 30000
+-- The largest answer without EDNS (RFC 1035, section 2.3.4) is 512 bytes; some send more.
+local ANSWER = 4096
+local DNS_PORT = 53
+
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random = Function({ Number }, { String }) }
+--: extends(connections.Connection, streams.Stream)
+
+return function(opts)
+	--: is(opts, Options)
+	local c, socket, memory, now_ms = opts.c, opts.socket, opts.memory, opts.now_ms
+	local connection = connections(c, memory, socket)
+
+	local function reason_of(reason)
+		--: is(reason, Optional(Number))
+		return reason and c.strerror(reason) or "no reason given"
+	end
+
+	-- Bytes of a struct sockaddr_in or sockaddr_in6. The family is in the order of x86_64 and aarch64.
+	local function place(address, port)
+		--: is(address, String)
+		--: is(port, Number)
+		local rest = string.char(math.floor(port / 256), port % 256)
+		if #address == 4 then return memory.view(string.char(c.AF_INET, 0) .. rest .. address .. ("\0"):rep(8)) end
+		return memory.view(string.char(c.AF_INET6, 0) .. rest .. ("\0"):rep(4) .. address .. ("\0"):rep(4))
+	end
+
+	-- done(addresses) or done(nil, why), later or at once.
+	--: Found = Function({ Optional(List(String)), Optional(String) }, {})
+	local function look_up(host, done)
+		--: is(host, String)
+		--: is(done, Found)
+		local written = dns.address(host)
+		if written then
+			done({ written })
+			return function() end
+		end
+		local known = dns.hosts(opts.read_file("/etc/hosts") or "", host)
+		-- Never asked of anyone else (RFC 6761, section 6.3).
+		if #known == 0 and (host == "localhost" or host:find("%.localhost$")) then known = { "\127\0\0\1", ("\0"):rep(15) .. "\1" } end
+		if #known > 0 then
+			done(known)
+			return function() end
+		end
+		local servers = dns.servers(opts.read_file("/etc/resolv.conf") or "")
+		if #servers == 0 then servers = { "\127\0\0\1" } end
+		local open_ones = {}
+		--: is(open_ones, List(connections.Connection))
+		local at, is_done, waiting, found, last_why = 0, false, 2, {}, nil
+		--: is(found, List(String))
+		--: is(last_why, Optional(String))
+		local ask_next
+		local function finish(why)
+			--: is(why, Optional(String))
+			if is_done then return end
+			is_done = true
+			socket.wake(ask_next, nil)
+			for _, each in ipairs(open_ones) do each:close() end
+			if #found > 0 then done(found) else done(nil, why) end
+		end
+		local function ask(server, is_six)
+			--: is(server, String)
+			--: is(is_six, Boolean)
+			local fd = c.socket(#server == 4 and c.AF_INET or c.AF_INET6, c.SOCK_DGRAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
+			if not fd then return end
+			local one = connection(fd)
+			open_ones[#open_ones + 1] = one
+			-- Connected, it hears nobody else.
+			if not c.connect(fd, place(server, DNS_PORT)) then return end
+			local first, second = opts.random(2):byte(1, 2)
+			local id = (first or 0) * 256 + (second or 0)
+			one:write(dns.question(id, host, is_six))
+			one:watch(function()
+				local message, trouble = one:read(ANSWER)
+				if trouble then
+					last_why = trouble
+					return one:close()
+				end
+				if not message or message == "" then return end
+				local addresses, why = dns.answer(message, id)
+				if not addresses and not why then return end
+				last_why = why or last_why
+				for _, address in ipairs(addresses or {}) do found[#found + 1] = address end
+				one:close()
+				waiting = waiting - 1
+				if waiting == 0 then finish(last_why or "the host has no address") end
+			end)
+		end
+		function ask_next()
+			-- One of the two questions may have been answered.
+			if #found > 0 then return finish() end
+			at = at + 1
+			local server = servers[at]
+			if not server then return finish(last_why or "no name server answers") end
+			waiting = 2
+			ask(server, false)
+			ask(server, true)
+			socket.wake(ask_next, now_ms() + ASK_MS)
+		end
+		local fine, trouble = attempt(function()
+			ask_next()
+			return true
+		end)
+		if not fine then finish(trouble) end
+		return function()
+			done = function() end
+			finish()
+		end
+	end
+	--: is_function(look_up, { String, Found }, { Function({}, {}) })
+
+	local function open(host, port, done)
+		--: is(host, String)
+		--: is(port, Number)
+		--: is(done, streams.Opened)
+		local tried, is_done, at, going, addresses = {}, false, 0, 0, {}
+		--: is(tried, List(connections.Connection))
+		--: is(addresses, List(String))
+		local why = "no address"
+		local function next_one() end
+		local function give_up() end
+		local function finish(stream, trouble)
+			--: is(stream, Optional(connections.Connection))
+			--: is(trouble, Optional(String))
+			if is_done then return end
+			is_done = true
+			socket.wake(next_one, nil)
+			socket.wake(give_up, nil)
+			for _, each in ipairs(tried) do
+				if each ~= stream then each:close() end
+			end
+			if stream then stream:watch(nil) end
+			done(stream, trouble)
+		end
+		function give_up() finish(nil, "nothing answered within " .. GIVE_UP_MS / 1000 .. " s") end
+		local function failed(trouble)
+			--: is(trouble, String)
+			why = trouble
+			if at < #addresses then next_one() elseif going == 0 then finish(nil, why) end
+		end
+		function next_one()
+			at = at + 1
+			local address = addresses[at]
+			if is_done or not address then return end
+			if at < #addresses then socket.wake(next_one, now_ms() + NEXT_MS) end
+			local fd, reason = c.socket(#address == 4 and c.AF_INET or c.AF_INET6, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
+			if not fd then return failed("socket: " .. reason_of(reason)) end
+			local one, goal = connection(fd), place(address, port)
+			tried[#tried + 1] = one
+			going = going + 1
+			local function step()
+				local ok, trouble = c.connect(fd, goal)
+				-- Asked again, it says what became of the first (Linux and the BSDs).
+				if ok or trouble == c.EISCONN then
+					c.setsockopt_TCP_NODELAY(fd, c.IPPROTO_TCP, memory.view("\1\0\0\0"))
+					return finish(one)
+				end
+				if trouble == c.EINPROGRESS or trouble == c.EALREADY or trouble == c.EINTR then return one:watch(step, "write") end
+				one:close()
+				going = going - 1
+				failed(reason_of(trouble))
+			end
+			step()
+		end
+		socket.wake(give_up, now_ms() + GIVE_UP_MS)
+		local stop_looking = function() end
+		-- From the next turn on, so that done never runs before this has returned.
+		local function begin()
+			stop_looking = look_up(host, function(found, trouble)
+				if not found then return finish(nil, trouble or "no address") end
+				addresses = found
+				next_one()
+			end)
+		end
+		socket.wake(begin, now_ms())
+		return function()
+			done = function() end
+			socket.wake(begin, nil)
+			stop_looking()
+			finish(nil)
+		end
+	end
+	--: is_function(open, { String, Number, streams.Opened }, { Function({}, {}) })
+
+	return function(host, port)
+		--: is(host, String)
+		--: is(port, Number)
+		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
+		return { name = host .. ":" .. port, open = function(done) return open(host, port, done) end }
+	end
+
+end
