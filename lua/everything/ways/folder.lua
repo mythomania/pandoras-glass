@@ -32,6 +32,8 @@ local way = require("everything.way")
 
 -- Logical pixels.
 local WIDE, HIGH, CELLS = 760, 540, 8.5
+-- What the matches in files need, so that a line of code usually fits beside its number and several files are visible.
+local SEARCH_WIDE, SEARCH_HIGH = 1000, 800
 local NONE = {} --: is(NONE, looks.Rule)
 local OVER, CUT, NO_STATES = { "over" }, { "cut" }, {} --: is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
 
@@ -339,11 +341,13 @@ return function(o)
 		local searching, search_was = nil, type(saved) == "table" and saved.is == "object" and saved.fields.search or nil
 		--: is(searching, Optional(way.Searching)); is(search_was, Optional(Json))
 		local was_searching = type(saved) == "table" and saved.is == "object" and saved.fields.is_searching == true
+		local give_back = function() end --: is_function(give_back, {}, {})
 		local function end_search()
 			local now = searching
 			if not now then return false end
 			search_was, searching = now.out(), nil
 			now.close()
+			give_back()
 			noted:wrote("page")
 			made:ask()
 			-- At once, as the program can end right after.
@@ -355,6 +359,7 @@ return function(o)
 			local now = searching
 			if now then return now.ask() end
 			if not begin_search or not in_files then return end
+			if around.make_room then give_back = around.make_room(SEARCH_WIDE, SEARCH_HIGH) end
 			searching = begin_search(around, in_files, search_was, function() end_search() end)
 			noted:wrote("page")
 			around.note()

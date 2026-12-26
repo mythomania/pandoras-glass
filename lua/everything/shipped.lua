@@ -25,6 +25,8 @@ M.people = {
 	undo = { label = "Undo", is_here = true },
 	redo = { label = "Redo", is_here = true },
 	find = { label = "Search files and actions…", is_here = true },
+	switch_window = { label = "Switch window…", words = "open windows list tabs go to", is_here = true },
+	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
@@ -274,6 +276,8 @@ M.bindings = {
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
+	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
+	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
