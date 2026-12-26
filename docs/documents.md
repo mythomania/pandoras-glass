@@ -66,7 +66,7 @@ A row of a spreadsheet can't be removed: whatever speaks of the rows below it wo
 
 ## Seeing, moving through and changing tables
 
-Built: the interface and what is behind it; the control in a window for looking, moving, choosing, sorting, filtering, finding and copying text; the looks of sheets; the small look. Not yet: `tables/changed.lua`, typing, pasting and saving; the cells for screen readers, who only get the active one; HTML when copying; the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
+Built: the interface and what is behind it; the control in a window for viewing, sorting, filtering, finding, copying, editing and saving; the formatting of sheets; the view in the app (`everything/ways/table.lua`) and the previews in folders. Not yet: the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
 ### Asking for the rows that are in sight
 
@@ -164,7 +164,7 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
-What is copied and pasted in the same table stays the kind that it was. *Not built:* HTML, and our own form for other windows; so between two windows what looks like a number is one.
+What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. *Not built:* pasting HTML, so from other programs what looks like a number is one.
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
 
@@ -178,6 +178,8 @@ What is copied and pasted in the same table stays the kind that it was. *Not bui
 - **Opening the file** shows the sheet that was open when it was saved, as the file says so. A database doesn't, so it shows its tables, each by its small look; with only one, that one. VisiData begins with the list, too ([R](https://www.visidata.org/man/)).
 - **From one to the next:** Ctrl+Page Down; or the finder, where the tables of the file one is in come first; or up to the list. The name of the window says both: "Budget › Costs".
 
+*Built so far:* one window for the file, with a pop-up menu for the table above the cells, Ctrl+Page Up and Down, and "Show all tables" for the list. Changes in all its tables are saved together. A table isn't a thing of its own yet, so the finder doesn't know it and it can't be opened in a second window.
+
 ### What a sheet says of its look
 
 Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
@@ -189,7 +191,7 @@ file untouched. Also not there: adding, removing and moving columns, joining tab
 ### Small, in a folder
 
 The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first MB, by which it is also guessed what the columns read as. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
-much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
+much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. `tables/first.lua` reads 14 rows of 10 columns into memory and closes the file; if the first table of a database is empty, it tries the next ones, up to 5. After 4 seconds a preview is given up.
 
 ### In which order
 

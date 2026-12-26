@@ -31,6 +31,7 @@
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
@@ -75,6 +76,7 @@ local hyprland = require("wayland.hyprland")
 local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
+local databases = require("linux.databases")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
@@ -84,8 +86,7 @@ local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
-local films = require("film.film")
-local libraries_of = require("film.libraries")
+local media_of = require("linux.media")
 local players = require("film.player")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -109,7 +110,6 @@ local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
 local path = require("path")
-local pictures = require("picture.picture")
 local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
@@ -475,8 +475,8 @@ return function(opts)
 		log = log, name = opts.app_id, id = opts.app_id })
 
 	local own_data = own_path("data")
-	local ffmpeg = libraries_of.find({ files = on_disk, root = opts.root, architecture = opts.architecture, folder = own_data and own_data .. "/libraries" })
-	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms, libraries = ffmpeg })
+	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
+		opts.architecture, own_data and own_data .. "/libraries")
 
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
@@ -497,6 +497,7 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
 		staying = function(path)
 			--: is(path, String)
@@ -506,13 +507,10 @@ return function(opts)
 			end })
 		end,
 		sound = output,
-		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms, libraries = ffmpeg }),
-		problem_with_films = function()
-			local _, missing = ffmpeg.full()
-			return missing
-		end,
-		open_picture = picture.open,
-		read_picture = picture.read,
+		open_film = media.open_film,
+		problem_with_films = media.problem_with_films,
+		open_picture = media.open_picture,
+		read_picture = media.read_picture,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
