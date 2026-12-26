@@ -45,6 +45,7 @@ local shipped = require("everything.shipped")
 local shown = require("ui.shown")
 local seens = require("everything.seen")
 local slots = require("actions.slots")
+local placed = require("window.placed")
 local thing = require("everything.thing")
 local things = require("ui.things")
 local typing = require("ui.typing")
@@ -60,10 +61,10 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Change = way.Change
 --: Asked = { from = Own, got = Function({ Optional(Json) }, {}) }
---: Own = { id = Number, thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
+--: Own = { id = Number, thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
 --: Program = { applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, hands = Map(String, String), follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), usage = usages.Usage, slots = slots.Slots, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
---:   open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), came_forward = Function({ Own }, {}) }
+--:   open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
 
 -- Something that somebody is asked to type.
 -- at: where it stands in the window; nil: where the name of the window's own thing is
@@ -1045,6 +1046,7 @@ function M.open(program, first, saved, told)
 		local session = nil --: is(session, Optional(String))
 		local said_session = own_fields.session
 		if type(said_session) == "string" then session = said_session end
+		local place = placed.read(own_fields.place)
 		local function items()
 			local all, here, scores, out = {}, { mine }, {}, {}
 			--: is(all, List(String)); is(here, List(Thing)); is(scores, Map(String, Number)); is(out, List(palettes.Item))
@@ -1098,7 +1100,10 @@ function M.open(program, first, saved, told)
 			noted:wrote("name")
 			if opened then opened.set_title(name) end
 			follow()
-		end, renamed = function(from, to) if new.things then new.things.renamed(from, to) end end, looked = looked, come_forward = function()
+		end, renamed = function(from, to) if new.things then new.things.renamed(from, to) end end, looked = looked, go_to = function()
+			local window = opened
+			if window then window.go_to() end
+		end, come_forward = function()
 			local window = opened
 			if window then window.come_forward() end
 		end, view = new.out, out = function()
@@ -1108,6 +1113,8 @@ function M.open(program, first, saved, told)
 			local fields_out = { at = mine.at, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			fields_out.done, fields_out.undone, fields_out.session = told_of(done), told_of(undone), session
+			local last_place = place
+			if last_place then fields_out.place = placed.out(last_place) end
 			local now_open = opened
 			if now_open then
 				local w, h = now_open.size()
@@ -1131,7 +1138,10 @@ function M.open(program, first, saved, told)
 		local window, why = program.windows:open({ title = mine.name, person = person, kept = kept, bare = true, floats = true, size = new.size, first = first_size, session = { id = session, began = function(id)
 				session = id
 				program.save()
-			end }, shape = new.shape and function()
+			end, place = place, moved = function(now)
+				place = now
+				program.save()
+			end, restored = function(workspace) if workspace then program.restored(now_own, workspace) end end }, shape = new.shape and function()
 				local win = inside and inside.win
 				if win then
 					local shift, ctrl, alt, super = win:modifiers()

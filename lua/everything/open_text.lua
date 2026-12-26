@@ -1,16 +1,20 @@
 -- The text of a file while it's open, whichever Way shows it: what is typed is in the file once the person says so, and never over what somebody else has written there meanwhile. Until then it's kept with
 -- all that can be undone (everything.written).
 --
---   open_text.open(around, join, told): told(text), or told(nil) if it isn't a text, or more than is shown as one. join(base, mine, theirs) -> what both did to base; or nil if it isn't to be done without a person, and what to say then
+--   open_text.open(around, coloring, join, told): told(text), or told(nil) if it isn't a text, or is too long. coloring: which languages (writing.languages) can be highlighted, and what does that
+--     join(base, mine, theirs) -> what both did to base; or nil if it isn't to be done without a person, and what to say then
 --   text.field: what is typed (ui.field); begun: what the file had when it was opened; saved: what the Way's out() had besides, by name
+--     page(sheet) -> the page with the text itself, in a fixed-width font if it's code
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 --   open_text.whole_letters(begins) -> the beginning of a file without a letter that goes on after it. open_text.is_text(bytes)
 local changes = require("things.changes")
+local colorers = require("writing.colorer")
 local fields = require("ui.field")
 local hash = require("web.hash")
 local invoking = require("actions.invoking")
 local json = require("web.json")
+local languages = require("writing.languages")
 local looks = require("ui.looks")
 local results = require("results")
 local selections = require("window.selections")
@@ -20,11 +24,15 @@ local way = require("everything.way")
 local M = {}
 
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
---: Text = { field = fields.Field, begun = String, saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer }
+--: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
 local MOST_BYTES = 4 * 2 ^ 20
 local MARK = "\239\187\191"
+-- Languages for prose, which keep the usual font. TAB: in spaces.
+local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, Map(String, Boolean))
+local TAB = 4
 
 local function is_text(bytes)
 	--: is(bytes, String)
@@ -77,8 +85,8 @@ local function replace_with(field, text)
 end
 --: is_function(replace_with, { fields.Field, String }, {})
 
-local function open(around, join, told)
-	--: is(around, way.Around)
+local function open(around, coloring, join, told)
+	--: is(around, way.Around); is(coloring, Coloring)
 	--: is(join, Optional(Join)); is(told, Function({ Optional(Text) }, {}))
 	local size = around.part.value.size_bytes
 	if type(size) == "number" and size > MOST_BYTES then return told(nil) end
@@ -143,7 +151,7 @@ local function open(around, join, told)
 			if coming then return end
 			if applying then
 				local ok, why = applying.save(bytes_of(text))
-				if not ok then return wrong("Not saved: " .. why) end
+				if not ok then return wrong(why) end
 				given = text
 				wrong(nil)
 				around.note()
@@ -241,6 +249,9 @@ local function open(around, join, told)
 		if on:text() ~= given and not was(own.given, given) and not was(own.coming, given) then
 			if was(own.given, on:text()) then replace_with(on, given) else conflict(given, nil) end
 		end
+		local language, outer = languages.of(coloring.languages, around.thing.name, on:text())
+		if language then on:color(coloring.colorer.open(language.name, function() return on:text() end, outer and outer.name)) end
+		local is_code = language ~= nil and not PROSE[language.name]
 		local anchor, caret = own.anchor, own.caret
 		local function is_place(at)
 			--: is(at, Number)
@@ -270,7 +281,9 @@ local function open(around, join, told)
 			return out
 		end
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
-		told({ field = on, begun = given, saved = own, top = top, is_troubled = function()
+		told({ field = on, begun = given, saved = own, top = top, page = function(sheet)
+			return { title = around.thing.name, look = sheet, top = top(sheet), main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil } }
+		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil
 		end, closing = function()
@@ -278,6 +291,7 @@ local function open(around, join, told)
 			applying = nil
 		end, close = function(tell)
 			told_closed = tell
+			on:color(nil)
 			settled()
 		end, unsaved = function()
 			noted:read("unsaved")
@@ -343,7 +357,7 @@ local function open(around, join, told)
 		end })
 	end) end)
 end
---: is_function(open, { way.Around, Optional(Join), Function({ Optional(Text) }, {}) }, {})
+--: is_function(open, { way.Around, Coloring, Optional(Join), Function({ Optional(Text) }, {}) }, {})
 
 M.is_text, M.whole_letters, M.open = is_text, whole_letters, open
 

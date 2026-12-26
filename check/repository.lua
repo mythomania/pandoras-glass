@@ -60,6 +60,8 @@ return {
 		["lua/linux/terminal_keeper_start.lua"] = true,
 		["lua/apart/start.lua"] = true,
 		["tools/inline.lua"] = true,
+		["tools/windows/shut.lua"] = true,
+		["tools/windows/shut_inside.lua"] = true,
 		["tools/kernel/facts.lua"] = true,
 		["tests/locked/calls.lua"] = true,
 		["tests/late_language_server.lua"] = true,

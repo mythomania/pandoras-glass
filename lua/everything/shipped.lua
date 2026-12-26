@@ -119,7 +119,7 @@ for id, words in pairs(WORDS) do
 end
 
 -- What only a window can do with a control beside a thing, for whoever points at the control.
-M.hands = { carry = "Pull: take it elsewhere", menu = "Click: what can be done", rename = "Click: rename", ["move window"] = "Pull: move the window" }
+M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
@@ -140,8 +140,8 @@ M.bindings = {
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
 	{ id = "any shape", scope = "resize", keys = { "shift" } },
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
-	{ id = "carry", scope = "thing", pointer = { "handle:drag", "thing:drag" } },
-	{ id = "move window", scope = "thing", pointer = { "name:drag" } },
+	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
+	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	{ id = "open", scope = "thing", keys = { "enter" } },

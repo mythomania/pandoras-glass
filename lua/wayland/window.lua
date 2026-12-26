@@ -32,6 +32,7 @@ local keyboards = require("input.keyboard")
 local layers = require("wayland.layer")
 local libc = require("c.libc")
 local memory = require("bind.memory")
+local placed = require("window.placed")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local popups = require("wayland.popup")
@@ -75,7 +76,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), conn = Connection, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.Options
 --: local Icon = windows.Icon
 --: local Event = windows.Event
@@ -101,6 +102,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 -- What the pointer is on; popup: nil for the window.
 --: Target = { surface = Surface, popup = Optional(Popup) }
 
+-- How long after something that can mean that the window was moved it's asked where it is (ms), and how long tell_place() waits for that at most.
+local PLACE_MS, TELL_MS = 400, 250
 -- How often the pointer is looked for while something behind the window has it (ms).
 local THROUGH_MS = 32
 -- How many windows there have been.
@@ -115,6 +118,9 @@ local BUTTONS = { [0x110] = 1, [0x112] = 2, [0x111] = 3 }
 local SOURCES = { [0] = "wheel", "finger", "continuous", "wheel_tilt" }
 -- xdg_toplevel.resize_edge
 local EDGES = { n = 1, s = 2, w = 4, nw = 5, sw = 6, e = 8, ne = 9, se = 10 }
+
+local function nobody() end
+--: is_function(nobody, {}, {})
 
 local function push(queue, event)
 	--: is(queue, Queue)
@@ -214,6 +220,8 @@ local function setup(conn, system, opts, where)
 		-- until a configure; opened: whether the first is done with.
 		w = opts.width, h = opts.height, scale = 1, csd = true, configured = false, opened = false, constrained = false, maximized = false, can_blur = false, blurred = nil,
 		-- own: what Hyprland does for it. carrying: it goes with the pointer. pressed_beside: the button that is held was pressed on a popup.
+		-- place: where it is, as far as the program knows. place_at: when to look again. to_place: it's still to be put there, and until then where it is doesn't count.
+		place = opts.session and opts.session.place, place_at = nil, to_place = false,
 		own = nil, own_edges = false, carrying = nil, pressed_beside = false, 
 		-- taking: where it takes the pointer, nil: everywhere. through: it's let through just now, and looked for again at through_at. holds: how many buttons are held.
 		taking = nil, through = nil, through_at = 0, holds = 0, is_edgeless = false, keeps_shape = false, is_shown = false,
@@ -289,6 +297,7 @@ function M.problem_with(socket, close_fd, reads_tags, where)
 	--: is(reads_tags, Function({}, { Boolean }))
 	--: is(where, Where)
 	local conn = connection(socket, close_fd)
+	conn:await()
 	local why = conn.dead or problem_on(conn, reads_tags, where)
 	conn:close()
 	return why
@@ -300,7 +309,8 @@ function M.open(system, opts, where)
 	--: is(opts, Options)
 	--: is(where, Optional(Where))
 	local there = where or places.ORDINARY --: is(there, Where)
-	local conn = connection(system.socket, system.descriptors.close)
+	local conn = system.conn
+	conn:await()
 	if conn.dead then
 		conn:close()
 		return nil, conn.dead
@@ -332,6 +342,7 @@ function Window:hear_surface()
 		elseif what == "shown" then
 			self.is_shown = true
 			self:let_grow()
+			self:put_back()
 		elseif self.opened then
 			local is_ordinary = self.where.is == "ordinary"
 			if is_ordinary and not self.constrained then self.free = { w = surface.logical_w, h = surface.logical_h } end
@@ -407,6 +418,63 @@ function Window:forget()
 	remembered.of_window, remembered.id = nil, nil
 end
 
+-- Where the compositor doesn't remember it but says where windows are. No compositor tells of every move, so this is asked after whatever comes with one: the pointer or the keyboard comes or goes, or the size changes.
+function Window:may_have_moved()
+	if self.own and self.opts.session and not self.remembered and not self.to_place then self.place_at = self.system.now_ms() + PLACE_MS end
+end
+
+-- told(): it's known now.
+function Window:look_at_place(told)
+	--: is(told, Function({}, {}))
+	local own, session = self.own, self.opts.session
+	self.place_at = nil
+	if not own or not session or self.remembered or self.to_place or not self.is_shown then return told() end
+	own.place(function(now)
+		if now and own == self.own and not self.to_place and not placed.is_same(now, self.place) then
+			self.place = now
+			session.moved(now)
+		end
+		told()
+	end)
+end
+--: is_function(Window.look_at_place, { Window, Function({}, {}) }, {})
+
+function Window:tell_place()
+	local is_known, stop = false, self.system.now_ms() + TELL_MS
+	self:look_at_place(function() is_known = true end)
+	while not is_known and not self.conn.dead do
+		local left = stop - self.system.now_ms()
+		if left <= 0 then break end
+		self.conn:dispatch(ceil(left))
+	end
+end
+
+-- After its first frame. The compositor has to have seen that before it can find the window.
+function Window:put_back()
+	local own, conn = self.own, self.conn
+	if not own or not self.to_place then return end
+	conn:roundtrip()
+	own.put(function()
+		self.to_place = false
+		self:may_have_moved()
+	end, function(workspace)
+		local session = self.opts.session
+		if session then session.restored(workspace) end
+	end)
+	-- Waited for, or it would be seen elsewhere for as long as the program needs to open its other windows.
+	local stop = self.system.now_ms() + TELL_MS
+	while self.to_place and not conn.dead do
+		local left = stop - self.system.now_ms()
+		if left <= 0 then break end
+		conn:dispatch(ceil(left))
+	end
+end
+
+function Window:go_to()
+	local own = self.own
+	if own then own.go_to() end
+end
+
 function Window:own_size() return self.free.w, self.free.h end
 --: is_function(Window.own_size, { Window }, { Number, Number })
 
@@ -428,8 +496,13 @@ function Window:be_toplevel(where)
 		local manager = conn:bind(tags, 1)
 		conn:send(manager, 1, u32(toplevel) .. wire.string(tag)) -- set_toplevel_tag
 		conn:destroy(manager, 0)
-		self.own = desktop.window(tag)
+		local own, place = desktop.window(tag), self.place
+		self.own = own
 		self.own_edges = true
+		if place and not self.remembered then
+			self.to_place = true
+			own.prepare(place)
+		end
 	end
 	if not where then self:remember(toplevel) end
 	local remembered = self.remembered
@@ -616,6 +689,7 @@ function Window:configure(m)
 		if fit and not p.constrained then return self:shown_as(fit(p.w, p.h)) end
 		self:shown_as(p.w, p.h)
 	else self:shown_as(nil, nil) end
+	self:may_have_moved()
 end
 
 function Window:add_output(global)
@@ -961,6 +1035,7 @@ function Window:pointer_event(seat, opcode, m)
 		end
 		-- Buttons keep the pointer where they were pressed, so with an enter none is held. Dragging something out of the window takes it away while one is, and nobody tells of the release.
 		self.holds = 0
+		self:may_have_moved()
 		self.cursor:entered(read_u32(m, 0))
 		self:pointer_moved(m, 8, nil)
 	elseif opcode == 1 then
@@ -978,6 +1053,7 @@ function Window:pointer_event(seat, opcode, m)
 		if carrying and not down then
 			self.carrying = nil
 			carrying.stop()
+			self:may_have_moved()
 		end
 		local button, on = BUTTONS[read_u32(m, 8)], self:pointed()
 		if button and on then
@@ -1088,6 +1164,7 @@ function Window:keyboard_focus(focused)
 	self.held = nil
 	if self.focused == focused then return end
 	self.focused = focused
+	self:may_have_moved()
 	if self.im then self.im:focus(focused) end
 	push(self.queue, { type = "focus", focused = focused })
 end
@@ -1278,6 +1355,8 @@ function Window:deadline()
 	local at = self.held and self.held.at
 	local im = self.im and self.im:deadline()
 	if self.through then at = math.min(at or self.through_at, self.through_at) end
+	local place_at = self.place_at
+	if place_at then at = math.min(at or place_at, place_at) end
 	return at and im and math.min(at, im) or at or im
 end
 
@@ -1285,6 +1364,8 @@ function Window:run_timers()
 	local now = self.system.now_ms()
 	self:run_repeat(now)
 	if self.im then self.im:tick(now) end
+	local place_at = self.place_at
+	if place_at and now >= place_at then self:look_at_place(nobody) end
 	local through = self.through
 	if through and now >= self.through_at then
 		self.through_at = now + THROUGH_MS

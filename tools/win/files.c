@@ -466,6 +466,20 @@ static win_file *file_of(HANDLE handle)
 	return file;
 }
 
+HANDLE own_handle_of(win_file *file)
+{
+	return file->handle;
+}
+
+GIVEN win_file *win_open_passing(void)
+{
+	wchar_t folder[MAX_PATH + 1], name[MAX_PATH + 1];
+	if (!GetTempPathW(MAX_PATH, folder) || !GetTempFileNameW(folder, L"own", 0, name))
+		return own_nothing(GetLastError());
+	// Written to the disk only if memory is short.
+	return file_of(CreateFileW(name, GENERIC_READ | GENERIC_WRITE | DELETE, ALL_SHARED, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL));
+}
+
 GIVEN win_file *win_open(const char *path, int how)
 {
 	wchar_t *wide = own_path(path);

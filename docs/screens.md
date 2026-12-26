@@ -921,13 +921,12 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 
 **Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
 
-**After a compositor restart** a window tries to reconnect every 250 ms for 10 s, then closes. It doesn't reconnect after a protocol error, or if the compositor ends again within 5 s of a reconnect. What was copied in the window is lost. [T] with sway and weston, killed and started again.
+**After a compositor restart** a window tries to reconnect every 250 ms for 10 s, then closes. It doesn't reconnect after a protocol error, or if the compositor ends again within 5 s of a reconnect. What was copied in the window is lost. [T] with sway and weston, killed and started again. While KWin restarts, its socket stays open and nothing answers. The window waits for that in `poll` like for any other event, without a time limit. [T] with KWin 6.8.3 and an artificial 4 s delay: the longest turn of the event loop stayed at 22 ms, of which 20 were asked for.
 
 **Not tested yet:**
 
 - any real graphics card, and with that tiled buffers (format modifiers other than linear) and version 4 of `zwp_linux_dmabuf_v1`, which names the compositor's card
-- restarting Hyprland. A new Hyprland has another instance signature, and what we ask of it over its own socket still goes to the old one
-- a compositor that keeps its socket open during the restart, as KWin does: connecting works at once, but the program waits for the answer until the compositor is up
+- restarting a real Hyprland, as it doesn't start without a graphics card. Its new instance is found through `hyprland.lock`; that was tried with sway and a stand-in for Hyprland's own socket [T]
 
 Simpler than designed above, for now:
 
