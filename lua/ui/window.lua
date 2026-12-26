@@ -263,7 +263,8 @@ local function open_one(system, o, where, heard, uses)
 			items = asked.items, place = { x = x, y = y, w = 1, h = 1 } })
 		if problem then o.log(problem) end
 	end
-	local wanted_w, wanted_h = first_w, first_h
+	-- What size() said last, and what it got for that.
+	local wanted_w, wanted_h, given_w, given_h = first_w, first_h, first_w, first_h
 	local has_keyboard, waiting = false, {} --: is(waiting, List(Waiting))
 	local function copied(hear)
 		--: is(hear, selections.Hear)
@@ -271,6 +272,12 @@ local function open_one(system, o, where, heard, uses)
 		local one = { hear = hear, until_ms = system.now_ms() + KEYBOARD_MS } --: is(one, Waiting)
 		waiting[#waiting + 1] = one
 	end
+	-- Where the window is isn't known, only that a new one is usually put in the middle; and it grows to the right and down. So it only grows by itself as far as what began there stays on the screen.
+	local function within_screen(wanted, room, first)
+		--: is(wanted, Number); is(room, Optional(Number)); is(first, Number)
+		return room and min(wanted, max(first, floor((room + first) / 2))) or wanted
+	end
+	--: is_function(within_screen, { Number, Optional(Number), Number }, { Number })
 	local function resize()
 		if not size then return end
 		-- Only what is in it changes the size, not that it's on another screen.
@@ -278,11 +285,13 @@ local function open_one(system, o, where, heard, uses)
 		if w == wanted_w and h == wanted_h then return end
 		room_w, room_h = win:room()
 		w, h = size(room_w, room_h)
+		local asked_w, asked_h = w, h
+		if not o.shape then w, h = within_screen(w, room_w, first_w), within_screen(h, room_h, first_h) end
 		local now_w, now_h = win:own_size()
-		local is_followed = o.shape ~= nil or math.abs(now_w - wanted_w) < 1 and math.abs(now_h - wanted_h) < 1
+		local is_followed = o.shape ~= nil or math.abs(now_w - given_w) < 1 and math.abs(now_h - given_h) < 1
 		-- Tiled, it stays as it is.
 		if is_followed and win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
-		wanted_w, wanted_h = w, h
+		wanted_w, wanted_h, given_w, given_h = asked_w, asked_h, w, h
 	end
 	-- Whether it was one of those that are about what the window is, and not about who has the focus in it.
 	local function key_for_all(e)
