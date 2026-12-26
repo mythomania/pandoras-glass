@@ -13,7 +13,7 @@
 --     remember(name, value): one of REMEMBERED is another now. restored(workspace): the desktop put the window there. used(): something was done in it: a good time to save
 --     closed(is_lost): the window is gone, by the person or because the desktop is
 --   Control: id: "name", "said", "typed", "handle" (for moving the window and for its menu), or "copy_path". label, lines: its text. more: shown while it's pointed at
---     buttons(): a row of buttons (ui.buttons), whose actions `run` runs
+--     buttons(): a row of buttons (ui.buttons), whose actions `run` runs. is_cut: those that don't fit may be left out, because they are elsewhere too
 --     is_kept: it stays visible wherever the pointer is
 --     Other ones are settings of the content: chooser: ui.chooser's. Or controls for what goes on in it: toolbar: ui.toolbar's, and run(id): runs the action of a button. is_done: of "copy_path": it has just been copied
 --     Of "typed": field, is_wide, done(text), nil if it was canceled. at: a box in the window that it belongs to
@@ -45,7 +45,7 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
---: Control = { buttons = Optional(Function({}, { List(rows.Button) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
+--: Control = { is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.Button) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
 --: Tool = { id = String, run = Function({}, {}) }
 -- What is dragged and dropped, as ui.window's Passing.
 --: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }

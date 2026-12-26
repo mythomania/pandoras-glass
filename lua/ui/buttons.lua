@@ -1,6 +1,7 @@
 -- A row of buttons with text, such as the most used actions of a window, or the tools for editing it. It doesn't know what they do.
 --
 --   buttons.row(options) -> an element. Options: label, buttons, person, colors (ui.marking's), run(id): one was pressed. over(hint): the pointer is over one with this hint, or no longer over one (nil)
+--     room: how wide the row can be (logical pixels), and fits(count): called while it's laid out if only the first `count` buttons have room, so that the caller can leave the others out; nil: any width
 --   Button: id, label. hint: its keys, nil: none. is_on: whether it's the current one of several; nil: it isn't one of several
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
@@ -13,7 +14,7 @@ local M = {}
 local max = math.max
 
 --: Button = { id = String, label = String, hint = Optional(String), is_on = Optional(Boolean) }
---: Options = { label = String, buttons = List(Button), person = elements.Person, colors = markings.Colors, run = Function({ String }, {}), over = Function({ Optional(String) }, {}) }
+--: Options = { label = String, buttons = List(Button), person = elements.Person, colors = markings.Colors, run = Function({ String }, {}), over = Function({ Optional(String) }, {}), room = Optional(Number), fits = Optional(Function({ Number }, {})) }
 
 -- Logical pixels: the size of the letters, and the space around them.
 local LETTERS, ACROSS, DOWN = 14, 10, 5
@@ -37,7 +38,29 @@ end, place = function(children)
 	children.at(1):put(0, 0)
 	return wide + 2 * ACROSS, h + 2 * DOWN
 end } --: is(PADDED, elements.Arrange)
-local ROW = arranges.row(3)
+local GAP = 3
+local ROW = arranges.row(GAP)
+-- As ROW, but no wider than this. What doesn't fit is only cut off until the caller has left it out.
+local function limited(room, fits)
+	--: is(room, Number); is(fits, Function({ Number }, {}))
+	return { widths = function(children)
+		local narrow, wide = ROW.widths(children)
+		return math.min(room, narrow), math.min(room, wide)
+	end, place = function(children, within)
+		local x, high, count = 0, 0, 0
+		for i = 1, children.count do
+			local child = children.at(i)
+			local _, own = child:widths()
+			local w, h = child:measure(own, nil)
+			child:put(x, 0)
+			if x + w <= room then count, high = i, max(high, h) end
+			x = x + w + GAP
+		end
+		if count < children.count then fits(count) end
+		return math.min(room, within.w, x - GAP), high
+	end }
+end
+--: is_function(limited, { Number, Function({ Number }, {}) }, { elements.Arrange })
 
 function M.row(o)
 	--: is(o, Options)
@@ -55,7 +78,8 @@ function M.row(o)
 			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { is_on and colors.active or colors.fill, is_on and (colors.active_line or colors.ink) or colors.line, colors.round, colors.active, colors.ink } },
 			{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo, whole = true } } }
 	end
-	return { kind = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = ROW, children = children }
+	local room, fits = o.room, o.fits
+	return { kind = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = room and fits and limited(room, fits) or ROW, children = children }
 end
 --: is_function(M.row, { Options }, { elements.Element })
 
