@@ -81,11 +81,6 @@ local function property_visitor(visitor)
 	return { UnreadText = visitor.UnreadText }
 end
 --: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
-local function walk_property_Property(value, visitor)
-	--: is(value, property_watched.Property)
-	--: is(visitor, Visitor)
-	property_watched.walks.Property(value, property_visitor(visitor))
-end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -418,14 +413,14 @@ function kinds.NewMark(watcher)
 	--: is_function(note, { things.NewMark }, { NewMark })
 	local function unwrap(value)
 		--: is(value, things.NewMark)
-		return { thing = kinds.Thing(watcher).unwrap(value.thing), properties = watching.list(kind_property_Property(watcher)).unwrap(value.properties) }
+		return { thing = kinds.Thing(watcher).unwrap(value.thing), properties = value.properties }
 	end
 	--: is_function(unwrap, { things.NewMark }, { things.NewMark })
 	local function wrap(value)
 		--: is(value, things.NewMark)
 		return {
 			thing = kinds.Thing(watcher).wrap(value.thing),
-			properties = watching.list(kind_property_Property(watcher)).wrap(value.properties),
+			properties = value.properties,
 		}
 	end
 	--: is_function(wrap, { things.NewMark }, { things.NewMark })
@@ -440,7 +435,6 @@ function walks.NewMark(value, visitor)
 	--: is(value, NewMark)
 	--: is(visitor, Visitor)
 	walks.Thing(value.thing, visitor)
-	watching.walk_list(walk_property_Property)(value.properties, visitor)
 end
 
 function kinds.Mark(watcher)
@@ -465,7 +459,7 @@ function kinds.Mark(watcher)
 		local kept = {} --: is(kept, List(things.Mark))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
-			properties = watching.list(kind_property_Property(watcher)).wrap(value.properties),
+			properties = value.properties,
 			open = watching.called(own_open, kinds.Thing(watcher), watcher.began, function(result)
 				local call = { does = "things.Mark.open", on = on(), result = result } --: is(call, Mark_open)
 				return call
@@ -499,7 +493,6 @@ function walks.Mark(value, visitor)
 	--: is(visitor, Visitor)
 	local take = visitor.Mark
 	if take then take(value) end
-	watching.walk_list(walk_property_Property)(value.properties, visitor)
 end
 
 function kinds.Shelf(watcher)
@@ -787,7 +780,6 @@ function M.visit(call, visitor)
 		watching.walk_result(walks.Thing)(call.result, visitor)
 	elseif call.does == "things.Mark.change" then
 		walks.Mark(call.on, visitor)
-		watching.walk_list(walk_property_Property)(call.given, visitor)
 		watching.walk_result(walks.Mark)(call.result, visitor)
 	elseif call.does == "things.Mark.take_out" then
 		walks.Mark(call.on, visitor)

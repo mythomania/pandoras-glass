@@ -5,7 +5,7 @@ local watching = require("watching")
 
 --: Place = OneOf("Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
 --: Text = { is = "text", name = String, text = watching.Content }
---: Property = OneOf(Text, property.UnreadText, property.OwnNumber, property.Time, property.YesOrNo)
+--: Property = OneOf(Text, property.OwnNumber, property.Time, property.YesOrNo)
 --: TextHas = { is = "text has", name = Optional(String), text = watching.Content }
 --: TextIs = { is = "text is", name = Optional(String), text = watching.Content }
 --: Not = { is = "not", condition = Condition }
@@ -55,7 +55,6 @@ function kinds.UnreadText(watcher)
 		local kept = {} --: is(kept, List(property.UnreadText))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "unread text",
 			name = value.name,
 			read = watching.called(own_read, watching.content(keeps(watcher, "UnreadText.read")), watcher.began, function(result)
 				local call = { does = "property.UnreadText.read", on = on(), result = result } --: is(call, Call)
@@ -113,46 +112,19 @@ function kinds.Property(watcher)
 	local function note(value)
 		--: is(value, property.Property)
 		if value.is == "text" then return kinds.Text(watcher).note(value)
-		elseif value.is == "unread text" then return kinds.UnreadText(watcher).note(value)
 		elseif value.is == "number" then return kinds.OwnNumber(watcher).note(value)
 		elseif value.is == "time" then return kinds.Time(watcher).note(value)
 		else return kinds.YesOrNo(watcher).note(value) end
 	end
-	local function unwrap(value)
-		--: is(value, property.Property)
-		if value.is == "text" then return kinds.Text(watcher).unwrap(value)
-		elseif value.is == "unread text" then return kinds.UnreadText(watcher).unwrap(value)
-		elseif value.is == "number" then return kinds.OwnNumber(watcher).unwrap(value)
-		elseif value.is == "time" then return kinds.Time(watcher).unwrap(value)
-		else return kinds.YesOrNo(watcher).unwrap(value) end
-	end
-	local function wrap(value)
-		--: is(value, property.Property)
-		if value.is == "text" then return kinds.Text(watcher).wrap(value)
-		elseif value.is == "unread text" then return kinds.UnreadText(watcher).wrap(value)
-		elseif value.is == "number" then return kinds.OwnNumber(watcher).wrap(value)
-		elseif value.is == "time" then return kinds.Time(watcher).wrap(value)
-		else return kinds.YesOrNo(watcher).wrap(value) end
-	end
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
 --: is_function(kinds.Property, { Watcher }, { watching.Kind(property.Property, Property) })
 function texts.Property(value)
 	--: is(value, Property)
 		if value.is == "text" then return texts.Text(value)
-		elseif value.is == "unread text" then return texts.UnreadText(value)
 		elseif value.is == "number" then return texts.OwnNumber(value)
 		elseif value.is == "time" then return texts.Time(value)
 		else return texts.YesOrNo(value) end
-end
-function walks.Property(value, visitor)
-	--: is(value, Property)
-	--: is(visitor, Visitor)
-		if value.is == "text" then return
-		elseif value.is == "unread text" then walks.UnreadText(value, visitor)
-		elseif value.is == "number" then return
-		elseif value.is == "time" then return
-		else return end
 end
 
 function kinds.Has(_)

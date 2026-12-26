@@ -38,11 +38,6 @@ local function property_visitor(visitor)
 	return { UnreadText = visitor.UnreadText }
 end
 --: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
-local function walk_property_Property(value, visitor)
-	--: is(value, property_watched.Property)
-	--: is(visitor, Visitor)
-	property_watched.walks.Property(value, property_visitor(visitor))
-end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -89,30 +84,12 @@ function kinds.NewFile(watcher)
 		return own
 	end
 	--: is_function(note, { collection.NewFile }, { NewFile })
-	local function unwrap(value)
-		--: is(value, collection.NewFile)
-		return { content = value.content, properties = watching.list(kind_property_Property(watcher)).unwrap(value.properties) }
-	end
-	--: is_function(unwrap, { collection.NewFile }, { collection.NewFile })
-	local function wrap(value)
-		--: is(value, collection.NewFile)
-		return {
-			content = value.content,
-			properties = watching.list(kind_property_Property(watcher)).wrap(value.properties),
-		}
-	end
-	--: is_function(wrap, { collection.NewFile }, { collection.NewFile })
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
 --: is_function(kinds.NewFile, { Watcher }, { watching.Kind(collection.NewFile, NewFile) })
 function texts.NewFile(value)
 	--: is(value, NewFile)
 	return watching.fields("NewFile", watching.field("content", watching.content_text(value.content)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
-end
-function walks.NewFile(value, visitor)
-	--: is(value, NewFile)
-	--: is(visitor, Visitor)
-	watching.walk_list(walk_property_Property)(value.properties, visitor)
 end
 
 function kinds.Collection(watcher)
@@ -219,11 +196,9 @@ function M.visit(call, visitor)
 		watching.walk_result(watching.walk_some(walk_file_File))(call.result, visitor)
 	elseif call.does == "collection.Collection.add_file" then
 		walks.Collection(call.on, visitor)
-		walks.NewFile(call.given, visitor)
 		watching.walk_result(walk_file_File)(call.result, visitor)
 	elseif call.does == "collection.Collection.add_file_in_pieces" then
 		walks.Collection(call.on, visitor)
-		watching.walk_list(walk_property_Property)(call.given, visitor)
 		watching.walk_result(walk_file_Writing)(call.result, visitor)
 	else
 		walks.Collection(call.on, visitor)

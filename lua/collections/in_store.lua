@@ -73,8 +73,7 @@ return function(options)
 		if this_property.is == "text" then return this_property.text
 		elseif this_property.is == "number" then return this_property.number
 		elseif this_property.is == "time" then return this_property.unix_seconds
-		elseif this_property.is == "yes or no" then return this_property.is_so
-		else return nil, "a text that isn't read yet can't be kept there" end
+		else return this_property.is_so end
 	end
 	--: is_function(plain_of, { property.Property }, { Optional(stores.Plain), Optional(String) })
 	-- Why files can't have it, or nil.

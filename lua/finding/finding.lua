@@ -4,8 +4,9 @@
 --     it fits
 --
 --   finding.by_looking(list, properties_of) -> a Findable: for what can only list: looks at each. list(told): tells parts
---   finding.by_asking(list, ask) -> the same where what is known of a thing has to be asked for: ask(steps, thing, fail, next_): next_(properties)
---     Both read an unread text only if whether it fits depends on that alone. If that fails, it's among the losses
+--   finding.by_asking(list, ask) -> the same where what is known of a thing has to be asked for, or some of it is an UnreadText:
+--     ask(steps, thing, fail, next_): next_(properties, unread or nil)
+--     It reads an unread text only if whether it fits depends on that alone. If that fails, it's among the losses
 --   finding.changed(findable, change) -> a Findable of what change(thing) makes of each: so that things of different types become one type, for all
 --   finding.all(tools, sources) -> a Findable of Arrivals. sources: { name, findable } each. Arrival.is:
 --       "found": thing, source_name
@@ -25,29 +26,31 @@ local M = {}
 --: function More(T) return Optional(Function({ results.Told(results.Part(T)) }, { Running })) end
 
 -- next_(whether it fits, what couldn't be read)
-local function look(steps, properties, conditions, fail, next_)
+local function look(steps, properties, unread, conditions, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(properties, List(property.Property))
+	--: is(unread, Optional(List(property.UnreadText)))
 	--: is(conditions, List(property.Condition))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({ Boolean, Optional(results.Loss) }, {}))
-	local fits, unread = property.fits(properties, conditions)
-	if not unread then return next_(fits == true, nil) end
-	local open = unread
+	local fits, first = property.fits(properties, conditions, unread)
+	if not first then return next_(fits == true, nil) end
+	local open = first
 	steps.now(open.read(function(read)
 		if read.is == "failed" then return next_(false, { what = "the " .. open.name .. " of something", content = property.texts(properties, property.names.title)[1], why = read.why }) end
 		if read.is ~= "done" then return fail(read) end
-		local now = {}
-		--: is(now, List(property.Property))
-		for i, one in ipairs(properties) do if one == open then now[i] = { is = "text", name = open.name, text = read.value } else now[i] = one end end
-		return look(steps, now, conditions, fail, next_)
+		local now, left = { { is = "text", name = open.name, text = read.value } }, {}
+		--: is(now, List(property.Property)); is(left, List(property.UnreadText))
+		for _, one in ipairs(properties) do now[#now + 1] = one end
+		for _, one in ipairs(unread or {}) do if one ~= open then left[#left + 1] = one end end
+		return look(steps, now, left, conditions, fail, next_)
 	end))
 end
---: is_function(look, { results.Steps, List(property.Property), List(property.Condition), Function({ results.Trouble }, {}), Function({ Boolean, Optional(results.Loss) }, {}) }, {})
+--: is_function(look, { results.Steps, List(property.Property), Optional(List(property.UnreadText)), List(property.Condition), Function({ results.Trouble }, {}), Function({ Boolean, Optional(results.Loss) }, {}) }, {})
 
 function M.by_asking(list, ask_for)
 	--: is(list, Function({ results.Told(results.Part(T)) }, { Running }))
-	--: is(ask_for, Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property) }, {}) }, {}))
+	--: is(ask_for, Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}))
 	return { find = function(conditions, told)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(T)))
@@ -74,8 +77,8 @@ function M.by_asking(list, ask_for)
 							return later.running
 						end or nil, losses))
 					end
-					return ask_for(steps, thing, tell, function(properties)
-						return look(steps, properties, conditions, tell, function(fits, loss)
+					return ask_for(steps, thing, tell, function(properties, unread)
+						return look(steps, properties, unread, conditions, tell, function(fits, loss)
 							if fits then some[#some + 1] = thing end
 							losses[#losses + 1] = loss
 							return next_one()
@@ -92,12 +95,12 @@ function M.by_asking(list, ask_for)
 		return steps.running
 	end }
 end
---: is_function(M.by_asking, { Function({ results.Told(results.Part(T)) }, { Running }), Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property) }, {}) }, {}) }, { Findable(T) })
+--: is_function(M.by_asking, { Function({ results.Told(results.Part(T)) }, { Running }), Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) }, { Findable(T) })
 
 function M.by_looking(list, properties_of)
 	--: is(list, Function({ results.Told(results.Part(T)) }, { Running }))
 	--: is(properties_of, Function({ T }, { List(property.Property) }))
-	return M.by_asking(list, function(_, thing, _, next_) return next_(properties_of(thing)) end)
+	return M.by_asking(list, function(_, thing, _, next_) return next_(properties_of(thing), nil) end)
 end
 --: is_function(M.by_looking, { Function({ results.Told(results.Part(T)) }, { Running }), Function({ T }, { List(property.Property) }) }, { Findable(T) })
 

@@ -29,12 +29,12 @@ local function ask_for(steps, file, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(file, files.File)
 	--: is(fail, Function({ results.Trouble }, {}))
-	--: is(next_, Function({ List(property.Property) }, {}))
+	--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
 	local list_properties = file.list_properties
-	if not list_properties then return next_({}) end
-	steps.now(list_properties(function(known) if known.is == "done" then return next_(known.value) else return fail(known) end end))
+	if not list_properties then return next_({}, nil) end
+	steps.now(list_properties(function(known) if known.is == "done" then return next_(known.value, nil) else return fail(known) end end))
 end
---: is_function(ask_for, { results.Steps, files.File, Function({ results.Trouble }, {}), Function({ List(property.Property) }, {}) }, {})
+--: is_function(ask_for, { results.Steps, files.File, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {})
 
 function M.filter(list, conditions, told) return finding.by_asking(list, ask_for).find(conditions, told) end
 --: is_function(M.filter, { Function({ results.Told(results.Part(files.File)) }, { Running }), List(property.Condition), results.Told(results.Part(files.File)) }, { Running })

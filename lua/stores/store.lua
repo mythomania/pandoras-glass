@@ -5,7 +5,7 @@
 --     price: nil: it can't be bought, or nobody said. Price.amount: what it costs now, with 0 for what is free. usual: what it costs otherwise, if it's less for now
 --     look(told): more of it: Details
 --   Details: text: without marks. tags: what kind of thing it is, in the store's words. released: when it came or comes out, as the store writes it, or ""
---   store.findable(tools, store) -> for finding by what is in a text; without that a store can't be asked. store.properties_of(offer): "text" is that of its Details, unread
+--   store.findable(tools, store) -> for finding by what is in a text; without that a store can't be asked. store.properties_of(offer) -> its properties and what is unread: "text", that of its Details
 local amounts = require("money.amount")
 local finding = require("finding.finding")
 local property = require("finding.property")
@@ -34,13 +34,14 @@ function M.properties_of(offer)
 	--: is(all, List(property.Property))
 	if offer.text ~= "" then all[#all + 1] = property.note(offer.text) end
 	for _, one in ipairs(offer.makers) do all[#all + 1] = property.person(one) end
-	all[#all + 1] = property.unread(property.names.text, function(told)
-		return offer.look(function(looked) if looked.is == "done" then told(results.done(looked.value.text)) else told(looked) end end)
-	end)
 	if price then all[#all + 1] = { is = "number", name = "price " .. price.amount.currency, number = price.amount.units / 10 ^ price.amount.digits } end
-	return all
+	local text = { name = property.names.text, read = function(told)
+		return offer.look(function(looked) if looked.is == "done" then told(results.done(looked.value.text)) else told(looked) end end)
+	end }
+	--: is(text, property.UnreadText)
+	return all, { text }
 end
---: is_function(M.properties_of, { Offer }, { List(property.Property) })
+--: is_function(M.properties_of, { Offer }, { List(property.Property), Optional(List(property.UnreadText)) })
 
 function M.findable(tools, store)
 	--: is(tools, results.Tools)
@@ -61,7 +62,7 @@ function M.findable(tools, store)
 		end
 		local asked = table.concat(words, " ")
 		if not asked:find("%S") then return results.later(tools, told, results.failed("a store can only be searched for a text")) end
-		return finding.by_looking(function(told_part) return store.search(asked, told_part) end, M.properties_of).find(rest, told)
+		return finding.by_asking(function(told_part) return store.search(asked, told_part) end, function(_, offer, _, next_) return next_(M.properties_of(offer)) end).find(rest, told)
 	end }
 end
 --: is_function(M.findable, { results.Tools, Store }, { finding.Findable(Offer) })

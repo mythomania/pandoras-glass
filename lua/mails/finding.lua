@@ -4,12 +4,12 @@
 --     Narrowed: nil: it doesn't matter. A server can tell too many, as when it only knows days. label: the whole
 --       texts: all of them have to be there. where: "anywhere": also in what is no property here; "text", "title": the subject, "sender", "recipient": also of copies and
 --         hidden ones: in the name or the address. No text has a blank, a quotation mark or a line break
---   finding.properties_of(mail): "title": the subject. "text": unread, without looks, or the html if there's only that. "person": whoever it names, by name and address, and "sender"
+--   finding.properties_of(mail) -> its properties and what is unread. "title": the subject. "text": unread, without looks, or the html if there's only that. "person": whoever it names, by name and address, and "sender"
 --     and "recipient". "tag": its labels. "arrived_at", "is_read", "is_flagged"
 --
 -- That a word is somewhere in a mail or in its text, the server is believed, as every mail that it finds would have to be read otherwise. Conditions within "not" and "any of" aren't
 -- asked for, but looked at here, which reads mails if it's about their text.
-local by_looking = require("finding.finding").by_looking
+local by_asking = require("finding.finding").by_asking
 local mails = require("mails.mail")
 local property = require("finding.property")
 local results = require("results")
@@ -38,12 +38,13 @@ function M.properties_of(mail)
 	if sender then add("sender", sender) end
 	for _, list in ipairs({ mail.recipients, mail.copy_recipients, mail.hidden_recipients }) do for _, one in ipairs(list) do add("recipient", one) end end
 	for _, one in ipairs(mail.labels) do all[#all + 1] = property.tag(one) end
-	all[#all + 1] = property.unread(property.names.text, function(told)
+	local text = { name = property.names.text, read = function(told)
 		return mail.read(function(read) if read.is == "done" then told(results.done(read.value.text or read.value.html or "")) else told(read) end end)
-	end)
-	return all
+	end }
+	--: is(text, property.UnreadText)
+	return all, { text }
 end
---: is_function(M.properties_of, { Mail }, { List(property.Property) })
+--: is_function(M.properties_of, { Mail }, { List(property.Property), Optional(List(property.UnreadText)) })
 
 -- The longest piece of it that every server can be asked for, or nil.
 local function longest_in(text)
@@ -98,7 +99,7 @@ function M.find(knows_text, list, conditions, told)
 	--: is(conditions, List(property.Condition))
 	--: is(told, results.Told(results.Part(Mail)))
 	local asked, rest = narrowed_by(conditions, knows_text)
-	return by_looking(function(hear) return list(asked, hear) end, M.properties_of).find(rest, told)
+	return by_asking(function(hear) return list(asked, hear) end, function(_, mail, _, next_) return next_(M.properties_of(mail)) end).find(rest, told)
 end
 --: is_function(M.find, { Boolean, Function({ Narrowed, results.Told(results.Part(Mail)) }, { Running }), List(property.Condition), results.Told(results.Part(Mail)) }, { Running })
 

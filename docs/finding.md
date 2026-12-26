@@ -11,7 +11,7 @@ ask for things by it, whether the thing is a file, a mail, a game or a person, a
   `property.typed("invoice may")` makes conditions of what somebody typed, one for each word; whoever takes the typing calls it.
   `property.fits(properties, conditions)` is what they mean. Each impl that looks elsewhere has to mean the same, look at the rest itself or fail; it never leaves one out silently.
   Mail servers and stores are the exception, as nobody can fetch everything for each search: how they look for a text is theirs, and the interface says so.
-- **A text that is large or far away** is a property, too, but an "unread text": its name and a function that reads it. So listing the properties of a mail loads nothing. It's read only
+- **A text that is large or far away** is a property, too, but an `UnreadText`: its name and a function that reads it. So listing the properties of a mail loads nothing, and a `Property` always has its value. It's read only
   if whether the thing fits depends on it, after everything at hand has been looked at. If it can't be read, that is a loss.
 - **Findable(T)** (`lua/finding/finding.lua`): `find(conditions, told)` tells parts of `T`. Whatever holds things can have this function: a store of files that
   has no folders, a mailbox, a library of games. It doesn't say where the things are, as they may be in many such places or nowhere in particular.

@@ -45,11 +45,6 @@ local function property_visitor(visitor)
 	return { UnreadText = visitor.UnreadText }
 end
 --: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
-local function walk_property_Property(value, visitor)
-	--: is(value, property_watched.Property)
-	--: is(visitor, Visitor)
-	property_watched.walks.Property(value, property_visitor(visitor))
-end
 local function kind_property_Property(watcher)
 	--: is(watcher, Watcher)
 	return property_watched.kinds.Property(property_watcher(watcher))
@@ -276,16 +271,12 @@ function M.visit(call, visitor)
 		walks.File(call.on, visitor)
 	elseif call.does == "file.File.list_properties" then
 		walks.File(call.on, visitor)
-		watching.walk_result(watching.walk_list(walk_property_Property))(call.result, visitor)
 	elseif call.does == "file.File.set_property" then
 		walks.File(call.on, visitor)
-		walk_property_Property(call.given, visitor)
 	elseif call.does == "file.File.add_another_property" then
 		walks.File(call.on, visitor)
-		walk_property_Property(call.given, visitor)
 	else
 		walks.File(call.on, visitor)
-		walk_property_Property(call.given, visitor)
 	end
 end
 
