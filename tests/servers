@@ -37,6 +37,9 @@ mpv MPV_WITH_MPRIS=bin/mpv
 mpvScripts.mpris MPV_MPRIS=share/mpv/scripts/mpris.so
 gnome-keyring GNOME_KEYRING=bin/gnome-keyring-daemon
 keepassxc KEEPASSXC_CLI=bin/keepassxc-cli
+dunst DUNST=bin/dunst DUNSTIFY=bin/dunstify
+ntfy-sh NTFY=bin/ntfy
+sway SWAY=bin/sway
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
 END

@@ -1,7 +1,7 @@
 -- What programs want to tell a person, for whoever shows it, keeps it or acts on it. The other end of notifications.notifier.
 --
 --   Notices: follow(follower): each Happening from now on
---   Happening: "came": a new one. "changed": notice is what it is now; is_same_as says which one it was. "taken back": whoever sent it doesn't want it shown any more
+--   Happening: "came": a new one. "changed": notice is what it is now; is_same_as says which one it was. "taken back": whoever sent it doesn't want it shown any more. "seen elsewhere": the person has dismissed it on another device
 --   Notice: sender_name: the program or the topic, nil if nobody says so. answers: what can be chosen
 --     choose(answer, told): by its place in answers. dismiss(told): the person has seen it. Both tell whoever sent it. nil where nobody would hear of it
 
@@ -14,7 +14,8 @@ local results = require("results")
 --: Came = { is = "came", notice = Notice }
 --: ChangedNotice = { is = "changed", notice = Notice }
 --: TakenBack = { is = "taken back", notice = Notice }
---: Happening = OneOf(Came, ChangedNotice, TakenBack)
+--: SeenElsewhere = { is = "seen elsewhere", notice = Notice }
+--: Happening = OneOf(Came, ChangedNotice, TakenBack, SeenElsewhere)
 --: Notices = { follow = Function({ results.Follower(Happening) }, { Running }) }
 
 return {}

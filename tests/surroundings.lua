@@ -1,8 +1,9 @@
 -- What the tests of the computer's interfaces need besides a world (tests/neighbors.lua): buses, and programs that aren't servers.
 --
---   surroundings.bus(world, support) -> a bus of its own: { bus: a dbus.service Bus on it, address, connect() -> another connection to it as a Bus }. Never the one of whoever runs this
+--   surroundings.bus(world, support, service_directory) -> a bus of its own: { bus: a dbus.service Bus on it, address, connect() -> another connection to it as a Bus }. Never the one of whoever runs this. service_directory: with programs that it may start, or nil
 --   surroundings.system_bus(world, support) -> the same for the system's. Only in the virtual computer (tests/in_vm); an error anywhere else
 --   surroundings.start(world, path, arguments, environment, is_ready) -> { said(), write(bytes), finish_input(), stop(), is_running() }: once is_ready(said) is true. said: all that it wrote. It ends with the world
+--   surroundings.desktop(world, support, count) -> a hidden desktop: see there
 --   surroundings.wait(world, look): until look() gives something, which it returns; while the world goes on
 local connections = require("dbus.connection")
 local notes = require("dbus.notes")
@@ -45,10 +46,10 @@ local function connector(world, support, address)
 	end
 end
 
-function M.bus(world, support)
+function M.bus(world, support, service_directory)
 	local directory = world.directory()
 	directory.write("config", [[<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig><type>session</type><listen>unix:path=]] .. directory.path .. [[/bus</listen><policy context="default">
+<busconfig><type>session</type><listen>unix:path=]] .. directory.path .. [[/bus</listen>]] .. (service_directory and "<servicedir>" .. service_directory .. "</servicedir>" or "") .. [[<policy context="default">
 <allow send_destination="*" eavesdrop="true"/><allow receive_sender="*"/><allow own="*"/><allow user="*"/></policy></busconfig>]])
 	M.start(world, world.need("dbus-daemon", "DBUS_DAEMON"), { "--config-file=" .. directory.path .. "/config", "--nofork", "--print-address" }, {}, function(said) return said:find("unix:", 1, true) end)
 	local address = "unix:path=" .. directory.path .. "/bus"
@@ -60,6 +61,21 @@ function M.system_bus(world, support)
 	assert(support.setting("TESTS_IN_VM", 0) == 1 and support.files.stat("/outcome"), "this is somebody's computer")
 	local connect = connector(world, support, "unix:path=/run/dbus/system_bus_socket")
 	return { bus = connect(), connect = connect }
+end
+
+-- A desktop of its own that nobody sees, with `count` screens and drawn by the processor: Sway. -> { runtime: its XDG_RUNTIME_DIR, socket: the path of its Wayland socket, environment: for programs on it }
+function M.desktop(world, support, count)
+	local own = world.directory()
+	own.write("config", "xwayland disable\n")
+	-- Without the address of a bus, a wrapper starts one.
+	local environment = { "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent", "XDG_RUNTIME_DIR=" .. own.path, "WLR_BACKENDS=headless", "WLR_RENDERER=pixman", "WLR_LIBINPUT_NO_DEVICES=1", "WLR_HEADLESS_OUTPUTS=" .. count }
+	local found
+	local function there()
+		for _, entry in ipairs(support.files.list(own.path) or {}) do if entry.name:find("^wayland%-%d+$") then found = entry.name end end
+		return found
+	end
+	M.start(world, world.need("sway", "SWAY"), { "-c", own.path .. "/config" }, environment, there)
+	return { runtime = own.path, socket = own.path .. "/" .. found, environment = { "XDG_RUNTIME_DIR=" .. own.path, "WAYLAND_DISPLAY=" .. found } }
 end
 
 function M.wait(world, look)

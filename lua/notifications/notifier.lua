@@ -6,7 +6,7 @@
 --   Notification: text: "" for none. urgency: "low": can be left out. "critical": stays until somebody has seen it, also if nobody wants to be disturbed now
 --     answers: what can be chosen, for people. shown_ms: nil for as long as whoever shows it finds right
 --   Reaction: "chosen": which of the answers, by its place. "opened": it was clicked without choosing. "dismissed": somebody closed it. "expired": nobody did anything. "handed on": it's
---     where the person gets it, but nobody says what became of it: a phone, for instance
+--     where the person gets it, but nobody says what became of it: a phone, for instance. take_back(told): it isn't shown there any more
 local results = require("results")
 
 --: local Running = results.Running
@@ -16,7 +16,7 @@ local results = require("results")
 --: Opened = { is = "opened" }
 --: Dismissed = { is = "dismissed" }
 --: Expired = { is = "expired" }
---: HandedOn = { is = "handed on" }
+--: HandedOn = { is = "handed on", take_back = Function({ results.Told(results.Nothing) }, { Running }) }
 --: Reaction = OneOf(Chosen, Opened, Dismissed, Expired, HandedOn)
 --: Abilities = { has_answers = Boolean, says_what_became_of_it = Boolean }
 --: Notifier = { find_abilities = Function({ results.Told(Abilities) }, { Running }), show = Function({ Notification, results.Told(Reaction) }, { Running }) }

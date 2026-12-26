@@ -109,23 +109,45 @@ function kinds.TakenBack(watcher)
 end
 --: is_function(kinds.TakenBack, { Watcher }, { watching.Kind(notices.TakenBack) })
 
+function kinds.SeenElsewhere(watcher)
+	--: is(watcher, Watcher)
+	local function describe(value)
+		--: is(value, notices.SeenElsewhere)
+		return "SeenElsewhere { notice = " .. kinds.Notice(watcher).describe(value.notice) .. " }"
+	end
+	return { describe = describe, unwrap = function(value)
+		--: is(value, notices.SeenElsewhere)
+		return { is = "seen elsewhere", notice = kinds.Notice(watcher).unwrap(value.notice) }
+	end, wrap = function(value)
+		--: is(value, notices.SeenElsewhere)
+		return {
+			is = "seen elsewhere",
+			notice = kinds.Notice(watcher).wrap(value.notice),
+		}
+	end }
+end
+--: is_function(kinds.SeenElsewhere, { Watcher }, { watching.Kind(notices.SeenElsewhere) })
+
 function kinds.Happening(watcher)
 	--: is(watcher, Watcher)
 	return { describe = function(value)
 		--: is(value, notices.Happening)
 		if value.is == "came" then return kinds.Came(watcher).describe(value)
 		elseif value.is == "changed" then return kinds.ChangedNotice(watcher).describe(value)
-		else return kinds.TakenBack(watcher).describe(value) end
+		elseif value.is == "taken back" then return kinds.TakenBack(watcher).describe(value)
+		else return kinds.SeenElsewhere(watcher).describe(value) end
 	end, wrap = function(value)
 		--: is(value, notices.Happening)
 		if value.is == "came" then return kinds.Came(watcher).wrap(value)
 		elseif value.is == "changed" then return kinds.ChangedNotice(watcher).wrap(value)
-		else return kinds.TakenBack(watcher).wrap(value) end
+		elseif value.is == "taken back" then return kinds.TakenBack(watcher).wrap(value)
+		else return kinds.SeenElsewhere(watcher).wrap(value) end
 	end, unwrap = function(value)
 		--: is(value, notices.Happening)
 		if value.is == "came" then return kinds.Came(watcher).unwrap(value)
 		elseif value.is == "changed" then return kinds.ChangedNotice(watcher).unwrap(value)
-		else return kinds.TakenBack(watcher).unwrap(value) end
+		elseif value.is == "taken back" then return kinds.TakenBack(watcher).unwrap(value)
+		else return kinds.SeenElsewhere(watcher).unwrap(value) end
 	end }
 end
 --: is_function(kinds.Happening, { Watcher }, { watching.Kind(notices.Happening) })

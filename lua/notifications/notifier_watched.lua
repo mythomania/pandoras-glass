@@ -5,6 +5,7 @@ local watching = require("watching")
 --: local Watcher = watching.Watcher
 -- What each wrapped one was, for when it's given back.
 local kinds, M = {}, {}
+local HandedOn_originals = weak_map() --: is(HandedOn_originals, Map(notifier.HandedOn, notifier.HandedOn))
 local Notifier_originals = weak_map() --: is(Notifier_originals, Map(notifier.Notifier, notifier.Notifier))
 
 function kinds.Urgency(watcher)
@@ -74,7 +75,19 @@ function kinds.HandedOn(watcher)
 	local function describe()
 		return "HandedOn"
 	end
-	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
+	return { describe = describe, unwrap = function(value)
+		--: is(value, notifier.HandedOn)
+		return HandedOn_originals[value] or value
+	end, wrap = function(value)
+		--: is(value, notifier.HandedOn)
+		local function on() return describe() end
+		local wrapped = {
+			is = "handed on",
+			take_back = watching.called(watcher, on, "take_back", value.take_back, watching.nothing),
+		} --: is(wrapped, notifier.HandedOn)
+		HandedOn_originals[wrapped] = value
+		return wrapped
+	end }
 end
 --: is_function(kinds.HandedOn, { Watcher }, { watching.Kind(notifier.HandedOn) })
 
