@@ -201,7 +201,7 @@ and height, so the same photo in a window that is 10 pixels wider is fetched aga
 2. Then the tiles in sight, the middle first. What is no longer in sight is no longer wanted, and what has come stays.
 3. In a window also those half as far again on each side, and once nothing else is wanted the next finer step around the middle. **Over a line nothing that isn't in sight.** While somebody is still zooming, nothing is asked there until it has rested for 100 ms, so that the steps in between aren't paid for.
 
-**That is why it still feels immediate:** a window never waits for the size it needs, as something is always there to draw, and the usual next step is ready. Reading a photo of 16 megapixels takes 13 ms for step 2, 30 ms for step 1 and 6 to 9 ms for one tile, once its process has opened it, which takes 130 to 180 ms [T].
+**That is why it still feels immediate:** a window never waits for the size it needs, as something is always there to draw, and the usual next step is ready. Reading a photo of 16 megapixels takes 13 ms for step 2, 30 ms for step 1 and 2 to 9 ms for one tile, once its process has opened and decoded it. That takes 130 to 180 ms, and as much again for the first reading [T], and only then is what stands in seen.
 
 #### The two interfaces
 
@@ -261,10 +261,10 @@ Four public photographs from Wikimedia Commons of 12 to 18 megapixels, read and 
 (**) A page can't zoom into a picture yet. With what there is, it would have to get all of it in full size.
 
 - **Again, or back to the whole:** nothing, and no question either. Now it's a question for each size, and for one more pixel all of it.
-- **Steps alone aren't cheaper for the whole picture.** One that is just missed costs four times the pixels: the last photo needs 1200 and step 2 has 1113, so without the 3/4 it's 677 KB instead of 168. With them, opening costs from 11% less to 22% more than the exact size.
+- **Steps alone aren't cheaper for the whole picture.** One that is just missed costs four times the pixels: the last photo needs 1200 and step 2 has 1113, so without the 3/4 it's 677 KB instead of 168. With them, opening costs from 15% less to 22% more than the exact size.
 - **In a list, shown at 320×240,** a photo is 12 KB on average, and 14 now.
 - **On a phone, 1080 pixels wide with 2.6 for a logical one,** opening is 224, 32, 115 and 168 KB; now 190, 77, 113 and 151.
-- **Tiles of 256** add 3 to 13% and four times the requests. **Tiles of 1024** save 1 to 3%, but bring more that isn't in sight. 512 adds 0.5 to 4%.
+- **Tiles of 256** add 4 to 13% and four times the requests. **Tiles of 1024** save 1 to 2%, but bring more that isn't in sight. 512 adds 1 to 4%.
 
 #### What others do
 
