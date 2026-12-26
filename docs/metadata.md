@@ -43,16 +43,24 @@ Before this, cropping lost all metadata: "Save a copy" wrote a PNG without it. "
 
 Now a cropped image (`cropping.lua`) keeps EXIF (`eXIf`), XMP, texts and IPTC. A color profile isn't kept, because the pixels are converted to sRGB. Changed or removed, because it's no longer true:
 
-- orientation (already applied), dimensions, and the subject area
-- the thumbnail, which would still show what was cropped off
-- in XMP: thumbnails, face regions and extended XMP (such as depth maps)
+- orientation (already applied), dimensions, the subject area and face regions
 - Content Credentials (C2PA), whose signature wouldn't match any more, and the modification time of a PNG
+
+**What was cropped off must not stay in the file.** People often crop to remove something, and metadata can contain a picture of the original. So the new file only gets what is known to be harmless:
+
+- EXIF is made anew from four lists (image, camera, location, interoperability). Thumbnails, previews and other pages aren't in it, nor is anything that no tag leads to.
+- The maker note is always left out. Its formats are undocumented, so it can't be told whether a preview is in it. What is lost with it is, for example, the shutter count.
+- XMP loses thumbnails, depth maps, gain maps, what describes a motion photo, and extended XMP.
+- Of IPTC and Photoshop data, only the IPTC fields that describe the image are kept, without the preview.
+- Texts lose any run of more than 1000 letters and digits, which is how Base64 looks. Some ComfyUI nodes have images in the prompt. The rest of the text stays, and stays valid JSON.
+- Anything unknown with more than 1000 bytes is left out.
+- Images and videos behind the image (MPF, gain maps, motion photos) are never copied.
+
+After saving, a message says what was left out for this reason, or because it was damaged.
 
 "Save" is now offered for PNGs with text, EXIF or XMP, too. Their pixels are written exactly as they were.
 
 Cropping destroys stealth metadata, so its text is stored as PNG text with the same names.
-
-EXIF is changed in place, so that all offsets stay valid, including those in the maker note, whose format is unknown. **A maker note can contain a preview of the whole image.** It's kept when cropping. "Save a copy without metadata" removes it.
 
 ## Removing
 

@@ -2,6 +2,7 @@
 --
 --   label(list, number) -> its name, or "Tag 37510" if it isn't known
 --   value(tiff, list, tag) -> a text for people, or nil if it's data that nobody can read, such as a maker note
+--   is_text(list, tag) -> whether it's a text by its kind, or by what the tag is for
 --   date(text) -> "2024:07:04 18:30:05" as "Jul 4, 2024 18:30:05". Anything else stays as it is
 local bytes = require("picture.metadata.bytes")
 local tiffs = require("picture.metadata.tiff")
@@ -142,6 +143,13 @@ function M.label(list, number)
 	return own and own.label or "Tag " .. number
 end
 --: is_function(M.label, { String, Number }, { String })
+
+function M.is_text(list, tag)
+	--: is(list, String); is(tag, tiffs.Tag)
+	local own = about(list, tag.number)
+	return tag.kind == 2 or own ~= nil and (own.is == "comment" or own.is == "utf16")
+end
+--: is_function(M.is_text, { String, tiffs.Tag }, { Boolean })
 
 function M.date(text)
 	--: is(text, String)

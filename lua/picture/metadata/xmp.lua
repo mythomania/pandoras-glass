@@ -3,7 +3,7 @@
 --   read(packet) -> Xmp. Raises an error if it isn't valid XML
 --   find(xmp, "dc:title") -> the text of a property by its usual prefix, or nil. Items of a list are joined by commas
 --   entries(xmp) -> all properties (metadata.entries)
---   after_change(packet, w, h) -> the packet for an image that was cropped to w x h, with its orientation applied: without what isn't true any more
+--   cropped(packet, w, h, leave) -> a packet for an image that was cropped to w x h, with its orientation applied; nil: nothing would be in it. Without what isn't true any more, and without what can hold a picture of what was cropped off, or is large and unknown: leave(what) is told of that
 local bytes = require("picture.metadata.bytes")
 local entries = require("picture.metadata.entries")
 local exif_tags = require("picture.metadata.exif_tags")
@@ -55,13 +55,20 @@ local function value_of(element, name, depth)
 end
 --: is_function(value_of, { xml.Element, String, Number }, { entries.Entry, String })
 
-function M.read(packet)
+local function open(packet)
 	--: is(packet, String)
 	if packet:sub(1, 2) == "\254\255" or packet:sub(1, 2) == "\255\254" then packet = bytes.utf16(packet, false) end
 	-- The packet can be padded, also with zero bytes.
 	packet = packet:gsub("%z+$", "")
 	local root, why = xml.read(packet)
 	if not root then error("it isn't valid XML (" .. (why or "") .. ")", 0) end
+	return root
+end
+--: is_function(open, { String }, { xml.Element })
+
+function M.read(packet)
+	--: is(packet, String)
+	local root = open(packet)
 	local rdf = root.name == "RDF" and root or xml.child(root, "RDF", RDF)
 	local xmp = { properties = {} } --: is(xmp, Xmp)
 	for _, about in ipairs(rdf and xml.children(rdf, "Description", RDF) or {}) do
@@ -99,19 +106,84 @@ function M.entries(xmp)
 end
 --: is_function(M.entries, { Xmp }, { List(entries.Entry) })
 
-function M.after_change(packet, w, h)
-	--: is(packet, String); is(w, Number); is(h, Number)
-	-- Prefixes could be other ones, but all programs use those that the standard recommends.
-	local function set(name, value)
-		--: is(name, String); is(value, String)
-		packet = packet:gsub("(" .. name .. "%s*=%s*[\"'])[^\"']*", "%1" .. value):gsub("(<" .. name .. "%s*>)[^<]*", "%1" .. value)
+-- Properties that hold images, say where those are that were behind the image, or where faces are in it.
+local PICTURES = { ["http://ns.adobe.com/xap/1.0/g/img/"] = "thumbnail", ["http://ns.google.com/photos/1.0/image/"] = "other images", ["http://ns.google.com/photos/1.0/depthmap/"] = "depth map", ["http://ns.google.com/photos/dd/1.0/device/"] = "depth map", ["http://ns.google.com/photos/1.0/camera/"] = "motion photo",
+	["http://ns.google.com/photos/1.0/container/"] = "other images", ["http://ns.google.com/photos/1.0/container/item/"] = "other images", ["http://ns.adobe.com/hdr-gain-map/1.0/"] = "gain map", ["http://ns.apple.com/HDRGainMap/1.0/"] = "gain map", ["http://ns.apple.com/depthData/1.0/"] = "depth map", ["http://ns.apple.com/pixeldatainfo/1.0/"] = "depth map",
+	["http://ns.adobe.com/xmp/note/"] = "" } --: is(PICTURES, Map(String, String))
+local STALE = { Thumbnails = "thumbnail", Regions = "", RegionInfo = "", SubjectArea = "", SubjectLocation = "", DocumentAncestors = "" } --: is(STALE, Map(String, String))
+local DIMENSIONS = { ImageWidth = "w", PixelXDimension = "w", ExifImageWidth = "w", ImageLength = "h", PixelYDimension = "h", ExifImageHeight = "h" } --: is(DIMENSIONS, Map(String, String))
+-- A property of an unknown kind with more bytes is left out.
+local LARGE = 1000
+
+function M.cropped(packet, w, h, leave)
+	--: is(packet, String); is(w, Number); is(h, Number); is(leave, Function({ String }, {}))
+	local root = open(packet)
+	-- Why something in it can't stay: what it is, "" if nobody has to be told, or nil.
+	local function trouble_with(name, space, text)
+		--: is(name, String); is(space, String); is(text, String)
+		local why = PICTURES[space] or STALE[name]
+		if why then return why end
+		if #text > LARGE and (not PREFIXES[space] or bytes.has_data(text)) then return "unknown data" end
+		return nil
 	end
-	set("tiff:Orientation", "1")
-	set("tiff:ImageWidth", tostring(w)) set("tiff:ImageLength", tostring(h))
-	set("exif:PixelXDimension", tostring(w)) set("exif:PixelYDimension", tostring(h))
-	for _, name in ipairs({ "xmp:Thumbnails", "mwg%-rs:Regions", "MP:RegionInfo", "exif:SubjectArea", "exif:SubjectLocation", "photoshop:DocumentAncestors" }) do packet = packet:gsub("<" .. name .. "[%s>].-</" .. name .. "%s*>", "") end
-	return (packet:gsub("%s+xmpNote:HasExtendedXMP%s*=%s*[\"'][^\"']*[\"']", ""))
+	--: is_function(trouble_with, { String, String, String }, { Optional(String) })
+	local function trouble_in(element)
+		--: is(element, xml.Element)
+		local first = PICTURES[element.space] or STALE[element.name] --: is(first, Optional(String))
+		for full, text in pairs(element.attributes) do
+			local space, name = full:match("^{(.*)}(.*)$")
+			first = first or trouble_with(name or full, space or element.space, text)
+		end
+		local own = {} --: is(own, List(String))
+		for _, node in ipairs(element.nodes) do if node.is == "text" then own[#own + 1] = node.text else first = first or trouble_in(node.element) end end
+		local text = table.concat(own)
+		-- What is in a list has the namespace of RDF, whatever property it belongs to.
+		return first or (element.space == RDF and bytes.has_data(text) and "unknown data" or element.space ~= RDF and trouble_with(element.name, element.space, text)) or nil
+	end
+	--: is_function(trouble_in, { xml.Element }, { Optional(String) })
+	local function value_of_name(name, was)
+		--: is(name, String); is(was, String)
+		return name == "Orientation" and "1" or DIMENSIONS[name] == "w" and tostring(w) or DIMENSIONS[name] == "h" and tostring(h) or was
+	end
+	--: is_function(value_of_name, { String, String }, { String })
+	local rdf = root.name == "RDF" and root or xml.child(root, "RDF", RDF)
+	local new = xml.element("RDF", RDF)
+	local is_empty = true
+	for _, about in ipairs(rdf and xml.children(rdf, "Description", RDF) or {}) do
+		local own = xml.element("Description", RDF)
+		for full, text in pairs(about.attributes) do
+			local space, name = full:match("^{(.*)}(.*)$")
+			local why = space and name and trouble_with(name, space, text)
+			if why then
+				if why ~= "" then leave(why) end
+			else
+				own.attributes[full] = value_of_name(name or full, text)
+				is_empty = is_empty and space == RDF
+			end
+		end
+		for _, one in ipairs(xml.children(about, nil, nil)) do
+			local why = trouble_in(one)
+			if why then
+				if why ~= "" then leave(why) end
+			else
+				local text = xml.text(one)
+				local changed = value_of_name(one.name, text)
+				if changed ~= text then
+					local other = xml.element(one.name, one.space)
+					xml.say(other, changed)
+					one = other
+				end
+				xml.add(own, one)
+				is_empty = false
+			end
+		end
+		xml.add(new, own)
+	end
+	if is_empty then return nil end
+	local meta = xml.element("xmpmeta", "adobe:ns:meta/")
+	xml.add(meta, new)
+	return '<?xpacket begin="\239\187\191" id="W5M0MpCehiHzreSzNTczkc9d"?>' .. xml.write(meta):gsub("^<%?xml.-%?>", "") .. '<?xpacket end="w"?>'
 end
---: is_function(M.after_change, { String, Number, Number }, { String })
+--: is_function(M.cropped, { String, Number, Number, Function({ String }, {}) }, { Optional(String) })
 
 return M

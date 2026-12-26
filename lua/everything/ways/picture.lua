@@ -6,7 +6,7 @@
 --   Opened: exact: the content of the file if a changed picture can be saved to it without losing anything else that is in it; nil: it can't be. close(): nobody shows it any more
 --     show(part or nil, timers, told) -> Showing: that part of it, or all. told(): `solid` is known now
 --     again(around, is_anew, hear): looks at the file again. is_anew: it's opened again even if the file is the same
---     png(part, give): give(png, lost): that part as a PNG file, or nil. lost: which metadata of the picture isn't in it, for the person, or nil
+--     png(part, give): give(png, lost): that part as a PNG file, or nil. lost: what of its metadata isn't in it, for the person, or nil
 --     without(part or nil, give): that part, or all, without metadata: give(content, is_png, said), as picture.metadata.removing tells it; nil: not here
 --   Again: opened: another picture is there now. gone: why the file can't be read. why: it can be read, but not shown. Nothing: the picture is the same
 --   Showing: solid: for an animated picture with transparency, as picture.solid
@@ -190,7 +190,7 @@ return function(o)
 							if why then return around.say("Not saved, because the original can't be moved to the trash: " .. why) end
 							write(png, new_part, function(trouble)
 								if trouble then return around.say("Not saved: " .. trouble) end
-								around.say("Saved. The original is in the trash." .. (lost and " " .. lost or ""))
+								around.say("Saved. The original is in the trash." .. (lost and "\n" .. lost or ""))
 								around.did({ text = "save", back = function(done) write(old, old_part, done) end, forth = function(done) write(png, new_part, done) end })
 							end)
 						end)

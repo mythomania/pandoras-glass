@@ -13,6 +13,7 @@ local readings = require("picture.metadata.reading")
 local sources = require("film.source")
 local stealth = require("picture.metadata.stealth")
 local tiffs = require("picture.metadata.tiff")
+local words = require("picture.metadata.words")
 
 --: Told = Function({ Optional(String), Boolean, String }, {})
 --: Without = Function({ String, Optional(pictures.Part), Told }, {})
@@ -22,8 +23,6 @@ local tiffs = require("picture.metadata.tiff")
 local FIRST = { "location", "camera", "prompt", "character card", "image generation settings", "metadata hidden in the pixels", "date taken", "author" } --: is(FIRST, List(String))
 -- These say nothing to most people, and what is in them mostly has a name of its own already.
 local OTHER = { ["other EXIF data"] = true, ["date changed"] = true, XMP = true, IPTC = true, ["other data"] = true } --: is(OTHER, Set(String))
--- What is said beside a window isn't wrapped. So many letters are in a line at most.
-local WIDE = 60
 local NONE, FAILED = "This picture has no metadata.", "Can't remove the metadata: "
 
 local function said_of(read)
@@ -37,13 +36,7 @@ local function said_of(read)
 	end
 	if has_other then out[#out + 1] = #out > 0 and "other metadata" or "metadata" end
 	if #read.found.problems > 0 then out[#out + 1] = "metadata that can't be read" end
-	local text, line = "", "Removed: "
-	for i, one in ipairs(out) do
-		local next_ = one .. (i < #out and "," or "")
-		if #line + #next_ > WIDE then text, line = text .. line:gsub(" $", "") .. "\n", "" end
-		line = line .. next_ .. " "
-	end
-	return text .. line:gsub(" $", "")
+	return words.lines("Removed: ", out)
 end
 --: is_function(said_of, { readings.Read }, { String })
 

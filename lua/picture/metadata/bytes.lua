@@ -6,6 +6,8 @@
 --   text(s) -> UTF-8: s itself if it's valid, otherwise s read as Latin-1
 --   utf16(s, is_little) -> UTF-8. A byte order mark takes precedence
 --   patched(s, patches) -> s with these parts replaced by others of the same length. Where patches overlap, it's undefined which one wins
+--   has_data(text) -> whether something in it can't be meant for people, but is data written as text, such as a picture in Base64: more than 1000 letters, digits and signs in a row, not counting line breaks
+--   without_data(text) -> the text without such parts
 --   inflater(memory) -> inflate(data, most) -> decompressed zlib or gzip data. Raises an error if that is damaged or longer than `most` bytes
 local inflates = require("inflate")
 local json = require("web.json")
@@ -96,6 +98,26 @@ function M.patched(s, patches)
 	return table.concat(out)
 end
 --: is_function(M.patched, { String, List(Patch) }, { String })
+
+-- Letters that Base64, its form for addresses, and hexadecimal digits use. In JSON and XML, line breaks can be escaped, and so can "/".
+local LONG = 1000
+
+function M.without_data(text)
+	--: is(text, String)
+	if #text <= LONG then return text end
+	return (text:gsub("[%w+/=_%-\\\r\n]+", function(run)
+		--: is(run, String)
+		if #run <= LONG or #run:gsub("[\\\r\n]", "") <= LONG then return run end
+		-- What is escaped at its end belongs to what follows.
+		return run:match("\\+$") or ""
+	end))
+end
+--: is_function(M.without_data, { String }, { String })
+function M.has_data(text)
+	--: is(text, String)
+	return M.without_data(text) ~= text
+end
+--: is_function(M.has_data, { String }, { Boolean })
 
 function M.inflater(memory)
 	--: is(memory, memories.Memory)

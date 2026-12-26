@@ -86,8 +86,8 @@ return function(o)
 				picture:read(wanted, function(image)
 					if not image then return give(nil, nil) end
 					o.reading.read(bytes, function(read)
-						local chunks, lost = cropping.kept(bytes, read, part.width, part.height)
-						give(o.png(image, nil, nil, { chunks = chunks, is_straight = is_exact, has_color = nil }), lost and "Not all metadata was kept: " .. lost or nil)
+						local chunks, said = cropping.kept(bytes, read, part.width, part.height)
+						give(o.png(image, nil, nil, { chunks = chunks, is_straight = is_exact, has_color = nil }), said)
 					end)
 				end)
 			end, without = function(part, give) without(bytes, part, function(new, is_png, said) give(new, is_png, said) end) end, close = function() picture:close() end }
