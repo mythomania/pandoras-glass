@@ -1065,8 +1065,10 @@ function Node:measure(w, h)
 	elseif el.kind == "view" then
 		local new_h = h or grows(el) and huge or 0
 		if seen and holds then
-			local by = old_h - new_h
-			if by ~= 0 and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized then
+			local by, top = old_h - new_h, self.nodes[1]
+			-- A text whose beginning is visible keeps showing it: nothing would tell that its first lines are hidden.
+			local is_start = el.only ~= nil and top ~= nil and top.y >= 0
+			if by ~= 0 and not is_start and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized then
 				-- First apply the changes in its content with the previous height.
 				fill(self)
 				if has_caret(self) then self.hub.show = self.hub.focus end
