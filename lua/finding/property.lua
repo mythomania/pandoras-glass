@@ -145,7 +145,10 @@ function M.folded_conditions(conditions)
 		if one.is == "text has" then all[#all + 1] = { is = "text has", name = one.name, text = fold(one.text) }
 		elseif one.is == "text is" then all[#all + 1] = { is = "text is", name = one.name, text = fold(one.text) }
 		elseif one.is == "not" then
-			local inner = M.folded_conditions({ one.condition })[1]
+			local only = {} --: is(only, List(Condition))
+			local inner_one = one.condition --: is(inner_one, Optional(Condition))
+			if inner_one then only[1] = inner_one end
+			local inner = M.folded_conditions(only)[1]
 			if inner then all[#all + 1] = { is = "not", condition = inner } end
 		elseif one.is == "any of" then all[#all + 1] = { is = "any of", conditions = M.folded_conditions(one.conditions) }
 		else all[#all + 1] = one end

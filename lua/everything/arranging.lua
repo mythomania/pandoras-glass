@@ -60,12 +60,11 @@ local function natural(text)
 	text = texts.fold(text)
 	if not text:find("%d") then return text end
 	local out = {} --: is(out, List(String))
-	for before, digits in text:gmatch("(%D*)(%d*)") do
-		out[#out + 1] = before
-		if digits == "" then continue end
+	for before, digits in text:gmatch("(%D*)(%d+)") do
 		local number = digits:gsub("^0+", "")
-		out[#out + 1] = ("0%03d"):format(#number) .. number
+		out[#out + 1] = before .. "0" .. tostring(1000 + texts.size(number)) .. number
 	end
+	out[#out + 1] = text:match("%d(%D+)$") or ""
 	return table.concat(out)
 end
 --: is_function(natural, { String }, { String })
