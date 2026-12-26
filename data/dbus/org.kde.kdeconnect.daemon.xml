@@ -1,0 +1,79 @@
+<node>
+ <!-- kdeconnect 26.08.3 -->
+ <interface name="org.kde.kdeconnect.daemon">
+  <method name="forceOnNetworkChange"/>
+  <method name="announcedName">
+   <arg type="s" direction="out"/>
+  </method>
+  <method name="setAnnouncedName">
+   <arg name="name" type="s" direction="in"/>
+  </method>
+  <method name="devices">
+   <arg name="onlyReachable" type="b" direction="in"/>
+   <arg name="onlyPaired" type="b" direction="in"/>
+   <arg type="as" direction="out"/>
+  </method>
+  <method name="devices">
+   <arg name="onlyReachable" type="b" direction="in"/>
+   <arg type="as" direction="out"/>
+  </method>
+  <method name="devices">
+   <arg type="as" direction="out"/>
+  </method>
+  <method name="deviceNames">
+   <arg name="onlyReachable" type="b" direction="in"/>
+   <arg name="onlyPaired" type="b" direction="in"/>
+   <arg type="a{ss}" direction="out"/>
+  </method>
+  <method name="deviceNames">
+   <arg name="onlyReachable" type="b" direction="in"/>
+   <arg type="a{ss}" direction="out"/>
+  </method>
+  <method name="deviceNames">
+   <arg type="a{ss}" direction="out"/>
+  </method>
+  <method name="deviceIdByName">
+   <arg name="name" type="s" direction="in"/>
+   <arg type="s" direction="out"/>
+  </method>
+  <method name="linkProviders">
+   <arg type="as" direction="out"/>
+  </method>
+  <method name="setLinkProviderState">
+   <arg name="linkProvider" type="s" direction="in"/>
+   <arg name="enabled" type="b" direction="in"/>
+  </method>
+  <method name="sendSimpleNotification">
+   <arg name="eventId" type="s" direction="in"/>
+   <arg name="title" type="s" direction="in"/>
+   <arg name="text" type="s" direction="in"/>
+   <arg name="iconName" type="s" direction="in"/>
+  </method>
+  <method name="selfId">
+   <arg type="s" direction="out"/>
+  </method>
+  <signal name="deviceAdded">
+   <arg name="id" type="s"/>
+  </signal>
+  <signal name="deviceRemoved">
+   <arg name="id" type="s"/>
+  </signal>
+  <signal name="deviceVisibilityChanged">
+   <arg name="id" type="s"/>
+   <arg name="isVisible" type="b"/>
+  </signal>
+  <signal name="deviceListChanged"/>
+  <signal name="announcedNameChanged">
+   <arg name="announcedName" type="s"/>
+  </signal>
+  <signal name="pairingRequestsChanged"/>
+  <signal name="linkProvidersChanged">
+   <arg name="linkProviders" type="as"/>
+  </signal>
+  <signal name="customDevicesChanged">
+   <arg name="customDevices" type="as"/>
+  </signal>
+  <property name="pairingRequests" type="as" access="read"/>
+  <property name="customDevices" type="as" access="readwrite"/>
+ </interface>
+</node>
