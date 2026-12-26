@@ -12,8 +12,8 @@ local selections = require("window.selections")
 local M = {}
 
 -- One of path, bytes, text and link. type, name: of bytes, as the other program says. link: an address, of which nothing else came.
--- from: the address of the bytes themselves. title: what the other program calls it.
---: Came = { path = Optional(String), name = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String), link = Optional(String), from = Optional(String), title = Optional(String) }
+-- is_converted: the other program made the bytes from a file that it doesn't give. from: the address of the bytes themselves. title: what the other program calls it.
+--: Came = { is_converted = Optional(Boolean), path = Optional(String), name = Optional(String), bytes = Optional(String), type = Optional(String), text = Optional(String), link = Optional(String), from = Optional(String), title = Optional(String) }
 --: Done = Function({ List(Came), Optional(String) }, {})
 --: Tools = { is_there = Function({ String }, { Boolean }), later = Function({ Function({}, {}) }, {}) }
 -- picture: where the picture that is dragged is from. link: where what is dragged leads to.
@@ -209,7 +209,8 @@ function M.take(given, tools, done)
 					if tools.is_there(path) then came[#came + 1] = { path = path } else why = path .. " doesn't exist or can't be read" end
 				end
 			elseif mime:find("^image/") or mime:find("^audio/") or mime:find(ANY) then
-				came[1] = { bytes = data, name = about.name or mime:match(';name="([^"]+)"'), type = not mime:find(ANY) and mime or nil, from = about.picture, title = about.title }
+				-- Firefox encodes a picture that is dragged anew, in each type that it offers.
+				came[1] = { is_converted = given.types[PROMISED] == true and not mime:find(ANY), bytes = data, name = about.name or mime:match(';name="([^"]+)"'), type = not mime:find(ANY) and mime or nil, from = about.picture, title = about.title }
 			elseif not is_link(data) then
 				came[1] = { text = data }
 			end

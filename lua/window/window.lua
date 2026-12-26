@@ -7,7 +7,7 @@
 --     floats: true: prefers to float above other windows. Some tiling desktops only do that for windows that can't be resized, so it may not be resizable until it's shown
 --     session: for restoring the position in a later run of the program. All other state, such as the size, has to be saved by the program
 --       id: the value that `began` received in the earlier run; nil: a new window. began(id): the value to save. Never called if the desktop doesn't support this
---       place: the last value that `moved` received; nil: a new window. moved(place): the position has changed. restored(workspace): the window was moved to its place, on this workspace, if that isn't visible
+--       place: the last value that `moved` received; nil: a new window. spot: where a new window should be, if the desktop allows it. moved(place): the position has changed. restored(workspace): the window was moved to its place, on this workspace, if that isn't visible
 --   where: window.places' Where; nil: an ordinary window
 --
 -- Fields:
@@ -122,7 +122,7 @@ local text_input = require("window.text_input")
 --: local Offered = selections.Offered
 --: local Given = selections.Given
 
---: Session = { id = Optional(String), began = Function({ String }, {}), place = Optional(placed.Place), moved = Function({ placed.Place }, {}), restored = Function({ Optional(String) }, {}) }
+--: Session = { spot = Optional(placed.Spot), id = Optional(String), began = Function({ String }, {}), place = Optional(placed.Place), moved = Function({ placed.Place }, {}), restored = Function({ Optional(String) }, {}) }
 --: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- The image that is dragged with the pointer, in logical pixels.

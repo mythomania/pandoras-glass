@@ -5,19 +5,21 @@
 --     tools: written, kind: files.on_disk's
 --   asked.new({ files, directory, unix_time, random }) -> { put, take }; files: files.on_disk's Files; random(n) -> n random bytes
 --   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
+--   put_given(text, token): the same for something that was dropped on another program, as everything.handed_over reads it
 --   take() -> all requests since the last call, oldest first, and removes them
 local on_disk = require("files.on_disk")
 local taking = require("loose.taking")
 
---: Asked = { paths = List(String), token = Optional(String) }
+-- given: the text that put_given got. Then there are no paths.
+--: Asked = { paths = List(String), given = Optional(String), token = Optional(String) }
 --: Options = { files = on_disk.Files, directory = String, unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
 --: Tools = { written = Function({ String }, { Optional(String) }), kind = Function({ String }, { Optional(String) }) }
---: Asking = { put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
+--: Asking = { put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
 
 local M = {}
 
 -- Incomplete files have a different extension. Paths can contain any byte except NUL.
-local ENDING, UNFINISHED = ".asked", ".new"
+local ENDING, GIVEN, UNFINISHED = ".asked", ".given", ".new"
 
 function M.files_in(args, tools)
 	--: is(args, List(String)); is(tools, Tools)
@@ -37,19 +39,22 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local files, directory, count = o.files, o.directory, 0
-	return { put = function(paths, token)
+	local function write(text, ending)
+		--: is(text, String); is(ending, String)
 		local ok, why = files.make_private(directory)
 		if not ok then return nil, why end
 		count = count + 1
 		-- The names sort by time.
 		local name = ("%s/%014d %03d %s"):format(directory, o.unix_time(), count, (o.random(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end)))
-		ok, why = files.replace_file(name .. UNFINISHED, (token or "") .. "\0" .. table.concat(paths, "\0"))
-		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ENDING) end
+		ok, why = files.replace_file(name .. UNFINISHED, text)
+		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ending) end
 		return ok, why
-	end, take = function()
+	end
+	--: is_function(write, { String, String }, { Optional(Boolean), Optional(String) })
+	return { put = function(paths, token) return write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING) end, put_given = function(text, token) return write((token or "") .. "\0" .. text, GIVEN) end, take = function()
 		local out = {} --: is(out, List(Asked))
 		local names = {} --: is(names, List(String))
-		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING then names[#names + 1] = one.name end end
+		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN then names[#names + 1] = one.name end end
 		table.sort(names)
 		for _, name in ipairs(names) do
 			local path = directory .. "/" .. name
@@ -58,8 +63,9 @@ function M.new(o)
 			local token, rest = (text or ""):match("^(%Z*)%z(.*)$")
 			if token and rest then
 				local paths = {} --: is(paths, List(String))
-				for one in rest:gmatch("%Z+") do paths[#paths + 1] = one end
-				out[#out + 1] = { paths = paths, token = token ~= "" and token or nil }
+				local given = name:sub(-#GIVEN) == GIVEN and rest or nil
+				if not given then for one in rest:gmatch("%Z+") do paths[#paths + 1] = one end end
+				out[#out + 1] = { paths = paths, given = given, token = token ~= "" and token or nil }
 			end
 		end
 		return out

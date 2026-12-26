@@ -2,6 +2,8 @@
 --
 --   bin/everything           opens finding, if it runs already: something for a key of the desktop
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
+--   bin/everything drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as everything.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
+--                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 --   bin/everything change=PATH  the same, and it can be changed there
@@ -16,16 +18,27 @@ local function log(message)
 	io.stderr:write(message, "\n")
 end
 local state, on_web, on_web_changes
+local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 local named, is_path = {}, false
 for _, one in ipairs(arg) do
 	local where = not is_path and one:match("^state=(.+)$")
 	local shares = not is_path and one:match("^web=(.+)$")
 	local changes = not is_path and one:match("^change=(.+)$")
+	local from = not is_path and one:match("^drop=(.+)$")
 	if where then state = where
+	elseif from then
+		local file, trouble = io.stdin, nil
+		is_handed = from == "-"
+		if from ~= "-" then file, trouble = io.open(from, "rb") end
+		if not file then
+			log("Can't read what was dropped: " .. tostring(trouble))
+			os.exit(1)
+		end
+		dropped = file:read("*a")
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
@@ -43,15 +56,16 @@ if jit.os == "Linux" and not state and not on_web then
 	local asks = require("everything.asked")
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
-		if #wanted > 0 or token then
-			is_passed = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put(wanted, token) == true
-		end
-		if (is_passed or #wanted == 0 and not token) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
+		if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
+		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
+		if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
 		end
 	end
 end
+local own_state = state
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
 local home = sys.home
 if state then
@@ -66,6 +80,12 @@ for _, one in ipairs(not_there) do log(one) end
 if #named > 0 and #wanted == 0 then os.exit(1) end
 -- Before it's known which instance opens them, so that none is lost when several are started at once.
 local token = sys.launch_token()
+if dropped then
+	local ok, trouble = asked.put_given(dropped, token)
+	if not ok then log("Can't pass on what was dropped: " .. tostring(trouble)) end
+end
+-- Here no instance runs: it would have been told above.
+if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(root .. "/bin/everything") or root .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
 if (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
@@ -73,12 +93,17 @@ end
 
 local program, sharing, indexes, windows
 local function hear_asked(is_start)
-	local paths, by = {}, nil
+	local paths, by, is_given = {}, nil, false
 	for _, one in ipairs(asked.take()) do
 		for _, path in ipairs(one.paths) do paths[#paths + 1] = path end
 		by = one.token or by
+		if one.given then
+			is_given = true
+			local it, trouble = require("everything.handed_over").read(one.given, function(fn) sys.wake(fn, sys.now_ms()) end)
+			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
+		end
 	end
-	if #paths > 0 or not is_start then program.asked(paths, by) end
+	if #paths > 0 or not is_start and not is_given then program.asked(paths, by) end
 end
 -- Until the program is there, what is asked for waits in its folder.
 local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false) end end)
@@ -840,7 +865,7 @@ program = require("everything.program").new({ origin_of = require("everything.or
 		end
 		return out
 	end)(),
-	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 

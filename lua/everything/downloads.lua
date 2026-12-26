@@ -18,7 +18,7 @@ return function(o)
 			local kind = (got.content_type:match("^%s*([^;%s]+)") or ""):lower()
 			local name = naming.of_bytes(nil, at, kind) or got.address.host
 			if kind == "text/html" and not name:lower():find("%.x?html?$") then name = name .. ".html" end
-			told({ name = name, content = got.content, properties = { { is = "text", name = origins.PROPERTY, text = at } } }, nil)
+			told({ name = name, content = got.content, properties = origins.properties(at, false) }, nil)
 		end)
 	end
 end

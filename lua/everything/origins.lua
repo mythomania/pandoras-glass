@@ -2,11 +2,15 @@
 --
 --   origins.new({ attributes, read_file }) -> of(path) -> everything.thing_window's Origin, or nil. attributes, read_file: files.on_disk's
 --   origins.PROPERTY: the name of the property with the address (https://www.freedesktop.org/wiki/CommonExtendedAttributes/)
+--   origins.properties(address, is_converted) -> those for a new file
 --   origins.link_in(text) -> the address in the content of such a file, or nil
-local naming = require("loose.naming")
+local property = require("finding.property")
 local thing_windows = require("everything.thing_window")
 
 local M = {}
+
+-- Set to "yes" where a browser gave a picture that it had converted, instead of the file at that address.
+M.CONVERTED = "everything.converted"
 
 --: Attribute = { name = String, text = String }
 --: Options = { attributes = Function({ String }, { Optional(List(Attribute)), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
@@ -35,6 +39,14 @@ function M.link_in(text)
 end
 --: is_function(M.link_in, { String }, { Optional(String) })
 
+function M.properties(address, is_converted)
+	--: is(address, String); is(is_converted, Boolean)
+	local out = { { is = "text", name = M.PROPERTY, text = address } } --: is(out, List(property.Text))
+	if is_converted then out[2] = { is = "text", name = M.CONVERTED, text = "yes" } end
+	return out
+end
+--: is_function(M.properties, { String, Boolean }, { List(property.Text) })
+
 function M.new(o)
 	--: is(o, Options)
 	return function(path)
@@ -44,11 +56,12 @@ function M.new(o)
 			local address = text and M.link_in(text)
 			if address then return { address = address, is_link = true, is_converted = false } end
 		end
+		local address, is_converted = nil, false --: is(address, Optional(String))
 		for _, one in ipairs(o.attributes(path) or {}) do
-			local address = one.name == M.PROPERTY and usable(one.text) or nil
-			if address then return { address = address, is_link = false, is_converted = naming.is_converted(path, address) } end
+			if one.name == M.PROPERTY then address = usable(one.text) end
+			if one.name == M.CONVERTED then is_converted = true end
 		end
-		return nil
+		return address and { address = address, is_link = false, is_converted = is_converted } or nil
 	end
 end
 --: is_function(M.new, { Options }, { Function({ String }, { Optional(thing_windows.Origin) }) })

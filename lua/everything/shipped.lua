@@ -414,10 +414,13 @@ M.slots = {
 M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
--- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes, and with a file that a browser converted.
+-- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5
-M.changes = { "save", "save_copy", "discard", "undo", "redo", "download_original" }
+M.changes = { "save", "save_copy", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
+-- Offered before the most used ones, whenever they can be done: they're about this thing only.
+M.offers = { "download_original" }
+--: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
 	crop = { { 4, 0.5, 4, 10, 13.5, 10 }, { 0.5, 4, 10, 4, 10, 13.5 } },
