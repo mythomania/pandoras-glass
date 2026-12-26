@@ -48,6 +48,7 @@ return {
 		["tools/kernel/facts.lua"] = true,
 		["tests/locked/calls.lua"] = true,
 		["tests/late_language_server.lua"] = true,
+		["tests/made_up_models.lua"] = true,
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
