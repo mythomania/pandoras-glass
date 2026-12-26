@@ -601,7 +601,7 @@ function M.new(o)
 		end
 		local bar = bar_of(path)
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, own = own, sides = false, bar = bar, high = not fills_page and style.size * LINES or nil,
-			view = elements.only(box(inner_of(dress, rule), 0, 0, ink, { names = NO_NAMES, children = { text } }), arrange.whole, bar, false),
+			view = elements.only(box(inner_of(dress, rule), 0, 0, ink, { names = NO_NAMES, children = { text } }), arrange.whole, bar, false, fills_page and dress.sheet or nil),
 			thumb = thumb_of(el.label, bar, ink, path) })
 	end
 	--: is_function(field_of, { Dress, Around, things.Field, Boolean }, { elements.Element })
@@ -1389,7 +1389,7 @@ function M.new(o)
 				return true
 			end } })
 	end)
-	looked.key = nil
+	looked.key, looked.is_page = nil, true
 	-- Made again only for another description, and not because somebody points at something: elements.View's holds.
 	return function()
 		described()

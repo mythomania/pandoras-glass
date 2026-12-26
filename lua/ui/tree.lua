@@ -54,7 +54,7 @@ Node.__index = Node
 --   wants: which element has requested the focus; show: which one has got it by keyboard and has to be scrolled into view. child(node): the node as seen by arrangements.
 --   tops: the groups above the others, oldest first. opened: a modal one that is new.
 --   wholes: the number of groups that are drawn as one picture.
---   is_anew: the root was rebuilt since the last update. sized: the number of resizes.
+--   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
 --: Hub = { opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- State of views.
@@ -390,8 +390,11 @@ local function make(node)
 		reader = changes.reader(function() hub.waiting[#hub.waiting + 1] = node end)
 		node.reader = reader
 	end
-	if not node.parent then hub.is_anew = true end
 	local result, why = changes.reading(reader, function() return el.make(el.given) end)
+	-- A window puts a frame around its page, so that isn't always the root.
+	local is_page = false --: is(is_page, Boolean)
+	if result and result.kind == "part" then is_page = result.is_page == true else end
+	if not node.parent or is_page then hub.is_anew = true end
 	if not result then
 		hub.errors[#hub.errors + 1] = node.path .. ": " .. (why or "")
 		if node.nodes[1] then return end
@@ -1000,6 +1003,24 @@ local function begin_at(node, from)
 	if hidden > 0 then go_to(node, seen, top.key, seen.first, -hidden * high) end
 end
 
+-- Whether the caret is in this node and visible there.
+local function has_caret(self)
+	--: is(self, Node)
+	local hub = self.hub
+	local node = hub.focus and hub.by_path[hub.focus]
+	local on = node and editor_of(node.el)
+	if not node or not on or not lies_inside(node, self) then return false end
+	local _, y, h = on:caret_rect()
+	if not y or not h then return false end
+	local one = node --: is(one, Optional(Node))
+	while one and one ~= self do
+		if one.y == -huge or one.y == huge then return false end
+		y, one = y + one.y, one.parent
+	end
+	return y >= 0 and y + h <= self.h
+end
+--: is_function(has_caret, { Node }, { Boolean })
+
 function Node:measure(w, h)
 	--: is(w, Number)
 	--: is(h, Optional(Number))
@@ -1038,9 +1059,10 @@ function Node:measure(w, h)
 		local new_h = h or grows(el) and huge or 0
 		if seen and holds then
 			local by = old_h - new_h
-			if by ~= 0 and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized and w == old_w then
+			if by ~= 0 and self.hub.is_anew and seen.sheet == holds and seen.sized == self.hub.sized then
 				-- First apply the changes in its content with the previous height.
 				fill(self)
+				if has_caret(self) then self.hub.show = self.hub.focus end
 				self.h, seen.is_moved = new_h, true
 				local at = seen.at
 				go_to(self, seen, at.key, at.index, at.offset - by)

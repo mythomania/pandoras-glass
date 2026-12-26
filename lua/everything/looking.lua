@@ -1,10 +1,11 @@
--- Searches all folders that the user has opened, by name and text content (docs/finding.md). A folder without an index is read again for each search. Results are reported as they're found.
+-- Searches all folders that the user has opened, by name and text content (docs/finding.md). In a folder without an index, names are read again for each search, and contents only if the user asks for that. Results are reported as they're found.
 --
 --   looking.new({ tools, reach, types, roots, read_properties, folder_at, index }) -> find(words, add, ended) -> a Running. words: as in everything.typed_search
 --     read_properties: a files.finding.ReadProperties, or nil
 --     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
---     find's fourth parameter, only_names: files aren't read. add(things): more results; {}: none by name. ended(): the search is complete, or has found MOST results
+--     find's fourth parameter, reads: "names": no file is read; "indexed" or nil: contents only from an index, but conditions such as camera: always read files; "all": all contents. add(things): more results; {}: none by name.
+--     ended(is_left_out): the search is complete, or has found MOST results. is_left_out: there are contents that "all" would search besides
 --     Names come before contents, as reading all files can take long. A name also fits if its path has all words and the name at least one of them, such as "text/editor" or "editor text"
 --     Found: thing; places: the names of its parent folders, outermost first; line: the matching line or property, if the name doesn't match
 local days = require("times.days")
@@ -33,7 +34,7 @@ local M = {}
 --: Found = { thing = thing.Thing, places = List(String), line = Optional(String), rank = Number }
 --: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }) }
 --: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })) }
---: Look = Function({ String, Function({ List(Found) }, {}), Function({}, {}), Optional(Boolean) }, { results.Running })
+--: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String) }, { results.Running })
 -- The part of MOST that names can take, so that some is left for contents.
 local MOST_NAMES = 200
 
@@ -111,8 +112,8 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local reach = o.reach
-	return function(words, add, ended, only_names)
-		--: is(only_names, Optional(Boolean))
+	return function(words, add, told_end, reads_what)
+		--: is(told_end, Function({ Boolean }, {})); is(reads_what, Optional(String))
 		local lines = weak_map() --: is(lines, Map(files.File, String))
 		local conditions, sought = typed_search(words)
 		-- Only says why a file was found, so any of the properties that fit will do.
@@ -163,6 +164,10 @@ function M.new(o)
 			return steps.running
 		end
 		--: is(read_text, file_finding.ReadText)
+		-- Whether some word is about more than names.
+		local has_conditions = #conditions > #sought
+		local reads_all, only_names, is_left_out = reads_what == "all" or has_conditions, reads_what == "names", false --: is(is_left_out, Boolean)
+		local function ended() told_end(is_left_out) end
 		local sources, by_name, walks, all_indexed = {}, {}, {}, true
 		--: is(sources, List(finding.Source(folder_finding.Found))); is(by_name, Map(String, Root)); is(walks, List(Walk)); is(all_indexed, Boolean)
 		for i, root in ipairs(o.roots()) do
@@ -174,8 +179,14 @@ function M.new(o)
 			local walk = folder_finding.findable(o.tools, shown, read_text, read_properties)
 			local place = index and path and index(path)
 			walks[i] = { root = root, list = folder_finding.list_below(o.tools, shown) }
-			if not place then all_indexed = false end
-			sources[i] = { name = name, findable = place and folder_indexed.findable({ tools = o.tools, index = place.index, below = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
+			if not place then
+				all_indexed = false
+				if not reads_all then
+					is_left_out = not only_names
+					continue
+				end
+			end
+			sources[#sources + 1] = { name = name, findable = place and folder_indexed.findable({ tools = o.tools, index = place.index, below = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
 		end
 		local steps, count, taken = results.steps(), 0, {} --: is(taken, Set(String))
 		local folded = {} --: is(folded, List(String))
@@ -272,7 +283,7 @@ function M.new(o)
 		local function find_contents(next_)
 			--: is(next_, Function({}, {}))
 			after_contents = next_
-			if only_names and #folded > 0 then return next_() end
+			if only_names and #folded > 0 or #sources == 0 then return next_() end
 			steps.now(finding.all(o.tools, sources).find(conditions, heard))
 		end
 		if all_indexed then find_contents(function() find_names(ended) end)

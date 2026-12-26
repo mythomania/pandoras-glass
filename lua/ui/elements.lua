@@ -65,12 +65,12 @@ local M = {}
 -- place: the scroll position, from ui.kept, for views that share one; otherwise it has its own. bar: receives the visible range. waiting(index): the placeholder for an item that isn't loaded.
 -- grows: as high as its content, up to the available height, and as wide as its first item prefers.
 -- ends: has the height that it's given, and reports the content's height through content(), so that its surroundings are arranged again when that changes.
--- holds: something above it can change its height. Visible content then stays at the same place in the window, so that the user doesn't press the wrong thing, provided that the root was
+-- holds: something above it can change its height. Visible content then stays at the same place in the window, so that the user doesn't press the wrong thing, provided that the root, or what makes a part with is_page, was
 -- rebuilt and neither this sheet nor the window's size changed. Otherwise only the look above has changed, for example on hover, and it moves along, as in a page.
 -- only: the content of a view with a single element (M.only).
 --: View = { kind = "view", only = Optional(Element), grows = Optional(Boolean), ends = Optional(Boolean), holds = Optional(looks.Sheet), key = Optional(String), is = Optional(controls.Is), place = Optional(place.Place), bar = Optional(bars.Bar), waiting = Optional(Function({ String }, { Element })), source = controls.Source, item = Function({ String }, { Element }), fill = Fill }
 -- make(given): called again only if make or given changed, or something that it read.
---: Part = { kind = "part", key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
+--: Part = { kind = "part", is_page = Optional(Boolean), key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)
 
 function M.part(key, make, given)
@@ -88,13 +88,14 @@ local ONE = { count = function() return 1 end, key_at = function() return "all" 
 local function nothing() return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} } end
 --: is_function(nothing, { String }, { Element })
 
-function M.only(el, fill, bar, grows)
+function M.only(el, fill, bar, grows, holds)
+	--: is(holds, Optional(looks.Sheet))
 	--: is(el, Element)
 	--: is(fill, Fill)
 	--: is(bar, bars.Bar)
 	--: is(grows, Boolean)
-	return { kind = "view", key = "all", only = el, source = ONE, item = nothing, fill = fill, bar = bar, grows = grows }
+	return { kind = "view", key = "all", only = el, source = ONE, item = nothing, fill = fill, bar = bar, grows = grows, holds = holds }
 end
---: is_function(M.only, { Element, Fill, bars.Bar, Boolean }, { Element })
+--: is_function(M.only, { Element, Fill, bars.Bar, Boolean, Optional(looks.Sheet) }, { Element })
 
 return M
