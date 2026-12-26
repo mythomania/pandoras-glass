@@ -3,13 +3,15 @@
 --
 --   Looks: find(path, side, told): told(Found), as the file is now. side: how large it's shown at most (device pixels). forget(path): the file is gone for good, and so are its small
 --     looks, whoever made them
---   Found: bytes: a file with a picture, at least 3/4 as large as asked for, or as the picture itself; any program may have written it. nil: there is none. has_failed: it's known that none can be made.
---     side: how large one should be that is kept. keep(image, told): this is one, of the file as it was when it was found; nil: none can be made. told(bytes): as they are kept, also if they
+--   Found: bytes: a file with a picture, at least 3/4 as large as asked for, or as the picture itself; any program may have written it. nil: there is none. known: what of the picture itself was known when
+--     it was made, for picture.picture's open; nil: nobody noted it. has_failed: it's known that none can be made.
+--     side: how large one should be that is kept. keep(image, known, told): this is one, of the file as it was when it was found; nil: none can be made. told(bytes): as they are kept, also if they
 --     couldn't be. keep is nil where nothing may be left behind, such as of what is only open or plugged in for now
 --
 --   looks.around(looks, path, small) -> a function like small, which has what is kept, and keeps what small makes. small(begins, read, side, told): of content that begins so
 --     and that read gets. It gets what is kept as such content too, so foreign bytes are only read where all others are
---   looks.first(looks, path, read_picture, told): what is kept already, to be seen until the picture itself is there (picture.large's say_first): told(image or nil). It makes none.
+--   looks.first(looks, path, read_picture, told): what is kept already, to be seen until the picture itself is there (picture.large's say_first): told(image or nil). It makes none, and has the
+--     Known beside it if there is one: told(image, known).
 --     read_picture: linux.system's
 local pictures = require("picture.picture")
 local raster = require("draw.raster")
@@ -19,10 +21,11 @@ local source = require("film.source")
 local M = {}
 
 --: local Image = raster.Image
---: Keep = Function({ Optional(Image), Function({ Optional(String) }, {}) }, {})
---: Found = { bytes = Optional(String), has_failed = Boolean, side = Number, keep = Optional(Keep) }
+--: Keep = Function({ Optional(Image), Optional(pictures.Known), Function({ Optional(String) }, {}) }, {})
+--: Found = { bytes = Optional(String), known = Optional(pictures.Known), has_failed = Boolean, side = Number, keep = Optional(Keep) }
 --: Looks = { find = Function({ String, Number, Function({ Found }, {}) }, {}), forget = Function({ String }, {}) }
---: Look = { picture = Optional(Image), text = Optional(String) }
+-- known: of the picture itself, as picture.picture's Image has it in `of`.
+--: Look = { picture = Optional(Image), text = Optional(String), known = Optional(pictures.Known) }
 --: Small = Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Look) }, {}) }, {})
 
 --: Read = Function({ source.From, pictures.Wanted, pictures.Shown }, { pictures.Request })
@@ -58,14 +61,14 @@ function M.around(looks, path, small)
 					end)
 				end, found.side, function(look)
 					local image = look and look.picture
-					if not look and was_read then return keep(nil, function() told(nil) end) end
+					if not look and was_read then return keep(nil, nil, function() told(nil) end) end
 					if not image then return told(look) end
 					-- It wasn't made smaller, so making it again costs no more than reading what would be kept.
 					if image.w < found.side and image.h < found.side then
 						if image.w <= side and image.h <= side then return told(look) end
 						return small(begins, read, side, told)
 					end
-					keep(image, function(bytes)
+					keep(image, look and look.known, function(bytes)
 						if not bytes then return small(begins, read, side, told) end
 						of_kept(bytes, told)
 					end)
@@ -92,11 +95,11 @@ function M.first(looks, path, read_picture, told)
 	--: is(looks, Looks)
 	--: is(path, String)
 	--: is(read_picture, Read)
-	--: is(told, Function({ Optional(Image) }, {}))
+	--: is(told, Function({ Optional(Image), Optional(pictures.Known) }, {}))
 	looks.find(path, ASKED, function(found)
 		local bytes = found.bytes
-		if not bytes then return told(nil) end
-		read_picture({ bytes = bytes }, { fit = { width = MOST, height = MOST } }, function(image) told(image) end)
+		if not bytes then return told(nil, nil) end
+		read_picture({ bytes = bytes }, { fit = { width = MOST, height = MOST } }, function(image) told(image, image and found.known) end)
 	end)
 end
 

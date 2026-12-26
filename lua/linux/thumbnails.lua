@@ -13,6 +13,7 @@ local inflates = require("inflate")
 local linux_files = require("linux.files")
 local looks = require("picture.looks")
 local memories = require("bind.memory")
+local pictures = require("picture.picture")
 local places = require("linux.places")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
@@ -38,6 +39,8 @@ local MOST_TEXT, MOST_BEFORE = 16384, 65536
 local LEFT = 0.9
 -- In seconds.
 local A_DAY = 86400
+-- What a program adds of its own begins with X- (the standard, 5.2): width, height, how many pictures, and whether it has alpha.
+local OF_PICTURE = "X-Picture::Known"
 
 local function four(bytes, at)
 	--: is(bytes, String)
@@ -238,9 +241,10 @@ function M.new(o)
 		local folder, own_side = size and size.name or "xx-large", size and size.side or 1024
 		local status = files.stat(path)
 		-- The standard: of what is in these folders, none are made.
-		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return told({ bytes = nil, has_failed = false, side = own_side, keep = nil }) end
+		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return told({ bytes = nil, known = nil, has_failed = false, side = own_side, keep = nil }) end
 		local address, changed_at, bytes_count = M.address(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
 		local name = hash.hex(hash.md5(address)) .. ".png"
+		local known_of = nil --: is(known_of, Optional(pictures.Known))
 		local function at(where)
 			--: is(where, String)
 			local bytes = files.read_file(root .. "/" .. where .. "/" .. name)
@@ -251,16 +255,21 @@ function M.new(o)
 				local known = all()[where .. "/" .. name]
 				if not known or o.unix_time() - known.seen_at >= A_DAY then note(where .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time(), disk = known and known.disk or kept_from(path) or "-" }) end
 			end
+			local w, h, count, alpha = (says[OF_PICTURE] or ""):match("^(%d+) (%d+) (%d+) ([01])$")
+			local width, height, pictures_count = tonumber(w), tonumber(h), tonumber(count)
+			known_of = nil
+			if width and height and pictures_count and width > 0 and height > 0 and pictures_count > 0 then known_of = { width = width, height = height, count = pictures_count, has_alpha = alpha == "1" } end
 			return bytes
 		end
 		--: is_function(at, { String }, { Optional(String) })
 		local bytes = nil --: is(bytes, Optional(String))
 		for _, one in ipairs(SIZES) do if one.side >= side * SHARE then bytes = bytes or at(one.name) end end
-		if not bytes and at(failed_in) then return told({ bytes = nil, has_failed = true, side = own_side, keep = nil }) end
-		if not kept_from(path) then return told({ bytes = bytes, has_failed = false, side = own_side, keep = nil }) end
+		if not bytes and at(failed_in) then return told({ bytes = nil, known = nil, has_failed = true, side = own_side, keep = nil }) end
+		if not kept_from(path) then return told({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = nil }) end
 		local texts = { "Software\0" .. o.name, "Thumb::URI\0" .. address, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. bytes_count } --: is(texts, List(String))
-		local function keep(image, kept)
+		local function keep(image, known, kept)
 			--: is(image, Optional(raster.Image))
+			--: is(known, Optional(pictures.Known))
 			--: is(kept, Function({ Optional(String) }, {}))
 			if not image then
 				local pixels = o.memory.UInt32s(1)
@@ -269,6 +278,7 @@ function M.new(o)
 				put(failed_in, name, write(nothing, nil, texts), path)
 				return kept(nil)
 			end
+			if known then texts[#texts + 1] = ("%s\0%d %d %d %d"):format(OF_PICTURE, known.width, known.height, known.count, known.has_alpha and 1 or 0) end
 			local bytes_of = ""
 			local go_on = in_pieces(function(pause) bytes_of = write(image, pause, texts) end)
 			local function some()
@@ -283,7 +293,7 @@ function M.new(o)
 		end
 		--: is(keep, looks.Keep)
 		-- With bytes as well, as they may be damaged.
-		told({ bytes = bytes, has_failed = false, side = own_side, keep = keep })
+		told({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = keep })
 	end
 
 	local function forget(path)
