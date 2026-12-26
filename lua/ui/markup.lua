@@ -28,9 +28,9 @@ local M = {}
 --: Words = { kind = "words", text = String }
 --: Piece = OneOf(Element, Words)
 
--- pictures(name): what the program has under that name. rows(table) -> the first and the last line of it to be there; it says
+-- pictures(name): what the program has under that name. documents(name): the address of a frame with it, on the same server (pages.framed). rows(table) -> the first and the last line of it to be there; it says
 -- itself how many there are.
---: Options = { pictures = Optional(Function({ String }, { Optional(Picture) })), rows = Function({ things.Table }, { Number, Number }) }
+--: Options = { pictures = Optional(Function({ String }, { Optional(Picture) })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
 
 -- A key as a part of an id: another one for each key, and without spaces, which an id can't have. Most are as they are.
 -- A "\0" stays as it is; HTML has none.
@@ -409,6 +409,15 @@ local function thing(on, el)
 		return with_menu(on, element("div", all:add("role", (el.label or menu) and "group" or nil):add("aria-label", el.label):add("tabindex", menu and "0" or nil).list,
 			all_of(on, el.children, before), from), menu, el.label or "", id)
 	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
+	elseif el.kind == "document" then
+		local documents = on.options.documents
+		if not documents then error("nobody has said where the document " .. el.document .. " is", 0) end
+		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end
+		local address = documents(el.document)
+		-- Another server could put anything there.
+		if address:find("^[/\\][/\\]") or address:find("^[%w+.-]*:") or address:find("[%z\1-\32]") then error("a document has to be on the same server, not at " .. address, 0) end
+		-- No script runs in it, whatever it says.
+		return { element("iframe", all:add("src", address):add("title", el.label):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, from) }
 	else return table_of(on, el) end
 end
 --: is_function(thing, { Writing, things.Thing }, { List(Piece) })

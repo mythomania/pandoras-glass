@@ -1,7 +1,7 @@
 -- Shows a description (ui.things) in a window, with the look that it names: the same that ui.page writes as HTML and CSS.
 -- What a word of a look means is said twice, in ui.dress and in ui.page, and tests/page_test.lua compares both.
 --
---   shown.new({ person, kept, page, pictures, open }) -> root, for ui.tree and ui.window. page(): the description;
+--   shown.new({ person, kept, page, pictures, documents, open }) -> root, for ui.tree and ui.window. page(): the description;
 --     it is asked again when something that it read has changed. kept: the one of this window. pictures(name): what the program
 --     has under that name; large(name): the same for a plane, if it is read as it's seen, such as by picture.large. open(address): a link was followed.
 local arrange = require("ui.arrange")
@@ -33,7 +33,9 @@ local max, min, huge = math.max, math.min, math.huge
 -- draw(list, w, h, seen, scale): what is there of it by now, as large as w and h; seen: which part of that is, scale: how many device pixels
 -- a logical one has. changes: "" when it would draw something else.
 --: Large = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
---: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), open = Optional(Function({ String }, {})) }
+-- A document: its element, and the bar that it shows where it is with. pages.window's Window is one.
+--: Shown = { element = Method({ String }, { elements.Element }), bar = bars.Bar }
+--: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { Shown })), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
 --: local Near = dresses.Near
@@ -89,6 +91,25 @@ end
 
 -- Two pieces that a window with a title bar has: what is always there, and what is left.
 local SPLIT, ALONE, PLAIN = arrange.column(0, { 0, 1 }), arrange.column(0, { 1 }), arrange.behind(0, 0)
+
+-- What scrolls by itself, with its bar beside it. high: nil for as high as the room is.
+local function beside_bar(high)
+	--: is(high, Optional(Number))
+	return {
+		widths = function() return BAR, TABLE * 16 end,
+		place = function(children, room)
+			--: is(children, elements.Items); is(room, elements.Room)
+			local own, bar, h = children.at(1), children.at(2), high or room.h or 0
+			own:measure(max(0, room.w - BAR), h)
+			own:put(room.rtl and BAR or 0, 0)
+			bar:measure(BAR, h)
+			bar:put(room.rtl and 0 or room.w - BAR, 0)
+			return room.w, h
+		end,
+	}
+end
+--: is_function(beside_bar, { Optional(Number) }, { elements.Arrange })
+local WHOLE, PART = beside_bar(nil), beside_bar(LINES * 16)
 
 -- In a box of w by h. A mark without corners is a dot.
 local function draw_mark(list, mark, w, h, color)
@@ -814,6 +835,16 @@ function M.new(o)
 	end
 	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
 
+	local function document_of(around, el, fills_page)
+		--: is(around, Around); is(el, things.Document); is(fills_page, Boolean)
+		local documents = o.documents
+		if not documents then error("nobody has said what the document " .. el.document .. " is", 0) end
+		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end
+		local one, path = documents(el.document), around.path .. "/" .. tree.step(el.key)
+		return { kind = "group", key = el.key, arrange = fills_page and WHOLE or PART, clip = { border = 0, round = 0 }, children = { one:element("document"), thumb_of(el.label, one.bar, around.ink, path) } }
+	end
+	--: is_function(document_of, { Around, things.Document, Boolean }, { elements.Element })
+
 	-- Tables -----------------------------------------------------------------------------------------
 
 	local thing
@@ -1171,6 +1202,7 @@ function M.new(o)
 			return all_of(dress, around, "group", el)
 		elseif el.kind == "plane" then
 			return plane_of(dress, around, el, false)
+		elseif el.kind == "document" then return document_of(around, el, false)
 		else
 			return table_of(dress, around, el, false)
 		end
@@ -1219,6 +1251,7 @@ function M.new(o)
 			children[2] = { kind = "group", arrange = ALONE, clip = { border = 0, round = 0 }, children = { field_of(dress, p.around, main, true) } }
 		elseif main.kind == "plane" then
 			children[2] = { kind = "group", arrange = ALONE, clip = { border = 0, round = 0 }, children = { plane_of(dress, p.around, main, true) } }
+		elseif main.kind == "document" then children[2] = document_of(p.around, main, true)
 		else
 			children[2] = { kind = "group", key = "main", arrange = MAIN, children = {
 				{ kind = "view", key = "all", source = ONE, item = main_of, fill = arrange.lines, bar = bar, holds = dress.sheet },
