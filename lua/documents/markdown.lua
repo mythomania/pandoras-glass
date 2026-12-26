@@ -18,7 +18,8 @@
 --     reading, source, links, notes, before
 --   Run is what a SpanRule may use: say(text, from, to, is_exact, kind): text, and which bytes of the run's text it stands for. kind: nil for a usual text; "code"; others can't be changed by a
 --     letter, such as "formula". mark(make, from, inner_from, inner_to, to): what is between
---     inner_from and inner_to is read, and gets the mark. delimiter(from, to, can_open, can_close): of "*" and the like, paired at the end by markdown.pair. text: whole
+--     inner_from and inner_to is read, and gets the mark. delimiter(from, to, can_open, can_close): of "*" and the like, paired at the end by markdown.pair. text: whole. first, last: what is read of it now:
+--     all of it, or what is in a mark
 --
 -- In the text a line break in the source is a space, and one that is to be seen is a line break. What isn't in it: HTML other than for looks, which is an "unknown" mark.
 -- Tabs in the middle of what they indent, and letters beyond ASCII that are punctuation, aren't read as CommonMark has them in all cases.
@@ -44,7 +45,7 @@ local M = {}
 --: Inside = { put = Function({ Block, Number, Number }, {}), fill = Function({ TextBlock, List(Line), String }, {}), blocks = Function({ List(Line), String }, { List(Block) }), reading = Reading, source = String, links = Map(String, LinkTo), notes = Map(String, NoteText), before = String, ends_paragraph = Function({ Line }, { Boolean }) }
 --: BlockRule = { read = Function({ List(Line), Number, Inside }, { Optional(Number) }), ends_paragraph = Function({ Line }, { Boolean }) }
 --: Make = Function({ Number, Number, String }, { Optional(Mark) })
---: Run = { text = String, say = Function({ String, Number, Number, Boolean, Optional(String) }, {}), mark = Function({ Make, Number, Number, Number, Number }, {}), delimiter = Function({ Number, Number, Boolean, Boolean }, {}), at = Function({ Number }, { Number }), inside = Inside, can_link = Boolean }
+--: Run = { text = String, say = Function({ String, Number, Number, Boolean, Optional(String) }, {}), mark = Function({ Make, Number, Number, Number, Number }, {}), delimiter = Function({ Number, Number, Boolean, Boolean }, {}), at = Function({ Number }, { Number }), first = Number, last = Number, inside = Inside, can_link = Boolean }
 --: SpanRule = { first = String, read = Function({ String, Number, Run }, { Optional(Number) }) }
 --: Around = Function({ Mark, String, String, html.Lose }, { Optional(nesting.Written) })
 --: Own = { around = Around, guard = Function({ String }, { String }) }
@@ -1083,7 +1084,7 @@ local function read_text(block, lines, kind, inside, parts)
 		local function run_of()
 			local known = run
 			if known then return known end
-			local own = { text = text, say = say, at = at_source, inside = inside, can_link = can_link, delimiter = function(begins, ends, can_open, can_close)
+			local own = { text = text, say = say, at = at_source, first = from, last = to - 1, inside = inside, can_link = can_link, delimiter = function(begins, ends, can_open, can_close)
 				--: is(begins, Number); is(ends, Number)
 				bits[#bits + 1] = { text = "", kind = "text", from = at_source(begins), to = at_source(ends - 1) + 1, is_exact = true, sign = text:sub(begins, begins), size = ends - begins, can_open = can_open, can_close = can_close }
 			end, mark = function(make, begins, inner_from, inner_to, ends)
