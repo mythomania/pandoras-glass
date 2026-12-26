@@ -449,6 +449,10 @@ function messages.same_cases(first, second)
 	return first .. " and " .. second .. " in OneOf cannot be told apart",
 		"give each a field with its own text, as in kind = \"circle\""
 end
+function messages.any_case(name)
+	return quoted(name) .. " can be any type, so OneOf cannot tell it from the others",
+		"put it in a table with a field that names it, as in { kind = \"value\", value = " .. name .. " }"
+end
 -- kind: "Function", or "List or Map"
 function messages.same_kind(kind)
 	return "OneOf cannot have more than one " .. kind,
@@ -456,6 +460,18 @@ function messages.same_kind(kind)
 end
 function messages.type_declaration(name)
 	return quoted(name) .. " can only be declared as a table or OneOf, as in " .. name .. " = { x = Number }"
+end
+function messages.type_function(name)
+	return "a type with parameters is a function that only returns a type",
+		"write it as in function " .. name .. "(T) return { value = T } end"
+end
+function messages.parameter_twice(name)
+	return "two parameters have the name " .. quoted(name)
+end
+-- use: itself, as it is written in there
+function messages.growing_type(name, use)
+	return quoted(name) .. " contains itself with a larger type each time, as " .. use,
+		"use it in itself only with its own parameters"
 end
 local USES = { is = "is(song, Song)", is_function = "is_function(f, { String }, { Number })",
 	extends = "extends(Dog, Animal)" }
@@ -469,6 +485,43 @@ function messages.is_target()
 end
 function messages.extends_target()
 	return "'extends' needs a declared type or a class, and then a declared type, as in " .. USES.extends
+end
+
+-- T, U and the like, which stand for any type ---------------------------------------------------------------------------
+
+-- Outside of a function that has it
+function messages.letter_outside(name)
+	return quoted(name) .. " is not declared",
+		"a letter stands for any type only in the annotation of a function that is defined once, or inside of that function"
+end
+function messages.any_field(what, name, key)
+	return this(what) .. " can be of any type here, so it has no " .. (key and "field " .. quoted(key) or "items"),
+		"write a type with " .. (key and "this field" or "items") .. " instead of " .. name
+end
+function messages.any_use(what, name, wanted)
+	return this(what) .. " can be of any type here, so it cannot be used as " .. wanted, "write " .. wanted .. " instead of " .. name
+end
+function messages.only_known(name)
+	return "whoever calls the function decides what " .. name .. " is, so only what it got as " .. name .. " fits"
+end
+-- It gets where it is still there when the function is called again, with another type
+function messages.any_kept(name)
+	return "a value of type " .. name .. " cannot be kept outside of the function, where " .. name .. " can be another type",
+		"keep it in a table that the function gets or makes"
+end
+function messages.same_parameters(type)
+	return "the types in " .. type .. " have to be the same, as its fields can be assigned"
+end
+-- For a list or map of a type that extends the wanted one
+function messages.same_items(wanted)
+	return "it has to be of exactly the same type, as any " .. wanted .. " can be put into it"
+end
+function messages.extends_letters(lower)
+	return "'extends' needs a letter for each type in " .. lower .. ", and each only once",
+		"write it for any type, as in extends(Setting(T), Signal(T))"
+end
+function messages.extends_twice(lower, upper)
+	return lower .. " already extends " .. upper .. ", with other types"
 end
 
 -- What the checker refuses altogether ---------------------------------------------------------------------------------

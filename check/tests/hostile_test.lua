@@ -18,7 +18,17 @@ local function lines(first, last, format)
 	return table.concat(list, "\n") .. "\n"
 end
 
--- { name, size, make(size) -> source, "passes" or a part of the message }
+-- f(f(...f(Number)))
+local function nested(name, count, inner)
+	return (name .. "("):rep(count) .. inner .. (")"):rep(count)
+end
+-- A function that hands on what has one type as the other
+local function used_as(type, other)
+	return "local function a(x) --: is(x, " .. other .. ")\nreturn x end\nlocal function b(x) --: is(x, " .. type
+		.. ")\nreturn a(x) end\n"
+end
+
+-- { name, size, make(size) -> source, "passes" or a part of the message, how many errors? }
 local CASES = {
 	{ "fields of fields", 90, function(n)
 		return lines(1, n, "--: T$ = { next$ = T$+1 }") .. "--: T" .. n + 1 .. " = { last = Number }\n"
@@ -80,6 +90,62 @@ local CASES = {
 		return "local function f0(x) return function() return x, x end end\n"
 			.. lines(1, n, "local function f$(x) return f$-1(f$-1(x)) end")
 	end, "too large" },
+	{ "tables that double with each function", 20, function(n)
+		return "local function f0(x) return { a = x, b = x } end\n"
+			.. lines(1, n, "local function f$(x) return { a = f$-1(x), b = f$-1(x) } end")
+	end, "too large", 1 },
+	{ "declared functions that double", 40, function(n)
+		return "--: A0 = Function({ Number }, {})\n--: B0 = Function({ Number }, {})\n"
+			.. lines(1, n, "--: A$ = Function({ A$-1, A$-1 }, { A$-1 })\n--: B$ = Function({ B$-1, B$-1 }, { B$-1 })")
+			.. used_as("A" .. n, "B" .. n)
+	end, "passes" },
+	{ "functions with a parameter that double", 40, function(n)
+		return "--: function A(T) return Function({ T, T }, { T }) end\n--: function B(T) return Function({ T, T }, { T }) end\n"
+			.. used_as(nested("A", n, "Number"), nested("B", n, "Number"))
+	end, "passes" },
+	{ "tables with a parameter that double", 60, function(n)
+		return "--: function A(T) return { a = T, b = T } end\n" .. used_as(nested("A", n, "Number"), nested("A", n, "String"))
+	end, "expected, got" },
+	{ "cases with a parameter that double", 60, function(n)
+		return "--: function A(T) return OneOf({ is = \"a\", x = T, y = T }, { is = \"b\", x = T }) end\n"
+			.. used_as(nested("A", n, "Number"), nested("A", n, "String"))
+	end, "expected, got" },
+	{ "a function type that is spelled out for more types each time", 40, function(n)
+		return "--: function A0(T) return Function({ T }, {}) end\n"
+			.. lines(1, n, "--: function A$(T) return Function({ A$-1(List(T)), A$-1(Function({ T }, {})) }, {}) end")
+			.. used_as("A" .. n .. "(Number)", "A" .. n .. "(Number)")
+	end, "too large" },
+	{ "a table for more types each time", 40, function(n)
+		return "--: function A0(T) return { a = T } end\n"
+			.. lines(1, n, "--: function A$(T) return { a = A$-1(List(T)), b = A$-1(Optional(T)), c = A$-1({ T }) } end")
+			.. used_as("A" .. n .. "(Number)", "A" .. n .. "(Number)")
+	end, "passes" },
+	{ "parameters that change places in each turn", 9, function(n)
+		local names, turned, swapped, types = {}, {}, {}, {}
+		for index = 1, n do
+			names[index], turned[index], swapped[index] = "P" .. index, "P" .. index % n + 1, "P" .. index
+			types[index] = nested("List", index, "Number")
+		end
+		swapped[1], swapped[2] = "P2", "P1"
+		local source = ""
+		for _, name in ipairs({ "A", "B" }) do
+			source = source .. ("--: function %s(%s) return { get = Method({}, { P1 }), a = Method({}, { %s(%s) }), b = Method({}, { %s(%s) }) } end\n")
+				:format(name, table.concat(names, ", "), name, table.concat(turned, ", "), name, table.concat(swapped, ", "))
+		end
+		names, types = table.concat(names, ", "), table.concat(types, ", ")
+		return source .. "--: extends(A(" .. names .. "), B(" .. names .. "))\n"
+			.. used_as("A(" .. types .. ")", "B(" .. types .. ")")
+	end, "passes" },
+	{ "a long chain of types with a parameter", 1000, function(n)
+		return "--: function A0(T) return { a = T } end\n"
+			.. lines(1, n, "--: function A$(T) return { a = A$-1(T), b = Optional(A$+1(T)) } end")
+			.. "--: function A" .. n + 1 .. "(T) return { a = T } end\n" .. used_as("A" .. n .. "(Number)", "A" .. n .. "(Number)")
+	end, "passes" },
+	{ "a type that a function wraps again and again", 100, function(n)
+		return "--: function Pair(A, B) return { a = A, b = B } end\n"
+			.. "local function pair(a, b) return { a = a, b = b } end --: is_function(pair, { A, B }, { Pair(A, B) })\nlocal x0 = 1\n"
+			.. lines(1, n, "local x$ = pair(x$-1, x$-1)") .. "return x" .. n .. "\n"
+	end, "passes" },
 	{ "pairs of pairs", 14, function(n)
 		return "local function pair(x) return function() return x, x end end\nlocal function f(x0)\n"
 			.. lines(1, n, "local x$ = pair(x$-1)") .. "return x" .. n .. "\nend\nlocal y = f(1)\n"
@@ -110,7 +176,7 @@ local CASES = {
 
 local failures = 0
 for _, case in ipairs(CASES) do
-	local name, first, make, expected = unpack(case)
+	local name, first, make, expected, errors = unpack(case)
 	local took = {}
 	for turn = 1, times and 2 or 1 do
 		local source = make(first * size * turn)
@@ -119,6 +185,7 @@ for _, case in ipairs(CASES) do
 		took[turn] = outside.clock() - start
 		local text = outcome.broken or #outcome.errors == 0 and "passes" or outcome.text
 		if turn == 1 and not (text .. (outcome.broken and " broken" or "")):find(expected, 1, true) or outcome.broken
+			or turn == 1 and errors and #outcome.errors ~= errors
 			or took[turn] > SECONDS and not times then
 			failures = failures + 1
 			outside.print(("FAIL %s: %.1f s, %s"):format(name, took[turn], text:sub(1, 300)))

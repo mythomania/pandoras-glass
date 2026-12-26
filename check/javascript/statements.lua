@@ -884,12 +884,13 @@ return function(c)
 
 	-- Declared types ----------------------------------------------------------------------------------------------------------
 	function c.type_statement(list, statement, lead)
-		local name = statement.targets[1].name
-		local type = facts.declaration(statement.targets[1])
+		local name_node = statement.target or statement.targets[1]
+		local name, letters, type = name_node.name, writer.letters(facts.declaration(name_node))
 		local lines = {}
 		for _, line in ipairs(lead) do
 			lines[#lines + 1] = line
 		end
+		lines[#lines + 1] = #letters > 0 and "@template " .. table.concat(letters, ", ") or nil
 		if type.kind == "table" and shapes.shape(type) == "record" then
 			lines[#lines + 1] = "@typedef {object} " .. name
 			for _, one in ipairs(writer.fields(type)) do
@@ -920,7 +921,7 @@ return function(c)
 				for _, statement in ipairs(node.statements) do
 					local lead = c.comments.take(last, statement.from)
 					last = statement.to
-					if statement.type == "Assign" then
+					if statement.type == "Assign" or statement.type == "FunctionDecl" then
 						c.type_statement(list, statement, lead)
 					elseif #lead > 0 then
 						list[#list + 1] = { k = "comment", lead = lead }

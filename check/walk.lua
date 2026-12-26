@@ -28,6 +28,7 @@ return function(state, types, annotations, library)
 	local TRUTHY, IS_NIL = { kind = "truthy" }, { kind = "nil" }
 	-- Instead of a type in `old`: the local wasn't there before.
 	local NONE = {}
+	local ALL = setmetatable({}, { __index = function() return true end })
 	-- MMDEF in lj_obj.h of LuaJIT, and what its library looks up by name.
 	local METAMETHODS = {}
 	for name in ([[index newindex gc mode eq len lt le concat call add sub mul div mod pow unm metatable tostring new
@@ -61,6 +62,11 @@ return function(state, types, annotations, library)
 		-- resolved: what the types in annotations stand for, by the node. mistakes: how many annotations had. excused: the
 		-- parameters whose own annotation has one.
 		local resolved, mistakes, excused = {}, 0, {}
+		-- letters: the T and U of the annotations of this function, { names = { [name] = param }, outer, level?, refused? }. Only a
+		-- definition has a level, and can have some of its own: that of its body, so that none gets into what is around it.
+		-- letters_of: by the Function that they are of, or the call of `is_function`. type_params: those of declared types, by
+		-- the Id
+		local letters, letters_of, type_params = { names = {} }, {}, {}
 		-- untyped: what parameters.lua finds, to be reported when all types are known
 		local untyped = {}
 		local kept = file.kept
@@ -85,7 +91,7 @@ return function(state, types, annotations, library)
 				end
 			end
 		end
-		local chunk_function, stated_type, resolve, declare_type, function_type
+		local chunk_function, stated_type, resolve, declare_type, function_type, declare_constructor
 		file.refused = {}
 		local required = {}
 		for _, one in ipairs(names.requires) do
@@ -1241,6 +1247,8 @@ return function(state, types, annotations, library)
 		function walk_function(node, self, self_type, wanted, list)
 			local func = { kind = "function", params = {}, results = {}, site = site("function", node) }
 			local outer_returns, outer_rest, outer_loop, outer_dead = returns, rest, loop, is_dead
+			local outer_letters = letters
+			letters = letters_of[node] or { names = {}, outer = letters }
 			local goal = wanted and types.expected(wanted)
 			for _, member in ipairs(goal and goal.kind == "union" and goal.members or {}) do
 				goal = member.kind == "function" and member or goal
@@ -1288,6 +1296,7 @@ return function(state, types, annotations, library)
 			returns.is_left = true
 			function_results(func, node)
 			returns, rest, loop, is_dead = outer_returns, outer_rest, outer_loop, outer_dead
+			letters = outer_letters
 			keep("functions", node, func)
 			return func
 		end
@@ -1297,6 +1306,8 @@ return function(state, types, annotations, library)
 		local function define_function(node, wanted, id, self, self_type)
 			local own_env, own_visible = {}, visible
 			local definition = { block = block, level = state.level, uses = {} }
+			letters_of[node] = letters_of[node] or { names = {}, outer = letters }
+			letters_of[node].level = state.level + 1
 			if id then
 				env[id].definition = definition
 			end
@@ -1315,8 +1326,10 @@ return function(state, types, annotations, library)
 				following, literals, visible, returns = nil, {}, own_visible, nil
 				state.level, state.inside, state.is_inner = definition.level + 1, nil, false
 
+				local failed = state.failed
 				local type = walk_function(node, self, self_type, wanted)
 				types.constrain(type, inner, site("value", node))
+				definition.has_failed = state.failed > failed
 
 				state.level, state.site, state.inside, state.is_inner = level, where, inside, is_inner
 				env, changes, is_dead, rest, loop, here, block, following, literals, visible = unpack(outer, 1, 10)
@@ -1357,6 +1370,15 @@ return function(state, types, annotations, library)
 			end
 		end
 
+		-- Whether what an annotation is about is declared, and set if it is a field of a table that this file makes.
+		local function is_there(node)
+			local object = node.type == "Index" and node.object.type == "Name" and env[declarations[node.object]]
+			if object and object.kind == "table" and object.open and constant_key(node) ~= nil then
+				return object.fields[constant_key(node)] ~= nil
+			end
+			return node.type ~= "Name" or declarations[node] ~= nil
+		end
+
 		-- Statements ------------------------------------------------------------------------------------------------------
 
 		-- value?: the node that the type is of, so that an error can say where a nil comes from; nil for `local x`
@@ -1388,17 +1410,18 @@ return function(state, types, annotations, library)
 		end
 
 		-- The type that an annotation right behind this statement gives to a local or a field, or nil. func?: the Function
-		-- that it gets, which can also begin with that annotation
-		local function type_behind(node, func)
+		-- that it gets, which can also begin with that annotation. is_definition: that is all it ever gets
+		-- Second: what it is for calls, where its letters are what each one decides.
+		local function type_behind(node, func, is_definition)
 			local wanted = declarations[node] or locals[node] and node or text(node):gsub(":", ".")
 			for _, annotation in ipairs({ func and func.body[1] or following, following }) do
 				for _, statement in ipairs(annotation.type == "Annotation" and annotation.statements or {}) do
 					local target = statement.type == "CallStatement" and statement.call.args and statement.call.args[1]
 					-- A method is written with a dot there.
 					if target and (declarations[target] or text(target)) == wanted then
-						local of, type = stated_type(statement)
+						local of, type, generic = stated_type(statement, is_definition and func)
 						if of then
-							return type
+							return type, generic
 						end
 					end
 				end
@@ -1472,8 +1495,7 @@ return function(state, types, annotations, library)
 			if #node.names == 1 and #values == 1 then
 				local id, value = node.names[1], values[1]
 				if value.type == "Function" and locals[id].count == 0 then
-					local given = type_behind(id, value)
-					define_local(id, value, given, given)
+					define_local(id, value, type_behind(id, value, true))
 					return
 				elseif value.type == "Call" and required[value] then
 					local type, other = require_file(required[value], value)
@@ -1493,37 +1515,38 @@ return function(state, types, annotations, library)
 
 		function statement_of.LocalFunction(node)
 			local id = node.name
-			local wanted = type_behind(id, node.func)
+			local wanted, generic = type_behind(id, node.func, not locals[id].is_ref)
 			if locals[id].is_ref then
 				env[id] = var()
 				types.constrain(walk_function(node.func, nil, nil, wanted), env[id], site("value", id))
 				return
 			end
-			define_local(id, node.func, wanted, wanted)
+			define_local(id, node.func, wanted, generic)
 		end
 
 		function statement_of.FunctionDecl(node)
 			local target = node.target
-			local given = type_behind(target, node.func)
+			local object, key = made_here(target), target.type == "Index" and constant_key(target)
+			local entry = object and object.fields[key]
+			local is_late = target.type == "Name" and (locals[declarations[target]] or {}).is_late
+			local is_definition = is_late or object and not (entry and entry.set)
+			local given, generic = type_behind(target, node.func, is_definition)
 			local wanted = given or not node.method and expected_at(target) or nil
 			if target.type == "Name" then
-				if (locals[declarations[target]] or {}).is_late then
-					define_local(declarations[target], node.func, wanted, given)
+				if is_late then
+					define_local(declarations[target], node.func, wanted, generic)
 				else
 					assign(target, walk_function(node.func, nil, nil, wanted), node)
 				end
 				return
 			end
-			local object = made_here(target)
-			local key = constant_key(target)
 			if METAMETHODS[key] then
 				report(target, messages.metamethod(key))
 			end
 			local self_type = node.method and object_type(target.object) or nil
 			self_type = self_type and self_type.instances or self_type
-			local entry = object and object.fields[key]
-			if object and not (entry and entry.set) then
-				define(object, key, define_function(node.func, wanted, nil, node.method and node, self_type), target, given)
+			if is_definition then
+				define(object, key, define_function(node.func, wanted, nil, node.method and node, self_type), target, generic)
 			else
 				assign(target, walk_function(node.func, node.method and node, self_type, wanted), target)
 			end
@@ -1534,10 +1557,11 @@ return function(state, types, annotations, library)
 			if #targets == 1 and #values == 1 then
 				local target, value = targets[1], values[1]
 				local is_function = value.type == "Function"
-				local given = type_behind(target, is_function and value)
-				local wanted = is_function and (given or expected_at(target)) or nil
 				local object = made_here(target)
 				local key = target.type == "Index" and constant_key(target)
+				local is_late = target.type == "Name" and (locals[declarations[target]] or {}).is_late
+				local given, generic = type_behind(target, is_function and value, is_late or object and not object.fields[key])
+				local wanted = is_function and (given or expected_at(target)) or nil
 				if METAMETHODS[key] then
 					if object and key == "__index" and value.type == "Name" and object_type(value) == object
 						and not object.instances then
@@ -1546,14 +1570,14 @@ return function(state, types, annotations, library)
 						report(target, messages.metamethod(key))
 					end
 					return
-				elseif value.type == "Function" and target.type == "Name" and (locals[declarations[target]] or {}).is_late then
-					define_local(declarations[target], value, wanted, given)
+				elseif value.type == "Function" and is_late then
+					define_local(declarations[target], value, wanted, generic)
 					return
 				elseif object and value.type == "Function" and not object.fields[key] then
-					define(object, key, define_function(value, wanted), target, given)
+					define(object, key, define_function(value, wanted), target, generic)
 					return
 				elseif object and not object.fields[key] and definition_of(value) then
-					define(object, key, definition_of(value), target, given)
+					define(object, key, definition_of(value), target, generic)
 					return
 				elseif object and not object.fields[key] and is_path(value) then
 					local type = scheme(value)
@@ -1775,16 +1799,41 @@ return function(state, types, annotations, library)
 		-- Annotations -----------------------------------------------------------------------------------------------------
 
 		local function type_named(name_node)
-			if not declared[name_node] then
-				declared[name_node] = declare_type(name_node.name, found.declared_types[name_node], function(begun)
+			local value, outer = found.declared_types[name_node], letters
+			letters = { names = {} }
+			if not declared[name_node] and value.type == "FunctionDecl" then
+				declared[name_node] = declare_constructor(name_node.name, value, function(begun)
+					declared[name_node], begun.file = begun, file.path
+					for index, id in ipairs(value.func.params) do
+						type_params[id] = begun.params[index]
+					end
+				end) or types.wrong()
+			elseif not declared[name_node] then
+				declared[name_node] = declare_type(name_node.name, value, function(begun)
 					declared[name_node], begun.file = begun, file.path
 				end)
 			end
+			letters = outer
 			return declared[name_node]
 		end
 
 		if kept then
 			kept.type_of = type_named
+		end
+
+		-- What a letter that nothing declares stands for here, or nil.
+		local function letter(node)
+			local scope = letters
+			while scope do
+				if scope.names[node.name] then
+					return scope.names[node.name]
+				end
+				scope = scope.outer
+			end
+			if letters.level then
+				letters.names[node.name] = types.param(node.name, letters.level)
+			end
+			return letters.names[node.name]
 		end
 
 		-- The type that a name stands for, or with is_constructor whether it is one that annotations have by themselves.
@@ -1804,6 +1853,19 @@ return function(state, types, annotations, library)
 				return type(declaration) == "string"
 			elseif found.declared_types[declaration] then
 				return type_named(declaration)
+			elseif type_params[declaration] then
+				return type_params[declaration]
+			elseif not declaration and node.name:find("^%u%d?$") then
+				local param = letter(node)
+				if not param then
+					mistakes = mistakes + 1
+					letters.refused = letters.refused or {}
+					if not letters.refused[node.name] then
+						letters.refused[node.name] = true
+						report(node, messages.letter_outside(node.name))
+					end
+				end
+				return param
 			end
 			local type, hides = aliases[declaration] or env[declaration], WORDS[node.name] and locals[declaration]
 			if type and not (hides and is_called) and (aliases[declaration] or type.kind == "table" and type.open) then
@@ -1815,18 +1877,30 @@ return function(state, types, annotations, library)
 				report(node, message, help, hides and declaration, messages.label.defined)
 			end
 		end
-		resolve, declare_type, function_type = annotations(named, function(node, message, help)
+		resolve, declare_type, function_type, declare_constructor = annotations(named, function(node, message, help)
 			mistakes = mistakes + 1
 			report(node, message, help)
 		end, text)
 
-		-- The type that an `is` or `is_function` states, and for what; or nil if the statement isn't one.
-		function stated_type(statement)
+		-- The type that an `is` or `is_function` states, and for what; or nil if the statement isn't one. Third: what it is
+		-- outside of the function that it is of. func?: that one, if it is a definition
+		function stated_type(statement, func)
 			local node = statement.type == "CallStatement" and statement.call
 			local name, args = node and node.callee and node.callee.name, node and node.args
 			local before = mistakes
 			if name == "is_function" and #args == 3 then
-				resolved[node] = resolved[node] or function_type(args[2], args[3])
+				if not resolved[node] then
+					local outer = letters
+					if func or definition_of(args[1]) then
+						letters = { names = {}, outer = letters, level = state.level + 1 }
+						letters_of[node] = letters
+					end
+					resolved[node] = function_type(args[2], args[3])
+					letters = outer
+				end
+				if func then
+					letters_of[func] = letters_of[node]
+				end
 			elseif name == "is" and #args == 2 then
 				resolved[node] = resolved[node] or resolve(args[2])
 			else
@@ -1839,7 +1913,12 @@ return function(state, types, annotations, library)
 					resolved[node].is_wrong = true
 				end
 			end
-			return args[1], resolved[node]
+			local type, own = resolved[node], letters_of[node]
+			if own and next(own.names) and not type.is_wrong then
+				own.generic = own.generic or types.generalize({ type }, own.level - 1)[1]
+				return args[1], type, own.generic
+			end
+			return args[1], type, type
 		end
 
 		-- The names of the types that other files can write. for_this_file: those that this file can
@@ -1868,7 +1947,8 @@ return function(state, types, annotations, library)
 		end
 
 		-- is(x, T)
-		local function state_type(node, wanted)
+		-- call_node?: the `is_function` that says it
+		local function state_type(node, wanted, call_node)
 			local where = site("is", node, { wanted = wanted })
 			local declaration = node.type == "Name" and declarations[node]
 			local definition, root = definition_of(node), node
@@ -1883,7 +1963,13 @@ return function(state, types, annotations, library)
 					report(node, messages.type_too_far(text(node)))
 				end
 				when_done(definition, function(type)
-					types.constrain(type, wanted, where)
+					local level, own = state.level, letters_of[call_node]
+					-- What is wrong with its letters is already an error in the body.
+					if not (own and next(own.names) and definition.has_failed) then
+						state.level = own and math.max(level, own.level) or level
+						types.constrain(type, wanted, where)
+						state.level = level
+					end
 				end)
 			elseif node.type == "Name" and env[declaration].kind == "definition" then
 				-- Its function comes further down.
@@ -1922,16 +2008,49 @@ return function(state, types, annotations, library)
 		-- extends(A, B)
 		local function state_extends(node)
 			local before = mistakes
-			local lower, upper = resolve(node.args[1]), resolve(node.args[2])
+			-- What is said of `Setting(T)` holds for any T, so it is checked with one that nothing is known of.
+			local outer, level = letters, state.level
+			local own = { names = {}, level = level + 1 }
+			letters = own
+			local lower = resolve(node.args[1])
+			own.level = nil
+			local upper = resolve(node.args[2])
+			letters = outer
 			if mistakes > before then
 				return
 			elseif lower.kind ~= "table" or not (lower.declared or lower.open) or upper.kind ~= "table" or not upper.declared then
 				report(node, messages.extends_target())
 				return
-			elseif types.extends(upper, lower) then
+			end
+			local params, seen = {}, {}
+			for index, arg in ipairs(lower.args or {}) do
+				if arg.kind ~= "param" or seen[arg] then
+					report(node.args[1], messages.extends_letters(show(lower)))
+					return
+				end
+				params[arg], seen[arg] = lower.constructor.params[index], true
+			end
+			local as_upper = types.as_parent(lower, upper)
+			if as_upper and as_upper ~= upper then
+				report(node, messages.extends_twice(text(node.args[1]), show(as_upper)))
+				return
+			elseif types.as_parent(upper, lower) then
 				report(node, messages.circular_extends(text(node.args[1]), text(node.args[2])))
 				return
 			end
+			-- It counts in itself, too, as a method of A can give an A where B has one that gives a B.
+			if lower.args then
+				local is_finite, use = types.add_parent(lower.constructor, types.with_params(upper, params), file.path)
+				if not is_finite then
+					report(node, messages.growing_type(lower.name, show(use)))
+					return
+				end
+			else
+				lower.parents, lower.parents_from = lower.parents or {}, lower.parents_from or {}
+				table.insert(lower.parents, upper)
+				table.insert(lower.parents_from, file.path)
+			end
+			state.level = level + 1
 			for _, key in ipairs(upper.order) do
 				local wanted = upper.fields[key]
 				if wanted.is_method then
@@ -1943,9 +2062,7 @@ return function(state, types, annotations, library)
 				types.constrain(lower, types.demand(key, wanted), site("field", node.args[1],
 					{ key = key, extended = upper, wanted = wanted.get }))
 			end
-			lower.parents, lower.parents_from = lower.parents or {}, lower.parents_from or {}
-			table.insert(lower.parents, upper)
-			table.insert(lower.parents_from, file.path)
+			state.level = level
 		end
 
 		function statement_of.Annotation(node)
@@ -1953,16 +2070,19 @@ return function(state, types, annotations, library)
 				local kind = statement.type
 				local call_node = kind == "CallStatement" and statement.call
 				local name = call_node and call_node.callee and call_node.callee.name
+				-- Where there is no function yet, that is the mistake, and not its letters.
+				letters.refused = name == "is_function" and #call_node.args == 3 and not is_there(call_node.args[1]) and ALL or nil
 				local of, type = stated_type(statement)
 				if of then
 					if kept then
 						kept.says[#kept.says + 1] = { statement = statement, of = of, type = type }
 					end
-					state_type(of, type)
+					state_type(of, type, name == "is_function" and call_node or nil)
 				elseif name == "extends" and #call_node.args == 2 then
 					state_extends(call_node)
-				elseif kind == "Assign" and found.declared_types[statement.targets[1]] then
-					type_named(statement.targets[1])
+				elseif kind == "Assign" and found.declared_types[statement.targets[1]]
+					or kind == "FunctionDecl" and found.declared_types[statement.target] then
+					type_named(statement.target or statement.targets[1])
 				elseif kind == "Local" and #statement.names == #statement.values then
 					for index, id in ipairs(statement.names) do
 						local value = statement.values[index]
@@ -1992,7 +2112,7 @@ return function(state, types, annotations, library)
 			block = { definitions = {}, open = {} }
 			for _, node in ipairs(list) do
 				for _, statement in ipairs(node.type == "Annotation" and node.statements or {}) do
-					local declaration = statement.type == "Assign" and statement.targets[1]
+					local declaration = statement.type == "Assign" and statement.targets[1] or statement.target
 					if declaration and found.declared_types[declaration] then
 						visible[#visible + 1] = declaration
 					end
@@ -2026,8 +2146,19 @@ return function(state, types, annotations, library)
 
 		-- The types that a parameter could have by the names in scope: { name, type }[].
 		local function types_around(param)
-			local list, seen = {}, {}
+			local list, seen, own = {}, {}, letters_of[param.func]
+			while own and not own.level do
+				own = own.outer
+			end
 			local function add(name, type)
+				if type and type.kind == "constructor" then
+					-- For any T, if that can stand there. Which type it is otherwise isn't known.
+					local names = {}
+					for index, one in ipairs(type.params) do
+						names[index] = own and one.name or "..."
+					end
+					name, type = name .. "(" .. table.concat(names, ", ") .. ")", types.apply(type, type.params)
+				end
 				if type and (type.kind == "table" or type.kind == "union") and not seen[name] then
 					seen[name] = true
 					list[#list + 1] = { name = name, type = type }

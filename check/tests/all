@@ -25,6 +25,7 @@ result=0
 	split tests/fields_test.lua "$((programs * 20))"
 	split tests/routes_test.lua "$((programs * 20))"
 	split tests/instances_test.lua "$((programs * 20))"
+	split tests/parameters_test.lua "$((programs * 20))"
 	split tests/variants_test.lua "$((programs * 8))"
 	split tests/library_test.lua "$((programs * 10))"
 	for test in runner facts attack known patterns messages document deep hostile growth syntax; do

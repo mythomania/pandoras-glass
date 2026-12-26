@@ -67,7 +67,7 @@ check/names.lua: <= for <: a.call.from < b.call.from
 check/names.lua: <= for <: a.from < b.from
 check/names.lua: <= for <: a.to < b.to
 check/names.lua: left out: declarations, requires, errors, names, declared, libraries, visible, around = nil, nil, nil, nil, nil, nil, nil, nil
-check/names.lua: left out: types, unresolved = nil, nil
+check/names.lua: left out: types, unresolved, are_values = nil, nil, nil
 check/parameters.lua: <= for <: tostring(a) < tostring(b)
 
 == Searched, not proven. Tried with every test, and searched for: the right expression and the mistaken one were evaluated side by side in several thousand random programs, and where they differed, whole programs were compared. Nothing told them apart, which doesn't prove that nothing does. Mistakes in the types of the library, and those that swap two arguments, were only tried with the tests
@@ -706,3 +706,162 @@ check/walk.lua: only the right of: value.type == "Function" and target.type == "
 check/walk.lua: only the right of: values[index] or values[#values]
 check/walk.lua: returns nothing: return type.fields[key] and type.fields[key].tag
 check/walk.lua: returns nothing: return var()
+
+
+== Of types with parameters: tried with every test and read, but not searched for
+check/annotations.lua: >= for >: #params_read > 0
+check/annotations.lua: always: not outer[param]
+check/annotations.lua: left out: params_read = {}
+check/annotations.lua: left out: params_read[type] = true
+check/annotations.lua: never: #params_read == 0
+check/annotations.lua: only the left of: #func.params == 0 or func.vararg or node.method
+check/annotations.lua: only the left of: is_inside and #params_read > 0
+check/annotations.lua: only the left of: type and type.kind == "param"
+check/annotations.lua: only the left of: type and type.kind == "param" and not params_read[type]
+check/annotations.lua: only the right of: is_inside and #params_read > 0
+check/annotations.lua: only the right of: node.callee.type == "Name" and named(node.callee, true)
+check/closing.lua: only the left of: type.class or seen[type]
+check/closing.lua: only the right of: seen or {}
+check/generics.lua: >= for >: parts > MOST_PARTS
+check/generics.lua: always: kind == "function"
+check/generics.lua: always: kind == "union" and type.kind == "union"
+check/generics.lua: always: not is_set
+check/generics.lua: always: one.kind == "param"
+check/generics.lua: left out: constructor.is_wrong = use ~= nil
+check/generics.lua: left out: constructor.made[key] = found
+check/generics.lua: left out: constructor.waiting = nil
+check/generics.lua: left out: depth = depth - 1
+check/generics.lua: left out: either[index] = { out = true, ["in"] = true }
+check/generics.lua: left out: result.compared, result.adjusted = nil, nil
+check/generics.lua: left out: seen[is_in][type] = true
+check/generics.lua: left out: seen[one] = true
+check/generics.lua: left out: type.fields = fields
+check/generics.lua: left out: types.finish_union(one.union, types.apply(constructor, one.union.args))
+check/generics.lua: left out: types.give_up(type)
+check/generics.lua: never: constructor.is_wrong
+check/generics.lua: never: constructor.uses
+check/generics.lua: never: kind == "function"
+check/generics.lua: never: param.of
+check/generics.lua: never: seen[is_in][type]
+check/generics.lua: never: seen[one]
+check/generics.lua: never: use
+check/generics.lua: one less or more: depth + 1
+check/generics.lua: one less or more: depth - 1
+check/generics.lua: only the left of: key == "order" or key == "node"
+check/generics.lua: only the left of: kind == "union" and type.kind == "union"
+check/generics.lua: only the left of: level or 0
+check/generics.lua: only the left of: not is_used[param] or nil
+check/generics.lua: only the left of: type.kind == "param" and place[type]
+check/generics.lua: only the right of: constructor.parents or {}
+check/generics.lua: only the right of: copies or {}
+check/generics.lua: only the right of: depth == 0 and 1 or parts + 1
+check/generics.lua: only the right of: entry.set and one.get
+check/generics.lua: only the right of: has_growth and { unpack(constructor.params) }
+check/generics.lua: only the right of: kind == "union" and type.kind == "union"
+check/generics.lua: only the right of: param.present or { kind = "param", name = param.name, level = param.level, of = param }
+check/generics.lua: only the right of: type.args and found[type.constructor]
+check/generics.lua: only the right of: type.kind == "param" and place[type]
+check/generics.lua: only the right of: type.parents_made or {}
+check/generics.lua: only the right of: type.parents_made[index] or substitute(type.constructor.parents[index], type.constructor, type.args)
+check/generics.lua: returns nothing: return false
+check/generics.lua: returns nothing: return param
+check/generics.lua: returns nothing: return type
+check/generics.lua: returns nothing: return types.wrong()
+check/generics.lua: ~= for ==: kind == "function"
+check/names.lua: only the left of: level > 0 and node.call.callee and node.call.callee.name ~= "extends"
+check/names.lua: only the left of: not (variable or globals[name.name] or annotation_names[name.name]) and name or nil
+check/names.lua: only the right of: found.declaration or are_values[found.node]
+check/names.lua: only the right of: level > 0 and node.call.callee
+check/types.lua: <= for <: poly.level < math.huge
+check/types.lua: always: not parent or parent == upper
+check/types.lua: always: state.failed > failed
+check/types.lua: always: state.known_files[source.parents_from[index]] and not seen[parent.constructor or parent]
+check/types.lua: always: uses.out
+check/types.lua: always: uses["in"]
+check/types.lua: left out: result.bound = type.bound and copy(type.bound)
+check/types.lua: left out: result.compared = nil
+check/types.lua: left out: seen[source] = true
+check/types.lua: left out: state.fail = fail
+check/types.lua: never: kind == "union" and type.base and type.base.args
+check/types.lua: never: lhs.args and rhs.args and lhs.constructor == rhs.constructor
+check/types.lua: never: lhs.site or rhs.site or rhs.direct
+check/types.lua: one less or more: state.failed + 1
+check/types.lua: only the left of: compared[rhs] == state.path or compared[rhs] and compared[rhs] == state.site
+check/types.lua: only the left of: found and found.args and found.constructor.is_record
+check/types.lua: only the left of: found and found.args and found.constructor.is_record and rhs.name
+check/types.lua: only the left of: is_complete and level or nil
+check/types.lua: only the left of: is_other_way and "same" or nil
+check/types.lua: only the left of: kind == "function" and not type.site
+check/types.lua: only the left of: kind == "union" and not type.unfinished
+check/types.lua: only the left of: kind == "union" and type.base and (type.base.args or not type.name)
+check/types.lua: only the left of: kind == "union" and type.base and type.base.args
+check/types.lua: only the left of: lhs.args and rhs.args
+check/types.lua: only the left of: lhs.args and rhs.args and lhs.constructor == rhs.constructor
+check/types.lua: only the left of: lhs.site or rhs.site
+check/types.lua: only the left of: lhs.site or rhs.site or rhs.direct
+check/types.lua: only the left of: lower.bound and as_parent(lower.bound, upper, seen) or nil
+check/types.lua: only the left of: member.kind == "param" and not member.of
+check/types.lua: only the left of: other == found and rhs or other
+check/types.lua: only the left of: own ~= rhs and constrain_args(own, rhs, lhs, from, to) or nil
+check/types.lua: only the left of: parent.constructor or parent
+check/types.lua: only the left of: state.known_files[source.parents_from[index]] and not seen[parent.constructor or parent]
+check/types.lua: only the left of: type.bound and copy(type.bound)
+check/types.lua: only the left of: type.copy_of or poly.level < math.huge and type
+check/types.lua: only the left of: type.copy_of or poly.level < math.huge and type or nil
+check/types.lua: only the left of: type.of and test.kind == "nil"
+check/types.lua: only the left of: type.of and test.kind == "nil" and false
+check/types.lua: only the left of: type.of and test.kind == "nil" and false or nil
+check/types.lua: only the left of: uses.out and not has_failed
+check/types.lua: only the right of: args ~= type.args and types.apply(type.constructor, args)
+check/types.lua: only the right of: compared[rhs] and compared[rhs] == state.site
+check/types.lua: only the right of: copies[whole] or var(new_level(whole.level))
+check/types.lua: only the right of: found.declared and one.declared and as_parent(one, found)
+check/types.lua: only the right of: has_failed and uses.out
+check/types.lua: only the right of: is_complete and (type.adjusted or math.huge) <= level
+check/types.lua: only the right of: is_complete and level
+check/types.lua: only the right of: is_present and split.test.kind == "nil"
+check/types.lua: only the right of: is_present and split.test.kind ~= "nil"
+check/types.lua: only the right of: kind == "function" and not type.site
+check/types.lua: only the right of: kind == "union" and not type.unfinished
+check/types.lua: only the right of: kind == "union" and type.base
+check/types.lua: only the right of: lhs.args and rhs.args
+check/types.lua: only the right of: lhs.site or rhs.site
+check/types.lua: only the right of: lhs.site or rhs.site or rhs.direct
+check/types.lua: only the right of: lower.constructor and source == upper.constructor
+check/types.lua: only the right of: other == found and rhs
+check/types.lua: only the right of: parent.constructor or parent
+check/types.lua: only the right of: passed == nil and lhs.kind == "param"
+check/types.lua: only the right of: poly.level < math.huge and type
+check/types.lua: only the right of: state.known_files[source.parents_from[index]] and not seen[parent.constructor or parent]
+check/types.lua: only the right of: type.base.args or not type.name
+check/types.lua: only the right of: type.copy_of or poly.level < math.huge and type
+check/types.lua: only the right of: type.copy_of or poly.level < math.huge and type or nil
+check/types.lua: only the right of: type.declared and not type.args or (type.level or type.adjusted) and (type.level or type.adjusted) <= level
+check/types.lua: only the right of: type.kind == "param" and type.of
+check/types.lua: only the right of: type.of and test.kind == "nil"
+check/types.lua: only the right of: type.of and test.kind == "nil" and false
+check/types.lua: only the right of: type.of and test.kind == "nil" and false or nil
+check/types.lua: only the right of: type.of or type
+check/types.lua: returns nothing: return type.of and test.kind == "nil" and false or nil
+check/types.lua: ~= for ==: lhs.constructor == rhs.constructor
+check/walk.lua: left out: own = own.outer
+check/walk.lua: left out: state.level = level
+check/walk.lua: left out: state.level = level + 1
+check/walk.lua: never: while own and not own.level
+check/walk.lua: one less or more: level + 1
+check/walk.lua: only the left of: declare_constructor(name_node.name, value, function(begun) declared[name_node], begun.file = begun, file.path for index, id in ipairs(value.func.params) do type_params[id] = begun.params[index] end end) or types.wrong()
+check/walk.lua: only the left of: func or definition_of(args[1])
+check/walk.lua: only the left of: name == "is_function" and #call_node.args == 3
+check/walk.lua: only the left of: name == "is_function" and #call_node.args == 3 and not is_there(call_node.args[1]) and ALL or nil
+check/walk.lua: only the left of: name == "is_function" and call_node or nil
+check/walk.lua: only the left of: object and object.kind == "table" and object.open
+check/walk.lua: only the left of: object and object.kind == "table" and object.open and constant_key(node) ~= nil
+check/walk.lua: only the left of: own and next(own.names)
+check/walk.lua: only the right of: kind == "FunctionDecl" and found.declared_types[statement.target]
+check/walk.lua: only the right of: name == "is_function" and call_node
+check/walk.lua: only the right of: node.type == "Index" and node.object.type == "Name" and env[declarations[node.object]]
+check/walk.lua: only the right of: node.type ~= "Name" or declarations[node] ~= nil
+check/walk.lua: only the right of: own.generic or types.generalize({ type }, own.level - 1)[1]
+check/walk.lua: only the right of: target.type == "Name" and (locals[declarations[target]] or {}).is_late
+check/walk.lua: only the right of: value.type == "Function" and is_late
+check/walk.lua: returns nothing: return object.fields[constant_key(node)] ~= nil

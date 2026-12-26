@@ -27,10 +27,20 @@ local shows_literals = false
 local function show(type, depth)
 	depth = depth or DEPTH
 	local kind = type.kind
-	if depth == 0 then
+	if depth <= 0 then
 		return "..."
-	elseif kind == "prim" then
+	elseif type.args and not type.constructor.is_record then
+		local args = {}
+		for index, one in ipairs(type.args) do
+			-- What is wrong is what came last, so the first bound is what it was by then. One without any can be all types.
+			local bound = one.kind == "var" and (one.lower[1] or one.upper[1] or type.constructor.params[index]) or one
+			args[index] = show(bound, depth - (#type.args > 1 and 1 or 0.5))
+		end
+		return type.name .. "(" .. table.concat(args, ", ") .. ")"
+	elseif kind == "prim" or kind == "param" or kind == "constructor" then
 		return type.name
+	elseif kind == "union" and type.base and type.base.args then
+		return "Optional(" .. show(type.base, depth) .. ")"
 	elseif kind == "literal" then
 		return shows_literals and messages.literal(type.value) or type.base.name
 	elseif kind == "poly" then
@@ -58,9 +68,8 @@ local function show(type, depth)
 	elseif kind == "function" then
 		return "Function"
 	elseif kind == "table" then
-		local name = type.name or type.bound and type.bound.name
-		if name then
-			return name
+		if type.name or type.bound then
+			return type.name or show(type.bound, depth)
 		elseif type.index then
 			local entry = type.index
 			local key, value = entry.key.get or entry.key.set, entry.value.get or entry.value.set
@@ -182,14 +191,14 @@ local function errors(source_of)
 	-- Two types that have the same name, as text with the files that they are from; or nil.
 	local function namesakes(lhs, rhs)
 		for _, other in ipairs(rhs and (rhs.members or { rhs }) or {}) do
-			if lhs ~= other and lhs.name and lhs.name == other.name and lhs.file and other.file then
-				return lhs.name .. " of " .. lhs.file, other.name .. " of " .. other.file
+			if lhs ~= other and lhs.name and lhs.name == other.name and lhs.file and other.file and lhs.file ~= other.file then
+				return show(lhs) .. " of " .. lhs.file, show(other) .. " of " .. other.file
 			end
 		end
 	end
 
 	local function name_of(type)
-		return type.name or type.bound and type.bound.name
+		return (type.name or type.bound) and show(type)
 	end
 
 	-- Whether a test of it holds afterwards, see paths.lua.
@@ -223,7 +232,8 @@ local function errors(source_of)
 
 	-- How to say in this file that the one type is also the other, if it has all of the fields; or nil.
 	local function extension(lhs, rhs, file)
-		if not (lhs.name and rhs.name and lhs.file and rhs.file and rhs.declared) or lhs.kind ~= "table" then
+		if not (lhs.name and rhs.name and lhs.file and rhs.file and rhs.declared) or lhs.kind ~= "table"
+			or lhs.args and lhs.constructor == rhs.constructor then
 			return nil
 		end
 		for _, key in ipairs(rhs.order) do
@@ -231,8 +241,23 @@ local function errors(source_of)
 				return nil
 			end
 		end
+		-- One with parameters extends the other for all types, if that has the same.
+		local letters = {}
+		for index, arg in ipairs(lhs.args or {}) do
+			letters[arg] = lhs.constructor.params[index].name
+		end
 		local function written(type)
-			return (type.file ~= file and type.file:match("([^/]+)%.lua$") .. "." or "") .. type.name
+			local name, args = (type.file ~= file and type.file:match("([^/]+)%.lua$") .. "." or "") .. type.name, {}
+			for index, arg in ipairs(type.args or {}) do
+				args[index] = lhs.args and letters[arg] or not lhs.args and show(arg)
+				if not args[index] then
+					return nil
+				end
+			end
+			return name .. (type.args and "(" .. table.concat(args, ", ") .. ")" or "")
+		end
+		if not written(rhs) then
+			return nil
 		end
 		return messages.extend(written(lhs), written(rhs))
 	end
@@ -279,13 +304,25 @@ local function errors(source_of)
 			local field, is_method = site.extended.fields[site.key], site.extended.fields[site.key].is_method
 			local extended, own_type = from.instances or lhs, what
 			if kind == "no field" or kind == "unset" and not lhs.fields[key] or is_nil and extended.literals and is_never_set(extended, site.key) then
-				return messages.missing_extended(site.key, own_type, site.extended.name, is_method)
+				return messages.missing_extended(site.key, own_type, show(site.extended), is_method)
 			elseif kind == "kind" and (is_nil and not is_method or rhs == site.wanted) then
-				return messages.wrong_extended(site.key, own_type, site.extended.name, show(field.get), got)
+				return messages.wrong_extended(site.key, own_type, show(site.extended), show(field.get), got)
 			end
 			what = what .. (is_method and ":" or ".") .. site.key
 		end
-		if kind == "count" then
+		if kind == "escapes" then
+			return messages.any_kept(lhs.name)
+		elseif lhs.kind == "param" and kind == "kind" and rhs.kind ~= "param" and not inside and not is_inner
+			and not part_of_function(site, is_inner, from, to, lhs, rhs) then
+			if rhs.kind == "some" then
+				return messages.key_nil(what), messages.test_first(what, is_place(site.node))
+			elseif site.kind == "field" or site.kind == "index" then
+				return messages.any_field(what, lhs.name, site.kind == "field" and site.key)
+			elseif site.op == "#" then
+				return messages.any_field(what, lhs.name)
+			end
+			return messages.any_use(what, lhs.name, site.wants or wanted)
+		elseif kind == "count" then
 			local is_argument = site.kind == "argument"
 			return messages.count_returned(is_argument and position, site.callee,
 				(site.extended or is_place(site.node)) and what or nil, key.given, key.wanted, key.can_be_nil, key.is_path)
@@ -346,7 +383,7 @@ local function errors(source_of)
 		elseif kind == "too many" or kind == "too few" then
 			return messages.count_passed(what, key, kind == "too many" and "more" or "fewer")
 		elseif kind == "extra" then
-			return messages.no_field(key, rhs.name, similar(key, names_in(rhs)))
+			return messages.no_field(key, show(rhs), similar(key, names_in(rhs)))
 		elseif kind == "method" then
 			return messages.method_value(key, site.whole and text_of(site.whole.object, site.file))
 		elseif kind == "not a map" then
@@ -364,7 +401,7 @@ local function errors(source_of)
 		elseif kind == "late" then
 			return messages.field_twice(tostring(key), lhs.name or lhs.class_name)
 		elseif kind == "needs class" then
-			return messages.needs_class(rhs.name, key)
+			return messages.needs_class(show(rhs), key)
 		elseif kind == "early" then
 			return messages.undefined_yet(site.target or (lhs.label or lhs.class and lhs.class.label or lhs.name) .. "." .. key)
 		elseif kind == "unset" then
@@ -374,14 +411,14 @@ local function errors(source_of)
 			end
 			return messages.unassigned(lhs.label and lhs.label .. "." .. key or whole or key)
 		elseif inside and inside.is_absent then
-			return messages.missing_field(inside.key, inside.owner.name)
+			return messages.missing_field(inside.key, show(inside.owner))
 		elseif inside then
 			what = value and text_of(value, site.file)
 			local wants = other or show(inside.owner.fields[inside.key].get)
 			if is_nil then
-				return messages.field_nil(inside.key, inside.owner.name, wants)
+				return messages.field_nil(inside.key, show(inside.owner), wants)
 			end
-			return messages.cannot_use(what, got, wants, messages.place.field(inside.key, inside.owner.name))
+			return messages.cannot_use(what, got, wants, messages.place.field(inside.key, show(inside.owner)))
 		elseif whole_type and (kind == "kind" or kind == "untyped") then
 			local entry, keys = whole_type.index.value, whole_type.index.key
 			if kind == "kind" and rhs == (keys.get or keys.set) and rhs ~= (entry.get or entry.set) then
@@ -391,12 +428,17 @@ local function errors(source_of)
 			local items = show(entry.get or entry.set)
 			shows_literals = false
 			items = other or (items == "..." or rhs.kind == "ordered") and wanted or items
+			local help
+			if kind == "kind" and lhs == (entry.get or entry.set) and lhs.name and (rhs.base or rhs).name then
+				-- What is in it would do, but not for what can be put in.
+				items, got, help = got, show(rhs.base or rhs), messages.same_items(got)
+			end
 			if kind == "untyped" then
 				return messages.contains_untyped(what, items, is_place(site.node) and show(whole_type))
 			elseif site.kind == "argument" and position > 0 then
-				return messages.argument_contains(position, site.callee, items, got)
+				return messages.argument_contains(position, site.callee, items, got), help
 			end
-			return messages.contains(what, items, got)
+			return messages.contains(what, items, got), help
 		elseif kind == "kind" and part_of_function(site, is_inner, from, to, lhs, rhs) then
 			return messages[part_of_function(site, is_inner, from, to, lhs, rhs)](position, site.callee, what, wanted, got)
 		elseif is_nil and site.is_missing then
@@ -504,7 +546,9 @@ local function errors(source_of)
 		else
 			message, help = message_of(at, inside, kind, lhs, rhs, key, is_inner, wrong, from, to, name)
 		end
-		help = help or kind == "kind" and rhs and extension(lhs, rhs.kind == "union" and #rhs.members == 2
+		help = help or kind == "kind" and key == "same" and messages.same_parameters(rhs.name)
+			or kind == "kind" and rhs.kind == "param" and lhs.kind ~= "param" and messages.only_known(rhs.name)
+			or kind == "kind" and rhs and extension(lhs, rhs.kind == "union" and #rhs.members == 2
 			and rhs.members[1] or rhs, at.file) or nil
 		if lhs.kind == "nil" and kind == "kind" and not at.is_missing and not (inside and inside.is_absent)
 			and not at.extended and not part_of_function(at, is_inner, from, to, lhs, rhs) then

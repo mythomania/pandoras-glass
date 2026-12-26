@@ -8,7 +8,8 @@
 --     count: of assignments after the declaration; assigned_at: where the first of them is, or nil
 --   later: { [declaration] = { [key] = Index } }: the functions that are defined as fields of a local, `function M.f`
 --   assigned: { [loop] = declaration[] }: the locals from outside of the loop that are assigned in it
---   declared_types: { [Name] = value }: the value of `Song = { ... }` in an annotation, by the Name that declares it
+--   declared_types: { [Name] = value }: the value of `Song = { ... }` in an annotation, by the Name that declares it, and
+--     the FunctionDecl of `function Signal(T) return ... end`
 --   annotations: a list of all. functions: { [value] = node }: what it is assigned to, for messages
 local children = require("syntax").children
 local deep = require("deep")
@@ -83,6 +84,8 @@ return function(chunk, declarations)
 		for _, statement in ipairs(node.statements) do
 			if statement.type == "Assign" and declarations[statement.targets[1]] == statement.targets[1] then
 				declared_types[statement.targets[1]] = statement.values[1]
+			elseif statement.type == "FunctionDecl" and declarations[statement.target] == statement.target then
+				declared_types[statement.target] = statement
 			elseif statement.type == "Annotation" then
 				walk_annotation(statement)
 			end

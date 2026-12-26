@@ -5,7 +5,8 @@
 --   fields and entries that are read as one type and written as another (Reynolds 1988; for MLsub, Dolan's thesis)
 --   unions in a demand, of types that are told apart by their kind or name, as datatypes are in MLsub
 --   "split", a conditional constraint (Aiken, Wimmers, Lakshman 1994; Pottier 2000): what a test makes of a type
---   types that are equal by name, with declared subtyping, as in most languages with classes
+--   types that are equal by name, with declared subtyping, as in most languages with classes; those with parameters are
+--     compared by the variance of each one (Emir, Kennedy, Russo and Yu, ECOOP 2006), see generics.lua
 --   "ordered", the overloading of `<`, as `Ord` in Haskell or the equality types of SML
 --
 -- A type is a table with a `kind`:
@@ -22,9 +23,12 @@
 --   union     { members, name? }. name: of one from an annotation, which can contain itself
 --   table     see below
 --   poly      { level, body }: the scheme of the paper; variables above `level` are generic
+--   param     { name, level }: the T of an annotation, a type that nothing is known of. It may not get into a variable of a
+--             lower level, which lives longer than one call: a skolem constant. of?: the param that this is without nil
 --   split     { test, yes, no }: in a demand. What passes the test has to fit `yes`, what doesn't `no`
 --   ordered   { level, base? }: in a demand. Numbers only or strings only
 --   handled   { key, is_impossible? }: in a demand. No case of a OneOf, told apart by `key`, may arrive, or nothing at all
+-- constructor, args: of a declared table, a named union or a function, if it is `Signal(Number)`: see generics.lua
 -- pack: a list of types, and `rest`?: the type of any number of further ones. sure?: so many of the values are there; the
 --   others may be missing, rather than be nil. is_stated: it is from an annotation. is_partial: as parameters, there can be
 --   more that it doesn't tell of. is_exact: as results, there are none but these and those of `rest`. is_never: the
@@ -46,10 +50,11 @@
 --     for more than its fields. From there on it has all of them, as `self` in an initializer of Swift; later: the
 --     functions that are defined in it further down, by name
 --   shape: "list", "map" or "set", if it is a List, Map or Set of an annotation. file: that declares it or makes it
---   copy_of: what it was instantiated from, for errors.
+--   copy_of: what it was instantiated from, for errors. One that a declared type is made of has none.
 --   instances: on a class, the type of its instances; class: on that one, the class. literals: what instances are made of
 local deep = require("deep")
 local in_order = require("in_order")
+local new_generics = require("generics")
 
 return function(state)
 	local types = {}
@@ -206,22 +211,27 @@ return function(state)
 	end
 	at = types.at
 
-	-- Whether `lower` was declared to extend `upper`, directly or in steps, in this file or one that it requires, as with
-	-- instances in Haskell. Two files can each say one half of a circle. seen: what was looked at
-	local function extends(lower, upper, seen)
-		if lower == upper then
-			return true
+	-- What `lower` is of `upper`, if it was declared to extend that, directly or in steps, in this file or one that it
+	-- requires, as with instances in Haskell; or nil. Of `Signal(Animal)` it is some `Signal(...)`, whose parameters are still
+	-- to be compared. Two files can each say one half of a circle. seen: what was looked at
+	local function as_parent(lower, upper, seen)
+		local source = lower.constructor or lower
+		if lower == upper or lower.constructor and source == upper.constructor then
+			return lower
 		end
 		seen = seen or {}
-		seen[lower] = true
-		for index, parent in ipairs(lower.parents or {}) do
-			if state.known_files[lower.parents_from[index]] and not seen[parent] and extends(parent, upper, seen) then
-				return true
+		seen[source] = true
+		for index, parent in ipairs(source.parents or {}) do
+			if state.known_files[source.parents_from[index]] and not seen[parent.constructor or parent] then
+				local found = as_parent(lower.args and types.parent_at(lower, index) or parent, upper, seen)
+				if found then
+					return found
+				end
 			end
 		end
-		return lower.bound ~= nil and extends(lower.bound, upper, seen)
+		return lower.bound and as_parent(lower.bound, upper, seen) or nil
 	end
-	types.extends = extends
+	types.as_parent = as_parent
 
 	-- Levels ------------------------------------------------------------------------------------------------------------
 
@@ -243,7 +253,7 @@ return function(state)
 				end
 			end
 		elseif kind == "table" then
-			if type.declared or (type.level or type.adjusted) and (type.level or type.adjusted) <= level then
+			if type.declared and not type.args or (type.level or type.adjusted) and (type.level or type.adjusted) <= level then
 				return
 			end
 			-- Nothing is added to one without a level, a list or a demand, so once is enough: it can have parts twice.
@@ -253,6 +263,12 @@ return function(state)
 			end)
 		elseif kind == "ordered" then
 			type.level = math.min(type.level, level)
+		elseif kind == "param" then
+			local whole = type.of or type
+			if type.level > level and not whole.has_escaped then
+				whole.has_escaped = true
+				state.fail("escapes", type, nil, state.site, state.site)
+			end
 		elseif kind == "poly" then
 			if type.level > level then
 				-- What is generic in it stays so.
@@ -264,6 +280,12 @@ return function(state)
 				end)
 			end
 		else
+			-- One of an annotation can have the same part many times over.
+			local is_complete = kind == "function" and not type.site or kind == "union" and not type.unfinished
+			if is_complete and (type.adjusted or math.huge) <= level then
+				return
+			end
+			type.adjusted = is_complete and level or nil
 			types.each_part(type, function(part)
 				adjust(part, level)
 			end)
@@ -297,6 +319,17 @@ return function(state)
 		if kind == "function" then
 			pack(type.params, true)
 			pack(type.results, false)
+		elseif type.args then
+			for index, uses in ipairs(types.uses(type.constructor)) do
+				if uses.out then
+					visit(type.args[index], false)
+				end
+				if uses["in"] then
+					visit(type.args[index], true)
+				end
+			end
+		elseif kind == "union" and type.base and type.base.args then
+			visit(type.base, false)
 		elseif kind == "union" and not type.name then
 			pack(type.members, false)
 		elseif kind == "split" then
@@ -427,11 +460,13 @@ return function(state)
 	local MOST_COPIES = 50000
 
 	-- A copy of the body of a poly, with new variables of the current level for those that are generic.
-	function types.instantiate(poly)
+	-- copies?: what else to replace, { [type] = type }. Gets all that is copied
+	function types.instantiate(poly, copies)
 		if poly.kind ~= "poly" then
 			return poly
 		end
-		local copies, count = {}, 0
+		local count = 0
+		copies = copies or {}
 		local copy
 
 		local function copy_pack(pack)
@@ -458,7 +493,8 @@ return function(state)
 			for key, value in pairs(type) do
 				result[key] = value
 			end
-			copies[type], result.adjusted, result.copy_of = result, nil, type.copy_of or type
+			result.compared = nil
+			copies[type], result.adjusted, result.copy_of = result, nil, type.copy_of or poly.level < math.huge and type or nil
 			count = count + 1
 			return result
 		end
@@ -481,8 +517,20 @@ return function(state)
 			if count > MOST_COPIES then
 				state.is_too_large = true
 				return var()
+			elseif type.args then
+				local args = copy_pack(type.args)
+				copies[type] = args ~= type.args and types.apply(type.constructor, args) or type
+				return copies[type]
+			elseif kind == "union" and type.base and (type.base.args or not type.name) then
+				return types.optional(copy(type.base))
 			elseif type.level and type.level <= poly.level or type.declared or kind == "union" and type.name then
 				return type
+			elseif kind == "param" then
+				-- Whatever isn't nil in it is still what the caller decides.
+				local whole = type.of or type
+				copies[whole] = copies[whole] or var(new_level(whole.level))
+				copies[type], count = copies[whole], count + 1
+				return copies[type]
 			elseif kind == "var" then
 				local result = var(new_level(type.level))
 				copies[type], count = result, count + 1
@@ -511,6 +559,8 @@ return function(state)
 				if params ~= type.params or results ~= type.results then
 					type = shallow(type)
 					type.params, type.results = params, results
+				else
+					copies[type] = type
 				end
 				return type
 			elseif kind == "union" then
@@ -556,6 +606,7 @@ return function(state)
 					result.level, result.frame, result.branch = new_level(type.level), nil, nil
 					result.instances = type.instances and copy(type.instances)
 					result.class = type.class and copy(type.class)
+					result.bound = type.bound and copy(type.bound)
 				end
 				return result
 			end
@@ -644,7 +695,8 @@ return function(state)
 			-- What a call demands of a function isn't what the function takes.
 			if kind == "function" and not one.direct or kind == "union"
 				or kind == "table" and (one.declared or one.open or one.index) then
-				if not found or not found.declared and one.declared or found.declared and one.declared and extends(one, found) then
+				if not found or not found.declared and one.declared
+					or found.declared and one.declared and as_parent(one, found) then
 					found = one
 				end
 			end
@@ -665,6 +717,9 @@ return function(state)
 		local kind = type.kind
 		if kind == "var" or kind == "union" then
 			return nil
+		elseif kind == "param" then
+			-- It can be anything, but what was tested for nil is there. That it isn't `false` isn't kept.
+			return type.of and test.kind == "nil" and false or nil
 		end
 		if test.kind == "truthy" then
 			if kind == "nil" then
@@ -702,16 +757,17 @@ return function(state)
 			constrain(literal(false), split.no, from, to)
 			return
 		end
+		local is_present = passed == nil and lhs.kind == "param" and types.not_nil(lhs)
 		if passed ~= false then
-			constrain(lhs, split.yes, from, to)
+			constrain(is_present and split.test.kind ~= "nil" and is_present or lhs, split.yes, from, to)
 		end
 		if passed ~= true then
-			constrain(lhs, split.no, from, to)
+			constrain(is_present and split.test.kind == "nil" and is_present or lhs, split.no, from, to)
 		end
 	end
 
 	local function base_of(type)
-		return type.kind == "literal" and type.base or type
+		return type.kind == "literal" and type.base or type.kind == "param" and type.of or type
 	end
 
 	-- Whether what is of one type, but no variable or union, also is of another one, by their kinds and names: true, false, or
@@ -721,9 +777,13 @@ return function(state)
 		if lower == upper or right == "top" or base_of(lower) == upper then
 			return true
 		elseif right == "some" then
-			return left ~= "nil" and left ~= "top"
+			return left ~= "nil" and left ~= "top" and (left ~= "param" or lower.of ~= nil)
 		elseif upper.declared or upper.open then
-			return extends(lower, upper)
+			local parent = as_parent(lower, upper)
+			if not parent or parent == upper then
+				return parent ~= nil
+			end
+			return nil
 		elseif left == right and (left == "function" or left == "table") then
 			return nil
 		end
@@ -746,7 +806,16 @@ return function(state)
 				found = found or member
 			end
 		end
-		if found or variable then
+		if found and found.args and found.constructor.is_record and rhs.name then
+			-- The case has no name of its own.
+			local fail = state.fail
+			state.fail = function(kind, one, other, ...)
+				fail(kind, one, other == found and rhs or other, ...)
+			end
+			constrain(lhs, found, from, to)
+			state.fail = fail
+			return
+		elseif found or variable then
 			return constrain(lhs, found or variable, from, to)
 		elseif count == 1 and lhs.kind == "table" and lhs.open and not lhs.class and not lhs.instances then
 			-- The other cases aren't tables, so this is about its type.
@@ -795,7 +864,7 @@ return function(state)
 
 	local function is_nilable(type)
 		for _, member in ipairs(type.kind == "union" and type.members or { type }) do
-			if member.kind == "nil" or member.kind == "top" then
+			if member.kind == "nil" or member.kind == "top" or member.kind == "param" and not member.of then
 				return true
 			end
 		end
@@ -900,6 +969,22 @@ return function(state)
 			end
 		end
 		state.inside, state.is_inner = nil, false
+	end
+
+	-- Runs compare() for two types that can contain themselves, or the same ones many times over. As in the cache of the
+	-- paper, they fit while they are being compared, if nothing else fails. What fitted once in a file fits for the rest of
+	-- it, and what didn't is an error once for each site.
+	local function compare_once(lhs, rhs, compare)
+		local compared = lhs.compared or setmetatable({}, { __mode = "k" })
+		if compared[rhs] == state.path or compared[rhs] and compared[rhs] == state.site then
+			return
+		end
+		lhs.compared, compared[rhs] = compared, state.path
+		local failed = state.failed
+		compare()
+		if state.failed > failed then
+			compared[rhs] = state.site
+		end
 	end
 
 	local function constrain_function(lhs, rhs, from, to)
@@ -1259,11 +1344,36 @@ return function(state)
 			is_counted = call.is_counted }
 	end
 
+	-- Compares two uses of one constructor. All that is wrong with their parameters is one error, about lhs: what `own` is of.
+	local function constrain_args(own, rhs, lhs, from, to)
+		compare_once(own, rhs, function()
+			local fail, has_failed, is_other_way = state.fail, false, false
+			state.fail = function()
+				state.failed, has_failed = state.failed + 1, true
+			end
+			for index, uses in ipairs(types.uses(own.constructor)) do
+				local given, wanted = own.args[index], rhs.args[index]
+				if uses.out and not has_failed then
+					constrain(given, wanted, from, to)
+				end
+				if uses["in"] and not has_failed then
+					constrain(wanted, given, to, from)
+					is_other_way = has_failed and uses.out
+				end
+			end
+			state.fail = fail
+			if has_failed then
+				state.fail("kind", lhs, rhs, from, to, is_other_way and "same" or nil)
+			end
+		end)
+	end
+
 	-- receiver?: what a method is called on, if it isn't lhs: a string
 	local function constrain_table(lhs, rhs, from, to, receiver)
 		if rhs.declared or rhs.open then
-			if extends(lhs, rhs) then
-				return
+			local own = as_parent(lhs, rhs)
+			if own then
+				return own ~= rhs and constrain_args(own, rhs, lhs, from, to) or nil
 			elseif (rhs.declared or rhs.bound) and lhs.open and not lhs.class and not lhs.instances and not lhs.bound then
 				return state.fail("untyped", lhs, rhs, from, to)
 			end
@@ -1389,15 +1499,14 @@ return function(state)
 		elseif right == "top" then
 			return
 		elseif left == "union" then
-			-- One that contains itself gets here again below: as in the cache of the paper, it fits if nothing else fails.
-			lhs.checking = lhs.checking or {}
-			if not lhs.checking[rhs] then
-				lhs.checking[rhs] = true
+			if lhs.args and rhs.args and lhs.constructor == rhs.constructor then
+				return constrain_args(lhs, rhs, lhs, from, to)
+			end
+			compare_once(lhs, rhs, function()
 				for _, member in ipairs(lhs.members) do
 					constrain(member, rhs, from, to)
 				end
-				lhs.checking[rhs] = nil
-			end
+			end)
 		elseif left == "var" and lhs.closed and (right ~= "var" or rhs.closed) then
 			if not is_passed(lhs, rhs) then
 				for index = 1, #lhs.lower do
@@ -1443,7 +1552,7 @@ return function(state)
 				state.fail("unhandled", lhs, rhs, from, to)
 			end
 		elseif right == "some" then
-			if left == "nil" or left == "top" then
+			if not is_a(lhs, rhs) then
 				state.fail("kind", lhs, rhs, from, to)
 			end
 		elseif right == "ordered" then
@@ -1456,7 +1565,13 @@ return function(state)
 			end
 			rhs.base = rhs.base or base
 		elseif left == "function" and right == "function" then
-			constrain_function(lhs, rhs, from, to)
+			if lhs.site or rhs.site or rhs.direct then
+				return constrain_function(lhs, rhs, from, to)
+			end
+			-- Both are written in an annotation, or of the library.
+			compare_once(lhs, rhs, function()
+				constrain_function(lhs, rhs, from, to)
+			end)
 		elseif left == "table" and right == "table" then
 			constrain_table(lhs, rhs, from, to)
 		elseif base_of(lhs) == STRING and right == "table" and next(rhs.fields) and not rhs.index and not rhs.declared
@@ -1501,5 +1616,6 @@ return function(state)
 			frame = frame, branch = branch }
 	end
 
+	new_generics(state, types)
 	return types
 end
