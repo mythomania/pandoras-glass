@@ -102,12 +102,15 @@ A cropped image has the pixels, bit depth and color profile of the file (`crop_f
 |---|---|---|---|
 | PNG | a PNG with the same pixels, 8 or 16 bits, gray or color, transparency, color profile. Encoded again, but without loss | palette, interlacing, suggested background | yes |
 | Animated PNG | a PNG of the first frame | the other frames | no |
-| JPEG, edges on blocks | a JPEG with the same blocks, not encoded again (`jpeg_crop.lua`, the same result as `jpegtran -crop`) | nothing | yes |
-| JPEG, exact edges | a PNG of the decoded pixels | nothing visible, but the file is larger | no |
+| JPEG, if the area begins at a block on the left and at the top | a JPEG with the same blocks, not encoded again (`jpeg_crop.lua`, the same result as `jpegtran -crop`) | nothing | yes |
+| JPEG, any other area | a PNG of the decoded pixels | nothing visible, but the file is larger | no |
 | TIFF, WebP, HEIC, AVIF | a PNG of the decoded pixels, with 16 bits if the file has more than 8 | floating point is rounded to 16 bits, CMYK becomes RGB | no |
 | GIF | a PNG of the first frame | the other frames | no |
 
-- **JPEG edges** snap to blocks while they are dragged, 8 or 16 pixels depending on the file. Ctrl while dragging ignores the blocks. An image whose orientation isn't the usual one keeps its orientation tag.
+- **Edges are where they were dragged to.** With Ctrl held, those of a JPEG go to the nearest blocks, 8 or 16 pixels depending on the file, so that it stays a JPEG.
+- **Why the left and top edge decide:** the first block of a JPEG is always in its corner, and nothing in the file can move it (T.81, A.2). If an area begins inside of a block, all of its blocks would be others than those in the file, not only those at the edge, so all of them would have to be encoded again, which changes them a little even with the same quantization tables. A PNG doesn't change any pixel. On the right and at the bottom the last block can be partly outside of the image. With a turned image, these are the edges as they are stored; it keeps its orientation tag.
+- **What stays hidden:** those last blocks contain up to 7 pixels beyond the edge, or a few more in the colors, if these have a lower resolution. A program made for it can show them. So the app says so before the file is replaced, and "Save a copy without metadata" makes a PNG in this case. Blocks that are completely outside are emptied. With Ctrl, nothing is hidden.
+- **Colors at the edge:** if they have a lower resolution than the brightness, programs calculate the outermost pixels from fewer neighbors than before. The data is the same.
 - **JPEGs with arithmetic coding** can't be cropped by blocks. They become PNG.
 - **The clipboard and dragging to other programs** always get a PNG.
 - Lossy WebP, HEIC and AVIF predict each block from its neighbors, so they can't be cropped without encoding them again.
@@ -157,6 +160,7 @@ Not built: conditions for the location, character cards, and these conditions in
 
 ## Questions for the user, with the default that is built
 
+Those about cropping are in `docs/questions.md`.
+
 - Does metadata open in a window of its own or in the image's window? Default: its own.
 - Should saving a crop keep the location? Default: yes, it keeps everything that is still true.
-- Should the edges of a JPEG snap to its blocks, so that it stays a JPEG without loss? Default: yes, and Ctrl gives exact edges as a PNG.

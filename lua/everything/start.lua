@@ -176,14 +176,51 @@ local function file_with(name, content)
 end
 local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, now_ms = sys.now_ms, wake = sys.wake })
 local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
-local lettered = {}
-local person = require("ui.person").new(fonts, 1, false, nil, function(letters)
+local lettered, choices, persons = {}, require("text.font_choice"), require("ui.person")
+local shipped_face = fonts.primary
+-- The fonts for each choice that was made, false for those that there would be anyway.
+local chosen_fonts = {}
+local function fonts_for(choice, letters)
+	local key = (letters or "") .. "\0" .. choices.key(choice)
+	if chosen_fonts[key] == nil then chosen_fonts[key] = sys.fonts.chosen(choice, letters, shipped_face) or false end
+	return chosen_fonts[key] or nil
+end
+local function letters_of(letters)
 	if lettered[letters] == nil then
-		local face = sys.fonts.lettered_face(letters)
-		lettered[letters] = face and sys.fonts.list({ face }, { system = true }) or false
+		local choice = choices.none()
+		choice.family = letters == "fixed" and "monospace" or letters
+		lettered[letters] = fonts_for(choice, letters == "fixed" and letters or nil) or false
 	end
 	return lettered[letters] or nil
-end)
+end
+-- What can be chosen as a font: first the program's own, and those that the system's settings (fontconfig) have for the general names.
+local font_choices
+local function font_families()
+	if font_choices then return font_choices end
+	local shipped_name = sys.fonts.family(shipped_face)
+	font_choices = { { name = shipped_name, label = shipped_name .. " (app default)", is_fixed = false, is_general = true } }
+	for _, name in ipairs({ "sans-serif", "serif", "monospace" }) do
+		local face = sys.fonts.preferred_face({ name }, nil, nil)
+		if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. sys.fonts.family(face) .. ")", is_fixed = name == "monospace", is_general = true } end
+	end
+	for _, one in ipairs(sys.fonts.families()) do
+		if one.name ~= shipped_name then font_choices[#font_choices + 1] = { name = one.name, label = one.name, is_fixed = one.is_fixed, is_general = false } end
+	end
+	return font_choices
+end
+local is_still_now, all_persons = false, setmetatable({}, { __mode = "k" })
+-- Whoever reads text with the fonts of a look, whatever it currently says.
+local function person_of(seen)
+	local new = persons.new(fonts, 1, false, nil, letters_of, function(letters)
+		local look_now = seen()
+		local choice = look_now[letters == "fixed" and "code_font" or "font"]
+		return choice and { fonts = fonts_for(choice, letters), size = choice.size or 1 } or nil
+	end)
+	new.still, all_persons[new] = is_still_now, true
+	return new
+end
+local look
+local person = person_of(function() return look.seen(nil, nil) end)
 local bus = sys.accessibility_bus()
 local copies
 windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
@@ -207,7 +244,6 @@ end
 -- What the person has otherwise is a file for them to read and change. It's made when they first change something, or open the settings.
 local settings = assert(sys.own_path("settings"))
 local look_path = settings .. "/look.json"
-local look
 -- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch.
 local function look_target()
 	if not sys.files.is_link(look_path) then return look_path, nil end
@@ -223,13 +259,58 @@ local function write_look(bytes)
 	local ok, trouble = sys.replace_file(target, bytes)
 	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
 end
-look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
+local card_ids = {}
+for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
+look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
+end, usual_font = function(is_code)
+	return is_code and "monospace" or sys.fonts.family(shipped_face)
 end, now_ms = sys.now_ms, wake = sys.wake, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
 	log(why)
 	if program then program.say(why) end
 end })
+-- Which fonts of the settings can't be used is told once they have stayed the same for a moment, as a name may still be typed.
+local FONTS_SETTLED_MS = 1500
+local fonts_told, fonts_checked = {}, 0
+local function check_fonts()
+	if sys.now_ms() < fonts_checked + FONTS_SETTLED_MS - 5 then return end
+	local layers, wrong, new = look.own(), {}, {}
+	local partials = { layers.all, layers.light, layers.dark }
+	for _, all in ipairs({ layers.types, layers.things }) do for _, one in pairs(all) do partials[#partials + 1] = one end end
+	for _, one in ipairs(partials) do
+		for _, choice in pairs({ font = one.font, fixed = one.code_font }) do
+			local _, faults = sys.fonts.chosen(choice, choice == one.code_font and "fixed" or nil, shipped_face)
+			for _, why in ipairs(faults) do
+				if not wrong[why] and not fonts_told[why] then new[#new + 1] = why end
+				wrong[why] = true
+			end
+		end
+	end
+	fonts_told = wrong
+	if #new > 0 then
+		table.sort(new)
+		local text = "Font settings: " .. table.concat(new, "; ") .. ". The next font in the order is used."
+		log(text)
+		if program then program.say(text) end
+	end
+end
+local function fonts_changed()
+	fonts_checked = sys.now_ms()
+	sys.wake(check_fonts, fonts_checked + FONTS_SETTLED_MS)
+end
+look.follow(fonts_changed)
+fonts_changed()
+if sys.graphics then
+	local function card_changed()
+		sys.graphics.choose(look.own().graphics_card or "none", function(why)
+			log(why)
+			if program then program.say(why) end
+		end)
+	end
+	look.follow(card_changed)
+	card_changed()
+end
 local function look_file()
 	look.flush()
 	if not sys.files.kind(look_path) then
@@ -339,10 +420,16 @@ end
 follow_look()
 sys.hear_shade(look.by_desktop)
 sys.hear_stillness(function(is_still)
-	person.still = is_still
+	is_still_now = is_still
+	for one in pairs(all_persons) do one.still = is_still end
 	look.redress()
 end)
-local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale }
+local outlined_languages
+local function outlined()
+	outlined_languages = outlined_languages or require("writing.outlines").languages(sys.languages, sys.files.kind)
+	return outlined_languages
+end
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined }
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
 local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"
@@ -390,7 +477,7 @@ local function subtitles_beside(path)
 end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
-local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas)
+local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -403,7 +490,7 @@ local ways = {
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
-	require("everything.ways.text")(coloring),
+	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
 	require("everything.ways.unknown")(),
 }
 
@@ -518,7 +605,7 @@ do
 end
 
 -- Another lens (lens.lens) is another line here.
-local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
+local lenses = { require("lens.kinds.magnifier").kind, require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind }
 local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do
@@ -546,13 +633,14 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 		return MONTHS[day.month] .. " " .. day.day .. (day.year ~= today.year and ", " .. day.year or "") .. ", " .. text
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
+tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
 copies.restore(function(fn) windows:when_used(fn) end)
 watch_desktop()
 
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
-program = require("everything.program").new({ copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+program = require("everything.program").new({ copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
 			local surface = require("draw.raster").new(sys.memory, w, h)
@@ -575,7 +663,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { people = people, bindings = keys, slots = shipped.slots, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 

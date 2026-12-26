@@ -5,6 +5,7 @@ import * as markup from "./ui/markup.js";
 import * as menus from "./ui/menu.js";
 import steps from "./ui/steps.js";
 import { ColoredTexts } from "./colored.js";
+import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
 import { leave, match, match_all, origin } from "./match.js";
 import { Planes, has_way, key_on, listen_to_planes, plane_at, press_on } from "./planes.js";
@@ -104,6 +105,8 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	/** What had the focus before a field asked for it. @type {Element | null} */
 	let before_field = null;
 
+	const edited = new EditedTexts();
+	signal?.addEventListener("abort", () => edited.close());
 	const colored = new ColoredTexts();
 	signal?.addEventListener("abort", () => colored.close());
 	const helped = new HelpedTexts(signal);
@@ -127,6 +130,10 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
 			give_focus(node);
 		}
+		edited.update([...root.querySelectorAll("textarea")].flatMap((node) => {
+			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
+			return thing?.kind === "field" && thing.shows ? [{ node, shows: thing.shows, numbers: thing.numbers === true }] : [];
+		}));
 		colored.update([...root.querySelectorAll("textarea, :is(main, section) > :is(p, pre)")].flatMap((node) => {
 			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
 			const coloring = thing?.kind === "field" ? thing.field.coloring : thing?.kind === "text" ? thing.coloring : undefined;

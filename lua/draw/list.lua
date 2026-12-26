@@ -13,6 +13,7 @@ local blends = require("draw.blend")
 local boxes = require("draw.boxes")
 local fonts = require("text.fonts")
 local outlines = require("text.outline")
+local filters = require("draw.filter")
 local images = require("text.glyphs")
 local layouts = require("text.layout")
 local on_processor = require("draw.on_processor")
@@ -52,8 +53,10 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 -- at: as draw.bend has it, in logical pixels
 --: At = Function({ Number, Number }, { Number, Number })
 --: Bent = { kind = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, own = Contents, at = At, is_moving = Boolean }
---: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, Bent)
---: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box); extends(Bent, boxes.Box)
+-- edge: the content's box, in logical pixels; beyond it, its outermost pixels go on
+--: Filtered = { kind = "filtered", x0 = Number, y0 = Number, x1 = Number, y1 = Number, own = Contents, how = filters.Filter, edge = Rect }
+--: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, Bent, Filtered)
+--: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box); extends(Bent, boxes.Box); extends(Filtered, boxes.Box)
 -- The content of a list, shared by all lists that contain it. is_closed: nothing can be added. what: identity for painters that cache its rendering. tree: over the operations, once there
 -- are many. has_opaque: it or a list in it has an image that is known to be opaque.
 --: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.What, tree = Optional(boxes.Tree), has_opaque = Boolean }
@@ -278,6 +281,13 @@ function DisplayList:bend(list, box, at, is_moving)
 	--: is(list, DisplayList); is(box, Rect); is(at, At); is(is_moving, Boolean)
 	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
 	add(self, { kind = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, own = close(list), at = at, is_moving = is_moving })
+end
+
+-- Draws what a list shows in a box, blurred or with other colors (draw.filter). edge: the box of the list's content, beyond which its outermost pixels go on.
+function DisplayList:filter(list, box, how, edge)
+	--: is(list, DisplayList); is(box, Rect); is(how, filters.Filter); is(edge, Rect)
+	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
+	add(self, { kind = "filtered", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, own = close(list), how = how, edge = edge })
 end
 
 -- Device pixels that what is drawn within a logical box at origin (ox, oy)
@@ -561,6 +571,29 @@ local function draw_distorted(on, op, place, glyphs, depth)
 	end)
 end
 
+-- Turned content is filtered like any other, but skewed content only approximately.
+local function draw_filtered(on, op, place, glyphs, depth)
+	--: is(on, Painter)
+	--: is(op, Filtered)
+	--: is(place, painters.Place)
+	--: is(glyphs, Glyphs)
+	local own, by, snap, edge = op.own, place.by, place.snap, op.edge
+	-- Without the pixel that box_at allows on each side: a row that isn't in the box would be seen as a line.
+	local a, b, c, d = shapes.around(by, op.x0, op.y0, op.x1, op.y1)
+	local left, top = round(a), round(b)
+	local x0, y0, x1, y1 = max(left, on.x0), max(top, on.y0), min(round(c), on.x1), min(round(d), on.y1)
+	if x0 >= x1 or y0 >= y1 then return end
+	local e, f, g, h = shapes.around(by, edge.x, edge.y, edge.x + edge.w, edge.y + edge.h)
+	local plan = filters.plan(op.how, sqrt(abs(by.a * by.d - by.b * by.c)), x0, y0, x1, y1, { x0 = e, y0 = f, x1 = g, y1 = h }, left, top)
+	on:filtered(plan, x0, y0, x1, y1, function(on)
+		--: is(on, Painter)
+		local large, first = plan.by, plan.first
+		local there = { by = shapes.times({ a = large, b = 0, c = 0, d = large, e = -first.x, f = -first.y }, by), snap = nil } --: is(there, painters.Place)
+		if snap then there = shapes.place(snap.ox - first.x / (snap.scale * large), snap.oy - first.y / (snap.scale * large), snap.scale * large) end
+		draw.contents(on, own, there, glyphs, depth + 1)
+	end)
+end
+
 -- draw_op for places that aren't just an origin and a scale.
 local function draw_bent(on, op, place, glyphs, depth)
 	--: is(on, Painter)
@@ -618,6 +651,8 @@ local function draw_bent(on, op, place, glyphs, depth)
 		shapes.draw(on, op.shape, op.paint, place)
 	elseif op.kind == "bent" then
 		draw_distorted(on, op, place, glyphs, depth)
+	elseif op.kind == "filtered" then
+		draw_filtered(on, op, place, glyphs, depth)
 	else
 		draw_group(on, op, place, glyphs, depth)
 	end
@@ -647,6 +682,8 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 		shapes.draw(on, op.shape, op.paint, place or shapes.place(ox, oy, scale))
 	elseif op.kind == "bent" then
 		draw_distorted(on, op, place or shapes.place(ox, oy, scale), glyphs, depth)
+	elseif op.kind == "filtered" then
+		draw_filtered(on, op, place or shapes.place(ox, oy, scale), glyphs, depth)
 	else
 		draw_group(on, op, place or shapes.place(ox, oy, scale), glyphs, depth)
 	end

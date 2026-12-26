@@ -70,6 +70,7 @@ local difference = require("text.difference")
 local edits = require("text.edit")
 local foldings = require("text.folding")
 local helped = require("writing.helped")
+local line_edits = require("text.line_edits")
 local layout = require("text.layout")
 local long = require("text.long")
 local pattern = require("text.pattern")
@@ -267,8 +268,9 @@ function M.new(on, style)
 	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
 	local base_chosen, folding = nil, nil --: is(base_chosen, Optional(BaseChosen)); is(folding, Optional(foldings.Folding))
 	local help = nil --: is(help, Optional(Marking))
+	local unit_of = nil --: is(unit_of, Optional(pieces.Pieces))
 	local found, words_selected = nil, nil --: is(found, Optional(Finding)); is(words_selected, Optional(List(edits.Selection)))
-	local self = setmetatable({ help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -853,6 +855,117 @@ function Editor:found_boxes(first, last)
 	return out
 end
 --: is_function(Editor.found_boxes, { Editor, Number, Number }, { List(layout.Rect) })
+
+-- Text that is selected on one line is marked in other places, too, up to this many bytes. If it's a whole word, only as one.
+local MOST_SAME = 200
+local function is_word_byte(byte) return byte ~= nil and (byte >= 128 or byte == 95 or byte >= 48 and byte <= 57 or byte >= 65 and byte <= 90 or byte >= 97 and byte <= 122) end
+--: is_function(is_word_byte, { Optional(Number) }, { Boolean })
+
+function Editor:same_boxes(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, on, lines = {}, self.on, self.layout.lines --: is(out, List(layout.Rect))
+	local start, finish = lines[first], lines[last]
+	local from, to = on:selection()
+	if not start or not finish or self.preedit or #on.selected ~= 1 or to <= from or to - from > MOST_SAME then return out end
+	local wanted = pieces.between(on.content, from, to)
+	if not wanted:find("%S") or wanted:find("[\r\n]") then return out end
+	local begins = max(0, start.start - 1)
+	local text = pieces.between(on.content, begins, min(on.content.bytes, finish.finish + 1))
+	local function is_alone(a, b)
+		--: is(a, Number); is(b, Number)
+		return (not is_word_byte(text:byte(a)) or not is_word_byte(text:byte(a - 1))) and (not is_word_byte(text:byte(b)) or not is_word_byte(text:byte(b + 1)))
+	end
+	--: is_function(is_alone, { Number, Number }, { Boolean })
+	local around = pieces.between(on.content, max(0, from - 1), min(on.content.bytes, to + 1))
+	local shift = from > 0 and 1 or 0
+	local is_whole = not wanted:find("[^%w_\128-\255]") and not is_word_byte(from > 0 and around:byte(1) or nil) and not is_word_byte(around:byte(shift + #wanted + 1))
+	local at = 1
+	while true do
+		local a, b = text:find(wanted, at, true)
+		if not a or not b then return out end
+		local place = begins + a - 1
+		if place ~= from and (not is_whole or is_alone(a, b)) and (not self.parts or self.parts:is_seen(place)) then
+			for _, r in ipairs(self.tl:selection_rects(place, place + #wanted, first, last)) do out[#out + 1] = r end
+		end
+		at = b + 1
+	end
+end
+--: is_function(Editor.same_boxes, { Editor, Number, Number }, { List(layout.Rect) })
+
+-- Longer indentation isn't looked at (bytes).
+local MOST_INDENT = 200
+-- Where the levels of indentation begin, as vertical lines. A line without text goes along with the shallower one of its neighbors.
+function Editor:guides(first, last)
+	--: is(first, Number); is(last, Number)
+	-- What a text is indented with is decided by its beginning, so it's only looked at again after an edit.
+	if self.unit_of ~= self.on.content then self.unit, self.unit_of = line_edits.indentation(self.on.content) or "    ", self.on.content end
+	local unit = self.unit
+	local lines, out, places, is_empty = self.layout.lines, {}, {}, {} --: is(out, List(layout.Rect)); is(places, List(List(Number))); is(is_empty, List(Boolean))
+	local spaces, before, none = unit == "\t" and 0 or #unit, nil, {} --: is(before, Optional(layout.Para)); is(none, List(Number)); is(spaces, Number)
+	for i = first, last do
+		local line, n = lines[i], i - first + 1
+		places[n], is_empty[n] = none, false
+		if not line then continue end
+		if line.par == before or line.rstart > 0 or line.par.is_continued then
+			-- Wrapped: like the line that it belongs to.
+			places[n], is_empty[n] = places[n - 1] or none, is_empty[n - 1] or false
+			before = line.par
+			continue
+		end
+		before = line.par
+		local text = pieces.between(self.on.content, line.start, min(line.content_end, line.start + MOST_INDENT))
+		local indent, all, wide = text:match("^[ \t]*") or "", {}, 0 --: is(all, List(Number)); is(wide, Number)
+		if indent == text then
+			is_empty[n] = true
+			continue
+		end
+		for j = 1, #indent do
+			local is_tab = indent:byte(j) == 9
+			if is_tab or spaces > 0 and wide % spaces == 0 then
+				local x = self.tl:caret_rect(line.start + j - 1, "down")
+				all[#all + 1] = x
+			end
+			wide = is_tab and 0 or wide + 1
+		end
+		places[n] = all
+	end
+	local count = last - first + 1
+	for n = 1, count do
+		if not is_empty[n] then continue end
+		local a, b = n - 1, n + 1
+		while b <= count and is_empty[b] do b = b + 1 end
+		local above, below = places[a] or none, places[b] or none
+		places[n], is_empty[n] = #above < #below and above or below, false
+	end
+	for n = 1, count do
+		local line = lines[first + n - 1]
+		if line then for _, x in ipairs(places[n] or none) do out[#out + 1] = { x = x, y = line.top, w = 1, h = line.height, line = first + n - 1 } end end
+	end
+	return out
+end
+--: is_function(Editor.guides, { Editor, Number, Number }, { List(layout.Rect) })
+
+-- Spaces and tabs in these lines. is_tab: whether it's a tab
+--: Blank = { x = Number, y = Number, w = Number, h = Number, is_tab = Boolean }
+function Editor:blanks(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, lines = {}, self.layout.lines --: is(out, List(Blank))
+	if self.preedit then return out end
+	for i = first, last do
+		local line = lines[i]
+		if not line then continue end
+		local text = pieces.between(self.on.content, line.start, line.finish)
+		local at = 1
+		while true do
+			local a = text:find("[ \t]", at)
+			if not a then break end
+			for _, r in ipairs(self.tl:selection_rects(line.start + a - 1, line.start + a, i, i)) do out[#out + 1] = { x = r.x, y = r.y, w = r.w, h = r.h, is_tab = text:byte(a) == 9 } end
+			at = a + 1
+		end
+	end
+	return out
+end
+--: is_function(Editor.blanks, { Editor, Number, Number }, { List(Blank) })
 
 --: MarkBox = { x = Number, y = Number, w = Number, h = Number }
 --: Marked = { kind = String, rects = List(MarkBox) }

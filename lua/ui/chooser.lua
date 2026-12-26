@@ -6,6 +6,7 @@
 --     says(): what is set now, such as "Size ↓" or "12 of 340 · images"; nil: nothing
 --     is_kept(): the button is visible even when the pointer is elsewhere, because otherwise something about the content would be misleading, such as files missing
 --     clear: sets it back to nothing; nil: that isn't possible now
+--     is_brief: its button only has a sign
 --     field: text that is part of the setting. Its owner hears changes through ui.kept
 --     groups(): the choices now. pick(id): one of them was pressed
 --   Group: is: "one": exactly one choice is set. "any": any number. "do": actions.
@@ -24,7 +25,7 @@ local floor, max = math.floor, math.max
 
 --: Choice = { id = String, label = String, note = Optional(String), is_on = Boolean }
 --: Group = { label = String, is = OneOf("one", "any", "do"), choices = List(Choice) }
---: Chooser = { id = String, label = String, says = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), field = Optional(fields.Field), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
+--: Chooser = { id = String, label = String, says = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
 --: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}) }
 
 -- Logical pixels: the size of the letters, the space around a control, and the size of the signs.
@@ -68,6 +69,7 @@ local SIGNS = {
 	end,
 } --: is(SIGNS, Map(String, elements.Draw))
 SIGNS.filter_rows = SIGNS.filter
+SIGNS.more = sign_of({ { 1.5, 3, 12.5, 3 }, { 1.5, 7, 12.5, 7 }, { 1.5, 11, 12.5, 11 } })
 SIGNS.layout = sign_of({ { 2, 3, 3.5, 3 }, { 6, 3, 12.5, 3 }, { 2, 7, 3.5, 7 }, { 6, 7, 12.5, 7 }, { 2, 11, 3.5, 11 }, { 6, 11, 12.5, 11 } })
 SIGNS.speed = sign_of({ { 1.5, 10.5, 1.5, 7.5, 3, 4.5, 5.5, 3, 8.5, 3, 11, 4.5, 12.5, 7.5, 12.5, 10.5 }, { 7, 10, 9.5, 6.5 } })
 SIGNS.sound_track = sign_of({ { 1.5, 5.5, 3.5, 5.5, 6.5, 3, 6.5, 11, 3.5, 8.5, 1.5, 8.5, 1.5, 5.5 }, { 9, 5, 9.8, 7, 9, 9 }, { 11, 3.5, 12.5, 7, 11, 10.5 } })
@@ -94,6 +96,8 @@ local function around(across, down)
 	end }
 end
 --: is_function(around, { Number, Number }, { elements.Arrange })
+-- Of a sign without text, as high as one with text.
+local BRIEF = around(ACROSS - 2, DOWN + 3)
 local CONTROL, SMALL, ENTRY, PANEL = around(ACROSS, DOWN), around(7, DOWN + 2), around(6, 4), around(ACROSS, ACROSS)
 
 -- Side by side, from the same top.
@@ -123,12 +127,14 @@ function M.button(own, o)
 	local is = behaviors.button({ name = says and own.label .. ": " .. says or own.label, press = o.press }) --: is(is, controls.Is)
 	is.expanded, is.cursor = o.is_open, "pointer"
 	local args = { colors.fill, colors.line, colors.round, colors.active, colors.ink }
-	local shown = { kind = "group", key = "open", is = is, arrange = CONTROL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args },
-		{ kind = "group", arrange = BESIDE, children = { sign(own.id, colors, colors.pale), { kind = "text", text = says or own.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo } } } } } --: is(shown, elements.Element)
+	local content = { sign(own.id, colors, own.is_brief and colors.ink or colors.pale) } --: is(content, List(elements.Element))
+	if not own.is_brief then content[2] = { kind = "text", text = says or own.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo } end
+	local shown = { kind = "group", key = "open", is = is, arrange = own.is_brief and BRIEF or CONTROL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round },
+		{ kind = "group", arrange = BESIDE, children = content } } } --: is(shown, elements.Element)
 	if not clear or not own.is_kept() then return shown end
 	local away = behaviors.button({ name = "Remove " .. own.label:lower(), press = clear }) --: is(away, controls.Is)
 	away.cursor = "pointer"
-	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args }, sign("clear", colors, colors.ink) } } } }
+	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, ground = colors.round }, sign("clear", colors, colors.ink) } } } }
 end
 --: is_function(M.button, { Chooser, Options }, { elements.Element })
 
@@ -174,7 +180,7 @@ function M.panel(own, o)
 		for k, one in ipairs(group.choices) do rows[k] = row_of(own, group, one, o) end
 		children[#children + 1] = { kind = "group", key = "group " .. i, is = { role = "group", name = own.label }, arrange = ROWS, children = rows }
 	end
-	return { kind = "group", key = "panel", arrange = PANEL, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round * 1.5 } }, { kind = "group", key = "all", arrange = PARTS, children = children } } }
+	return { kind = "group", key = "panel", arrange = PANEL, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round * 1.5 }, ground = colors.round * 1.5 }, { kind = "group", key = "all", arrange = PARTS, children = children } } }
 end
 --: is_function(M.panel, { Chooser, Options }, { elements.Element })
 

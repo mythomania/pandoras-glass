@@ -1,8 +1,8 @@
 -- Controls that are shown next to a window's content, because they're easier to use there and don't cover anything. If there's no space, such as at the edge of the
 -- screen, they are placed over the edge instead. They appear when the pointer is over the content or when requested, and stay while the pointer moves to them or is on them (WCAG 1.4.13).
 --
---   beside.new({ controls, place, open, told }) -> beside. controls(): the current ones, in order: those on the same side stand next to each other
---     place(control, before, above) -> its ui.near Place. before: the box of the one before it on that side, as near:box() has it. above: for a corner at the bottom, that of the one on the side "bottom", which is between it and the window
+--   beside.new({ controls, place, open, told, is_open }) -> beside. is_open(): whether something that was opened from a control is open, such as a menu; as long as it is, all controls stay that are there. controls(): the current ones, in order: those on the same side stand next to each other
+--     place(control, before, above, no_room) -> its ui.near Place. before: the box of the one before it on that side, as near:box() has it. above: for a corner at the bottom, that of the one on the side "bottom", which is between it and the window. no_room: below that one there was none, so the compositor has put it on that one
 --     open(control, place, pointer) -> a ui.near for it, or nil
 --     told(what, key, x, y): pointer events on a control: "enter", "over" when it moves and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
 --   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
@@ -10,6 +10,7 @@
 --   beside:event(e) -> whether it was for one of them. beside:moved(): has to be called when the window's size has changed. beside:near(key)
 --   beside:run(): opens and closes controls that are due. show(), is_drawn(), next_ms(), close(): for all of them
 local elements = require("ui.elements")
+local behinds = require("backdrop.behind")
 local nears = require("ui.near")
 local popups = require("window.popup")
 local windows = require("window.window")
@@ -24,10 +25,10 @@ local COME_MS, GO_MS, SLOP = 180, 500, 4
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Control = { key = String, side = String, at = Optional(Box), make = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
 --: Told = Function({ String, String, Number, Number }, {})
---: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect) }, { nears.Place })
+--: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect), Boolean }, { nears.Place })
 --: Open = Function({ Control, nears.Place, nears.Pointer }, { Optional(nears.Near) })
---: Options = { controls = Function({}, { List(Control) }), place = PlaceOf, open = Open, told = Told, now_ms = Function({}, { Number }) }
---: One = { near = nears.Near, side = String, dx = Number, dy = Number }
+--: Options = { controls = Function({}, { List(Control) }), place = PlaceOf, open = Open, told = Told, now_ms = Function({}, { Number }), is_open = Function({}, { Boolean }) }
+--: One = { no_room = Boolean, near = nears.Near, side = String, dx = Number, dy = Number }
 --: Pressed = { key = String, x = Number, y = Number, is_dragged = Boolean }
 
 local Beside = {}
@@ -35,12 +36,12 @@ Beside.__index = Beside
 
 function M.new(o)
 	--: is(o, Options)
-	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false }, Beside)
+	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false }, Beside)
 	--: is(self.all, Map(String, One)); is(self.on, Optional(String)); is(self.since, Number); is(self.pressed, Optional(Pressed))
 	return self
 end
 
-local function wants(self) return not self.is_hidden and (self.is_over or self.on ~= nil or self.is_called or self.pressed ~= nil) end
+local function wants(self) return self.are_shown and self.o.is_open() or not self.is_hidden and (self.is_over or self.on ~= nil or self.is_called or self.pressed ~= nil) end
 --: is_function(wants, { Beside }, { Boolean })
 
 function Beside:over(is_over)
@@ -113,6 +114,17 @@ end
 -- Has to be called when the system takes over the drag.
 function Beside:let_go() self.pressed, self.on = nil, nil end
 
+function Beside:backs(out)
+	--: is(out, List(behinds.Back))
+	local keys = {} --: is(keys, List(String))
+	for key in pairs(self.all) do keys[#keys + 1] = key end
+	table.sort(keys)
+	for _, key in ipairs(keys) do
+		local one = self.all[key]
+		if one then one.near:backs(out) end
+	end
+end
+
 function Beside:event(e)
 	--: is(e, windows.Event)
 	for _, one in pairs(self.all) do
@@ -127,6 +139,10 @@ function Beside:moved()
 end
 
 function Beside:run()
+	-- What was opened has just been closed: from now on it counts whether the pointer is over the window or the controls.
+	local is_open = self.o.is_open()
+	if self.was_open and not is_open then self.since = self.o.now_ms() end
+	self.was_open = is_open
 	local wanted, waited = wants(self), self.o.now_ms() - self.since
 	if wanted ~= self.are_shown and waited >= (wanted and COME_MS or GO_MS) then self.are_shown = wanted end
 	local still, last = {}, {} --: is(still, Set(String)); is(last, Map(String, nears.Near))
@@ -150,14 +166,16 @@ function Beside:run()
 				above = bottom:box()
 				if not above then continue end
 			end
-			local place = self.o.place(control, box, above)
+			local own = there and above and there.near:box()
+			if there and above and own and own.y < above.y + above.h and own.y + own.h > above.y and own.x < above.x + above.w and own.x + own.w > above.x then there.no_room = true end
+			local place = self.o.place(control, box, above, there ~= nil and there.no_room)
 			if there and (there.dx ~= (place.dx or 0) or there.dy ~= (place.dy or 0)) then
 				there.dx, there.dy = place.dx or 0, place.dy or 0
 				there.near:put(place)
 			elseif not there then
 				local near = self.o.open(control, place, pointer_of(self, control.key))
 				if near then
-					local new = { near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 } --: is(new, One)
+					local new = { no_room = false, near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 } --: is(new, One)
 					there = new
 					self.all[control.key] = there
 				end

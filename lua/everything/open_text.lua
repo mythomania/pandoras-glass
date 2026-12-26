@@ -13,6 +13,7 @@
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
+local elements = require("ui.elements")
 local encoded = require("everything.encoded")
 local fields = require("ui.field")
 local invoking = require("actions.invoking")
@@ -22,6 +23,7 @@ local looks = require("ui.looks")
 local results = require("results")
 local pieces = require("text.pieces")
 local long = require("text.long")
+local outlines = require("writing.outlines")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
 local typing = require("ui.typing")
@@ -32,7 +34,8 @@ local M = {}
 -- As fields.version gives it. Only ui.field knows what is in it: in a page it's another one.
 --: local Version = pieces.Pieces
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
---: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
+-- outliner: another one, with writing.outlines' languages, which outlined() gives.
+--: Coloring = { outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 --: Text = { field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- It's in memory once, with an index of about 13 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
@@ -263,6 +266,11 @@ local function open(around, coloring, join, told, given_encoding)
 			local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
 			on:write_as(code)
 		end
+		local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
+		if outliner and outlined and name_here and languages.called(outlined(), name_here) then
+			local reader = outliner --: is(reader, colorers.Colorer)
+			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:version().bytes, told) end)
+		end
 		local folding, folds = on.folding, own.folds
 		-- Only where the text is what it was then.
 		if folding and type(folds) == "table" and folds.is == "list" and own.shown == text_files.digest_of(typed()) then
@@ -304,6 +312,7 @@ local function open(around, coloring, join, told, given_encoding)
 			if held and not is_changed() then on:replace_with(held) end
 			now.changed()
 		end
+		local shows = nil --: is(shows, Optional(elements.Shows))
 		local function top(sheet)
 			--: is(sheet, looks.Sheet)
 			noted:read("trouble")
@@ -327,9 +336,16 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
 		told({ field = on, saved = own, top = top, page = function(sheet, more)
 			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
-			local above = top(sheet)
+			local above, set = top(sheet), around.seen("text", around.thing).editor
 			for _, one in ipairs(more) do above[#above + 1] = one end
-			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = is_code } }
+			local numbers, guides = set.line_numbers, set.indent_guides
+			if numbers == nil then numbers = is_code end
+			if guides == nil then guides = is_code end
+			-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
+			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false, place = set.position ~= false and (set.position or is_code), place_stays = set.position_always == true } --: is(now, elements.Shows)
+			local old = shows
+			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same or old.place ~= now.place or old.place_stays ~= now.place_stays then shows = now end
+			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = numbers, shows = shows } }
 		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil or #encoding.top(nil) > 0
@@ -408,7 +424,7 @@ local function open(around, coloring, join, told, given_encoding)
 			end
 			if is_comparing then add("hide_changes", function() compare(false) end)
 			elseif is_unsaved then add("show_changes", function() compare(true) end) end
-			if not applied then encoding.actions(add) end
+			if not applied and not around.is_derived then encoding.actions(add) end
 			if not other and encoding.is_other() and around.part.can.replace then add("save_as_utf8", function()
 				encoding.to_utf8()
 				write(false)

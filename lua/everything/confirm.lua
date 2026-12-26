@@ -1,6 +1,6 @@
 -- Asks before something that can't be undone, in a small window: a question, what will happen, and two buttons. Closing the window means no.
 --
---   confirm.open(options, { question, about, yes, run }) -> nil, or why there's no window. yes: what the button says that does it, a verb. run(): it was pressed
+--   confirm.open(options, { question, about, yes, run }) -> nil, or why there's no window. yes: what the button says that does it, a verb. no: what the other says; nil: Cancel. run(): it was pressed
 local bindings = require("ui.bindings")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
@@ -12,7 +12,7 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
---: Asked = { question = String, about = String, yes = String, run = Function({}, {}) }
+--: Asked = { question = String, about = String, yes = String, no = Optional(String), run = Function({}, {}) }
 
 local WIDE, HIGH = 440, 250
 
@@ -34,7 +34,7 @@ function M.open(o, asked)
 				{ kind = "heading", key = "question", text = asked.question },
 				{ kind = "text", key = "about", text = asked.about },
 				{ kind = "group", key = "buttons", look = { lay = { kind = "across", gap = 0.5 } }, children = {
-					{ kind = "button", key = "no", text = "Cancel", press = finish },
+					{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
 					{ kind = "button", key = "yes", text = asked.yes, press = function()
 						finish()
 						asked.run()

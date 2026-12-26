@@ -697,12 +697,12 @@ function M.new(o)
 	--: is(o, Options)
 	local person, state, rtl, pictures = o.person, o.state, o.person.rtl, o.pictures or no_pictures
 	-- Lengths of looks are in heights of the person's text.
-	local em = person.style(16).size
+	local em = person.em or person.style(16).size
 	local dresses, inks, styles, halos = {}, {}, {}, {}
 	--: is(halos, Map(String, display.Halo))
 	--: is(dresses, Map(looks.Sheet, Dress))
 	--: is(inks, Map(String, Ink))
-	--: is(styles, Map(String, layouts.Wanted))
+	--: is(styles, Map(String, { base = layouts.Wanted, style = layouts.Wanted }))
 
 	-- The same one for the same values, as others tell by that whether it is another.
 	local function halo_of(halo)
@@ -749,13 +749,13 @@ function M.new(o)
 		--: is(hangs, Optional(Boolean))
 		local align = ink.align == "center" and "center" or (ink.align == "end") == rtl and "left" or "right"
 		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
-		local known = styles[name]
-		if known then return known end
 		local lettered = person.lettered
 		local base = letters and lettered and lettered(ink.size * 16, letters) or person.style(ink.size * 16, ink.weight)
+		local known = styles[name]
+		if known and known.base == base then return known.style end
 		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab, hangs = hangs }
 		--: is(style, layouts.Wanted)
-		styles[name] = style
+		styles[name] = { base = base, style = style }
 		return style
 	end
 	--: is_function(style_of, { Ink, Optional(String), Optional(Number), Optional(Boolean) }, { layouts.Wanted })
