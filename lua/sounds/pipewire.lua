@@ -1,0 +1,210 @@
+-- pipewire_devices({ wpctl, dump, metadata }) -> the sounds.sound_devices.SoundDevices of PipeWire with WirePlumber. Each a Runner (repositories.running) of the program with that name; dump is
+-- pw-dump and metadata pw-metadata. Their environment says which server: "XDG_RUNTIME_DIR=...", and "PIPEWIRE_REMOTE=..." if it has another name
+--
+-- PipeWire gives a number to something else once what had it is gone, so before each change it is looked at whether it's still the same.
+local following = require("sounds.following")
+local json = require("web.json")
+local metadata_made = require("commands.made.pw_metadata")
+local pw_dump = require("commands.made.pw_dump")
+local results = require("results")
+local running = require("repositories.running")
+local schema = require("net.schema")
+local sound_devices = require("sounds.sound_devices")
+local words = require("commands.words")
+local wpctl = require("commands.made.wpctl")
+
+--: local Steps = results.Steps
+--: local Fields = schema.Fields
+--: Fail = Function({ results.Trouble }, {})
+--: Options = { wpctl = running.Runner, dump = running.Runner, metadata = running.Runner }
+--: Levels = { find_level = Function({ results.Told(sound_devices.Level) }, { results.Running }), change_volume = Function({ Number, results.Told(results.Nothing) }, { results.Running }), change_is_muted = Function({ Boolean, results.Told(results.Nothing) }, { results.Running }) }
+-- serial: which one it is, for good. number: how the programs call it for now.
+--: Node = { number = Number, serial = Number, class = String, properties = Fields, params = Fields }
+--: Route = { index = Number, name = String, is_plugged_in = Optional(Boolean), direction = String }
+--: State = { nodes = List(Node), usual = Map(String, String), devices = Map(Number, Fields) }
+
+local NONE = {} --: is(NONE, Fields)
+local OUTPUTS, INPUTS, STREAM = { ["Audio/Sink"] = true, ["Audio/Duplex"] = true }, { ["Audio/Source"] = true, ["Audio/Source/Virtual"] = true, ["Audio/Duplex"] = true }, "Stream/Output/Audio"
+--: is(OUTPUTS, Set(String)); is(INPUTS, Set(String))
+-- An object with its parameters is deeper than what strangers send.
+local DEEPEST = 64
+
+return function(options)
+	--: is(options, Options)
+	local tools = options.wpctl.tools
+	local function look(steps, fail, next_)
+		--: is(steps, Steps)
+		--: is(fail, Fail)
+		--: is(next_, Function({ State }, {}))
+		running.look(options.dump, steps, pw_dump.itself.call({ pw_dump.itself.no_colors() }), fail, function(output)
+			local read, why = json.read(output, DEEPEST)
+			if read == nil then return fail(results.failed("pw-dump told something else than what there is: " .. (why or ""))) end
+			local state = { nodes = {}, usual = {}, devices = {} } --: is(state, State)
+			for _, one in ipairs(schema.items(read) or {}) do
+				local fields = schema.fields(one) or NONE
+				local info, kind, number = schema.fields(fields.info) or NONE, schema.text(fields.type), schema.number(fields.id)
+				local properties = schema.fields(info.props) or NONE
+				local serial, class = schema.number(properties["object.serial"]), schema.text(properties["media.class"])
+				if kind == "PipeWire:Interface:Node" and number and serial and class then
+					state.nodes[#state.nodes + 1] = { number = number, serial = serial, class = class, properties = properties, params = schema.fields(info.params) or NONE }
+				elseif kind == "PipeWire:Interface:Device" and number then state.devices[number] = schema.fields(info.params) or NONE
+				elseif kind == "PipeWire:Interface:Metadata" and schema.text((schema.fields(fields.props) or NONE)["metadata.name"]) == "default" then
+					for _, entry in ipairs(schema.items(fields.metadata) or {}) do
+						local own = schema.fields(entry) or NONE
+						local key, value = schema.text(own.key), schema.fields(own.value) or NONE
+						local name = schema.text(value.name)
+						if key and name then state.usual[key] = name end
+					end
+				end
+			end
+			next_(state)
+		end)
+	end
+	--: is_function(look, { Steps, Fail, Function({ State }, {}) }, {})
+	local function again(steps, serial, fail, next_)
+		--: is(steps, Steps)
+		--: is(serial, Number)
+		--: is(fail, Fail)
+		--: is(next_, Function({ Node }, {}))
+		look(steps, fail, function(state)
+			for _, node in ipairs(state.nodes) do if node.serial == serial then return next_(node) end end
+			fail(results.failed("it isn't there any more"))
+		end)
+	end
+	--: is_function(again, { Steps, Number, Fail, Function({ Node }, {}) }, {})
+	-- command(its number for now)
+	local function doing(serial, command)
+		--: is(serial, Number)
+		--: is(command, Function({ String }, { words.Call }))
+		return function(told)
+			--: is(told, results.Told(results.Nothing))
+			local steps = results.steps()
+			again(steps, serial, told, function(node)
+				running.run(options.wpctl, steps, command(tostring(node.number)), told, function() told(results.nothing) end)
+			end)
+			return steps.running
+		end
+	end
+	--: is_function(doing, { Number, Function({ String }, { words.Call }) }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
+
+	local function levels_of(serial)
+		--: is(serial, Number)
+		local own = { find_level = function(told)
+			--: is(told, results.Told(sound_devices.Level))
+			local steps = results.steps()
+			again(steps, serial, told, function(node)
+				local props = (schema.items(node.params.Props) or {})[1]
+				local fields = schema.fields(props) or NONE
+				local most = 0
+				for _, one in ipairs(schema.items(fields.channelVolumes) or {}) do most = math.max(most, schema.number(one) or 0) end
+				-- What the samples are multiplied by, which WirePlumber's own volumes are the cube root of.
+				told({ is = "done", value = { volume = most ^ (1 / 3), is_muted = fields.mute == true } })
+			end)
+			return steps.running
+		end, change_volume = function(volume, told)
+			--: is(volume, Number)
+			--: is(told, results.Told(results.Nothing))
+			if not (volume >= 0) then return results.later(tools, told, results.failed("a volume can't be less than 0")) end
+			return doing(serial, function(number) return wpctl.set_volume.call({ wpctl.set_volume.raw(number), wpctl.set_volume.raw(("%.4f"):format(volume)) }) end)(told)
+		end, change_is_muted = function(whether, told)
+			--: is(whether, Boolean)
+			--: is(told, results.Told(results.Nothing))
+			return doing(serial, function(number) return wpctl.set_mute.call({ wpctl.set_mute.raw(number), wpctl.set_mute.raw(whether and "1" or "0") }) end)(told)
+		end }
+		--: is(own, Levels)
+		return own
+	end
+	--: is_function(levels_of, { Number }, { Levels })
+
+	-- A device has routes for all of its nodes; those of a node have its direction and its number in the device's profile.
+	local function plugs_of(node, state)
+		--: is(node, Node)
+		--: is(state, State)
+		local plugs, params = {}, state.devices[schema.number(node.properties["device.id"]) or -1]
+		--: is(plugs, List(sound_devices.Plug))
+		local profile = schema.number(node.properties["card.profile.device"])
+		if not params or not profile then return plugs end
+		local used = {} --: is(used, Set(Number))
+		for _, one in ipairs(schema.items(params.Route) or {}) do
+			local fields = schema.fields(one) or NONE
+			local index = schema.number(fields.index)
+			if index and schema.number(fields.device) == profile then used[index] = true end
+		end
+		for _, one in ipairs(schema.items(params.EnumRoute) or {}) do
+			local fields, is_ours = schema.fields(one) or NONE, false
+			local index, availability = schema.number(fields.index), schema.text(fields.available)
+			for _, own in ipairs(schema.items(fields.devices) or {}) do is_ours = is_ours or schema.number(own) == profile end
+			if index and is_ours then
+				local is_in = nil --: is(is_in, Optional(Boolean))
+				if availability == "yes" then is_in = true elseif availability == "no" then is_in = false end
+				plugs[#plugs + 1] = { name = schema.text(fields.description) or schema.text(fields.name) or tostring(index), is_plugged_in = is_in, is_used = used[index] == true,
+					choose = doing(node.serial, function(number) return wpctl.set_route.call({ wpctl.set_route.raw(number), wpctl.set_route.raw(tostring(index)) }) end) }
+			end
+		end
+		return plugs
+	end
+	--: is_function(plugs_of, { Node, State }, { List(sound_devices.Plug) })
+
+	local serials = weak_map() --: is(serials, Map(sound_devices.SoundDevice, Number))
+	local function list_devices(classes, key)
+		--: is(classes, Set(String))
+		--: is(key, String)
+		return function(told)
+			--: is(told, results.Told(List(sound_devices.SoundDevice)))
+			local steps = results.steps()
+			look(steps, told, function(state)
+				local devices = {} --: is(devices, List(sound_devices.SoundDevice))
+				for _, node in ipairs(state.nodes) do
+					if classes[node.class] then
+						local name, levels = schema.text(node.properties["node.name"]) or "", levels_of(node.serial)
+						local device = { name = schema.text(node.properties["node.description"]) or name, is_usual = state.usual[key] == name, plugs = plugs_of(node, state), find_level = levels.find_level, change_volume = levels.change_volume,
+							change_is_muted = levels.change_is_muted, make_usual = doing(node.serial, function(number) return wpctl.set_default.call({ wpctl.set_default.raw(number) }) end) }
+						--: is(device, sound_devices.SoundDevice)
+						if classes == OUTPUTS then serials[device] = node.serial end
+						devices[#devices + 1] = device
+					end
+				end
+				told(results.done(devices))
+			end)
+			return steps.running
+		end
+	end
+	--: is_function(list_devices, { Set(String), String }, { Function({ results.Told(List(sound_devices.SoundDevice)) }, { results.Running }) })
+
+	return { list_outputs = list_devices(OUTPUTS, "default.audio.sink"), list_inputs = list_devices(INPUTS, "default.audio.source"), list_playing = function(told)
+		--: is(told, results.Told(List(sound_devices.Playing)))
+		local steps = results.steps()
+		look(steps, told, function(state)
+			local playing = {} --: is(playing, List(sound_devices.Playing))
+			for _, node in ipairs(state.nodes) do
+				if node.class == STREAM then
+					local levels, properties = levels_of(node.serial), node.properties
+					playing[#playing + 1] = { program_name = schema.text(properties["application.name"]) or schema.text(properties["node.name"]), about = schema.text(properties["media.name"]), find_level = levels.find_level,
+						change_volume = levels.change_volume, change_is_muted = levels.change_is_muted, move_to = function(device, done)
+							local to = serials[device]
+							if not to then return results.later(tools, done, results.failed("this isn't an output of the same server")) end
+							local own = results.steps()
+							look(own, done, function(now)
+								local from, is_there = nil, false
+								--: is(from, Optional(Number))
+								for _, one in ipairs(now.nodes) do
+									if one.serial == node.serial then from = one.number end
+									is_there = is_there or one.serial == to
+								end
+								if not from or not is_there then return done(results.failed("it isn't there any more")) end
+								-- WirePlumber goes by it: "target.object" has the serial of where it is to be heard.
+								running.run(options.metadata, own, metadata_made.itself.call({ metadata_made.itself.raw(tostring(from)), metadata_made.itself.raw("target.object"), metadata_made.itself.raw(tostring(to)),
+									metadata_made.itself.raw("Spa:Id") }), done, function() done(results.nothing) end)
+							end)
+							return own.running
+						end }
+				end
+			end
+			told(results.done(playing))
+		end)
+		return steps.running
+	end, follow = following.changes(options.dump, pw_dump.itself.call({ pw_dump.itself.monitor(), pw_dump.itself.no_colors() }), function(output)
+		-- All that there is comes first, as one list.
+		return output:find("\n%]\n") ~= nil
+	end, nil) }
+end

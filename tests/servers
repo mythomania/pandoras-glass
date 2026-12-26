@@ -35,10 +35,14 @@ subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
 mpd MPD=bin/mpd
 mpv MPV_WITH_MPRIS=bin/mpv
 mpvScripts.mpris MPV_MPRIS=share/mpv/scripts/mpris.so
+qemu_kvm QEMU=bin/qemu-system-x86_64
 gnome-keyring GNOME_KEYRING=bin/gnome-keyring-daemon
 keepassxc KEEPASSXC_CLI=bin/keepassxc-cli
 dunst DUNST=bin/dunst DUNSTIFY=bin/dunstify
 ntfy-sh NTFY=bin/ntfy
+pipewire PIPEWIRE=bin/pipewire PIPEWIRE_PULSE=bin/pipewire-pulse PW_DUMP=bin/pw-dump PW_METADATA=bin/pw-metadata
+wireplumber WIREPLUMBER=bin/wireplumber WPCTL=bin/wpctl
+pulseaudio PACTL=bin/pactl PACAT=bin/pacat
 sway SWAY=bin/sway
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
