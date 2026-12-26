@@ -383,6 +383,14 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    - `scene.check_primitive` calculates the box from the same bytes that are drawn, and with it the sum of the triangles' areas and perimeters. On the screen, a length within the box
      grows at most by the largest derivative of the projection there, and an area by its square. A triangle of area A and perimeter P touches 2x2 blocks of at most
      A + 2√2 P + 8π pixels; P counts twice for the edges that clipping adds. Where the box reaches behind the viewer, only the rectangle counts.
+     This sum is calculated in the app's process (`lua/model/pieces.lua`) and the card's process takes it as given, so the limit is as strict as that arithmetic.
+   - The app calculates with 64-bit numbers and the card finds each corner with 32-bit ones. Far from the origin the card's corners land on a coarse grid, so a triangle
+     that is small in the file can be large on the card: 0.02-unit triangles in a node moved by 2^26 were drawn 500 pixels wide. So `pieces.lua` works out how far a corner
+     can be off on the screen (2^-20 of the sizes of everything that's added up for it), widens the rectangle and each triangle by that, and where it's half of the
+     distance to the viewer or more, lets only the whole picture's rectangle count. For ordinary models that is a few thousandths of a pixel.
+     At the ends of a 32-bit number's range the card may make a number 0 (below 2^-126) or infinite (above 2^127) that is neither here: where a product can be
+     above 2^100, only the whole picture's rectangle counts, and 2^-119 of the largest product is added to how far a corner can be off.
+     A file made for it (20,000 such triangles) is drawn in 541 orders on the built-in graphics, the longest 36 ms.
 
    With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
    Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.

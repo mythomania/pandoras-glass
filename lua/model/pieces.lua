@@ -47,13 +47,19 @@ local BEHIND = 1e-6
 -- How far off the card's sum of products can be, as a part of the sum of their sizes: the matrices are rounded to 24
 -- bits, and so is each of about ten steps from a position to clip space.
 local OFF = 2 ^ -20
+-- The ends of a 32-bit float's range. Above 2^127 a number is infinity on the card while it's finite here, so a box
+-- whose largest possible product is above FAR can be anywhere. Below 2^-126 a card may make a number 0: each
+-- coordinate, each entry of the two matrices and each product, which is less than 2^7 such numbers per corner, each
+-- of them multiplied by at most the largest of what follows it. NEAR times the largest product covers them.
+local FAR, NEAR = 2 ^ 100, 2 ^ -119
 -- What the card's rounding to parts of a pixel adds (pixels).
 local SNAPS = 1 / 16
 
 function M.new(draw_of, to_screen, w, h)
 	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(w, Number); is(h, Number)
 	-- next: the draw that is walked, from triangle `triangle` once it's entered. by: its matrix to the screen.
-	local next, triangle, is_entered, by, sizes_by = 1, 0, false, {}, {}
+	-- reach: the largest entry of the draw's matrix times the largest of to_screen, each at least 1.
+	local next, triangle, is_entered, by, sizes_by, reach = 1, 0, false, {}, {}, huge
 	--: is(by, List(Number)); is(sizes_by, List(Number))
 	local stack = {}
 	--: is(stack, List(Task))
@@ -68,9 +74,11 @@ function M.new(draw_of, to_screen, w, h)
 		worked = worked + 1
 		local x0, y0, x1, y1, behind, nearest, farthest = huge, huge, -huge, -huge, 0, huge, -huge
 		local ax, ay, az = max(abs(lx), abs(mx)), max(abs(ly), abs(my)), max(abs(lz), abs(mz))
-		local off_x = OFF * ((sizes_by[1] or 0) * ax + (sizes_by[5] or 0) * ay + (sizes_by[9] or 0) * az + (sizes_by[13] or 0))
-		local off_y = OFF * ((sizes_by[2] or 0) * ax + (sizes_by[6] or 0) * ay + (sizes_by[10] or 0) * az + (sizes_by[14] or 0))
-		local off_w = OFF * ((sizes_by[4] or 0) * ax + (sizes_by[8] or 0) * ay + (sizes_by[12] or 0) * az + (sizes_by[16] or 0))
+		local far = max(1, ax, ay, az) * reach
+		if not (far < FAR) then return 0, 0, w, h, huge, huge end
+		local off_x = NEAR * far + OFF * ((sizes_by[1] or 0) * ax + (sizes_by[5] or 0) * ay + (sizes_by[9] or 0) * az + (sizes_by[13] or 0))
+		local off_y = NEAR * far + OFF * ((sizes_by[2] or 0) * ax + (sizes_by[6] or 0) * ay + (sizes_by[10] or 0) * az + (sizes_by[14] or 0))
+		local off_w = NEAR * far + OFF * ((sizes_by[4] or 0) * ax + (sizes_by[8] or 0) * ay + (sizes_by[12] or 0) * az + (sizes_by[16] or 0))
 		for corner = 0, 7 do
 			local x, y, z = corner % 2 == 0 and lx or mx, floor(corner / 2) % 2 == 0 and ly or my, corner >= 4 and mz or lz
 			local cw = (by[4] or 0) * x + (by[8] or 0) * y + (by[12] or 0) * z + (by[16] or 0)
@@ -151,6 +159,14 @@ function M.new(draw_of, to_screen, w, h)
 					for k = 0, 3 do size = size + abs(to_screen[row + 4 * k] or 0) * abs(matrix[k + 1 + 4 * column] or 0) end
 					sizes_by[row + 4 * column] = size
 				end
+			end
+			local most_matrix, most_screen = 1, 1
+			for i = 1, 16 do most_matrix, most_screen = max(most_matrix, abs(matrix[i] or 0)), max(most_screen, abs(to_screen[i] or 0)) end
+			reach = most_matrix * most_screen
+			-- max leaves out what isn't a number.
+			for i = 1, 16 do
+				local a, b = matrix[i] or 0, to_screen[i] or 0
+				if a ~= a or b ~= b then reach = huge end
 			end
 			local least, most = draw.least, draw.most
 			local x, y, wide, high, times, off = 0, 0, w, h, huge, huge
