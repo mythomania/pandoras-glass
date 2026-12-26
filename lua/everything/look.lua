@@ -12,6 +12,7 @@
 --       everything that has no opacity of its own. for_type(type, key), for_all(key): what was changed for that thing holds for its type, or for
 --       everything; usual(key): it's as others are; has_own(key). moved(f): f(place) -> where that is now, or nil
 --       view(format): how the person wants files of that format (data.languages) to open: "tree", "text", or nil: they didn't say
+--       schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: none is set. allow_site(host): both return why they couldn't, or nil. follow(f) -> stop: f() after anything has changed
 --       applied: for the window that shows the file (everything.way). flush(): writes what isn't written yet; whether nothing is left. out(), restore(kept), changed(f): what isn't written is kept with the program's state;
 --       f() is called when it's another
 local descriptions = require("data.description")
@@ -21,6 +22,7 @@ local look_described = require("everything.look_described")
 local parts = require("data.parts")
 local selections = require("window.selections")
 local settings = require("data.setting")
+local schema_settings = require("data.schema_settings")
 local json = require("web.json")
 local looks = require("ui.looks")
 local seens = require("everything.seen")
@@ -76,6 +78,15 @@ local function layers_json(layers)
 	local views = {} --: is(views, Map(String, Json))
 	for name, one in pairs(layers.views) do views[name] = one end
 	if next(views) then fields.views = object(views) end
+	local own, formats, files, sites, all = layers.schemas, {}, {}, {}, {} --: is(formats, Map(String, Json)); is(files, Map(String, Json)); is(sites, Map(String, Json)); is(all, Map(String, Json))
+	for name in pairs(own.off) do formats[name] = false end
+	for _, one in ipairs(own.files) do files[one.pattern] = one.address end
+	for name in pairs(own.sites) do sites[name] = true end
+	if not own.is_on then all.on = false end
+	if next(formats) then all.formats = object(formats) end
+	if next(files) then all.files = object(files) end
+	if next(sites) then all.sites = object(sites) end
+	if next(all) then fields.schemas = object(all) end
 	local function put(name, one)
 		--: is(name, String); is(one, Partial)
 		local own = partial_json(one)
@@ -158,7 +169,7 @@ end
 
 -- All of it --------------------------------------------------------------------------------------------------
 
---: Looks = { view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Looks = { schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 -- which: "things", "types" or "all"; name: which of them.
 --: Place = { which = String, name = String }
 
@@ -170,6 +181,7 @@ function M.new(o)
 	local given, held, shown, changed = nil, nil, nil, nil
 	--: is(given, Optional(String)); is(held, Optional(String)); is(shown, Optional(way.Shown)); is(changed, Optional(Function({}, {})))
 	local spoken = assert(languages.of("look.json")).language
+	local followers = {} --: is(followers, Set(Function({}, {})))
 	local function text_now() return shown and shown.text() or held or given or "" end
 	--: is_function(text_now, {}, { String })
 	-- is_told: that something is wrong with it is news to the person.
@@ -182,6 +194,7 @@ function M.new(o)
 		end)
 		if ok then
 			look.set(new)
+			for f in pairs(followers) do f() end
 			if is_told and #faults > 0 then o.told("Ignored in look.json: " .. table.concat(faults, "; ")) end
 		elseif is_told then o.told("Can't read look.json, so the appearance is unchanged: " .. tostring(why)) end
 	end
@@ -346,7 +359,7 @@ function M.new(o)
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
-		if first == "as" then return "system" elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
+		if first == "as" then return "system" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
 		local all, at_ = none(), (first == "all" or first == "light" or first == "dark") and 2 or 3
 		for _, layers in ipairs({ o.first, look.own() }) do
 			lay(all, layers.all)
@@ -371,7 +384,7 @@ function M.new(o)
 		return number and ("%g"):format(number)
 	end
 	--: is_function(holds, { List(String) }, { Optional(String) })
-	local applied = { description = { type = look_described(o.ids), holds = holds, opens = { "all" } }, problem = o.problem, open = function(window)
+	local applied = { description = { type = look_described(o.ids), names = {}, holds = holds, opens = { "all" }, has_all = true }, problem = o.problem, open = function(window)
 		--: is(window, way.Shown)
 		local before = held
 		shown, held = window, nil
@@ -423,7 +436,26 @@ function M.new(o)
 		return selections.text(lines(object(top), "") .. "\n"), gone
 	end } --: is(applied, way.Applied)
 	again()
-	return { view = function(format) return look.own().views[format] end, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
+	return { schemas = function() return look.own().schemas end, set_schema = function(pattern, address)
+		--: is(pattern, String); is(address, Optional(String))
+		return write(function(layers)
+			local files = layers.schemas.files
+			for i = #files, 1, -1 do
+				local one = files[i]
+				if one and one.pattern == pattern then table.remove(files, i) end
+			end
+			if not address then return end
+			local new = { pattern = pattern, address = address } --: is(new, schema_settings.Association)
+			files[#files + 1] = new
+		end)
+	end, allow_site = function(host)
+		--: is(host, String)
+		return write(function(layers) layers.schemas.sites[host] = true end)
+	end, follow = function(f)
+		--: is(f, Function({}, {}))
+		followers[f] = true
+		return function() followers[f] = nil end
+	end, view = function(format) return look.own().views[format] end, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
 		return held and object({ held = held, base = base }) or nil
 	end, restore = function(kept)
 		attempt(function()
