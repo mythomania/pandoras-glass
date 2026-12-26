@@ -1,13 +1,12 @@
--- What holds for each impl of lua/screens/screen_light.lua. own: { lights, set(level): from outside, as when somebody turns the knob, 0 to 100; plug_name }
+-- What holds for each impl of lua/screens/screen_light.lua. own: { lights, count: how many it lists, find(list): the one that is meant, set(level): from outside, as when somebody turns the knob, 0 to 100; plug_name }
 local CHECKS = {}
 
 local function near(a, b) assert(math.abs(a - b) < 0.006, a .. " instead of " .. b) end
 
 function CHECKS.brightness(world, own, eq)
 	local all = world.value(own.lights.list)
-	eq(#all, 1)
-	local light = all[1]
-	eq(light.plug_name, own.plug_name)
+	eq(#all, own.count)
+	local light = own.find(all)
 	own.set(80)
 	near(world.value(light.find_brightness), 0.8)
 	world.value(function(told) return light.change_brightness(0.25, told) end)

@@ -103,11 +103,16 @@ there: that thread only copies from a memory that both have.
 
 - **Screens.** Two desktops know in different ways whether somebody else has rearranged the screens: wlroots by a number that changes each time, Mutter by one that only
   changes with the screens that there are. The interface promises it, so Mutter's impl compares the arrangement itself. Mutter wants a main screen, which no other
-  desktop has; it stays the one it is and isn't in the interface. A screen that is asleep is still "shown": that it's dark isn't told.
+  desktop has; it stays the one it is and isn't in the interface. That a screen is asleep is a
+  state of its own, beside where it is shown. Mutter has one for all screens, so putting them to sleep is for all. wlroots gives the power of a screen to one program at a time, so
+  following the screens leaves that out: it would keep the user's own tool from turning them off.
 - **Sound.** A volume is one number. That one side is louder than the other is kept, but can't be asked or changed. WirePlumber's own program makes both sides
   the same when it sets a volume, so the impl sets each channel.
 - **A screen's light.** `ddcutil` speaks to three or more monitors at the same time when it looks for them, which can crash a graphics card. So what is on a cable is
-  read from the kernel, and one monitor after the other is spoken to.
+  read from the kernel, and one monitor after the other is spoken to. Listing speaks to none, so whether a monitor listens, or has a contrast, only shows when it's asked.
+- **Wi-Fi with accounts.** Whoever calls an access point the same as somebody else's is sent the password, unless a certificate says whose it is. So these are only joined with a profile that
+  somebody made with one.
+- **Connecting sound.** JACK numbers its ports anew after a restart, and PipeWire gives numbers away again, so each port is known by more than its number and looked up before a change.
 - **Notifications.** On a desktop, the program that shows them says what became of each. A push service only says that it has passed it on, so a reaction can be
   "handed on", with a way to take it back. That something was seen on another device is told only by such a service.
 - **Secrets.** Notes about a secret are asked for one by one, as KeePass's program needs a run for each; a list has only names.

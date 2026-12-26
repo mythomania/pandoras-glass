@@ -34,7 +34,7 @@ function IMPLS.panel(world)
 		path = surroundings.wait(world, find)
 		run("chvt", "7")
 	end
-	return { lights = panels.lights(world.tools, own.look, own.listen, panels.by_logind(bus.service("org.freedesktop.login1").object(path))), plug_name = nil, set = function(level)
+	return { lights = panels.lights(world.tools, own.look, own.listen, panels.by_logind(bus.service("org.freedesktop.login1").object(path))), count = 1, find = function(all) return all[1] end, set = function(level)
 		local most = tonumber((support.files.read_file(path_of_it .. "/max_brightness")))
 		run("sh", "-c", 'echo "$1" > "$2/brightness"', "sh", tostring(math.floor(most * level / 100 + 0.5)), path_of_it)
 	end }

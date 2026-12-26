@@ -30,7 +30,9 @@ local function monitors(world)
 	local _, path = support.run(10, "printenv", "PATH")
 	local runner = running.new({ tools = world.tools, program = assert(world.commands.open(own.path .. "/ddcutil")), place = world.commands.place(own.path, "write"), environment = { "PATH=" .. path }, is_busy = function() return false end })
 	local cables = { { plug_name = "DP-1", screen_name = "Deaf", bus = 6 }, { plug_name = "DP-2", screen_name = "Made up", bus = 7 } }
-	return { lights = require("screens.cable_lights")(runner, function(told) return results.later(world.tools, told, results.done(cables)) end), plug_name = "DP-2", set = function(level) own.write("10", tostring(level)) end, own = own }
+	return { lights = require("screens.cable_lights")(runner, function(told) return results.later(world.tools, told, results.done(cables)) end), plug_name = "DP-2", count = 2, find = function(all)
+		for _, one in ipairs(all) do if one.plug_name == "DP-2" then return one end end
+	end, set = function(level) own.write("10", tostring(level)) end, own = own }
 end
 
 local IMPLS, CHECKS = { monitors = monitors }, {}
@@ -41,15 +43,27 @@ function IMPLS.monitors_watched(world)
 end
 for name, check in pairs(require("screen_light_checks")) do CHECKS[name] = check end
 
+function CHECKS.listing_speaks_to_none(world, own, eq)
+	local all = world.value(own.lights.list)
+	eq(#all, 2)
+	eq(support.files.stat(own.own.path .. "/said"), nil)
+	-- The one that doesn't listen.
+	local deaf = all[1]
+	eq(deaf.screen_name, "Deaf")
+	eq(world.ask(deaf.find_brightness).is, "failed")
+	eq(world.ask(function(told) return deaf.change_brightness(0.5, told) end).is, "failed")
+	-- Nobody else was spoken to for that.
+	eq(support.files.read_file(own.own.path .. "/said"):find("7 ", 1, true), nil)
+end
 function CHECKS.contrast(world, own, eq)
-	local light = world.value(own.lights.list)[1]
+	local light = own.find(world.value(own.lights.list))
 	eq(light.screen_name, "Made up")
 	eq(world.value(light.contrast.find_share), 0.7)
 	world.value(function(told) return light.contrast.change(0.6, told) end)
 	eq(world.value(light.contrast.find_share), 0.6)
 end
 function CHECKS.one_at_a_time(world, own, eq)
-	local light = world.value(own.lights.list)[1]
+	local light = own.find(world.value(own.lights.list))
 	local count = 0
 	for i = 1, 5 do light.change_brightness(i / 10, function(result)
 		eq(result.is, "done")
