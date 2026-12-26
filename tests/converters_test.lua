@@ -22,10 +22,8 @@ local function pandoc_options(world, has_typst)
 end
 local function our_reader(world)
 	local readers = {}
-	for i, name in ipairs({ "markdown", "html", "docx", "epub" }) do
-		local module = require("documents." .. name)
-		readers[i] = module.reader((name == "docx" or name == "epub") and samples.archive_tools(world) or world.tools)
-	end
+	readers[1], readers[2] = require("documents.markdown").reader(world.tools), require("documents.html").reader(world.tools)
+	readers[3], readers[4] = require("documents.docx").reader(samples.archive_tools(world)), require("documents.epub").reader(samples.archive_tools(world))
 	return documents.any_reader(world.tools, readers)
 end
 local function original(world, name) return { content = samples.FORMATS[name](world).content, format = formats[name] } end
