@@ -11,7 +11,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
 Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.joining` (two texts that came from the same one), `documents.searching` (what is written in any file, for finding it: docs/finding.md), `writing.in_documents` (mistakes in a document),
-`tables.find_rows`, `tables.group` and `tables.sort`.
+`tables.list_rows`, `tables.group` and `tables.sort`.
 
 ## Documents
 
@@ -53,11 +53,10 @@ or a quote, rare names of signs in HTML, titles of links over several lines, HTM
 
 ## Tables
 
-A database isn't a value: it's too large, and others write to it. So a Row has `change` and `remove` itself, like a File. Rows come in parts. A row that somebody else has
-changed since isn't changed. Only the fields that are others are written: a CSV file keeps how it's quoted, a spreadsheet its looks.
+A database isn't a value: it's too large, and others write to it. So a Table is only asked for the rows that somebody wants to see, and `Tables.change` writes all changes at once, with what each cell was before. A row that somebody else has
+changed since isn't changed, and then nothing is. Only the fields that are others are written: a CSV file keeps how it's quoted, a spreadsheet its looks.
 
-`table.find_rows` is there where the program behind it can look for rows itself. `tables.find_rows` works for every table, uses that, and otherwise looks at all rows. That both mean the
-same is why the interface says how values are ordered: nothing, false, true, numbers, moments, texts by their bytes, bytes.
+Conditions are those of finding (`finding.property`), and each column is a property. That a source and all others mean the same by them is why the interface says how values are ordered: nothing, false, true, numbers, moments, texts by their bytes, bytes.
 
 What a table can hold is told in `kinds`: CSV has only texts, SQLite has numbers of 64 bits that a Number can't hold, a spreadsheet has moments and formulas. A value that a table can't
 hold fails, also where a column of SQLite would silently make another one of it. Nothing here calculates: when a cell of a spreadsheet changes, the results of
@@ -67,45 +66,24 @@ A row of a spreadsheet can't be removed: whatever speaks of the rows below it wo
 
 ## Seeing, moving through and changing tables
 
-**Designed, not built.** **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
+The interface and what is behind it are built, the control isn't. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
-### What is in the way today
+### Asking for the rows that are in sight
 
-- **Rows only come from the beginning on** (`list_more`), so the end is only reached through all that is before it. That is in the interface, so it has to change.
-- **`xlsx` opens the whole file again for each part of 500 rows and for each change,** and takes all texts of the workbook apart for that. CSV and xlsx put a new file in place for each row that changes. So "written only on Ctrl+S" can't be, and
-  a pasted area would be hundreds of files, of which some may fail.
-- **A condition on a table is one of its own** (`tables.Condition`) beside that of finding, though there is to be one way to look for things.
-- **SQLite sorts all rows for each part** if there is no index: 56 ms for a million rows, each time, but 260 ms once for the order of all of them. The first or last 200 by key take 2 ms, most of which is starting the program; the last ones by
-  `OFFSET` 11. [T]
-- **The table of `ui.things`** chooses rows, not cells, and makes elements for all cells of a row, so a thousand columns are a thousand elements for each line.
-
-### The interface: asking for the rows that are in sight
-
-`list_rows` and `find_rows` become one function, and `Row.change` and `Row.remove` go. Whoever wants all rows, such as searching and `group`, has one ordinary function that goes through them.
-
-```lua
--- place: "first", "last"; "after", "before", "from" a key; "about" a part of the whole, 0 to 1, for the scroll bar.
---: Asked = { conditions = List(property.Condition), order = List({ column = String, is_descending = Boolean }), place = Place, count = Number, columns = Optional(Span) }
--- number: such as 7 for the row 7 of a sheet; nil where rows have none, as in a database.
---: Row = { key = results.Key(String), number = Optional(Number), values = List(Value), looks = Optional(List(Look)) }
--- from, to: which part of the whole these are, about. first, last: whether there is none before, none after.
---: Rows = { rows = List(Row), from = Number, to = Number, first = Boolean, last = Boolean, losses = List(results.Loss) }
---: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), read_rows = ReadOnly(…Asked, Told(Rows)…), count_rows = ReadOnly(…conditions, Told(Number)…), shape = Optional(Shape) }
-```
-
-- **A place is a row, not a number.** SQLite: "OFFSET requires time proportional to the offset value" ([R](https://sqlite.org/rowvalue.html)); it advises to remember the last row that was seen. The views here hold on to an item anyway. How many
-  rows there are is a question of its own, asked beside everything else, and nothing waits for it.
-- **An order that the source can't walk,** as there's no index for it, is found once and kept as a list of keys until the source changes. Then each part is as quick as the first.
+- **A place is a row, not a number:** the first or last ones, those before, after or from a row, or about a part of the whole, for the scroll bar. SQLite: "OFFSET requires time proportional to the offset value" ([R](https://sqlite.org/rowvalue.html)); it
+  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it.
+- **An order that the source can't walk,** as there's no index for it, and conditions are answered once, and the keys of the rows are kept as long as the Table is. Then each part is as quick as the first. For a million rows in SQLite: 260 ms once, instead of
+  56 ms for each part. [T]
 - **A column has an `id`:** its name, or with its letter if the name is empty or there twice. That is the property's name in a condition.
 - **Nothing in it needs the same computer:** one question for what is in sight and a screen on each side, and one answer. While it's under way, cells are empty and one can go on moving; answers for what is out of sight again are dropped.
 
 | | the end | sorting and filtering |
 |---|---|---|
-| **SQLite** | without reading what is between | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere |
-| **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 256th row begins. The file needn't fit into memory | by going through it once, in slices |
+| **SQLite** | without reading what is between: the last 200 by key take 2 ms, most of which is starting the program, and by `OFFSET` 11 [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere |
+| **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/walked.lua`) |
 | **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
 
-The impls of files read once and keep that until the file is another. A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't opened, and says so.
+A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
 
 ### Changing: beside the table, until Ctrl+S
 
@@ -191,7 +169,7 @@ file untouched. Also not there: adding, removing and moving columns, joining tab
 ### Small, in a folder
 
 The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first 4 KB. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
-much from the beginning as these cells need. For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
+much from the beginning as these cells need (256 KB at once). For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
 
 ### In which order
 

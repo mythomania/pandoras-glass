@@ -1,28 +1,43 @@
--- Rows and columns, wherever they are: in a file, a spreadsheet or a database. There can be more rows than fit into memory, so they come in parts.
+-- Rows and columns, wherever they are: in a file, a spreadsheet or a database. There can be more rows than fit into memory, so only those are read that somebody asks for, and from any place.
 --
---   Tables: list(told): all that are there. add_table(new, told): an empty one. nil where that can't be done
---   Table: name. columns: name: as it's written there, which can be "" or the same as another's. kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently
---     list_rows(told): all, in their order, where the table has one
---     find_rows(conditions, told): those that meet all of them, where the program behind it can look for them itself. nil: tables.find_rows does it for every table
---     add_rows(rows, told): at the end, all or none. Each is a list of values, one for each column. nil if the table can only be read
---   Row: values: one for each column, or more or less where the source has more or less. It is as it was when it was told
---     change(values, told): tells the new Row. Only what is another value then is written. Fails if somebody else has changed or removed the row since, so nothing is lost that nobody has seen. nil if that can't be done
---     remove(told): likewise
+--   Tables: list(told): the names of all that are there. is_hidden: whoever made it doesn't want to see it. at_first: which one they had before them last, if it says so. open(name, told). add_table(new, told): an empty one. nil where that can't be done
+--     change(changes, told): all of it in one step, or nothing; tells the same table's rows that are called otherwise now, in the order of `changes`. Fails if a cell or a row that it's about isn't as it `was`,
+--       so nothing is lost that nobody has seen. nil: they can only be read. Then the tables have to be opened again: one that was opened before tells what was there, or fails.
+--       what_is_lost(changes, told): what else will be gone then, without changing anything
+--   Table: name. columns: id: which one it is, and what conditions call it: its name, or with more to it if that is "" or there twice. name: as it's written there. letter: what formulas call it. reads: "number" or "moment": all its
+--     values are texts, but they are compared and looked for as that. is_fixed: it's calculated and can't be changed. A row can have more values than there are columns
+--     kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently. adds: where rows can be added: "at the end", "anywhere", or nil. removes: whether rows can be removed
+--     read_rows(asked, told): conditions: all of finding.property that a row has to meet, each column being a property (tables.properties). order: by which columns, the first one first, and rows that have nothing there come last, whichever way it goes; {}: as they are there. place: "first", "last"; "after",
+--       "before", "from" a row: that many next to it, or beginning with it; "about": near that part of all of them, 0 to 1. count: how many rows, or a few more or less. from_column, to_column: only these, nil: all
+--     count_rows(conditions, told): can take long where nothing but going through them tells
+--     read_shape(told): how it's laid out where it says so itself. nil: it doesn't
+--     first_row_as_names, read_column_as: the same table seen another way, where the file doesn't say which is right. is_first_row_names: how it is now. nil: there's no doubt
+--   Rows: from, to: which part of all rows these are, 0 to 1, or about. is_first, is_last: none is before the first of them, none after the last. They are in the order that was asked for, whatever the place
+--   Row: key: which one it is, until something is changed. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
+--     is_hidden: not at all
 --     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
+--   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". of_text: a part of the row's text is written so, and not all of it
+--   Shape: widths: of columns, in letters. merged: areas shown as one cell, that of their first row and column; rows by their number. rows_in_sight, columns_in_sight: so many of the first ones stay there. hidden: columns. left_out: what the file
+--     has besides that isn't told here
+--   Changes: changed: cells: of which column, what it was and what it's to be. added: values, from the first column on, and the key of the row that they come before, nil: at the end. removed: with some cells as they were
 --   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes"; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
 --     "2024-01-31T08:00:00", without a time zone; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
---   Condition: what is in the column with this number (1 is the first) "is" this value, "is not", is "below" or "above" it, or "contains" this text. All values have an order: nothing, false, true,
---     numbers, moments, texts by their bytes, bytes. A formula counts as its result. A row that has no such column has nothing there
+--   All values have an order: nothing, false, true, numbers, moments, texts by their bytes, bytes. A formula counts as its result. A row that has no such column has nothing there
 --
 -- For any Table:
---   tables.find_rows(table, conditions, told): the same whether the program behind it looks, or all rows are read
+--   tables.open_all(tables, told): a list of them, opened
+--   tables.list_rows(table, conditions) -> a function that lists all of them in parts (results.Part)
 --   tables.compare(a, b) -> less than 0, 0 or more: the order of two values
---   tables.meets(values, conditions) -> whether these values do
+--   tables.properties(columns, values, from_column) -> what finding knows of a row: a formula as its result, a moment as if it were UTC, nothing not at all. tables.fits(columns, values, conditions) -> whether it meets them
 --   tables.sort(rows, column, is_descending): a list of Rows, in place; those that are the same stay in their order
 --   tables.group(table, conditions, by, told): a Group for each value in the column `by`, or one for all if it's nil: how many rows, and the sum, lowest and highest of the numbers of each column
 --   tables.text(value) -> how a person would read it. tables.NOTHING
+--   tables.same(a, b) -> whether nobody could tell them apart: a formula by its source, "1" isn't 1
 -- For impls:
 --   tables.kind(value), tables.problem_of(name, kinds, values) -> why this can't be a row of it, or nil
+--   tables.columns(names, letters) -> Columns with ids of their own. tables.letters(number): 28 is "AB"
+--   tables.read(value, reads) -> what it's compared as, where a column reads as numbers or moments
+local property = require("finding.property")
 local results = require("results")
 
 local M = {}
@@ -36,13 +51,31 @@ local M = {}
 --: Special = OneOf(Nothing, Bytes, Integer, Moment, Formula)
 --: Value = OneOf(results.Content(String), Number, Boolean, Special)
 --: Kind = OneOf("text", "number", "boolean", "nothing", "bytes", "integer", "moment", "formula")
---: Column = { name = String }
---: Row = { values = List(Value), change = Optional(results.Idempotent(Function({ List(Value), results.Told(Row) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running })))) }
---: Comparison = OneOf("is", "is not", "below", "above", "contains")
---: Condition = { column = Number, how = Comparison, value = Value }
---: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), list_rows = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })), find_rows = Optional(results.ReadOnly(Function({ List(Condition), results.Told(results.Part(Row)) }, { Running }))), add_rows = Optional(Function({ List(List(Value)), results.Told(results.Nothing) }, { Running })) }
+--: Reads = OneOf("number", "moment")
+--: Column = { id = String, name = String, letter = Optional(String), reads = Optional(Reads), is_fixed = Optional(Boolean) }
+--: Look = { text = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String) }
+--: Row = { key = results.Key(String), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean) }
+--: Rows = { rows = List(Row), from = Number, to = Number, is_first = Boolean, is_last = Boolean }
+-- key: for "after", "before" and "from". part: for "about".
+--: Place = { is = OneOf("first", "last", "after", "before", "from", "about"), key = Optional(String), part = Optional(Number) }
+--: Order = { column = String, is_descending = Boolean }
+--: Asked = { conditions = List(property.Condition), order = List(Order), place = Place, count = Number, from_column = Optional(Number), to_column = Optional(Number) }
+--: Merged = { from_number = Number, to_number = Number, from_column = Number, to_column = Number }
+--: Shape = { widths = Map(Number, Number), merged = List(Merged), rows_in_sight = Number, columns_in_sight = Number, hidden = Set(Number), left_out = List(String) }
+--: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, read_rows = results.ReadOnly(Function({ Asked, results.Told(Rows) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.Told(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.Told(Shape) }, { Running }))),
+--: 	is_first_row_names = Optional(Boolean), first_row_as_names = Optional(results.ReadOnly(Function({ Boolean, results.Told(Table) }, { Running }))), read_column_as = Optional(results.ReadOnly(Function({ String, Optional(Reads), results.Told(Table) }, { Running }))) }
+--: CellChange = { column = Number, was = Value, value = Value }
+--: ChangedRow = { key = String, cells = List(CellChange) }
+--: AddedRow = { before = Optional(String), values = List(Value) }
+--: Changes = { table_name = String, changed = List(ChangedRow), added = List(AddedRow), removed = List(ChangedRow) }
+-- added: their keys. moved: rows whose key was a number of at least `from` are called `by` more now, by the last of these that holds. others: rows that are called otherwise
+-- for another reason, such as another value in what says which one it is.
+--: Moved = { from = Number, by = Number }
+--: Called = { added = List(String), moved = List(Moved), others = Map(String, String) }
 --: NewTable = { name = String, column_names = List(String) }
---: Tables = { list = results.ReadOnly(Function({ results.Told(List(Table)) }, { Running })), add_table = Optional(Function({ NewTable, results.Told(Table) }, { Running })) }
+--: Named = { name = results.Key(String), is_hidden = Boolean }
+--: Listing = { tables = List(Named), at_first = Optional(String) }
+--: Tables = { list = results.ReadOnly(Function({ results.Told(Listing) }, { Running })), open = results.ReadOnly(Function({ String, results.Told(Table) }, { Running })), add_table = Optional(Function({ NewTable, results.Told(Table) }, { Running })), change = Optional(Function({ List(Changes), results.Told(List(Called)) }, { Running })), what_is_lost = Optional(results.ReadOnly(Function({ List(Changes), results.Told(List(results.Loss)) }, { Running }))) }
 --: Summary = { count_of_numbers = Number, sum = Number, lowest = Optional(Number), highest = Optional(Number) }
 --: Group = { value = Value, count_of_rows = Number, columns = List(Summary) }
 
@@ -113,51 +146,215 @@ function M.compare(a, b)
 end
 --: is_function(M.compare, { Value, Value }, { Number })
 
-function M.meets(values, conditions)
-	--: is(values, List(Value)); is(conditions, List(Condition))
-	for _, one in ipairs(conditions) do
-		local value = plain(values[one.column])
-		if one.how == "contains" then
-			local wanted = one.value
-			if type(value) ~= "string" or type(wanted) ~= "string" or not value:find(wanted, 1, true) then return false end
-		else
-			local order = M.compare(value, one.value)
-			local is_met = order > 0
-			if one.how == "is" then is_met = order == 0 elseif one.how == "is not" then is_met = order ~= 0 elseif one.how == "below" then is_met = order < 0 else is_met = order > 0 end
-			if not is_met then return false end
+function M.same(a, b)
+	--: is(a, Optional(Value)); is(b, Optional(Value))
+	local first, second = a == nil and M.NOTHING or a, b == nil and M.NOTHING or b
+	if first == nil or second == nil or M.kind(first) ~= M.kind(second) then return false end
+	if type(first) == "table" and type(second) == "table" then
+		if first.is == "formula" and second.is == "formula" then return first.source == second.source end
+	end
+	return M.compare(first, second) == 0
+end
+--: is_function(M.same, { Optional(Value), Optional(Value) }, { Boolean })
+
+function M.letters(number)
+	--: is(number, Number)
+	local text = ""
+	while number > 0 do
+		text = string.char(65 + (number - 1) % 26) .. text
+		number = math.floor((number - 1) / 26)
+	end
+	return text
+end
+--: is_function(M.letters, { Number }, { String })
+
+function M.columns(names, has_letters)
+	--: is(names, List(String)); is(has_letters, Boolean)
+	local columns, count, is_taken = {}, {}, {}
+	--: is(columns, List(Column)); is(count, Map(String, Number)); is(is_taken, Set(String))
+	for _, name in ipairs(names) do count[name] = (count[name] or 0) + 1 end
+	for i, name in ipairs(names) do
+		local id = name
+		if name == "" then id = M.letters(i) elseif count[name] ~= 1 then id = ("%s (%s)"):format(name, M.letters(i)) end
+		while is_taken[id] or id ~= name and count[id] do id = id .. "'" end
+		is_taken[id] = true
+		columns[i] = { id = id, name = name, letter = has_letters and M.letters(i) or nil }
+	end
+	return columns
+end
+--: is_function(M.columns, { List(String), Boolean }, { List(Column) })
+
+-- Days since 1970-01-01, and the way back (H. Hinnant, chrono-Compatible Low-Level Date Algorithms).
+function M.days_of(year, month, day)
+	--: is(year, Number); is(month, Number); is(day, Number)
+	if month <= 2 then year = year - 1 end
+	local era = math.floor(year / 400)
+	local of_era = year - era * 400
+	local of_year = math.floor((153 * (month + (month > 2 and -3 or 9)) + 2) / 5) + day - 1
+	return era * 146097 + of_era * 365 + math.floor(of_era / 4) - math.floor(of_era / 100) + of_year - 719468
+end
+--: is_function(M.days_of, { Number, Number, Number }, { Number })
+function M.date_of(days)
+	--: is(days, Number)
+	days = days + 719468
+	local era = math.floor(days / 146097)
+	local of_era = days - era * 146097
+	local year = math.floor((of_era - math.floor(of_era / 1460) + math.floor(of_era / 36524) - math.floor(of_era / 146096)) / 365)
+	local of_year = of_era - (365 * year + math.floor(year / 4) - math.floor(year / 100))
+	local shifted = math.floor((5 * of_year + 2) / 153)
+	local month = shifted < 10 and shifted + 3 or shifted - 9
+	return year + era * 400 + (month <= 2 and 1 or 0), month, of_year - math.floor((153 * shifted + 2) / 5) + 1
+end
+--: is_function(M.date_of, { Number }, { Number, Number, Number })
+
+-- "2024-01-31", with a time behind it or without, as a moment; nil if there is no such day or time.
+local function moment_of(text)
+	--: is(text, String)
+	local year, month, day, rest = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)(.*)$")
+	local y, m, d = tonumber(year or ""), tonumber(month or ""), tonumber(day or "")
+	if not y or not m or not d or not rest or m < 1 or m > 12 or d < 1 then return nil end
+	local _, real_month, real_day = M.date_of(M.days_of(y, m, d))
+	if real_month ~= m or real_day ~= d then return nil end
+	local time = "00:00:00"
+	if rest ~= "" then
+		local hour, minute, second = rest:match("^[T ](%d%d):(%d%d)(.*)$")
+		if not hour or not minute or not second or second ~= "" and not second:find("^:%d%d$") then return nil end
+		time = hour .. ":" .. minute .. (second ~= "" and second or ":00")
+		if (tonumber(hour) or 99) > 23 or (tonumber(minute) or 99) > 59 or (tonumber(time:sub(7)) or 99) > 59 then return nil end
+	end
+	local moment = { is = "moment", text = text:sub(1, 10) .. "T" .. time } --: is(moment, Value)
+	return moment
+end
+--: is_function(moment_of, { String }, { Optional(Value) })
+
+-- A number as a person writes it in a file for programs. Not what tonumber takes besides, such as "0x10" and "nan", nor "007", which is a name.
+local function number_of(text)
+	--: is(text, String)
+	if not text:find("^[%+%-]?%d*%.?%d*[eE]?[%+%-]?%d*$") or not text:find("%d") or text:find("^[%+%-]?0%d") then return nil end
+	local number = tonumber(text)
+	if number and number > -math.huge and number < math.huge then return number end
+	return nil
+end
+--: is_function(number_of, { String }, { Optional(Number) })
+
+function M.read(value, reads)
+	--: is(value, Optional(Value)); is(reads, Optional(Reads))
+	local own = plain(value)
+	if reads == nil or type(own) ~= "string" then return own end
+	-- An empty field is nothing among numbers.
+	if own == "" then return M.NOTHING end
+	if reads == "number" then
+		local number = number_of(own)
+		if number and number % 1 == 0 and math.abs(number) >= 2 ^ 53 and own:find("^%-?%d+$") then
+			local whole = { is = "integer", digits = own } --: is(whole, Value)
+			return whole
+		end
+		return number or own
+	end
+	return moment_of(own) or own
+end
+--: is_function(M.read, { Optional(Value), Optional(Reads) }, { Value })
+
+-- What these texts can all be read as, if they can.
+function M.guess_reads(texts)
+	--: is(texts, List(String))
+	local are_numbers, are_moments, count = true, true, 0
+	for _, text in ipairs(texts) do
+		if text ~= "" then
+			count = count + 1
+			are_numbers = are_numbers and number_of(text) ~= nil
+			are_moments = are_moments and moment_of(text) ~= nil
+			if not are_numbers and not are_moments then return nil end
 		end
 	end
-	return true
+	if count == 0 then return nil end
+	return are_numbers and "number" or "moment"
 end
---: is_function(M.meets, { List(Value), List(Condition) }, { Boolean })
+--: is_function(M.guess_reads, { List(String) }, { Optional(Reads) })
 
-function M.find_rows(table_, conditions, told)
-	--: is(table_, Table); is(conditions, List(Condition)); is(told, results.Told(results.Part(Row)))
-	local find = table_.find_rows
-	if find then return find(conditions, told) end
-	-- A part with nothing in it isn't told, but the next one is looked at.
-	local function look(list, hear)
-		--: is(list, Function({ results.Told(results.Part(Row)) }, { Running })); is(hear, results.Told(results.Part(Row)))
-		local steps = results.steps()
-		local function next_part(from)
-			--: is(from, Function({ results.Told(results.Part(Row)) }, { Running }))
-			steps.now(from(function(part)
-				if part.is ~= "done" then return hear(part) end
-				local found, more = {}, part.value.list_more
-				--: is(found, List(Row))
-				for _, row in ipairs(part.value.items) do if M.meets(row.values, conditions) then found[#found + 1] = row end end
-				if #found == 0 and more then return next_part(more) end
-				hear(results.part(found, more and function(again) return look(more, again) end or nil))
+local function seconds_of(text)
+	--: is(text, String)
+	local year, month, day, hour, minute, second = text:match("^(%d+)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)")
+	return M.days_of(tonumber(year or "") or 1970, tonumber(month or "") or 1, tonumber(day or "") or 1) * 86400 + (tonumber(hour or "") or 0) * 3600 + (tonumber(minute or "") or 0) * 60 + (tonumber(second or "") or 0)
+end
+--: is_function(seconds_of, { String }, { Number })
+
+function M.properties(columns, values, from_column)
+	--: is(columns, List(Column)); is(values, List(Value)); is(from_column, Optional(Number))
+	local all, first = {}, (from_column or 1) - 1
+	--: is(all, List(property.Property))
+	local function add(one)
+		--: is(one, property.Property)
+		all[#all + 1] = one
+	end
+	for i, given in ipairs(values) do
+		local column = columns[first + i]
+		local name = column and column.id or M.letters(first + i)
+		local value = plain(given)
+		local seen = M.read(value, column and column.reads)
+		if type(seen) == "number" then add({ is = "number", name = name, number = seen })
+		elseif type(seen) == "boolean" then add({ is = "yes or no", name = name, is_so = seen })
+		elseif type(seen) == "table" then
+			if seen.is == "integer" then add({ is = "number", name = name, number = tonumber(seen.digits) or 0 })
+			elseif seen.is == "moment" then add({ is = "time", name = name, unix_seconds = seconds_of(seen.text) }) else name = name end
+		end
+		-- Whoever looks for "12" finds it, whatever kind of value it is.
+		local kind = M.kind(value)
+		if kind ~= "nothing" and kind ~= "bytes" then add({ is = "text", name = name, text = M.text(value) }) end
+	end
+	return all
+end
+--: is_function(M.properties, { List(Column), List(Value), Optional(Number) }, { List(property.Property) })
+
+function M.fits(columns, values, conditions)
+	--: is(columns, List(Column)); is(values, List(Value)); is(conditions, List(property.Condition))
+	return #conditions == 0 or property.fits(M.properties(columns, values), conditions) == true
+end
+--: is_function(M.fits, { List(Column), List(Value), List(property.Condition) }, { Boolean })
+
+function M.open_all(these, told)
+	--: is(these, Tables); is(told, results.Told(List(Table)))
+	local steps = results.steps()
+	steps.now(these.list(function(listed)
+		if listed.is ~= "done" then return told(listed) end
+		local all, names = {}, listed.value.tables
+		--: is(all, List(Table))
+		local function go(i)
+			--: is(i, Number)
+			local one = names[i]
+			if not one then return told(results.done(all)) end
+			steps.now(these.open(one.name, function(opened)
+				if opened.is ~= "done" then return told(opened) end
+				all[i] = opened.value
+				go(i + 1)
 			end))
 		end
-		--: is_function(next_part, { Function({ results.Told(results.Part(Row)) }, { Running }) }, {})
-		next_part(list)
-		return steps.running
-	end
-	--: is_function(look, { Function({ results.Told(results.Part(Row)) }, { Running }), results.Told(results.Part(Row)) }, { Running })
-	return look(table_.list_rows, told)
+		--: is_function(go, { Number }, {})
+		go(1)
+	end))
+	return steps.running
 end
---: is_function(M.find_rows, { Table, List(Condition), results.Told(results.Part(Row)) }, { Running })
+--: is_function(M.open_all, { Tables, results.Told(List(Table)) }, { Running })
+
+local AT_ONCE = 500
+function M.list_rows(table_, conditions)
+	--: is(table_, Table); is(conditions, List(property.Condition))
+	local function list_from(place)
+		--: is(place, Place)
+		return function(told)
+			--: is(told, results.Told(results.Part(Row)))
+			return table_.read_rows({ conditions = conditions, order = {}, place = place, count = AT_ONCE }, function(read)
+				if read.is ~= "done" then return told(read) end
+				local rows = read.value.rows
+				local last = rows[#rows]
+				told(results.part(rows, not read.value.is_last and last and list_from({ is = "after", key = last.key }) or nil))
+			end)
+		end
+	end
+	--: is_function(list_from, { Place }, { Function({ results.Told(results.Part(Row)) }, { Running }) })
+	return list_from({ is = "first" })
+end
+--: is_function(M.list_rows, { Table, List(property.Condition) }, { Function({ results.Told(results.Part(Row)) }, { Running }) })
 
 function M.sort(rows, column, is_descending)
 	--: is(rows, List(Row)); is(column, Number); is(is_descending, Boolean)
@@ -186,7 +383,7 @@ end
 --: is_function(M.text, { Value }, { String })
 
 function M.group(table_, conditions, by, told)
-	--: is(table_, Table); is(conditions, List(Condition)); is(by, Optional(Number)); is(told, results.Told(List(Group)))
+	--: is(table_, Table); is(conditions, List(property.Condition)); is(by, Optional(Number)); is(told, results.Told(List(Group)))
 	local groups, known, steps = {}, {}, results.steps()
 	--: is(groups, List(Group)); is(known, Map(String, Group))
 	local function add(row)
@@ -223,10 +420,10 @@ function M.group(table_, conditions, by, told)
 		told(results.done(groups))
 	end
 	--: is(hear, results.Told(results.Part(Row)))
-	steps.now(M.find_rows(table_, conditions, hear))
+	steps.now(M.list_rows(table_, conditions)(hear))
 	return steps.running
 end
---: is_function(M.group, { Table, List(Condition), Optional(Number), results.Told(List(Group)) }, { Running })
+--: is_function(M.group, { Table, List(property.Condition), Optional(Number), results.Told(List(Group)) }, { Running })
 
 function M.problem_of(name, kinds, values)
 	--: is(name, String); is(kinds, List(Kind)); is(values, List(Value))
