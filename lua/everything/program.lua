@@ -524,8 +524,6 @@ function M.new(o)
 	--: is_function(own_folder, { Function({ Optional(String), String }, {}) }, {})
 	local pasted = pasting.new({ download = o.download, reach = reach, types = o.types, work = work, key = function(at) return disk.path_of(at) or at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot) open_at(at, name, nil, told, nil, spot) end })
 	local add, copy = pasted.add, pasted.copy
-	-- is_read: called once `given` isn't needed any more.
-	-- spot: where what is opened should be.
 	local function small_of(path, told)
 		--: is(path, String); is(told, Function({ way.Small }, {}))
 		local at, ask = disk.at_of(reach, path), nothing --: is(ask, Function({}, {}))
@@ -542,6 +540,8 @@ function M.new(o)
 	end
 	--: is_function(small_of, { String, Function({ way.Small }, {}) }, { Function({}, {}) })
 	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return (o.look.own().preview_drops_mb or PREVIEW_DROPS_MB) * 1000000 end, now_ms = o.now_ms, wake = o.wake })
+	-- is_read: called once `given` isn't needed any more.
+	-- spot: where what is opened should be.
 	local function take(given, folder, from, is_read, spot)
 		--: is(spot, Optional(presentations.Spot))
 		given = held.of(given)
@@ -554,7 +554,7 @@ function M.new(o)
 			opening = opening + 1
 			return given.read(handed.OWN, function(text)
 				given.done()
-				if text then pasted.put(text, folder_at, from) end
+				if text then pasted.put(text, folder_at, from, spot) end
 				opening = opening - 1
 				if is_read then is_read() end
 			end)

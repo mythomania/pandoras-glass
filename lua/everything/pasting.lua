@@ -8,7 +8,7 @@
 --     add(name, content, folder_at, from, told, said, properties, spot, opens): a new file. spot: where its window should be, if it's opened. Without a folder, it's added to own_folder and opened. opens: it's opened in any case. told: its window, if it was opened, or why not; or nil. said: as in thing_window's Program
 --     copy(things, folder_at, from, told): with the progress shown in that window
 --     download(address, folder_at, from, opens): the file at that address of the web, opened if `opens`; nil: not possible on this system
---     put(text, folder_at, from): what was cut or copied in this program, as everything.handed wrote it
+--     put(text, folder_at, from, spot): what was cut, copied or dragged in this program, as everything.handed wrote it
 local changes = require("things.changes")
 local described = require("web.described")
 local doing = require("everything.doing")
@@ -26,7 +26,7 @@ local M = {}
 --: local Own = thing_windows.Own
 --: Opened = Function({ Optional(Own), String }, {})
 --: Options = { reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot) }, {}) }
---: Pasting = { download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own) }, {}) }
+--: Pasting = { download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot) }, {}) }
 --: Downloaded = { name = String, content = String, properties = List(property.Text) }
 --: Copying = { from = Optional(Own), running = results.Running, told = doing.Done }
 --: Cut = { all = List(Thing), is_in = Set(String) }
@@ -177,7 +177,8 @@ function M.new(o)
 		return is_any
 	end
 	--: is_function(stop_copying, { Own }, { Boolean })
-	local function put_things(text, folder_at, from)
+	local function put_things(text, folder_at, from, spot)
+		--: is(spot, Optional(presentations.Spot))
 		--: is(text, String)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
@@ -206,6 +207,9 @@ function M.new(o)
 						end)
 					end
 				end)
+			elseif verb == "carry" then
+				-- Dropped where there's no folder, they only open.
+				for _, one in ipairs(found) do o.open(one.at, one.name, function(own, why) if not own then told(nil, why) end end, spot) end
 			elseif verb == "take" then told(nil, "Files can only be moved into a folder.") end
 			if #lost > 0 then told(nil, table.concat(lost, " ")) end
 		end
@@ -233,7 +237,7 @@ function M.new(o)
 		ask(1)
 	end
 
-	--: is_function(put_things, { String, Optional(String), Optional(Own) }, {})
+	--: is_function(put_things, { String, Optional(String), Optional(Own), Optional(presentations.Spot) }, {})
 
 	local pasting = { download = fetch and download or nil, cut = cutting, stop_copying = stop_copying, add = add, copy = copy, put = put_things } --: is(pasting, Pasting)
 	return pasting
