@@ -181,7 +181,11 @@ GIVEN win_program *win_start(const char *path, const char *line, const char *dir
 		limits.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_MEMORY;
 		limits.JobMemoryLimit = (SIZE_T)most_bytes;
 	}
+	// An AppContainer alone can still list the windows of others.
+	JOBOBJECT_BASIC_UI_RESTRICTIONS seen = { JOB_OBJECT_UILIMIT_HANDLES | JOB_OBJECT_UILIMIT_READCLIPBOARD | JOB_OBJECT_UILIMIT_WRITECLIPBOARD | JOB_OBJECT_UILIMIT_SYSTEMPARAMETERS
+		| JOB_OBJECT_UILIMIT_DISPLAYSETTINGS | JOB_OBJECT_UILIMIT_GLOBALATOMS | JOB_OBJECT_UILIMIT_DESKTOP | JOB_OBJECT_UILIMIT_EXITWINDOWS };
 	if (!program->job || !SetInformationJobObject(program->job, JobObjectExtendedLimitInformation, &limits, sizeof limits)
+			|| (container && !SetInformationJobObject(program->job, JobObjectBasicUIRestrictions, &seen, sizeof seen))
 			|| !new_pipe(true, pipes == WIN_PIPES_FOR_US, &ours[0], &theirs[0]) || !new_pipe(false, pipes == WIN_PIPES_FOR_US, &ours[1], &theirs[1]) || !new_pipe(false, false, &ours[2], &theirs[2])) {
 		code = GetLastError();
 		goto failed;
@@ -209,7 +213,7 @@ GIVEN win_program *win_start(const char *path, const char *line, const char *dir
 	}
 	SECURITY_CAPABILITIES rights = { 0 };
 	if (container)
-		rights = (SECURITY_CAPABILITIES){ .AppContainerSid = container->sid, .Capabilities = container->rights, .CapabilityCount = container->count };
+		rights = (SECURITY_CAPABILITIES){ .AppContainerSid = container->sid, .Capabilities = container->count ? container->rights : NULL, .CapabilityCount = container->count };
 	// Only these are inherited, whatever else this process has open.
 	has_list = InitializeProcThreadAttributeList(list, 2, 0, &size);
 	if (!has_list || !UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, given, count * sizeof *given, NULL, NULL)
