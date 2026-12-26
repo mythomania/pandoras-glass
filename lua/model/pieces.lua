@@ -22,7 +22,8 @@
 --       piece is in the order: of draw_of(draw), count vertices from vertex `first`, in this rectangle, for which at most so many fragments are calculated
 --
 --   pieces.check(draw_of, to_screen) -> "fits", or why a card's 32-bit numbers can't hold this picture: "large" if a
---     draw reaches too far in the scene or the view is too far from it, "small" if all of the scene is too near its origin
+--     draw reaches too far in the scene, "small" if all of the scene is too near its origin, "far" if to_screen itself
+--     doesn't fit into 32-bit numbers, which no view does that the Way lets one zoom to
 --
 -- Pieces of one draw come in the order of its triangles. Where a single triangle costs too much on its rectangle,
 -- the rectangle is halved and the same run goes once for each half, so what blends still does so in order.
@@ -84,12 +85,12 @@ function M.check(draw_of, to_screen)
 		draw = draw_of(index)
 	end
 	for i = 1, 16 do
-		if not (abs(to_screen[i] or 0) < FAR) then return "large" end
+		if not (abs(to_screen[i] or 0) < 2 ^ 127) then return "far" end
 	end
 	if size > 0 and size < 1 / FAR then return "small" end
 	return "fits"
 end
---: is_function(M.check, { Function({ Number }, { Optional(Drawn) }), List(Number) }, { OneOf("fits", "small", "large") })
+--: is_function(M.check, { Function({ Number }, { Optional(Drawn) }), List(Number) }, { OneOf("fits", "small", "large", "far") })
 
 function M.new(draw_of, to_screen, w, h)
 	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(w, Number); is(h, Number)

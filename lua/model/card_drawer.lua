@@ -210,6 +210,7 @@ return function(o)
 			local how = pieces.check(function(index) return draws[index] end, projection.to_screen)
 			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
 			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
+			if how == "far" then return done(nil, "this view is too far away to draw") end
 			draw_since(projection, w, h, done, o.now_ms())
 		end
 
