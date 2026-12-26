@@ -6,6 +6,7 @@
 --       dtd: all declarations of elements and attributes. After each, "<!-- property -->" if the text describes it as one of WebDAV's
 --       methods: IANA's registry of HTTP's methods, as XML: each with whether it's safe and whether it's idempotent
 --       packets: numbers and binary packets, as the documents about SSH write them. After "->" those that the text after it names
+--       ipp: IANA's registry of what printers understand, as XML
 --       rnc: a schema in RELAX NG's compact form, from the first "namespace" on
 -- What looks like it and can't be read is told on stderr.
 local root = arg[0]:match("^(.*)tools/net/[^/]*$")
@@ -165,6 +166,38 @@ elseif kind == "packets" then
 		if #one.names > 0 or #one.fields > 1 then
 			io.write("\n", #one.names > 0 and table.concat(one.names, " ") or "?", one.after and #one.after > 0 and " -> " .. table.concat(one.after, " ") or "", "\n")
 			for _, field in ipairs(one.fields) do io.write("  ", field, "\n") end
+		end
+	end
+elseif kind == "ipp" then
+	io.write("# From IANA's registry ipp-registrations by tools/net/extract.lua. attribute: collection, name, member (or -), syntax. =: with the members of another\n")
+	local function plain(value) return value and (value:gsub("<[^>]*>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&"):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")) end
+	local seen = {}
+	for registry in text:gmatch('<registry id="ipp%-registrations%-%d+">(.-)</registry>') do
+		local title = registry:match("<title>(.-)</title>")
+		for record in registry:gmatch("<record.->(.-)</record>") do
+			local function get(name) return plain(record:match("<" .. name .. ">(.-)</" .. name .. ">")) end
+			local value, name, line = get("value"), get("name"), nil
+			if title == "Attributes" then
+				local syntax, member = get("syntax"), get("member_attribute")
+				local sub = get("sub%-member_attribute")
+				-- <Any "media-col" member attribute>
+				local same = member and member:match('^<Any "([%w-]+)" member')
+				if same then line = table.concat({ "attribute", get("collection"), name, "=", same }, "\t")
+				elseif syntax and syntax ~= "" and not name:find("%(") and not (member and member:find("[<(]")) and not (sub and sub:find("[<(]")) then
+					if sub then member = member .. "/" .. sub end
+					line = table.concat({ "attribute", get("collection"), name, member or "-", syntax }, "\t")
+				end
+			elseif title == "Enum Attribute Values" then
+				if value and value:find("^[%dx]") and name and get("attribute") then line = table.concat({ "enum", get("attribute"), value, name }, "\t") end
+			elseif title == "Attribute Group Tags" or title == "Out-of-Band Attribute Value Tags" or title == "Attribute Syntaxes" then
+				if name and not name:find("nassigned") and not name:find("eserved") then line = table.concat({ title == "Attribute Group Tags" and "group" or "syntax", value, name }, "\t") end
+			elseif title == "Status Codes" then
+				if name and value and not name:find("nassigned") then line = table.concat({ "status", value, name }, "\t") end
+			end
+			if line and not seen[line] then
+				seen[line] = true
+				io.write(line, "\n")
+			end
 		end
 	end
 elseif kind == "methods" then
