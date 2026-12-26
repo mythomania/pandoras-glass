@@ -4,9 +4,10 @@
 -- names), programs (after "#!"), also (what else texts call it), line (what makes the rest of a line a comment), around (what a comment is between). queries: files that follow each other, from its own
 -- directory unless they name another; without it, "highlights" and what "ours" adds to that. first_wins: of several patterns for the same place the first one counts. within: languages
 -- that nearly every text in it has parts in, so that they are there at once; others are found on the way. is_hidden: only for parts of others. is_template: around what another language has.
+-- outline: the language whose outline.scm it uses, if not its own.
 -- short_strings: the quotes of strings that have to end on their line, for grammars that read on to the next quote.
 --: Said = { name = String, label = String, endings = Optional(String), files = Optional(String), programs = Optional(String), also = Optional(String), line = Optional(String), around = Optional(List(String)), queries = Optional(String), first_wins = Optional(Boolean), within = Optional(String), is_hidden = Optional(Boolean), is_template = Optional(Boolean), short_strings = Optional(String),
---:   opens = Optional(String), heads = Optional(String), closes = Optional(String) }
+--:   outline = Optional(String), opens = Optional(String), heads = Optional(String), closes = Optional(String) }
 local C, HASH, XML, LISP, ML = { "/*", "*/" }, "#", { "<!--", "-->" }, ";", { "(*", "*)" }
 -- opens, heads, closes: what blocks are written with, as in text.line_edits. Brackets need nothing of it.
 local M = {}
@@ -101,7 +102,7 @@ M.all = {
 	{ name = "thrift", label = "Thrift", endings = "thrift", line = "//", around = C },
 	{ name = "tlaplus", label = "TLA+", endings = "tla", also = "tla tla+", line = "\\*", around = ML },
 	{ name = "toml", label = "TOML", endings = "toml", files = "Cargo.lock poetry.lock uv.lock Pipfile", line = HASH },
-	{ name = "tsx", label = "TSX", endings = "tsx", line = "//", around = C, queries = "javascript/highlights javascript/highlights-jsx javascript/ours typescript/highlights typescript/ours", within = "regex" },
+	{ name = "tsx", outline = "typescript", label = "TSX", endings = "tsx", line = "//", around = C, queries = "javascript/highlights javascript/highlights-jsx javascript/ours typescript/highlights typescript/ours", within = "regex" },
 	{ name = "typescript", label = "TypeScript", endings = "ts mts cts", also = "ts", line = "//", around = C, queries = "javascript/highlights javascript/ours highlights ours", within = "regex" },
 	{ name = "typst", label = "Typst", endings = "typ", also = "typ", line = "//", around = C, first_wins = true },
 	{ name = "uiua", label = "Uiua", endings = "ua", line = HASH },

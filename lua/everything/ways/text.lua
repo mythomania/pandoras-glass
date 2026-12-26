@@ -21,7 +21,7 @@ local TROUBLE = 96
 -- place: everything.text_place, where the program knows the caret.
 return function(coloring, help, place)
 	--: is(coloring, open_text.Coloring); is(help, Optional(Function({ way.Around, fields.Field }, {})))
-	--: is(place, Optional(Function({ way.Around, fields.Field }, { Optional(String) })))
+	--: is(place, Optional(Function({ way.Around, fields.Field }, { Optional(String), Boolean })))
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
@@ -59,7 +59,10 @@ return function(coloring, help, place)
 				local size = around.person.style(16).size
 				local high = lines * size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
 				return field.code and math.ceil(letters * LETTER * size) + BESIDE or WIDE, math.floor(math.max(LEAST_HIGH, math.min(field.code and CODE_HIGH or MOST_HIGH, high)))
-			end, close = text.close, closing = text.closing, unsaved = text.unsaved, notes = place and function() return place(around, field) end or nil, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
+			end, close = text.close, closing = text.closing, unsaved = text.unsaved, notes = place and function()
+				local tells = place --: is(tells, Function({ way.Around, fields.Field }, { Optional(String), Boolean }))
+				return tells(around, field)
+			end or nil, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("scale")
 				around.keep()
