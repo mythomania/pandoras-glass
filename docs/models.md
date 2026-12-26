@@ -382,7 +382,20 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    the longest 0.8 ms; a torus with a million triangles 47, the longest 9 ms. Models are drawn on the card that draws windows, and by the software driver if
    none does; `MODELS_ON` in the environment names another for trials.
 
-   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
+   **"Strict" means 50 ms times the error of the estimate,** which a review put at 10 to 20, so about 1 s at worst against the 10 s after
+   which the kernel resets a card. What the estimate measures too low: the vertices of the measurement make triangles without area, which a card
+   throws away before it sets them up and rasterizes them, so a small triangle that is really drawn costs more than its vertices; the
+   measured vertices are scattered over 8 MB, and a file's can be scattered over 256 MiB; and the card is measured once, and may be clocked
+   down or hot later. Measuring small triangles that are drawn, and vertices over as much memory as a model may have, would tighten it.
+   Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
+   (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
+
+   **The count is far above the real cost:** every triangle counts as covering the whole rectangle of its run. On the built-in graphics that
+   doesn't matter. On the software driver a fragment costs 0.8 µs at worst, and one picture of 800 x 600 took 787 orders and 176 ms for the
+   small sample and 8,782 orders and 2.5 s for a million triangles, where it was about 10 ms and 200 ms before. The software driver has no
+   kernel that resets anything, so its limit is to come from the card's process and be far higher there.
+
+   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;
