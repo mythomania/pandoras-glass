@@ -28,6 +28,11 @@ M.people = {
 	switch_window = { label = "Switch window…", words = "open windows list tabs go to", is_here = true },
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
+	-- These four are in the search window only, as they're about no window.
+	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
+	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
+	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
+	no_stay = { label = "Stop running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	sort = { label = "Sort", words = "order arrange by", is_here = true },
@@ -422,6 +427,7 @@ M.sources = {
 	actions = { label = "Actions", scope = { "action", "actions" } },
 	recent = { label = "Recently opened", scope = { "recent" } },
 	files = { label = "Files", scope = { "file", "files" } },
+	program = { label = "Program", scope = { "program", "setting", "settings" } },
 	calculator = { label = "Calculator", scope = { "calc", "=" } },
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
 } --: is(M.sources, Map(String, Source))

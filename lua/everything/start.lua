@@ -575,6 +575,13 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
+	anywhere = (function()
+		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
+		local command = sys.files.realpath(root .. "/bin/everything") or root .. "/bin/everything"
+		local hint = "To open search from anywhere, set a key for this command in your desktop's keyboard settings: " .. command
+		if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") then hint = "To open search from anywhere, add a line such as this to your Hyprland configuration: bind = SUPER, space, exec, " .. command end
+		return { keys = sys.keys, hint = hint }
+	end)(),
 	sources = (function()
 		local searched = require("everything.sources")
 		local out = {} --: is(out, List(searched.Source))
@@ -618,8 +625,9 @@ repeat
 			windows:run()
 			if program.is_opening() then sys.wait(100)
 			-- Others can go on looking at what is shared.
-			elseif (sharing.handing() or sharing.is_preparing()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
-		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing()))
+			-- Nor does it end without a window if the person wants it to stay, to be called up again.
+			elseif (sharing.handing() or sharing.is_preparing() or program.stays()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing() or program.stays()))
 		return true
 	end, function(e)
 		e = tostring(e)

@@ -11,10 +11,12 @@
 --     trash: files.trash' Trash. date_text(): the current local time, such as "2026-12-26T21:15:00". shown(path): the path as displayed to users. file_with(name, content): the path of a file with this content for another program, or nil. home: the path of the user's home folder. own(): the path of the folder for things that are pasted without a target, which is created if necessary, or nil and why
 --     is_file(path), read_file(path): access the disk, for paths that other programs pass to this one
 --     find: creates an everything.looking for some roots. folder(path): the folder there
+--     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.keys' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
+--       themselves, with the command for it. nil: that can't be done here
 --     sources: what the search window searches besides the actions, the recently opened things and the files (everything.sources); nil: nothing
 --     journal: the state from the last run. unix_time, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
---     say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
+--     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
 --     open_list(listed): opens the command palette with this list (finder's Listed). open(at, name): in a window. front() -> the path of what the front window shows, or nil
 --     confirm(asked): as in everything.confirm. small(at): the preview of a thing in the command palette, or nil until it's known
 --
@@ -49,6 +51,7 @@ local open_windows = require("everything.open_windows")
 local palettes = require("ui.palette")
 local raster = require("draw.raster")
 local reaching = require("everything.reach")
+local global_keys = require("keys.keys")
 local notices = require("everything.notice")
 local pasting = require("everything.pasting")
 local results = require("results")
@@ -80,9 +83,10 @@ local M = {}
 --: Shipped = { sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
---: Options = { sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = String }
+--: Options = { anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
---: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
+--: Program = { stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
@@ -128,6 +132,8 @@ function M.new(o)
 	local finding = nil --: is(finding, Optional(String))
 	local finder = nil --: is(finder, Optional(finders.Finder))
 	local use_state, slot_state, own_keys, own_pointer = {}, {}, {}, {}
+	-- Whether a key of the desktop calls up the search window, and whether the program stays when its last window closes. Both are off until the person turns them on.
+	local has_key, stays = false, false --: is(has_key, Boolean); is(stays, Boolean)
 	-- What was picked in the search window, by the text that was typed for it.
 	local chosen_state = sources.no_choices()
 	--: is(use_state, usages.State); is(slot_state, slots.State); is(own_keys, Map(String, List(String))); is(own_pointer, Map(String, List(String)))
@@ -140,6 +146,8 @@ function M.new(o)
 		local f = values.fields(saved)
 		if f.windows ~= nil then left = values.items(f.windows) end
 		if f.finding ~= nil then finding = values.text(f.finding) end
+		if f.key_anywhere ~= nil then has_key = values.boolean(f.key_anywhere) end
+		if f.stays ~= nil then stays = values.boolean(f.stays) end
 		if f.recent ~= nil then
 			for _, one in ipairs(values.items(f.recent)) do
 				local r = values.fields(one)
@@ -254,7 +262,7 @@ function M.new(o)
 			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ look = o.look.out(), finding = finding, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }))
+		o.journal:keep(object({ look = o.look.out(), finding = finding, key_anywhere = has_key, stays = stays, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }))
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -637,6 +645,38 @@ function M.new(o)
 		if now then now.close() end
 		for _, one in ipairs(all) do one.close() end
 	end
+	-- A key that the desktop gives: followed while the person wants one. is_new: they asked for it just now, so they're told how it's pressed, or what to do if the desktop gives none.
+	local key_running, find_anywhere = nil, nil --: is(key_running, Optional(results.Running)); is(find_anywhere, Optional(Function({}, {})))
+	local function follow_key(is_new)
+		--: is(is_new, Boolean)
+		local anywhere, before = o.anywhere, key_running
+		key_running = nil
+		if before then before.stop() end
+		if not anywhere or not has_key then return end
+		local keys = anywhere.keys
+		local function hint()
+			if is_new then notice(anywhere.hint, nil) end
+			is_new = false
+		end
+		if not keys then return hint() end
+		local wish = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(wish, global_keys.Wish)
+		key_running = keys().follow({ wish }, { started = function() end, interrupted = function() hint() end, heard = function(heard)
+			if heard.is == "pressed" then
+				if find_anywhere then find_anywhere() end
+			elseif heard.how then
+				if is_new then notice("Search opens with " .. heard.how .. " from anywhere.", nil) end
+				is_new = false
+			else hint() end
+		end })
+	end
+	--: is_function(follow_key, { Boolean }, {})
+	local function set_key(is_on)
+		--: is(is_on, Boolean)
+		has_key = is_on
+		save()
+		follow_key(is_on)
+	end
+	--: is_function(set_key, { Boolean }, {})
 	local function open_finder(from, wants, words, picked, list)
 		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed))
 		--: is(picked, Function({ Optional(String) }, {}))
@@ -677,6 +717,26 @@ function M.new(o)
 					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
 					out[#out + 1] = { item = one, fit = nil }
 				end end
+				add(out)
+				ended()
+				return nil
+			end)
+		end
+		if not wants_folder then
+			searched[#searched + 1] = always("program", function(typed, add, ended)
+				local out = {} --: is(out, List(sources.Entry))
+				local function offer(id, run)
+					--: is(id, String); is(run, Function({}, {}))
+					local person = o.shipped.people[id]
+					if person and typed ~= "" and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
+				end
+				--: is_function(offer, { String, Function({}, {}) }, {})
+				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
+				offer(stays and "no_stay" or "stay", function()
+					stays = not stays
+					save()
+					notice(stays and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil)
+				end)
 				add(out)
 				ended()
 				return nil
@@ -743,6 +803,11 @@ function M.new(o)
 	local function find(from)
 		--: is(from, Optional(Own))
 		open_finder(from, "all", "", function() end, nil)
+	end
+	-- Called from outside the program's windows, the same key closes it again.
+	find_anywhere = function()
+		local now = finder
+		if now then now.close() else find(nil) end
 	end
 
 	local function switch(from, is_same)
@@ -948,6 +1013,7 @@ function M.new(o)
 			local one, is_on = left[i], false
 			if not one then
 				is_starting = false
+				follow_key(false)
 				open_asked()
 				look_for_one()
 				tell_hidden()
@@ -990,7 +1056,10 @@ function M.new(o)
 		local own = all[#all]
 		if own then own.say(text) end
 	end, asked = function(paths, token)
-		if #paths == 0 then return find(nil) end
+		if #paths == 0 then
+			if find_anywhere then find_anywhere() end
+			return
+		end
 		by_token = token or by_token
 		for _, path in ipairs(paths) do to_open[#to_open + 1] = path end
 		if not is_starting then open_asked() end
@@ -1002,7 +1071,7 @@ function M.new(o)
 	end, front = function()
 		local own = all[#all]
 		return own and disk.path_of(own.thing.at) or nil
-	end, small = small_in_finder, confirm = confirm, finish = function()
+	end, stays = function() return stays end, small = small_in_finder, confirm = confirm, finish = function()
 		done_in.settle()
 		keep()
 	end }
