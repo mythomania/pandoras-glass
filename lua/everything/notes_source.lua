@@ -57,7 +57,7 @@ function M.new(o)
 		--: is(note, NoteFile); is(content, Optional(String))
 		local found, inside = note.found, note.from:match("^(.*)/[^/]*$")
 		local title = note_files.title(note.folder.kind, found.thing.name, content)
-		return { item = { key = found.thing.at, label = title, note = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.at, title) end }, fit = found.rank >= 4 and found.rank or nil }
+		return { item = { key = found.thing.at, label = title, note = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.at, title) end }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.at }
 	end
 	--: is_function(entry, { NoteFile, Optional(String) }, { sources.Entry })
 	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)

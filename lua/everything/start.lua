@@ -572,7 +572,7 @@ if model_way then table.insert(ways, 4, model_way) end
 -- Sharing with other devices ---------------------------------------------------------------------------
 --
 -- Off until the person turns it on.
-local tiles
+local tiles, notebook_folders
 -- What each device has done, for as long as the program runs.
 local histories, made_pictures, open_models = {}, {}, {}
 local model_writer = nil
@@ -587,6 +587,9 @@ local function begin_shared(now, gives, device, is_private)
 	end
 	local editing = require("everything.editing_pictures")
 	made_pictures[device] = made_pictures[device] or editing.made()
+	local function notebooks_in(outer, label, is_single)
+		return function() return require("everything.shared_notebooks").of(notebook_folders(), outer, label, is_single) end
+	end
 	local function edits_of(shared)
 		local originals = shared.originals
 		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, pixels = pixels_of, made = made_pictures[device], originals = originals,
@@ -608,12 +611,12 @@ local function begin_shared(now, gives, device, is_private)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
 	if kind == "dir" then
 		local own = limited(disk.at(path), path, false)
-		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false) }
+		return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false) }
 	end
 	if kind == "file" and name then
 		place = place == "" and "/" or place
 		local own = limited(require("folders.single")(disk.at(place), name), place, true)
-		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
+		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
@@ -630,13 +633,40 @@ local function prepare(told)
 		told(text ~= "done" and "The web page can't be built: " .. tostring(text or why) or nil)
 	end)
 end
+-- Sources of the search window that both this computer's own one and pages have. Each reading is loaded when a text is first read by it.
+local function reading_sources()
+	local searched, out = require("everything.sources"), {}
+	for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
+		local said = shipped.sources[one.id]
+		if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
+	end
+	return out
+end
+-- Notes are files, found as files are; no notebook is opened (everything.note_files says why). o: as everything.notes_source has it, without what it's called
+local function note_sources(o)
+	local out, notes, tasks, tools = {}, shipped.sources.notes, shipped.sources.tasks, { now_ms = sys.now_ms, wake = sys.wake }
+	if notes then out[#out + 1] = require("everything.notes_source").new({ id = "notes", label = notes.label, scope = notes.scope, folders = o.folders, look = o.look, has_texts = o.has_texts, path_of = o.path_of, read = o.read, open = o.open }) end
+	if tasks then
+		local tasks_of = require("everything.note_files").tasks(tools, require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), require("boards.canvas").reader(tools))
+		out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = o.folders, look = o.look, path_of = o.path_of, read = o.read, open = o.open, tasks_of = tasks_of })
+	end
+	return out
+end
 -- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.
 local function serve(now, bases, devices, keep)
 	local script = sys.files.read_file(script_path)
 	if not script then return nil, "The web page couldn't be built." end
 	local tools = { now_ms = sys.now_ms, wake = sys.wake }
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
-	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
+	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+		local others, places = reading_sources(), require("everything.shared_notebooks").new(tools, reach, one, shared)
+		local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return indexes.place(path) end })
+		for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()
+			for _, notebook in ipairs(shared()) do if notebook.path and indexes.place(notebook.path) then return true end end
+			return false
+		end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
+		return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
+	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end
@@ -644,7 +674,7 @@ end
 -- kind: "obsidian" for Markdown files, which is what one without a kind is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
 local NOTEBOOK_KINDS = { obsidian = true, logseq = true, org = true }
 local notebooks_path = settings .. "/notebooks.json"
-local function notebook_folders()
+function notebook_folders()
 	local json = require("web.json")
 	local read = json.read_any(sys.files.read_file(notebooks_path) or "")
 	local list = type(read) == "table" and read.is == "object" and read.fields.folders
@@ -804,16 +834,8 @@ program = require("everything.program").new({ target_of = target_of, pick_color 
 		return { keys = sys.keys, hint = hint }
 	end)(),
 	sources = (function()
-		local searched = require("everything.sources")
-		local out = {} --: is(out, List(searched.Source))
-		-- Each is loaded when a text is first read by it.
-		for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
-			local said = shipped.sources[one.id]
-			if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
-		end
-		local notes = shipped.sources.notes
-		if notes then
-			-- Notes are files, found as files are; no notebook is opened (everything.note_files says why).
+		local out = reading_sources()
+		do
 			local tools = { now_ms = sys.now_ms, wake = sys.wake }
 			local look = looking.new({ tools = tools, reach = reach, types = types, roots = function()
 				local roots = {}
@@ -822,12 +844,7 @@ program = require("everything.program").new({ target_of = target_of, pick_color 
 			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end })
 			local function read(folder, paths, told) return require("notes.in_folder").read(tools, disk.at(folder.path), paths, told) end
 			local function open(at, title) program.open(at, title) end
-			out[#out + 1] = require("everything.notes_source").new({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })
-			local tasks = shipped.sources.tasks
-			if tasks then
-				local tasks_of = require("everything.note_files").tasks(tools, require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), require("boards.canvas").reader(tools))
-				out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, look = look, path_of = on_disk.path_of, read = read, open = open, tasks_of = tasks_of })
-			end
+			for _, one in ipairs(note_sources({ folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications

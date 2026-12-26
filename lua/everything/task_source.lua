@@ -71,7 +71,7 @@ return function(o)
 								local fit = not task.is_done and count < MOST and sources.fit(task.title, folded) or nil
 								if fit then
 									count = count + 1
-									out[#out + 1] = { item = { key = "task " .. i .. " " .. at, label = task.title, note = "Task · " .. title .. " · " .. folder.name, run = function() o.open(at, title) end }, fit = fit }
+									out[#out + 1] = { item = { key = "task " .. i .. " " .. at, label = task.title, note = "Task · " .. title .. " · " .. folder.name, run = function() o.open(at, title) end }, fit = fit, opens = at }
 								end
 							end
 						end

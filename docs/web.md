@@ -94,6 +94,8 @@ What works: folders, pictures, texts and 3D models (models.md), and downloading 
 **To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time, of up to 256 MiB. Firefox and Safari have nothing like it, so there, and for several or larger files, "Download" saves them (`page/everything/downloading.js`). The browser only gets a file once all of it is there, so stopping with Esc leaves nothing behind.
 
 **Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
+The page itself has the actions, the open windows and what was opened recently. Calculator, unit conversion, notes and tasks are sources of the computer (`ask` in `everything/search.lua`): an entry says as data what picking it opens or copies, and one that says neither, such as an application, isn't sent.
+Notes and tasks are only searched in notebooks inside what is shared, or in the shared part of a notebook (`everything/shared_notebooks.lua`). As on the desktop, texts are found if the folder has an index, otherwise only names; for a single shared file its folder's index isn't asked.
 
 ```sh
 bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
