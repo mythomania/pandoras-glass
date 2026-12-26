@@ -232,7 +232,7 @@ function dress() {
 const ways = [];
 const usage = usages.new(new Map(), () => {});
 
-const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow,
+const smalls = smalls_of({ now_ms, wake, reach, types, ways, side: () => SMALL, most_bytes: 0, follow,
 	// Where a link leads isn't known here, so it has no thumbnail of that.
 	target_of: (at) => at,
 	// The computer draws a model's preview with its own settings; a change there isn't heard of here.

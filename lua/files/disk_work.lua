@@ -1,6 +1,6 @@
 -- The disk operations of folders.on_disk. They block, so they run in a separate process (files.disks). Steps that must not be separated, such as checking and renaming, are one operation.
 --
---   disk_work(files, memory, random) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
+--   disk_work(files, memory, random, now_ms) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
 --     STATUS: the status of a listed item, as Fields. Operations apply to exactly that item, and fail if another one has replaced it. FOLDER: two values: its path, and its STATUS, or
 --       disk_work.OUTERMOST for the root that a user chose by path. The status can't be omitted
 --     list(FOLDER): Items of Fields: a Status with a name, and leads_to for a link. find_one(FOLDER, name): one of these, or NONE
@@ -41,8 +41,8 @@ local NONE = apart_values.NONE
 local LEAST = 4096
 -- Used in place of a STATUS.
 local OUTERMOST = "outermost"
--- How much is copied before it can be stopped, in bytes, and what counts as so much.
-local COPIED_AT_ONCE = 4 * 2 ^ 20
+-- How much is read at once while copying, in bytes, and how long one step of it takes at least, unless it's the last (ms).
+local COPIED_AT_ONCE, STEP_MS = 4 * 2 ^ 20, 100
 
 local function text(value)
 	--: is(value, Optional(Value))
@@ -107,7 +107,8 @@ end
 -- status: of the temporary file, checked before it's removed. before: of the file that it replaces; nil: the name must be free
 --: Writing = { file = on_disk.File, folder = Held, folder_path = String, name = String, part = String, status = Status, before = Optional(Status) }
 
-local function work(disk, memory, random)
+local function work(disk, memory, random, now_ms)
+	--: is(now_ms, Function({}, { Number }))
 	--: is(disk, on_disk.Files)
 	--: is(memory, memories.Memory)
 	--: is(random, Function({ Number }, { String }))
@@ -552,7 +553,14 @@ local function work(disk, memory, random)
 	-- from, to: held folders, as others may rename them meanwhile
 	local function copy(own, from, from_name, to, name, before, pause)
 		--: is(own, Copying); is(from, Held); is(from_name, String); is(to, Held); is(name, String); is(before, Status); is(pause, Function({}, {}))
-		local since = 0
+		local began = now_ms()
+		-- Lets what was asked meanwhile happen, such as stopping. By time, since the program may take long to go on, while a step is a few files on one disk and thousands on another.
+		local function rest()
+			if now_ms() - began < STEP_MS then return end
+			pause()
+			began = now_ms()
+		end
+		--: is_function(rest, {}, {})
 		-- Returns why nothing more can be written.
 		local function copy_file(source, target, called, status)
 			--: is(source, String); is(target, String); is(called, String); is(status, Status)
@@ -609,11 +617,8 @@ local function work(disk, memory, random)
 						return end_with(full or "")
 					end
 				end
-				own.bytes, since = own.bytes + #piece, since + #piece
-				if since >= COPIED_AT_ONCE then
-					since = 0
-					pause()
-				end
+				own.bytes = own.bytes + #piece
+				rest()
 				if #piece < at_once then break end
 				at_once = COPIED_AT_ONCE
 			end
@@ -627,7 +632,8 @@ local function work(disk, memory, random)
 				local kept_time, untimed = disk.set_changed(target, now.mtime, now.mtime_ns)
 				if not kept_time then lose(untimed) end
 			end
-			own.files, since = own.files + 1, since + COPIED_AT_ONCE / 100
+			own.files = own.files + 1
+			rest()
 			if own.takes then own.all[#own.all + 1] = { folder = paths.dirname(source), name = name_of(source), status = now, called = called, count = 0 } end
 			return end_with(nil)
 		end
@@ -666,11 +672,7 @@ local function work(disk, memory, random)
 					end
 				else miss(path, "it's neither a file, a folder nor a link") end
 				if why then return why end
-				since = since + COPIED_AT_ONCE / 1000
-				if since >= COPIED_AT_ONCE then
-					since = 0
-					pause()
-				end
+				rest()
 			end
 			-- Last, since nothing can be added to a folder that is read-only.
 			copy_what_is_known(source, target, status, function(cause) lose(called, cause) end)
@@ -690,11 +692,7 @@ local function work(disk, memory, random)
 				local path = at_path(one.folder, one.name)
 				if not is_still(disk.status(path), one.status) then return false, one.called end
 				if one.status.kind == "dir" and #(disk.list(path) or {}) ~= one.count then return false, one.called end
-				since = since + COPIED_AT_ONCE / 1000
-				if since >= COPIED_AT_ONCE then
-					since = 0
-					pause()
-				end
+				rest()
 			end
 			return true, ""
 		end
@@ -714,11 +712,7 @@ local function work(disk, memory, random)
 					is_told = true
 					own.lost[#own.lost + 1] = { kind = "fields", fields = { what = one.called, why = "it was copied, but the original can't be removed: " .. (trouble or "") } }
 				end
-				since = since + COPIED_AT_ONCE / 200
-				if since >= COPIED_AT_ONCE then
-					since = 0
-					pause()
-				end
+				rest()
 			end
 			if held then held.close() end
 			disk.sync_dir(from.path)
@@ -864,6 +858,6 @@ local function work(disk, memory, random)
 		return own(given)
 	end
 end
---: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
+--: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }), Function({}, { Number }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
 
 return { work = work, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }
