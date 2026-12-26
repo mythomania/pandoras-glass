@@ -2,7 +2,7 @@
 --
 --   tokens.new(source) -> a Tokens. all:next(): goes to the next one and says its kind, which is in all.kind, too:
 --     "start", "end": a tag. name: small. attributes: those of the first with a name; an "end" has none that matter. is_closed: written "<a/>"
---     "text": text, with what "&amp;" and the like stand for. A "\0" is still in it if `within` is "data"
+--     "text": text, with what "&amp;" and the like stand for; "" for "</>", which is nothing. A "\0" is still in it if `within` is "data"
 --     "comment": what isn't shown: a comment, a processing instruction, and what is taken for one
 --     "doctype": name, public and system: "" if there is none; is_broken; has_system
 --     "over": there is nothing more, and there won't be
@@ -231,8 +231,8 @@ local function read_doctype(self, at)
 		if not system then return skip(self, at) end
 		self.system, self.has_system = system, true
 	else return skip(self, at) end
-	-- What comes after both doesn't matter.
-	self.is_broken = not is_whole or not source:find(">", at, true)
+	-- What else comes after both doesn't matter, but something has to.
+	self.is_broken = not is_whole or not source:find("[^\t\n\f\r ]", at)
 	skip(self, at)
 end
 
@@ -251,10 +251,7 @@ local function read_markup(self, at)
 		if name then
 			self.kind, self.name = "end", name_of(name)
 			if not read_attributes(self, at + 2 + #name) then self.kind = "over" end
-		elseif at + 1 == #source then return false
-		elseif source:sub(at + 2, at + 2) == ">" then
-			-- Nothing at all, but what is a comment does nothing either, and lets the text around it be in two parts.
-			self.kind, self.at = "comment", at + 3
+		elseif at + 1 == #source or source:sub(at + 2, at + 2) == ">" then return false
 		else
 			self.kind = "comment"
 			skip(self, at + 2)
@@ -292,13 +289,14 @@ end
 local function end_of_script(self, at)
 	--: is(self, Tokens); is(at, Number)
 	local source, depth = self.source, 0
+	local finish = "</" .. self.until_name
 	while true do
 		local found = source:find(depth == 0 and "<" or "[<%-]", at)
 		if not found then return #source + 1 end
 		at = found + 1
 		if depth > 0 and source:sub(found, found + 2) == "-->" then depth, at = 0, found + 3
 		elseif depth == 0 and source:sub(found, found + 3) == "<!--" then depth, at = 1, found + 2
-		elseif source:sub(found, found + 7):lower() == "</script" and source:find("^[\t\n\f\r />]", found + 8) then
+		elseif source:sub(found, found + #finish - 1):lower() == finish and source:find("^[\t\n\f\r />]", found + #finish) then
 			if depth < 2 then return found end
 			depth = 1
 		elseif depth == 1 and source:sub(found, found + 6):lower() == "<script" and source:find("^[\t\n\f\r />]", found + 7) then depth = 2 end
@@ -317,7 +315,7 @@ function Tokens:next()
 		while at do
 			if at == from then
 				if read_markup(self, at) then return self.kind end
-			elseif source:find("^<[%a/!?]", at) and not (at + 1 == #source and source:sub(-1) == "/") then break end
+			elseif source:find("^<[%a!?]", at) or source:find("^</[^>]", at) then break end
 			at = source:find("<", at + 1, true)
 		end
 		self.at = at or #source + 1
@@ -332,7 +330,13 @@ function Tokens:next()
 	end
 	local text = lines(self, source:sub(from, self.at - 1))
 	if within ~= "data" and text:find("%z") then text = text:gsub("%z", REPLACEMENT) end
-	if within == "data" or within == "words" then text = decoded(text, false) end
+	if within == "data" and text:find("</>", 1, true) then
+		-- That is nothing at all.
+		local parts = {}
+		--: is(parts, List(String))
+		for part in (text .. "</>"):gmatch("(.-)</>") do parts[#parts + 1] = decoded(part, false) end
+		text = table.concat(parts)
+	elseif within == "data" or within == "words" then text = decoded(text, false) end
 	self.kind, self.from_byte, self.text = "text", from - 1, text
 	return self.kind
 end

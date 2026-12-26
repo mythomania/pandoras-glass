@@ -5,7 +5,7 @@
 --   build.piece(source, context) -> an "html" element that holds what the source is inside of the element `context`, which stays as it is, and contents
 --
 -- What is not in the standard, for pages made to break whoever reads them:
---   DEEPEST: as in Chromium: what is deeper goes beside.
+--   DEEPEST: as in Chromium: an element that is deeper goes beside the one that it would be in.
 --   FURTHEST: with more open elements than this, a further one closes the last. Where it goes is the same, as that is too deep anyway.
 --   MOST_FORMATS, and the formats opened again in a whole page (`budget`): "<b a=1><b a=2>…<p>x<p>x…" makes each paragraph repeat all of them.
 local tree = require("pages.tree")
@@ -126,12 +126,13 @@ Builder.__index = Builder
 
 local function builder(source)
 	--: is(source, String)
-	local self = setmetatable({ tokens = tokens.new(source), mode = "initial", after_text = "in body", stack = {}, open = {}, is_open = {}, formats = {}, is_format = {}, modes = {}, contents = {},
+	local self = setmetatable({ tokens = tokens.new(source), mode = "initial", after_text = "in body", stack = {}, open = {}, open_foreign = {}, is_open = {}, formats = {}, is_format = {}, modes = {}, contents = {},
 		parts = {}, head = nil, form = nil, context = nil, quirks = "quirks", is_frameset_ok = true, is_fostering = false, skips_newline = false, budget = 100000 + #source / 4 }, Builder)
 	--: is(self.mode, Mode)
 	--: is(self.after_text, Mode)
 	--: is(self.stack, List(tree.Element))
-	--: is(self.open, Map(String, Number))
+	-- How many are open with a name, of HTML and of the others; those of the others in small letters.
+	--: is(self.open, Map(String, Number)); is(self.open_foreign, Map(String, Number))
 	--: is(self.is_open, Map(tree.Element, Boolean))
 	--: is(self.formats, List(Format))
 	--: is(self.is_format, Map(tree.Element, Boolean))
@@ -163,7 +164,10 @@ end
 
 function Builder:count(element, change)
 	--: is(element, tree.Element); is(change, Number)
-	if element.kind == "html" then self.open[element.name] = (self.open[element.name] or 0) + change end
+	if element.kind == "html" then self.open[element.name] = (self.open[element.name] or 0) + change else
+		local name = element.name:lower()
+		self.open_foreign[name] = (self.open_foreign[name] or 0) + change
+	end
 	self.is_open[element] = change > 0 or nil
 end
 
@@ -286,9 +290,7 @@ function Builder:place(target)
 		end
 		return self.stack[1] or parent, nil
 	end
-	parent = self.contents[parent] or parent
-	if not target and #self.stack > DEEPEST and parent.parent then parent = parent.parent end
-	return parent, nil
+	return self.contents[parent] or parent, nil
 end
 --: is_function(Builder.place, { Builder, Optional(tree.Element) }, { tree.Element, Optional(tree.Element) })
 
@@ -311,6 +313,7 @@ function Builder:insert(name, attributes, from_byte, kind)
 	end
 	local element = tree.element(name, attributes, from_byte, kind)
 	local parent, before = self:place(nil)
+	if #self.stack > DEEPEST and not before and parent.parent then parent = parent.parent end
 	tree.insert(parent, element, before)
 	self:push(element)
 	return element
@@ -932,8 +935,12 @@ function Builder:leave()
 		self.mode = "in head"
 	else
 		self:insert_implied("body")
-		self.mode = "in body"
+		self.is_frameset_ok, self.mode = true, "in body"
 	end
+end
+
+function Builder:leave_all()
+	while self.mode == "initial" or self.mode == "before html" or self.mode == "before head" or self.mode == "in head" or self.mode == "in head noscript" or self.mode == "after head" do self:leave() end
 end
 
 function Builder:start_by_mode()
@@ -950,7 +957,7 @@ function Builder:start_by_mode()
 			self:leave()
 			self:start()
 		end
-	elseif name == "html" then self:start_html()
+	elseif name == "html" and mode ~= "in template" then self:start_html()
 	elseif mode == "before head" then
 		if name == "head" then
 			self.head = self:insert_it()
@@ -1164,7 +1171,8 @@ function Builder:text_by_mode(text)
 		elseif mode == "after body" or mode == "after after body" then
 			if not text:find("[^\t\n\f\r ]") then return self:text_in_body(text) end
 			self.mode = "in body"
-		elseif mode == "in frameset" or mode == "after frameset" or mode == "after after frameset" then return self:write((text:gsub("[^\t\n\f\r ]", "")))
+		elseif mode == "in frameset" or mode == "after frameset" then return self:write((text:gsub("[^\t\n\f\r ]", "")))
+		elseif mode == "after after frameset" then return self:text_in_body((text:gsub("[^\t\n\f\r ]", "")))
 		else
 			local space = text:match("^[\t\n\f\r ]*") or ""
 			if mode ~= "initial" and mode ~= "before html" and mode ~= "before head" then self:write(space) end
@@ -1174,7 +1182,7 @@ function Builder:text_by_mode(text)
 			elseif self:is_at("colgroup") then
 				self:pop()
 				self.mode = "in table"
-			else return end
+			else text = text:gsub("^[^\t\n\f\r ]+", "") end
 		end
 	end
 end
@@ -1256,11 +1264,12 @@ function Builder:finish()
 		self:break_out()
 		return self:end_by_mode()
 	end
+	local is_open = (self.open_foreign[name] or 0) > 0
 	for i = #self.stack, 2, -1 do
 		local one = self.stack[i]
 		if not one then return end
 		if one.kind == "html" then return self:end_by_mode() end
-		if one.name:lower() == name then
+		if is_open and one.name:lower() == name then
 			while #self.stack >= i do self:pop() end
 			return
 		end
@@ -1283,7 +1292,8 @@ function Builder:run()
 		local kind = all:next()
 		local skips = self.skips_newline
 		self.skips_newline = false
-		if kind == "text" then
+		if kind == "text" and all.text == "" then self.skips_newline = skips
+		elseif kind == "text" then
 			self:text(skips and all.text:sub(1, 1) == "\n" and all.text:sub(2) or all.text)
 		elseif kind == "start" then self:start()
 		elseif kind == "end" then self:finish()
@@ -1336,11 +1346,16 @@ function Builder:tidy(root)
 			if not node then break end
 			add(node)
 			if node.is == "element" and depth >= DEEPEST then
-				for i = #node.nodes, 1, -1 do
-					local inner = node.nodes[i]
+				local own, others = {}, {}
+				--: is(own, List(tree.Node)); is(others, List(tree.Node))
+				for _, inner in ipairs(node.nodes) do
+					if inner.is == "text" then own[#own + 1] = inner else others[#others + 1] = inner end
+				end
+				node.nodes = own
+				for i = #others, 1, -1 do
+					local inner = others[i]
 					if inner then waiting[#waiting + 1] = inner end
 				end
-				node.nodes = {}
 			else continue end
 		end
 		if last then last.text = table.concat(parts) end
@@ -1370,7 +1385,7 @@ function M.page(source)
 		table.remove(self.modes)
 		self:reset_mode()
 	end
-	while self.mode == "initial" or self.mode == "before html" or self.mode == "before head" or self.mode == "in head" or self.mode == "in head noscript" or self.mode == "after head" do self:leave() end
+	self:leave_all()
 	local root = self.stack[1] or tree.element("html", nothing(), -1, "html")
 	self:tidy(root)
 	for _, content in pairs(self.contents) do self:tidy(content) end
@@ -1401,6 +1416,7 @@ function M.piece(source, context)
 		around = around.parent
 	end
 	self:run()
+	self:leave_all()
 	self:tidy(root)
 	for _, content in pairs(self.contents) do self:tidy(content) end
 	return root, self.contents
