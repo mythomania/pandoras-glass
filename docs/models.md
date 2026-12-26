@@ -368,18 +368,18 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    empties the picture, the depth stays with the picture between them, and the last one reads it back. A large draw is made in parts (the
    constant `first` of `gpu.solid`).
 
-   **An order has a strict limit of 50 ms.** What a triangle costs depends on how many pixels it covers, and nothing in a file can be trusted to say
+   **An order has a strict limit of 50 ms** (2 s on the software driver, which no kernel resets)**.** What a triangle costs depends on how many pixels it covers, and nothing in a file can be trusted to say
    that. So each draw gets a scissor rectangle, and is counted as if each of its triangles covered all of it, at the highest cost of a fragment and
    of a vertex (`gpu.solid`'s `cost`). Those costs are measured on the card when the process for models starts (`lua/gpu/solid_costs.lua`): each fragment
-   is lit, blended and reads four texels that aren't in a cache, each vertex reads all its attributes from elsewhere in memory. This took under
-   150 ms with everything else that the start does. `lua/model/pieces.lua` fills an order until the sum reaches the limit; `lua/gpu/card.lua` calculates the sum again and refuses an order
+   is lit, blended and reads four texels that aren't in a cache, each vertex reads all its attributes from elsewhere in 32 MB, and each triangle covers a pixel or two. This took under
+   200 ms with everything else that the start does. `lua/model/pieces.lua` fills an order until the sum reaches the limit; `lua/gpu/card.lua` calculates the sum again and refuses an order
    above it. The rectangle comes from a box around every 128 triangles, which is only a hint: a wrong box cuts the picture and never makes an order
    long. A triangle that alone is above the limit is drawn once for each part of its rectangle. What isn't in the sum is emptying and
    reading the picture, which depends on its size alone, and what other programs do on the card. A frame that isn't done after 10 s is given up, and
    the window says that the model takes too long to draw.
 
-   On the built-in graphics of the 9900X (3.1 ns for a fragment, 12.5 ns for a vertex, at worst), a scene with 20 draws took 10 orders since its window opened,
-   the longest 0.8 ms; a torus with a million triangles 47, the longest 9 ms. Models are drawn on the card that draws windows, and by the software driver if
+   On the built-in graphics of the 9900X (3.1 ns for a fragment, 12.5 ns for a vertex, at worst), a scene with 20 draws took 8 orders since its window opened,
+   the longest 0.8 ms; a torus with a million triangles 45, the longest 8 ms. Models are drawn on the card that draws windows, and by the software driver if
    none does; `MODELS_ON` in the environment names another for trials.
 
    **"Strict" means 50 ms times the error of the estimate,** which a review put at 10 to 20, so about 1 s at worst against the 10 s after

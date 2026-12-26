@@ -2,7 +2,7 @@
 -- does for windows. Whoever has the process sends what `finish` gives.
 --
 --   card_writer.new(memory, costs) -> a Writer
---     costs: gpu.solid's, of the card. An order whose triangles could cost more than gpu.solid.LONGEST_MS is refused, and
+--     costs: gpu.solid's, of the card. An order whose triangles could cost more than their `longest` is refused, and
 --       the process ends
 --     steps: the list that orders.code adds to
 --     new_id() -> a number for a picture or for records, which no other has in this process

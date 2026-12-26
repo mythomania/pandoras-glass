@@ -251,7 +251,7 @@ local function costs_of(fields)
 	--: is(fields, Map(String, Value))
 	local list = fields.costs
 	local items = type(list) == "table" and list.kind == "items" and list.items or {}
-	return { fragment = number(items[1]), vertex = number(items[2]), draw = number(items[3]) }
+	return { fragment = number(items[1]), vertex = number(items[2]), draw = number(items[3]), longest = number(items[4]) }
 end
 --: is_function(costs_of, { Map(String, Value) }, { solid.Costs })
 

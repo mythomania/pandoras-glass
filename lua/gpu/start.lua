@@ -133,8 +133,7 @@ local function open(settings)
 	local card, costs = assert(gpu.open(place)), nil
 	if settings.draws_solid then
 		assert(not card.no_solid, card.no_solid)
-		costs = assert(require("gpu.solid_costs")(card, memory, now_ms))
-		card.costs = costs
+		costs = assert(require("gpu.solid_costs")(card, memory, now_ms, pick.kind == 4))
 	end
 	return card, memory, pick, costs
 end
@@ -145,7 +144,7 @@ local orders, there = require("gpu.orders"), { pictures = {}, records = {}, befo
 local nodes = {}
 for _, node in ipairs(about.nodes) do nodes[#nodes + 1] = { kind = "items", items = { node[1], node[2] } } end
 say("ready", 0, about.name, { shares = card.shares, nodes = { kind = "items", items = nodes },
-	costs = costs and { kind = "items", items = { costs.fragment, costs.vertex, costs.draw } } })
+	costs = costs and { kind = "items", items = { costs.fragment, costs.vertex, costs.draw, costs.longest } } })
 
 -- Descriptors of the pictures that the compositor shows.
 local exported = {}
