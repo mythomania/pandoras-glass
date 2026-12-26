@@ -609,15 +609,14 @@ end
 -- By where the sources are, as several versions can be installed.
 local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(root) or root)):sub(1, 16) .. ".js"
 local function prepare(told)
-	sys.network.program("/bin/sh", { root .. "/page/app", script_path }, { "PATH=" .. (os.getenv("PATH") or "/usr/bin:/bin"), "LC_ALL=C" }).open(function(stream, trouble)
-		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
-		stream:watch(function()
-			local text, why = stream:read(65536)
-			if text then return end
-			stream:close()
-			-- After an error, an older page is still there, which might not fit.
-			told(why ~= "closed" and "The web page can't be built: " .. tostring(why) or nil)
-		end)
+	local stream, trouble = sys.build_page(script_path)
+	if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+	stream:watch(function()
+		local text, why = stream:read(65536)
+		if text == "" then return end
+		stream:close()
+		-- After an error, an older page is still there, which might not fit.
+		told(text ~= "done" and "The web page can't be built: " .. tostring(text or why) or nil)
 	end)
 end
 -- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.

@@ -255,6 +255,10 @@ return function(opts)
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
 		listen = network.listen,
 		wait = turns.wait,
+		build_page = function(to)
+			--: is(to, String)
+			return start("everything/page_start.lua", { to })
+		end,
 		saving = function() return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log }) end,
 		wake = turns.wake,
 		-- Nothing can listen there so far.
