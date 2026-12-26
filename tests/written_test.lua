@@ -11,7 +11,7 @@ local function disk()
 	return files, { read = function(name) return files[name] end, replace = function(name, bytes) files[name] = bytes return true end, begin = function(name)
 		files[name] = ""
 		return { add = function(text) files[name] = files[name] .. text return true end, close = function() end }
-	end, remove = function(name) files[name] = nil end, list = function()
+	end, remove = function(name) files[name] = nil end, part = function(name, from, count) return files[name] and files[name]:sub(from + 1, from + count) end, list = function()
 		local out = {}
 		for name in pairs(files) do out[#out + 1] = name end
 		return out
@@ -79,6 +79,73 @@ function T.places_far_from_each_other_are_changed_apart()
 	eq(after:sub(field.on.caret + 1, field.on.caret + 9), "line 1500")
 	field:step(false)
 	eq(field:text() == before, true)
+end
+
+-- A long text that only undo needs is in the file and not in memory, wherever the file goes on to.
+function T.what_undo_needs_is_read_from_the_file()
+	local files, on_disk = disk()
+	local written = started(on_disk, nil)
+	local field = typed_in(written, "ab" .. LONG .. "yz")
+	field.on:select(1, 2 + #LONG)
+	field.on:paste("-")
+	field.on:type("é")
+	local held = field.on.done[1].parts[1].removed_held
+	local in_memory = held.between
+	written.settle()
+	assert(held.between ~= in_memory)
+	eq(held.bytes, #LONG + 1)
+	eq(field:text(), "a-éyz")
+	field.on:undo() field.on:undo()
+	eq(field:text() == "ab" .. LONG .. "yz", true)
+	field.on:redo() field.on:redo()
+	written.settle()
+	-- The program ends in the middle of the next long one.
+	field.on:select_all()
+	field.on:paste(LONG)
+	written.settle()
+	local whole = files["written.1"]
+	for _, left in ipairs({ 1, 2, #LONG }) do
+		files["written.1"] = whole:sub(1, -left)
+		local again = started(on_disk, written.out()).texts("thing").text
+		eq(again.text == (left == 1 and LONG or "a-éyz"), true)
+	end
+	files["written.1"] = whole
+	-- After each start it's begun anew with the next edit, and the file before is gone.
+	local out = written.out()
+	for round = 1, 3 do
+		local next_one = started(on_disk, out)
+		local on = fields.new({ multiline = true, now_ms = function() return 0 end }, next_one.texts("thing").text)
+		on.on.heard = function(how, edit) next_one.heard("thing", "text", how, edit, on) end
+		on.on:type("" .. round)
+		next_one.settle()
+		out = next_one.out()
+		eq(count(files), 1)
+		while #on.on.done > 0 do on.on:undo() end
+		eq(on:text() == "ab" .. LONG .. "yz", true)
+		while #on.on.undone > 0 do on.on:redo() end
+		eq(on:text() == LONG .. ("123"):sub(1, round), true)
+		next_one.settle()
+	end
+	-- Only the last 500 steps are kept.
+	local last = started(on_disk, out)
+	local on = fields.new({ multiline = true, now_ms = function() return 0 end }, last.texts("thing").text)
+	on.on.heard = function(how, edit) last.heard("thing", "text", how, edit, on) end
+	for i = 1, 501 do on.on:paste("x") end
+	last.settle()
+	local after = started(on_disk, last.out()).texts("thing").text
+	eq(#after.done, 500)
+	eq(after.text == LONG .. "123" .. ("x"):rep(501), true)
+	-- Without the file nothing can be undone past it, and nothing breaks.
+	field.on.heard = nil
+	field.on:undo()
+	eq(files["written.1"], nil)
+	while field.on.done[1] do
+		local before = #field.on.done
+		field.on:undo()
+		if #field.on.done == before then break end
+	end
+	eq(#field.on.done, 1)
+	eq(field:text(), "a-yz")
 end
 
 return T

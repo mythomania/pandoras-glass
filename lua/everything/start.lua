@@ -84,6 +84,13 @@ local journal = require("everything.journal").new({
 		end, close = function() file:close() end }
 	end,
 	remove = function(name) sys.files.remove(state .. "/" .. name) end,
+	part = function(name, from, count)
+		local file = sys.files.open(state .. "/" .. name)
+		if not file then return nil end
+		local bytes = file:bytes(from, count)
+		file:close()
+		return bytes and bytes:text(0, bytes:size())
+	end,
 	list = function()
 		local names = {}
 		for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
