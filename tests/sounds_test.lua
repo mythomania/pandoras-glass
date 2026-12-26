@@ -30,7 +30,11 @@ local function server(world)
 	local first = surroundings.start(world, pipewire, {}, environment, there("pipewire-0"))
 	surroundings.start(world, wireplumber, {}, environment, nil)
 	surroundings.start(world, world.need("pipewire-pulse", "PIPEWIRE_PULSE"), {}, environment, there("pulse/native"))
-	return { environment = environment, end_it = first.stop, play = function()
+	return { environment = environment, control = function(...)
+		local ok, said = support.run(10, "env", environment[1], world.need("pactl", "PACTL"), ...)
+		assert(ok, said)
+		return said
+	end, end_it = first.stop, play = function()
 		return surroundings.start(world, world.need("pacat", "PACAT"), { "--playback", "--client-name=Tests", "--stream-name=Something" }, environment, nil)
 	end }
 end
@@ -62,7 +66,7 @@ function IMPLS.pulse_audio(world)
 end
 function IMPLS.pipewire(world)
 	local own = server(world)
-	own.devices = require("sounds.pipewire")({ wpctl = runner(world, own.environment, "wpctl", "WPCTL"), dump = runner(world, own.environment, "pw-dump", "PW_DUMP"), metadata = runner(world, own.environment, "pw-metadata", "PW_METADATA") })
+	own.devices = require("sounds.pipewire")({ wpctl = runner(world, own.environment, "wpctl", "WPCTL"), cli = runner(world, own.environment, "pw-cli", "PW_CLI"), dump = runner(world, own.environment, "pw-dump", "PW_DUMP"), metadata = runner(world, own.environment, "pw-metadata", "PW_METADATA") })
 	return ready(world, own)
 end
 for _, name in ipairs({ "pulse_audio", "pipewire" }) do
@@ -84,6 +88,11 @@ function CHECKS.volume(world, own, eq)
 	end)
 	assert(math.abs(level.volume - 0.4) < 0.001, level.volume)
 	eq(world.value(find(world.value(own.devices.list_outputs), "Made up headphones").find_level).volume, 1)
+	-- Which side is louder stays.
+	own.control("set-sink-volume", "headphones", "65536", "32768")
+	local headphones = find(world.value(own.devices.list_outputs), "Made up headphones")
+	world.value(function(told) return headphones.change_volume(0.5, told) end)
+	assert(own.control("get-sink-volume", "headphones"):find("32768.*16384"), own.control("get-sink-volume", "headphones"))
 	eq(world.ask(function(told) return speakers.change_volume(-1, told) end).is, "failed")
 	local microphone = world.value(own.devices.list_inputs)[1]
 	eq(microphone.name, "Made up microphone")

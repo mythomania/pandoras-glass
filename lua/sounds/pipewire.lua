@@ -1,10 +1,12 @@
--- pipewire_devices({ wpctl, dump, metadata }) -> the sounds.sound_devices.SoundDevices of PipeWire with WirePlumber. Each a Runner (repositories.running) of the program with that name; dump is
--- pw-dump and metadata pw-metadata. Their environment says which server: "XDG_RUNTIME_DIR=...", and "PIPEWIRE_REMOTE=..." if it has another name
+-- pipewire_devices({ wpctl, cli, dump, metadata }) -> the sounds.sound_devices.SoundDevices of PipeWire with WirePlumber. Each a Runner (repositories.running) of the program with that name; cli is
+-- pw-cli, dump pw-dump and metadata pw-metadata. Their environment says which server: "XDG_RUNTIME_DIR=...", and "PIPEWIRE_REMOTE=..." if it has another name
 --
+-- wpctl makes both sides equally loud when it sets a volume, so that is done with pw-cli: for a device by its route, which keeps it, and otherwise by the node.
 -- PipeWire gives a number to something else once what had it is gone, so before each change it is looked at whether it's still the same.
 local following = require("sounds.following")
 local json = require("web.json")
 local metadata_made = require("commands.made.pw_metadata")
+local pw_cli = require("commands.made.pw_cli")
 local pw_dump = require("commands.made.pw_dump")
 local results = require("results")
 local running = require("repositories.running")
@@ -16,7 +18,7 @@ local wpctl = require("commands.made.wpctl")
 --: local Steps = results.Steps
 --: local Fields = schema.Fields
 --: Fail = Function({ results.Trouble }, {})
---: Options = { wpctl = running.Runner, dump = running.Runner, metadata = running.Runner }
+--: Options = { wpctl = running.Runner, cli = running.Runner, dump = running.Runner, metadata = running.Runner }
 --: Levels = { find_level = Function({ results.Told(sound_devices.Level) }, { results.Running }), change_volume = Function({ Number, results.Told(results.Nothing) }, { results.Running }), change_is_muted = Function({ Boolean, results.Told(results.Nothing) }, { results.Running }) }
 -- serial: which one it is, for good. number: how the programs call it for now.
 --: Node = { number = Number, serial = Number, class = String, properties = Fields, params = Fields }
@@ -105,7 +107,32 @@ return function(options)
 			--: is(volume, Number)
 			--: is(told, results.Told(results.Nothing))
 			if not (volume >= 0) then return results.later(tools, told, results.failed("a volume can't be less than 0")) end
-			return doing(serial, function(number) return wpctl.set_volume.call({ wpctl.set_volume.raw(number), wpctl.set_volume.raw(("%.4f"):format(volume)) }) end)(told)
+			local steps = results.steps()
+			look(steps, told, function(state)
+				for _, node in ipairs(state.nodes) do
+					if node.serial == serial then
+						local fields, most, channels = schema.fields((schema.items(node.params.Props) or {})[1]) or NONE, 0, {}
+						--: is(channels, List(String))
+						local before = schema.items(fields.channelVolumes) or {}
+						for _, one in ipairs(before) do most = math.max(most, schema.number(one) or 0) end
+						for i, one in ipairs(before) do channels[i] = ("%.6f"):format(volume ^ 3 * (most > 0 and (schema.number(one) or 0) / most or 1)) end
+						local props = "{ channelVolumes = [ " .. table.concat(channels, " ") .. " ] }"
+						local to, param, content = node.number, "Props", props
+						local device, profile = schema.number(node.properties["device.id"]), schema.number(node.properties["card.profile.device"])
+						for _, one in ipairs(schema.items((device and state.devices[device] or NONE).Route) or {}) do
+							local route = schema.fields(one) or NONE
+							local index = schema.number(route.index)
+							if device and profile and index and schema.number(route.device) == profile then
+								to, param, content = device, "Route", ("{ index = %d device = %d props = %s save = true }"):format(index, profile, props)
+							end
+						end
+						return running.run(options.cli, steps, pw_cli.itself.call({ pw_cli.itself.raw("set-param"), pw_cli.itself.raw(tostring(to)), pw_cli.itself.raw(param), pw_cli.itself.raw(content) }), told,
+							function() told(results.nothing) end)
+					end
+				end
+				told(results.failed("it isn't there any more"))
+			end)
+			return steps.running
 		end, change_is_muted = function(whether, told)
 			--: is(whether, Boolean)
 			--: is(told, results.Told(results.Nothing))

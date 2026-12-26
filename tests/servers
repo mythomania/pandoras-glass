@@ -42,7 +42,7 @@ gnome-keyring GNOME_KEYRING=bin/gnome-keyring-daemon
 keepassxc KEEPASSXC_CLI=bin/keepassxc-cli
 dunst DUNST=bin/dunst DUNSTIFY=bin/dunstify
 ntfy-sh NTFY=bin/ntfy
-pipewire PIPEWIRE=bin/pipewire PIPEWIRE_PULSE=bin/pipewire-pulse PW_DUMP=bin/pw-dump PW_METADATA=bin/pw-metadata
+pipewire PIPEWIRE=bin/pipewire PIPEWIRE_PULSE=bin/pipewire-pulse PW_DUMP=bin/pw-dump PW_CLI=bin/pw-cli PW_METADATA=bin/pw-metadata
 wireplumber WIREPLUMBER=bin/wireplumber WPCTL=bin/wpctl
 pulseaudio PACTL=bin/pactl PACAT=bin/pacat
 sway SWAY=bin/sway
