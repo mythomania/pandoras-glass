@@ -95,6 +95,8 @@ Interlaced pictures contain the even lines of one moment and the odd lines of th
 - **Damaged pictures** are decoded strictly first. If that fails, they're decoded again without checks, and `picture.problem` says that a part may be broken. FFmpeg's documentation warns that valid parts can be reported as broken, so it can't be more specific. TIFF isn't decoded strictly, as FFmpeg then rejects valid files.
   Only the first picture of an animation is checked. Most formats can't detect a changed byte that still decodes.
 - **The number of repetitions of an animation** isn't known, because FFmpeg doesn't report it.
+- **Timing of animations** (`lua/picture/large.lua`): each picture is due at a time counted from the first one. The next 300 ms are decoded in advance, up to 32 MB, and pictures whose time has passed are skipped. If playback is more than 1 s late, it continues from the current picture. Nothing is decoded or drawn while the window is hidden. Durations of up to 10 ms count as 100 ms, as in Firefox and Chromium.
+- **Decoding only goes forward,** so requesting an earlier picture restarts at the first one. The process keeps up to 32 MB of recent pictures to avoid that. Anything else that reads all pictures, such as `lua/picture/solid.lua`, uses its own process. Animations keep their processes, up to 12 in total; at most four work at a time.
 - **Only JPEG can be decoded at a reduced size** (1/2, 1/4, 1/8). Other formats are decoded completely, also for a small version or a part.
 - **Starting the process takes about 25 ms,** most of the time for small files.
 
