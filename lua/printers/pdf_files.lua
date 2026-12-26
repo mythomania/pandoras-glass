@@ -1,0 +1,50 @@
+-- pdf_files(tools, folder) -> a printers.printer.Printer that puts each document into this folder, wherever that is, as a file with its title as the name.
+local folders = require("folders.folder")
+local printers = require("printers.printer")
+local results = require("results")
+
+-- What most folders take for a name, less ".pdf" and a number.
+local MOST_NAME = 240
+
+return function(tools, folder)
+	--: is(tools, results.Tools)
+	--: is(folder, folders.Folder)
+	return { print_pdf = function(document, told)
+		--: is(document, printers.Document)
+		--: is(told, results.Told(results.Nothing))
+		local problem = printers.problem_of_document(document)
+		if problem then return results.later(tools, told, results.failed(problem)) end
+		local title, steps = printers.shortened(document.title:gsub("[/%c]", "-"), MOST_NAME), results.steps()
+		if not title:find("%S") then title = "untitled" end
+		-- before: the name that couldn't be used the last time.
+		local function try(before)
+			--: is(before, Optional(String))
+			steps.now(results.list_all(folder.list, function(listed)
+				--: is(listed, results.Result(List(folders.Entry)))
+				if listed.is ~= "done" then return told(listed) end
+				local taken, number, name = {}, 1, title .. ".pdf"
+				--: is(taken, Set(String))
+				for _, one in ipairs(listed.value) do taken[one.name] = true end
+				while taken[name] do
+					number = number + 1
+					name = ("%s %d.pdf"):format(title, number)
+				end
+				steps.now(folder.add_file({ name = name, content = document.pdf }, function(added)
+					if added.is == "done" then return told(results.nothing) end
+					-- Somebody can have taken the name since. If they haven't, it's the same again.
+					if added.is == "failed" and before ~= name then return try(name) end
+					told(added)
+				end))
+			end))
+		end
+		--: is_function(try, { Optional(String) }, {})
+		try(nil)
+		return steps.running
+	end, list_problems = function(told)
+		return folder.list(function(listed)
+			local none = {}
+			--: is(none, List(String))
+			if listed.is == "done" then told(results.done(none)) else told(listed) end
+		end)
+	end }
+end
