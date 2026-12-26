@@ -5,7 +5,7 @@
 -- For epub:
 --   html.collect(reading, part, text, is_xhtml): adds what is in a page to a Reading (documents.source). Gives why, if it can't be read
 --   html.language(read) -> the Language, with this function for reading
---   html.written(blocks, lose, first_note) -> the blocks as HTML; lose(what, why); first_note: the number of the first note
+--   html.written(blocks, lose, first_note) -> the blocks as HTML; lose(what, why, content): as in a Loss of results; first_note: the number of the first note
 --   html.around(mark, under, lose), html.suggested(place, new_text, suggestion, written): as Markdown needs them, too
 --
 -- Notes and citations are written as pandoc and ebooks write them: role="doc-noteref" and epub:type, data-cites. <del> is a deletion that somebody can reject, and <s> is a text that is struck.
@@ -23,7 +23,7 @@ local M = {}
 --: local Mark = documents.Mark
 --: local Element = tags.Element
 --: local Reading = source.Reading
---: Lose = Function({ String, String }, {})
+--: Lose = Function({ String, String, Optional(String) }, {})
 
 M.FORMAT = { name = "HTML", file_extension = "html" } --: is(M.FORMAT, documents.Format)
 
@@ -413,7 +413,7 @@ function M.around(mark, under, lose)
 	elseif mark.is == "formula" then
 		if mark.notation == "MathML" then return { opening = "", closing = "", instead = mark.source } end
 		if mark.notation == "Office" then
-			lose("the formula " .. under, "HTML has no such formulas")
+			lose("a formula", "HTML has no such formulas", under)
 			return nil
 		end
 		return { opening = '<span class="math ' .. (mark.is_alone and "display" or "inline") .. '">', closing = "</span>", instead = tags.escaped((mark.is_alone and "\\[" or "\\(") .. mark.source .. (mark.is_alone and "\\]" or "\\)")) }
@@ -422,15 +422,15 @@ function M.around(mark, under, lose)
 		--: is(keys, List(String))
 		for _, one in ipairs(mark.cited) do
 			keys[#keys + 1] = one.key
-			if one.before .. one.after ~= "" and not under:find(one.after, 1, true) then lose("what is said with the citation of " .. one.key, "HTML only has what is cited") end
+			if one.before .. one.after ~= "" and not under:find(one.after, 1, true) then lose("what is said with a citation", "HTML only has what is cited", one.key) end
 		end
 		return both("span", ' class="citation" data-cites="' .. tags.escaped(table.concat(keys, " ")) .. '"')
 	elseif mark.is == "insertion" then return both("ins", person(mark))
 	elseif mark.is == "deletion" then return both("del", person(mark))
-	elseif mark.is == "comment" then lose("the comment " .. mark.text, "HTML has no comments for readers")
-	elseif mark.is == "tag" then lose("that " .. mark.name .. " is a tag", "HTML has none")
-	elseif mark.is == "embedded" then lose("what is seen from " .. mark.address, "nobody knows what that is without where it was")
-	elseif mark.is == "unknown" then lose(mark.what, "it wasn't understood when it was read")
+	elseif mark.is == "comment" then lose("a comment", "HTML has no comments for readers", mark.text)
+	elseif mark.is == "tag" then lose("that something is a tag", "HTML has none", mark.name)
+	elseif mark.is == "embedded" then lose("what is seen from somewhere else", "nobody knows what that is without where it was", mark.address)
+	elseif mark.is == "unknown" then lose("something", "it wasn't understood when it was read", mark.what)
 	else return nil end
 	return nil
 end
@@ -462,7 +462,7 @@ function M.written(blocks, lose, first_note)
 				end)
 				if own.is == "heading" then
 					local level = math.min(own.level, 6)
-					if own.level > 6 then lose(("level %d of %q"):format(own.level, own.text), "HTML has six") end
+					if own.level > 6 then lose(("level %d of a heading"):format(own.level), "HTML has six", own.text) end
 					put(indent .. "<h" .. level .. (own.name and ' id="' .. tags.escaped(own.name) .. '"' or "") .. ">" .. text .. "</h" .. level .. ">\n")
 				elseif own.is == "code" then put(indent .. "<pre><code" .. (own.language and ' class="language-' .. tags.escaped(own.language) .. '"' or "") .. ">" .. text .. (own.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n")
 				else put(indent .. "<p>" .. text .. "</p>\n") end
@@ -506,7 +506,7 @@ function M.written(blocks, lose, first_note)
 				end
 				put(indent .. "</table>\n")
 			elseif block.is == "line" then put(indent .. "<hr/>\n")
-			elseif block.is == "unknown" then lose(block.what, "it wasn't understood when it was read")
+			elseif block.is == "unknown" then lose("something", "it wasn't understood when it was read", block.what)
 			else continue end
 		end
 	end
@@ -653,7 +653,7 @@ function M.writer(tools)
 		--: is(told, results.Told(results.WithLosses(String)))
 		local losses = {}
 		--: is(losses, List(results.Loss))
-		local text = M.written(new.blocks, function(what, why) losses[#losses + 1] = { what = what, why = why } end, 1)
+		local text = M.written(new.blocks, function(what, why, content) losses[#losses + 1] = { what = what, content = content, why = why } end, 1)
 		return results.later(tools, told, results.with_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. tags.escaped(new.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", losses))
 	end }
 end

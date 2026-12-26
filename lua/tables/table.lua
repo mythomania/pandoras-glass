@@ -8,6 +8,7 @@
 --   Row: values: one for each column, or more or less where the source has more or less. It is as it was when it was told
 --     change(values, told): tells the new Row. Only what is another value then is written. Fails if somebody else has changed or removed the row since, so nothing is lost that nobody has seen. nil if that can't be done
 --     remove(told): likewise
+--     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
 --   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes"; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
 --     "2024-01-31T08:00:00", without a time zone; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
 --   Condition: what is in the column with this number (1 is the first) "is" this value, "is not", is "below" or "above" it, or "contains" this text. All values have an order: nothing, false, true,
@@ -28,12 +29,12 @@ local M = {}
 
 --: local Running = results.Running
 --: Nothing = { is = "nothing" }
---: Bytes = { is = "bytes", bytes = String }
---: Integer = { is = "integer", digits = String }
---: Moment = { is = "moment", text = String }
---: Formula = { is = "formula", source = String, result = Optional(Value) }
+--: Bytes = { is = "bytes", bytes = results.Content(String) }
+--: Integer = { is = "integer", digits = results.Content(String) }
+--: Moment = { is = "moment", text = results.Content(String) }
+--: Formula = { is = "formula", source = results.Content(String), result = Optional(Value) }
 --: Special = OneOf(Nothing, Bytes, Integer, Moment, Formula)
---: Value = OneOf(String, Number, Boolean, Special)
+--: Value = OneOf(results.Content(String), Number, Boolean, Special)
 --: Kind = OneOf("text", "number", "boolean", "nothing", "bytes", "integer", "moment", "formula")
 --: Column = { name = String }
 --: Row = { values = List(Value), change = Optional(Function({ List(Value), results.Told(Row) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })) }

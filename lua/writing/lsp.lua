@@ -1,29 +1,39 @@
 -- Help while writing from a language server (Language Server Protocol 3.17), which is a program that is spoken with.
 --
---   lsp.helper({ tools, reach, folder, path, languages, patience_ms }) -> a helper.Helper
---     reach: starts the server (linux.speaking). It's started with the first text, and again after it ended. folder: with the files that belong together; path: where that is on this machine, as the server
---       reads them itself. languages: what the server calls the language of a file, by its extension without the dot. patience_ms: how long it may take to say what is wrong. A server that is asked says so when
+--   lsp.helper({ tools, program, call, folder, place, work, languages, patience_ms }) -> a helper.Helper
+--     program: the server, which has to be shut in (linux.commands), as it reads texts of strangers and can do whatever it wants: else each open fails. It gets no network, and of the files only these:
+--     folder: with the files that belong together; place: the same, for the server, which reads them itself. "read" is enough. work: where it runs, with its settings and what it notes: its HOME.
+--     call: how it's started, with whatever else it's to be given. It's started with the first text, and again after it ended
+--     languages: what the server calls the language of a file, by its extension without the dot. patience_ms: how long it may take to say what is wrong. A server that is asked says so when
 --       nothing is; one that only says so by itself needn't (lua-language-server doesn't), so then nobody knows whether it still looks
 --
--- What the server can't do is nil in its OpenTexts. What it wants to change by itself, or to have shown, is refused. A server is a program of its own that can do all that the user may, if nobody shuts it in.
+-- Nothing is told that is about another version of the text. A server that names the version of what it says is taken at its word. One that can be asked is asked (textDocument/diagnostic). Of one that does neither
+-- (harper-ls) nobody knows which version it means, unless it has only ever seen one: so for each changed text whose problems are asked for, another one is started that sees nothing but that.
+-- What the server can't do is nil in its OpenTexts. What it wants to change by itself, or to have shown, is refused. Why it refuses something isn't told in its words, as they can have the text in them.
 local folders = require("folders.folder")
 local helpers = require("writing.helper")
+local commands = require("linux.commands")
 local json = require("web.json")
+local places_of = require("commands.places")
 local results = require("results")
 local rpc = require("net.rpc")
 local schema = require("net.schema")
-local streams = require("net.streams")
+local words = require("commands.words")
 
 local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: Options = { tools = results.Tools, reach = streams.Reach, folder = folders.Folder, path = String, languages = Map(String, String), patience_ms = Number }
---: Session = { peer = rpc.Peer, link = streams.Link, can = Fields, is_utf8 = Boolean, texts = Map(String, Text), stops = Set(Function({}, {})) }
--- A text that the server has open. problems: what it said about this version; nil until it did. waiting: for that
---: Text = { version = Number, content = String, problems = Optional(List(Json)), waiting = List(Function({ List(Json) }, {})) }
+--: Options = { tools = results.Tools, program = commands.Program, call = words.Call, folder = folders.Folder, place = places_of.Place, work = places_of.Place, languages = Map(String, String), patience_ms = Number }
+-- A server that runs. can: nil until it has said so
+--: Server = { peer = rpc.Peer, stop = Function({}, {}) }
+-- versions: the last one of each text that was ever open, as a text that is opened again must not have one that was there before. count_changes: how often any text was opened, changed or closed. is_versionless: whether it
+-- has said something without a version
+--: Session = { peer = rpc.Peer, stop = Function({}, {}), can = Fields, is_utf8 = Boolean, texts = Map(String, Text), versions = Map(String, Number), count_changes = Number, is_versionless = Boolean, stops = Set(Function({}, {})) }
+-- A text that the server has open. problems: what it said about this version; nil until it did. waiting: for that. look: ends the server that looks at this version alone
+--: Text = { uri = String, language = String, version = Number, content = String, problems = Optional(List(Json)), waiting = List(Function({ List(Json) }, {})), look = Optional(Function({}, {})) }
 --: Opened = Function({ Optional(Session), String }, {})
---: Spot = { uri = String, range = Json, text = String }
+--: Spot = { uri = String, version = Optional(Number), range = Json, text = String }
 
 local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
 local NOTHING = {} --: is(NOTHING, Fields)
@@ -82,8 +92,8 @@ end
 --: is_function(byte_of, { String, Optional(Json), Boolean }, { Number })
 
 -- Messages have their length before them (the base protocol).
-local function framed(emit)
-	--: is(emit, Function({ String }, {}))
+local function framed(emit, fail)
+	--: is(emit, Function({ String }, {})); is(fail, Function({}, {}))
 	local kept = ""
 	return function(data)
 		--: is(data, String)
@@ -92,7 +102,7 @@ local function framed(emit)
 			local head, at = kept:match("^(.-)\r\n\r\n()")
 			if not head or not at then return end
 			local length = tonumber(("\r\n" .. head:lower()):match("\r\ncontent%-length:%s*(%d+)") or "")
-			if not length then error("a message without its length", 0) end
+			if not length then return fail() end
 			if #kept < at + length - 1 then return end
 			local message = kept:sub(at, at + length - 1)
 			kept = kept:sub(at + length)
@@ -100,12 +110,12 @@ local function framed(emit)
 		end
 	end
 end
---: is_function(framed, { Function({ String }, {}) }, { Function({ String }, {}) })
+--: is_function(framed, { Function({ String }, {}), Function({}, {}) }, { Function({ String }, {}) })
 
 function M.helper(options)
 	--: is(options, Options)
 	local tools = options.tools
-	local before = "file://" .. escaped((options.path:gsub("/$", ""))) .. "/"
+	local before = "file://" .. escaped((options.place.path:gsub("/$", ""))) .. "/"
 	local function uri_of(name) return before .. escaped(name) end
 	--: is_function(uri_of, { String }, { String })
 	local function plain_uri(uri) return (uri:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)) end
@@ -118,20 +128,127 @@ function M.helper(options)
 	end
 	--: is_function(name_of, { String }, { Optional(String) })
 
-	local session, opening, is_closed = nil, nil, false
-	--: is(session, Optional(Session)); is(opening, Optional(List(Opened)))
-	local function lost(own, why)
-		--: is(own, Optional(Session)); is(why, String)
-		if session == own then session = nil end
-		if own then
-			own.peer.fail()
-			for stop in pairs(own.stops) do stop() end
+	local session, opening, stop_opening, is_closed = nil, nil, nil, false
+	--: is(session, Optional(Session)); is(opening, Optional(List(Opened))); is(stop_opening, Optional(Function({}, {})))
+	local function forget(own)
+		--: is(own, Session)
+		for stop in pairs(own.stops) do stop() end
+		for _, text in pairs(own.texts) do
+			local look = text.look
+			if look then look() end
 		end
-		local waiting = opening
-		opening = nil
+	end
+	--: is_function(forget, { Session }, {})
+	local function lost(why)
+		--: is(why, String)
+		local own, waiting = session, opening
+		session, opening = nil, nil
+		if own then forget(own) end
 		for _, one in ipairs(waiting or {}) do one(nil, why) end
 	end
-	--: is_function(lost, { Optional(Session), String }, {})
+	--: is_function(lost, { String }, {})
+
+	-- Starts a server. heard(method, params): it said something by itself. ended(why): once, unless it was stopped. ready(server, what it can do)
+	local function launch(heard, ended, ready)
+		--: is(heard, Function({ String, Fields }, {})); is(ended, Function({ String }, {})); is(ready, Function({ Server, Fields }, {}))
+		local program, given, is_over = options.program, {}, false
+		--: is(given, List(places_of.Place))
+		for _, one in ipairs(options.call.places) do given[#given + 1] = one end
+		given[#given + 1] = options.place
+		local peer, stop = nil, nil
+		--: is(peer, Optional(rpc.Peer)); is(stop, Optional(Function({}, {})))
+		local function finish(why)
+			--: is(why, Optional(String))
+			if is_over then return end
+			is_over = true
+			local own_peer, own_stop = peer, stop
+			if own_stop then own_stop() end
+			if own_peer then own_peer.fail() end
+			if why then ended(why) end
+		end
+		--: is_function(finish, { Optional(String) }, {})
+		local push = framed(function(message) if peer and not is_over then peer.got(message) end end, function() finish("the server said something that isn't in the protocol") end)
+		local run, why = program:run({ program = options.call.program, words = options.call.words, places = given }, { directory = options.work, environment = { "HOME=" .. options.work.path }, input = true, network = false, notes_files = nil }, {
+			output = function(bytes) if not is_over then push(bytes) end end, said = nil, ended = function() finish("the server ended") end })
+		if not run then
+			tools.wake(function() finish(why or "the server can't be started") end, tools.now_ms())
+			return function() finish(nil) end
+		end
+		local own_run = run
+		stop = function()
+			own_run:finish_input()
+			own_run:stop()
+		end
+		local root = before:gsub("/$", "")
+		local new = rpc.peer(function(text) own_run:write("Content-Length: " .. #text .. "\r\n\r\n" .. text) end, heard, function(method, params)
+			--: is(method, String); is(params, Fields)
+			-- What it asks: nothing is set, and what it wants to be told of is taken note of.
+			if method == "workspace/configuration" then
+				local answers = {}
+				--: is(answers, List(Json))
+				for i in ipairs(items_of(params.items) or {}) do answers[i] = NULL end
+				return list(answers)
+			elseif method == "client/registerCapability" or method == "client/unregisterCapability" or method == "window/workDoneProgress/create" or method == "window/showMessageRequest" then return NULL
+			elseif method == "workspace/applyEdit" then return object({ applied = false })
+			elseif method == "workspace/workspaceFolders" then return list({ object({ uri = root, name = "folder" }) }) end
+			return nil
+		end)
+		peer = new
+		local yes, markdown = true, list({ "markdown", "plaintext" })
+		new.ask("initialize", { processId = NULL, clientInfo = object({ name = "everything" }), rootUri = root, workspaceFolders = list({ object({ uri = root, name = "folder" }) }), capabilities = object({
+			general = object({ positionEncodings = list({ "utf-8", "utf-16" }) }), workspace = object({ configuration = yes, workspaceFolders = yes }),
+			textDocument = object({ publishDiagnostics = object({ versionSupport = yes }), diagnostic = object({}), hover = object({ contentFormat = markdown }), definition = object({}), references = object({}), rename = object({ prepareSupport = false }),
+				completion = object({ completionItem = object({ snippetSupport = false, documentationFormat = markdown }) }), codeAction = object({ codeActionLiteralSupport = object({ codeActionKind = object({ valueSet = list({ "quickfix" }) }) }) }) }),
+		}) }, function(result, failure)
+			if is_over then return end
+			local about = fields_of(result)
+			if failure or not about then return finish("the server didn't begin") end
+			new.note("initialized", {})
+			ready({ peer = new, stop = function() finish(nil) end }, fields_of(about.capabilities) or NOTHING)
+		end)
+		return function() finish(nil) end
+	end
+	--: is_function(launch, { Function({ String, Fields }, {}), Function({ String }, {}), Function({ Server, Fields }, {}) }, { Function({}, {}) })
+
+	local function opened_in(peer, text, version)
+		--: is(peer, rpc.Peer); is(text, Text); is(version, Number)
+		peer.note("textDocument/didOpen", { textDocument = object({ uri = text.uri, languageId = text.language, version = version, text = text.content }) })
+	end
+	--: is_function(opened_in, { rpc.Peer, Text, Number }, {})
+	local function accept(text, version, problems)
+		--: is(text, Text); is(version, Number); is(problems, List(Json))
+		if text.version ~= version then return end
+		text.problems = problems
+		local all = text.waiting
+		text.waiting = {}
+		for _, one in ipairs(all) do one(problems) end
+	end
+	--: is_function(accept, { Text, Number, List(Json) }, {})
+	-- Asks a server that has never seen another version of this text.
+	local function look_at(own, text)
+		--: is(own, Session); is(text, Text)
+		if text.look then return end
+		local version, stop = text.version, nil
+		--: is(stop, Optional(Function({}, {})))
+		local function finish()
+			local own_stop = stop
+			stop, text.look = nil, nil
+			if own_stop then own_stop() end
+		end
+		--: is_function(finish, {}, {})
+		stop = launch(function(method, params)
+			--: is(method, String); is(params, Fields)
+			if not stop or method ~= "textDocument/publishDiagnostics" or plain_uri(text_of(params.uri) or "") ~= plain_uri(text.uri) then return end
+			finish()
+			accept(text, version, items_of(params.diagnostics) or {})
+		end, finish, function(server)
+			for _, one in pairs(own.texts) do if one ~= text then opened_in(server.peer, one, 1) end end
+			opened_in(server.peer, text, 1)
+		end)
+		text.look = finish
+		tools.wake(function() if text.look == finish then finish() end end, tools.now_ms() + options.patience_ms)
+	end
+	--: is_function(look_at, { Session, Text }, {})
 
 	local function connect(done)
 		--: is(done, Opened)
@@ -142,59 +259,26 @@ function M.helper(options)
 			return
 		end
 		opening = { done }
-		options.reach.open(function(stream, why)
-			if not stream then return lost(nil, why or "it can't be started") end
-			local own = nil
-			--: is(own, Optional(Session))
-			local peer = nil
-			--: is(peer, Optional(rpc.Peer))
-			local link = streams.link(stream, { got = framed(function(message) if peer then peer.got(message) end end), ended = function(reason)
-				if own then lost(own, reason == "closed" and "the server ended" or reason) else lost(nil, reason == "closed" and "the server ended" or reason) end
-			end })
-			local new = rpc.peer(function(text) link:send("Content-Length: " .. #text .. "\r\n\r\n" .. text) end, function(method, params)
-				--: is(method, String); is(params, Fields)
-				if method ~= "textDocument/publishDiagnostics" or not own then return end
-				local text = own.texts[plain_uri(text_of(params.uri) or "")]
-				local version = number_of(params.version)
-				if not text or version and version ~= text.version then return end
-				local problems = items_of(params.diagnostics) or {}
-				text.problems = problems
-				local all = text.waiting
-				text.waiting = {}
-				for _, one in ipairs(all) do one(problems) end
-			end, function(method, params)
-				--: is(method, String); is(params, Fields)
-				-- What it asks: nothing is set, and what it wants to be told of is taken note of.
-				if method == "workspace/configuration" then
-					local answers = {}
-					--: is(answers, List(Json))
-					for i in ipairs(items_of(params.items) or {}) do answers[i] = NULL end
-					return list(answers)
-				elseif method == "client/registerCapability" or method == "client/unregisterCapability" or method == "window/workDoneProgress/create" or method == "window/showMessageRequest" then return NULL
-				elseif method == "workspace/applyEdit" then return object({ applied = false })
-				elseif method == "workspace/workspaceFolders" then return list({ object({ uri = before:gsub("/$", ""), name = "folder" }) }) end
-				return nil
-			end)
-			peer = new
-			local root = before:gsub("/$", "")
-			local yes, markdown = true, list({ "markdown", "plaintext" })
-			new.ask("initialize", { processId = NULL, clientInfo = object({ name = "everything" }), rootUri = root, workspaceFolders = list({ object({ uri = root, name = "folder" }) }), capabilities = object({
-				general = object({ positionEncodings = list({ "utf-8", "utf-16" }) }), workspace = object({ configuration = yes, workspaceFolders = yes }),
-				textDocument = object({ publishDiagnostics = object({ versionSupport = yes }), diagnostic = object({}), hover = object({ contentFormat = markdown }), definition = object({}), references = object({}), rename = object({ prepareSupport = false }),
-					completion = object({ completionItem = object({ snippetSupport = false, documentationFormat = markdown }) }), codeAction = object({ codeActionLiteralSupport = object({ codeActionKind = object({ valueSet = list({ "quickfix" }) }) }) }) }),
-			}) }, function(result, failure)
-				if failure then return lost(nil, failure.message) end
-				local about = fields_of(result)
-				if not about then return end
-				local can = fields_of(about.capabilities) or NOTHING
-				local made = { peer = new, link = link, can = can, is_utf8 = can.positionEncoding == "utf-8", texts = {}, stops = {} }
-				--: is(made, Session)
-				own, session = made, made
-				new.note("initialized", {})
-				local all = opening
-				opening = nil
-				for _, one in ipairs(all or {}) do one(made, "") end
-			end)
+		local own = nil
+		--: is(own, Optional(Session))
+		stop_opening = launch(function(method, params)
+			--: is(method, String); is(params, Fields)
+			local known = own
+			if method ~= "textDocument/publishDiagnostics" or not known then return end
+			local version, text = number_of(params.version), known.texts[plain_uri(text_of(params.uri) or "")]
+			if not version then known.is_versionless = true end
+			if not text then return end
+			if version then accept(text, version, items_of(params.diagnostics) or {})
+			-- It has seen no other one yet.
+			elseif text.version == 1 then accept(text, 1, items_of(params.diagnostics) or {})
+			elseif #text.waiting > 0 then look_at(known, text) end
+		end, lost, function(server, can)
+			local made = { peer = server.peer, stop = server.stop, can = can, is_utf8 = can.positionEncoding == "utf-8", texts = {}, versions = {}, count_changes = 0, is_versionless = false, stops = {} }
+			--: is(made, Session)
+			own, session = made, made
+			local all = opening
+			opening = nil
+			for _, one in ipairs(all or {}) do one(made, "") end
 		end)
 	end
 	--: is_function(connect, { Opened }, {})
@@ -210,8 +294,8 @@ function M.helper(options)
 			is_over = true
 			if failure then
 				-- -32801: the text changed; -32802: it has better things to do; -32002: it isn't ready yet (3.17, "Response Message").
-				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ is = "not now", why = failure.message, again_in_ms = 500 }) end
-				return told(results.failed(failure.message))
+				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ is = "not now", why = "the server isn't ready for this yet", again_in_ms = 500 }) end
+				return told(results.failed(("the server refused this (%d)"):format(failure.code)))
 			end
 			if result == nil then return told({ is = "not now", why = "the server ended", again_in_ms = nil }) end
 			next_(result)
@@ -265,12 +349,20 @@ function M.helper(options)
 	end
 	--: is_function(read_files, { Session, List(String), results.Steps, Function({ results.Trouble }, {}), Function({ Map(String, String) }, {}) }, {})
 
-	local function changes_of(own, spots, steps, fail, next_)
-		--: is(own, Session); is(spots, List(Spot)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(helpers.TextChange) }, {}))
-		local uris = {}
+	-- count: own.count_changes when it was asked. The places are only right for the texts as they were then.
+	local function changes_of(own, spots, count, steps, fail, next_)
+		--: is(own, Session); is(spots, List(Spot)); is(count, Number); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(helpers.TextChange) }, {}))
+		local uris, is_other = {}, own.count_changes ~= count
 		--: is(uris, List(String))
-		for i, one in ipairs(spots) do uris[i] = one.uri end
+		for i, one in ipairs(spots) do
+			uris[i] = one.uri
+			local open = own.texts[plain_uri(one.uri)]
+			is_other = is_other or one.version ~= nil and open ~= nil and one.version ~= open.version
+		end
+		local function changed() fail({ is = "not now", why = "a text was changed while the server answered", again_in_ms = 0 }) end
+		if is_other then return changed() end
 		read_files(own, uris, steps, fail, function(contents)
+			if own.count_changes ~= count then return changed() end
 			local changes = {}
 			--: is(changes, List(helpers.TextChange))
 			for _, one in ipairs(spots) do
@@ -280,29 +372,30 @@ function M.helper(options)
 			next_(changes)
 		end)
 	end
-	--: is_function(changes_of, { Session, List(Spot), results.Steps, Function({ results.Trouble }, {}), Function({ List(helpers.TextChange) }, {}) }, {})
+	--: is_function(changes_of, { Session, List(Spot), Number, results.Steps, Function({ results.Trouble }, {}), Function({ List(helpers.TextChange) }, {}) }, {})
 
 	-- All texts of a WorkspaceEdit; nil if it also makes, renames or removes files.
 	local function spots_of(value)
 		--: is(value, Optional(Json))
 		local edit, spots = fields_of(value) or NOTHING, {}
 		--: is(spots, List(Spot))
-		local function add(uri, edits)
-			--: is(uri, String); is(edits, Optional(Json))
+		local function add(uri, version, edits)
+			--: is(uri, String); is(version, Optional(Number)); is(edits, Optional(Json))
 			for _, one in ipairs(items_of(edits) or {}) do
 				local own = fields_of(one) or NOTHING
-				spots[#spots + 1] = { uri = uri, range = own.range or NULL, text = text_of(own.newText) or "" }
+				spots[#spots + 1] = { uri = uri, version = version, range = own.range or NULL, text = text_of(own.newText) or "" }
 			end
 		end
-		--: is_function(add, { String, Optional(Json) }, {})
+		--: is_function(add, { String, Optional(Number), Optional(Json) }, {})
 		local changes, listed = fields_of(edit.changes) or NOTHING, items_of(edit.documentChanges)
 		if listed then
 			for _, one in ipairs(listed) do
 				local own = fields_of(one) or NOTHING
 				if own.kind ~= nil then return nil end
-				add(text_of((fields_of(own.textDocument) or NOTHING).uri) or "", own.edits)
+				local about = fields_of(own.textDocument) or NOTHING
+				add(text_of(about.uri) or "", number_of(about.version), own.edits)
 			end
-		else for _, uri in ipairs(schema.sorted(changes)) do add(uri, changes[uri]) end end
+		else for _, uri in ipairs(schema.sorted(changes)) do add(uri, nil, changes[uri]) end end
 		return spots
 	end
 	--: is_function(spots_of, { Optional(Json) }, { Optional(List(Spot)) })
@@ -328,7 +421,7 @@ function M.helper(options)
 
 	local function text_of_session(own, name, text)
 		--: is(own, Session); is(name, String); is(text, Text)
-		local uri, content, version = uri_of(name), text.content, text.version
+		local uri, content, version = text.uri, text.content, text.version
 		local document = object({ uri = uri })
 		local function is_current() return session == own and own.texts[plain_uri(uri)] == text and text.version == version end
 		--: is_function(is_current, {}, { Boolean })
@@ -337,6 +430,17 @@ function M.helper(options)
 			return results.failed("this text was changed or closed since")
 		end
 		--: is_function(trouble, {}, { results.Trouble })
+		-- As ask, but an answer that comes after this text has changed is one about another. next(the answer, own.count_changes when it was asked)
+		local function ask_now(method, params, told, next_)
+			--: is(method, String); is(params, Fields); is(told, results.Told(T)); is(next_, Function({ Json, Number }, {}))
+			if not is_current() then return results.later(tools, told, trouble()) end
+			local count = own.count_changes
+			return ask(own, method, params, told, function(answer)
+				if not is_current() then return told(trouble()) end
+				next_(answer, count)
+			end)
+		end
+		--: is_function(ask_now, { String, Fields, results.Told(T), Function({ Json, Number }, {}) }, { results.Running })
 		local function where(at_byte) return object({ uri = uri }), position_of(content, at_byte, own.is_utf8) end
 		--: is_function(where, { Number }, { Json, Json })
 		local function has(what) return own.can[what] ~= nil and own.can[what] ~= false and not (type(own.can[what]) == "table" and fields_of(own.can[what]) == nil) end
@@ -346,21 +450,20 @@ function M.helper(options)
 			--: is(method, String); is(more, Fields)
 			return function(at_byte, told)
 				--: is(at_byte, Number); is(told, results.Told(List(helpers.TextPlace)))
-				if not is_current() then return results.later(tools, told, trouble()) end
 				local steps = results.steps()
 				local params = { textDocument = document, position = position_of(content, at_byte, own.is_utf8) }
 				--: is(params, Fields)
 				for key, value in pairs(more) do params[key] = value end
-				steps.now(ask(own, method, params, told, function(result)
+				steps.now(ask_now(method, params, told, function(result, count)
 					local spots, found = {}, items_of(result) or { result }
 					--: is(spots, List(Spot))
 					for _, one in ipairs(found) do
 						local at = fields_of(one) or NOTHING
 						-- A LocationLink has other names.
 						local target = text_of(at.uri) or text_of(at.targetUri)
-						if target then spots[#spots + 1] = { uri = target, range = at.range or at.targetSelectionRange or NULL, text = "" } end
+						if target then spots[#spots + 1] = { uri = target, version = nil, range = at.range or at.targetSelectionRange or NULL, text = "" } end
 					end
-					changes_of(own, spots, steps, told, function(changes)
+					changes_of(own, spots, count, steps, told, function(changes)
 						local all, seen = {}, {}
 						--: is(all, List(helpers.TextPlace)); is(seen, Set(String))
 						for _, one in ipairs(changes) do
@@ -391,7 +494,7 @@ function M.helper(options)
 				--: is(none, List(helpers.Fix))
 				if not has("codeActionProvider") then return results.later(tools, told, results.done(none)) end
 				local steps = results.steps()
-				steps.now(ask(own, "textDocument/codeAction", { textDocument = document, range = said.range or NULL, context = object({ diagnostics = list({ value }), only = list({ "quickfix" }) }) }, told, function(result)
+				steps.now(ask_now("textDocument/codeAction", { textDocument = document, range = said.range or NULL, context = object({ diagnostics = list({ value }), only = list({ "quickfix" }) }) }, told, function(result, count)
 					local all, left = {}, items_of(result) or {}
 					--: is(all, List(helpers.Fix))
 					local function go(i)
@@ -402,7 +505,7 @@ function M.helper(options)
 						local spots = action.edit ~= nil and spots_of(action.edit)
 						-- What the server would do by itself, such as adding a word to its own dictionary, isn't a change of the text.
 						if not spots or #spots == 0 then return go(i + 1) end
-						changes_of(own, spots, steps, told, function(changes)
+						changes_of(own, spots, count, steps, told, function(changes)
 							all[#all + 1] = { title = text_of(action.title) or "", changes = changes }
 							go(i + 1)
 						end)
@@ -429,7 +532,7 @@ function M.helper(options)
 				told(results.done(all))
 			end
 			--: is_function(tell, { List(Json) }, {})
-			if has("diagnosticProvider") then return ask(own, "textDocument/diagnostic", { textDocument = document }, told, function(result) tell(items_of((fields_of(result) or NOTHING).items) or {}) end) end
+			if has("diagnosticProvider") then return ask_now("textDocument/diagnostic", { textDocument = document }, told, function(result) tell(items_of((fields_of(result) or NOTHING).items) or {}) end) end
 			local is_over = false
 			local function finish(result)
 				--: is(result, results.Trouble)
@@ -451,6 +554,7 @@ function M.helper(options)
 			else
 				own.stops[stop] = true
 				text.waiting[#text.waiting + 1] = hear
+				if own.is_versionless and version ~= 1 then look_at(own, text) end
 				-- It says so by itself when it has looked, and never that it won't.
 				tools.wake(function()
 					own.stops[stop] = nil
@@ -465,22 +569,25 @@ function M.helper(options)
 			--: is(new, String); is(told, results.Told(helpers.OpenText))
 			if not is_current() then return results.later(tools, told, trouble()) end
 			text.content, text.version, text.problems = new, text.version + 1, nil
-			local waiting = text.waiting
-			text.waiting = {}
+			local waiting, look = text.waiting, text.look
+			text.waiting, own.versions[plain_uri(uri)], own.count_changes = {}, text.version, own.count_changes + 1
+			if look then look() end
 			own.peer.note("textDocument/didChange", { textDocument = object({ uri = uri, version = text.version }), contentChanges = list({ object({ text = new }) }) })
 			for _, one in ipairs(waiting) do one({}) end
 			return results.later(tools, told, results.done(text_of_session(own, name, text)))
 		end, close = function(told)
 			if is_current() then
-				own.texts[plain_uri(uri)] = nil
+				local waiting, look = text.waiting, text.look
+				own.texts[plain_uri(uri)], text.waiting, own.count_changes = nil, {}, own.count_changes + 1
+				if look then look() end
+				for _, one in ipairs(waiting) do one({}) end
 				own.peer.note("textDocument/didClose", { textDocument = document })
 			end
 			return results.later(tools, told, results.nothing)
 		end, complete = has("completionProvider") and function(at_byte, told)
 			--: is(at_byte, Number); is(told, results.Told(List(helpers.Completion)))
-			if not is_current() then return results.later(tools, told, trouble()) end
 			local own_document, position = where(at_byte)
-			return ask(own, "textDocument/completion", { textDocument = own_document, position = position }, told, function(answer)
+			return ask_now("textDocument/completion", { textDocument = own_document, position = position }, told, function(answer)
 				local all, found = {}, items_of(answer) or items_of((fields_of(answer) or NOTHING).items) or {}
 				--: is(all, List(helpers.Completion))
 				-- What stands there already of the word: a server that doesn't say what is to be replaced means that.
@@ -507,19 +614,17 @@ function M.helper(options)
 		end or nil, find_definitions = has("definitionProvider") and places("textDocument/definition", {}) or nil, find_uses = has("referencesProvider") and places("textDocument/references", { context = object({ includeDeclaration = true }) }) or nil,
 		explain = has("hoverProvider") and function(at_byte, told)
 			--: is(at_byte, Number); is(told, results.Told(String))
-			if not is_current() then return results.later(tools, told, trouble()) end
 			local own_document, position = where(at_byte)
-			return ask(own, "textDocument/hover", { textDocument = own_document, position = position }, told, function(answer) told(results.done(said_in((fields_of(answer) or NOTHING).contents))) end)
+			return ask_now("textDocument/hover", { textDocument = own_document, position = position }, told, function(answer) told(results.done(said_in((fields_of(answer) or NOTHING).contents))) end)
 		end or nil, rename = has("renameProvider") and function(renaming, told)
 			--: is(renaming, helpers.Renaming); is(told, results.Told(List(helpers.TextChange)))
-			if not is_current() then return results.later(tools, told, trouble()) end
 			local steps = results.steps()
 			local own_document, position = where(renaming.at_byte)
-			steps.now(ask(own, "textDocument/rename", { textDocument = own_document, position = position, newName = renaming.new_name }, told, function(answer)
+			steps.now(ask_now("textDocument/rename", { textDocument = own_document, position = position, newName = renaming.new_name }, told, function(answer, count)
 				local spots = spots_of(answer)
 				if not spots then return told(results.failed("files would have to be renamed for this, too")) end
 				if #spots == 0 then return told(results.failed("there is nothing here that could be renamed")) end
-				changes_of(own, spots, steps, told, function(changes)
+				changes_of(own, spots, count, steps, told, function(changes)
 					if #changes < #spots then return told(results.failed("something would have to change outside of the folder")) end
 					told(results.done(changes))
 				end)
@@ -534,6 +639,7 @@ function M.helper(options)
 	return { open = function(new, told)
 		--: is(new, helpers.NewText); is(told, results.Told(helpers.OpenText))
 		if is_closed then return results.later(tools, told, results.failed("it's closed")) end
+		if not options.program.is_shut_in then return results.later(tools, told, results.failed("a language server has to be shut in")) end
 		local is_over = false
 		local function finish(result)
 			--: is(result, results.Result(helpers.OpenText))
@@ -547,24 +653,23 @@ function M.helper(options)
 				if is_over then return end
 				if not own then return finish({ is = "not now", why = why, again_in_ms = nil }) end
 				local uri = uri_of(new.name)
-				if own.texts[plain_uri(uri)] then return finish(results.failed(new.name .. " is open already")) end
-				local text = { version = 1, content = new.content, problems = nil, waiting = {} }
+				local key = plain_uri(uri)
+				if own.texts[key] then return finish(results.failed(new.name .. " is open already")) end
+				local version = (own.versions[key] or 0) + 1
+				local text = { uri = uri, language = options.languages[new.name:match("%.([^./]+)$") or ""] or "plaintext", version = version, content = new.content, problems = nil, waiting = {}, look = nil }
 				--: is(text, Text)
-				own.texts[plain_uri(uri)] = text
-				own.peer.note("textDocument/didOpen", { textDocument = object({ uri = uri, languageId = options.languages[new.name:match("%.([^./]+)$") or ""] or "plaintext", version = 1, text = new.content }) })
+				own.texts[key], own.versions[key], own.count_changes = text, version, own.count_changes + 1
+				opened_in(own.peer, text, version)
 				finish(results.done(text_of_session(own, new.name, text)))
 			end)
 		end, tools.now_ms())
 		return { stop = function() tools.wake(function() finish({ is = "stopped" }) end, tools.now_ms()) end }
 	end, close = function(told)
 		is_closed = true
-		local own = session
-		if not own then return results.later(tools, told, results.nothing) end
 		-- Without "shutdown": some servers take that only without the empty parameters that net.rpc sends. Its input ends, and that ends it, too.
-		session = nil
-		own.link:close()
-		own.peer.fail()
-		for stop in pairs(own.stops) do stop() end
+		local stop = stop_opening
+		if stop then stop() end
+		lost("it's closed")
 		return results.later(tools, told, results.nothing)
 	end }
 end

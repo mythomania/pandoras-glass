@@ -88,12 +88,24 @@ local function runner_of(options)
 	return running.new({ tools = options.tools, program = options.program, place = options.work.place, environment = {}, is_busy = function() return false end })
 end
 
+-- What it says about a mistake has the text in which it is, and why something failed is for everyone to see. Only where it is comes along.
+local function without_text(fail)
+	--: is(fail, Function({ results.Trouble }, {}))
+	return function(trouble)
+		--: is(trouble, results.Trouble)
+		if trouble.is ~= "failed" then return fail(trouble) end
+		local where = trouble.why:match("%(line %d+, column %d+%)")
+		fail(results.failed("pandoc can't do this" .. (where and " " .. where or "")))
+	end
+end
+--: is_function(without_text, { Function({ results.Trouble }, {}) }, { Function({ results.Trouble }, {}) })
+
 -- What it said about what it left out.
 local function warnings(said, losses)
 	--: is(said, String); is(losses, List(results.Loss))
 	for line in (said .. "\n["):gmatch("%[WARNING%]%s*(.-)%s*%f[%[]") do
 		-- A page needs a title only for itself.
-		if not line:find("nonempty <title>", 1, true) and not line:find("^Deprecated") then losses[#losses + 1] = { what = line:gsub("%s*\n%s*", " "), why = "pandoc says so" } end
+		if not line:find("nonempty <title>", 1, true) and not line:find("^Deprecated") then losses[#losses + 1] = { what = "something", content = line:gsub("%s*\n%s*", " "), why = "pandoc warns of it" } end
 	end
 end
 --: is_function(warnings, { String, List(results.Loss) }, {})
@@ -104,7 +116,7 @@ local function read_tree(runner, steps, from, content, more, told, next_)
 	local arguments = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to("json"), pandoc.track_changes("all") }
 	--: is(arguments, List(made_pandoc.OfPandoc))
 	for _, one in ipairs(more) do arguments[#arguments + 1] = one end
-	running.ask(runner, steps, pandoc.call(arguments), { is_change = false, input = content }, told, function(output, said)
+	running.ask(runner, steps, pandoc.call(arguments), { is_change = false, input = content }, without_text(told), function(output, said)
 		local read, why = tree.read(output)
 		if not read then return told(results.failed(why or "")) end
 		next_(read, said, output)
@@ -149,8 +161,8 @@ function M.writer(options)
 			--: is(steps, results.Steps); is(done, results.Told(results.WithLosses(String)))
 			local losses = {}
 			--: is(losses, List(results.Loss))
-			local text = tree.write(new.blocks, new.title, function(what, why) losses[#losses + 1] = { what = what, why = why } end)
-			running.ask(runner, steps, pandoc.call({ pandoc.sandbox(nil), pandoc.from("json"), pandoc.to(to), pandoc.standalone(), pandoc.wrap("none"), pandoc.raw("--output=-") }), { is_change = false, input = text }, done, function(output, said)
+			local text = tree.write(new.blocks, new.title, function(what, why, content) losses[#losses + 1] = { what = what, content = content, why = why } end)
+			running.ask(runner, steps, pandoc.call({ pandoc.sandbox(nil), pandoc.from("json"), pandoc.to(to), pandoc.standalone(), pandoc.wrap("none"), pandoc.raw("--output=-") }), { is_change = false, input = text }, without_text(done), function(output, said)
 				warnings(said, losses)
 				local again = own and own.reads
 				if not again then return done(results.with_losses(output, losses)) end
@@ -187,7 +199,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 		end
 		local function lose(why)
 			--: is(why, String)
-			losses[#losses + 1] = { what = "the picture " .. address, why = why }
+			losses[#losses + 1] = { what = "a picture", content = address, why = why }
 			picture.t = "Span"
 			picture.c = { is = "list", items = { own[1] or "", own[2] or "" } }
 			go(i + 1)
@@ -344,14 +356,14 @@ function M.converter(options)
 					--: is_function(check, { converters.Converted }, {})
 					local function convert(input)
 						--: is(input, String)
-						running.ask(runner, steps, pandoc.call(arguments), { is_change = false, input = input }, finish, function(content, said)
+						running.ask(runner, steps, pandoc.call(arguments), { is_change = false, input = input }, without_text(finish), function(content, said)
 							warnings(citing and said or said_before .. said, losses)
 							if pdf_place then
 								for _, block in ipairs(documents.texts(before.blocks)) do
 									for _, mark in ipairs(block.marks) do
-										if mark.is == "citation" then for _, one in ipairs(mark.cited) do losses[#losses + 1] = { what = "that " .. one.key .. " is cited", why = "no list of what is cited was handed over, so it's only a text" } end
-										elseif mark.is == "insertion" or mark.is == "deletion" then losses[#losses + 1] = { what = ("that %q is suggested"):format(block.text:sub(mark.from_byte + 1, mark.to_byte)), why = "in the PDF it's as if it were accepted" }
-										elseif mark.is == "comment" then losses[#losses + 1] = { what = "the comment " .. mark.text, why = "pandoc puts none into a PDF" }
+										if mark.is == "citation" then for _, one in ipairs(mark.cited) do losses[#losses + 1] = { what = "that something is cited", content = one.key, why = "no list of what is cited was handed over, so it's only a text" } end
+										elseif mark.is == "insertion" or mark.is == "deletion" then losses[#losses + 1] = { what = "that something is only suggested", content = block.text:sub(mark.from_byte + 1, mark.to_byte), why = "in the PDF it's as if it were accepted" }
+										elseif mark.is == "comment" then losses[#losses + 1] = { what = "a comment", content = mark.text, why = "pandoc puts none into a PDF" }
 										else continue end
 									end
 								end
@@ -380,7 +392,7 @@ function M.converter(options)
 					-- Shut in, it doesn't hand the pictures in a document to Typst.
 					local taking_out = { pandoc.sandbox(nil), pandoc.from(from), pandoc.to("json"), pandoc.track_changes("accept"), pandoc.extract_media(media) }
 					--: is(taking_out, List(made_pandoc.OfPandoc))
-					running.ask(runner, steps, pandoc.call(taking_out), { is_change = false, input = order.original.content }, finish, function(output) from_tree(output) end)
+					running.ask(runner, steps, pandoc.call(taking_out), { is_change = false, input = order.original.content }, without_text(finish), function(output) from_tree(output) end)
 				end)
 			end)
 		end, told)

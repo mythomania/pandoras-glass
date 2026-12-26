@@ -34,6 +34,7 @@ git GIT=bin/git
 jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
+bubblewrap BWRAP=bin/bwrap
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
 pandoc PANDOC=bin/pandoc

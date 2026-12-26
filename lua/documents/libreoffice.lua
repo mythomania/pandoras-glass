@@ -5,7 +5,8 @@
 --     reader: with which the original and what was made of it are compared, or nil
 --
 -- It says nothing of what it leaves out. Without a reader that knows both formats, is_checked is false.
--- It reads other files that a document names, and can fetch what is on the web: whoever opens documents of strangers with it hands over a program that is shut in (Wall in linux.commands).
+-- A document can name other files and what is on the web, and what LibreOffice does with that depends on its version and settings: 26.8 follows neither when it converts. So the program has to be shut in (linux.commands), or
+-- nothing is converted: it gets no network, and of the files only those in `work`, which should have nothing else in it. What a document needs from elsewhere has to be in the document.
 local commands = require("linux.commands")
 local comparing = require("documents.comparing")
 local converters = require("documents.converter")
@@ -45,6 +46,7 @@ local function converter(options, sources, targets, how, known_losses)
 		--: is(order, converters.Order)
 		--: is(told, results.Told(results.WithLosses(converters.Converted)))
 		local problem = own and converters.problem_of(own, order)
+		if not options.program.is_shut_in then problem = "LibreOffice has to be shut in" end
 		if order.title then problem = problem or "a title can't be given here" end
 		local begins = BEGINS[order.original.format.file_extension]
 		if begins and order.original.content:sub(1, #begins) ~= begins then problem = problem or "this isn't " .. order.original.format.name end

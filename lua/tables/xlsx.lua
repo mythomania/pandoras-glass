@@ -288,7 +288,7 @@ local function cell_written(book, column, number, look, value)
 		return start .. "><f>" .. tags.escaped(value.source) .. "</f></c>", nil
 	elseif value.is == "moment" then
 		local serial = serial_of(value.text, book.starts_1904)
-		if not serial then return nil, value.text .. " isn't a moment that Excel can hold" end
+		if not serial then return nil, "this isn't a moment that Excel can hold" end
 		if not book.looks[tonumber(look) or 0] then
 			local found = nil
 			--: is(found, Optional(Number))

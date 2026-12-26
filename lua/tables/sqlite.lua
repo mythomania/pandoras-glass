@@ -53,7 +53,7 @@ local function problem_of(shape, values)
 	for _, value in ipairs(values) do
 		if type(value) == "table" then
 			if value.is == "integer" then
-				if not value.digits:find("^%-?%d+$") or tables.compare(value, { is = "integer", digits = "9223372036854775807" }) > 0 or tables.compare(value, { is = "integer", digits = "-9223372036854775808" }) < 0 then return value.digits .. " doesn't fit into 64 bits" end
+				if not value.digits:find("^%-?%d+$") or tables.compare(value, { is = "integer", digits = "9223372036854775807" }) > 0 or tables.compare(value, { is = "integer", digits = "-9223372036854775808" }) < 0 then return "a whole number doesn't fit into 64 bits" end
 			else continue end
 		end
 	end
@@ -102,7 +102,11 @@ function M.tables(options)
 	local function ask(steps, sql, is_change, fail, next_)
 		--: is(steps, results.Steps); is(sql, String); is(is_change, Boolean); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(List(String)) }, {}))
 		local call = sqlite.call({ sqlite.noinit(), sqlite.batch(), sqlite.bail(), sqlite.list(), sqlite.noheader(), sqlite.separator("|"), sqlite.cmd(".timeout 2000"), sqlite.safe(), sqlite.path(options.database) })
-		running.ask(runner, steps, call, { is_change = is_change, input = sql .. "\n" }, fail, function(output)
+		running.ask(runner, steps, call, { is_change = is_change, input = sql .. "\n" }, function(trouble)
+			-- After the first line comes what it was asked, which has the values in it.
+			if trouble.is == "failed" then return fail(results.failed(trouble.why:match("^[^\n]*") or "")) end
+			fail(trouble)
+		end, function(output)
 			local lines = {}
 			--: is(lines, List(List(String)))
 			for line in output:gmatch("([^\n]*)\n") do

@@ -65,7 +65,7 @@ local M = {}
 --: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), text = results.Content(String) }
 --: Tag = { is = "tag", from_byte = Number, to_byte = Number, name = results.Content(String) }
 --: Embedded = { is = "embedded", from_byte = Number, to_byte = Number, address = results.Content(String) }
---: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, what = String }
+--: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, what = results.Content(String) }
 --: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, UnknownMark)
 --: Paragraph = { is = "paragraph", text = results.Content(String), marks = List(Mark) }
 --: Heading = { is = "heading", text = results.Content(String), marks = List(Mark), level = Number, name = Optional(String) }
@@ -74,11 +74,11 @@ local M = {}
 --: Item = { blocks = List(Block), is_checked = Optional(Boolean) }
 --: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
 --: Quote = { is = "quote", blocks = List(Block) }
---: Group = { is = "group", what = String, blocks = List(Block) }
+--: Group = { is = "group", what = results.Content(String), blocks = List(Block) }
 --: Cell = { blocks = List(Block), is_heading = Boolean, columns = Number, rows = Number }
 --: TableBlock = { is = "table", rows = List(List(Cell)) }
 --: Line = { is = "line" }
---: Unknown = { is = "unknown", what = String }
+--: Unknown = { is = "unknown", what = results.Content(String) }
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, Line, Unknown)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
 --: Span = { from_byte = Number, to_byte = Number }

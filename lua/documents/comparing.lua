@@ -215,46 +215,46 @@ function M.new_texts(differences)
 end
 --: is_function(M.new_texts, { List(Difference) }, { List(documents.NewText) })
 
---: Counts = { order = List(String), count = Map(String, Number), named = Map(String, String) }
+--: Counts = { order = List(String), count = Map(String, Number), named = Map(String, String), content = Map(String, String) }
 local function counts_of(blocks)
 	--: is(blocks, List(Block))
-	local own, words = { order = {}, count = {}, named = {} }, { order = {}, count = {}, named = {} }
+	local own, words = { order = {}, count = {}, named = {}, content = {} }, { order = {}, count = {}, named = {}, content = {} }
 	--: is(own, Counts); is(words, Counts)
-	local function add(to, key, name)
-		--: is(to, Counts); is(key, String); is(name, String)
-		if not to.count[key] then to.order[#to.order + 1], to.named[key] = key, name:gsub("%s*\n%s*", " ") end
+	local function add(to, key, name, content)
+		--: is(to, Counts); is(key, String); is(name, String); is(content, Optional(String))
+		if not to.count[key] then to.order[#to.order + 1], to.named[key], to.content[key] = key, name, content end
 		to.count[key] = (to.count[key] or 0) + 1
 	end
-	--: is_function(add, { Counts, String, String }, {})
+	--: is_function(add, { Counts, String, String, Optional(String) }, {})
 	local look = nil
 	--: is(look, Optional(Function({ List(Block) }, {})))
 	local function text_of(block)
 		--: is(block, TextBlock)
 		for word in documents.accepted(block):gmatch("%S+") do add(words, word, word) end
-		if block.is == "heading" then add(own, "heading " .. block.level .. block.text, ("that %q is a heading of level %d"):format(block.text, block.level))
+		if block.is == "heading" then add(own, "heading " .. block.level .. block.text, ("a heading of level %d"):format(block.level), block.text)
 		elseif block.is == "code" then
-			add(own, "code " .. block.text:gsub("\n$", ""), "that this is code: " .. block.text:sub(1, 60))
+			add(own, "code " .. block.text:gsub("\n$", ""), "that something is code", block.text:sub(1, 60))
 			if block.language then add(own, "language " .. block.language, "that the code is in " .. block.language) end
 		else end
 		for _, mark in ipairs(block.marks) do
 			local under = block.text:sub(mark.from_byte + 1, mark.to_byte)
 			local short = under:sub(1, 60)
-			if mark.is == "look" then for word in under:gmatch("%S+") do add(own, mark.look .. word, ("that %q is %s"):format(word, mark.look)) end
-			elseif mark.is == "code" then add(own, "inline" .. under, ("that %q is code"):format(short))
+			if mark.is == "look" then for word in under:gmatch("%S+") do add(own, mark.look .. word, "that something is " .. mark.look, word) end
+			elseif mark.is == "code" then add(own, "inline" .. under, "that something is code", short)
 			elseif mark.is == "link" then
-				add(own, "link" .. mark.address, "the link to " .. mark.address)
-				if mark.title then add(own, "title" .. mark.title, ("the title %q of a link"):format(mark.title)) end
+				add(own, "link" .. mark.address, "a link", mark.address)
+				if mark.title then add(own, "title" .. mark.title, "the title of a link", mark.title) end
 			elseif mark.is == "picture" then add(own, "picture", "a picture")
 			elseif mark.is == "formula" then add(own, "formula", "a formula")
 			elseif mark.is == "note" then
 				add(own, "note", "a note")
 				if look then look(mark.blocks) end
-			elseif mark.is == "citation" then for _, one in ipairs(mark.cited) do add(own, "cited" .. one.key, "that " .. one.key .. " is cited") end
-			elseif mark.is == "insertion" then add(own, "insertion" .. under, ("that %q is only suggested"):format(short))
-			elseif mark.is == "deletion" then add(own, "deletion" .. under, ("that %q is suggested to go"):format(short))
-			elseif mark.is == "comment" then add(own, "comment" .. mark.text, "the comment " .. mark.text)
-			elseif mark.is == "tag" then add(own, "tag" .. mark.name, "that " .. mark.name .. " is a tag")
-			elseif mark.is == "embedded" then add(own, "embedded" .. mark.address, "what is seen from " .. mark.address)
+			elseif mark.is == "citation" then for _, one in ipairs(mark.cited) do add(own, "cited" .. one.key, "that something is cited", one.key) end
+			elseif mark.is == "insertion" then add(own, "insertion" .. under, "that something is only suggested", short)
+			elseif mark.is == "deletion" then add(own, "deletion" .. under, "that something is suggested to go", short)
+			elseif mark.is == "comment" then add(own, "comment" .. mark.text, "a comment", mark.text)
+			elseif mark.is == "tag" then add(own, "tag" .. mark.name, "that something is a tag", mark.name)
+			elseif mark.is == "embedded" then add(own, "embedded" .. mark.address, "what is seen from somewhere else", mark.address)
 			else continue end
 		end
 	end
@@ -290,10 +290,10 @@ function M.lost(before, after)
 	local losses, gone = {}, {}
 	--: is(losses, List(results.Loss)); is(gone, List(String))
 	for _, word in ipairs(words.order) do for _ = 1, (words.count[word] or 0) - (new_words.count[word] or 0) do gone[#gone + 1] = word end end
-	if #gone > 0 then losses[1] = { what = (#gone == 1 and "a word: " or #gone .. " words: ") .. table.concat(gone, " ", 1, math.min(#gone, 20)) .. (#gone > 20 and " ..." or ""), why = "the new document doesn't have it" } end
+	if #gone > 0 then losses[1] = { what = #gone == 1 and "a word" or #gone .. " words", content = table.concat(gone, " ", 1, math.min(#gone, 20)) .. (#gone > 20 and " ..." or ""), why = "the new document doesn't have it" } end
 	for _, key in ipairs(own.order) do
 		local count = (own.count[key] or 0) - (new.count[key] or 0)
-		if count > 0 then losses[#losses + 1] = { what = (own.named[key] or key) .. (count > 1 and ", " .. count .. " times" or ""), why = "the new document doesn't have it" } end
+		if count > 0 then losses[#losses + 1] = { what = (own.named[key] or key) .. (count > 1 and ", " .. count .. " times" or ""), content = own.content[key], why = "the new document doesn't have it" } end
 	end
 	return losses
 end

@@ -71,11 +71,14 @@ definitions. Places are bytes everywhere; that language servers count in halves 
 
 A Helper is told the text, as it need not be in a file yet. What it finds in other files it names as they are called in the folder that it was handed.
 
-A language server says by itself when it has looked, and some, such as that of Lua, say nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
+**A problem belongs to one version of a text**, and a server says by itself, late, what it found. One that names the version is taken at its word, and one that can be asked is asked. harper-ls does neither, so nobody can know
+which version it means once it has seen two. For each changed text whose problems are asked for, another harper-ls is started then, which only ever sees that version: a process each time, but no guess. An answer to a question is
+only told if no text that it is about has changed since. That of Lua says nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
 
 ## What programs can do besides
 
-LibreOffice reads files that a document names, and a language server can do all that whoever starts it can: both have to be shut in by whoever hands them out. pandoc is always run with
+Documents come from strangers, so LibreOffice and language servers only start as programs that are shut in (`program.is_shut_in`, linux.commands): no network, and only the files that they are given.
+Whoever needs more hands it in: a place in the `call` of a language server. What LibreOffice does with links to elsewhere depends on its version: 26.8 follows none when it converts, whether shut in or not. pandoc is always run with
 `--sandbox`, sqlite3 with `-safe`.
 
 ## Not built
@@ -88,4 +91,4 @@ LibreOffice reads files that a document names, and a language server can do all 
 - What a document looks like in full: fonts, sizes, pages. How two documents differ in anything but their texts.
 - Editing one document by several people at once.
 - Formatting code, and what a language server suggests besides fixes.
-- Logs of the converter and of tables: `tools/watched` knows neither types from other files nor a value that is either a plain text or a table.
+- Wrappers for logs of the converter and of tables: `tools/watched` knows neither types from other files nor a value that is either a plain text or a table. Their private texts are marked, but numbers in a table have no mark: `values` has to be left out as a whole.

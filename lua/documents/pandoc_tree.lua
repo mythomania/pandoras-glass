@@ -3,7 +3,7 @@
 --   pandoc_tree.read(text) -> { blocks, title, author_names }, or nil and why
 --   pandoc_tree.DEEPEST: for json.read
 --   pandoc_tree.pictures(value) -> the pictures in that JSON, as they are in it: changing them changes it
---   pandoc_tree.write(blocks, title, lose) -> the JSON. lose(what, why): something for which there is no place in it
+--   pandoc_tree.write(blocks, title, lose) -> the JSON. lose(what, why, content): something for which there is no place in it, as in a Loss of results
 local dates = require("documents.dates")
 local documents = require("documents.document")
 local json = require("web.json")
@@ -17,7 +17,7 @@ local M = {}
 --: local Mark = documents.Mark
 --: local Json = json.Json
 --: Read = { blocks = List(Block), title = Optional(String), author_names = List(String) }
---: Lose = Function({ String, String }, {})
+--: Lose = Function({ String, String, Optional(String) }, {})
 --: Text = { text = String, marks = List(Mark) }
 
 -- Deeper than what strangers may send, since every table and list is several levels.
@@ -355,7 +355,7 @@ function M.write(blocks, title, lose)
 				return { opening = own.opening, closing = "],[" .. json.text(mark.address) .. "," .. json.text(mark.title or "") .. "]]}" .. NEXT, instead = nil }
 			elseif mark.is == "formula" then
 				if mark.notation ~= "TeX" then
-					lose("the formula " .. under, "it isn't in TeX")
+					lose("a formula", "it isn't in TeX", under)
 					return nil
 				end
 				return { opening = "", closing = "", instead = node("Math", '[{"t":"' .. (mark.is_alone and "DisplayMath" or "InlineMath") .. '"},' .. json.text(mark.source) .. "]") }
@@ -381,7 +381,7 @@ function M.write(blocks, title, lose)
 				lose("what is seen from " .. mark.address, "nobody knows what that is without where it was")
 				return nil
 			else
-				lose(mark.what, "it wasn't understood when it was read")
+				lose("something", "it wasn't understood when it was read", mark.what)
 				return nil
 			end
 		end)
@@ -413,7 +413,7 @@ function M.write(blocks, title, lose)
 				out[#out + 1] = node("CodeBlock", "[" .. attributes("", block.language) .. "," .. json.text(block.text:gsub("\n$", "")) .. "]")
 			elseif block.is == "quote" then out[#out + 1] = node("BlockQuote", joined(inner(block.blocks)))
 			elseif block.is == "line" then out[#out + 1] = node("HorizontalRule")
-			elseif block.is == "unknown" then lose(block.what, "it wasn't understood when it was read")
+			elseif block.is == "unknown" then lose("something", "it wasn't understood when it was read", block.what)
 			elseif block.is == "list" then
 				local all = {}
 				--: is(all, List(String))
