@@ -1,6 +1,6 @@
--- The process of finding.filing: LuaJIT, started anew. It is outside (sandbox.lua) and nothing checks it, so it only puts together what others do. finding.indexes starts it:
+-- The entry point of finding.filing's process, a new LuaJIT process started by finding.indexes. It runs outside of the sandbox (sandbox.lua) and isn't type-checked, so it should only connect other modules:
 --
---   filing_start.lua ROOT PARENT, as companions.lua says
+--   filing_start.lua ROOT PARENT, as described in companions.lua
 local root, parent = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")

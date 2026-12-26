@@ -1,17 +1,17 @@
--- Where finding.indexed gets things from. A source is made by whoever makes the calendar, the folder and so on, or of its interface where nothing better is known. It's no part of these interfaces.
+-- The interface through which finding.indexed gets things. Calendars, folders and so on have their own sources; others can be created from their normal interface. It isn't part of those interfaces.
 --
---   Source(T): a key here is a way to a thing inside of the source
---     list_changes(known, told): finding.changes. It can be asked for at any time, and is asked again and again
---     find_several(keys, told): those that there are now. What isn't in `there` isn't there any more, but for those in `losses`, of which nobody knows. stamp: "" if finding one doesn't tell it
---     ask_for(steps, thing, fail, next_): what is known of it, as finding.by_asking takes it
---     follow(tell, fail): tell(keys, false): these may be others now, or gone; tell(nil, was_gap): anything may be. was_gap: because something couldn't be heard, and not only as it's time to ask again. fail(trouble): from now on nothing is told. nil: nobody can say, so it's asked again every again_ms
---     is_heard(): whether whoever follows it is told of each change as it happens. Else something can have changed since it was asked last
---     is_tree: what is in a thing has its key, "/" and more as the key
---     version: another one once the same thing would be read or understood in another way: then all is filed again
+--   Source(T): keys here are paths to things within the source
+--     list_changes(known, told): see finding.changes. It's called repeatedly, at any time
+--     find_several(keys, told): the ones that currently exist. Keys that are missing in `there` no longer exist, except for those in `losses`, whose state is unknown. stamp: "" if fetching a single thing doesn't return one
+--     ask_for(steps, thing, fail, next_): gets its properties, as for finding.by_asking
+--     follow(tell, fail): tell(keys, false): these may have changed or been removed; tell(nil, was_gap): anything may have changed. was_gap: whether notifications were lost, as opposed to a regular check. fail(trouble): there won't be any more notifications. nil: changes can't be followed, so the source is checked every again_ms
+--     is_heard(): whether followers are notified of each change immediately. If not, there may be changes since the last check
+--     is_tree: whether keys are hierarchical, with "/" between the key of a thing and its children's
+--     version: has to change when the same thing would be read or interpreted differently, so that everything is indexed again
 --
---   sources.listed({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> a Source for what can only list all: list(told): parts. find_one: nil if finding one takes as long as listing all
+--   sources.listed({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> a Source for something that can only list everything: list(told): parts. find_one: nil if finding one takes as long as listing all
 --   sources.one_by_one(find_one) -> a find_several. find_one(key, told): a Changed(T), or nil
---   sources.following(follow_changes, key_of) -> a follow, and its is_heard. follow_changes(follower), as calendars and notebooks have it. key_of(happening)
+--   sources.following(follow_changes, key_of) -> a follow, and its is_heard. follow_changes(follower): as in calendars and notebooks. key_of(happening)
 local changes = require("finding.changes")
 local finding = require("finding.finding")
 local keys_of = require("finding.keys")
@@ -31,9 +31,9 @@ local M = {}
 --: function Listed(T) return { tools = results.Tools, list = Function({ results.Told(results.Part(T)) }, { Running }), key_of = Function({ T }, { String }), find_one = Optional(Function({ String, results.Told(Optional(T)) }, { Running })),
 --:     properties_of = Function({ T }, { List(property.Property) }), follow = Optional(Follow), is_heard = Optional(Function({}, { Boolean })), again_ms = Number } end
 
--- For what tells nothing by itself: often enough that what is new is found the same day, and seldom enough that nobody notices.
+-- For sources without notifications: often enough to find new things the same day, and rarely enough that the load isn't noticeable.
 M.AGAIN_MS = 15 * 60 * 1000
--- So many are asked for at the same time.
+-- The number of simultaneous requests.
 local AT_ONCE = 8
 
 function M.one_by_one(find_one)
