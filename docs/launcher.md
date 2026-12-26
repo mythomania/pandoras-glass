@@ -376,7 +376,18 @@ On branch `launcher`, December 27, 2026. Tried once each with made-up files: in 
   | 10,000 Logseq | 0.6 s | 70 ms | 0.7 s | not measured alone | 50 MB, 53 s |
   | 10,000 Org | 0.6 s | 120 to 140 ms | 0.8 s | not measured alone | 50 MB, 52 s |
 
-  The rows come when the index answers; the search by names goes on behind them, as `looking` lists the folder's names anew for each search even with an index, which is the 0.6 to 0.9 s. While an index of 10,000 notes is built, the app's own process used 20 to 26 s of processor time and up to 570 MB for a short time; that is the indexing's, as for any folder.
+  That was with names listed anew for every search, which the next point replaced.
+- **Names are known, not listed for every search** (`looking.lua`'s option `names`). Where a folder has an index that is whole, the index answers for names: it gives the paths that have a word, which are ranked, and only the best are looked at on the disk. Where it has none, `everything/known_names.lua` lists the names once and keeps them in memory, and a search is one pass over them. They're kept current by the folders' change times: a look every 2 s at most, while somebody searches, lists the folders that have folders in them and those that changed. Measured with made-up notes, 200 in a folder:
+
+  | Files | Without an index: names known after | then a search by names ends in | With an index: a search by names ends in |
+  |---|---|---|---|
+  | 10,000 | under 1.7 s | 5 to 25 ms | 60 to 130 ms |
+  | 100,000 | 6 s | 7 to 31 ms | not measured |
+
+  Until the names are known, a search lists the folder as before. The app held 60 MB more after searching in 10,000 files without an index and 95 MB more with 100,000; the names themselves are a few megabytes of that. Tried while the app ran, with and without an index: a new file, a new folder with a file, a renamed file and a removed one were found or gone at the next search.
+- **Building an index, in the app's own process.** For 10,000 notes it used 15 to 17 s of processor time, and the index's own work was about 3.4 s of it: 7.7 s went to the front window, which computes its controls on every turn of the main loop (`ui/beside.lua`), and 3.8 s to the loop's own waiting; helper messages turn the loop thousands of times. `disk.path_of` now keeps its last answers, which took 15 s to 10 s. `a73b444c073794419` limits the controls to once in 16 ms on its branch; not measured here yet. For 100,000 notes (391 MB): 678 s until the index of 495 MB was whole, 113 s of processor time in the app's own process (about a third of it the index's own work), at most 129 MB held. The 570 MB seen once didn't come again. The index's own share still passes through the app's process: listing, handing texts on, and deciding what to put.
+- **A Logseq day page is called as the graph says:** when the folder is named, the formats are read from `logseq/config.edn` and kept beside the kind in `notebooks.json` (`"days"`). Tried with the usual format ("Dec 20th, 2026") and with one of its own in another folder ("Monday, 21.12.2026"). A day page is still found by its file's name or its text, not by its title.
+- **A folder whose index offer is refused:** not tried; the made-up folders got no offer with a warning the second time, and were indexed at once.
 - **The status line and the list:** rows were drawn where they belonged one layout before when the line appeared or went. Repaired by `a73b444c073794419` in `ui/tree.lua` on its branch.
 - **With no window open, the search offers only "Quit"** besides what is typed for. The clipboard history and the program's other actions run in a window (`copies.lua`, `thing_window.lua`), so the launcher can't reach them when all is closed.
 - **Copies while no window is open** (asked by `a60484ead01c5c27b`): with "Keep running" on, copies from other programs switched on and all windows closed, a text copied with `wl-copy` was in the clipboard history afterwards.

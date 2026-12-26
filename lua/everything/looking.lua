@@ -2,6 +2,9 @@
 --
 --   looking.new({ tools, reach, types, roots, read_properties, folder_at, index }) -> find(words, add, ended) -> a Running. words: as in everything.typed_search
 --     read_properties: a files.finding.ReadProperties, or nil
+--     names(path, folder) (optional): everything.known_names' of, which knows the names in a folder that has no index. folder: it, without what is left out
+--       Whoever gives it says that each root is all of the folder at its path. Only then an index answers for names as well; without it names are listed from the root's folder, which can be less than
+--       what is at the path, as with what is shared
 --     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
 --     find's fourth parameter, reads: "names": no file is read; "indexed" or nil: contents only from an index, but conditions such as camera: always read files; "all": all contents. add(things): more results; {}: none by name.
@@ -17,6 +20,7 @@ local folder_finding = require("folders.finding")
 local folders = require("folders.folder")
 local folder_indexed = require("folders.indexed")
 local file_search = require("everything.file_search")
+local known_names = require("everything.known_names")
 local left_out = require("folders.left_out")
 local property = require("finding.property")
 local reaching = require("everything.reach")
@@ -32,11 +36,14 @@ local M = {}
 --: Root = { at = String, name = String, folder = folders.Folder, path = Optional(String) }
 -- rank: how well the name fits: 1 for the same, with or without what is behind its last dot, 2 if it begins with it, 3 if it has all words, 4 if only the path has them, 5 for what isn't found by its name
 --: Found = { thing = thing.Thing, places = List(String), line = Optional(String), rank = Number }
---: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }) }
---: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })) }
+-- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
+--: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
+--: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(Function({ String, folders.Folder }, { Optional(known_names.Known) })) }
 --: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String) }, { results.Running })
 -- The part of MOST that names can take, so that some is left for contents.
 local MOST_NAMES = 200
+-- So many names are taken from an index for one search: with more that have a word, the text is too short to say which are meant.
+local MOST_KEYS = 5000
 
 -- MOST_BYTES: larger files are assumed not to be written by people. BEGINS: how much is read to check whether a file is text.
 local MOST_BYTES, BEGINS = 4 * 2 ^ 20, 4096
@@ -179,7 +186,7 @@ function M.new(o)
 			local shown = folder_at and path and left_out.without(o.tools, folder_at, path) or visible(root.folder)
 			local walk = folder_finding.findable(o.tools, shown, read_text, read_properties)
 			local place = index and path and index(path)
-			walks[i] = { root = root, list = folder_finding.list_below(o.tools, shown) }
+			walks[i] = { root = root, list = folder_finding.list_below(o.tools, shown), place = place or nil, known = not place and o.names and path and o.names(path, shown) or nil }
 			if not place then
 				all_indexed = false
 				if not reads_all then
@@ -204,6 +211,19 @@ function M.new(o)
 			return { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil, rank = rank }
 		end
 		--: is_function(found_of, { Root, folders.Entry, List(String), Number }, { Optional(Found) })
+		-- The same of a name that is kept. Whether it's a file or something else that isn't a folder shows when it's opened.
+		local function found_by_name(root, hit, rank)
+			--: is(root, Root); is(hit, known_names.Hit); is(rank, Number)
+			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
+			for _, name in ipairs(hit.folder_names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
+			local there = thing.in_folder(reach, at, hit.name)
+			if taken[there] then return nil end
+			taken[there] = true
+			local own = { at = there, seen = there, type = hit.is_folder and "folders.folder.Subfolder" or "folders.folder.PlacedFile", name = hit.name, value = {}, can = {} } --: is(own, thing.Thing)
+			local found = { thing = own, places = places, line = nil, rank = rank } --: is(found, Found)
+			return found
+		end
+		--: is_function(found_by_name, { Root, known_names.Hit, Number }, { Optional(Found) })
 		-- By names alone, one folder after the other.
 		local function find_names(next_)
 			--: is(next_, Function({}, {}))
@@ -214,6 +234,52 @@ function M.new(o)
 				at = at + 1
 				local walk = walks[at]
 				if not walk or not by_words then return next_() end
+				-- An index that is whole knows the names, so the work is for those that fit, not for all that the folder has. What changed since and isn't in it yet is found by its text's search.
+				local place = walk.place
+				if place and o.names and place.index.state().is_whole then
+					return steps.now(place.index.find_names(place.below, sought, MOST_KEYS, function(listed)
+						if listed.is == "stopped" then return end
+						if listed.is ~= "done" then return next_walk() end
+						local paths, ranks = {}, {} --: is(paths, List(String)); is(ranks, Map(String, Number))
+						for _, path in ipairs(listed.value.keys) do
+							local names = {} --: is(names, List(String))
+							for name in path:gmatch("[^/]+") do names[#names + 1] = name end
+							local name = table.remove(names) or ""
+							local rank = rank_of(name, names, folded)
+							if rank and (counts[rank] or 0) < MOST_NAMES then paths[#paths + 1], ranks[path], counts[rank] = path, rank, (counts[rank] or 0) + 1 end
+						end
+						if #paths == 0 then return next_walk() end
+						steps.now(place.index.fetch(place.below, paths, function(fetched)
+							if fetched.is == "stopped" then return end
+							local out = {} --: is(out, List(Found))
+							for _, one in ipairs(fetched.is == "done" and fetched.value or {}) do
+								local path = (#one.folder_names > 0 and table.concat(one.folder_names, "/") .. "/" or "") .. one.entry.name
+								local found = found_of(walk.root, one.entry, one.folder_names, ranks[path] or 3)
+								if found then out[#out + 1] = found end
+							end
+							if #out > 0 then
+								count = count + #out
+								add(out)
+							end
+							next_walk()
+						end))
+					end))
+				end
+				-- Names that are kept answer at once.
+				local known = walk.known
+				if known and known.is_whole() then
+					local out = {} --: is(out, List(Found))
+					for _, hit in ipairs(known.find(folded)) do
+						local rank = rank_of(hit.name, hit.folder_names, folded)
+						local found = rank and (counts[rank] or 0) < MOST_NAMES and found_by_name(walk.root, hit, rank)
+						if found and rank then out[#out + 1], counts[rank] = found, (counts[rank] or 0) + 1 end
+					end
+					if #out > 0 then
+						count = count + #out
+						add(out)
+					end
+					return next_walk()
+				end
 				local function heard_names(told)
 					--: is(told, results.Result(results.Part(folder_finding.Found)))
 					if told.is == "stopped" then return end

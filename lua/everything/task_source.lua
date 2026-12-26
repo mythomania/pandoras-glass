@@ -66,7 +66,7 @@ return function(o)
 							local content, at = read.is == "done" and read.value[note.from] or nil, note.found.thing.at
 							local said, tasks = nil, {} --: is(said, Optional(String)); is(tasks, List(keepings.RawTask))
 							if content then said, tasks = o.tasks_of(folder.kind, note.from, content) end
-							local title = said or note_files.title(folder.kind, note.found.thing.name, content)
+							local title = said or note_files.title(folder, note.from, content)
 							for i, task in ipairs(tasks) do
 								local fit = not task.is_done and count < MOST and sources.fit(task.title, folded) or nil
 								if fit then

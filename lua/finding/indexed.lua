@@ -10,6 +10,8 @@
 --     find_below(below, conditions, told, is_as_filed): as findable.find, only for things whose keys begin with `below`. is_as_filed: those that fitted when they were indexed, without another look: for what source.said tells
 --     state(): is_whole: there has been a complete pass, so that the index knows everything but changes. is_known: all changes since are known. is_heard: and later ones will be. is_working. why: why it can't go on for now, or nil
 --     find_several(keys, told): the things themselves, as in finding.sources
+--     list_keys(below, conditions, most, told): Keys: the keys of things that fitted when they were indexed, at most that many, and whether those are all. The source isn't asked, so this costs what is found,
+--       and suits what a key says itself, such as a name
 --     list_left(most, told): keys of things whose texts aren't in the index in their current state, at most that many. To find in them, they have to be read
 --     count(names, told): finding.filing's
 --     hold(so): from now on, texts aren't read for the index, and a first pass doesn't go on. Changes are still noticed, so what list_left tells stays complete
@@ -40,7 +42,8 @@ local M = {}
 --: Place = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
 --: State = { is_whole = Boolean, is_known = Boolean, is_heard = Boolean, is_working = Boolean, why = Optional(String) }
 --: function Options(T) return { changed = Optional(Function({}, {})), tools = Tools, place = Place, is_wanted = Boolean, filed = filing.Filed, source = sources.Source(T), log = Function({ String }, {}) } end
---: function Indexed(T) return { find_below = Function({ String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running }), state = Function({}, { State }), list_left = Function({ Number, results.Told(List(String)) }, { Running }),
+--: Keys = { keys = List(String), is_all = Boolean }
+--: function Indexed(T) return { list_keys = Function({ String, List(property.Condition), Number, results.Told(Keys) }, { Running }), find_below = Function({ String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running }), state = Function({}, { State }), list_left = Function({ Number, results.Told(List(String)) }, { Running }),
 --:     count = Function({ List(String), results.Told(filing.Counts) }, { Running }), hold = Function({ Boolean }, {}), find_several = sources.FindSeveral(T), findable = finding.Findable(T), look_again = Function({ results.Told(results.Nothing) }, { Running }), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }),
 --:     give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) } end
 
@@ -431,6 +434,23 @@ function M.new(options)
 	--: is_function(find_below, { String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running })
 	local function find(conditions, told) return find_below("", conditions, told) end
 	--: is_function(find, { List(property.Condition), results.Told(results.Part(T)) }, { Running })
+	local function list_keys(below, conditions, most, told)
+		--: is(below, String); is(conditions, List(property.Condition)); is(most, Number); is(told, results.Told(Keys))
+		local asking, keys = results.steps(), {} --: is(keys, List(String))
+		local function hear(answer)
+			--: is(answer, results.Result(filing.Answer))
+			if answer.is ~= "done" then return told(answer) end
+			for _, one in ipairs(answer.value.found) do if #keys < most then keys[#keys + 1] = one.key end end
+			local go_on = answer.value.go_on
+			if go_on and #keys < most then return asking.now(go_on(hear)) end
+			local all = { keys = keys, is_all = go_on == nil } --: is(all, Keys)
+			told(results.done(all))
+		end
+		--: is(hear, results.Told(filing.Answer))
+		asking.now(filed.search(conditions, below, hear))
+		return asking.running
+	end
+	--: is_function(list_keys, { String, List(property.Condition), Number, results.Told(Keys) }, { Running })
 
 	local follow = source.follow
 	if follow then
@@ -456,7 +476,7 @@ function M.new(options)
 		for _, told in ipairs(all) do told({ is = "stopped" }) end
 		tell_served({ is = "stopped" })
 	end
-	return { find_several = source.find_several, find_below = find_below, state = function() return { is_whole = is_whole, is_known = is_known, is_heard = source.is_heard(), is_working = is_busy, why = last_why } end, count = filed.count, hold = function(so)
+	return { list_keys = list_keys, find_several = source.find_several, find_below = find_below, state = function() return { is_whole = is_whole, is_known = is_known, is_heard = source.is_heard(), is_working = is_busy, why = last_why } end, count = filed.count, hold = function(so)
 		is_held = so
 		if not is_busy then wake(0) end
 	end, list_left = function(most, told)
