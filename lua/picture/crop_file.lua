@@ -3,8 +3,8 @@
 --
 --   crop_file.new({ memory, reading, now_ms, wake }) -> Cropping. reading: picture.metadata.reading's
 --   look(bytes) -> a Jpeg, or nil if this isn't one, or not one whose blocks can be copied
---   grid(picture, jpeg) -> x, y: where an area can begin and end so that blocks are copied: each a Step (picture.finish). The edges of the picture are always possible
---   is_whole(picture, jpeg, part) -> whether this area does
+--   grid(picture, jpeg) -> x, y: where an area can begin and end so that blocks are copied and nothing outside of it is: each a Step (picture.finish). The edges of the picture are always possible
+--   is_whole(picture, jpeg, part) -> whether the blocks of this area can be copied: only where it begins matters
 --   crop(wanted, told): told(new), or told(nil, why). It never blocks for long
 --     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said; nil: it becomes a PNG in any case. is_bare: without any metadata
 --     new: bytes, is_png. lost: what the new file doesn't have, for the user, or nil
@@ -65,8 +65,7 @@ function M.new(o)
 	local function is_whole(picture, jpeg, part)
 		--: is(picture, pictures.Picture); is(jpeg, jpeg_crops.Jpeg); is(part, pictures.Part)
 		local area = stored(picture, jpeg, part)
-		local right, bottom = area.x + area.width, area.y + area.height
-		return area.x % jpeg.step_x == 0 and area.y % jpeg.step_y == 0 and (right % jpeg.step_x == 0 or right == jpeg.width) and (bottom % jpeg.step_y == 0 or bottom == jpeg.height)
+		return area.x % jpeg.step_x == 0 and area.y % jpeg.step_y == 0
 	end
 	--: is_function(is_whole, { pictures.Picture, jpeg_crops.Jpeg, pictures.Part }, { Boolean })
 
@@ -176,12 +175,19 @@ function M.new(o)
 			--: is(read, Optional(readings.Read))
 			if not jpeg or not is_whole(picture, jpeg, wanted.part) then return as_png(wanted, read, told) end
 			local area, way, new, said, head = stored(picture, jpeg, wanted.part), picture.way, "", nil, "" --: is(said, Optional(String))
+			local hidden = jpegs.hidden(jpeg, area)
+			-- That is for sharing an image, so nothing may stay in it.
+			if hidden > 0 and wanted.is_bare then return as_png(wanted, read, told) end
 			run(function(pause)
 				if read then
 					local kept, lost = cropping.kept(read, area.width, area.height, way)
 					head, said = cropping.segments(kept), lost
 				elseif way ~= 1 then head = cropping.segments({ cropping.turned(way) }) end
 				new = jpegs.crop(jpeg, area, head, pause)
+				if hidden > 0 then
+					local strip = ("Up to %d pixels beyond the new edges stay hidden in the file, because JPEG stores whole blocks."):format(hidden)
+					said = said and said .. "\n" .. strip or strip
+				end
 			end, function(why)
 				-- FFmpeg shows what it can of a damaged file.
 				if why then as_png(wanted, read, told) else told({ bytes = new, is_png = false, lost = said }) end
