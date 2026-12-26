@@ -1,0 +1,209 @@
+-- What a program and a process with a library say to each other, as bytes. The other side may be in the hands of whoever made the file
+-- that the library reads, so reading believes nothing.
+--
+--   write(message) -> its bytes, with their length before them. reader() -> read(bytes) -> all messages that are whole now, or nil and
+--     why the other side can't be understood; nothing can follow then
+--
+--: None = { kind = "none" }
+--: Whole = { kind = "whole", high = Number, low = Number }
+--   An integer that a Number can't hold: high * 2^32 + low; high is below 0 for a negative one
+--: Items = { kind = "items", items = List(Value) }
+--: Fields = { kind = "fields", fields = Map(String, Value) }
+--   A struct, or a map whose keys are texts
+--: Thing = { kind = "thing", id = Number, type = String }
+--   Something that stays in the other process, as a number that only means something there, and never the same one twice
+--: Hearer = { kind = "hearer", id = Number }
+--   A function of the program, which the library calls
+--: File = { kind = "file", index = Number }
+--   Only on its way in: one of the open files that came with the message
+--: Value = OneOf(String, Number, Boolean, None, Whole, Items, Fields, Thing, Hearer, File)
+--   A String has any bytes: a text in UTF-8, or data
+--: Message = { word = String, id = Number, name = String, values = List(Value) }
+local values = {}
+
+values.NONE = { kind = "none" }
+--: is(values.NONE, None)
+
+-- Longer ones have to go in pieces. Without a limit, four bytes would make the program ask for any amount of memory.
+local MOST = 2 ^ 28
+local DEEPEST = 32
+-- As much as one message can make: each value needs room in the program that is many times its bytes.
+local MOST_VALUES = 2 ^ 21
+
+local function length(n)
+	--: is(n, Number)
+	return string.char(math.floor(n / 2 ^ 24) % 256, math.floor(n / 2 ^ 16) % 256, math.floor(n / 2 ^ 8) % 256, n % 256)
+end
+
+local function put_text(out, text)
+	--: is(out, List(String)); is(text, String)
+	out[#out + 1] = length(#text)
+	out[#out + 1] = text
+end
+
+local function put(out, value)
+	--: is(out, List(String)); is(value, Value)
+	if type(value) == "string" then
+		out[#out + 1] = "s"
+		put_text(out, value)
+	elseif type(value) == "number" then
+		out[#out + 1] = "n"
+		put_text(out, ("%.17g"):format(value))
+	elseif type(value) == "boolean" then
+		out[#out + 1] = value and "y" or "f"
+	elseif value.kind == "none" then
+		out[#out + 1] = "0"
+	elseif value.kind == "whole" then
+		out[#out + 1] = "w"
+		put_text(out, ("%d:%d"):format(value.high, value.low))
+	elseif value.kind == "items" then
+		out[#out + 1] = "l" .. length(#value.items)
+		for _, one in ipairs(value.items) do put(out, one) end
+	elseif value.kind == "fields" then
+		local names = {}
+		for name in pairs(value.fields) do names[#names + 1] = name end
+		table.sort(names)
+		out[#out + 1] = "m" .. length(#names)
+		for _, name in ipairs(names) do
+			put_text(out, name)
+			put(out, value.fields[name] ?? values.NONE)
+		end
+	elseif value.kind == "thing" then
+		out[#out + 1] = "o" .. length(value.id)
+		put_text(out, value.type)
+	elseif value.kind == "hearer" then
+		out[#out + 1] = "h" .. length(value.id)
+	else
+		out[#out + 1] = "d" .. length(value.index)
+	end
+end
+--: is_function(put, { List(String), Value }, {})
+
+function values.write(message)
+	--: is(message, Message)
+	local out = {}
+	--: is(out, List(String))
+	put_text(out, message.word)
+	out[#out + 1] = length(message.id)
+	put_text(out, message.name)
+	out[#out + 1] = length(#message.values)
+	for _, value in ipairs(message.values) do put(out, value) end
+	local text = table.concat(out)
+	if #text > MOST then error("a message can have " .. MOST .. " bytes, and this has " .. #text, 0) end
+	return length(#text) .. text
+end
+
+local Reader = {}
+Reader.__index = Reader
+
+local function nonsense()
+	error("it sent nonsense", 0)
+end
+--: is_function(nonsense, {}, { Number })
+
+function Reader:number()
+	local a, b, c, d = self.bytes:byte(self.at, self.at + 3)
+	if not a or not b or not c or not d then return nonsense() end
+	self.at = self.at + 4
+	return ((a * 256 + b) * 256 + c) * 256 + d
+end
+--: is_function(Reader.number, { Reader }, { Number })
+
+function Reader:text()
+	local count = self:number()
+	local text = self.bytes:sub(self.at, self.at + count - 1)
+	if #text ~= count then nonsense() end
+	self.at = self.at + count
+	return text
+end
+
+function Reader:value(depth)
+	--: is(depth, Number)
+	self.count = self.count + 1
+	if depth > DEEPEST or self.count > MOST_VALUES then nonsense() end
+	local tag = self.bytes:sub(self.at, self.at)
+	self.at = self.at + 1
+	if tag == "s" then
+		return self:text()
+	elseif tag == "n" then
+		return tonumber(self:text()) or nonsense()
+	elseif tag == "y" then
+		return true
+	elseif tag == "f" then
+		return false
+	elseif tag == "0" then
+		return values.NONE
+	elseif tag == "w" then
+		local high, low = self:text():match("^(%-?%d+):(%d+)$")
+		return { kind = "whole", high = tonumber(high or "") or nonsense(), low = tonumber(low or "") or nonsense() }
+	elseif tag == "l" then
+		local items = {}
+		--: is(items, List(Value))
+		for index = 1, self:number() do items[index] = self:value(depth + 1) end
+		return { kind = "items", items = items }
+	elseif tag == "m" then
+		local fields = {}
+		--: is(fields, Map(String, Value))
+		for _ = 1, self:number() do
+			local name = self:text()
+			fields[name] = self:value(depth + 1)
+		end
+		return { kind = "fields", fields = fields }
+	elseif tag == "o" then
+		local id = self:number()
+		return { kind = "thing", id = id, type = self:text() }
+	elseif tag == "h" then
+		return { kind = "hearer", id = self:number() }
+	elseif tag == "d" then
+		return { kind = "file", index = self:number() }
+	end
+	return nonsense()
+end
+--: is_function(Reader.value, { Reader, Number }, { Value })
+
+local function read_message(text)
+	--: is(text, String)
+	local reader = setmetatable({ bytes = text, at = 1, count = 0 }, Reader)
+	local message = { word = reader:text(), id = reader:number(), name = reader:text(), values = {} }
+	--: is(message, Message)
+	for index = 1, reader:number() do message.values[index] = reader:value(0) end
+	if reader.at ~= #text + 1 then nonsense() end
+	return message
+end
+
+function values.reader()
+	local parts, have, need = {}, 0, 4
+	--: is(parts, List(String))
+	return function(bytes)
+		--: is(bytes, String)
+		parts[#parts + 1] = bytes
+		have = have + #bytes
+		local messages = {}
+		--: is(messages, List(Message))
+		-- Joined only when there is enough, as a long message comes in thousands of pieces.
+		while have >= need do
+			local all = table.concat(parts)
+			local at = 1
+			while true do
+				local a, b, c, d = all:byte(at, at + 3)
+				need = 4
+				if not a or not b or not c or not d then break end
+				local size = ((a * 256 + b) * 256 + c) * 256 + d
+				if size > MOST then return nil, "it sent nonsense" end
+				need = 4 + size
+				if #all - at + 1 < need then break end
+				local message, why = attempt(function() return read_message(all:sub(at + 4, at + 3 + size)) end)
+				if not message then return nil, why end
+				messages[#messages + 1] = message
+				at = at + need
+				need = 4
+			end
+			parts = { all:sub(at) }
+			have = #all - at + 1
+		end
+		return messages
+	end
+end
+--: is_function(values.reader, {}, { Function({ String }, { Optional(List(Message)), Optional(String) }) })
+
+return values

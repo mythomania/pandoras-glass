@@ -1,0 +1,44 @@
+-- What a process with a library runs: LuaJIT, started anew by apart.libraries, with the socket to the program as descriptor 3:
+--
+--   start.lua ROOT PARENT
+--
+-- What it does and may do comes as the first message. It uses the FFI and calls libraries whose descriptions can be wrong, so nothing in this process is
+-- safe, and what comes out of it is only read as values (apart.values).
+local root, parent = ...
+local ffi = require("ffi")
+
+local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
+modules.install()
+ffi.cdef('int apart_die(int, unsigned long, ...) __asm__("prctl"); int apart_parent(void) __asm__("getppid"); int apart_setenv(const char *, const char *, int) __asm__("setenv");')
+-- PR_SET_PDEATHSIG, SIGKILL: it ends with the program, whatever it does then.
+ffi.C.apart_die(1, 9)
+if ffi.C.apart_parent() ~= tonumber(parent) then return end
+
+local function read(path)
+	local file = io.open(path, "rb")
+	local bytes = file and file:read("*a")
+	if file then file:close() end
+	return bytes
+end
+local function load_here(name, ...) return assert(loadfile(root .. "/lua/apart/" .. name .. ".lua"))(...) end
+local function texts(value)
+	local list = {}
+	for index, one in ipairs(value and value.items or {}) do list[index] = one end
+	return list
+end
+
+load_here("inside")({ ffi = ffi, read = read, fd = 3, open = function(message, tools)
+	local settings = message.values[1].fields
+	for name, value in pairs(settings.environment.fields) do ffi.C.apart_setenv(name, value, 1) end
+	local lock = load_here("lock")
+	local limits = settings.limits.fields
+	local library = load_here(settings.how)({ ffi = ffi, read = read, root = root, directories = texts(settings.directories), kinds = dofile(root .. "/lua/apart/kinds.lua"),
+		ask = tools.ask, log = tools.log, settings = settings, compile = loadstring, uncompiled = jit.off, require = _G.require,
+		lock = function()
+			lock(ffi, { read = texts(limits.read), write = texts(limits.write), sockets = texts(limits.sockets), libraries = texts(limits.libraries), calls = texts(limits.calls),
+				domains = texts(limits.domains), landlock = limits.landlock.fields, architecture = limits.architecture, socket = limits.socket,
+				has_network = limits.has_network, may_be_open = limits.may_be_open })
+		end })
+	library.load(settings.name, settings.version, settings.path ~= "" and settings.path or nil)
+	return library
+end })
