@@ -6,6 +6,7 @@
 --   languages.called(list, name) -> the one that has this name, or that a text calls so, as after ``` in Markdown
 --
 -- A person's own come before the shipped ones in a list, so theirs count. One takes a line of data; to be colored, also the library of a grammar for tree-sitter, and queries that name what is in it.
+local line_edits = require("text.line_edits")
 local shipped = require("writing.shipped_languages")
 local texts = require("unicode.texts")
 
@@ -15,8 +16,8 @@ local M = {}
 -- inner: a file, if it's there, for parts in other languages, and within: the names of those that nearly every text has, so that they are there from the start. is_shipped: whether somebody has looked at its code
 --: Grammar = { file = String, symbol = String, queries = List(String), first_wins = Boolean, inner = String, within = List(String), is_shipped = Boolean }
 -- name: what the program knows it by; label: for people. endings: of names of files, without the dot; files: whole names; programs: after "#!"; also: what else texts call it.
--- line: what makes the rest of a line a comment; around: what a comment is between. is_hidden: only for parts of others. is_template: a text in it is mostly one in another language
---: Language = { name = String, label = String, endings = List(String), files = List(String), programs = List(String), also = List(String), line = Optional(String), around = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean }
+-- blocks: how they are written, nil: only with brackets. line: what makes the rest of a line a comment; around: what a comment is between. is_hidden: only for parts of others. is_template: a text in it is mostly one in another language
+--: Language = { name = String, label = String, endings = List(String), files = List(String), programs = List(String), also = List(String), line = Optional(String), around = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean, blocks = Optional(line_edits.Blocks) }
 
 
 local function words(text)
@@ -36,7 +37,8 @@ function M.shipped(directory, libraries, ending)
 		for j, query in ipairs(queries) do queries[j] = directory .. "/" .. (query:find("/", 1, true) and query or name .. "/" .. query) .. ".scm" end
 		out[i] = { name = name, label = said.label, endings = words(said.endings), files = words(said.files), programs = words(said.programs), also = words(said.also), line = said.line, around = said.around,
 			grammar = { file = libraries .. "/" .. name .. ending, symbol = "tree_sitter_" .. name:gsub("%-", "_"), queries = queries, first_wins = said.first_wins or false,
-				inner = directory .. "/" .. name .. "/injections.scm", within = words(said.within), is_shipped = true }, is_hidden = said.is_hidden or false, is_template = said.is_template or false }
+				inner = directory .. "/" .. name .. "/injections.scm", within = words(said.within), is_shipped = true }, is_hidden = said.is_hidden or false, is_template = said.is_template or false,
+			blocks = (said.opens or said.heads or said.closes) and { opens = words(said.opens), heads = words(said.heads), closes = words(said.closes) } or nil }
 	end
 	return out
 end

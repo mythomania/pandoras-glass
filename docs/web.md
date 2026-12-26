@@ -151,6 +151,16 @@ The computer runs tree-sitter (`everything/coloring_texts.lua`) and answers with
 - Browsers without that API show plain text. With forced colors the text also stays plain.
 - Languages that were added on the computer aren't known to the page yet.
 
+### Errors, suggestions and explanations
+
+For data files (JSON, YAML, TOML and so on), the page shows the same help as a window (`page/helped.js`). The computer finds it (`everything/text_helping.lua`, `everything/helping_texts.lua`) and gets the file name and the whole text with each request, so texts longer than 262,144 characters get no help.
+
+- **Schemas:** the text comes from the device, so it decides neither what is read on the computer nor what is downloaded. Only schemas from the shipped list and schemas that were already downloaded are used, never local files or the user's own choices (`everything/device_helpers.lua`).
+- **Limits:** 1 MB per text, 4 requests at once, 10 s each.
+- **Markdown** in explanations is read on the computer and sent as paragraphs and runs of text. The page only creates elements with text from it. Links have no address and images are their alternative text.
+- **Drawing:** underlines are in a transparent copy of the text over the field, because Firefox can't underline with the Custom Highlight API. Accepting a suggestion uses `execCommand("insertText")`, so the browser can undo it.
+- On touch, tapping an underlined place shows its message and fixes.
+
 ### Input depends on the device, not on the page
 
 - Opening an item is a binding (`open` in `shipped.lua`): a double click with a mouse, a tap with a finger, on the desktop as well.

@@ -84,8 +84,32 @@ function T.adding_carets()
 	ed = editor.new(on, style)
 	ed:select_same() eq(shown(on), "a [word]\nwo\nword words\n")
 	ed:select_same() eq(shown(on), "a [word]\nwo\n[word] words\n")
+	-- From a caret on, only whole words are the same.
+	ed:select_same() eq(shown(on), "a [word]\nwo\n[word] words\n")
+	on:select(2, 6)
 	ed:select_same() ed:select_same() eq(shown(on), "a [word]\nwo\n[word] [word]s\n")
-	on:select(9, 9) ed:select_all_same() eq(shown(on), "a [wo]rd\n[wo]\n[wo]rd [wo]rds\n")
+	on:select(2, 2) ed:select_all_same() eq(shown(on), "a [word]\nwo\n[word] words\n")
+	on:select(7, 9) ed:select_all_same() eq(shown(on), "a [wo]rd\n[wo]\n[wo]rd [wo]rds\n")
+end
+
+function T.new_lines_in_blocks()
+	local code = { unit = "\t", line = "--", blocks = { opens = { "then", "do", "else", "repeat" }, heads = { "function" }, closes = { "end", "else", "elseif", "until" } } }
+	local function breaks(before, after) does(function(on) line_edits.break_line(on, code) end, before, after) end
+	breaks("if a then|", "if a then\n\t|")
+	breaks("\tx = f({|", "\tx = f({\n\t\t|")
+	breaks("local f = function(a)|", "local f = function(a)\n\t|")
+	breaks("local f = function() return 1 end|", "local f = function() return 1 end\n|")
+	breaks("-- what comes then|", "-- what comes then\n|")
+	breaks("\tathen|", "\tathen\n\t|")
+	breaks("if a then\n\tb()\n\tend|", "if a then\n\tb()\nend\n|")
+	breaks("if a then\n\tb()\n\telse|", "if a then\n\tb()\nelse\n\t|")
+	breaks("if a then\n\tend|", "if a then\nend\n|")
+	-- Already where it belongs.
+	breaks("do\n\tif a then\n\t\tb()\n\tend|", "do\n\tif a then\n\t\tb()\n\tend\n\t|")
+	breaks("if a then\n\tb()\n\tendpoint()|", "if a then\n\tb()\n\tendpoint()\n\t|")
+	local function closes(before, after) does(function(on) line_edits.type_closing(on, code) end, before, after) end
+	closes("a = {\n\tb,\n\t}|", "a = {\n\tb,\n}|")
+	closes("a = {\n\tb }|", "a = {\n\tb }|")
 end
 
 function T.moving_lines()

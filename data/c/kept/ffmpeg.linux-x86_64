@@ -130,11 +130,11 @@ input - data/c/libc/x86_64/stdio.h
 input - data/c/libc/x86_64/stdlib.h
 input - data/c/libc/x86_64/string.h
 input - data/c/libc/x86_64/strings.h
-input 2b657d6f515dce36 lua/bind/cells.lua
+input 5178ae94d953665a lua/bind/cells.lua
 input b4d1db01a8e158aa lua/bind/checks.lua
 input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input fbd8d1b4bc57344b lua/bind/core.lua
+input b0e62347214a62e0 lua/bind/core.lua
 input 7b203e1f35790653 lua/bind/declarations.lua
 input 58aaae9a5306468e lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
@@ -148,8 +148,8 @@ input 63ed7a5e17b559ca lua/bind/passing.lua
 input f237474832e480e4 lua/bind/plan.lua
 input 4f43af0af314b3a7 lua/bind/platforms.lua
 input c7aabb73b92174f4 lua/bind/preprocess.lua
-input 5ecbbb8cbcf69488 lua/bind/raw.lua
-input 80c2e8f9335e35cd lua/bind/raw_linux.lua
+input dc726c9329effe2f lua/bind/raw.lua
+input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua

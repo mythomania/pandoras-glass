@@ -64,6 +64,8 @@ export class Field {
 		this.#changed = options.changed;
 		/** @type {import("../colored.js").Colored | undefined} */
 		this.coloring = undefined;
+		/** What says what is wrong in the text and how it goes on. @type {import("../helped.js").Helping | undefined} */
+		this.helping = undefined;
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
@@ -192,6 +194,12 @@ export class Field {
 	/** What says what stands where in the text (page/colored.js). @param {import("../colored.js").Colored | undefined} colored */
 	color(colored) {
 		this.coloring = colored;
+		this.#changes.wrote("");
+	}
+
+	/** @param {import("../helped.js").Helping | undefined} helping */
+	help_with(helping) {
+		this.helping = helping;
 		this.#changes.wrote("");
 	}
 

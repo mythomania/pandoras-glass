@@ -99,7 +99,7 @@ A behavior is a function that returns the record for `is`: role, name, state and
 
 The double click limit is 400 ms and 8 px. These times are constants and don't follow the desktop's settings.
 
-Searching with Ctrl+F (`ui/search.lua`) currently covers only documents. In web pages, Ctrl+F is left to the browser.
+Searching with Ctrl+F (`ui/search.lua`) covers documents and every editable text of several lines. In texts, Ctrl+H also replaces and Ctrl+G goes to a line ("12" or "12:5"); `ui/field_search.lua` does the work. In web pages, Ctrl+F is left to the browser.
 
 ## Accessibility
 

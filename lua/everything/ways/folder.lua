@@ -359,6 +359,12 @@ return function(o)
 			noted:wrote("page")
 			around.note()
 		end
+		local function find_text(text)
+			--: is(text, Optional(String))
+			find_in_files()
+			local now = searching
+			if now and text then now.set_text(text) end
+		end
 		local change_look, look_for_folders = around.change_look, around.look_for_folders
 		local function sort_by(f)
 			--: is(f, Function({ Map(String, String) }, {}))
@@ -582,7 +588,7 @@ return function(o)
 				source = source, row = wides and list_row or row, row_states = function(key) return over == key and OVER or is_cut(key) and CUT or NO_STATES end, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = sheet(), top = wides and #order > 0 and { head() } or {}, main = main }
-		end, size = function() return WIDE, HIGH end, close = function(done)
+		end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true
 			local now = searching
 			if now then now.close() end

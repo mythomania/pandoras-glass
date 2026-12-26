@@ -6,8 +6,8 @@
 --   on.x0, y0, x1, y1: the clip, in whole pixels; on.w: the width of the target
 --   on:clip(x0, y0, x1, y1): sets the clip, within the target
 --   on:fill, on:round_rect, on:stroke: as in draw.raster
---   on:mask(image, x, y, color), on:image(px, w, h, x, y): images of glyphs or
---     pictures whose top left corner is at a whole pixel
+--   on:mask(image, x, y, color), on:image(px, w, h, x, y, is_opaque): images of glyphs or
+--     pictures whose top left corner is at a whole pixel. is_opaque: no pixel of it is transparent
 --   on:color(source, color), on:paint(source, paint, by): fills what a source of
 --     draw.cover covers. by: from device pixels to the paint's coordinates
 --   on:whole(as, contents): composites a group. Calls contents with a painter, and
@@ -49,7 +49,7 @@ local paints = require("draw.paint")
 --:     round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),
 --:     stroke = Method({ List(Number), Number, Number }, {}),
 --:     mask = Method({ outlines.Image, Number, Number, Number }, {}),
---:     image = Method({ memory.UInt32s, Number, Number, Number, Number }, {}),
+--:     image = Method({ memory.UInt32s, Number, Number, Number, Number, Optional(Boolean) }, {}),
 --:     color = Method({ covers.Source, Number }, {}),
 --:     paint = Method({ covers.Source, paints.Paint, Affine }, {}),
 --:     whole = Method({ As, Function({ Painter }, {}) }, {}),
