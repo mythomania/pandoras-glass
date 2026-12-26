@@ -43,6 +43,13 @@ local function indentation(line) return #line:match("^%s*") end
 
 if kind == "abnf" then
 	io.write("; From ", path:match("[^/]*$"):gsub("%.txt$", ""):upper(), " by tools/net/extract.lua.\n")
+	-- vCard has how often a property comes beside its grammar.
+	local heading
+	for _, line in ipairs(lines) do
+		heading = line:match("^%d[%d.]*%s+([%u-]+)$") or heading
+		local often = line:match("^%s+Cardinality:%s+(%S+)")
+		if often and heading then io.write("; cardinality ", heading, " ", often, "\n") end
+	end
 	local seen, i = {}, 1
 	while i <= #lines do
 		local line = lines[i]
