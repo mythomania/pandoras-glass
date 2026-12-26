@@ -1,0 +1,297 @@
+-- Notes in Markdown that have an id each, whatever they're called, as a Notation. A link has the id, so nothing else changes when a note is renamed. What is said about a note stands in a notes.header.
+--
+--   by_id({ tools, clock, scheme, parts, own, take_tag, headings, can_have, has_days, joins }) -> a Notation
+--     scheme: how a link has an id: written(key, is_file) -> an address, without its part. read(address) -> the key, or nil if it isn't one of these.
+--       nothing(title) -> an address for a note that isn't there yet, and title_in(address) -> its title; nil: there is no such link
+--     parts, own: of documents.markdown. take_tag: for tags in the text; nil: there are none
+--     headings: what a link calls a heading, of its text: the name counts up if there are several. nil: a heading or a paragraph gets a name of its own at its end, " ^name", which stays when its text changes
+--     can_have(property): why a note can't have it, or nil. only_one: names that a note has once at most
+--     has_days: whether a note can be one for a day; then what is typed goes into today's, or else into a note of its own that is called as its first line
+--     to_dos: a note can be a task as a whole, with `is_to_do`, "due" and "done at"; nil: only what has a box in the text is one. Names are those of M.names
+local boxes = require("notes.boxes")
+local day_names = require("notes.day_names")
+local days = require("times.days")
+local documents = require("documents.document")
+local header = require("notes.header")
+local keepings = require("notes.keeping")
+local markdown = require("documents.markdown")
+local noted = require("notes.markdown")
+local property = require("finding.property")
+local results = require("results")
+local tasks = require("tasks.task")
+
+local M = {}
+
+--: local Head = keepings.Head
+--: local Index = keepings.Index
+--: local Placed = keepings.Placed
+--: Scheme = { written = Function({ String, Boolean }, { String }), read = Function({ String }, { Optional(String) }), nothing = Optional(Function({ String }, { String })), title_in = Optional(Function({ String }, { Optional(String) })) }
+--: Options = { tools = results.Tools, clock = day_names.Clock, scheme = Scheme, parts = markdown.Parts, own = markdown.Own, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), has_days = Boolean, to_dos = Boolean }
+
+--: Called = { name = String, block = documents.Block }
+
+M.names = { day = "day", is_to_do = "to do", due = "due", done_at = "done at" }
+
+local folded = keepings.folded
+-- How much of a first line is a title.
+local LONGEST = 80
+
+local function without(properties, name)
+	--: is(properties, List(property.Property)); is(name, String)
+	local all = {}
+	--: is(all, List(property.Property))
+	for _, one in ipairs(properties) do if one.name ~= name then all[#all + 1] = one end end
+	return all
+end
+--: is_function(without, { List(property.Property), String }, { List(property.Property) })
+local function same(a, b)
+	--: is(a, property.Property); is(b, property.Property)
+	if a.name ~= b.name then return false end
+	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
+	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_so == b.is_so else return false end
+end
+--: is_function(same, { property.Property, property.Property }, { Boolean })
+local function time_in(properties, name)
+	--: is(properties, List(property.Property)); is(name, String)
+	for _, one in ipairs(properties) do if one.name == name and one.is == "time" then return one.unix_seconds end end
+	return nil
+end
+--: is_function(time_in, { List(property.Property), String }, { Optional(Number) })
+local function is_so(properties, name)
+	--: is(properties, List(property.Property)); is(name, String)
+	for _, one in ipairs(properties) do if one.name == name and one.is == "yes or no" then return one.is_so end end
+	return false
+end
+--: is_function(is_so, { List(property.Property), String }, { Boolean })
+
+function M.notation(options)
+	--: is(options, Options)
+	local tools, clock, scheme, parts, own_signs, headings = options.tools, options.clock, options.scheme, options.parts, options.own, options.headings
+	local take_tag = options.take_tag or function() return nil, nil end
+	--: is(take_tag, boxes.Take)
+
+	local function read(_, content)
+		--: is(content, String)
+		local document, reading, why = noted.open(tools, content, parts)
+		if not document or not reading then return nil, why end
+		local said, body_from = header.read(content)
+		local own = { title = header.title(said), properties = {}, day = nil, document = document, reading = reading, links = noted.links(document, reading), sayings = {}, tasks = {} } --: is(own, keepings.Read)
+		local day_text = options.has_days and property.texts(said, M.names.day)[1]
+		if day_text then
+			local year, month, day = day_text:match("^(%d+)%-(%d+)%-(%d+)$")
+			own.day = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 1, day = tonumber(day or "") or 1 }
+		end
+		for _, one in ipairs(said) do if one.name ~= header.name and not (day_text and one.name == M.names.day) then own.properties[#own.properties + 1] = one end end
+		if options.to_dos and is_so(said, M.names.is_to_do) then
+			local due, done = time_in(said, M.names.due), time_in(said, M.names.done_at)
+			own.tasks[1] = { block = nil, title = own.title, due = due and { is = "time", unix_seconds = due, zone_name = nil } or nil, priority = nil, labels = property.texts(said, property.names.tag), is_done = done ~= nil, done_at_unix_seconds = done, comes_back = false, can_finish = true, from_source = 0, to_source = body_from }
+		end
+		own.properties = noted.with_tags(own.properties, document)
+		for _, box in ipairs(noted.tasks(document, reading, content)) do own.tasks[#own.tasks + 1] = boxes.read(box, parts, take_tag) end
+		return own, nil
+	end
+	--: is_function(read, { String, String }, { Optional(keepings.Read), Optional(String) })
+
+	local function meaning(index, key, address)
+		--: is(index, Index); is(key, String); is(address, String)
+		local target, part = address:match("^([^#]*)#?(.*)$")
+		target = target or ""
+		local own_part = part and part ~= "" and noted.decoded(part) or nil
+		if target == "" and own_part then return { is = "note", key = key, part = own_part } end
+		local title_in = scheme.title_in
+		local title = title_in and title_in(address)
+		if title then
+			local head = (index.called[folded(title)] or {})[1]
+			if head then return { is = "note", key = head.key, part = nil } end
+			return { is = "nothing yet", title = title }
+		end
+		local own = scheme.read(target)
+		if own then
+			if index.by_key[own] then return { is = "note", key = own, part = own_part } end
+			if index.files[own] then return { is = "file", key = own } end
+			return { is = "unknown", why = "there is nothing with this id" }
+		end
+		return { is = "address", address = address }
+	end
+	--: is_function(meaning, { Index, String, String }, { keepings.Meaning })
+
+	local function target_of(key, meant)
+		--: is(key, String); is(meant, keepings.Meaning)
+		local nothing = scheme.nothing
+		if meant.is == "note" then
+			local part = meant.part and noted.encoded(meant.part):gsub("%%5E", "^")
+			if part and meant.key == key then return "", part end
+			return scheme.written(meant.key, false), part
+		elseif meant.is == "file" then return scheme.written(meant.key, true), nil
+		elseif meant.is == "address" then return noted.outside(meant.address), nil
+		elseif meant.is == "nothing yet" and nothing then return nothing(meant.title), nil
+		else return nil, nil end
+	end
+	--: is_function(target_of, { String, keepings.Meaning }, { Optional(String), Optional(String) })
+
+	-- All headings, with what links call them. The second "Part" is "part-2".
+	local function headings_of(read_, name_of)
+		--: is(read_, keepings.Read); is(name_of, Function({ String }, { String }))
+		local all, count = {}, {}
+		--: is(all, List(Called)); is(count, Map(String, Number))
+		for _, block in ipairs(documents.texts(read_.document.blocks)) do
+			if block.is ~= "heading" then continue end
+			local name = name_of(block.text)
+			local number = (count[name] or 0) + 1
+			count[name] = number
+			all[#all + 1] = { name = number > 1 and name .. "-" .. number or name, block = block }
+		end
+		return all
+	end
+	--: is_function(headings_of, { keepings.Read, Function({ String }, { String }) }, { List(Called) })
+
+	local function problem_of_title(title)
+		--: is(title, String)
+		if not title:find("%S") or title:find("[\r\n]") or title:find("^%s") or title:find("%s$") then return "a title is one line, without spaces around it" end
+		return nil
+	end
+	--: is_function(problem_of_title, { String }, { Optional(String) })
+	local function problem_of(one)
+		--: is(one, property.Property)
+		if one.name == header.name or one.name == M.names.day and options.has_days then return "this is no other property, but what the note is called" end
+		if one.name == property.names.tag then
+			if one.is ~= "text" or one.text == "" then return "a tag is a text" end
+		end
+		if one.name == "" then return "a property needs a name" end
+		return options.can_have(one)
+	end
+	--: is_function(problem_of, { property.Property }, { Optional(String) })
+	-- An empty line is between what is said about it and the text, but isn't a part of either.
+	local function changed(content, taken, put)
+		--: is(content, String); is(taken, List(property.Property)); is(put, List(property.Property))
+		local said, body_from = header.read(content)
+		local all = {}
+		--: is(all, List(property.Property))
+		for _, one in ipairs(said) do all[#all + 1] = one end
+		for _, one in ipairs(taken) do
+			local found = nil
+			--: is(found, Optional(Number))
+			for i, own in ipairs(all) do if not found and same(own, one) then found = i end end
+			if not found then return nil, one.name == property.names.tag and "this isn't a tag of the note itself; one in its text only goes with that" or "it has no such " .. one.name end
+			table.remove(all, found)
+		end
+		for _, one in ipairs(put) do
+			local problem = problem_of(one)
+			if problem then return nil, problem end
+			local is_there = false
+			for _, own in ipairs(all) do
+				if options.only_one[one.name] and own.name == one.name then return nil, "it can have only one " .. one.name end
+				is_there = is_there or same(own, one)
+			end
+			if not is_there then all[#all + 1] = one end
+		end
+		return header.written(all, content:sub(body_from + 1)), nil
+	end
+	--: is_function(changed, { String, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) })
+
+	local function add(new)
+		--: is(new, keepings.NewText)
+		local title, day = new.title, new.day
+		if day then title = ("%04d-%02d-%02d"):format(day.year, day.month, day.day) end
+		title = title or "Untitled"
+		local problem = problem_of_title(title)
+		if problem then return nil, problem end
+		local said = { property.title(title) }
+		--: is(said, List(property.Property))
+		if day then said[2] = { is = "text", name = M.names.day, text = title } end
+		local content, why = changed(header.written(said, new.text == "" and "" or new.text .. "\n"), {}, new.properties)
+		if not content then return nil, why end
+		return { key = day and M.names.day .. " " .. title or nil, content = content }, nil
+	end
+	--: is_function(add, { keepings.NewText }, { Optional(Placed), Optional(String) })
+
+	local own = { read = read, names_of = function(_, read_) return { folded(read_.title) } end, meaning = meaning, find_part = function(read_, part)
+		if headings then for _, one in ipairs(headings_of(read_, headings)) do if one.name == part then return one.block end end return nil end
+		return noted.block_names(read_.document.content, read_.document, read_.reading)[part:match("^%^(.*)$") or ""]
+	end, name_part = function(content, read_, block)
+		if headings then
+			for _, one in ipairs(headings_of(read_, headings)) do if one.block == block and one.name ~= "" then return one.name, content, nil end end
+			return nil, nil, "links lead only to headings there"
+		end
+		local name, said, why = noted.name_block(content, read_, block)
+		return name and "^" .. name, said, why
+	end, link = function(_, key, meant, text, is_embedded)
+		if text:find("\n", 1, true) then return nil, "this text can't be in a link" end
+		local target, part = target_of(key, meant)
+		if not target then return nil, meant.is == "nothing yet" and "a link can only lead to a note that is there" or "nothing can lead there" end
+		return noted.written({ is_embedded = is_embedded, is_wiki = false, target = target, part = part, text = text:gsub("[%[%]\\*_`]", "\\%0"), tail = "" }), nil
+	end, relink = function(_, key, written, meant)
+		local form = noted.parse(written)
+		local target, part = target_of(key, meant)
+		if not form or form.is_wiki or not target then return nil, "a link is written in a way that can't be changed here: " .. written:sub(1, 80) end
+		form.target, form.part = target, part
+		return noted.written(form), nil
+	end, retitle = function(_, head, title)
+		local problem = problem_of_title(title)
+		if problem then return nil, problem end
+		if head.read.day then return nil, "the note of a day has the name of the day" end
+		local said, body_from = header.read(head.content)
+		local all = without(said, header.name)
+		all[#all + 1] = property.title(title)
+		return { key = head.key, content = header.written(all, head.content:sub(body_from + 1)) }, nil
+	end, set = function(_, head, taken, put)
+		local content, why = changed(head.content, taken, put)
+		if not content then return nil, why end
+		return { key = head.key, content = content }, nil
+	end, add = function(_, new) return add(new) end, write_blocks = function(blocks, lose) return markdown.written(blocks, lose, 1, own_signs) end, jot = function(index, text)
+		local written = noted.typed(text, own_signs)
+		if not options.has_days then
+			local line = text:match("^%s*([^\r\n]*)") or ""
+			-- Not in the middle of a letter.
+			if #line > LONGEST then line = line:sub(1, LONGEST):gsub("[\192-\255][\128-\191]*$", ""):gsub("%s+%S*$", "") end
+			line = line:match("^(.-)%s*$") or ""
+			return add({ title = line ~= "" and line or nil, day = nil, text = written, properties = {} })
+		end
+		local today = (clock.at(clock.now()))
+		for _, head in ipairs(index.heads) do
+			local day = head.read.day
+			if day and days.number(day) == days.number(today) then
+				local _, body_from = header.read(head.content)
+				return { key = head.key, content = head.content:sub(1, body_from) .. noted.appended(head.content:sub(body_from + 1), written) }, nil
+			end
+		end
+		return add({ title = nil, day = today, text = written, properties = {} })
+	end, has_days = options.has_days, say = function() return nil, "nothing can be said about a part of a note there" end, do_task = function(content, task, doing)
+		if task.block then return boxes.changed(content, task, doing, own_signs, take_tag, clock) end
+		local said, body_from = header.read(content)
+		if doing.is == "finish" then
+			said = without(said, M.names.done_at)
+			said[#said + 1] = { is = "time", name = M.names.done_at, unix_seconds = task.done_at_unix_seconds or clock.now() }
+		elseif doing.is == "reopen" then said = without(said, M.names.done_at)
+		-- The note stays, and isn't a task any more.
+		elseif doing.is == "remove" then said = without(without(without(said, M.names.done_at), M.names.due), M.names.is_to_do)
+		else
+			local changes = doing.changes
+			local title, due, labels = changes.title, changes.due, changes.labels
+			if changes.notes and changes.notes ~= "" then return nil, "the notes of this task are the note itself" end
+			if changes.priority then return nil, "a note there has no priority" end
+			if title then
+				local problem = problem_of_title(title)
+				if problem then return nil, problem end
+				said = without(said, header.name)
+				said[#said + 1] = property.title(title)
+			end
+			if due or changes.is_without_due then said = without(said, M.names.due) end
+			-- A day is until its end.
+			if due then said[#said + 1] = { is = "time", name = M.names.due, unix_seconds = due.is == "time" and due.unix_seconds or due.is == "day" and clock.from(due.day, 23, 59) or 0 } end
+			if labels then
+				said = without(said, property.names.tag)
+				for _, one in ipairs(labels) do
+					local problem = problem_of(property.tag(one))
+					if problem then return nil, problem end
+					said[#said + 1] = property.tag(one)
+				end
+			end
+		end
+		return header.written(said, content:sub(body_from + 1)), nil
+	end } --: is(own, keepings.Notation)
+	return own
+end
+--: is_function(M.notation, { Options }, { keepings.Notation })
+
+return M

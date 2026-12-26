@@ -151,6 +151,8 @@ return function(options)
 	local is_whole = unfinished == nil
 	local readers = {}
 	--: is(readers, Map(String, Function({ results.Told(String) }, { Running })))
+	local names_of_files = {}
+	--: is(names_of_files, Map(String, String))
 
 	local function who_of(key)
 		--: is(key, String)
@@ -278,7 +280,7 @@ return function(options)
 				if listed.is ~= "done" then return fail(listed) end
 				local all, at, files, heads, now = listed.value, 0, {}, {}, {}
 				--: is(files, List(String)); is(heads, List(Head)); is(now, Map(String, Seen))
-				readers = {}
+				readers, names_of_files = {}, {}
 				table.sort(all, function(a, b) return a.key < b.key end)
 				local function take(key, own)
 					--: is(key, String); is(own, Seen)
@@ -292,7 +294,7 @@ return function(options)
 						local one = all[at]
 						if not one then break end
 						local key, known = one.key, seen[one.key]
-						readers[key] = one.read
+						readers[key], names_of_files[key] = one.read, one.name
 						if not one.is_note then files[#files + 1] = key
 						elseif known and known.version == one.version and one.version ~= "" then take(key, known)
 						else
@@ -376,7 +378,7 @@ return function(options)
 
 	local function make_file(key)
 		--: is(key, String)
-		local own = { name = key:match("[^/]*$") or key, is_same_as = function(other) return files_told[other] == key end, read = function(told)
+		local own = { name = names_of_files[key] or key:match("[^/]*$") or key, is_same_as = function(other) return files_told[other] == key end, read = function(told)
 			local steps = results.steps()
 			load(steps, told, function()
 				local read = readers[key]

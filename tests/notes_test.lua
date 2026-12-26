@@ -121,6 +121,49 @@ function IMPLS.org(world)
 	return own
 end
 
+function IMPLS.our_store(world)
+	local path = world.directory().path .. "/things"
+	local open = require("linux.stores")({ c = support.libc, memory = support.memory, library = support.rows, architecture = support.architecture, root = support.root, socket = world.sockets, files = support.files,
+		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
+	local function start()
+		local keeper = assert(open(path))
+		world.finally(keeper.close)
+		-- As a program does it that shares its store: it looks before whatever it does.
+		local tools = { now_ms = world.tools.now_ms, wake = function(f, at) world.tools.wake(function()
+			keeper.notice()
+			f()
+		end, at) end }
+		return require("notes.own").open({ tools = tools, clock = clock(), name = "made up", store = keeper.person }), keeper
+	end
+	local own = { has_tasks = true, has_task_dates = true, has_headings_to_link = true, has_same_titles = true, parts_stay = true }
+	local keeper
+	own.notebook, keeper = start()
+	own.again = function() return (start()) end
+	own.raw = function()
+		keeper.notice()
+		local all = {}
+		for _, id in ipairs(keeper.person.find({ kind = "note" }).ids()) do
+			local thing = keeper.person.thing(id)
+			local said = { thing.text("title"), thing.text("day") or "", thing.text("text") }
+			for _, tag in ipairs(thing.links("tagged")) do said[#said + 1] = "tag " .. tag.text("title") end
+			for _, part in ipairs(thing.parts()) do said[#said + 1] = part.text("name") .. " " .. tostring(part.text("text") or part.number("number")) end
+			table.sort(said)
+			all[id] = table.concat(said, "\n")
+		end
+		return all
+	end
+	own.type = function(title, text)
+		keeper.notice()
+		for _, id in ipairs(keeper.person.find({ kind = "note" }).ids()) do
+			local thing = keeper.person.thing(id)
+			if thing.text("title") == title then return keeper.person.change({ "typed" }, function() thing.set("text", thing.text("text") .. "\n" .. text .. "\n") end) end
+		end
+		error("no " .. title)
+	end
+	own.box = function(text) return "- [ ] " .. text end
+	return own
+end
+
 function CHECKS.adds_and_finds(world, own, eq)
 	local book = own.notebook
 	eq(titles(world, book), "", "empty")
@@ -278,7 +321,7 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	-- Both write at the same time.
 	local done = {}
 	for i, own_book in ipairs({ book, other }) do own_book.write_down("written down by " .. i, function(result) done[i] = result end) end
-	world.run(function() return done[1] and done[2] end, "both to be written down")
+	world.run(function() return done[1] and done[2] end, function() return "both to be written down" end)
 	eq(done[1].is .. done[2].is, "donedone", "both are written: " .. (done[1].why or "") .. (done[2].why or ""))
 	for i = 1, 2 do eq(#all_notes(world, book, { words = "written down by " .. i, conditions = {} }), 1, "it's there: " .. i) end
 	assert(plain(page_of(world, book, "Two")):find("from somebody else", 1, true), "theirs is there")
@@ -377,16 +420,16 @@ function CHECKS.hears_of_changes(world, own, eq)
 	add(world, book, "First", { paragraph("x") })
 	local heard, is_started = {}, false
 	local running = book.follow_changes({ started = function() is_started = true end, interrupted = function(why) error(why) end, heard = function(one) heard[#heard + 1] = one.is .. " " .. one.note.title end })
-	world.run(function() return is_started end, "following")
+	world.run(function() return is_started end, function() return "following" end)
 	own.type("First", "more")
-	world.run(function() return heard[1] end, "the change")
+	world.run(function() return heard[1] end, function() return "the change" end)
 	eq(heard[1], "changed First", "changed")
 	local other = own.again()
 	add(world, other, "Second", { paragraph("y") }, own.one_folder and { { is = "text", name = "folder", text = "new" } } or {})
-	world.run(function() for _, one in ipairs(heard) do if one == "added Second" then return true end end end, "the new one")
+	world.run(function() for _, one in ipairs(heard) do if one == "added Second" then return true end end end, function() return "the new one: " .. table.concat(heard, ", ") end)
 	heard = {}
 	world.value(function(told) return notebooks.remove(other, called(world, other, "Second"), told) end)
-	world.run(function() return heard[1] end, "the removal")
+	world.run(function() return heard[1] end, function() return "the removal" end)
 	eq(heard[1], "removed Second", "removed")
 	running.stop()
 end
@@ -611,6 +654,27 @@ function CHECKS_OF.org(world, own, eq)
 	world.value(function(told) return book.write_down("* TODO [[id:x]] <<y>> #+title: z\n#+title: q\n: fixed :tag:", told) end)
 	said = assert(support.run(20, "true") and followed(world, own.path, "inbox.org"))
 	eq(said, "", "nothing odd, and no link")
+end
+
+function CHECKS_OF.our_store(world, own, eq)
+	local book = own.notebook
+	local all = { property.tag("a tag, with a comma"), { is = "time", name = "seen", unix_seconds = 1798286400.5 }, { is = "number", name = "seen", number = 0.1 }, { is = "yes or no", name = "good", is_so = false }, { is = "text", name = "Any \"name\"\\ at: all", text = "a\nb" }, { is = "text", name = "seen", text = "1" } }
+	local note = add(world, book, "Everything", { paragraph("x") }, all)
+	eq(#note.properties, #all, "as many")
+	for _, one in ipairs(all) do
+		local found = false
+		for _, other in ipairs(called(world, own.again(), "Everything").properties) do found = found or other.name == one.name and other.is == one.is and other.text == one.text and other.number == one.number and other.unix_seconds == one.unix_seconds and other.is_so == one.is_so end
+		assert(found, one.name .. " " .. one.is)
+	end
+	-- Only the thing itself has the title, so nothing else is written.
+	add(world, book, "Leads", { paragraph("there") })
+	change(world, book, { link(page_of(world, book, "Leads"), "there", { is = "note", page = page_of(world, book, "Everything") }) })
+	local before = own.raw()
+	eq(world.value(function(told) return notebooks.rename(book, called(world, book, "Everything"), "Other", told) end).count_others, 0, "others")
+	local count = 0
+	for key, content in pairs(own.raw()) do if before[key] ~= content then count = count + 1 end end
+	eq(count, 1, "one thing is another")
+	eq(world.value(page_of(world, book, "Leads").links[1].to.open).page.note.title, "Other", "it leads there")
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

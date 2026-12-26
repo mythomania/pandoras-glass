@@ -87,6 +87,8 @@ local OWN = { around = noted.around, guard = function(text)
 end } --: is(OWN, markdown.Own)
 local PARTS = noted.parts({ noted.comment_block }, { noted.block_name, noted.wikilink, noted.highlight("=="), noted.comment, noted.tag(M.take_tag) }, OWN, true)
 
+-- What isn't only a text there is written so that it is one; notes.own has the same signs.
+M.OWN = OWN
 -- A heading as a link has it.
 local function heading_name(text)
 	--: is(text, String)

@@ -15,7 +15,7 @@
 --     list_links_here(told): all links to it or to a part of it, also those that show it
 --   Page: a note as it is when it's read, and what is in it
 --     document: its `change` makes another Document. "new content" puts that where this one was
---     sayings: what is said about a block alone. tasks: those in it, each with the block that it's in
+--     sayings: what is said about a block alone. tasks: those in it, each with the block that it's in; nil: the note as a whole is one
 --   Link: from_byte to before to_byte of a block with a text. is_embedded: what it leads to is to be seen here
 --       block: nil: it isn't in the text, but in the property with property_name
 --     Target.is: "note": open(told): the Spot. part: what the link calls it, or nil if it's about all of it
@@ -52,7 +52,7 @@ local M = {}
 --: NewFile = { name = String, content = results.Content(String) }
 --: Note = { title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), is_same_as = Function({ Note }, { Boolean }), read = Function({ results.Told(Page) }, { Running }), list_links_here = Function({ results.Told(List(Reference)) }, { Running }) }
 --: Saying = { block = documents.Block, properties = List(property.Property) }
---: TaskThere = { block = documents.Block, task = tasks.Task }
+--: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
 --: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere) }
 --: ToNote = { is = "note", part = Optional(results.Content(String)), open = Function({ results.Told(Spot) }, { Running }) }
 --: ToFile = { is = "file", file = AttachedFile }

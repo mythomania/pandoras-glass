@@ -1,7 +1,7 @@
 -- What a Notebook is made of (notes.kept): where the notes are, and how they're written. For impls.
 --
 --   Keeping: where they are. A key is a text that only one note or file there has: a path, or an id
---     list(told): all notes and files there. version: another one if the content is another. A file that nobody reads needs none, ""
+--     list(told): all notes and files there. version: another one if the content is another. A file that nobody reads needs none, "". name: what a file is called, if its key doesn't say that
 --     write(change, told): the key it has then, "" if it's gone. before: nil: there is none yet; key is what it should be called, or nil if whoever keeps it finds one.
 --       after: nil: it goes. new_key: it's to be there then. Fails if it isn't as `before` says, and if there is something at the new key. Never leaves half of it
 --     write_all(changes, told): several in one step: all or none. nil: there is no such thing
@@ -30,12 +30,12 @@ local tasks = require("tasks.task")
 local M = {}
 
 --: local Running = results.Running
---: Listed = { key = String, is_note = Boolean, version = String, read = Function({ results.Told(String) }, { Running }) }
+--: Listed = { key = String, is_note = Boolean, version = String, name = Optional(String), read = Function({ results.Told(String) }, { Running }) }
 --: Write = { key = Optional(String), before = Optional(String), after = Optional(String), new_key = Optional(String) }
 --: Keeping = { list = Function({ results.Told(List(Listed)) }, { Running }), write = Function({ Write, results.Told(String) }, { Running }), write_all = Optional(Function({ List(Write), results.Told(List(String)) }, { Running })), add_file = Optional(Function({ notebooks.NewFile, results.Told(String) }, { Running })), follow = Optional(Function({ Function({}, {}), Function({ results.Trouble }, {}) }, { Running })) }
 --: RawLink = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, address = String, from_source = Number, to_source = Number }
--- from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
---: RawTask = { block = documents.Block, title = String, due = Optional(tasks.Due), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
+-- block: nil: the note itself is the task. from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
+--: RawTask = { block = Optional(documents.Block), title = String, due = Optional(tasks.Due), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
 --: Doing = OneOf({ is = "finish" }, { is = "reopen" }, { is = "remove" }, { is = "change", changes = tasks.TaskChanges })
 --: Read = { title = String, properties = List(property.Property), day = Optional(days.Day), document = documents.Document, reading = source.Reading, links = List(RawLink), sayings = List(notebooks.Saying), tasks = List(RawTask) }
 --: Head = { key = String, content = String, read = Read }
