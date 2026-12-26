@@ -33,6 +33,8 @@
 -- How a tree is stored is only known here: others may read `bytes`, and get everything else from these functions.
 --
 --   pieces.lines: the measure of line ends as LF, CR and CR LF, in [1], and UTF-16 code units, in [2]
+--   pieces.points: the measure of code points, in [1]. pieces.points_before(all, at) -> how many end at or before the byte `at`. pieces.point_start(all, index) -> the byte where the one
+--     after so many others starts; the length of the text beyond the last one
 --   pieces.line_start(all, line) -> the byte where a line starts, counted from 1; the length of the text beyond the last line
 local M = {}
 
@@ -541,6 +543,39 @@ function M.find(all, measure, is_past)
 	end
 end
 --: is_function(M.find, { Pieces, Measure, Function({ Measured }, { Boolean }) }, { String, Number, Measured })
+
+M.points = M.measure(function(text, from, to)
+	local count = 0
+	for i = from + 1, to do
+		local b = byte(text, i) or 0
+		if b < 128 or b > 191 then count = count + 1 end
+	end
+	return { count }
+end)
+
+function M.points_before(all, at)
+	--: is(all, Pieces); is(at, Number)
+	at = max(0, min(at, all.bytes))
+	return (M.before(all, at, M.points)[1] or 0) - (is_middle(all, at) and 1 or 0)
+end
+--: is_function(M.points_before, { Pieces, Number }, { Number })
+
+function M.point_start(all, index)
+	--: is(all, Pieces); is(index, Number)
+	if index <= 0 then return 0 end
+	if index >= (M.measured(all, M.points)[1] or 0) then return all.bytes end
+	local piece, start, before = M.find(all, M.points, function(sums) return (sums[1] or 0) > index end)
+	local left = index - (before[1] or 0)
+	for i = 1, #piece do
+		local b = byte(piece, i) or 0
+		if b < 128 or b > 191 then
+			if left == 0 then return start + i - 1 end
+			left = left - 1
+		end
+	end
+	return start + #piece
+end
+--: is_function(M.point_start, { Pieces, Number }, { Number })
 
 M.lines = M.measure(function(text, from, to)
 	--: is(text, String); is(from, Number); is(to, Number)
