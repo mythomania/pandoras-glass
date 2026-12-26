@@ -161,6 +161,7 @@ return function(o)
 			end
 		end
 
+		local awaited = 0
 		local function ask_pictures()
 			local wanted, count = {}, 0
 			--: is(wanted, Set(Number))
@@ -174,10 +175,10 @@ return function(o)
 			local missing = {}
 			--: is(missing, List(String))
 			-- The records go to the card again when the tables change, so that is once, after the last picture.
-			local waiting = count
+			awaited = count
 			for image in pairs(wanted) do
 				source.picture(image, function(pixels)
-					waiting = waiting - 1
+					awaited = awaited - 1
 					if is_closed then return end
 					if pixels then
 						textures[image], pictures[image] = pixels, { id = 0, w = pixels.w, h = pixels.h }
@@ -185,7 +186,7 @@ return function(o)
 						local of = scene.images[image]
 						missing[#missing + 1] = of and of.name ~= "" and of.name or "picture " .. image
 					end
-					if waiting > 0 then return end
+					if awaited > 0 then return end
 					lack("texture", #missing == 1 and "One picture on it can't be read, so its plain color is shown." or #missing .. " pictures on it can't be read, so their plain colors are shown.", missing)
 					rewrite()
 					for _, hear in ipairs(hears) do hear() end
@@ -199,7 +200,7 @@ return function(o)
 			local least, most = on_card.bound(scene, has)
 			if not least or not most or #draws == 0 then return told(nil, "it has no triangles that can be shown") end
 			ask_pictures()
-			told({ least = least, most = most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, close = close }, nil)
+			told({ least = least, most = most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, is_whole = function() return awaited == 0 end, close = close }, nil)
 		end
 
 		-- Each primitive of each mesh is checked once, however many nodes show it.

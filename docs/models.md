@@ -373,7 +373,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    after a slower one, and a limit in seconds for the frame after which the window says that the model takes too long to draw. That isn't a
    strict bound: a small order can be followed by one with far more pixels drawn over each other.
 
-   Not there yet: small previews; settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
+   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;
