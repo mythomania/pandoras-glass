@@ -57,7 +57,8 @@ local function from_microdata(element, depth)
 		local names, is_item = inner.attributes.itemprop, inner.attributes.itemscope ~= nil
 		if names then
 			local thing = is_item and depth < DEEPEST and from_microdata(inner, depth + 1) or nil
-			local text = inner.attributes[VALUES[inner.name] or ""] or html.text(inner)
+			-- "content" only counts for some elements, but is used with all.
+			local text = inner.attributes.content or inner.attributes[VALUES[inner.name] or ""] or html.text(inner)
 			for name in names:gmatch("%S+") do own.properties[#own.properties + 1] = thing and { is = "thing", name = name, thing = thing } or { is = "text", name = name, text = text } end
 		end
 		return is_item
