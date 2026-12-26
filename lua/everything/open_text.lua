@@ -34,7 +34,7 @@ local M = {}
 --: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 --: Text = { field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
--- It's in memory once, with an index of 5 to 10 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
+-- It's in memory once, with an index of about 13 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
 -- shortened the file, reading the missing part would end this program, and if it changed the file, what is typed would belong to another text.
 local MOST_BYTES = 100 * 2 ^ 20
 -- Languages for prose, which keep the usual font. TAB: in spaces.

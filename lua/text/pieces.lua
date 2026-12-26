@@ -1,7 +1,7 @@
 -- Text as a persistent balanced tree. A tree is never modified: an edit gives another one that shares all but the pieces around the edit, so
 -- keeping an older state costs nothing. Positions are byte offsets, from 0.
 -- Its pieces are strings of about 1 KB, and ranges of long strings: a text of more than LONG bytes stays the one string that it came as, which
--- all states share, so it takes its size once, and its measures 5 to 10 % of that.
+-- all states share, so it takes its size once, and its measures about 13 % of that.
 --
 --   pieces.of(text) -> Pieces. pieces.length(all); pieces.whole(all) -> string, without a copy if it is one piece
 --   pieces.between(all, from, to) -> string: the bytes from `from` to before `to`, clamped to the text
