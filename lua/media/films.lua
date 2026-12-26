@@ -209,6 +209,12 @@ function M.problem_of(film)
 		if why then return why end
 		if not pictures.frame_of(picture) then return "the picture goes on for ever: frame it first" end
 	end
+	local cover = film.cover
+	if cover then
+		local why = pictures.problem_of(cover)
+		if why then return why end
+		if not pictures.frame_of(cover) then return "the cover goes on for ever: frame it first" end
+	end
 	for _, track in ipairs(film.sounds) do
 		local why = sounds.problem_of(track.sound)
 		if why then return why end
