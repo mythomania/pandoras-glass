@@ -285,10 +285,13 @@ end
 
 function CHECKS.a_long_search(world, own, eq)
 	for i = 1, 60 do own.put(plain((i <= 55 and "many " or "few ") .. i)) end
-	local first = world.value(function(told) return own.mailbox.search({ subject = "many" }, told) end)
-	assert(first.list_more, "all at once")
-	local rest = world.value(first.list_more)
-	eq(#first.items + #rest.items, 55)
+	-- A server can take a while until it finds what it has just got.
+	local rest
+	world.run(function()
+		local first = world.value(function(told) return own.mailbox.search({ subject = "many" }, told) end)
+		rest = first.list_more and world.value(first.list_more)
+		return rest and #first.items + #rest.items == 55
+	end, function() return "not all in two parts" end)
 	eq(rest.items[#rest.items].subject, "many 1")
 end
 
