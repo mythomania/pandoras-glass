@@ -78,7 +78,7 @@ return function(o)
 		end)
 	end
 	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
-	local own = { id = "metadata", shows = "files.file.File", open = open, asked = { action = "show_metadata", fits = function(name, shown_by)
+	local own = { id = "metadata", shows = "files.file.File", open = open, asked = { action = "show_metadata", control = "info", fits = function(name, shown_by)
 		return shown_by == "picture" or shown_by == nil and ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] == true
 	end, title = function(name) return "Metadata of " .. name end } } --: is(own, way.Way)
 	return own

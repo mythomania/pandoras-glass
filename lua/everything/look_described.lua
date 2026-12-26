@@ -41,7 +41,7 @@ return function(ids)
 			field("window", part, "Opacity of windows."),
 			field("finder", part, "Opacity of the search window."),
 			field("menu", part, "Opacity of menus."),
-			field("marking", part, "Opacity of the marking menu and of the panels for sorting and filtering. Not set: as menus."),
+			field("marking", part, "Opacity of the marking menu and of the panels for sorting and filtering. Not set: as menus, but at least 0.9, because they are over the text of the window."),
 			field("small", part, "Opacity of text previews in folders. Not set: as the window."),
 			field("line", part, "Opacity of lines and borders."),
 		}) } }, "0: fully transparent, 1: opaque. Open it to set windows and menus separately."),
