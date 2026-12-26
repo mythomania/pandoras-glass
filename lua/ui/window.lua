@@ -46,7 +46,7 @@ local M = {}
 -- nothing; has_none: the desktop draws no edge around it. behind(can_blur, is_free): how round the corners are of what is to be blurred behind it; nil: nothing is
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
 -- size(w, h) -> how large it would like to be (logical pixels), nil for the usual. w, h: how much room there is on its screen, nil: nobody knows; asked again after each time that something changed, and it gets that size when
---   it's another one than before. Whoever resizes it in between isn't overruled. min_w, min_h: how small it can be.
+--   it's another one than before. Once somebody has resized it, or if it began with another size, it stays as it is, unless it has a shape. min_w, min_h: how small it can be.
 -- first: how large it is to begin with, whatever size() says; w and h in logical pixels. session: as window.window's.
 -- shape() -> how many times as wide as high it stays while somebody resizes it, or nil: any. What it gets where the desktop says how large it is, as when it fills the screen, can be another.
 -- bare: only what root draws, and what is behind the window elsewhere. floats: as window.window has it.
@@ -262,8 +262,10 @@ local function open_one(system, o, where)
 		if w == wanted_w and h == wanted_h then return end
 		room_w, room_h = win:room()
 		w, h = size(room_w, room_h)
+		local now_w, now_h = win:own_size()
+		local is_followed = o.shape ~= nil or math.abs(now_w - wanted_w) < 1 and math.abs(now_h - wanted_h) < 1
 		-- Tiled, it stays as it is.
-		if win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
+		if is_followed and win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
 		wanted_w, wanted_h = w, h
 	end
 	-- Whether it was one of those that are about what the window is, and not about who has the focus in it.
