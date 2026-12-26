@@ -1,0 +1,168 @@
+-- runit_services({ tools, program, place, folder }) -> the schedules.service.Services that a runsvdir of runit looks after. program: sv, as linux.commands opens it. place: the folder
+-- that runsvdir looks at, and folder: the same as a folder.Folder. Services that are links to elsewhere aren't told
+--
+-- runit starts whatever ends anew a second later, for ever: nothing ever is "failed", and nobody counts how often it ended or says why. at_start is a file `down` in the
+-- folder of the service. A service whose runsv doesn't run, or that isn't there yet, can't be asked.
+local commands = require("linux.commands")
+local folders = require("folders.folder")
+local places = require("commands.places")
+local results = require("results")
+local schedules = require("schedules.service")
+local sv = require("commands.made.sv")
+
+--: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(Tools, results.Tools)
+--: Options = { tools = Tools, program = commands.Program, place = places.Place, folder = folders.Folder }
+--: Fail = Function({ results.Trouble }, {})
+
+local DOWN = "down"
+-- How long sv waits for what it was asked to do before it says how things are.
+local PATIENCE_SECONDS = 60
+
+return function(options)
+	--: is(options, Options)
+	local tools, folder = options.tools, options.folder
+
+	-- It says everything on its standard output, also what went wrong.
+	local function say(steps, what, name, is_change, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(what, String)
+		--: is(name, String)
+		--: is(is_change, Boolean)
+		--: is(fail, Fail)
+		--: is(next_, Function({ String }, {}))
+		local said = {} --: is(said, List(String))
+		local function hear(bytes) said[#said + 1] = bytes end
+		local own, why = options.program:run(sv.itself.call({ sv.itself.w(tostring(PATIENCE_SECONDS)), sv.itself.text(what), sv.itself.text(name) }),
+			{ directory = options.place, environment = { "SVDIR=" .. options.place.path }, input = nil, network = nil, notes_files = nil }, { output = hear, said = hear, ended = function(ending)
+				local text = table.concat(said):gsub("%s+$", "")
+				if ending.code == 0 then return next_(text) end
+				if is_change and (not ending.code or text:find("^timeout:")) then return fail({ is = "unclear", why = "it was told to, but hasn't yet" }) end
+				if ending.stopped then return fail({ is = "stopped" }) end
+				-- What nobody looks after now can be looked after later.
+				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ is = "not now", why = "runsv doesn't look after it", again_in_ms = nil }) end
+				fail(results.failed(text ~= "" and text or "sv says nothing"))
+			end })
+		if not own then return fail(results.failed(why or "sv can't be started")) end
+		steps.now({ stop = function() own:stop() end })
+	end
+	--: is_function(say, { results.Steps, String, String, Boolean, Fail, Function({ String }, {}) }, {})
+
+	-- "run: NAME: (pid 5) 7s, normally down, got TERM", "down: NAME: 7s, normally up, want up", "finish: NAME: ..."; with a log service, that comes after ";".
+	local function look(steps, name, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(name, String)
+		--: is(fail, Fail)
+		--: is(next_, Function({ schedules.ServiceState }, {}))
+		say(steps, "status", name, false, fail, function(text)
+			local own = text:match("^[^;]*") or ""
+			local what, seconds = own:match("^(%l+): "), own:match(" (%d+)s")
+			local now = "stopped" --: is(now, schedules.Phase)
+			if what == "run" then now = (own:find("want down", 1, true) or own:find("got TERM", 1, true)) and "ending" or "running"
+			elseif what == "finish" then now = "ending"
+			elseif own:find("want up", 1, true) then now = "waits to try again"
+			elseif what ~= "down" then return fail(results.failed(text)) end
+			next_({ is_now = now, why = nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = nil })
+		end)
+	end
+	--: is_function(look, { results.Steps, String, Fail, Function({ schedules.ServiceState }, {}) }, {})
+
+	local function service_of(name, own_folder)
+		--: is(name, String)
+		--: is(own_folder, folders.Folder)
+		local function doing(what)
+			--: is(what, String)
+			return function(told)
+				--: is(told, results.Told(results.Nothing))
+				local steps = results.steps()
+				say(steps, what, name, true, told, function() told(results.nothing) end)
+				return steps.running
+			end
+		end
+		--: is_function(doing, { String }, { Function({ results.Told(results.Nothing) }, { results.Running }) })
+		local function stop(told)
+			--: is(told, results.Told(results.Nothing))
+			local steps = results.steps()
+			local again, is_over = function() end, false
+			local function finish(result)
+				--: is(result, results.Result(results.Nothing))
+				if is_over then return end
+				is_over = true
+				tools.wake(again, nil)
+				told(result)
+			end
+			--: is_function(finish, { results.Result(results.Nothing) }, {})
+			-- For a moment, what it wants is still what it wanted before.
+			again = function()
+				look(steps, name, finish, function(state)
+					if state.is_now == "stopped" then return finish(results.nothing) end
+					tools.wake(again, tools.now_ms() + 20)
+				end)
+			end
+			say(steps, "stop", name, true, finish, function() again() end)
+			return { stop = function()
+				if is_over then return end
+				steps.running.stop()
+				finish({ is = "unclear", why = "it was told to end, and nobody waits for it any more" })
+			end }
+		end
+		--: is_function(stop, { results.Told(results.Nothing) }, { results.Running })
+		local function find_down(steps, fail, next_)
+			--: is(steps, results.Steps)
+			--: is(fail, Fail)
+			--: is(next_, Function({ Optional(folders.Entry) }, {}))
+			steps.now(results.list_all(own_folder.list, function(listed)
+				--: is(listed, results.Result(List(folders.Entry)))
+				if listed.is ~= "done" then return fail(listed) end
+				for _, one in ipairs(listed.value) do if one.name == DOWN then return next_(one) end end
+				next_(nil)
+			end))
+		end
+		--: is_function(find_down, { results.Steps, Fail, Function({ Optional(folders.Entry) }, {}) }, {})
+		local own = { name = name, about = nil, find_state = function(told)
+			local steps = results.steps()
+			look(steps, name, told, function(state) told(results.done(state)) end)
+			return steps.running
+		end, start = doing("start"), stop = stop, restart = doing("restart"), at_start = { find_whether = function(told)
+			local steps = results.steps()
+			find_down(steps, told, function(down) told(results.done(down == nil)) end)
+			return steps.running
+		end, change = function(whether, told)
+			--: is(whether, Boolean)
+			--: is(told, results.Told(results.Nothing))
+			local steps = results.steps()
+			find_down(steps, told, function(down)
+				if whether == (down == nil) then return told(results.nothing) end
+				if not down then
+					return steps.now(own_folder.add_file({ name = DOWN, content = "" }, function(added)
+						--: is(added, results.Result(folders.File))
+						if added.is == "done" then told(results.nothing) else told(added) end
+					end))
+				end
+				if down.is == "folder" then return told(results.failed("`down` is a folder here")) end
+				steps.now(down.remove(told))
+			end)
+			return steps.running
+		end }, follow = nil }
+		--: is(own, schedules.Service)
+		return own
+	end
+	--: is_function(service_of, { String, folders.Folder }, { schedules.Service })
+
+	return { list = function(told)
+		--: is(told, results.Told(List(schedules.Service)))
+		return results.list_all(folder.list, function(listed)
+			--: is(listed, results.Result(List(folders.Entry)))
+			if listed.is ~= "done" then return told(listed) end
+			local all = {} --: is(all, List(schedules.Service))
+			-- runsvdir(8) leaves out what begins with a dot.
+			for _, one in ipairs(listed.value) do
+				if one.is == "folder" then
+					if not one.name:find("^%.") then all[#all + 1] = service_of(one.name, one) end
+				else end
+			end
+			table.sort(all, function(a, b) return a.name < b.name end)
+			told(results.done(all))
+		end)
+	end }
+end
