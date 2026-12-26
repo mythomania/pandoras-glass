@@ -133,9 +133,9 @@ input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input cfb3d8cc448eda22 lua/bind/core.lua
+input 3630ff5bb6d056ba lua/bind/core.lua
 input 63b8016c20bfcc20 lua/bind/declarations.lua
-input 9527987dd55ec7e5 lua/bind/derive.lua
+input 3dc5032bc849a150 lua/bind/derive.lua
 input a3ccc8998c9f2663 lua/bind/deriving.lua
 input d021fd7ffc9a9f5a lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua
