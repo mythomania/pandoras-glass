@@ -62,7 +62,8 @@ Node.__index = Node
 --     changes. first, last: the indexes of the visible items; was_first: the first one that began in the visible area when `reveal` was set.
 --   pass: the number of times it was filled. due: it has to be filled again; filling: that is in progress. reveal: the key of an item to scroll into view.
 --   sheet, sized: elements.View's holds, and hub.sized, at the time when it got its height. over, under: as in elements.Room. is_moved: it's being placed so that its content stays in place, even beyond its beginning or end. has_gone: it's being filled because it was scrolled.
---: Seen = { sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
+--   past_end: somebody scrolled a text further than its estimated end; it stays at the end while the lines there turn out higher.
+--: Seen = { past_end = Boolean, sheet = Optional(looks.Sheet), sized = Number, over = Number, under = Number, is_moved = Boolean, has_gone = Boolean, items = Map(String, Node), at = place.At, place = place.Place, version = Number, first = Number, last = Number, was_first = Optional(Number), count = Number, pass = Number, due = Boolean, filling = Boolean, reveal = Optional(String) }
 
 -- Paths and names --------------------------------------------------------------
 
@@ -413,7 +414,7 @@ local function new_seen(node, at, before)
 	--: is(before, Optional(Seen))
 	local items = before and before.items or {}
 	--: is(items, Map(String, Node))
-	local seen = { sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
+	local seen = { past_end = false, sheet = nil, sized = 0, over = 0, under = 0, is_moved = false, has_gone = false, items = items, at = at:out(), place = at, version = at.changes.version, first = 1, last = 0, was_first = nil,
 		count = 0, pass = before and before.pass or 0, due = before ~= nil and before.due, filling = false, reveal = nil }
 	--: is(seen, Seen)
 	node.seen = seen
@@ -954,7 +955,7 @@ local function go_to(node, seen, key, index, offset, x)
 	--: is(at, place.At)
 	local spot = seen.place
 	-- It's filled right here, so its own notification can be skipped.
-	seen.at, seen.due, seen.has_gone = at, true, true
+	seen.at, seen.due, seen.has_gone, seen.past_end = at, true, true, false
 	spot:set(at)
 	spot.changes:wrote("")
 	seen.version = spot.changes.version
@@ -1431,14 +1432,19 @@ local function show_longs(hub)
 			local before = on:height()
 			local by = on:show(top, bottom)
 			follow_across(node, on)
-			if by ~= 0 or on:height() ~= before then
+			local item, view = node, node.parent
+			while view and not view.seen and not above_of(view.el) do item, view = view, view.parent end
+			local seen = view and view.seen
+			if by == 0 and on:height() == before then
+				if seen then seen.past_end = false end
+			else
 				is_other, node.list = true, nil
 				unfit(node)
-				local item, view = node, node.parent
-				while view and not view.seen and not above_of(view.el) do item, view = view, view.parent end
-				local seen = view and view.seen
 				-- If the view keeps a different item in place, this one's position doesn't need correction.
-				if view and seen and by ~= 0 and (seen.at.key == item.key or seen.count == 1) then
+				if view and seen and seen.past_end then
+					go_to(view, seen, seen.at.key, seen.at.index, -huge)
+					seen.past_end = true
+				elseif view and seen and by ~= 0 and (seen.at.key == item.key or seen.count == 1) then
 					go_to(view, seen, seen.at.key, seen.at.index, seen.at.offset - by)
 				end
 			end
@@ -2234,6 +2240,7 @@ function UI:scroll(path, dy, dx)
 	if not node or not seen then return false end
 	local key, offset, x = seen.at.key, seen.at.offset, seen.at.x
 	go_to(node, seen, key, seen.at.index, offset - dy, x and x - (dx or 0) * (self.hub.person.rtl and -1 or 1))
+	seen.past_end = dy > 0 and node.el.kind == "view" and node.el.only ~= nil and seen.at.offset > offset - dy + 0.5
 	if dx and dx ~= 0 then
 		for long in pairs(self.hub.longs) do
 			local on = self.hub.by_path[long.path] == long and lies_inside(long, node) and long_editor(long.el)
