@@ -117,6 +117,7 @@ M.BASE = [[
 		}
 		> span > * { grid-area: 1 / 1; place-self: start left; }
 		> span > img { width: 100%; height: 100%; object-fit: fill; }
+		> span > svg { width: 100%; height: 100%; overflow: hidden; pointer-events: none; white-space: pre; text-shadow: none; }
 		/* Its tiles, the coarser ones below. The last of a row or column can go beyond its edge. */
 		> span > picture { display: grid; width: 100%; height: 100%; overflow: clip; }
 		> span > picture > img { grid-area: 1 / 1; place-self: start left; max-width: none; }

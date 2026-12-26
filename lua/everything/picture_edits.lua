@@ -2,7 +2,7 @@
 --
 --   PictureEdits:
 --     look(file, told): what can be done without encoding it again
---     make(wanted, told): a new picture, which is kept here, not in a folder. part: of it, as it's seen; nil: all of it. is_bare: without metadata. is_png: it has to be a PNG
+--     make(wanted, told): a new picture, which is kept here, not in a folder. part: of it, as it's seen; nil: all of it. is_bare: without metadata. is_png: it has to be a PNG. shapes: drawn over it, in units of the picture
 --       Made: id: what the others call it. is_png: whether it became one. said: what the user should know about it
 --     read(id, told): its content
 --     add(what, told): puts it into a folder, as a new file. Fails if the name is taken
@@ -14,10 +14,13 @@ local results = require("results")
 
 --: local Running = results.Running
 -- way, width, height: how it's stored (picture.finish). step_x, step_y: how large its blocks are there
+-- As in drawings.drawing.
+--: Point = { x = Number, y = Number }
+--: Shape = { id = Number, is = String, points = List(Point), stroke = Number, fill = Number, size = Number, text = String }
 --: Area = { x = Number, y = Number, width = Number, height = Number }
 --: Jpeg = { way = Number, width = Number, height = Number, step_x = Number, step_y = Number }
 --: Look = { is_png = Boolean, jpeg = Optional(Jpeg) }
---: Wanted = { file = files.File, part = Optional(Area), is_bare = Boolean, is_png = Boolean }
+--: Wanted = { file = files.File, part = Optional(Area), is_bare = Boolean, is_png = Boolean, shapes = Optional(List(Shape)) }
 --: Made = { id = String, is_png = Boolean, said = Optional(String) }
 --: ToAdd = { id = String, folder = folders.Folder, name = String }
 --: ToReplace = { id = String, file = files.File }

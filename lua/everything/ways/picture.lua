@@ -38,7 +38,7 @@ local way = require("everything.way")
 --: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({ Part }, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Boolean, List(drawings.Shape), Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: extends(drawings.Tool, way.Tool)
---: Drawn = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(drawings.Shape) }), edit = Function({ drawings.Edit, String }, {}), size = Number, say = Function({ String }, {}), ask = drawings.Ask, saved = Optional(Json) }
+--: Drawn = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(drawings.Shape) }), edit = Function({ drawings.Edit, String }, {}), size = Number, say = Function({ String }, {}), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Function({ Drawn }, { drawings.Drawing })) }
 
 -- How far from an edge a press still grabs it (logical pixels).
@@ -340,7 +340,7 @@ return function(o)
 				end, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })

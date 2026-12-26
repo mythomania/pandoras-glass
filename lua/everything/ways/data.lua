@@ -188,14 +188,19 @@ return function(tools, coloring, view_of, schemas_, families_of)
 			end
 			--: is_function(fonts_of, { Boolean, Optional(String) }, { controls.Source })
 			-- Shows a color next to its text.
-			local function color_cell(said, look)
-				--: is(said, String); is(look, looks.Rule)
+			local function color_cell(said, look, key)
+				--: is(said, String); is(look, looks.Rule); is(key, String)
 				local digits = said:match("^#(%x%x%x%x%x%x)$")
 				local value = digits and tonumber(digits, 16)
 				if not value then return { look = look, text = said } end
-				return { look = look, thing = { kind = "group", key = "color", look = rule("in"), children = { { kind = "group", key = "mark", look = swatch_of(0xff000000 + value, rule("swatch")), children = {} }, { kind = "text", key = "said", look = SAID, text = said } } } }
+				local children = { { kind = "group", key = "mark", look = swatch_of(0xff000000 + value, rule("swatch")), children = {} }, { kind = "text", key = "said", look = SAID, text = said } } --: is(children, List(things.Thing))
+				local pick = around.pick_color
+				if pick and structure.can_change() then children[3] = { kind = "button", key = "pick", text = "Pick from screen", press = function()
+					pick(function(color) structure.pick(key, ("#%06x"):format(color % 2 ^ 24)) end)
+				end } end
+				return { look = look, thing = { kind = "group", key = "color", look = rule("color"), children = children } }
 			end
-			--: is_function(color_cell, { String, looks.Rule }, { things.Cell })
+			--: is_function(color_cell, { String, looks.Rule, String }, { things.Cell })
 
 			local function row(key)
 				--: is(key, String)
@@ -241,7 +246,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 					local pale = seen_as("value", rule("much"))
 					local text_ = unset.holds or line.is_open == nil and "not set" or ""
 					local color = descriptions.is_color(line.type) and unset.holds
-					out[2] = color and color_cell(color, pale) or { look = pale, text = text_ }
+					out[2] = color and color_cell(color, pale, key) or { look = pale, text = text_ }
 				elseif holds then
 					local much = one.count == 0 and (one.kind == "record" and "{ }" or "[ ]") or one.count == 1 and "1 entry" or one.count .. " entries"
 					if not line.is_open and one.count > 0 then much = structure.shown(one) .. "  " .. much end
@@ -250,7 +255,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 					local said = structure.shown(one)
 					out[2] = { look = look, thing = { kind = "check", key = "yes", text = said, checked = said:lower() == "true" and "true" or "false", set = function() structure.press(key) end } }
 				elseif one.kind == "nothing" or one.kind == "yes or no" or one.kind == "number" then out[2] = { look = look, text = structure.shown(one) }
-				elseif descriptions.is_color(line.type) then out[2] = color_cell(structure.shown(one), look)
+				elseif descriptions.is_color(line.type) then out[2] = color_cell(structure.shown(one), look, key)
 				else out[2] = { look = look, text = structure.shown(one) } end
 				local why, note = line.why or one.why or missing, one.behind
 				if one.note then note = one.note .. (note and "  " .. note or "") end

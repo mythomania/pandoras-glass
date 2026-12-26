@@ -62,6 +62,7 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: files.on_disk's Files
+--     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/everything/page_start.lua says
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
 --     home: the path of the person's own directory
@@ -143,6 +144,7 @@ local endings = require("linux.ending")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
+local raster = require("draw.raster")
 local portal_keys = require("keys.portal_keys")
 local result_types = require("results")
 local desktop_stillness = require("ui.desktop_stillness")
@@ -532,6 +534,16 @@ return function(opts)
 			return require("applications.on_linux")({ tools = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, kind = file.kind, read_file = file.read_file, folder_at = folder_at })
 		end,
 		keys = function() return portal_keys({ now_ms = process.now_ms, wake = socket.wake }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
+		take_screens = function(told)
+			--: is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+			local conn, why = start_connection()
+			if not conn then return told(nil, why) end
+			require("wayland.screen_pictures").take({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
+		end,
+		pick_color = function(told)
+			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
+			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+		end,
 		hear_stillness = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
@@ -547,6 +559,10 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		build_page = function(to)
+			--: is(to, String)
+			return companion.start("everything/page_start.lua", { to })
+		end,
 		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))

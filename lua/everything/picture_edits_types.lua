@@ -4,6 +4,25 @@ local file_types = require("files.file_types")
 local folder_types = require("folders.folder_types")
 
 local own = {
+	["everything.picture_edits.Point"] = { is = "record",
+		fields = {
+			{ name = "x", kind = { is = "number" } },
+			{ name = "y", kind = { is = "number" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["everything.picture_edits.Shape"] = { is = "record",
+		fields = {
+			{ name = "id", kind = { is = "number" } },
+			{ name = "is", kind = { is = "text", holds = "nothing private" } },
+			{ name = "points", kind = { is = "list", of = { is = "type", name = "everything.picture_edits.Point" } } },
+			{ name = "stroke", kind = { is = "number" } },
+			{ name = "fill", kind = { is = "number" } },
+			{ name = "size", kind = { is = "number" } },
+			{ name = "text", kind = { is = "text", holds = "nothing private" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
 	["everything.picture_edits.Area"] = { is = "record",
 		fields = {
 			{ name = "x", kind = { is = "number" } },
@@ -36,6 +55,7 @@ local own = {
 			{ name = "part", kind = { is = "optional", of = { is = "type", name = "everything.picture_edits.Area" } } },
 			{ name = "is_bare", kind = { is = "yes or no" } },
 			{ name = "is_png", kind = { is = "yes or no" } },
+			{ name = "shapes", kind = { is = "optional", of = { is = "list", of = { is = "type", name = "everything.picture_edits.Shape" } } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },

@@ -207,21 +207,21 @@ function Scaler:plan(paint, by, where)
 		--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(x, Number); is(y, Number); is(size, Number)
 		local a, b, c, d = affines.around(forth, x0, y0, x1, y1)
 		a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
-		-- Extends the picture beyond its own edges, for pixels that are only partly covered.
+		-- Extends the picture beyond its own edges, for pixels that are only partly covered. Never less than its own box, even outside of the surface: cached cells are also used for other surfaces and positions.
 		local is_first, is_top, is_last, is_bottom = x0 <= 0, y0 <= 0, x1 >= width, y1 >= height
 		if is_first then x0 = -huge end
 		if is_top then y0 = -huge end
 		if is_last then x1 = huge end
 		if is_bottom then y1 = huge end
 		if not upright then
-			if is_first or is_top or is_last or is_bottom then a, b, c, d = where.left, where.top, where.right, where.bottom end
+			if is_first or is_top or is_last or is_bottom then a, b, c, d = min(a, where.left), min(b, where.top), max(c, where.right), max(d, where.bottom) end
 		else
 			if map.a < 0 then is_first, is_last = is_last, is_first end
 			if map.d < 0 then is_top, is_bottom = is_bottom, is_top end
-			if is_first then a = where.left end
-			if is_top then b = where.top end
-			if is_last then c = where.right end
-			if is_bottom then d = where.bottom end
+			if is_first then a = min(a, where.left) end
+			if is_top then b = min(b, where.top) end
+			if is_last then c = max(c, where.right) end
+			if is_bottom then d = max(d, where.bottom) end
 		end
 		if a >= where.right or b >= where.bottom or c <= where.left or d <= where.top then return end
 		pieces[#pieces + 1] = { image = one, x0 = x0, y0 = y0, x1 = x1, y1 = y1, x = x, y = y, size = size, across = scalings.taps(self.memory, scaling, wide / size),

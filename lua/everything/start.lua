@@ -115,6 +115,7 @@ local journal = require("everything.journal").new({
 local disk = sys.disk_folders()
 local trash = sys.trash(disk.at)
 local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake } })
+local notations = require("colors.notation")
 local copying = require("everything.copies")
 local stores_at = state .. "/stores"
 local keeper, why_no_store
@@ -502,6 +503,16 @@ local metadata = require("picture.metadata.reading").new({ memory = sys.memory, 
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
 -- Without the size of the interface: a picture has its own.
 local function letters(size) return { fonts = person.style(16).fonts, size = size } end
+local function target_of(at)
+	local path = on_disk.path_of(at)
+	local real = path and sys.files.realpath(path)
+	return real and real ~= path and on_disk.at_of(reach, real) or at
+end
+local function picture_of(list, w, h, scale)
+	local surface = require("draw.raster").new(sys.memory, w, h)
+	list:replay(surface, 0, 0, scale, sys.glyphs)
+	return surface
+end
 local function pixels_of(shapes, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, shapes, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
 -- A file that a model names: only below the folder of the model's file, also where links lead.
@@ -533,7 +544,7 @@ local function model_beside(path, names, into, done)
 	go_on()
 end
 local model_card, read_model = sys.model_card, sys.read_model
-local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory,
+local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory, wake = sys.wake,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done) sys.read_picture(from, {}, done) end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
@@ -544,7 +555,7 @@ local ways = {
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of }), draw = function(wanted)
-		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, saved = wanted.saved, style = letters, palette = shipped.palette })
+		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, pick_color = wanted.pick_color, saved = wanted.saved, style = letters, palette = shipped.palette })
 	end }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
@@ -578,7 +589,7 @@ local function begin_shared(now, gives, device, is_private)
 	made_pictures[device] = made_pictures[device] or editing.made()
 	local function edits_of(shared)
 		local originals = shared.originals
-		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], originals = originals,
+		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, pixels = pixels_of, made = made_pictures[device], originals = originals,
 			without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
 	end
 	local function models_of(shared, is_alone)
@@ -609,15 +620,14 @@ end
 -- By where the sources are, as several versions can be installed.
 local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(root) or root)):sub(1, 16) .. ".js"
 local function prepare(told)
-	sys.network.program("/bin/sh", { root .. "/page/app", script_path }, { "PATH=" .. (os.getenv("PATH") or "/usr/bin:/bin"), "LC_ALL=C" }).open(function(stream, trouble)
-		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
-		stream:watch(function()
-			local text, why = stream:read(65536)
-			if text then return end
-			stream:close()
-			-- After an error, an older page is still there, which might not fit.
-			told(why ~= "closed" and "The web page can't be built: " .. tostring(why) or nil)
-		end)
+	local stream, trouble = sys.build_page(script_path)
+	if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+	stream:watch(function()
+		local text, why = stream:read(65536)
+		if text == "" then return end
+		stream:close()
+		-- After an error, an older page is still there, which might not fit.
+		told(text ~= "done" and "The web page can't be built: " .. tostring(text or why) or nil)
 	end)
 end
 -- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.
@@ -667,7 +677,7 @@ end, set = function(path, is_one)
 	if not there then return "Can't create " .. settings .. ": " .. tostring(why) end
 	local ok, trouble = sys.replace_file(sys.files.realpath(notebooks_path) or notebooks_path, require("web.json").write_any({ is = "object", fields = { folders = { is = "list", items = folders } } }) .. "\n")
 	return not ok and "Can't save notebooks.json: " .. tostring(trouble) or nil
-end }
+end, has_texts = function(path) return indexes.place(path) ~= nil end }
 local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
 sharing = sharings.new({ read = function() return read_settings(sharing_path) end, write = function(text) return write_settings(sharing_path, "sharing.json", text) end, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
 	saving.replace(devices_path, text, function(ok, trouble)
@@ -743,19 +753,29 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
+local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = letters,
+	colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(look.own().color_notation).write(color) end,
+	now_ms = sys.now_ms, wake = sys.wake, log = log, say = function(text) program.say(text) end })
+-- inside: the window that it was called from, or nil
+local function copy_color(inside)
+	pick(function(color, at)
+		local own = at or inside
+		if not color then return end
+		local text = notations.by_id(look.own().color_notation).write(color)
+		if own then own.copy_text("clipboard", text) end
+		program.say((own and "Copied " or "") .. text)
+	end)
+end
+tools[#tools + 1] = { id = "pick_color", run = copy_color }
 copies.restore(function(fn) windows:when_used(fn) end)
 watch_desktop()
 
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
-program = require("everything.program").new({ copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+program = require("everything.program").new({ target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
-		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
-			local surface = require("draw.raster").new(sys.memory, w, h)
-			list:replay(surface, 0, 0, scale, sys.glyphs)
-			return surface
-		end })
+		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
 	indexes = { folders = indexes, open = function(bound, pending)
 		return require("everything.indexed_window").open({ folders = indexes, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = function()
@@ -771,7 +791,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
+	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow, target_of = target_of }),
 	notebooks = notebooks,
 	anywhere = (function()
 		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
@@ -793,19 +813,21 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end
 		local notes = shipped.sources.notes
 		if notes then
-			local kept = require("everything.kept_notebooks")(function(path, name, told)
-				local tools = { now_ms = sys.now_ms, wake = sys.wake }
-				local clock, kind = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), "obsidian"
-				for _, one in ipairs(notebook_folders()) do if one.path == path then kind = one.kind end end
-				if kind == "logseq" then return require("notes.logseq").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil }, told) end
-				if kind == "org" then return require("notes.org").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil, habits = nil }, told) end
-				return require("notes.obsidian").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
-			end)
-			local function open(path, title) program.open(on_disk.at_of(reach, path), title) end
-			local function at_of(path) return on_disk.at_of(reach, path) end
-			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of })
+			-- Notes are files, found as files are; no notebook is opened (everything.note_files says why).
+			local tools = { now_ms = sys.now_ms, wake = sys.wake }
+			local look = looking.new({ tools = tools, reach = reach, types = types, roots = function()
+				local roots = {}
+				for i, one in ipairs(notebook_folders()) do roots[i] = { at = on_disk.at_of(reach, one.path), name = one.name, folder = disk.at(one.path), path = one.path } end
+				return roots
+			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end })
+			local function read(folder, paths, told) return require("notes.in_folder").read(tools, disk.at(folder.path), paths, told) end
+			local function open(at, title) program.open(at, title) end
+			out[#out + 1] = require("everything.notes_source").new({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })
 			local tasks = shipped.sources.tasks
-			if tasks then out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of }) end
+			if tasks then
+				local tasks_of = require("everything.note_files").tasks(tools, require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), require("boards.canvas").reader(tools))
+				out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, look = look, path_of = on_disk.path_of, read = read, open = open, tasks_of = tasks_of })
+			end
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications

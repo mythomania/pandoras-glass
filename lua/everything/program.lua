@@ -85,10 +85,13 @@ local M = {}
 --: Shipped = { signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
--- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept
---: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }) }
+-- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
+--: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 --: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = String }
---: Options = { notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: General = { id = String, run = Function({}, {}) }
+-- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
+-- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
+--: Options = { target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -440,6 +443,8 @@ function M.new(o)
 		--: is(at, String); is(name, String)
 		--: is(before, Optional(Json))
 		--: is(told, Function({ Optional(Own), String }, {}))
+		-- So a file has one window, and saving never replaces a link by a file.
+		at = o.target_of(at)
 		local path = disk.path_of(at)
 		for _, one in ipairs(all) do
 			if path and one.as == as and disk.path_of(one.thing.at) == path then
@@ -488,6 +493,7 @@ function M.new(o)
 			if found.is ~= "done" then return finish(nil, name .. ": " .. results.why(found)) end
 			local one = thing.read(o.types, found.value.type, found.value.value)
 			if not one or not now then return finish(nil, name .. " can't be shown.") end
+			if one.type == thing.LINK then return finish(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
 			-- The result includes the available functions, but its address or name can be missing.
 			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
 			thing_windows.open(now, own, was, finish, as)
@@ -687,6 +693,43 @@ function M.new(o)
 		follow_key(is_on)
 	end
 	--: is_function(set_key, { Boolean }, {})
+	-- What can be done without any window, besides the source "program": id and what it does.
+	local function general_actions()
+		local out = {} --: is(out, List(General))
+		local function add(id, run)
+			--: is(id, String); is(run, Function({}, {}))
+			out[#out + 1] = { id = id, run = run }
+		end
+		--: is_function(add, { String, Function({}, {}) }, {})
+		local function say(text)
+			--: is(text, String)
+			notice(text, nil)
+		end
+		--: is_function(say, { String }, {})
+		add("clipboard_history", o.copies.show)
+		if o.copy_color then add("pick_color", o.copy_color) end
+		local indexes, with, look = o.indexes, o.open_with, o.look
+		if indexes then add("indexed_folders", function()
+			local why = indexes.open(bound, nil)
+			if why then say(why) end
+		end) end
+		add("edit_look", function()
+			local path, why = o.look_file()
+			if path then open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end) else say(why) end
+		end)
+		if look.is_dark() then add("look_light", function() look.by("light") end) else add("look_dark", function() look.by("dark") end) end
+		if look.said() then add("look_desktop", function() look.by(nil) end) end
+		if with then
+			local is_on = with.is_on()
+			add(is_on and "not_open_with" or "open_with", function()
+				local ok, why = with.set(not is_on)
+				say(not ok and "Can't change the “Open with” menus: " .. (why or "") or is_on and "Removed from “Open with” menus" or "Added to “Open with” menus")
+			end)
+		end
+		add("quit", quit)
+		return out
+	end
+	--: is_function(general_actions, {}, { List(General) })
 	local function open_finder(from, wants, words, picked, list)
 		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed))
 		--: is(picked, Function({ Optional(String) }, {}))
@@ -719,8 +762,12 @@ function M.new(o)
 				local out, all = {}, nil --: is(out, List(sources.Entry)); is(all, Optional(List(palettes.Item)))
 				if from then all = from.actions()
 				else
-					local person = o.shipped.people.quit
-					all = person and { { key = "do quit", is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, "quit"), run = quit } } or {}
+					local general = {} --: is(general, List(palettes.Item))
+					for _, one in ipairs(general_actions()) do
+						local person = o.shipped.people[one.id]
+						if person then general[#general + 1] = { key = "do " .. one.id, is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, one.id), run = one.run } end
+					end
+					all = general
 				end
 				for _, one in ipairs(all or {}) do if finders.begins(one.label .. " " .. (one.words or ""), typed) then
 					-- Before anything is typed, the actions stay in their order, which is by use; what is marked as last stays last.
@@ -756,7 +803,7 @@ function M.new(o)
 				local function offer(id, run)
 					--: is(id, String); is(run, Function({}, {}))
 					local person = o.shipped.people[id]
-					if person and typed ~= "" and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
+					if person and (typed ~= "" or not from) and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
 				end
 				--: is_function(offer, { String, Function({}, {}) }, {})
 				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
@@ -772,7 +819,7 @@ function M.new(o)
 					local is_one = notebooks.has(folder)
 					offer(is_one and "no_notes_here" or "notes_here", function()
 						local why = notebooks.set(folder, not is_one)
-						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are searched from now on."), nil)
+						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are searched from now on." .. (notebooks.has_texts(folder) and "" or "\nBy their names. Choose “Index this folder” to search their text, too.")), nil)
 					end)
 				end
 				add(out)
@@ -944,7 +991,7 @@ function M.new(o)
 		return folder
 	end
 	--: is_function(folder_around, { String }, { Optional(String) })
-	program = { confirm = confirm, find_around = function(path, text, from)
+	program = { pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
 		local folder = folder_around(path)
 		if not folder then return end
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)
@@ -1101,7 +1148,7 @@ function M.new(o)
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
 	end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
-		if own then own.say(text) end
+		if own then own.say(text) else notice(text, nil) end
 	end, asked = function(paths, token)
 		if #paths == 0 then
 			if find_anywhere then find_anywhere() end

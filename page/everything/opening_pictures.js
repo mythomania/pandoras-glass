@@ -109,10 +109,9 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 						open(around, now, (opened, trouble) => hear({ opened, why: trouble }));
 					});
 				},
-				// Nothing is drawn on a picture in a page yet.
-				crop(area, is_png, _shapes, give) {
+				crop(area, is_png, shapes, give) {
 					if (!edits) return give(undefined);
-					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png }, (made) => {
+					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png, shapes }, (made) => {
 						if (made.is !== "done") return give(undefined);
 						const { id, is_png: became_png, said } = made.value;
 						// Another program gets the pixels themselves.
@@ -120,7 +119,7 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 						give({ content: adds(own, id), is_png: became_png, lost: said, replace: replaces(own, id, around) });
 					}));
 				},
-				without: edits && ((area, _shapes, give) => edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: true, is_png: false }, (made) => {
+				without: edits && ((area, shapes, give) => edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: true, is_png: false, shapes }, (made) => {
 					if (made.is === "done") give(adds(own, made.value.id), made.value.is_png, made.value.said ?? "");
 					else give(undefined, false, why_of(made));
 				}))),

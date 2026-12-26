@@ -31,7 +31,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --: Named = { label = String, color = Number }
 local TEXTS = { pen = "add line", rectangle = "add rectangle", ellipse = "add ellipse", arrow = "add arrow", text = "add text" } --: is(TEXTS, Map(String, String))
 
---: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(Shape) }), edit = Function({ drawings.Edit, String }, {}), style = drawn.Style, size = Number, say = Function({ String }, {}), palette = List(Named), ask = drawings.Ask, saved = Optional(Json) }
+--: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(Shape) }), edit = Function({ drawings.Edit, String }, {}), style = drawn.Style, size = Number, say = Function({ String }, {}), palette = List(Named), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
 
 -- Logical pixels: how far from a shape a press still hits it; what is smaller was a click; and how far the pointer moves until a line gets another point.
 local NEAR, TINY, APART = 6, 3, 1.5
@@ -187,7 +187,7 @@ function M.new(o)
 			if now.is == "pen" then
 				if last and abs(p.x - last.x) < APART * at.unit and abs(p.y - last.y) < APART * at.unit then return end
 				points[#points + 1] = p
-			elseif first then points[2] = at.shift and straight(now.is, first, p) or p end
+			elseif first then now.points = { first, at.shift and straight(now.is, first, p) or p } end
 		else return end
 		changed()
 	end, done = function(at)
@@ -291,10 +291,14 @@ function M.new(o)
 				is_known = is_known or one.color == now
 			end
 			if not is_known then all[#all + 1] = { id = looks.hex(now), label = looks.hex(now), color = now, is_on = true } end
-			return { { label = "", is = "one", choices = all }, { label = "", is = "do", choices = { { id = "other", label = "Other…", is_on = false } } } }
+			local more = { { id = "other", label = "Other…", is_on = false } } --: is(more, List(choosers.Choice))
+			if o.pick_color then more[2] = { id = "pick", label = "Pick from screen", is_on = false } end
+			return { { label = "", is = "one", choices = all }, { label = "", is = "do", choices = more } }
 		end, pick = function(picked)
 			if picked == "none" then return set(0) end
 			for _, one in ipairs(o.palette) do if looks.hex(one.color) == picked then return set(one.color) end end
+			local pick_color = o.pick_color
+			if picked == "pick" and pick_color then return pick_color(set) end
 			if picked ~= "other" then return end
 			o.ask(label .. ", such as #e5484d or #e5484d80", looks.hex(get()), nil, function(text)
 				local color = looks.any_hex(text)

@@ -13,16 +13,19 @@
 --   limited(steps, body): pcall(body), which ends with an error after so many thousand instructions
 --   sha256(text) -> 32 bytes. cache() -> see cache.lua. After that, no more files of this directory can be loaded, as what is
 --     kept there depends on them
+--   As a function, it takes { program, arguments, directory, sandbox, outside }, and returns whether all went well: for another program that has loaded
+--   sandbox.lua already. outside: more that the program is handed. There, `compile` and `cache` are missing.
 --   names: what exists inside, and `inside`: the same as found in a file; `luajit`: what this LuaJIT has. All as in
 --     sandbox.lua's names()
 -- Checking all types takes 0.7 GB with this, and a tenth more with the default of 200, which isn't faster.
+local given = type((...)) == "table" and (...) or nil
 collectgarbage("setpause", 160)
 collectgarbage("setstepmul", 400)
 -- The checker has far more code that runs often than fits into the default of 512 KB of machine code and 1000 traces. When either is
 -- full, LuaJIT throws all of it away and begins again: that took a third of the time.
 require("jit.opt").start("maxmcode=65536", "maxtrace=8000")
 
-local directory = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/"
+local directory = given and given.directory or (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/"
 
 local function names_of(value, depth)
 	if type(value) ~= "table" or depth == 0 then
@@ -52,7 +55,7 @@ for name, value in pairs(_G) do
 end
 
 local dump = string.dump
-local sandbox = dofile(directory .. "../lua/sandbox.lua")
+local sandbox = given and given.sandbox or dofile(directory .. "../lua/sandbox.lua")
 
 local function read(path)
 	local file = io.open(path, "rb")
@@ -111,9 +114,9 @@ local function counted(most, body)
 	return good, message, count
 end
 
-local program = modules.load(directory .. arg[1])
-os.exit(program({
-	arguments = { unpack(arg, 2) },
+local program = modules.load(directory .. (given and given.program or arg[1]))
+local outside = {
+	arguments = given and given.arguments or { unpack(arg, 2) },
 	directory = directory,
 	read = function(path) return assert(read(path), "cannot read " .. path) end,
 	input = function() return io.stdin:read("*a") end,
@@ -124,7 +127,7 @@ os.exit(program({
 	load = modules.load,
 	load_text = function(text, name, own) return assert(load(text, "=" .. name, "t", own)) end,
 	globals = globals,
-	compile = function(source)
+	compile = dump and function(source)
 		local code, message = load(source, "=source", "t", {})
 		if not code then
 			return nil, message
@@ -145,8 +148,13 @@ os.exit(program({
 		return math.random
 	end,
 	sha256 = sha256,
-	cache = cache,
+	cache = dump and cache,
 	names = sandbox.names(),
 	inside = { globals = names_of(inside, 2), modules = { bit = names_of(inside.require("bit"), 1) } },
 	luajit = luajit,
-}) == true)
+}
+if given then
+	for name, value in pairs(given.outside) do outside[name] = value end
+	return program(outside) == true
+end
+os.exit(program(outside) == true)

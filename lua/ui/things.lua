@@ -48,7 +48,7 @@ local M = {}
 --: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String }, { List(Cell) }), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
 -- A zoomable surface that scrolls both ways. w, h: its size in whole units, one of which is a logical pixel at 100 %. picture: stretched to fill it. plane: the zoom state, from ui.kept.
 -- Its look can't have padding.
--- over: drawn over the picture and below the marks (ui.plane). Only for ui.shown so far.
+-- over: drawn over the picture and below the marks (ui.plane). In a page, a script has to be there that draws it.
 -- marks: items on the surface, by key, with looks of the kind "mark"; later ones are on top. list: which marks are selected. It must be the same list as that of a table with a row for each
 -- mark, because the marks themselves are only accessible with a pointer. Selecting a row scrolls its mark into view, and the other way round.
 -- What the user is drawing (plane:give()) is on top of the marks.
