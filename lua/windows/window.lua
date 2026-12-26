@@ -338,7 +338,6 @@ function Window:begin_resize(edge)
 	if pane and self.where.is == "ordinary" then self.sys.c.win_window_grab(pane.window, own) end
 end
 
--- maximized and show_menu are of the window's interface once `at-the-edge` is merged.
 function Window:maximize(whether)
 	--: is(whether, Boolean)
 	local pane = self.pane

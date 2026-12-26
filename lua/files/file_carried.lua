@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "d08cb252"
+local VERSION = "0580f3ee"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Writing_of = weak.create() --: is(Writing_of, weak.Weak(carried.Entry, file.Writing))
@@ -173,7 +173,7 @@ function M.File(side)
 				return carried.give(function(told) return own_remove_property(own_given, told) end, carried.nothing, own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.loses_if_changed, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
+		local entry = side.add(way, "files.file.File", carried.join({ carried.field("size_bytes", carried.optional(carried.number).write(value.size_bytes, way .. "/size_bytes")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("version", carried.optional(carried.text).write(value.version, way .. "/version")), carried.field("is_program", carried.optional(carried.boolean).write(value.is_program, way .. "/is_program")), carried.field("unpacks_before_bytes", carried.optional(carried.number).write(value.unpacks_before_bytes, way .. "/unpacks_before_bytes")), carried.field("loses_if_changed", carried.list(carried.loss, side).write(value.loses_if_changed, way .. "/loses_if_changed")), carried.field("is_size_needed_first", carried.optional(carried.boolean).write(value.is_size_needed_first, way .. "/is_size_needed_first")) }), calls)
 		File_of.set(entry, value)
 		return entry.text
 	end
@@ -191,6 +191,7 @@ function M.File(side)
 			is_same_as = function(other) return carried.is_same(at, File_at.get(other)) end,
 			size_bytes = carried.optional(carried.number).read(f.size_bytes),
 			changed_at_unix_seconds = carried.optional(carried.number).read(f.changed_at_unix_seconds),
+			version = carried.optional(carried.text).read(f.version),
 			is_program = carried.optional(carried.boolean).read(f.is_program),
 			unpacks_before_bytes = carried.optional(carried.number).read(f.unpacks_before_bytes),
 			loses_if_changed = carried.list(carried.loss, side).read(f.loses_if_changed),

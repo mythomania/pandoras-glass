@@ -27,6 +27,8 @@
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
+--     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
+--       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (finding.indexes)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -97,9 +99,11 @@ local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
 local keepers = require("things.keepers")
+local indexes = require("finding.indexes")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local places = require("window.places")
+local tagged = require("wayland.tagged")
 local window = require("wayland.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
@@ -289,11 +293,26 @@ return function(opts)
 	end
 	--: is_function(connect_compositor, {}, { Optional(sockets.Socket), Optional(String) })
 
+	-- Whether GNOME's extension for that runs.
+	local function pins_by_tags()
+		local bus, is_there, is_answered = session_bus(), false, false
+		if not bus then return false end
+		local asked = { dbus_value.text(tagged.BUS_NAME) } --: is(asked, List(dbus_value.Value))
+		bus:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", asked, function(reply)
+			--: is(reply, dbus.Reply)
+			is_answered, is_there = true, reply.ok and dbus_value.as_flag(reply.body[1]) == true
+		end)
+		bus:pump_until(function() return is_answered end, BUS_MS)
+		bus:close()
+		return is_there
+	end
+	--: is_function(pins_by_tags, {}, { Boolean })
+
 	local function problem_with_window(where)
 		--: is(where, places.Where)
 		local connection, err = connect_compositor()
 		if not connection then return err or "no Wayland compositor" end
-		return window.problem_with(connection, descriptor.close, where)
+		return window.problem_with(connection, descriptor.close, pins_by_tags, where)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
@@ -308,7 +327,7 @@ return function(opts)
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()
@@ -346,6 +365,7 @@ return function(opts)
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
 	return {
 		now_ms = process.now_ms,
@@ -357,6 +377,7 @@ return function(opts)
 		problem_with_window = problem_with_window,
 		replace_file = file.replace_file,
 		open_store = open_store,
+		open_index = index.open,
 		sound = output,
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,

@@ -11,13 +11,14 @@ local folder_watched = require("folders.folder_watched")
 
 --: Place = OneOf("About.text", "Entry.text", "File.read", "File.read_part", "File.replace", "NewFile.content", "NewFileWriting.write", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read", "Writing.write")
 --: About = { title = String, text = watching.Content, page_address = String }
---: Entry = { title = String, text = watching.Content, page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = Function({ results.Told(List(feed.Medium)) }, { results.Running }) }
+--: Entry = { key = String, title = String, text = watching.Content, page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = Function({ results.Told(List(feed.Medium)) }, { results.Running }) }
 --: Medium_save = { does = "feed.Medium.save", on = feed.Medium, given = folder.NewPlace, result = Optional(results.Result(folder.PlacedFile)) }
 --: Entry_list_media = { does = "feed.Entry.list_media", on = Entry, result = Optional(results.Result(List(feed.Medium))) }
 --: Feed_read_about = { does = "feed.Feed.read_about", on = feed.Feed, result = Optional(results.Result(About)) }
 --: Feed_list_entries = { does = "feed.Feed.list_entries", on = feed.Feed, part = Number, result = Optional(results.Result(watching.SomeOf(Entry))) }
+--: Feed_find_one = { does = "feed.Feed.find_one", on = feed.Feed, given = String, result = Optional(results.Result(Optional(Entry))) }
 --: Feed_follow_new_entries = { does = "feed.Feed.follow_new_entries", on = feed.Feed, heard = Optional(watching.Heard(Entry)) }
---: Call = OneOf(Medium_save, Entry_list_media, Feed_read_about, Feed_list_entries, Feed_follow_new_entries, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to)
+--: Call = OneOf(Medium_save, Entry_list_media, Feed_read_about, Feed_list_entries, Feed_find_one, Feed_follow_new_entries, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property, folder_watched.NewFileWriting_write, folder_watched.NewFileWriting_finish, folder_watched.NewFileWriting_give_up, folder_watched.PlacedFile_remove, folder_watched.PlacedFile_rename, folder_watched.PlacedFile_move_to, folder_watched.PlacedFile_make_separate, folder_watched.Folder_list, folder_watched.Folder_find_one, folder_watched.Folder_add_file, folder_watched.Folder_add_file_in_pieces, folder_watched.Folder_add_same_file, folder_watched.Folder_add_folder, folder_watched.Folder_add_link, folder_watched.Folder_follow_changes, folder_watched.Subfolder_remove_if_empty, folder_watched.Subfolder_rename, folder_watched.Subfolder_move_to, folder_watched.Subfolder_list, folder_watched.Subfolder_find_one, folder_watched.Subfolder_add_file, folder_watched.Subfolder_add_file_in_pieces, folder_watched.Subfolder_add_same_file, folder_watched.Subfolder_add_folder, folder_watched.Subfolder_add_link, folder_watched.Subfolder_follow_changes, folder_watched.Link_remove, folder_watched.Other_remove, folder_watched.InAnother_remove_if_empty, folder_watched.InAnother_rename, folder_watched.InAnother_move_to)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Medium = Optional(Function({ feed.Medium }, {})), Entry = Optional(Function({ Entry }, {})), Feed = Optional(Function({ feed.Feed }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})), NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})) }
 
@@ -161,7 +162,7 @@ function kinds.Entry(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, feed.Entry)
-		local own = { title = value.title, text = watching.content(keeps(watcher, "Entry.text")).note(value.text), page_address = value.page_address, authors = value.authors, tags = value.tags, published_at_unix_seconds = value.published_at_unix_seconds, list_media = value.list_media } --: is(own, Entry)
+		local own = { key = value.key, title = value.title, text = watching.content(keeps(watcher, "Entry.text")).note(value.text), page_address = value.page_address, authors = value.authors, tags = value.tags, published_at_unix_seconds = value.published_at_unix_seconds, list_media = value.list_media } --: is(own, Entry)
 		if keeps(watcher, "Entry.text") then Entry_whole[own] = value end
 		return own
 	end
@@ -177,6 +178,7 @@ function kinds.Entry(watcher)
 		local kept = {} --: is(kept, List(feed.Entry))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
+			key = value.key,
 			title = value.title,
 			text = value.text,
 			page_address = value.page_address,
@@ -198,7 +200,7 @@ end
 --: is_function(kinds.Entry, { Watcher }, { watching.Kind(feed.Entry, Entry) })
 function texts.Entry(value)
 	--: is(value, Entry)
-	return watching.fields("Entry", watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("page_address", watching.quoted(value.page_address)) .. watching.field("authors", watching.list_text(watching.quoted)(value.authors)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("published_at_unix_seconds", watching.optional_text(watching.number_text)(value.published_at_unix_seconds)))
+	return watching.fields("Entry", watching.field("key", watching.quoted(value.key)) .. watching.field("title", watching.quoted(value.title)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("page_address", watching.quoted(value.page_address)) .. watching.field("authors", watching.list_text(watching.quoted)(value.authors)) .. watching.field("tags", watching.list_text(watching.quoted)(value.tags)) .. watching.field("published_at_unix_seconds", watching.optional_text(watching.number_text)(value.published_at_unix_seconds)))
 end
 function walks.Entry(value, visitor)
 	--: is(value, Entry)
@@ -218,6 +220,7 @@ function kinds.Feed(watcher)
 		--: is(value, feed.Feed)
 		local own_read_about = value.read_about
 		local own_list_entries = value.list_entries
+		local own_find_one = value.find_one
 		local own_follow_new_entries = value.follow_new_entries
 		local kept = {} --: is(kept, List(feed.Feed))
 		local function on() return kept[1] or value end
@@ -230,6 +233,13 @@ function kinds.Feed(watcher)
 				local call = { does = "feed.Feed.list_entries", on = on(), part = part, result = result } --: is(call, Feed_list_entries)
 				return call
 			end, 1),
+			find_one = function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Entry(watcher)), watcher.began, function(result)
+				local call = { does = "feed.Feed.find_one", on = on(), given = given_noted, result = result } --: is(call, Feed_find_one)
+				return call
+			end)(told)
+		end,
 			follow_new_entries = watching.followed(own_follow_new_entries, kinds.Entry(watcher), watcher.began, function(heard)
 				local call = { does = "feed.Feed.follow_new_entries", on = on(), heard = heard } --: is(call, Feed_follow_new_entries)
 				return call
@@ -328,6 +338,8 @@ function M.visit(call, visitor)
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.list" then
 		folder_watched.visit(call, folder_visitor(visitor))
+	elseif call.does == "folder.Folder.find_one" then
+		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.add_file" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Folder.add_file_in_pieces" then
@@ -347,6 +359,8 @@ function M.visit(call, visitor)
 	elseif call.does == "folder.Subfolder.move_to" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.list" then
+		folder_watched.visit(call, folder_visitor(visitor))
+	elseif call.does == "folder.Subfolder.find_one" then
 		folder_watched.visit(call, folder_visitor(visitor))
 	elseif call.does == "folder.Subfolder.add_file" then
 		folder_watched.visit(call, folder_visitor(visitor))
@@ -382,6 +396,9 @@ function M.visit(call, visitor)
 	elseif call.does == "feed.Feed.list_entries" then
 		walks.Feed(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Entry))(call.result, visitor)
+	elseif call.does == "feed.Feed.find_one" then
+		walks.Feed(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Entry))(call.result, visitor)
 	else
 		walks.Feed(call.on, visitor)
 		watching.walk_heard(walks.Entry)(call.heard, visitor)
@@ -434,6 +451,8 @@ function M.to_text(call)
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Folder.list" then
 		return folder_watched.to_text(call)
+	elseif call.does == "folder.Folder.find_one" then
+		return folder_watched.to_text(call)
 	elseif call.does == "folder.Folder.add_file" then
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Folder.add_file_in_pieces" then
@@ -453,6 +472,8 @@ function M.to_text(call)
 	elseif call.does == "folder.Subfolder.move_to" then
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Subfolder.list" then
+		return folder_watched.to_text(call)
+	elseif call.does == "folder.Subfolder.find_one" then
 		return folder_watched.to_text(call)
 	elseif call.does == "folder.Subfolder.add_file" then
 		return folder_watched.to_text(call)
@@ -484,6 +505,8 @@ function M.to_text(call)
 		return texts.Feed(call.on) .. ": read_about()" .. watching.result_text(texts.About)(call.result)
 	elseif call.does == "feed.Feed.list_entries" then
 		return texts.Feed(call.on) .. ": list_entries(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Entry))(call.result)
+	elseif call.does == "feed.Feed.find_one" then
+		return texts.Feed(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Entry))(call.result)
 	else
 		return texts.Feed(call.on) .. ": follow_new_entries()" .. watching.heard_text(texts.Entry)(call.heard)
 	end

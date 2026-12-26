@@ -46,6 +46,8 @@ local M = {}
 --: Mkcol_gives = { etag = Optional(String), dav = Optional(String), allow = Optional(String), length = Optional(String), ["content-type"] = Optional(String) }
 --: Delete_takes = { href = String, ["if-match"] = Optional(String), ["if"] = Optional(String) }
 --: Move_takes = { href = String, destination = String, overwrite = Optional(OneOf("T", "F")), ["if"] = Optional(String) }
+--: Sync_collection_sync_collection = { ["sync-token"] = String, ["sync-level"] = String, limit = Optional(Json), prop = List(Json) }
+--: Sync_collection_takes = { href = String, ["sync-collection"] = Sync_collection_sync_collection }
 --: Urn_ietf_params_xml_ns_caldav_mkcalendar = { set = DAV_set }
 --: Mkcalendar_takes = { href = String, mkcalendar = Urn_ietf_params_xml_ns_caldav_mkcalendar }
 --: Mkcalendar_gives = { etag = Optional(String), dav = Optional(String), allow = Optional(String), length = Optional(String), ["content-type"] = Optional(String) }
@@ -57,6 +59,8 @@ local M = {}
 --: Urn_ietf_params_xml_ns_caldav_filter = { ["comp-filter"] = Urn_ietf_params_xml_ns_caldav_comp_filter }
 --: Calendar_query_calendar_query = { allprop = Optional(Map(String, Json)), propname = Optional(Map(String, Json)), prop = Optional(List(Json)), filter = Urn_ietf_params_xml_ns_caldav_filter, timezone = Optional(String) }
 --: Calendar_query_takes = { href = String, depth = Optional(OneOf("0", "1", "infinity")), ["calendar-query"] = Calendar_query_calendar_query }
+--: Calendar_multiget_calendar_multiget = { allprop = Optional(Map(String, Json)), propname = Optional(Map(String, Json)), prop = Optional(List(Json)), href = List(String) }
+--: Calendar_multiget_takes = { href = String, ["calendar-multiget"] = Calendar_multiget_calendar_multiget }
 --: Urn_ietf_params_xml_ns_carddav_text_match = { collation = Optional(String), ["negate-condition"] = Optional(String), ["match-type"] = Optional(String), [""] = Optional(String) }
 --: Urn_ietf_params_xml_ns_carddav_param_filter = { ["is-not-defined"] = Optional(Map(String, Json)), ["text-match"] = Optional(Urn_ietf_params_xml_ns_carddav_text_match), name = String }
 --: Urn_ietf_params_xml_ns_carddav_prop_filter = { ["is-not-defined"] = Optional(Map(String, Json)), ["text-match"] = Optional(List(Urn_ietf_params_xml_ns_carddav_text_match)), ["param-filter"] = Optional(List(Urn_ietf_params_xml_ns_carddav_param_filter)), name = String, test = Optional(String) }
@@ -64,6 +68,8 @@ local M = {}
 --: Urn_ietf_params_xml_ns_carddav_limit = { nresults = String }
 --: Addressbook_query_addressbook_query = { allprop = Optional(Map(String, Json)), propname = Optional(Map(String, Json)), prop = Optional(List(Json)), filter = Urn_ietf_params_xml_ns_carddav_filter, limit = Optional(Urn_ietf_params_xml_ns_carddav_limit) }
 --: Addressbook_query_takes = { href = String, depth = Optional(OneOf("0", "1", "infinity")), ["addressbook-query"] = Addressbook_query_addressbook_query }
+--: Addressbook_multiget_addressbook_multiget = { allprop = Optional(Map(String, Json)), propname = Optional(Map(String, Json)), prop = Optional(List(Json)), href = List(String) }
+--: Addressbook_multiget_takes = { href = String, ["addressbook-multiget"] = Addressbook_multiget_addressbook_multiget }
 
 function M.is_something(value)
 	--: is(value, Optional(Json))
@@ -1255,6 +1261,34 @@ function M.read_Mkcol_gives(value)
 end
 --: is_function(M.read_Mkcol_gives, { Optional(Json) }, { Optional(Mkcol_gives) })
 
+function M.write_Sync_collection_sync_collection(value)
+	--: is(value, Sync_collection_sync_collection)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields["sync-token"] = M.write_text(value["sync-token"])
+	fields["sync-level"] = M.write_text(value["sync-level"])
+	local v3 = value.limit
+	if v3 ~= nil then fields.limit = M.write_any(v3) end
+	fields.prop = M.write_List_of_any(value.prop)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Sync_collection_sync_collection, { Sync_collection_sync_collection }, { Json })
+function M.read_Sync_collection_sync_collection(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields["sync-token"])
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields["sync-level"])
+	if v2 == nil then return nil end
+	local v3 = M.read_any(fields.limit)
+	if v3 == nil and M.is_something(fields.limit) then return nil end
+	local v4 = M.read_List_of_any(fields.prop)
+	if v4 == nil then return nil end
+	return { ["sync-token"] = v1, ["sync-level"] = v2, limit = v3, prop = v4 }
+end
+--: is_function(M.read_Sync_collection_sync_collection, { Optional(Json) }, { Optional(Sync_collection_sync_collection) })
+
 function M.write_Urn_ietf_params_xml_ns_caldav_mkcalendar(value)
 	--: is(value, Urn_ietf_params_xml_ns_caldav_mkcalendar)
 	local fields = {}
@@ -1570,6 +1604,36 @@ function M.read_Calendar_query_calendar_query(value)
 end
 --: is_function(M.read_Calendar_query_calendar_query, { Optional(Json) }, { Optional(Calendar_query_calendar_query) })
 
+function M.write_Calendar_multiget_calendar_multiget(value)
+	--: is(value, Calendar_multiget_calendar_multiget)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.allprop
+	if v1 ~= nil then fields.allprop = M.write_Map_of_any(v1) end
+	local v2 = value.propname
+	if v2 ~= nil then fields.propname = M.write_Map_of_any(v2) end
+	local v3 = value.prop
+	if v3 ~= nil then fields.prop = M.write_List_of_any(v3) end
+	fields.href = M.write_List_of_text(value.href)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Calendar_multiget_calendar_multiget, { Calendar_multiget_calendar_multiget }, { Json })
+function M.read_Calendar_multiget_calendar_multiget(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.allprop)
+	if v1 == nil and M.is_something(fields.allprop) then return nil end
+	local v2 = M.read_Map_of_any(fields.propname)
+	if v2 == nil and M.is_something(fields.propname) then return nil end
+	local v3 = M.read_List_of_any(fields.prop)
+	if v3 == nil and M.is_something(fields.prop) then return nil end
+	local v4 = M.read_List_of_text(fields.href)
+	if v4 == nil then return nil end
+	return { allprop = v1, propname = v2, prop = v3, href = v4 }
+end
+--: is_function(M.read_Calendar_multiget_calendar_multiget, { Optional(Json) }, { Optional(Calendar_multiget_calendar_multiget) })
+
 function M.write_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	--: is(value, Urn_ietf_params_xml_ns_carddav_text_match)
 	local fields = {}
@@ -1802,6 +1866,36 @@ function M.read_Addressbook_query_addressbook_query(value)
 end
 --: is_function(M.read_Addressbook_query_addressbook_query, { Optional(Json) }, { Optional(Addressbook_query_addressbook_query) })
 
+function M.write_Addressbook_multiget_addressbook_multiget(value)
+	--: is(value, Addressbook_multiget_addressbook_multiget)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.allprop
+	if v1 ~= nil then fields.allprop = M.write_Map_of_any(v1) end
+	local v2 = value.propname
+	if v2 ~= nil then fields.propname = M.write_Map_of_any(v2) end
+	local v3 = value.prop
+	if v3 ~= nil then fields.prop = M.write_List_of_any(v3) end
+	fields.href = M.write_List_of_text(value.href)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Addressbook_multiget_addressbook_multiget, { Addressbook_multiget_addressbook_multiget }, { Json })
+function M.read_Addressbook_multiget_addressbook_multiget(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.allprop)
+	if v1 == nil and M.is_something(fields.allprop) then return nil end
+	local v2 = M.read_Map_of_any(fields.propname)
+	if v2 == nil and M.is_something(fields.propname) then return nil end
+	local v3 = M.read_List_of_any(fields.prop)
+	if v3 == nil and M.is_something(fields.prop) then return nil end
+	local v4 = M.read_List_of_text(fields.href)
+	if v4 == nil then return nil end
+	return { allprop = v1, propname = v2, prop = v3, href = v4 }
+end
+--: is_function(M.read_Addressbook_multiget_addressbook_multiget, { Optional(Json) }, { Optional(Addressbook_multiget_addressbook_multiget) })
+
 -- What is there, and its properties.
 function M.propfind(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
@@ -1920,6 +2014,22 @@ function M.move(connection, arguments, done, hearing)
 end
 --: is_function(M.move, { services.Connection, Move_takes, Function({ Optional(Json), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
+-- What has changed since the sync-token that it gave the last time; all of it for an empty one.
+function M.sync_collection(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Sync_collection_takes)
+	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.href = M.write_text(arguments.href)
+	own["sync-collection"] = M.write_Sync_collection_sync_collection(arguments["sync-collection"])
+	return connection.call("sync-collection", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.sync_collection, { services.Connection, Sync_collection_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
 -- Makes a calendar.
 function M.mkcalendar(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
@@ -1954,6 +2064,22 @@ function M.calendar_query(connection, arguments, done, hearing)
 end
 --: is_function(M.calendar_query, { services.Connection, Calendar_query_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
+-- Several entries by their places.
+function M.calendar_multiget(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Calendar_multiget_takes)
+	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.href = M.write_text(arguments.href)
+	own["calendar-multiget"] = M.write_Calendar_multiget_calendar_multiget(arguments["calendar-multiget"])
+	return connection.call("calendar-multiget", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.calendar_multiget, { services.Connection, Calendar_multiget_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
 -- Contacts that a filter lets through.
 function M.addressbook_query(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
@@ -1971,5 +2097,21 @@ function M.addressbook_query(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.addressbook_query, { services.Connection, Addressbook_query_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+-- Several contacts by their places.
+function M.addressbook_multiget(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Addressbook_multiget_takes)
+	--: is(done, Function({ Optional(DAV_multistatus), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.href = M.write_text(arguments.href)
+	own["addressbook-multiget"] = M.write_Addressbook_multiget_addressbook_multiget(arguments["addressbook-multiget"])
+	return connection.call("addressbook-multiget", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.addressbook_multiget, { services.Connection, Addressbook_multiget_takes, Function({ Optional(DAV_multistatus), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 return M

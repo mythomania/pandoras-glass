@@ -98,6 +98,19 @@ return function(options)
 		end
 		--: is_function(placing, { String }, { Function({ Found }, { folders.PlacedFile }) })
 		return {
+			-- What begins with the name, and the shortest of these first. "NAME-other" can come between NAME and "NAME/".
+			find_one = function(name, told)
+				if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
+				local steps = results.steps()
+				steps.now(s3.ListObjectsV2(connection, { Bucket = bucket, Prefix = path .. name, MaxKeys = 1 }, outcomes.expect(false, told, function(answer)
+					--: is(answer, s3.ListObjectsV2_gives)
+					local first = answer.Contents and answer.Contents[1]
+					if not first then return told(results.done(nil)) end
+					if first.Key == path .. name then return told(results.done(M.placed(path .. name, { name = name, size = first.Size or 0, changed_at = times.seconds(first.LastModified or ""), tag = first.ETag or "" }))) end
+					is_any_below(steps, path .. name .. "/", nil, told, function(is_any) told(results.done(is_any and M.subfolder(path .. name .. "/", name) or nil)) end)
+				end)))
+				return steps.running
+			end,
 			list = function(told) return list(nil, told) end,
 			add_file = function(file, told)
 				local name = file.name

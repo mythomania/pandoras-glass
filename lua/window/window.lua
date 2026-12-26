@@ -12,8 +12,9 @@
 --   w, h: the size in device pixels; scale: device pixels per logical pixel
 --     (a multiple of 1/120)
 --   csd: true when the system draws no title bar and borders, so the
---     program must draw its own and offer moving, resizing and closing
---
+--     program must draw its own and offer moving, resizing, maximizing,
+--     the system's menu and closing
+--   maximized: whether it fills the screen, by the person or by maximize()
 --   where: where it is, by window.places
 --   is_waiting: whether it's pinned to a screen that isn't there, and is shown
 --     once it is. ready() is false until then
@@ -40,6 +41,10 @@
 --   begin_move(), begin_resize(edge): the pointer, whose button was just
 --     pressed, moves the window or its edge: "n", "ne", "e", "se", "s",
 --     "sw", "w" or "nw".
+--   maximize(whether): fills the room there is, or is again as it was before
+--   show_menu(x, y): what the system lets one do with any window, as its own title
+--     bar has it at the right button, which was just pressed there. It does
+--     nothing where there is no such menu
 --   set_cursor(shape): shows the pointer over the window in shape, a name
 --     of window.shapes', also when it was hidden.
 --   hide_cursor(): until the next set_cursor.
@@ -195,6 +200,6 @@ local text_input = require("window.text_input")
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
---: Window = { w = Number, h = Number, scale = Number, csd = Boolean, where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), buffer = Method({}, { Optional(raster.Surface) }), present = Method({ List(Drawn) }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, {}), begin_resize = Method({ String }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), picture = Method({}, { Optional(raster.Surface) }), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: Window = { w = Number, h = Number, scale = Number, csd = Boolean, maximized = Boolean, where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), buffer = Method({}, { Optional(raster.Surface) }), present = Method({ List(Drawn) }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, {}), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), picture = Method({}, { Optional(raster.Surface) }), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

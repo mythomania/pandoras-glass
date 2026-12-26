@@ -1,6 +1,6 @@
 -- Games that are part of this program: launching one starts no other program.
 --
---   built_in({ tools, name, list }) -> a game.Library. list: { about, start } each:
+--   built_in({ tools, name, list }) -> a game.Library. list: { about, start } each, and no title twice:
 --     start(ended) -> stop: shows it and lets somebody play. ended(): they closed it, or finished; not called for stop()
 -- lua/games/mines.lua is one.
 local games = require("games.game")
@@ -16,7 +16,7 @@ return function(options)
 	for i, own in ipairs(options.list) do
 		local plays, seconds = {}, 0
 		--: is(plays, List(games.Play))
-		all[i] = { about = own.about, game = { launch = function(told)
+		all[i] = { key = own.about.title, about = own.about, game = { launch = function(told)
 			local is_running, waiting, stop, from = true, {}, nil, tools.now_ms()
 			--: is(waiting, List(results.Told(results.Nothing))); is(stop, Optional(Function({}, {})))
 			local play = nil
@@ -59,5 +59,10 @@ return function(options)
 			return results.later(tools, told, results.done(some))
 		end }, install = nil, uninstall = nil, saves = nil, list_mods = nil, language = nil, ways = {} }
 	end
-	return { name = options.name, list_games = function(told) return results.later(tools, told, results.with_losses(all, {})) end }
+	return { name = options.name, list_games = function(told) return results.later(tools, told, results.with_losses(all, {})) end, find_one = function(key, told)
+		local found = nil
+		--: is(found, Optional(games.Entry))
+		for _, one in ipairs(all) do if one.key == key then found = one end end
+		return results.later(tools, told, results.done(found))
+	end }
 end

@@ -111,6 +111,7 @@ local own = {
 			{ name = "list_people", does = "reads", destroys = false, way = "called", takes = nil, gives = { is = "list", of = { is = "type", name = "chats.chat.Person" } }, is_optional = false },
 			{ name = "follow_messages", does = "reads", destroys = false, way = "followed", takes = nil, gives = { is = "type", name = "chats.chat.Happening" }, is_optional = false },
 			{ name = "list_messages", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "chats.chat.Message" } }, is_optional = true },
+			{ name = "find_one", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "optional", of = { is = "type", name = "chats.chat.Message" } }, is_optional = true },
 		},
 		key = nil, counts_as = {  } },
 	["chats.chat.Several"] = { is = "record",

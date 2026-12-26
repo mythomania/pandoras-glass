@@ -3,15 +3,18 @@
 --   journal.new({ tools, program, place, environment, directory }) -> a Journal. program: journalctl, as linux.commands opens it. place: where to run it. directory: with the journal, or nil for
 --     that of the computer: whoever runs this sees of it what they may, and the rest is missing without a word
 --   Journal: log: a logs.log.Log. Names of programs are those that they gave themselves; what each entry has in fields is in systemd.journal-fields(7). Times are when the journal took it.
---       Whoever may read nothing of the journal is told that
+--       Whoever may read nothing of the journal is told that. What the journal has sorted is found fast: times, programs, how bad it is. A text in "text" is looked for by journalctl, for which
+--       capitals don't matter, but accents do. All else is looked for here, in every entry that is left
 --     read(steps, arguments, fail, next): next(list of Raw): for impls that look for certain fields: arguments besides those that say how it's printed. It fails if whoever
 --       runs this doesn't see all entries, as what is missing would look as if it never was
 --   Raw: first: each field's first content, by name. fields: all of them, as one can be there several times
 local commands = require("commands.running")
 local journalctl = require("commands.made.journalctl")
+local finding = require("finding.finding")
 local json = require("web.json")
 local logs = require("logs.log")
 local places = require("commands.places")
+local property = require("finding.property")
 local results = require("results")
 local schema = require("net.schema")
 
@@ -26,6 +29,7 @@ local PAGE, AGAIN_MS = 200, 1000
 -- syslog(3)
 local SEVERITIES = { ["0"] = "critical", ["1"] = "critical", ["2"] = "critical", ["3"] = "error", ["4"] = "warning", ["5"] = "notice", ["6"] = "information", ["7"] = "debug" }
 --: is(SEVERITIES, Map(String, logs.Severity))
+-- As the journal calls it, by how bad it is at least.
 local LEAST = { critical = "2", error = "3", warning = "4", notice = "5", information = "6", debug = "7" }
 --: is(LEAST, Map(String, String))
 local TOLD_ELSEWHERE = { MESSAGE = true, PRIORITY = true, SYSLOG_IDENTIFIER = true, __REALTIME_TIMESTAMP = true }
@@ -74,6 +78,26 @@ local function raw_of(line)
 end
 --: is_function(raw_of, { String }, { Optional(Raw) })
 
+-- The severity that is the least bad of those that the condition allows, or nil if it's about something else, too.
+local function least_of(condition)
+	--: is(condition, property.Condition)
+	if condition.is == "text is" then
+		if condition.name ~= "severity" then return nil end
+		for i, one in ipairs(logs.SEVERITIES) do if one == condition.text then return i end end
+		return nil
+	elseif condition.is == "any of" then
+		local least = nil
+		--: is(least, Optional(Number))
+		for _, one in ipairs(condition.conditions) do
+			local own = least_of(one)
+			if not own then return nil end
+			least = math.max(least or own, own)
+		end
+		return least
+	else return nil end
+end
+--: is_function(least_of, { property.Condition }, { Optional(Number) })
+
 local function entry_of(raw)
 	--: is(raw, Raw)
 	local first, fields = raw.first, {}
@@ -88,10 +112,10 @@ function M.new(options)
 	--: is(options, Options)
 	local tools = options.tools
 
-	-- ended(why, hidden): why: nil if it went well. hidden: what journalctl says if there is more than this user sees
-	local function run(arguments, hear, ended)
+	-- hear(line). ended(why, hidden): why: nil if it went well. hidden: what journalctl says if there is more than this user sees
+	local function run_lines(arguments, hear, ended)
 		--: is(arguments, List(journalctl.OfJournalctl))
-		--: is(hear, Function({ Raw }, {}))
+		--: is(hear, Function({ String }, {}))
 		--: is(ended, Function({ Optional(results.Trouble), Optional(String) }, {}))
 		local all = { own_words.all(), own_words.no_pager(), own_words.output("json") }
 		local directory = options.directory
@@ -105,9 +129,9 @@ function M.new(options)
 				local at = bytes:find("\n", from, true)
 				if not at then break end
 				pieces[#pieces + 1] = bytes:sub(from, at - 1)
-				local raw = raw_of(table.concat(pieces))
+				local line = table.concat(pieces)
 				pieces, from = {}, at + 1
-				if raw then hear(raw) end
+				hear(line)
 			end
 			pieces[#pieces + 1] = bytes:sub(from)
 		end, said = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
@@ -128,6 +152,14 @@ function M.new(options)
 		local trouble = results.failed(why or "journalctl can't be started")
 		return results.later(tools, function() ended(trouble) end, results.nothing)
 	end
+	--: is_function(run_lines, { List(journalctl.OfJournalctl), Function({ String }, {}), Function({ Optional(results.Trouble), Optional(String) }, {}) }, { results.Running })
+	local function run(arguments, hear, ended)
+		--: is(hear, Function({ Raw }, {}))
+		return run_lines(arguments, function(line)
+			local raw = raw_of(line)
+			if raw then hear(raw) end
+		end, ended)
+	end
 	--: is_function(run, { List(journalctl.OfJournalctl), Function({ Raw }, {}), Function({ Optional(results.Trouble), Optional(String) }, {}) }, { results.Running })
 
 	local function read_visible(steps, arguments, fail, next_)
@@ -144,18 +176,27 @@ function M.new(options)
 	end
 	--: is_function(read, { results.Steps, List(journalctl.OfJournalctl), Function({ results.Trouble }, {}), Function({ List(Raw) }, {}) }, {})
 
-	local function find(query, told)
-		--: is(query, logs.Query)
+	local function find(conditions, told)
+		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(logs.Entry)))
-		local wanted, from, to, least, words = {}, query.from_unix_seconds, query.to_unix_seconds, query.least, query.words
-		--: is(wanted, List(journalctl.OfJournalctl))
-		wanted = { own_words.reverse(), own_words.lines(tostring(PAGE)) }
-		if least then wanted[#wanted + 1] = own_words.priority("0.." .. (LEAST[least] or "7")) end
-		if query.program_name then wanted[#wanted + 1] = own_words.identifier(query.program_name) end
-		if words then
-			wanted[#wanted + 1] = own_words.grep("\\Q" .. words:gsub("\\E", "\\E\\\\E\\Q") .. "\\E")
-			wanted[#wanted + 1] = own_words.case_sensitive("false")
+		local wanted, of_program, least, has_text, from, before_seconds = { own_words.reverse(), own_words.lines(tostring(PAGE)) }, {}, nil, false, logs.span(conditions)
+		--: is(wanted, List(journalctl.OfJournalctl)); is(of_program, List(property.Condition)); is(least, Optional(Number))
+		for _, one in ipairs(conditions) do
+			local own = least_of(one)
+			if own then least = math.min(least or own, own) end
+			if one.is == "text is" then
+				if one.name == "program_name" then of_program[#of_program + 1] = one end
+			elseif one.is == "text has" then
+				if one.name == "program_name" then of_program[#of_program + 1] = one end
+				-- It takes only one, and nothing that goes over lines.
+				if one.name == "text" and not has_text and one.text ~= "" and not one.text:find("%c") then
+					has_text = true
+					wanted[#wanted + 1] = own_words.grep("\\Q" .. one.text:gsub("\\E", "\\E\\\\E\\Q") .. "\\E")
+					wanted[#wanted + 1] = own_words.case_sensitive("false")
+				end
+			else continue end
 		end
+		if least then wanted[#wanted + 1] = own_words.priority("0.." .. (LEAST[logs.SEVERITIES[least] or ""] or "7")) end
 		-- A next part begins at an entry instead of a time: journalctl takes only one of the two.
 		local function part(before, hear)
 			--: is(before, Optional(String))
@@ -166,7 +207,7 @@ function M.new(options)
 			if before then arguments[#arguments + 1] = own_words.after_cursor(before)
 			else
 				if from then arguments[#arguments + 1] = own_words.since(("@%.6f"):format(from)) end
-				if to then arguments[#arguments + 1] = own_words.until_(("@%.6f"):format(to)) end
+				if before_seconds then arguments[#arguments + 1] = own_words.until_(("@%.6f"):format(before_seconds)) end
 			end
 			read_visible(steps, arguments, hear, function(raws)
 				local entries = {} --: is(entries, List(logs.Entry))
@@ -182,7 +223,22 @@ function M.new(options)
 			return steps.running
 		end
 		--: is_function(part, { Optional(String), results.Told(results.Part(logs.Entry)) }, { results.Running })
-		return part(nil, told)
+		local function list(hear)
+			--: is(hear, results.Told(results.Part(logs.Entry)))
+			if #of_program == 0 then return part(nil, hear) end
+			-- It only finds a program by its whole name, as it's written. The names that it has are listed at once, however many entries there are.
+			local steps, has_one = results.steps(), false
+			steps.now(run_lines({ own_words.field("SYSLOG_IDENTIFIER") }, function(name)
+				if property.fits({ { is = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
+			end, function(trouble)
+				if trouble then return hear(trouble) end
+				if not has_one then return hear(results.part({}, nil)) end
+				steps.now(part(nil, hear))
+			end))
+			return steps.running
+		end
+		--: is_function(list, { results.Told(results.Part(logs.Entry)) }, { results.Running })
+		return finding.by_looking(list, logs.properties_of).find(conditions, told)
 	end
 
 	local function follow(follower)

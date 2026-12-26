@@ -47,6 +47,13 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - Use what describes itself instead of bindings by hand: "dbus, openapi, mcp, symbols, manpages, --help, document format/protocol
   formal specs, rfcs, etc etc".
 
+## How it grows
+
+- "asymptotics. 'just' go through a list", "sounds like bad asymptotics :/". Nobody here picks how many there are. "A few dozen, so it's fast enough" isn't a reason: for
+  a "few dozen" rules the user said "you mean a few hundred thousand". What is asked often must not get slower with all there is, only with what it finds.
+- This isn't a call for benchmarks or for made-up amounts of data. It's about how the work grows, which one can see in the code.
+- Known to be wrong: a search in notes reads all of them, `finding.by_looking` and `by_asking` look at each thing, and a folder is searched file by file.
+
 ## Things
 
 - "folders are wrong". A file knows no name and no place, and is found by any metadata it has. A folder is a
@@ -66,6 +73,28 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
   settled with the user, on something they can open.
 - "dude i hope we dont manually virtualize": in a page, long lists are the browser's work.
 - Searching what is shown (Ctrl+F) belongs to the UI, for everything.
+
+### Settled by using it (December 26)
+
+- A thing opens to be looked at. "edit mode" is one switch for all that can be changed on it, and not the default: of crop marks "idk if that (edit mode) should be default
+  behavior", and of texts that they're "editable by default too which is maybe not ideal".
+- "preserved history doesnt mean write everything all the time". The history is kept apart, and a file is written when the person says so.
+- "i want to quit the app and have it bring back all the windows next time".
+- A label says what happens, to what: "what does 'remove' mean here on a picture". Where everybody has a word (Cut, Close), it's that one.
+- "i prefer transparent background, i guess we should be able to do theming". A transparent picture has nothing behind it, either.
+- "should preserve aspect ratio *unless* a modifier is held maybe?"
+- What can be exchanged is a function, and which one is used can be changed for everything, a type, a thing or a spot: how something is shown, how things are sorted ("its just a type of
+  sort"), how a picture is interpolated ("what about changing default/current interpolation mode"), what opens a file, which font code has ("not necessarily" fixed-width).
+- What only one computer or one version has isn't the measure: "we should support this for all versions of hyprland, + the new wayland version right".
+
+### Ideas, neither settled nor asked to be built
+
+- "interactive images": "images with hyperlinks in certain areas", "interactive layers", "layered images in general, e.g. paperdoll dress up or scratch off one image to see another
+  below", and "multiple layers to scratch off". "you mean images are fields??": an image is a function from a place to a color, so layers, masks, areas that lead somewhere and how deep
+  something is scratched off are fields as well. What was scratched off is kept, forgotten or grows back: somebody may "want to scratch it off every time".
+- Comparing two versions of a picture: "the standard way is one of those bars you can drag", and "imagine lasso tool mask". Which area shows which version is a field, too.
+- Turning and scaling a whole window, momentum, controls dragged "to another monitor for funsies", see-through things that one clicks through "for art references", sounds "for arbitrary
+  things", "file bundle".
 
 ## Where it runs
 
@@ -89,7 +118,7 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 
 ## Where it stands, December 26, 2026
 
-There is nothing yet that can be opened and used. Interfaces and impls exist for a lot (interfaces.md, documents.md). What is missing is
-the one program: find something or paste it, see it, call what it can do. A page can't show real things yet.
+There is one program, bin/everything, on the branch everything-program, and the user uses it with their own files: folders, pictures and texts, each as itself in its window. Documents, sound,
+films, terminals, notes, tables and the rest are read here, and aren't shown in it yet. Finding has an index that it doesn't use yet. A page can't show real things yet.
 examples/, lua/example and bin/loose are what is left of separate programs. What is general in them is moved out, and nothing new may
 use them. Whether they're deleted then is the user's decision, and it's open.

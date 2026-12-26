@@ -5,6 +5,7 @@
 --   Calendar:
 --     list_events(period, told): all that has any part in it, by when they begin. What repeats is there once for each time that it happens. Lost is what can't be
 --       understood, such as an event without a time
+--     find_one(key, told): nil if there is no event with this key now
 --     add_event(event, told): the Event as it is then; of what repeats, the first. nil where one can only read
 --     follow_changes(follower): what was added, changed or removed from now on, wherever that was done. An event that repeats is told once, as its first time
 --     remove_with_all_events(told): for good
@@ -13,6 +14,7 @@
 --     "times": from one time to another. zone_name: of the IANA database: by whose clocks it was planned, which matters for what repeats. nil: nobody said
 --     "wall clock": when the clocks show that, wherever one is. A Clock is times.days'
 --   Event: as it was when it was told
+--     key: the same after a change, but of one time of what repeats only as long as it's a time at which it would
 --     is_canceled: it's still there, but won't happen. is_busy: whether whoever has it can't do anything else then
 --     guests: who is invited. organizer: who does so, or nil if nobody is
 --     reminders: how long before its beginning. One at a fixed time isn't told
@@ -34,6 +36,7 @@
 --   EventChanges: nil: stays as it is. A text is taken away with ""
 --   A calendar that can't keep something of a NewEvent fails, and adds nothing.
 --
+--   calendar.source(calendar) -> a finding.sources Source of all events, for finding.indexed, or nil if it can only be asked for a period
 --   calendar.properties_of(event, unix_of), calendar.findable(calendar, period, unix_of) -> for finding what is in a period: "starts_at" and "ends_at" are times. "title",
 --     "place", "note", "link". "person": whoever is invited or invites, by name and address. "tag": the labels. "is_busy", "is_canceled"
 --   calendar.free_times(calendars, period, at_least_seconds, unix_of, told): when nothing is in any of them that makes busy, for at least so long. unix_of(clock): for
@@ -43,6 +46,7 @@ local repeats = require("times.repeats")
 local finding = require("finding.finding")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
@@ -60,14 +64,14 @@ local M = {}
 --: local Repeats = repeats.Repeats
 --: EventChanges = { title = Optional(results.Content(String)), when = Optional(When), place = Optional(results.Content(String)), notes = Optional(results.Content(String)), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(Invited)), reminders = Optional(List(Reminder)) }
 --: Series = { repeats = Optional(Repeats), extra_clocks = List(Number), left_out_clocks = List(Number), change_all = Function({ EventChanges, results.Told(Event) }, { Running }), change_from_here = Function({ EventChanges, results.Told(Event) }, { Running }), repeat_differently = Function({ Repeats, results.Told(Event) }, { Running }), remove_all = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), remove_from_here = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), answer_all = Optional(results.Idempotent(Function({ Answer, results.Told(Event) }, { Running }))) }
---: Event = { icalendar = Optional(results.Content(String)), title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(results.Idempotent(Function({ EventChanges, results.Told(Event) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), answer = Optional(results.Idempotent(Function({ Answer, results.Told(Event) }, { Running }))) }
+--: Event = { key = results.Key(String), icalendar = Optional(results.Content(String)), title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(results.Idempotent(Function({ EventChanges, results.Told(Event) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))), answer = Optional(results.Idempotent(Function({ Answer, results.Told(Event) }, { Running }))) }
 --: NewEvent = { title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, guests = List(Invited), reminders = List(Reminder), repeats = Optional(Repeats) }
 --: Period = { from_unix_seconds = Number, before_unix_seconds = Number }
 --: EventAdded = { is = "added", event = Event }
 --: EventChanged = { is = "changed", event = Event }
 --: EventRemoved = { is = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
---: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.Told(results.WithLosses(List(Event))) }, { Running })), add_event = Optional(Function({ NewEvent, results.Told(Event) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
+--: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.Told(results.WithLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.Told(Event) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
 --: CalendarAccount = { list_calendars = results.ReadOnly(Function({ results.Told(List(Calendar)) }, { Running })), add_calendar = Optional(Function({ String, results.Told(Calendar) }, { Running })) }
 --: Free = { from_unix_seconds = Number, to_unix_seconds = Number }
 
@@ -129,6 +133,15 @@ function M.findable(calendar, period, unix_of)
 	end)
 end
 --: is_function(M.findable, { Calendar, Period, Function({ Number }, { Number }) }, { finding.Findable(Event) })
+
+-- For impls: a Source of all events, whenever they are. What repeats is there once, as its first time. A calendar without one can only be asked for a period.
+M.sources = weak_map() --: is(M.sources, Map(Calendar, sources.Source(Event)))
+
+function M.source(calendar)
+	--: is(calendar, Calendar)
+	return M.sources[calendar]
+end
+--: is_function(M.source, { Calendar }, { Optional(sources.Source(Event)) })
 
 -- unix_of: for whole days, and for what is by the clock on the wall.
 function M.free_times(calendars, period, at_least_seconds, unix_of, told)

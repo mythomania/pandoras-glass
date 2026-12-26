@@ -598,10 +598,12 @@ GIVEN int win_look(const char *path, int follows, double *about)
 		return own_failure();
 	BY_HANDLE_FILE_INFORMATION found;
 	FILE_ATTRIBUTE_TAG_INFO tag = { 0 };
+	FILE_BASIC_INFO basic = { 0 };
 	DWORD type = GetFileType(handle);
 	BOOL ok = GetFileInformationByHandle(handle, &found);
 	code = GetLastError();
 	GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tag, sizeof tag);
+	GetFileInformationByHandleEx(handle, FileBasicInfo, &basic, sizeof basic);
 	CloseHandle(handle);
 	if (!ok && type != FILE_TYPE_DISK) {
 		about[0] = WIN_OTHER, about[8] = 1;
@@ -623,6 +625,11 @@ GIVEN int win_look(const char *path, int follows, double *about)
 	about[6] = found.nFileIndexLow;
 	about[7] = found.nFileIndexHigh;
 	about[8] = found.nNumberOfLinks;
+	// A disk that doesn't keep it, such as one with FAT, has a zero.
+	long long changed = basic.ChangeTime.QuadPart > 0 ? basic.ChangeTime.QuadPart - UNTIL_1970 * TICKS : ticks;
+	seconds = changed / TICKS - (changed % TICKS < 0);
+	about[9] = (double)seconds;
+	about[10] = (double)((changed - seconds * TICKS) * 100);
 	return 0;
 }
 

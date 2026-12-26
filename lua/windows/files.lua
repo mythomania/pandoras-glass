@@ -218,7 +218,7 @@ return function(c, memory)
 		return { kind = kind == c.WIN_FILE and "file" or kind == c.WIN_FOLDER and "dir" or kind == c.WIN_LINK and "link" or "other",
 			rights = 256 + (about:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
 			-- The upper 16 bits of NTFS' 64 only count how often the lower ones were given to another file, and all of them don't fit into a Number.
-			number = about:get(7) % 65536 * 2 ^ 32 + about:get(6), device = about:get(5), places = about:get(8), size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4) }, nil
+			number = about:get(7) % 65536 * 2 ^ 32 + about:get(6), device = about:get(5), places = about:get(8), size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4), ctime = about:get(9), ctime_ns = about:get(10) }, nil
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
 	function M.kind(p)
@@ -233,6 +233,13 @@ return function(c, memory)
 		return about ~= nil and about:get(0) == c.WIN_LINK
 	end
 	--: is_function(M.is_link, { String }, { Boolean })
+	function M.is_free(p)
+		--: is(p, String)
+		local about, code = look(p, false)
+		-- ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND
+		return not about and (math.abs(code or 0) == 2 or math.abs(code or 0) == 3)
+	end
+	--: is_function(M.is_free, { String }, { Boolean })
 
 	function M.list(p)
 		--: is(p, String)
@@ -437,6 +444,6 @@ return function(c, memory)
 	end
 	--: is_function(random, { Number }, { String })
 
-	local own = { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written } --: is(own, on_disk.Files)
+	local own = { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written } --: is(own, on_disk.Files)
 	return { on_disk = own, random = random, about = about }
 end

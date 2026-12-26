@@ -71,6 +71,13 @@ local function nothing_sent()
 end
 --: is_function(nothing_sent, {}, { Sent })
 
+-- Also when the surface it is in is about to go.
+function TextInput:leave()
+	self.entered, self.sent = false, nothing_sent()
+	if self.preedit and self.state then self.emit(no_event()) end
+	self.preedit = nil
+end
+
 function TextInput:event(opcode, payload)
 	local pending = self.pending
 	--: is(pending, Event)
@@ -81,10 +88,7 @@ function TextInput:event(opcode, payload)
 			self.entered, self.in_sync, self.sent = true, true, nothing_sent()
 			self:update()
 		end
-	elseif opcode == 1 then -- leave
-		self.entered, self.sent = false, nothing_sent()
-		if self.preedit and self.state then self.emit(no_event()) end
-		self.preedit = nil
+	elseif opcode == 1 then self:leave()
 	elseif opcode == 2 then
 		local text, o = read_string(payload, 0)
 		local b, e = read_i32(payload, o), read_i32(payload, o + 4)

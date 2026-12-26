@@ -18,6 +18,7 @@ local fontconfig = require("text.fontconfig")
 local fonts = require("text.fonts")
 local glyphs = require("text.glyphs")
 local harfbuzz = require("text.harfbuzz")
+local indexes = require("finding.indexes")
 local inflate = require("inflate")
 local keepers = require("things.keepers")
 local memories = require("bind.memory")
@@ -138,6 +139,7 @@ return function(opts)
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local index = indexes({ start = start, wake = turns.wake, now_ms = now_ms, log = log })
 	local why_of = texts(c, memory).why
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
@@ -174,6 +176,7 @@ return function(opts)
 		problem_with_window = problem_with_window,
 		replace_file = disk.replace_file,
 		open_store = open_store,
+		open_index = index.open,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms }),
 		open_picture = picture.open,

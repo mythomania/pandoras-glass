@@ -9,7 +9,7 @@ local repeats_watched = require("times.repeats_watched")
 
 --: Place = OneOf("Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "NewEvent.notes", "NewEvent.place", "NewEvent.title")
 --: EventChanges = { title = Optional(watching.Content), when = Optional(calendar.When), place = Optional(watching.Content), notes = Optional(watching.Content), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(calendar.Invited)), reminders = Optional(List(calendar.Reminder)) }
---: Event = { icalendar = Optional(watching.Content), title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(calendar.Guest), organizer = Optional(calendar.Guest), reminders = List(calendar.Reminder), series = Optional(calendar.Series), change = Optional(Function({ calendar.EventChanges, results.Told(calendar.Event) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), answer = Optional(Function({ calendar.Answer, results.Told(calendar.Event) }, { results.Running })) }
+--: Event = { key = String, icalendar = Optional(watching.Content), title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(calendar.Guest), organizer = Optional(calendar.Guest), reminders = List(calendar.Reminder), series = Optional(calendar.Series), change = Optional(Function({ calendar.EventChanges, results.Told(calendar.Event) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), answer = Optional(Function({ calendar.Answer, results.Told(calendar.Event) }, { results.Running })) }
 --: NewEvent = { title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, guests = List(calendar.Invited), reminders = List(calendar.Reminder), repeats = Optional(repeats.Repeats) }
 --: EventAdded = { is = "added", event = Event }
 --: EventChanged = { is = "changed", event = Event }
@@ -25,12 +25,13 @@ local repeats_watched = require("times.repeats_watched")
 --: Event_remove = { does = "calendar.Event.remove", on = Event, result = Optional(results.Result(results.Nothing)) }
 --: Event_answer = { does = "calendar.Event.answer", on = Event, given = calendar.Answer, result = Optional(results.Result(Event)) }
 --: Calendar_list_events = { does = "calendar.Calendar.list_events", on = calendar.Calendar, given = calendar.Period, result = Optional(results.Result(watching.SeenWithLosses(List(Event)))) }
+--: Calendar_find_one = { does = "calendar.Calendar.find_one", on = calendar.Calendar, given = String, result = Optional(results.Result(Optional(Event))) }
 --: Calendar_add_event = { does = "calendar.Calendar.add_event", on = calendar.Calendar, given = NewEvent, result = Optional(results.Result(Event)) }
 --: Calendar_follow_changes = { does = "calendar.Calendar.follow_changes", on = calendar.Calendar, heard = Optional(watching.Heard(EventHappening)) }
 --: Calendar_remove_with_all_events = { does = "calendar.Calendar.remove_with_all_events", on = calendar.Calendar, result = Optional(results.Result(results.Nothing)) }
 --: CalendarAccount_list_calendars = { does = "calendar.CalendarAccount.list_calendars", on = calendar.CalendarAccount, result = Optional(results.Result(List(calendar.Calendar))) }
 --: CalendarAccount_add_calendar = { does = "calendar.CalendarAccount.add_calendar", on = calendar.CalendarAccount, given = String, result = Optional(results.Result(calendar.Calendar)) }
---: Call = OneOf(Series_change_all, Series_change_from_here, Series_repeat_differently, Series_remove_all, Series_remove_from_here, Series_answer_all, Event_change, Event_remove, Event_answer, Calendar_list_events, Calendar_add_event, Calendar_follow_changes, Calendar_remove_with_all_events, CalendarAccount_list_calendars, CalendarAccount_add_calendar)
+--: Call = OneOf(Series_change_all, Series_change_from_here, Series_repeat_differently, Series_remove_all, Series_remove_from_here, Series_answer_all, Event_change, Event_remove, Event_answer, Calendar_list_events, Calendar_find_one, Calendar_add_event, Calendar_follow_changes, Calendar_remove_with_all_events, CalendarAccount_list_calendars, CalendarAccount_add_calendar)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Series = Optional(Function({ calendar.Series }, {})), Event = Optional(Function({ Event }, {})), Calendar = Optional(Function({ calendar.Calendar }, {})), CalendarAccount = Optional(Function({ calendar.CalendarAccount }, {})) }
 
@@ -240,7 +241,7 @@ function kinds.Event(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, calendar.Event)
-		local own = { icalendar = watching.optional(watching.content(keeps(watcher, "Event.icalendar"))).note(value.icalendar), title = watching.content(keeps(watcher, "Event.title")).note(value.title), when = value.when, place = watching.content(keeps(watcher, "Event.place")).note(value.place), notes = watching.content(keeps(watcher, "Event.notes")).note(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, organizer = value.organizer, reminders = value.reminders, series = value.series, change = value.change, remove = value.remove, answer = value.answer } --: is(own, Event)
+		local own = { key = value.key, icalendar = watching.optional(watching.content(keeps(watcher, "Event.icalendar"))).note(value.icalendar), title = watching.content(keeps(watcher, "Event.title")).note(value.title), when = value.when, place = watching.content(keeps(watcher, "Event.place")).note(value.place), notes = watching.content(keeps(watcher, "Event.notes")).note(value.notes), link = value.link, labels = value.labels, is_busy = value.is_busy, is_canceled = value.is_canceled, guests = value.guests, organizer = value.organizer, reminders = value.reminders, series = value.series, change = value.change, remove = value.remove, answer = value.answer } --: is(own, Event)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Event_whole[own] = value end
 		return own
 	end
@@ -258,6 +259,7 @@ function kinds.Event(watcher)
 		local kept = {} --: is(kept, List(calendar.Event))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
+			key = value.key,
 			icalendar = value.icalendar,
 			title = value.title,
 			when = value.when,
@@ -300,7 +302,7 @@ end
 --: is_function(kinds.Event, { Watcher }, { watching.Kind(calendar.Event, Event) })
 function texts.Event(value)
 	--: is(value, Event)
-	return watching.fields("Event", watching.field("icalendar", watching.optional_text(watching.content_text)(value.icalendar)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("when", texts.When(value.when)) .. watching.field("place", watching.content_text(value.place)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("link", watching.quoted(value.link)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_busy", watching.boolean_text(value.is_busy)) .. watching.field("is_canceled", watching.boolean_text(value.is_canceled)) .. watching.field("guests", watching.list_text(texts.Guest)(value.guests)) .. watching.field("organizer", watching.optional_text(texts.Guest)(value.organizer)) .. watching.field("reminders", watching.list_text(texts.Reminder)(value.reminders)) .. watching.field("series", watching.optional_text(texts.Series)(value.series)))
+	return watching.fields("Event", watching.field("key", watching.quoted(value.key)) .. watching.field("icalendar", watching.optional_text(watching.content_text)(value.icalendar)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("when", texts.When(value.when)) .. watching.field("place", watching.content_text(value.place)) .. watching.field("notes", watching.content_text(value.notes)) .. watching.field("link", watching.quoted(value.link)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("is_busy", watching.boolean_text(value.is_busy)) .. watching.field("is_canceled", watching.boolean_text(value.is_canceled)) .. watching.field("guests", watching.list_text(texts.Guest)(value.guests)) .. watching.field("organizer", watching.optional_text(texts.Guest)(value.organizer)) .. watching.field("reminders", watching.list_text(texts.Reminder)(value.reminders)) .. watching.field("series", watching.optional_text(texts.Series)(value.series)))
 end
 function walks.Event(value, visitor)
 	--: is(value, Event)
@@ -484,6 +486,7 @@ function kinds.Calendar(watcher)
 	local function wrap(value)
 		--: is(value, calendar.Calendar)
 		local own_list_events = value.list_events
+		local own_find_one = value.find_one
 		local own_add_event = value.add_event
 		local own_follow_changes = value.follow_changes
 		local own_remove_with_all_events = value.remove_with_all_events
@@ -495,6 +498,13 @@ function kinds.Calendar(watcher)
 			local given_noted = kinds.Period(watcher).note(given)
 			return watching.called(function(own_told) return own_list_events(kinds.Period(watcher).unwrap(given), own_told) end, watching.with_losses(watching.list(kinds.Event(watcher))), watcher.began, function(result)
 				local call = { does = "calendar.Calendar.list_events", on = on(), given = given_noted, result = result } --: is(call, Calendar_list_events)
+				return call
+			end)(told)
+		end,
+			find_one = function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Event(watcher)), watcher.began, function(result)
+				local call = { does = "calendar.Calendar.find_one", on = on(), given = given_noted, result = result } --: is(call, Calendar_find_one)
 				return call
 			end)(told)
 		end,
@@ -651,6 +661,9 @@ function M.visit(call, visitor)
 	elseif call.does == "calendar.Calendar.list_events" then
 		walks.Calendar(call.on, visitor)
 		watching.walk_result(watching.walk_losses(watching.walk_list(walks.Event)))(call.result, visitor)
+	elseif call.does == "calendar.Calendar.find_one" then
+		walks.Calendar(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Event))(call.result, visitor)
 	elseif call.does == "calendar.Calendar.add_event" then
 		walks.Calendar(call.on, visitor)
 		watching.walk_result(walks.Event)(call.result, visitor)
@@ -690,6 +703,8 @@ function M.to_text(call)
 		return texts.Event(call.on) .. ": answer(" .. texts.Answer(call.given) .. ")" .. watching.result_text(texts.Event)(call.result)
 	elseif call.does == "calendar.Calendar.list_events" then
 		return texts.Calendar(call.on) .. ": list_events(" .. texts.Period(call.given) .. ")" .. watching.result_text(watching.losses_text(watching.list_text(texts.Event)))(call.result)
+	elseif call.does == "calendar.Calendar.find_one" then
+		return texts.Calendar(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Event))(call.result)
 	elseif call.does == "calendar.Calendar.add_event" then
 		return texts.Calendar(call.on) .. ": add_event(" .. texts.NewEvent(call.given) .. ")" .. watching.result_text(texts.Event)(call.result)
 	elseif call.does == "calendar.Calendar.follow_changes" then

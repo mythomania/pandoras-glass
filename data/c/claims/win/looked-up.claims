@@ -295,7 +295,7 @@
 --      int win_look(const char *path, int follows, double *about);
 --:   only_writes(about)
 --:     documented("win 1", "data/c/win/win.h:65")
---      (the low 32 bits and the high ones), how many names it has. follows: whether a link leads on
+--      (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before). follows: whether a link leads on
 --:   keeps_nothing(about)
 --:     documented("win 1", "data/c/win/win.h:66")
 --      int win_look(const char *path, int follows, double *about);
