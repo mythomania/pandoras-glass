@@ -1025,3 +1025,11 @@ Other programs' windows can't be read, so the lens is clear there and lets the p
 If the desktop doesn't answer within a second, can't say where our windows are, or has the pointer somewhere else than the lens expects while it's dragged (Hyprland only, `j/cursorpos`), the lens closes and opens again inside of one window. It stays with that until the program ends, and the log says why. Escape closes the lens in any window that it lies over.
 
 On all other desktops, `lens.in_window` shows it inside of one window.
+
+The kinds are a magnifier, a fisheye, glass with a rounded edge, and a black hole that bends light around it. Only the magnifier is meant for reading, so clicks hit what it shows. Clicks go straight through the others, as if they weren't there; that's the `clicks` of the kind.
+
+A magnifier is a group with a map. The others distort, for which a list has `bend`. `draw.bend` evaluates the lens's function every 4 device pixels and interpolates between those points. The content is drawn at several sizes, each twice the one before, and each cell uses the one closest to its magnification, so magnified text stays sharp. Both painters use the same plan: the processor reads the pixels in `raster.bent`, the card in `bent` of `item.frag`.
+
+On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
+
+A person's `still` (`ui.elements`) comes from the desktop: `reduced-motion` of the portal, or what GNOME and KDE call it (`ui.desktop_stillness`). Lenses only move when they're dragged, so it changes nothing for them.

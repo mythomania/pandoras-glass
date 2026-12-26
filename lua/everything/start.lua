@@ -215,6 +215,10 @@ local function follow_look()
 end
 follow_look()
 sys.hear_shade(look.by_desktop)
+sys.hear_stillness(function(is_still)
+	person.still = is_still
+	look.redress()
+end)
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
 local ways = {
 	require("everything.ways.folder")({ blank = blank, tools = { now_ms = sys.now_ms, wake = sys.wake } }),
@@ -226,7 +230,7 @@ local ways = {
 }
 
 -- Another lens (lens.lens) is another line here.
-local lenses = { require("lens.kinds.magnifier") }
+local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
 local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do
