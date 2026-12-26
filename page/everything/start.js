@@ -38,6 +38,7 @@ import unknown from "./ways/unknown.js";
 import { FILES } from "../window/transfer.js";
 import { begin, side } from "../web/asking.js";
 import { presentation } from "./page_presentation.js";
+import { look_here } from "./look_here.js";
 import { unsaved } from "./unsaved.js";
 import { uploading } from "./uploading.js";
 /** @import { Field } from "../ui/field.js" */
@@ -96,10 +97,11 @@ const file_of = ({ value }) => file_carried.File(carrying).read({ is: "object", 
 
 // On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if look.json says so.
 const look = looking.new({ ...shipped.look, all: { ...shipped.look.all, blur: false } });
+let computer = looking.empty();
 if (first.look) try {
 	/** @type {string[]} */
 	const faults = [];
-	look.set(looking.read(first.look, faults));
+	computer = looking.read(first.look, faults);
 	if (faults.length > 0) console.warn(`Ignored in look.json: ${faults.join("; ")}`);
 } catch (error) {
 	console.warn("Can't read look.json, so the usual appearance is shown.", error);
@@ -108,13 +110,17 @@ if (first.look) try {
 look.blurs(true);
 const is_dark = matchMedia("(prefers-color-scheme: dark)");
 look.by_desktop(is_dark.matches);
-is_dark.addEventListener("change", () => look.by_desktop(is_dark.matches));
+is_dark.addEventListener("change", () => {
+	look.by_desktop(is_dark.matches);
+	dress();
+});
 const { seen } = look;
+const here = look_here({ look, computer, share: first.name, changed: dress });
 
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, and what this device isn't allowed to do.
-const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "marking_opacity", "edit", "save_without_metadata", "change_encoding",
+const WITHOUT = ["quit", "edit_look", "edit", "save_without_metadata", "change_encoding",
 	...(first.can_change ? [] : ["save"]), ...(first.can_arrange ? [] : ["take", "put", "upload", "save_copy"])];
 const people = new Map([...shipped.people].filter(([id, one]) => (first.can_change || !one.of_interface) && !WITHOUT.includes(id)));
 
@@ -207,74 +213,12 @@ function dress() {
 	style.background = looks.hex(0xff000000 + seen(undefined, undefined).colors.fill % 2 ** 24);
 	style.colorScheme = look.is_dark() ? "dark" : "light";
 }
-dress();
-is_dark.addEventListener("change", dress);
 
 /** @type {Way[]} */
 const ways = [];
 const usage = usages.new(new Map(), () => {});
 
 const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow });
-
-/** @typedef {import("./look_layers.js").Partial} Partial */
-/** @type {() => Partial} */
-const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, blur: undefined, through: undefined, sort: undefined, filter: undefined, layout: undefined, help: new Map() });
-// How folders are sorted, filtered and laid out is only changed for this tab: the computer's look.json stays as it is.
-/**
- * @param {string} at
- * @param {(partial: Partial) => void} f
- * @returns {[undefined, string]}
- */
-function change(at, f) {
-	const layers = look.own(), one = layers.things.get(at) ?? nothing_said();
-	f(one);
-	layers.things.set(at, one);
-	look.set(layers);
-	keep_arranged();
-	return [undefined, ""];
-}
-/**
- * @param {string} at
- * @param {string} what "sort", "filter" or "layout"
- * @returns {[undefined, string]}
- */
-function for_folders(at, what) {
-	const layers = look.own(), from = layers.things.get(at);
-	if (what === "sort") layers.all.sort = from?.sort;
-	else if (what === "layout") layers.all.layout = from?.layout;
-	else layers.all.filter = from?.filter;
-	for (const one of layers.things.values()) {
-		if (what === "sort") one.sort = undefined;
-		else if (what === "layout") one.layout = undefined;
-		else one.filter = undefined;
-	}
-	look.set(layers);
-	keep_arranged();
-	return [undefined, ""];
-}
-const ARRANGED = `arranged ${location.pathname}`;
-function keep_arranged() {
-	const { all, things } = look.own();
-	/** @type {[string, Partial][]} */
-	const each = [["", all], ...things];
-	const said = each.map(([at, { sort, filter, layout }]) => [at, sort && [...sort], filter && [...filter], layout && [...layout]]);
-	sessionStorage.setItem(ARRANGED, JSON.stringify(said));
-}
-try {
-	/** @type {[string, [string, string][] | null, [string, string][] | null, [string, string][] | null][]} */
-	const said = JSON.parse(sessionStorage.getItem(ARRANGED) ?? "[]");
-	const layers = look.own();
-	for (const [at, sort, filter, layout] of said) {
-		const one = at === "" ? layers.all : layers.things.get(at) ?? nothing_said();
-		if (sort) one.sort = new Map(sort);
-		if (filter) one.filter = new Map(filter);
-		if (layout) one.layout = new Map(layout);
-		if (at !== "") layers.things.set(at, one);
-	}
-	look.set(layers);
-} catch (error) {
-	console.warn("Can't read how folders were sorted.", error);
-}
 
 /** In seconds since 1970, with the midnight of this device. */
 function clock() {
@@ -314,6 +258,7 @@ const doing = doings.new({
 			kept.set(now, out);
 			not_saved.move(at, now);
 		}
+		here.moved(after);
 		const [from_folder, old] = thing.place_of(from), [to_folder] = thing.place_of(to);
 		for (const own of windows.values()) {
 			const { at, name: own_name } = own.thing, now = after(at);
@@ -357,7 +302,7 @@ function take(given, folder, from) {
 }
 /** @type {Program} */
 const program = {
-	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, change, for_folders },
+	reach, types, ways, people, bindings: bound, follow, look: { ...look, ...here, again_from: () => undefined },
 	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: (at) => is_removed(at) ? "In the trash" : undefined, file_with: () => undefined, files_at: () => undefined, indexing_of: () => undefined, confirm: undefined,
 	clock, written, cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || pasted.stop_copying(own),
 	add: (name, content, folder_at, own, said) => pasted.add(name, content, folder_at, own, undefined, said, undefined), kept_at_once: keep,
@@ -395,7 +340,7 @@ function find(from, got) {
 	/** @param {string} at */
 	const known = (at) => ({ at, name: name_of(at), is_folder: at === SHARED || window_at(at)[1]?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
 	const [mine, why] = finders.open({
-		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", actions: () => from?.actions() ?? [], recent: () => [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known),
+		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", actions: () => [...from?.actions() ?? [], ...here.has_any() ? [{ key: "do reset_look", label: "Reset the appearance in this browser", words: "look colors dark light opacity sort default", note: "", run: here.reset }] : []], recent: () => [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known),
 		look: (words, add, ended) => looked_for(words, add, ended), home: known(first.begins), open: go, picked: (at) => got?.(at),
 		small(at) {
 			const small = smalls.small_at(at);
