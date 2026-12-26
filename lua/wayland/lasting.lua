@@ -315,6 +315,11 @@ function Lasting:forget() self.inner:forget() end
 function Lasting:tell_place()
 	if not self.lost_at then self.inner:tell_place() end
 end
+function Lasting:reshape(within, cannot)
+	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	if self.lost_at then return cannot() end
+	self.inner:reshape(within, cannot)
+end
 function Lasting:go_to()
 	if not self.lost_at then self.inner:go_to() end
 end

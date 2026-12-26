@@ -4,7 +4,7 @@
 --   open_text.open(around, coloring, join, told): told(text), or told(nil) if it isn't a text, or is too long. coloring: which languages (writing.languages) can be highlighted, and what does that
 --     join(base, mine, theirs) -> what both did to base; or nil if it isn't to be done without a person, and what to say then
 --   text.field: what is typed (ui.field); begun: what the file had when it was opened; saved: what the Way's out() had besides, by name
---     page(sheet) -> the page with the text itself, in a fixed-width font if it's code
+--     page(sheet, more) -> the page with `more` above and the text itself, in a fixed-width font if it's code
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
 --     bytes(), file_bytes(): what the file would have if this were saved, and what it has. now(file, mine): these two, as bytes, are what the file has and what is here now, such as after another view changed them.
 --       is_settled(): nothing is being written, and nobody else has changed the file
@@ -27,7 +27,7 @@ local M = {}
 
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
 --: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer }
---: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { field = fields.Field, begun = String, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- More than anybody has written by hand, and than can be broken into lines at each letter that is typed.
 local MOST_BYTES = 4 * 2 ^ 20
@@ -283,8 +283,11 @@ local function open(around, coloring, join, told)
 			return out
 		end
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
-		told({ field = on, begun = given, saved = own, top = top, page = function(sheet)
-			return { title = around.thing.name, look = sheet, top = top(sheet), main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil } }
+		told({ field = on, begun = given, saved = own, top = top, page = function(sheet, more)
+			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
+			local above = top(sheet)
+			for _, one in ipairs(more) do above[#above + 1] = one end
+			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil } }
 		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil

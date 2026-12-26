@@ -1,6 +1,6 @@
 -- A file with rows and columns is a table: a spreadsheet, a CSV file, or an SQLite database. A file can have several tables; one is seen at a time, or the list of them.
 --
---   table({ tools, open_database, path_of, coloring }) -> a Way. coloring: as open_text.open has it. open_database(path): asks an SQLite database (linux.system); nil: databases aren't shown. path_of(at): everything.disk's
+--   table({ tools, open_database, path_of, coloring, view_of }) -> a Way. coloring: as open_text.open has it. view_of("csv" or "tsv"): whether the person wants such files as a "table" or as "text"; nil: as a table. open_database(path): asks an SQLite database (linux.system); nil: databases aren't shown. path_of(at): everything.disk's
 -- What is changed stays beside the file (tables.changed) until it's saved, for all tables of the file in one step.
 -- A CSV file can be shown as its text, too (everything.open_text). What isn't saved goes along: changes in the table are typed into the text, and a changed text is what the table reads instead of the file (everything.drafted). What the person has said about how a table is to be read is kept with the window.
 local changeds = require("tables.changed")
@@ -28,7 +28,7 @@ local way = require("everything.way")
 local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
 
---: Options = { tools = zips.Tools, open_database = Optional(Function({ String }, { sqlite.Asking })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring }
+--: Options = { tools = zips.Tools, open_database = Optional(Function({ String }, { sqlite.Asking })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
 --: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.Shown }
 -- How the person wants a table to be read, where the file doesn't say it. reads: "number" or "text", by column id
 --: Choice = { has_names = Optional(Boolean), reads = Map(String, String) }
@@ -230,6 +230,9 @@ return function(o)
 			local is_behind, text, is_text, is_switching, resumes = false, nil, false, false, nil
 			--: is(is_behind, Boolean); is(text, Optional(open_text.Text)); is(is_text, Boolean); is(is_switching, Boolean); is(resumes, Optional({ text = String, file = String }))
 			local view = nil --: is(view, Optional(way.View))
+			-- "table" or "text", if the person has chosen it for this window
+			local chosen = nil --: is(chosen, Optional(String))
+			for _, one in ipairs({ "text", "table" }) do if own.as == one then chosen = one end end
 			local last_said, wide, high = "", 0, 0 --: is(last_said, String)
 
 			local function each(run)
@@ -617,7 +620,7 @@ return function(o)
 			local function turned(so)
 				--: is(so, Boolean)
 				local now, own_text = view, text
-				is_text, is_switching = so, false
+				is_text, is_switching, chosen = so, false, so and "text" or "table"
 				if now then now.tools = not so and can_write and { tool } or nil end
 				if so and own_text then own_text.field:ask() end
 				local one = current
@@ -769,7 +772,7 @@ return function(o)
 			local function page()
 				noted:read("page")
 				local own_text = text
-				if is_text and own_text then return own_text.page(around.seen("text", around.thing).text(scale)) end
+				if is_text and own_text then return own_text.page(around.seen("text", around.thing).text(scale), {}) end
 				local one = current
 				if one then one.grid.changes:read("about") end
 				local top, sheet = top_of()
@@ -922,11 +925,13 @@ return function(o)
 				fields.tables, fields.current = { is = "object", fields = tables_out }, now and now.name or false
 				local own_text = text
 				if is_text and own_text then
-					fields.as = "text"
+					-- What is typed there has to be found again, even if nobody has chosen it.
+					fields.as = own_text.unsaved() and "text" or chosen
 					return own_text.out(fields)
 				end
 				local draft = drafts.out()
 				if draft then fields.draft = draft end
+				fields.as = chosen
 				return { is = "object", fields = fields }
 			end
 			--: is_function(out, {}, { json.Json })
@@ -1039,6 +1044,7 @@ return function(o)
 					if kind == "csv" and #one.grid.table.columns == 0 then return begin_as_text(nil) end
 					current, one.grid.asks = one, true
 					begin()
+					if drafts.text() then compare() end
 				end)
 			end
 			-- All that wasn't saved has to be there before anything is saved again.
@@ -1054,7 +1060,7 @@ return function(o)
 			--: is_function(open_unsaved, { List(String), Number }, {})
 			file.look(function(found)
 				if found.is ~= "done" then return told(nil) end
-				if own.as == "text" and kind == "csv" then
+				if kind == "csv" and (chosen or drafts.text() == nil and o.view_of(SEPARATORS[ending_of(around.thing.name)] == "\t" and "tsv" or "csv")) == "text" then
 					can_write = found.value.replace ~= nil
 					return begin_as_text(nil)
 				end
