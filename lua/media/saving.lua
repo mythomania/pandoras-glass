@@ -7,8 +7,9 @@
 --       about: by names such as "title". What isn't kept is a loss
 --   FilmSaver: formats: likewise
 --     save(film, how, place, told): the File there. Its Running has progress in pictures, or seconds if there is no picture. Everything is painted and mixed with what the saver was given
---       quality: "exact": pictures with 16 bits and samples as floats; "at most": the best that has no more bytes; "bits per second": for the pictures, as many as that on average, and for each sound
---       pictures_per_second: nil: the film's own
+--       quality: "exact": pictures with 16 bits and samples as floats; "at most": no more bytes than this, and as good as can be expected then; "bits per second": about as many as that on
+--         average, for the pictures and for each sound
+--       pictures_per_second: nil: the film's own. Each picture is what is seen in the middle of its time
 --       samples_per_second: nil for 48000. channels: nil: those that each sound has
 --   FilmCutter: works on files, as nothing is encoded again and so nothing is lost
 --     formats: the endings of the names that it knows
@@ -62,6 +63,40 @@ end
 
 --: Encode = Function({ Number, results.Told(String) }, { results.Running })
 --: Judge = Function({ String, results.Told(Number) }, { results.Running })
+
+-- For impls: what the format can't keep of a film. Whether something could be seen through its pictures is only known once they're painted.
+function M.losses_of_film(film, how)
+	--: is(film, films.Film)
+	--: is(how, HowFilm)
+	local losses, format = {}, how.format
+	--: is(losses, List(results.Loss))
+	local function lose(what, why) losses[#losses + 1] = { what = what, why = why or format.name .. " can't have that" } end
+	--: is_function(lose, { String, Optional(String) }, {})
+	if film.picture and not format.has_picture then lose("the pictures") end
+	if #film.sounds > format.most_sounds then lose(format.most_sounds == 0 and "the sound" or "all sounds but the first", format.most_sounds == 1 and format.name .. " has only one" or nil) end
+	if #film.subtitles > 0 and not format.has_subtitles then lose("the subtitles") end
+	if #film.chapters > 0 and not format.has_chapters then lose("the chapters") end
+	if film.cover and not format.has_cover then lose("the cover") end
+	return losses
+end
+--: is_function(M.losses_of_film, { films.Film, HowFilm }, { List(results.Loss) })
+
+-- For impls: why this can't be saved so, or nil.
+function M.problem_of_film(film, how, formats)
+	--: is(film, films.Film)
+	--: is(how, HowFilm)
+	--: is(formats, List(FilmFormat))
+	local problem, is_known, format, quality = films.problem_of(film), false, how.format, how.quality
+	if problem then return problem end
+	for _, one in ipairs(formats) do if one.name == format.name then is_known = true end end
+	if not is_known then return "this saver doesn't write " .. format.name end
+	if quality.is == "exact" and not format.can_be_exact then return format.name .. " can't be exact" end
+	if quality.is == "bits per second" and not format.can_be_smaller then return format.name .. " is always exact" end
+	if film.picture and format.has_picture and not (how.pictures_per_second or film.pictures_per_second) then return "nobody says how many pictures a second it needs" end
+	if not (film.picture and format.has_picture) and #film.sounds == 0 then return "there's nothing to save" end
+	return nil
+end
+--: is_function(M.problem_of_film, { films.Film, HowFilm, List(FilmFormat) }, { Optional(String) })
 
 -- For impls: of what encode(percent) makes, for whole percents from 1 to 100, the one with the largest percent that has at most so many bytes, or with the smallest that is alike enough, by
 -- halving. judge(content): how alike it is.

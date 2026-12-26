@@ -76,7 +76,7 @@ local function stream_of(value)
 end
 --: is_function(stream_of, { json.Json }, { Stream })
 
-local ENTRIES = "format=start_time,duration:format_tags:stream=index,codec_type,codec_name,width,height,sample_aspect_ratio,sample_rate,channels,duration,avg_frame_rate,color_transfer,color_primaries,pix_fmt:stream_tags"
+local ENTRIES = "format=start_time,duration,format_name:format_tags:stream=index,codec_type,codec_name,width,height,sample_aspect_ratio,sample_rate,channels,duration,avg_frame_rate,color_transfer,color_primaries,pix_fmt:stream_tags"
 	.. ":stream_disposition=attached_pic:stream_side_data=rotation:chapter=start_time:chapter_tags"
 
 function M.look(workshop, name, told)
@@ -93,11 +93,18 @@ function M.look(workshop, name, told)
 			--: is(streams, List(Stream))
 			--: is(chapters, List(films.Chapter))
 			for i, stream in ipairs(items_of(all.streams)) do streams[i] = stream_of(stream) end
+			-- In Ogg, all that is said of the file is said of its first stream.
+			local about = tags_of(format.tags)
+			if text_of(format.format_name) == "ogg" then
+				for name, value in pairs(tags_of(fields_of(items_of(all.streams)[1]).tags)) do about[name] = about[name] or value end
+				local first = streams[1]
+				if first then first.title = nil end
+			end
 			for i, chapter in ipairs(items_of(all.chapters)) do
 				local fields = fields_of(chapter)
 				chapters[i] = { at_seconds = (number_of(fields.start_time) or 0) - start, title = tags_of(fields.tags).title or "" }
 			end
-			local facts = { streams = streams, starts_at_seconds = start, seconds = number_of(format.duration), chapters = chapters, about = tags_of(format.tags) } --: is(facts, Facts)
+			local facts = { streams = streams, starts_at_seconds = start, seconds = number_of(format.duration), chapters = chapters, about = about } --: is(facts, Facts)
 			bench.tell(results.done(facts))
 		end)
 	end, told)

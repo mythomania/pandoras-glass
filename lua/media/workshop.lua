@@ -2,7 +2,9 @@
 --
 --   workshop.new({ tools, program, place, folder, environment }) -> a Workshop. place and folder: the same one, empty
 --   workshop.work(workshop, inputs, start, told) -> a Running: writes the inputs, calls start(bench), and tells what bench.tell gets, once the folder is empty again
---   Bench: steps: as in results. name(ending) -> a name that is free, for something that the program makes. It's taken away, too, if it's there at the end
+--   Bench: steps: as in results. name(ending) -> a name that is free, for something that the program makes. It's taken away, too, if it's there at the end, and so is all whose name begins
+--       with it
+--     folder: where that is, for what is made here
 --     names: of the inputs, in their order. The program runs in the folder, so a name is all it needs
 --     run(call, input, next): next(output, said) once the program ended well. If not, that's told. input: what it reads, or nil
 --     feed(call, more, next): the same for a program that reads more than fits in memory. more(give): give(bytes) with what comes next, or give(nil) after the last. It's called again once the
@@ -24,7 +26,7 @@ local MOST_WAITING, LOOK_MS = 2 ^ 24, 5
 --: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, environment = List(String) }
 --: Workshop = { tools = results.Tools, folder = folders.Folder, runner = running.Runner, count = Number }
 --: Input = { ending = String, content = String }
---: function Bench(T) return { steps = results.Steps, names = List(String), name = Function({ String }, { String }), run = Function({ words.Call, Optional(String), Function({ String, String }, {}) }, {}), feed = Function({ words.Call, Function({ Function({ Optional(String) }, {}) }, {}), Function({ String, String }, {}) }, {}), find = Function({ String, Function({ folders.File }, {}) }, {}), tell = results.Told(T) } end
+--: function Bench(T) return { folder = folders.Folder, steps = results.Steps, names = List(String), name = Function({ String }, { String }), run = Function({ words.Call, Optional(String), Function({ String, String }, {}) }, {}), feed = Function({ words.Call, Function({ Function({ Optional(String) }, {}) }, {}), Function({ String, String }, {}) }, {}), find = Function({ String, Function({ folders.File }, {}) }, {}), tell = results.Told(T) } end
 
 function M.new(options)
 	--: is(options, Options)
@@ -61,7 +63,7 @@ function M.work(workshop, inputs, start, told)
 			local left = {} --: is(left, List(folders.File))
 			for _, entry in ipairs(listed.value) do
 				if entry.is == "file" then
-					if used[entry.name] then left[#left + 1] = entry end
+					if used[entry.name:match("^%d+%.%w+") or ""] then left[#left + 1] = entry end
 				else continue end
 			end
 			local function go_on()
@@ -74,7 +76,7 @@ function M.work(workshop, inputs, start, told)
 		end)
 	end
 	--: is_function(tell, { results.Result(T) }, {})
-	local bench = { steps = steps, names = names, name = name, tell = tell, run = function(call, input, next_)
+	local bench = { folder = workshop.folder, steps = steps, names = names, name = name, tell = tell, run = function(call, input, next_)
 		--: is(call, words.Call)
 		--: is(input, Optional(String))
 		--: is(next_, Function({ String, String }, {}))

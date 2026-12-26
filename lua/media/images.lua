@@ -12,6 +12,7 @@
 --   images.copied(memory, image, frame, from): each pixel is the one that from(x, y) -> x, y names. x, y count from the corners of the two
 --   images.difference(a, b) -> Difference: how far two images of the same size are from each other in what can be seen: colors times opacity, and the opacity.
 --     largest: from 0 to 1, and where: at_x, at_y. mean: over all pixels, of each one's largest
+--   images.on_black(memory, image) -> how it looks on black, by its light: opaque. The same Image if it is that already
 --   images.brightness(memory, image) -> Floats: how bright each pixel is
 --   images.light(value) -> the light of a number of sRGB, both from 0 to 1. images.stored(light): the other way
 --   images.for_screen(memory, image) -> as draw.list and lua/film have them: 8 bits, multiplied by the opacity. images.of_screen(memory, picture, left_px, top_px)
@@ -138,6 +139,27 @@ function M.difference(a, b)
 	return { largest = largest, mean = sum / max(1, width * height), at_x = at % max(1, width), at_y = floor(at / max(1, width)) }
 end
 --: is_function(M.difference, { Image, Image }, { Difference })
+
+function M.on_black(memory, image)
+	--: is(memory, memories.Memory)
+	--: is(image, Image)
+	local old, count, is_clear = image.values, image.frame.width_px * image.frame.height_px, false
+	for i = 0, count - 1 do
+		if old:get(i * 4 + 3) < 65535 then
+			is_clear = true
+			break
+		end
+	end
+	if not is_clear then return image end
+	local out = M.new(memory, image.frame)
+	for i = 0, count - 1 do
+		local opacity = old:get(i * 4 + 3) / 65535
+		for channel = 0, 2 do out.values:set(i * 4 + channel, floor(65535 * M.stored(M.light(old:get(i * 4 + channel) / 65535) * opacity) + 0.5)) end
+		out.values:set(i * 4 + 3, 65535)
+	end
+	return out
+end
+--: is_function(M.on_black, { memories.Memory, Image }, { Image })
 
 -- With 8 bits for each number, for programs whose own rounding adds noise.
 function M.text_of_8_bits(memory, image)

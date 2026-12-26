@@ -27,20 +27,6 @@ local TIFF = { name = "TIFF", ending = "tiff", bits = 16, has_opacity = true, ca
 local function written(memory, image, format) return format.bits == 8 and images.text_of_8_bits(memory, image) or images.text(image) end
 --: is_function(written, { memories.Memory, Image, saving.PictureFormat }, { String })
 
--- As it looks on black.
-local function on_black(memory, image)
-	--: is(memory, memories.Memory)
-	--: is(image, Image)
-	local out, old, count = images.new(memory, image.frame), image.values, image.frame.width_px * image.frame.height_px
-	for i = 0, count - 1 do
-		local opacity = old:get(i * 4 + 3) / 65535
-		for channel = 0, 2 do out.values:set(i * 4 + channel, math.floor(65535 * images.stored(images.light(old:get(i * 4 + channel) / 65535) * opacity) + 0.5)) end
-		out.values:set(i * 4 + 3, 65535)
-	end
-	return out
-end
---: is_function(on_black, { memories.Memory, Image }, { Image })
-
 local function saver(tools, memory, finder, program)
 	--: is(tools, results.Tools)
 	--: is(memory, memories.Memory)
@@ -53,7 +39,7 @@ local function saver(tools, memory, finder, program)
 		if quality.is == "exact" and not format.can_be_exact then return results.later(tools, told, results.failed(format.name .. " can't be exact")) end
 		if image.frame.width_px < 1 or image.frame.height_px < 1 then return results.later(tools, told, results.failed("there's nothing to save")) end
 		local losses = saving.losses_of(image, how, program.kept(format))
-		local shown = format.has_opacity and image or on_black(memory, image)
+		local shown = format.has_opacity and image or images.on_black(memory, image)
 		local function finish(result)
 			--: is(result, results.Result(String))
 			if result.is ~= "done" then return told(result) end
