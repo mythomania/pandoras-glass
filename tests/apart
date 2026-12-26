@@ -27,4 +27,12 @@ mkfifo -m 600 "$TESTS_APART/open"
 	rm -rf "$TESTS_APART"
 ) < /dev/null > /dev/null 2>&1 &
 exec 9> "$TESTS_APART/open"
+
+# A network of its own, in which there is only this machine (network_namespaces(7)): a browser fetches things by itself, such as the
+# extensions that a policy in /etc wants in each new profile. The privileges for "ip" don't reach the command.
+if unshare --map-current-user --keep-caps --net sh -c 'ip link set lo up' 2> /dev/null; then
+	export TESTS_OWN_NETWORK=1
+	exec unshare --map-current-user --keep-caps --net sh -c 'ip link set lo up && exec setpriv --ambient-caps=-all --inh-caps=-all "$@"' sh "$@"
+fi
+unset TESTS_OWN_NETWORK
 exec "$@"

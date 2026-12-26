@@ -549,6 +549,7 @@ return function(outside)
 			end
 		end
 		function class:bytes()
+			tools.unshared(self)
 			return new_memory(bytes, cast(bytes.pointer, self.p), self.length * layout.size, self, self.store)
 		end
 		if layout == bytes then
@@ -593,6 +594,7 @@ return function(outside)
 		add_plain(layout.class, layout, plain.Bytes)
 	end
 	function plain.UInt32s.class:floats()
+		tools.unshared(self)
 		return new_memory(plain.Floats, cast(plain.Floats.pointer, self.p), self.length, self, self.store)
 	end
 	-- `count` 32-bit numbers from the start of a memory, for records.lua.
@@ -764,6 +766,18 @@ return function(outside)
 			return loaded
 		end
 		return file
+	end
+
+	-- The memory of a file in memory, as UInt32s, and end_it(); or nil. See raw_linux.lua.
+	function raw.share(fd, size, store)
+		if not system.share then
+			return nil
+		end
+		local content, end_it = system.share(fd, size)
+		if not content then
+			return nil
+		end
+		return new_memory(plain.UInt32s, cast(plain.UInt32s.pointer, content), floor(size / 4), content, store), end_it
 	end
 
 	-- For core.lua: the C library in memory, and an identifier where it has no build id.

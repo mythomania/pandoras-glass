@@ -137,7 +137,7 @@ local function field_of(on, el, id)
 	local all, text = attributes():add("id", id):add("class", class(el.look, el.states)), el.field:text()
 	all:on("readonly", not el.field:can_change())
 	if el.field.asks then on.asks = all end
-	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label).list, { words(text) }, { is = "thing", thing = el, before = on.before }) end
+	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label):add("data-letters", el.letters).list, { words(text) }, { is = "thing", thing = el, before = on.before }) end
 	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { is = "thing", thing = el, before = on.before })
 	return el.search and element("search", {}, { input }) or input
 end

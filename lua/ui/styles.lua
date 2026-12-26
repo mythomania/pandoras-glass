@@ -49,7 +49,7 @@ M.BASE = [[
 	}
 	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
 	/* The variables are the fonts of the settings, if the page has any. */
-	pre {
+	pre, textarea[data-letters="fixed"] {
 		--font-size: var(--code-size, 1);
 		font: var(--code-weight, 400) calc(1em * var(--code-ratio, 1)) var(--code-font, ui-monospace, monospace);
 		font-feature-settings: var(--code-features, normal);

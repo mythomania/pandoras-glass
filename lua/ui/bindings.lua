@@ -9,7 +9,7 @@
 --   bindings.of_key(key) -> the key in this notation, or nil
 --   bindings.of_text(key) -> the key by the character it types, without Shift, or nil if that isn't different: "ctrl++" for Ctrl+Shift+1 where that types +. nil for letters, since bindings for those
 --     include Shift. Look it up after of_key
---   bindings.bind(list, own) -> bound, for lookups. own: the user's bindings, by id: keys that replace the defaults
+--   bindings.bind(list, own, own_pointer) -> bound, for lookups. own: the user's keys, by id, which replace the defaults; none if the list is empty. own_pointer: the same for pointer inputs, or nil
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
 --   bindings.has(bound, id, scope, press): whether this input is bound to this command
 --   bindings.of_press(press) -> the notation of a press on something, such as "mouse:double"
@@ -58,16 +58,18 @@ function M.of_text(e)
 end
 --: is_function(M.of_text, { controls.Key }, { Optional(String) })
 
-function M.bind(list, own)
+function M.bind(list, own, own_pointer)
 	--: is(list, List(Binding))
 	--: is(own, Map(String, List(String)))
+	--: is(own_pointer, Optional(Map(String, List(String))))
 	local by_press, by_id = {}, {}
 	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String))
 	for _, given in ipairs(list) do
 		local keys = own[given.id] or given.keys or {}
-		local one = { id = given.id, scope = given.scope, keys = keys, pointer = given.pointer, in_text = given.in_text } --: is(one, Binding)
+		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}
+		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text } --: is(one, Binding)
 		by_id[one.id] = by_id[one.id] or keys[1]
-		for _, presses in ipairs({ keys, given.pointer or {} }) do
+		for _, presses in ipairs({ keys, pointer }) do
 			for _, press in ipairs(presses) do
 				local at = one.scope .. " " .. press
 				local there = by_press[at] or {} --: is(there, List(Binding))
@@ -77,7 +79,7 @@ function M.bind(list, own)
 	end
 	return { by_press = by_press, by_id = by_id }
 end
---: is_function(M.bind, { List(Binding), Map(String, List(String)) }, { Bound })
+--: is_function(M.bind, { List(Binding), Map(String, List(String)), Optional(Map(String, List(String))) }, { Bound })
 
 function M.has(bound, id, scope, press)
 	--: is(bound, Bound); is(id, String); is(scope, String); is(press, String)

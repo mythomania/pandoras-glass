@@ -56,6 +56,8 @@ export class Field {
 		this.#has_lines = options.multiline ?? false;
 		this.#can_change = options.can_change ?? true;
 		this.#changed = options.changed;
+		/** @type {import("../colored.js").Colored | undefined} */
+		this.coloring = undefined;
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
@@ -66,12 +68,12 @@ export class Field {
 				this.is_selected = true;
 			},
 			multiline: this.#has_lines,
-			/** What changes is written down only by windows. @type {((how: string, edit: Edit) => void) | undefined} */
-			heard: undefined,
-			/** In bytes, as in a window. @param {number} from @param {number} to */
+			/** Of the window's text, whose places are bytes: as many UTF-16 units from there, which is enough for guessing its size. @param {number} from @param {number} to */
 			between(from, to) {
-				return new TextDecoder().decode(new TextEncoder().encode(this.text).subarray(from, to));
+				return this.text.slice(from, to);
 			},
+			/** For whom keeps what is typed. @type {((how: string, edit: undefined) => void) | undefined} */
+			heard: undefined,
 			/** @param {string} text */
 			set_text(text) {
 				this.text = text;
@@ -150,6 +152,8 @@ export class Field {
 
 	/** @param {boolean} _is_forth */
 	step(_is_forth) {}
+	/** Nothing before this can be taken back. */
+	start_over() {}
 
 	text() {
 		this.#changes.read("");
@@ -179,8 +183,13 @@ export class Field {
 		this.touched();
 	}
 
-	/** Syntax highlighting, differences and indenting are only there in windows so far. @param {unknown} _colored */
-	color(_colored) {}
+	/** What says what stands where in the text (page/colored.js). @param {import("../colored.js").Colored | undefined} colored */
+	color(colored) {
+		this.coloring = colored;
+		this.#changes.wrote("");
+	}
+
+	/** Differences and indenting are only there in windows so far. */
 	/** @param {unknown} _base */
 	compare(_base) {}
 	go_to_change() {}
@@ -203,6 +212,7 @@ export class Field {
 		const { text } = this.on;
 		if (text === this.before) return;
 		this.before = text;
+		this.on.heard?.("typed", undefined);
 		this.#changed?.(() => text);
 	}
 

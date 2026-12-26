@@ -28,7 +28,7 @@ These present the actions, and can be replaced without changing things, Ways or 
 - **Controls next to the thing** (`ui/beside.lua`): the name and handles. They appear on hover, can be outside of the window, and stay while the pointer moves to them (WCAG 1.4.13). The name is for renaming, and dragging it copies or moves the file. Dragging the handle moves the window.
 - **Layout around the thing** (`everything/around.lua`): a function that receives the page and the actions. Currently it adds nothing. A toolbar, menu bar or tabs would be another function there, selected by `shipped.around`.
 
-**Defaults are data in `everything/shipped.lua`:** labels, shortcuts, menu positions and the look. A text's own actions are in `ui/text_commands.lua`. The user's changes are saved separately and override them. There's no settings page for shortcuts yet, only `keys` in the state file.
+**Defaults are data in `everything/shipped.lua`:** labels, shortcuts, menu positions and the look. A text's own actions are in `ui/text_commands.lua`. The user's changes are saved separately and override them. There's no settings page for shortcuts yet, only `keys` and `pointer` in the state file.
 
 Differences from ~/git/interact: actions report their end by a callback, since there are no promises here, and pending work is an object with `cancel` (`actions/pending.lua`). The menu only appears after a third of a second, or on a click. Bindings have no releases, holds, sequences or gamepads. Search results aren't ranked by use, only actions are.
 
@@ -74,7 +74,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 
 **State** is in `$XDG_STATE_HOME/everything/`:
 
-- `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; and how often actions were used. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
+- `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; how often actions were used; and the user's own `keys` and `pointer` bindings, by action, which replace the defaults (an empty list removes them): `"pointer": { "forward": ["timeline:wheel:down"] }`. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
 - Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
 **Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.

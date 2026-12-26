@@ -797,12 +797,30 @@ local ALIGNS = { left = true, right = true, center = true, start = true, ["end"]
 -- right to left, else "left". The order within a line is the same with all
 -- of them. As in CSS (Text 3, 6.1), a line wider than the box begins at the
 -- start of its paragraph with each.
-function M.new(text, style)
+--
+-- emphasis: which bytes of the text are bold or italic, in order. replace takes it away from the paragraphs that it changes.
+function M.new(text, style, emphasis)
+	--: is(emphasis, Optional(List(Emphasis)))
 	--: is(text, String)
 	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number), hangs = Optional(Boolean) }
 	--: is(style, Wanted)
 	local self = M.part(style)
-	for i, t in ipairs(split(text, true)) do self.pars[i] = new_para(t, self.style, nil, nil, nil) end
+	local at, next_ = 0, 1
+	for i, t in ipairs(split(text, true)) do
+		local own = nil --: is(own, Optional(List(Emphasis)))
+		while emphasis do
+			local one = emphasis[next_]
+			if not one or one.from >= at + #t then break end
+			local all = own or {} --: is(all, List(Emphasis))
+			own = all
+			all[#all + 1] = { from = max(0, one.from - at), to = min(#t, one.to - at), kind = one.kind }
+			-- One that goes on in the next paragraph is wanted there again.
+			if one.to > at + #t then break end
+			next_ = next_ + 1
+		end
+		self.pars[i] = new_para(t, self.style, nil, nil, own)
+		at = at + #t
+	end
 	self.text = text
 	self:assemble()
 	return self

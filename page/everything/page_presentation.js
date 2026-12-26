@@ -7,11 +7,13 @@ import * as looks from "../ui/looks.js";
 import { put_fonts } from "./fonts.js";
 import * as selections from "../window/selections.js";
 import * as stacks from "../window/stack.js";
+import { FILES, given_files, given_of } from "../window/transfer.js";
 import { key_of, show } from "../show.js";
 import { sheets } from "../sheets.js";
 /** @import { Item as MarkingItem } from "../ui/marking.js" */
 /** @import { Item, Page, Thing } from "../ui/things.js" */
 /** @import { Sheet } from "../ui/looks.js" */
+/** @import { Given, Offered } from "../window/selections.js" */
 /** @import { Seen } from "./seen.js" */
 /** @import { Bound } from "../ui/bindings.js" */
 /** @import { Options, PaletteOptions, PaletteWindow, Presentation, Window } from "./presentation.js" */
@@ -24,6 +26,8 @@ OWN.replaceSync(`
 body { min-height: 100dvh; }
 article[hidden] { display: none !important; }
 article:focus { outline: none; }
+/* The text of the window itself: there, the caret says enough. */
+article > main > textarea:focus, article > section > textarea:focus { outline: none; }
 .bar > nav { flex: 1 1 auto; }
 .bar_above { text-decoration: underline color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: .2em; }
 @media (pointer: coarse) {
@@ -107,7 +111,8 @@ function with_bar(sheet, seen) {
  * activated(id): another window is active, or none. bindings: for the command palette.
  * @typedef {{ activated: (id: string | undefined) => void, log: (message: string) => void, bindings: Bound }} Shared
  * id: another one for each window. above: the things that it's in, the outermost first, with links to them.
- * @typedef {{ id: string, above: () => { name: string, to: string }[] }} Named
+ * takes_files: files of this device can be added to it.
+ * @typedef {{ id: string, above: () => { name: string, to: string }[], takes_files: boolean }} Named
  */
 
 /** @param {Shared} shared */
@@ -118,6 +123,23 @@ export function presentation(shared) {
 	const stack = new stacks.Stack(innerWidth, innerHeight);
 	/** @type {Map<string, { root: HTMLElement, keep: () => void, moved: () => void, was: { y: number, is_shown: boolean } }>} */
 	const all = new Map();
+	/** What was copied here last, as long as nothing else was. Browsers only tell what is on the clipboard when somebody pastes with their own keys or menu. @type {Offered | undefined} */
+	let copied;
+	/** What is being pasted right now. @type {Given | undefined} */
+	let pasted;
+	/** @param {Offered | undefined} offered */
+	function set_copied(offered) {
+		const before = copied;
+		copied = offered;
+		before?.ended?.(false);
+	}
+	for (const type of /** @type {const} */ (["copy", "cut"])) document.addEventListener(type, () => set_copied(undefined));
+	// Dropped beside what takes it, a file would be opened instead of the page.
+	for (const type of /** @type {const} */ (["dragover", "drop"])) document.addEventListener(type, (e) => {
+		if (e.defaultPrevented || !e.dataTransfer?.types.includes(FILES)) return;
+		e.preventDefault();
+		e.dataTransfer.dropEffect = "none";
+	});
 	/** What the next window is called, as the interface for all presentations has no word for it. @type {Named | undefined} */
 	let next;
 	let count = 0;
@@ -207,12 +229,13 @@ export function presentation(shared) {
 	 * @returns {[Window | undefined, string | undefined]}
 	 */
 	function open(options) {
-		const { id, above } = next ?? { id: "", above: () => [] }, { view, kept } = options;
+		const { id, above, takes_files } = next ?? { id: "", above: () => [], takes_files: false }, { view, kept, passing } = options;
 		next = undefined;
 		const prefix = `w${++count}:`, gone = new AbortController(), { signal } = gone;
 		const root = document.createElement("article");
 		root.tabIndex = -1;
-		root.setAttribute("aria-label", options.title);
+		let { title } = options;
+		root.setAttribute("aria-label", title);
 		/** What the menu has now, and whether it was asked for by the button, which it then stands at. */
 		let items = /** @type {Item[]} */ ([]), is_by_button = false;
 		/** The pointer that is on the bar, and where it went down. @type {{ e: PointerEvent, moves: boolean } | undefined} */
@@ -232,7 +255,10 @@ export function presentation(shared) {
 			/** @type {Thing[]} */
 			const path = [], bar = [];
 			for (const { name, to } of above()) path.push({ kind: "link", key: to, look: rule("bar_above"), text: name, to }, { kind: "text", key: `${to} /`, look: rule("bar_between"), text: "/" });
-			for (const one of options.controls()) {
+			const controls = options.controls();
+			// Elsewhere, what is said or asked takes the place of the name.
+			if (!controls.some((one) => one.id === "name")) path.push({ kind: "heading", key: "name", look: rule("bar_name"), text: title });
+			for (const one of controls) {
 				const { field, done } = one;
 				if (one.id === "name") {
 					path.push({ kind: "heading", key: "name", look: rule("bar_name"), text: one.label });
@@ -251,7 +277,7 @@ export function presentation(shared) {
 			}, { kind: "button", key: "close", look: rule("bar_press"), text: "×", label: "Close", press: () => close(false) });
 			let { main } = own;
 			// What can't be changed is a text, and no field.
-			if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: main.key, look: main.look, letters: main.letters, text: main.field.text() };
+			if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: main.key, look: main.look, letters: main.letters, text: main.field.text(), coloring: main.field.coloring };
 			return { ...own, look: sheet, main, top: [{ kind: "group", key: "bar", look: rule("bar"), children: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("bar_path"), children: path }, ...bar] }, ...own.top] };
 		}
 
@@ -326,6 +352,13 @@ export function presentation(shared) {
 			if (e.button !== 0 || stack.is_single() || !(target instanceof Element) || target.closest("a, button, input, menu") || !target.closest("article > header")) return;
 			on_bar = { e, moves: false };
 		}, { signal });
+		// Once the finger is lifted, as it can also scroll to what is wanted.
+		root.addEventListener("click", (e) => {
+			const { x, y } = inside(e);
+			if (!(e.target instanceof Element) || e.target.closest("article > header, menu") || !options.picks(window.at(x, y))) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+		}, { capture: true, signal });
 		// A fast pointer has left the window by the first time that it says so.
 		document.addEventListener("pointermove", (e) => {
 			if (on_bar?.e.pointerId !== e.pointerId || on_bar.moves) return;
@@ -347,26 +380,79 @@ export function presentation(shared) {
 			if (e.defaultPrevented || e.isComposing) return;
 			const key = key_of(e), name = bindings.of_key(key), by_text = bindings.of_text(key);
 			const is_in_text = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-			// What is selected is the browser's to copy.
-			if (name === "ctrl+c" && !getSelection()?.isCollapsed) return;
+			// What is selected is the browser's to copy, and it says itself what is pasted.
+			if (name === "ctrl+v" || name === "ctrl+c" && !getSelection()?.isCollapsed) return;
 			if ((name !== undefined && press(name, is_in_text)) || (by_text !== undefined && press(by_text, is_in_text))) e.preventDefault();
 		}, { capture: true, signal });
+
+		/** @param {Given} given */
+		function take(given) {
+			passing.take(given);
+			passing.over(false);
+		}
+		root.addEventListener("paste", (e) => {
+			if (!e.clipboardData) return;
+			const is_in_text = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+			pasted = given_of(e.clipboardData);
+			if (press("ctrl+v", is_in_text)) e.preventDefault();
+			pasted = undefined;
+		}, { signal });
+		/** @param {DragEvent} e */
+		function under({ clientX, clientY }) {
+			const { x, y } = inside({ clientX, clientY });
+			passing.under?.(window.at(x, y));
+		}
+		root.addEventListener("dragstart", (e) => {
+			const { target, dataTransfer } = e;
+			// Not a text that is selected.
+			if (!dataTransfer || !(target instanceof Element) || !getSelection()?.isCollapsed) return;
+			const { x, y } = inside(e), [offered] = passing.lifted(window.at(x, y));
+			if (!offered) return;
+			dataTransfer.effectAllowed = "all";
+			// Beside the address, which the browser gives other programs.
+			for (const type of offered.types) if (type.includes("/x-")) offered.write(type, (text) => { if (text !== undefined) dataTransfer.setData(type, text); });
+		}, { signal });
+		root.addEventListener("dragover", (e) => {
+			if (!e.dataTransfer) return;
+			const type = passing.takes(given_of(e.dataTransfer), true);
+			if (type === undefined) return;
+			e.preventDefault();
+			e.dataTransfer.dropEffect = type === FILES ? "copy" : "move";
+			passing.over(true);
+			under(e);
+		}, { signal });
+		root.addEventListener("dragleave", ({ relatedTarget }) => { if (!(relatedTarget instanceof Node && root.contains(relatedTarget))) passing.over(false); }, { signal });
+		root.addEventListener("drop", (e) => {
+			if (!e.dataTransfer) return;
+			const given = given_of(e.dataTransfer);
+			if (passing.takes(given, true) === undefined) return;
+			e.preventDefault();
+			activate(id);
+			under(e);
+			take(given);
+		}, { signal });
 
 		/** @type {Window} */
 		const window = {
 			close: () => close(false), forget() {},
 			go_to: () => activate(id), come_forward: () => activate(id),
-			set_title: (title) => root.setAttribute("aria-label", title),
+			set_title(now) {
+				title = now;
+				root.setAttribute("aria-label", title);
+			},
 			size() {
 				const [one] = stack.find(id);
 				return [one?.w ?? 0, one?.h ?? 0];
 			},
 			// The person says how large windows are here, and not what is in them.
 			reshape: (_, cannot) => cannot(),
-			copy: (offered) => copy_offered(offered, shared.log),
-			// Sorting and filtering have no panel in a page yet; start.js leaves out what would open one.
-			open_chooser() {},
-			clipboard: () => undefined, copied: (hear) => hear(undefined),
+			copy(offered) {
+				const type = selections.text_type(new Map(offered.types.map((one) => [one, true]))), texts = new Map();
+				for (const one of offered.types) if (one === type || one.includes("/x-")) offered.write(one, (text) => { if (text !== undefined) texts.set(one === type ? "text/plain" : one, text); });
+				if (texts.size > 0 && !copy(texts)) shared.log("The browser didn't allow copying.");
+				set_copied(offered);
+			},
+			clipboard: () => pasted ?? (copied && selections.from_here(copied, queueMicrotask)), copied: (hear) => hear(undefined),
 			at(x, y) {
 				const { left, top } = root.getBoundingClientRect(), out = [];
 				for (let node = document.elementFromPoint(left + x, top + y); node && root.contains(node); node = node.parentElement) if (node.id.startsWith(prefix)) out.push(path_of(node.id.slice(prefix.length)));
@@ -396,8 +482,19 @@ export function presentation(shared) {
 				held = { pointer: from.pointerId, x: from.clientX, y: from.clientY, by: (dx, dy) => stack.move(id, at.x + dx, at.y + dy), done: moved };
 				return true;
 			},
+			// The browser says itself when something is dragged.
 			drag: () => false,
-			tools: [],
+			open_chooser() {},
+			tools: takes_files ? [{ id: "upload", run() {
+				const input = document.createElement("input");
+				input.type = "file";
+				input.multiple = true;
+				input.addEventListener("change", () => {
+					passing.under?.([]);
+					take(given_files(Array.from(input.files ?? [])));
+				});
+				input.click();
+			} }] : [],
 		};
 		return [window, undefined];
 	}
@@ -461,18 +558,18 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
  */
 function copy_offered(offered, log) {
 	const type = selections.text_type(new Map(offered.types.map((one) => [one, true])));
-	if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(text)) log("The browser didn't allow copying."); });
+	if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(new Map([["text/plain", text]]))) log("The browser didn't allow copying."); });
 }
 
 /**
  * Also over plain HTTP, where scripts can't use navigator.clipboard.
- * @param {string} text
+ * @param {Map<string, string>} texts by type
  */
-function copy(text) {
+function copy(texts) {
 	let is_done = false;
 	/** @param {ClipboardEvent} e */
 	function give(e) {
-		e.clipboardData?.setData("text/plain", text);
+		for (const [type, text] of texts) e.clipboardData?.setData(type, text);
 		e.preventDefault();
 		e.stopImmediatePropagation();
 		is_done = true;

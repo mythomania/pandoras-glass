@@ -248,7 +248,7 @@ local function open(around, coloring, join, told, given_encoding)
 		end
 		local is_code = language ~= nil and not PROSE[language.name]
 		if language and is_code then
-			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
+			local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
 			on:write_as(code)
 		end
 		local folding, folds = on.folding, own.folds

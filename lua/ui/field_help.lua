@@ -21,6 +21,7 @@ local helped = require("writing.helped")
 local helpers = require("writing.helper")
 local pieces = require("text.pieces")
 local results = require("results")
+local short_markdown = require("documents.short_markdown")
 
 local M = {}
 
@@ -48,22 +49,21 @@ local KINDS = { mistake = "Error", doubt = "Warning", hint = "Hint" } --: is(KIN
 -- An explanation is cut after so many bytes.
 local MOST = 1200
 
--- Markdown is shown as text, without the lines that only begin or end code.
 local function plain(text)
 	--: is(text, String)
-	text = text:gsub("\r\n", "\n"):gsub("^%s*```[^\n]*\n", ""):gsub("\n%s*```[^\n]*", ""):gsub("^%s+", ""):gsub("%s+$", "")
-	if #text > MOST then text = text:sub(1, MOST):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
-	return text
+	return short_markdown.plain(text, MOST)
 end
 --: is_function(plain, { String }, { String })
 
+-- Only an explanation is Markdown: the message of a problem can have a "*" or "_" that means itself.
 local function said(one)
 	--: is(one, Said)
 	local kind = KINDS[one.kind or ""]
-	return (kind and kind .. ": " or "") .. plain(one.text)
+	if not kind then return plain(one.text) end
+	return kind .. ": " .. short_markdown.cut(one.text:gsub("^%s+", ""):gsub("%s+$", ""), MOST)
 end
 --: is_function(said, { Said }, { String })
-M.plain, M.said = plain, said
+M.plain, M.said, M.MOST = plain, said, MOST
 
 local Help = {}
 Help.__index = Help

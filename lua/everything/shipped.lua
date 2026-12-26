@@ -20,6 +20,8 @@ M.people = {
 	copy = { label = "Copy" },
 	take = { label = "Cut", only_chosen = true },
 	put = { label = "Paste", is_here = true },
+	-- From the device that shows the page.
+	upload = { label = "Upload files…", words = "send add photos", is_here = true },
 	undo = { label = "Undo", is_here = true },
 	redo = { label = "Redo", is_here = true },
 	find = { label = "Search files and actions…", is_here = true },

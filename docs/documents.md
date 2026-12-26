@@ -512,10 +512,11 @@ What the keys do in a text are commands in `ui.text_commands`, each with an id, 
 | Duplicate, delete, join lines | Alt+Shift+Down, Ctrl+Shift+K, Ctrl+J |
 | Indent, Unindent | Ctrl+], Ctrl+[; in code also Tab, Shift+Tab |
 | Toggle comment, Go to matching bracket (code only) | Ctrl+/, Ctrl+Shift+\ |
+| Find, Find and replace, Go to line | Ctrl+F, Ctrl+H, Ctrl+G |
 | Fold, Unfold (code only) | Ctrl+Shift+[, Ctrl+Shift+] |
 | Fold all, Unfold all (code only) | Ctrl+Alt+[, Ctrl+Alt+] |
 
-`field:write_as({ line, around, indent })` marks a field as code. Then Tab indents, Enter keeps the indentation of the line, the bracket at the caret and its partner are highlighted, and lines can be commented. Ctrl+Tab moves the focus out of the field. One step of indentation is what the text already uses, else `indent`, else a tab. Brackets in strings and comments don't match those outside, as far as the colors are known.
+`field:write_as({ line, around, indent })` marks a field as code. Then Tab indents, Enter keeps the indentation of the line and adds a step after what opens a block (`opens`, `heads` and `closes` of the language), the bracket at the caret and its partner are highlighted, and lines can be commented. Ctrl+Tab moves the focus out of the field. One step of indentation is what the text already uses, else `indent`, else a tab. Brackets in strings and comments don't match those outside, as far as the colors are known.
 
 Line numbers are drawn beside the text if the element has `numbers`. Wrapped lines have none, and the text can't be selected with them.
 
