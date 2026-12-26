@@ -1,9 +1,11 @@
 -- How things look in a list: each is found out when it's first seen, by the first Way that can say it, a few at a time, and only so many are kept.
 --
---   smalls({ reach, types, ways, side, most_bytes }) -> small(thing) -> how it looks, or nil until it's known, and if there is nothing to see. Who asked while being drawn is told.
---     side(): how large a picture is at most, in device pixels. most_bytes: of larger files only the beginning is read
+--   smalls({ reach, types, ways, side, most_bytes, follow }) -> small(thing) -> how it looks, or nil until it's known, and if there is nothing to see. Who asked while being drawn is told.
+--     side(): how large a picture is at most, in device pixels. most_bytes: of larger files only the beginning is read. follow: everything.following's: what is in
+--     a folder can change without anything being different about the folder
 local changes = require("things.changes")
 local described = require("web.described")
+local following = require("everything.following")
 local json = require("web.json")
 local reaching = require("everything.reach")
 local results = require("results")
@@ -11,8 +13,9 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number }
---: One = { small = Optional(way.Small), number = Number }
+--: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow }
+-- stop: following it; only of a folder.
+--: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})) }
 
 local KEPT, AT_ONCE = 600, 4
 -- Of what is in a folder.
@@ -99,22 +102,34 @@ return function(o)
 			there.number = last
 			return there.small
 		end
-		local new = { small = nil, number = last } --: is(new, One)
+		local new = { small = nil, number = last, stop = nil } --: is(new, One)
 		known[key], count = new, count + 1
 		if count > KEPT then
 			local all = {} --: is(all, List(Number))
 			for _, each in pairs(known) do all[#all + 1] = each.number end
 			table.sort(all)
 			local least = all[KEPT / 2] or 0
-			for name, each in pairs(known) do if each.number < least then known[name], count = nil, count - 1 end end
+			for name, each in pairs(known) do
+				if each.number < least then
+					local let_go = each.stop
+					if let_go then let_go() end
+					known[name], count = nil, count - 1
+				end
+			end
 		end
-		waiting[#waiting + 1] = function(done)
-			find(one, function(small)
-				new.small = small
-				noted:wrote(key)
-			end, done)
+		local function ask()
+			waiting[#waiting + 1] = function(done)
+				find(one, function(small)
+					new.small = small
+					noted:wrote(key)
+				end, done)
+			end
+			go_on()
 		end
-		go_on()
+		--: is(ask, following.Hear)
+		local folder = thing.part(o.types, one, "folders.folder.Folder")
+		if folder then new.stop = o.follow(folder.at, nil, ask) end
+		ask()
 		return nil
 	end
 	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })

@@ -57,11 +57,11 @@ local M = {}
 --: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
 -- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
 -- Inside: what it has of the window. at(x, y): the paths of what lies there, from the inside out, in logical pixels. field(): whether a text is being typed.
---   drag(offered, popup): as window.window's. cursor(shape): the pointer's over the window, until it moves
+--   drag(offered, popup): as window.window's, with a small picture of the whole window. cursor(shape): the pointer's over the window, until it moves
 -- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.near.
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, glyphs = images.M, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}) }
+--: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, glyphs = images.M, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
 --: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({}, { Number, Number })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), line = Optional(Function({ elements.Element }, { elements.Element })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
@@ -405,6 +405,9 @@ local function open_one(system, o, where)
 			if wanted == shape then return end
 			shape = wanted
 			win:set_cursor(wanted)
+		end, drag = function(offered, popup)
+			local picture = win:picture()
+			return win:drag(offered, picture and along_of(picture, 0, 0, picture.w, picture.h, win.scale) or nil, popup)
 		end })
 	end
 	return shown, nil

@@ -7,9 +7,10 @@
 --   Event: where the pointer is in the window, in logical pixels, and whether its button is still down; nil for both: it was a key. on: which control it was
 --
 --   bindings.of_key(key) -> how that key is written here, or nil
---   bindings.run(list, commands, scope, press, is_in_text, event) -> whether a command took it. press: a key as written, or a word for the pointer
---   bindings.shown(list, id) -> how to call the command by a key, for people, or nil
---   bindings.with(list, own) -> list: own: a person's, by id: the keys that hold instead
+--   bindings.bind(list, own) -> bound, in which a press is looked up. own: a person's, by id: the keys that hold instead
+--   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command took it. press: a key as written, or a word for the pointer
+--   bindings.has(bound, id, scope, press): whether that press is one of that command's
+--   bindings.shown(bound, id) -> how to call the command by a key, for people, or nil
 local controls = require("ui.control")
 
 local M = {}
@@ -18,6 +19,8 @@ local M = {}
 --: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String) }
 --: Command = { run = Function({ Event }, { Boolean }), when = Optional(Function({}, { Boolean })) }
 --: Commands = Map(String, Command)
+-- by_press: by scope and press, in the order of the list. by_id: the keys of each.
+--: Bound = { by_press = Map(String, List(Binding)), by_id = Map(String, String) }
 
 -- For one that always takes it.
 function M.does(run)
@@ -37,23 +40,43 @@ function M.of_key(e)
 end
 --: is_function(M.of_key, { controls.Key }, { Optional(String) })
 
-local function has(all, one)
-	--: is(all, Optional(List(String)))
-	--: is(one, String)
-	for _, each in ipairs(all or {}) do if each == one then return true end end
+function M.bind(list, own)
+	--: is(list, List(Binding))
+	--: is(own, Map(String, List(String)))
+	local by_press, by_id = {}, {}
+	--: is(by_press, Map(String, List(Binding))); is(by_id, Map(String, String))
+	for _, given in ipairs(list) do
+		local keys = own[given.id] or given.keys or {}
+		local one = { id = given.id, scope = given.scope, keys = keys, pointer = given.pointer, in_text = given.in_text } --: is(one, Binding)
+		by_id[one.id] = by_id[one.id] or keys[1]
+		for _, presses in ipairs({ keys, given.pointer or {} }) do
+			for _, press in ipairs(presses) do
+				local at = one.scope .. " " .. press
+				local there = by_press[at] or {} --: is(there, List(Binding))
+				there[#there + 1], by_press[at] = one, there
+			end
+		end
+	end
+	return { by_press = by_press, by_id = by_id }
+end
+--: is_function(M.bind, { List(Binding), Map(String, List(String)) }, { Bound })
+
+function M.has(bound, id, scope, press)
+	--: is(bound, Bound); is(id, String); is(scope, String); is(press, String)
+	for _, one in ipairs(bound.by_press[scope .. " " .. press] or {}) do if one.id == id then return true end end
 	return false
 end
---: is_function(has, { Optional(List(String)), String }, { Boolean })
+--: is_function(M.has, { Bound, String, String, String }, { Boolean })
 
-function M.run(list, commands, scope, press, is_in_text, event)
-	--: is(list, List(Binding))
+function M.run(bound, commands, scope, press, is_in_text, event)
+	--: is(bound, Bound)
 	--: is(commands, Commands)
 	--: is(scope, String)
 	--: is(press, String)
 	--: is(is_in_text, Boolean)
 	--: is(event, Event)
-	for _, one in ipairs(list) do
-		if one.scope == scope and (not is_in_text or one.in_text) and (has(one.keys, press) or has(one.pointer, press)) then
+	for _, one in ipairs(bound.by_press[scope .. " " .. press] or {}) do
+		if not is_in_text or one.in_text then
 			local command = commands[one.id]
 			local when = command and command.when
 			if command and (not when or when()) and command.run(event) then return true end
@@ -61,36 +84,21 @@ function M.run(list, commands, scope, press, is_in_text, event)
 	end
 	return false
 end
---: is_function(M.run, { List(Binding), Commands, String, String, Boolean, Event }, { Boolean })
+--: is_function(M.run, { Bound, Commands, String, String, Boolean, Event }, { Boolean })
 
 -- As keyboards have them.
 local NAMES = { ctrl = "Ctrl", alt = "Alt", shift = "Shift", super = "Super", escape = "Esc", enter = "Enter", delete = "Delete", space = "Space", menu = "Menu", up = "↑", down = "↓", left = "←", right = "→" }
 --: is(NAMES, Map(String, String))
 
-function M.shown(list, id)
-	--: is(list, List(Binding))
+function M.shown(bound, id)
+	--: is(bound, Bound)
 	--: is(id, String)
-	for _, one in ipairs(list) do
-		local key = one.id == id and one.keys and one.keys[1]
-		if key then
-			local parts = {} --: is(parts, List(String))
-			for part in key:gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or part:upper() end
-			return table.concat(parts, "+")
-		end
-	end
-	return nil
+	local key, parts = bound.by_id[id], {}
+	--: is(parts, List(String))
+	if not key then return nil end
+	for part in key:gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or part:upper() end
+	return table.concat(parts, "+")
 end
---: is_function(M.shown, { List(Binding), String }, { Optional(String) })
-
-function M.with(list, own)
-	--: is(list, List(Binding))
-	--: is(own, Map(String, List(String)))
-	local out = {} --: is(out, List(Binding))
-	for i, one in ipairs(list) do
-		out[i] = own[one.id] and { id = one.id, scope = one.scope, keys = own[one.id], pointer = one.pointer, in_text = one.in_text } or one
-	end
-	return out
-end
---: is_function(M.with, { List(Binding), Map(String, List(String)) }, { List(Binding) })
+--: is_function(M.shown, { Bound, String }, { Optional(String) })
 
 return M

@@ -3,11 +3,16 @@
 --
 --   window.open(program, thing, saved, told): asks the Ways, the first that can show it does; told(own) once there is a window, or told(nil, why)
 --     saved: what out() gave some time, or nil
---   Own: thing: as it is by now. moved(at, name): it's somewhere else. renamed(from, to): something in it is called otherwise. looked(): somebody has changed something about it. out() -> what is to be there again after a new start, as JSON
+--   Own: thing: as it is by now. moved(at, name): it's somewhere else. renamed(from, to): something in it is called otherwise. looked(): somebody has changed something about it. out() -> what is to be there again after a new start, as JSON; view(): the part of it that the Way has
 --     close(). say(text): beside it. actions() -> what can be done there now, for the palette. did(change, why): something was done from there, as of everything.doing
 --   Program: what all windows share. people, bindings, slots, layout: as everything.shipped has them, with what the person has changed
+--     path_of(at): where it is, as people write it, or nil. says_of(at): what somebody has to know about where it is, such as that it's in the trash, or nil
+--     file_with(name, content) -> the address of a file with that for another program, or nil. add(name, content, folder_at, own): a new file
+--     kept_at_once(own), edited(own, field, from, to, text): what is written down before anything else happens
+--     gone(own, is_lost, out), left(own, out, unsaved): the window isn't there any more, which had `out`; and then, once, that all that was done in it is where it belongs, but for `unsaved`
 --     asked: a folder is to be pressed, in any window. offer(things, verb): as everything.handed. take(given, folder, own): something is put into that folder, or nowhere in particular, in that window
 local arounds = require("everything.around")
+local arranges = require("ui.arrange")
 local besides = require("ui.beside")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
@@ -17,6 +22,8 @@ local doing = require("everything.doing")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
 local fields = require("ui.field")
+local following = require("everything.following")
+local handed = require("everything.handed")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local keeping = require("ui.kept")
@@ -47,21 +54,30 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Change = way.Change
 --: Asked = { from = Own, got = Function({ Optional(Json) }, {}) }
---: Own = { id = Number, thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), out = Function({}, { Json }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
---: Program = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = List(bindings.Binding), first_slots = Map(String, List(String)), layout = arounds.Layout, colors = markings.Colors, blank_look = looks.Sheet,
+--: Own = { id = Number, thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
+--: Program = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, hands = Map(String, String), follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, Number, Number, String }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, colors = markings.Colors, blank_look = looks.Sheet,
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), usage = usages.Usage, slots = slots.Slots, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
---:   open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean }, {}) }
+--:   open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json }, {}), left = Function({ Own, Json, Optional(way.Unsaved) }, {}) }
 
 -- Something that somebody is asked to type.
 -- at: where it stands in the window; nil: where the name of the window's own thing is
---: Typed = { at = Optional(ui_windows.Box), label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
+--: Typed = { at = Optional(ui_windows.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 --: extends(ui_windows.Box, besides.Box)
 --: Dragged_part = { part = way.Part, x = Number, y = Number }
 
 -- How long something said stays (ms).
 local SAID_MS = 5000
+-- So many bytes of a path are seen beside a thing; of a longer one it's the end.
+local PATH = 80
 local KIND = "folders.folder.Folder"
 local count = 0
+
+-- The end of a long path says more than its beginning.
+local function end_of(path)
+	--: is(path, String)
+	return #path > PATH and "…" .. path:sub(-PATH):gsub("^[\128-\191]+", "") or path
+end
+--: is_function(end_of, { String }, { String })
 
 local function plate(list, w, h, args)
 	list:round_rect(0, 0, w, h, args[3] or 6, args[1], 1, args[2])
@@ -103,7 +119,7 @@ local function wide(least)
 	end }
 end
 --: is_function(wide, { Number }, { elements.Arrange })
-local WIDE = wide(260)
+local WIDE, WIDE_PATH = wide(260), wide(560)
 
 local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" } }
 --: is(SIDES, Map(String, List(String)))
@@ -123,6 +139,8 @@ function M.open(program, first, saved, told)
 	local view, view_way, own, inside, opened = nil, nil, nil, nil, nil
 	--: is(view, Optional(way.View)); is(view_way, Optional(way.Way)); is(own, Optional(Own)); is(inside, Optional(ui_windows.Inside)); is(opened, Optional(ui_windows.Opened))
 	local noted = changes.new()
+	-- What ends with the window.
+	local stops = {} --: is(stops, List(Function({}, {})))
 
 	-- What was done here --------------------------------------------------------------------------------
 
@@ -205,7 +223,7 @@ function M.open(program, first, saved, told)
 				return there ~= nil and there.at == first_one
 			end)
 		end
-		local new = { at = at, label = label, field = field, got = got } --: is(new, Typed)
+		local new = { at = at, is_wide = false, label = label, field = field, got = got } --: is(new, Typed)
 		typed = new
 		asking.work.when_stopped(function()
 			typed = nil
@@ -215,6 +233,17 @@ function M.open(program, first, saved, told)
 		return true
 	end
 	--: is(ask_text, invoking.Ask)
+	-- A text to be read, chosen and copied.
+	local function show_text(label, text)
+		--: is(label, String); is(text, String)
+		beside_kept:forget("typed")
+		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms })
+		field.on:select(0, #text)
+		field:ask()
+		local new = { at = nil, is_wide = true, label = label, field = field, got = function() end } --: is(new, Typed)
+		typed = new
+		noted:wrote("typed")
+	end
 	-- The next folder that is pressed, wherever it's seen: for whoever has the pointer in hand.
 	local function ask_press(param, asking, got)
 		--: is(param, invoking.Param)
@@ -278,6 +307,15 @@ function M.open(program, first, saved, told)
 	end
 	--: is_function(after, { invoking.Context }, { doing.Done })
 
+	-- What others get of it: what is seen, where that isn't the thing as it is.
+	local function offered_of(what, verb)
+		--: is(what, List(Thing)); is(verb, String)
+		local offered, ask = program.offer(what, verb), view and view.given
+		local given = ask and #what == 1 and what[1] == mine and verb ~= "take" and ask() or nil
+		return given and handed.instead(offered, given, program.file_with) or offered
+	end
+	--: is_function(offered_of, { List(Thing), String }, { selections.Offered })
+
 	local function own_actions(what)
 		--: is(what, List(Thing))
 		local out, is_self = {}, what[1] == mine
@@ -301,10 +339,21 @@ function M.open(program, first, saved, told)
 		local function offer(verb)
 			--: is(verb, String)
 			local now_open = opened
-			if now_open then now_open.copy(program.offer(what, verb)) end
-			say((verb == "take" and "Taken: " or "Copied: ") .. (#what == 1 and what[1] and what[1].name or #what .. " things"))
+			if now_open then now_open.copy(offered_of(what, verb)) end
+			say((verb == "take" and "Cut: " or "Copied: ") .. (#what == 1 and what[1] and what[1].name or #what .. " things"))
 		end
 		add("copy", now(function() offer("copy") end))
+		local paths = {} --: is(paths, List(String))
+		for _, one in ipairs(what) do paths[#paths + 1] = program.path_of(one.at) end
+		local first_path = paths[1]
+		if first_path and #paths == #what then
+			add("copy_path", now(function()
+				local now_open = opened
+				if now_open then now_open.copy(selections.text(table.concat(paths, "\n"))) end
+				say("Copied: " .. (#paths == 1 and end_of(first_path) or #paths .. " paths"))
+			end))
+			if is_self then add("show_path", now(function() show_text(people.show_path and people.show_path.asks or "", first_path) end)) end
+		end
 		if can_move then
 			add("take", now(function() offer("take") end))
 			add("remove", function(context) program.doing.remove(what, after(context)) end)
@@ -444,9 +493,9 @@ function M.open(program, first, saved, told)
 	local function carry(what, popup)
 		--: is(what, List(Thing))
 		--: is(popup, Optional(popups.Popup))
-		local offered, now_inside = program.offer(what, "carry"), inside
+		local offered, now_inside = offered_of(what, "carry"), inside
 		if not now_inside then return false end
-		return now_inside.win:drag(offered, nil, popup)
+		return now_inside.drag(offered, popup)
 	end
 	--: is_function(carry, { List(Thing), Optional(popups.Popup) }, { Boolean })
 
@@ -477,6 +526,11 @@ function M.open(program, first, saved, told)
 			local near = on and beside and beside:near(on)
 			return carry(meant(event, nil), near and near.popup or nil)
 		end }
+		out["move window"] = { run = function()
+			local win = inside and inside.win
+			if win then win:begin_move() end
+			return win ~= nil
+		end }
 		-- What isn't a text, pasted while one is being typed: that is nothing for the text.
 		out["put beside"] = { run = function()
 			local given, to = clipboard(), own
@@ -506,17 +560,46 @@ function M.open(program, first, saved, told)
 	-- What stands beside it ----------------------------------------------------------------------------------------
 
 	local colors, person = program.colors, program.person
+	local on_control = nil --: is(on_control, Optional(String))
+	-- What the hand can do with a control, as it's bound.
+	local function hint_of(key)
+		--: is(key, String)
+		local word, out = key:match("^%a+") or key, {}
+		--: is(out, List(String))
+		for _, how in ipairs({ "drag", "click" }) do
+			for _, one in ipairs(program.bindings.by_press["thing " .. word .. ":" .. how] or {}) do out[#out + 1] = program.hands[one.id] end
+		end
+		return table.concat(out, " · ")
+	end
+	--: is_function(hint_of, { String }, { String })
 	local function text_near(text, is_role)
 		--: is(text, String)
 		--: is(is_role, controls.Is)
 		return { kind = "group", arrange = PADDED, is = is_role, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, 6 } }, { kind = "text", text = text, style = person.style(14), color = colors.ink, whole = true } } }
 	end
 	--: is_function(text_near, { String, controls.Is }, { elements.Element })
-	local function handle() return { kind = "drawing", w = 26, h = 30, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active }, is = { role = "button", name = mine.name, cursor = "grab" } } end
+	local function handle()
+		noted:read("on")
+		local dotted = { kind = "drawing", w = 26, h = 30, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active }, is = { role = "button", name = mine.name, cursor = "grab" } } --: is(dotted, elements.Element)
+		if on_control ~= "handle" then return dotted end
+		return { kind = "group", arrange = arranges.row(4), children = { dotted, text_near(hint_of("handle"), { role = "tooltip", name = hint_of("handle") }) } }
+	end
 	--: is_function(handle, { String }, { elements.Element })
 	local function name_near()
 		noted:read("name")
-		return text_near(mine.name, { role = "button", name = mine.name, cursor = "text" })
+		noted:read("on")
+		local on, lines = on_control, { { kind = "text", text = mine.name, style = person.style(14), color = colors.ink, whole = true } }
+		--: is(lines, List(elements.Element))
+		local function line(text)
+			--: is(text, String)
+			lines[#lines + 1] = { kind = "text", text = text, style = person.style(12), color = colors.pale, whole = true }
+		end
+		local says, of_place, path = view and view.says and view.says(), program.says_of(mine.at), program.path_of(mine.at)
+		if of_place then line(of_place) end
+		if says then line(says) end
+		if on == "name" and path then line(end_of(path)) end
+		if on and on ~= "handle" then line(hint_of(on)) end
+		return { kind = "group", arrange = PADDED, is = { role = "button", name = mine.name, cursor = "text" }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, 6 } }, { kind = "group", arrange = arranges.column(2), children = lines } } }
 	end
 	--: is_function(name_near, { String }, { elements.Element })
 	local function said_near()
@@ -539,7 +622,7 @@ function M.open(program, first, saved, told)
 				now.got(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
 		return { kind = "group", arrange = PADDED, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, 6 } },
-			{ kind = "group", arrange = WIDE, children = { { kind = "group", arrange = require("ui.arrange").column(4), children = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, whole = true }, field } } } } } }
+			{ kind = "group", arrange = now.is_wide and WIDE_PATH or WIDE, children = { { kind = "group", arrange = arranges.column(4), children = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, whole = true }, field } } } } } }
 	end
 	--: is_function(typed_near, { String }, { elements.Element })
 	local grips = {} --: is(grips, Map(String, Function({ String }, { elements.Element })))
@@ -559,7 +642,7 @@ function M.open(program, first, saved, told)
 		local now = typed
 		if now then out[#out + 1] = { key = "typed", side = now.at and "over_bottom" or "bottom_left", at = now.at, make = typed_near, raw = false, is_kept = true }
 		elseif said ~= "" then out[#out + 1] = { key = "said", side = "bottom_left", make = said_near, raw = false, is_kept = true }
-		elseif mine.name ~= "" then out[#out + 1] = { key = "name", side = "bottom_left", make = name_near, raw = true, is_kept = false } end
+		elseif mine.name ~= "" then out[#out + 1] = { key = "name", side = "bottom_left", make = name_near, raw = true, is_kept = program.says_of(mine.at) ~= nil } end
 		out[#out + 1] = { key = "handle", side = "top_right", make = handle, raw = true, is_kept = false }
 		for _, part in ipairs(view and view.parts() or {}) do out[#out + 1] = { key = "part " .. part.key, side = part.side, make = grip_of(part), raw = true, is_kept = false } end
 		return out
@@ -588,6 +671,10 @@ function M.open(program, first, saved, told)
 			return open_near(control.make, { rect = box and { x = box.x * scale, y = box.y * scale, w = box.w * scale, h = box.h * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = at[1] or "bottom", gravity = at[2] or "bottom", adjust = { "slide_x", "slide_y" } }, pointer)
 		end, told = function(what, key, x, y)
 			local word = key:match("^%a+") or key
+			if what == "enter" or what == "leave" then
+				if what == "enter" then on_control = key elseif on_control == key then on_control = nil end
+				return noted:wrote("on")
+			end
 			local event = { x = x, y = y, is_held = false, on = key } --: is(event, bindings.Event)
 			if what == "click" or what == "drag" then
 				local is_taken = press("thing", word .. ":" .. what, false, event)
@@ -744,14 +831,24 @@ function M.open(program, first, saved, told)
 		end
 		--: is_function(items, {}, { List(palettes.Item) })
 		count = count + 1
+		local own_number = count
+		local stop_following = nil --: is(stop_following, Optional(Function({}, {})))
+		-- What is there under its name can be another one by now.
+		local function follow()
+			local before = stop_following
+			if before then before() end
+			local folder_at, name = thing.place_of(mine.at)
+			stop_following = folder_at and program.follow(folder_at, name, function() new.looked() end) or nil
+		end
 		local now_own = { id = count, thing = mine, moved = function(at, name)
 			mine = { at = at, type = mine.type, name = name, value = mine.value, can = mine.can }
 			if own then own.thing = mine end
 			noted:wrote("name")
 			if opened then opened.set_title(name) end
-		end, renamed = function(from, to) if new.things then new.things.renamed(from, to) end end, looked = new.looked, out = function()
+			follow()
+		end, renamed = function(from, to) if new.things then new.things.renamed(from, to) end end, looked = new.looked, view = new.out, out = function()
 			local out = new.out()
-			local fields_out = { at = mine.at, kept = kept_json.write(kept:out()) } --: is(fields_out, Map(String, Json))
+			local fields_out = { at = mine.at, number = own_number, kept = kept_json.write(kept:out()) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			return { is = "object", fields = fields_out }
 		end, close = function() if opened then opened.close() end end, say = say, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
@@ -772,13 +869,10 @@ function M.open(program, first, saved, told)
 				local own_things = new.things
 				if own_things then own_things.over(paths) end
 			end, lifted = function(paths)
-				-- Bound like anything else; what it begins with is under the pointer already.
-				local is_bound = false
-				for _, one in ipairs(program.bindings) do for _, word in ipairs(one.pointer or {}) do is_bound = is_bound or one.id == "carry" and word == "thing:drag" end end
-				if not is_bound then return nil, nil end
+				if not bindings.has(program.bindings, "carry", "thing", "thing:drag") then return nil, nil end
 				local what = what_at(paths)
 				local where = what[1] ~= mine and paths[1] or ""
-				return program.offer(what, "carry"), where
+				return offered_of(what, "carry"), where
 			end, copied = function() return nil end, takes = function(given, is_dragged)
 				if not is_dragged then return nil end
 				return program.takes(given)
@@ -790,14 +884,19 @@ function M.open(program, first, saved, told)
 				if new.things then new.things.over(nil) end
 			end },
 			closed = function(lost)
-				new.close()
-				program.gone(now_own, lost ~= nil)
+				local out, stop = now_own.out(), stop_following
+				if stop then stop() end
+				for _, each in ipairs(stops) do each() end
+				program.gone(now_own, lost ~= nil, out)
+				new.close(function(unsaved) program.left(now_own, out, unsaved) end)
 			end })
 		if not window then
-			new.close()
+			new.close(way.nothing)
 			return told(nil, why or "there is no window")
 		end
 		opened = window
+		kept:hear(function(field, from, to, text) program.edited(now_own, field, from, to, text) end)
+		follow()
 		told(now_own, "")
 	end
 	--: is_function(show, { way.View, way.Way }, {})
@@ -810,16 +909,47 @@ function M.open(program, first, saved, told)
 		if not by then return told(nil, "Nothing here can show " .. mine.name .. ".") end
 		local part = thing.part(types, mine, by.shows)
 		if not part then return ask_way(i + 1) end
+		-- Which one it is that was read or written here last: only that one is ever replaced.
+		local exact_at = nil --: is(exact_at, Optional(String))
+		local function read_again(hear)
+			--: is(hear, results.Told(String))
+			reach.find(mine.at, function(found)
+				if found.is ~= "done" then return hear(found) end
+				local one = thing.read(types, found.value.type, found.value.value)
+				local now = one and thing.part(types, one, by.shows)
+				local at = now and now.value.at
+				if type(at) ~= "string" then return hear(results.failed("It's something else now.")) end
+				reach.call(at, "read", nil, function(got)
+					if got.is ~= "done" then return hear(got) end
+					local value = got.value.value
+					if type(value) ~= "string" then return hear(results.failed("It has no content.")) end
+					exact_at = at
+					hear(results.done(value))
+				end)
+			end)
+		end
+		--: is_function(read_again, { results.Told(String) }, {})
 		by.open({ thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, keep = program.save,
+			read_again = read_again, replace = function(bytes, hear)
+				local at = exact_at
+				if not at then return hear(results.failed("It wasn't read.")) end
+				reach.call(at, "replace", bytes, function(got)
+					if got.is ~= "done" then return hear(got) end
+					local value = got.value.value
+					local new_at = type(value) == "table" and value.is == "object" and value.fields.at or nil
+					exact_at = type(new_at) == "string" and new_at or nil
+					hear(results.done(true))
+				end)
+			end, note = function() if own then program.kept_at_once(own) end end, label = function(id)
+				local one = people[id]
+				return one and one.label or id
+			end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
 			small = program.small, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, read = function(hear)
 				local there = content
 				if there then return hear(there) end
 				readers[#readers + 1] = hear
 				if #readers > 1 then return end
-				reach.call(part.at, "read", nil, function(got)
-					local value = got.is == "done" and got.value.value or nil
-					local result = results.failed(got.is ~= "done" and results.why(got) or "It has no content.") --: is(result, results.Result(String))
-					if type(value) == "string" then result = results.done(value) end
+				read_again(function(result)
 					content = result
 					for _, each in ipairs(readers) do each(result) end
 				end)

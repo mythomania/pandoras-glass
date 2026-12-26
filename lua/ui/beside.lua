@@ -3,7 +3,7 @@
 --
 --   beside.new({ controls, open, told }) -> beside. controls(): which there are now
 --     open(control, pointer) -> a ui.near for it, or nil
---     told(what, key, x, y): of the pointer on a control that is `raw`: "press", then "drag" once it has moved a little and "move" from then on, and at the end "drop", or "click" if it hasn't moved
+--     told(what, key, x, y): of the pointer on a control: "enter" and "leave"; and on one that is `raw`: "press", then "drag" once it has moved a little and "move" from then on, and at the end "drop", or "click" if it hasn't moved
 --   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` is meant of, instead of all of it (logical pixels). make: what it is. is_kept: it stays wherever the pointer is
 --   beside:over(is_over): whether the pointer is over the thing. beside:hide(): until it comes in again. beside:call(): shows them without a pointer
 --   beside:event(e) -> whether it was for one of them. beside:moved(): the window has another size. beside:near(key)
@@ -64,9 +64,10 @@ local function pointer_of(self, key)
 	return function(what, x, y, e)
 		--: is(e, windows.Event)
 		local pressed = self.pressed
-		if what == "enter" then self.on, self.since = key, self.o.now_ms()
-		elseif what == "leave" then
-			if self.on == key then self.on, self.since = nil, self.o.now_ms() end
+		if what == "enter" or what == "leave" then
+			if what == "enter" then self.on, self.since = key, self.o.now_ms()
+			elseif self.on == key then self.on, self.since = nil, self.o.now_ms() end
+			self.o.told(what, key, x, y)
 		end
 		local is_raw = false
 		for _, one in ipairs(self.o.controls()) do if one.key == key then is_raw = one.raw end end

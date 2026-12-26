@@ -19,6 +19,14 @@ local way = require("everything.way")
 local WIDE, HIGH = 760, 540
 local NONE = {} --: is(NONE, looks.Rule)
 
+local function is_before(a, b)
+	--: is(a, String)
+	--: is(b, String)
+	local one, other = a:lower(), b:lower()
+	if one == other then return a < b end
+	return one < other
+end
+
 return function(o)
 	--: is(o, Options)
 	local function open(around, told)
@@ -38,11 +46,12 @@ return function(o)
 			noted:read("all")
 			return #order
 		end, key_at = function(i) return order[i] end, index_of = function(key)
-			for i, one in ipairs(order) do
-				if one == key then return i, true end
-				if one:lower() > key:lower() then return i, false end
+			local first, last = 1, #order + 1
+			while first < last do
+				local middle = math.floor((first + last) / 2)
+				if is_before(order[middle] or "", key) then first = middle + 1 else last = middle end
 			end
-			return #order + 1, false
+			return first, order[first] == key
 		end, name = function(key) return key end } --: is(source, controls.Source)
 		local choice = kept:choice("all")
 		local list = nil --: is(list, Optional(lists.ListBox))
@@ -89,11 +98,7 @@ return function(o)
 			--: is(all, Map(String, Thing))
 			by_name, order = all, {}
 			for name in pairs(all) do order[#order + 1] = name end
-			table.sort(order, function(a, b)
-				local one, other = a:lower(), b:lower()
-				if one == other then return a < b end
-				return one < other
-			end)
+			table.sort(order, is_before)
 			noted:wrote("all")
 		end
 		local view = { page = function()
@@ -103,7 +108,10 @@ return function(o)
 				source = source, row = row, row_states = function(key) return { over == key and "over" or nil } end, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Nothing is in here.", live = "status" } end
 			return { title = around.thing.name, look = o.look(scale), top = {}, main = main }
-		end, size = function() return WIDE, HIGH end, close = function() is_closed = true end, out = function() return { is = "object", fields = { scale = scale } } end,
+		end, size = function() return WIDE, HIGH end, close = function(done)
+			is_closed = true
+			done(nil)
+		end, out = function() return { is = "object", fields = { scale = scale } } end,
 			actions = way.no_actions, parts = way.no_parts, pictures = function(name)
 				local one = by_name[name]
 				local small = one and around.small(one)
@@ -153,6 +161,7 @@ return function(o)
 			end)
 		end
 		look_again()
+		around.follow(folder_at, function() if look_again then look_again() end end)
 	end
 	local own = { id = "folder", shows = "folders.folder.Folder", open = open } --: is(own, way.Way)
 	return own

@@ -13,10 +13,10 @@ local function log(message)
 	io.stderr:write(message, "\n")
 end
 local home = os.getenv("HOME") or "/"
-local cache = (os.getenv("XDG_CACHE_HOME") or home .. "/.cache") .. "/everything"
-local state = (os.getenv("XDG_STATE_HOME") or home .. "/.local/state") .. "/everything"
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
+local state
 for _, one in ipairs(arg) do state = one:match("^state=(.+)$") or state end
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "everything", shm_name = "everything", font_cache = cache .. "/fonts", log = log })
+if state then assert(sys.files.make_private(state)) else state = assert(sys.own_directory("state")) end
 
 local program
 local free, why = sys.only_one("everything " .. state, function() if program then program.find() end end)
@@ -24,20 +24,29 @@ if not free then
 	if why ~= "it runs already" then log(why) end
 	os.exit(why == "it runs already" and 0 or 1)
 end
-os.execute("mkdir -p -m 700 '" .. state:gsub("'", "'\\''") .. "'")
 
-local json, described = require("web.json"), require("web.described")
+local described, hash = require("web.described"), require("web.hash")
 local around, days, looking, on_disk, seen, shipped, zones = require("everything.around"), require("times.days"), require("everything.looking"), require("everything.disk"), require("everything.seen"), require("everything.shipped"), require("times.zones")
 -- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
 local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
-local file = state .. "/open.json"
-local text = sys.files.read_file(file)
-local saved = text and json.read_any(text, 256)
-if text and saved == nil then
-	-- It isn't written over, as somebody may want what is in it.
-	file = state .. "/open.new.json"
-	log("What was open can't be read. It stays in " .. state .. "/open.json, and from now on it's kept in " .. file .. ".")
-end
+local journal = require("everything.journal").new({
+	read = function(name) return (sys.files.read_file(state .. "/" .. name)) end,
+	replace = function(name, bytes)
+		local ok, why = sys.replace_file(state .. "/" .. name, bytes)
+		return ok == true, why
+	end,
+	begin = function(name)
+		local path = state .. "/" .. name
+		if sys.files.status(path) then sys.files.remove(path) end
+		local file, why = sys.files.create(path)
+		if not file then return nil, why end
+		return { add = function(text)
+			local ok, trouble = file:write(sys.memory.view(text))
+			return ok == true, trouble
+		end, close = function() file:close() end }
+	end,
+	remove = function(name) sys.files.remove(state .. "/" .. name) end,
+}, log)
 
 -- What there is ---------------------------------------------------------------------------------------
 --
@@ -58,7 +67,7 @@ end
 local data = os.getenv("XDG_DATA_HOME") or home .. "/.local/share"
 local function own() return made(data .. "/everything/things") end
 
-local clock = sys.files.read_file("/etc/localtime")
+local clock = sys.zone()
 local zone = clock and zones.read("here", clock) or zones.utc
 local function date_text()
 	local day, hour, minute, second = days.parts(zones.clock(zone, sys.unix_time()))
@@ -72,12 +81,54 @@ local reach = require("everything.reach").here(require("web.reaching").new({ beg
 	count = count + 1
 	return session .. "-" .. count
 end }), types)
-local function bin(told)
-	local files, why = made(data .. "/Trash/files")
-	local info, trouble = made(data .. "/Trash/info")
-	if not files or not info then return told(nil, nil, why or trouble) end
-	told(on_disk.folder_at(reach, files), on_disk.folder_at(reach, info), "")
+-- Trash 1.0, "Trash directories": what is on another disk goes to a trash there, as nothing can be moved from one to another in one step.
+local uid = (sys.files.read_file("/proc/self/status") or ""):match("\nUid:%s*(%d+)") or "0"
+local function top_of(path)
+	local own, device = sys.files.status(home), nil
+	repeat
+		path = path:match("^(.*)/[^/]*$") or ""
+		local there = sys.files.status(path == "" and "/" or path)
+		device = there and there.device
+	until device or path == ""
+	if not own or not device or device == own.device then return nil end
+	while path ~= "" do
+		local up = path:match("^(.*)/[^/]*$") or ""
+		local above = sys.files.status(up == "" and "/" or up)
+		if not above or above.device ~= device then break end
+		path = up
+	end
+	return path
 end
+local function bin(path, told)
+	local top = top_of(path)
+	local trash = top and top .. "/.Trash-" .. uid or data .. "/Trash"
+	local files, why = made(trash .. "/files")
+	local info, trouble = made(trash .. "/info")
+	if not files or not info then return told(nil, nil, why or trouble, "") end
+	told(on_disk.folder_at(reach, files), on_disk.folder_at(reach, info), "", top or "")
+end
+local function is_in_bin(path)
+	local own = data .. "/Trash/files/"
+	return path:sub(1, #own) == own or path:find("/.Trash-" .. uid .. "/files/", 1, true) ~= nil
+end
+-- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
+local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
+given = given and made(given .. "/given")
+for _, one in ipairs(given and sys.files.list(given) or {}) do
+	local own = given .. "/" .. one.name
+	local there = sys.files.status(own)
+	if there and there.kind == "dir" and there.mtime < sys.unix_time() - KEPT_FOR then
+		for _, each in ipairs(sys.files.list(own) or {}) do sys.files.remove(own .. "/" .. each.name) end
+		sys.files.remove_dir(own)
+	end
+end
+local function file_with(name, content)
+	local place = given and made(given .. "/" .. hash.hex(hash.sha256(content)):sub(1, 24))
+	local path = place and place .. "/" .. name:gsub("/", " ")
+	if not path or not (sys.files.kind(path) or sys.replace_file(path, content)) then return nil end
+	return path
+end
+local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, now_ms = sys.now_ms, wake = sys.wake })
 local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
 local person = require("ui.person").new(fonts, 1, false)
 local bus = sys.accessibility_bus()
@@ -87,20 +138,16 @@ pixels[0] = 0
 local blank = { px = pixels, w = 1, h = 1 }
 local ways = {
 	require("everything.ways.folder")({ look = seen.folder, blank = blank }),
-	require("everything.ways.picture")({ look = seen.picture, open = sys.open_picture, read = sys.read_picture }),
+	require("everything.ways.picture")({ look = seen.picture, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
 	require("everything.ways.text")(seen.text),
 	require("everything.ways.unknown")(seen.unknown),
 }
 
-program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, saved = saved, now_ms = sys.now_ms, wake = sys.wake, log = log,
-	small = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL }),
-	shipped = { people = shipped.people, bindings = shipped.bindings, slots = shipped.slots, layout = around.all[shipped.around], colors = seen.colors, sheet = seen.palette, blank = blank },
-	bin = bin, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end,
-	keep = function(bytes)
-		local ok, trouble = sys.replace_file(file, bytes)
-		if not ok then log("What is open couldn't be kept: " .. trouble) end
-	end })
+program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	small = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
+	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], colors = seen.colors, sheet = seen.palette, blank = blank },
+	bin = bin, is_in_bin = is_in_bin, shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
 local ok, was_shown = xpcall(function()
 	program.start()

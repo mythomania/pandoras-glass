@@ -4,10 +4,10 @@
 --   program.new(options) -> Program_; options:
 --     reach; ways: the first that can show something does; windows: ui.window's; person; small: as everything.smalls
 --     shipped: what holds until the person has it otherwise: people, bindings, slots, layout, colors, sheet (of the palette)
---     bin, date_text: as everything.doing has them. home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
+--     bin, date_text: as everything.doing has them. is_in_bin(path). shown(path): how people of this system write it. file_with(name, content): the path of a file with it for another program, or nil home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
 --     is_file(path), read_file(path): of the disk, for what other programs hand over by its path
 --     find: makes an everything.looking for some roots. folder(path): the folder there
---     saved: what was kept, as JSON, or nil. keep(text): keeps it. now_ms, wake: as linux.system has them. log(message)
+--     journal: what is to be there again. now_ms, wake: as linux.system has them. log(message)
 --   Program_: start(): what was left comes back; the finder, if there is nothing. find(): the finder, as somebody has started the program again. is_opening(): a window is about to come
 --     finish(): keeps what isn't kept yet
 --
@@ -21,7 +21,10 @@ local doing = require("everything.doing")
 local elements = require("ui.elements")
 local finders = require("everything.finder")
 local folders = require("folders.folder")
+local following = require("everything.following")
 local handed = require("everything.handed")
+local handing = require("loose.handing")
+local journals = require("everything.journal")
 local json = require("web.json")
 local looking = require("everything.looking")
 local looks = require("ui.looks")
@@ -45,15 +48,15 @@ local M = {}
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
---: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, colors = markings.Colors, sheet = looks.Sheet, blank = paints.Image }
---: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), small = Function({ Thing }, { Optional(way.Small) }), shipped = Shipped, windows = ui_windows.Windows, person = elements.Person, bin = Function({ Function({ Optional(String), Optional(String), String }, {}) }, {}), date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
---:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), saved = Optional(Json), keep = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, colors = markings.Colors, sheet = looks.Sheet, blank = paints.Image }
+--: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), small = Function({ Thing }, { Optional(way.Small) }), shipped = Shipped, windows = ui_windows.Windows, person = elements.Person, bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), is_in_bin = Function({ String }, { Boolean }), shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), find = Function({}, {}), is_opening = Function({}, { Boolean }), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
--- So long after a change it's kept.
-local KEEP_MS = 500
+-- So long after a change it's kept; what is typed is written down at once.
+local KEEP_MS = 1000
 local MOST_RECENT = 30
 local ENDINGS = { ["image/png"] = ".png", ["image/jpeg"] = ".jpg", ["image/gif"] = ".gif", ["image/webp"] = ".webp", ["image/avif"] = ".avif", ["image/bmp"] = ".bmp", ["image/svg+xml"] = ".svg", ["image/tiff"] = ".tiff" }
 --: is(ENDINGS, Map(String, String))
@@ -73,12 +76,14 @@ function M.new(o)
 	--: is(all, List(Own)); is(recent, List(Recent)); is(opening, Number)
 	-- What couldn't be shown this time, such as something on a disk that isn't there, is to be there the next time.
 	local not_shown, left = {}, {} --: is(not_shown, List(Json)); is(left, List(Json))
+	-- By their place in `left`: what doesn't have its window again yet. By their number: windows that are gone, but not yet all that was done in them. kept: the numbers of those that the journal knows.
+	local waiting, leaving, kept = {}, {}, {} --: is(waiting, Map(Number, Json)); is(leaving, Map(Number, Json)); is(kept, Set(Number))
 	local use_state, slot_state, own_keys = {}, {}, {}
 	--: is(use_state, usages.State); is(slot_state, slots.State); is(own_keys, Map(String, List(String)))
 
 	-- What is kept ------------------------------------------------------------------------------------------
 
-	local saved = o.saved
+	local saved = o.journal:load()
 	attempt(function()
 		if saved == nil then return true end
 		local f = values.fields(saved)
@@ -123,7 +128,10 @@ function M.new(o)
 	local function keep()
 		local open, lines, use, placed_in, keys = {}, {}, {}, {}, {}
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json)); is(keys, Map(String, Json))
-		for i, one in ipairs(all) do open[i] = one.out() end
+		kept = {}
+		for i, one in ipairs(all) do open[i], kept[one.id] = one.out(), true end
+		for number, one in pairs(leaving) do open[#open + 1], kept[number] = one, true end
+		for i in ipairs(left) do open[#open + 1] = waiting[i] end
 		for _, one in ipairs(not_shown) do open[#open + 1] = one end
 		for i, one in ipairs(recent) do lines[i] = object({ path = one.path, is_folder = one.is_folder }) end
 		for name, context in pairs(use_state) do
@@ -142,10 +150,7 @@ function M.new(o)
 			for i, key in ipairs(own) do items[i] = key end
 			keys[id] = { is = "list", items = items }
 		end
-		local text, why = attempt(function()
-			return json.write_any(object({ windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), slots = object(placed_in), keys = object(keys) }))
-		end)
-		if text then o.keep(text) else o.log("what is open couldn't be kept: " .. (why or "")) end
+		o.journal:keep(object({ windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), slots = object(placed_in), keys = object(keys) }))
 	end
 	local function keep_now()
 		if not is_due then return end
@@ -159,7 +164,7 @@ function M.new(o)
 	end
 	local usage = usages.new(use_state, save)
 	local by_use = slots.new({ count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
-	local bound = bindings.with(o.shipped.bindings, own_keys)
+	local bound = bindings.bind(o.shipped.bindings, own_keys)
 
 	-- Which things there are --------------------------------------------------------------------------------------
 
@@ -222,6 +227,7 @@ function M.new(o)
 			opening = opening - 1
 			if own then
 				all[#all + 1] = own
+				save()
 				remember(own.thing.at, own.folder() ~= nil)
 			else o.log(why) end
 			told(own, why)
@@ -249,10 +255,17 @@ function M.new(o)
 		told(disk.folder_at(reach, path), "")
 	end
 	--: is_function(own_folder, { Function({ Optional(String), String }, {}) }, {})
-	local function add(name, content, folder_at, from)
+	-- told: the window of it, if it has one, or why there is none.
+	local function add(name, content, folder_at, from, told)
 		--: is(name, String); is(content, String)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
+		--: is(told, Optional(Function({ Optional(Own), String }, {})))
+		local function tell(own, why)
+			--: is(own, Optional(Own)); is(why, String)
+			if told then told(own, why) end
+		end
+		--: is_function(tell, { Optional(Own), String }, {})
 		local function put(to, is_open)
 			--: is(to, String); is(is_open, Boolean)
 			opening = opening + 1
@@ -261,22 +274,27 @@ function M.new(o)
 				if not change then
 					o.log(why)
 					if from then from.say(why) end
-					return
+					return tell(nil, why)
 				end
 				if not is_open then
 					if from then from.did(change, "") end
-					return
+					return tell(nil, "")
 				end
-				open_at(at, name_of(disk.path_of(at) or name), nil, function(own) if own then own.did(change, "") end end)
+				open_at(at, name_of(disk.path_of(at) or name), nil, function(own, trouble)
+					if own then own.did(change, "") end
+					tell(own, trouble)
+				end)
 			end)
 		end
 		--: is_function(put, { String, Boolean }, {})
 		if folder_at then return put(folder_at, false) end
 		own_folder(function(own, why)
-			if own then put(own, true) else o.log(why) end
+			if own then return put(own, true) end
+			o.log(why)
+			tell(nil, why)
 		end)
 	end
-	--: is_function(add, { String, String, Optional(String), Optional(Own) }, {})
+	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})) }, {})
 	local function put_own(text, folder_at, from)
 		--: is(text, String)
 		--: is(folder_at, Optional(String))
@@ -302,7 +320,7 @@ function M.new(o)
 					reach.call(file.at, "read", nil, function(read)
 						opening = opening - 1
 						local content = read.is == "done" and read.value.value or nil
-						if type(content) == "string" then add(one.name, content, nil, from) else told(nil, one.name .. ": it can't be read.") end
+						if type(content) == "string" then add(one.name, content, nil, from, nil) else told(nil, one.name .. ": it can't be read.") end
 					end)
 				end
 			elseif verb == "take" then told(nil, "It goes into a folder. This isn't one.") end
@@ -347,12 +365,25 @@ function M.new(o)
 			for _, one in ipairs(came) do
 				local path, bytes, text = one.path, one.bytes, one.text
 				if path then
-					local content, trouble = o.read_file(path)
-					if content then add(name_of(path), content, folder_at, from) elseif from then from.say(name_of(path) .. ": " .. (trouble or "")) end
+					local at = disk.at_of(reach, path)
+					-- Put nowhere, it's only opened, where it is.
+					if not folder_at then
+						open_at(at, name_of(path), nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end)
+						continue
+					end
+					opening = opening + 1
+					reach.find(at, function(found)
+						opening = opening - 1
+						local there = found.is == "done" and thing.read(o.types, found.value.type, found.value.value) or nil
+						local function told(change, trouble) if from then from.did(change, trouble) elseif trouble ~= "" then o.log(trouble) end end
+						--: is(told, doing.Done)
+						if not there then return told(nil, name_of(path) .. ": " .. (found.is ~= "done" and results.why(found) or "it can't be read.")) end
+						work.copy({ { at = at, type = there.type, name = name_of(path), value = there.value, can = there.can } }, folder_at, told)
+					end)
 				elseif bytes then
 					local own_name = one.name
-					add(own_name and name_of(own_name) or "Picture " .. stamp .. (ENDINGS[one.type or ""] or ""), bytes, folder_at, from)
-				elseif text then add("Text " .. stamp .. ".txt", text, folder_at, from) end
+					add(own_name and name_of(own_name) or "Picture " .. stamp .. (ENDINGS[one.type or ""] or ""), bytes, folder_at, from, nil)
+				elseif text then add("Text " .. stamp .. ".txt", text, folder_at, from, nil) end
 			end
 		end)
 	end
@@ -445,7 +476,7 @@ function M.new(o)
 			end
 			return out
 		end, look = look, complete = complete, at_home = disk.at_of(reach, o.home), open = function(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end,
-			new_text = function(name) add((name:gsub("/", " ")) .. ".txt", "", nil, from) end, small = function(at)
+			new_text = function(name) add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end, small = function(at)
 				local small = small_at(at)
 				return small and { picture = small.picture, text = small.text } or nil
 			end, line = o.shipped.colors.line, sheet = o.shipped.sheet, blank = o.shipped.blank, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log,
@@ -468,7 +499,7 @@ function M.new(o)
 		open_finder(from, "all", function() end)
 	end
 
-	program = { reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, first_slots = o.shipped.slots, layout = o.shipped.layout, colors = o.shipped.colors, blank_look = o.shipped.sheet,
+	program = { reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, hands = o.shipped.hands, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, colors = o.shipped.colors, blank_look = o.shipped.sheet,
 		doing = work, small = o.small, usage = usage, slots = by_use, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log, save = save,
 		open = function(one) open_at(one.at, one.name, nil, function() end) end, find = find,
 		pick_folder = function(from, got) open_finder(from, "folder", function(at) got(at) end) end,
@@ -477,21 +508,52 @@ function M.new(o)
 			local out = 0
 			for _, one in ipairs(all) do if one.folder() then out = out + 1 end end
 			return out
-		end, asked = nil, offer = function(what, verb) return handed.offer(what, verb, disk.path_of, o.read_file) end, takes = takes, take = take, gone = function(own, is_lost)
-			-- When the compositor goes, so do all windows, and nobody has put them away.
+		end, asked = nil, offer = function(what, verb) return handed.offer(what, verb, disk.path_of, o.shown, o.read_file) end, takes = takes, take = take, path_of = function(at)
+			local path = disk.path_of(at)
+			return path and o.shown(path)
+		end, says_of = function(at)
+			local path = disk.path_of(at)
+			return path and o.is_in_bin(path) and "In the trash." or nil
+		end, file_with = function(name, content)
+			local path = o.file_with(name, content)
+			return path and handing.address_of(path)
+		end, add = function(name, content, folder_at, own) add(name, content, folder_at, own, nil) end, kept_at_once = function(own)
+			local view = own.view()
+			if not kept[own.id] then return keep() end
+			if view ~= nil then o.journal:looks(own.id, view) end
+		end, edited = function(own, field, from, to, text) if kept[own.id] then o.journal:typed(own.id, field, from, to, text) else keep() end end, gone = function(own, is_lost, out)
+			-- When the compositor goes, so do all windows, and nobody has closed them.
 			if is_lost and not is_ending then
 				keep()
 				is_ending = true
 			end
 			for i, one in ipairs(all) do if one == own then table.remove(all, i) break end end
+			leaving[own.id], opening = out, opening + 1
 			save()
+		end, left = function(own, out, unsaved)
+			local function finish()
+				leaving[own.id], opening = nil, opening - 1
+				save()
+			end
+			if not unsaved then return finish() end
+			-- It comes with the window at the next start.
+			if is_ending then opening = opening - 1 return end
+			add(unsaved.name, unsaved.content, nil, nil, function(new, why)
+				if new then new.say("What you typed isn't in “" .. unsaved.name .. "”, but here. " .. unsaved.why)
+				else
+					o.log("What was typed into " .. unsaved.name .. " is kept until the next start: " .. why)
+					not_shown[#not_shown + 1] = out
+				end
+				finish()
+			end)
 		end }
 
 	local is_starting = false
 	return { start = function()
 		is_starting = true
 		local function look_for_one() if not is_starting and opening == 0 and #all == 0 then find(nil) end end
-		for _, one in ipairs(left) do
+		for i, one in ipairs(left) do waiting[i] = one end
+		for i, one in ipairs(left) do
 			local at, name = nil, "" --: is(at, Optional(String))
 			attempt(function()
 				at = values.text(values.fields(one).at)
@@ -501,11 +563,12 @@ function M.new(o)
 			if there then
 				name = name_of(disk.path_of(there) or there)
 				open_at(there, name, one, function(own)
+					waiting[i] = nil
 					if own then return end
 					not_shown[#not_shown + 1] = one
 					look_for_one()
 				end)
-			end
+			else waiting[i] = nil end
 		end
 		is_starting = false
 		look_for_one()

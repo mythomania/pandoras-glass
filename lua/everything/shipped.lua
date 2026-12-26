@@ -11,22 +11,31 @@ local M = {}
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
-	move_to = { label = "Move to…", of_interface = true },
+	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", asks = "Name of the new folder", of_interface = true },
-	remove = { label = "Remove", only_chosen = true },
+	remove = { label = "Move to trash", only_chosen = true },
 	copy = { label = "Copy" },
-	take = { label = "Take", only_chosen = true },
-	put = { label = "Put here", is_here = true },
+	take = { label = "Cut", only_chosen = true },
+	put = { label = "Paste", is_here = true },
 	undo = { label = "Undo", is_here = true },
 	redo = { label = "Redo", is_here = true },
-	find = { label = "Find", is_here = true },
-	close = { label = "Put away", is_here = true },
+	find = { label = "Find or do…", is_here = true },
+	close = { label = "Close window", is_here = true },
+	copy_path = { label = "Copy path" },
+	show_path = { label = "Show path", is_here = true, asks = "Where it is" },
 	crop = { label = "Crop" },
-	show_all = { label = "Show all of it" },
-	larger = { label = "Larger", is_here = true },
-	smaller = { label = "Smaller", is_here = true },
+	show_all = { label = "Show whole picture" },
+	keep_crop = { label = "Save crop as new picture" },
+	keep_mine = { label = "Write mine into the file" },
+	take_theirs = { label = "Show what the file has" },
+	larger = { label = "Zoom in", is_here = true },
+	smaller = { label = "Zoom out", is_here = true },
 }
 --: is(M.people, Map(String, Person))
+
+-- What only a window can do with a control beside a thing, for whoever points at the control.
+M.hands = { carry = "Pull: take it elsewhere", menu = "Click: what can be done", rename = "Click: rename", ["move window"] = "Pull: move the window", ["change part"] = "Pull: crop" }
+--: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "part": those controls beside a thing, with ":click"
 -- or ":drag"; "thing:drag": what is under the pointer is pulled away. A Way's page and its lists have the keys of their own kind (ARIA) besides.
@@ -34,6 +43,8 @@ M.bindings = {
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
 	{ id = "carry", scope = "thing", pointer = { "handle:drag", "thing:drag" } },
+	{ id = "move window", scope = "thing", pointer = { "name:drag" } },
+	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
 	{ id = "change part", scope = "thing", pointer = { "part:drag" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	{ id = "open", scope = "thing", keys = { "enter" } },
@@ -70,7 +81,7 @@ M.slots = {
 	[""] = { "take", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	thing = { "take", "rename", "redo", "open", "put", "remove", "undo", "find" },
 	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	picture = { "take", "rename", "show_all", "close", "crop", "remove", "undo", "find" },
+	picture = { "copy_path", "rename", "show_all", "close", "crop", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 

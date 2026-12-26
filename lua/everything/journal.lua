@@ -112,14 +112,20 @@ function Journal:load()
 		self.name = new
 		return nil
 	end
-	local number, windows = state.fields.typed, state.fields.windows
+	local number, all = state.fields.typed, attempt(function() return values.items(state.fields.windows) end)
 	if type(number) == "number" then
 		self.number = number
 		local lines = self.disk.read(edits_of(self, number))
-		local all = attempt(function() return values.items(windows) end)
 		if lines and all then typed_again(all, lines) end
 		-- One that was left when the program ended between the two.
 		self.disk.remove(edits_of(self, number - 1))
+	end
+	-- The windows of this run count from the start again.
+	for _, one in ipairs(all or {}) do
+		attempt(function()
+			values.fields(one).number = nil
+			return true
+		end)
 	end
 	return state
 end

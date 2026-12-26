@@ -2,7 +2,7 @@
 --
 --   doing.new(options) -> Doing. options:
 --     is_wanted(name): whether people want that function of an interface
---     bin(told): told(where what is removed goes, and where what is known about it goes), or told(nil, nil, why). path_of(at): where something is on the disk, or nil
+--     bin(path, told): for what is at that path: told(where it goes, where what is known about it goes, "", top), or told(nil, nil, why, ""). top: the paths there begin below it. path_of(at): where something is on the disk, or nil
 --     moved(from, to, name): something has another address now. changed(folder_at): there is something else in it. date_text(): now, here: "2026-12-26T21:15:00"
 --   Doing: each tells once: told(change), or told(nil, why). If only some of several could be done, the change is about these, and why says what went wrong
 --     actions_of(things, told) -> what can be done with all of these; told(change, why) as above, for each time that one of them has done something. What a function takes is what the action needs; what the thing says itself is not asked for
@@ -26,7 +26,7 @@ local M = {}
 --: local Change = way.Change
 --: Done = Function({ Optional(Change), String }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
---: Options = { reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), bin = Function({ Function({ Optional(String), Optional(String), String }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), date_text = Function({}, { String }) }
+--: Options = { reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), date_text = Function({}, { String }) }
 --: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, {}), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added }, {}) }
 -- One thing that was moved: at: where it is by then.
 --: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String }
@@ -176,7 +176,7 @@ function M.new(o)
 		--: is(names, List(String))
 		local gone = nil --: is(gone, Optional(Change))
 		return { text = text, back = function(told)
-			o.bin(function(bin_at, _, why)
+			o.bin(o.path_of(folder_at) or "", function(bin_at, _, why)
 				if not bin_at then return told(why) end
 				local all = {} --: is(all, List(Thing))
 				for i, name in ipairs(names) do all[i] = { at = thing.in_folder(reach, folder_at, name), type = "", name = name, value = {}, can = {} } end
@@ -231,7 +231,8 @@ function M.new(o)
 	local function remove(all, told)
 		--: is(all, List(Thing))
 		--: is(told, Done)
-		o.bin(function(bin_at, info_at, why)
+		local first = all[1]
+		o.bin(first and o.path_of(first.at) or "", function(bin_at, info_at, why, top)
 			if not bin_at or not info_at then return told(nil, why) end
 			local steps, moved, said = {}, {}, {}
 			--: is(steps, List(Step)); is(moved, List(Thing)); is(said, Map(String, String))
@@ -244,6 +245,7 @@ function M.new(o)
 					if not free then return done(trouble) end
 					-- The place is said first, so that nothing is ever in the bin that nobody knows the place of.
 					local path = o.path_of(one.at) or name
+					if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
 					local info = "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(c)
 						--: is(c, String)
 						return ("%%%02X"):format(c:byte() or 0)
@@ -261,7 +263,7 @@ function M.new(o)
 				end)
 			end, function(trouble)
 				if #steps == 0 then return told(nil, trouble or "") end
-				local change = moves(called("remove", moved), steps)
+				local change = moves(called("move", moved) .. " to trash", steps)
 				-- What is known of a thing in the bin comes and goes with it. Without it nothing is lost, so nobody is told if that can't be done.
 				told({ text = change.text, back = function(heard)
 					change.back(function(problem)

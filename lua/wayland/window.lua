@@ -131,8 +131,8 @@ local function setup(conn, system, opts, where)
 	end
 	local compositor, compositor_version = conn:bind(required("wl_compositor"), 6)
 	local shm = conn:bind(required("wl_shm"), 1)
-	-- Version 2 tells a tiled window so, 3 moves popups.
-	local wm_base, wm_version = conn:bind(required("xdg_wm_base"), 3)
+	-- Version 2 tells a tiled window so, 3 moves popups, 4 says how much room there is.
+	local wm_base, wm_version = conn:bind(required("xdg_wm_base"), 4)
 
 	local queue = { events = {}, callbacks = {} }
 	--: is(queue, Queue)
@@ -186,6 +186,8 @@ local function setup(conn, system, opts, where)
 		-- What makes it a window or pinned: either xdg_surface and toplevel, or layer, or neither while it waits for a screen.
 		where = where, title = opts.title, decoration_manager = decoration_manager, layer_shell = layer_shell, layer_manager = nil,
 		xdg_surface = nil, toplevel = nil, decoration = nil, layer = nil, is_waiting = false,
+		-- extents: zxdg_output_manager_v1, which has the size of screens in logical pixels. bounds: how large a window can be, if the compositor says so.
+		extents = nil, bounds = nil,
 		-- held_size: what it can't be smaller than once it is shown; nil: said already. window_size: how large it is as an ordinary one, while it is pinned.
 		held_size = nil, window_size = nil,
 		-- constrained: whether the compositor determines the size; pending:
@@ -213,10 +215,13 @@ local function setup(conn, system, opts, where)
 			if opcode == 0 then self:seat_capabilities(present, read_u32(m, 0)) end
 		end)
 	end
+	local extents = conn:global("zxdg_output_manager_v1")
+	self.extents = extents and conn:bind(extents, 2) or nil
 	conn:each_global("wl_output", function(g) self:add_output(g) end, function(g) self:remove_output(g) end)
-	-- What the screens are called.
-	local screen = places.screen(where)
-	if screen then conn:roundtrip() end
+	-- What the screens are called, and how large they are.
+	local size = opts.size
+	if places.screen(where) or size then conn:roundtrip() end
+	if size then surface:resize(size(self:room())) end
 	self:hear_surface()
 	self:take_place()
 	while not self.configured and not self.is_waiting and not conn.dead do conn:dispatch(-1) end
@@ -454,6 +459,9 @@ function Window:toplevel_event(opcode, m)
 		self.pending = { w = read_i32(m, 0), h = read_i32(m, 4), constrained = constrained }
 	elseif opcode == 1 then
 		push(self.queue, { type = "close" })
+	elseif opcode == 2 then -- configure_bounds
+		local w, h = read_i32(m, 0), read_i32(m, 4)
+		self.bounds = w > 0 and h > 0 and { w = w, h = h } or nil
 	end
 end
 
@@ -464,13 +472,17 @@ function Window:configure(m)
 	local p = self.pending
 	self.pending = nil
 	if p then self.constrained = p.constrained end
-	if p and p.w > 0 and p.h > 0 then self:shown_as(p.w, p.h) else self:shown_as(nil, nil) end
+	local fit = self.opts.fit
+	if p and p.w > 0 and p.h > 0 then
+		if fit and not p.constrained then return self:shown_as(fit(p.w, p.h)) end
+		self:shown_as(p.w, p.h)
+	else self:shown_as(nil, nil) end
 end
 
 function Window:add_output(global)
 	--: is(global, wire.Global)
 	local id, version = self.conn:bind(global, 4)
-	local output = { global = global, id = id, version = version, scale = 1, name = nil }
+	local output = { global = global, id = id, version = version, scale = 1, name = nil, extent = nil }
 	--: is(output, surfaces.Output)
 	self.conn:adopt(id, function(opcode, m)
 		if opcode == 3 then
@@ -480,7 +492,32 @@ function Window:add_output(global)
 		elseif opcode == 2 then self:look_for_screen() end
 	end)
 	self.outputs[id] = output
+	local extents = self.extents
+	if not extents then return end
+	local own = self.conn:new_id()
+	self.conn:send(extents, 1, u32(own) .. u32(id)) -- get_xdg_output
+	self.conn:adopt(own, function(opcode, m)
+		if opcode == 1 then output.extent = { w = read_i32(m, 0), h = read_i32(m, 4) } end -- logical_size
+	end)
 end
+
+-- The part of a screen that a window has, where nobody says how much there is beside panels.
+local MOST = 0.9
+
+function Window:room()
+	local bounds = self.bounds
+	if bounds then return bounds.w, bounds.h end
+	local on = self.surface.last_on
+	local extent = on and on.extent
+	-- Before it's anywhere: it can come to the smallest.
+	if not extent then for _, output in pairs(self.outputs) do
+		local one = output.extent
+		if one and (not extent or one.w * one.h < extent.w * extent.h) then extent = one end
+	end end
+	if not extent then return nil, nil end
+	return floor(extent.w * MOST), floor(extent.h * MOST)
+end
+--: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
 
 function Window:remove_output(global)
 	for id, output in pairs(self.outputs) do
