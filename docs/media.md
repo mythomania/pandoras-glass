@@ -638,10 +638,29 @@ Yes on this machine, with a few pictures ahead, on films of five seconds that I 
 
 ## 6. What is built of FFmpeg
 
+There are two builds of the same version, with the same functions, so `lua/c/ffmpeg.lua` is for both:
+
+- **The small one, `ffmpeg_small`, comes with the program** and reads pictures and songs. Of films it only sees that they are films.
+- **The full one, `ffmpeg`, is for films.** It's too large to come with the program, so it's built on the person's computer by `tools/films.sh`, in a few minutes, and lies in their data folder
+  (`~/.local/share/everything/libraries`), named by its SHA-256. Until it's taken out of git, the one in `native/` is used where that isn't there.
+
+`lua/film/libraries.lua` finds them. Each file is opened with the small one first, which takes 15 ms. Only if that sees pictures that aren't a cover, or can't read something, does the full one get
+the file. If it isn't there, no process is started for it, and the person is told how to get it. For ARM there's no small one yet, so there the full one does everything.
+
+The full one is only used if it has exactly the bytes that we know. That works as builds are reproducible: `tools/films.sh` builds in an Alpine Linux of its own, always with the same
+compiler, and the same bytes came out in four builds. [T] If Alpine changes that compiler, the script says that something else came out. Then the known checksum has to be changed, or Alpine's packages kept.
+
+| For x86_64, stripped | Size | Packed (gzip) |
+|---|---|---|
+| **`ffmpeg_small`: pictures and songs**, with `libdav1d` for AVIF, and zlib | 5.8 MB [T] | 2.4 MB [T] |
+| the same for aarch64, built but never run | 3.9 MB [T] | |
+| **`ffmpeg`: all of FFmpeg's own decoders and readers**, `libdav1d` for AV1, as FFmpeg's own decoder only works with a graphics card [R], and zlib | 23.9 MB [T] | 10.2 MB [T] |
+| the same for aarch64 | 15.9 MB [T] | |
+
+Others that were measured:
+
 | For x86_64, stripped | Size |
 |---|---|
-| **`native/linux-x86_64/libffmpeg.so`: all of FFmpeg's own decoders and readers**, `libdav1d` for AV1, as FFmpeg's own decoder only works with a graphics card [R], and zlib | 23.8 MB [T] |
-| the same for aarch64 | 15.9 MB [T] |
 | only the formats that people have, without `libdav1d` | 11.7 MB [T] |
 | everything that FFmpeg has, as Alpine ships it, with filters | 33 MB [T], and the libraries that it needs |
 | for writing: Opus 0.5, SVT-AV1 7.7, libvpx 3.3 | 11.5 MB [T] |
@@ -649,7 +668,9 @@ Yes on this machine, with a few pictures ahead, on films of five seconds that I 
 
 The other libraries in `native/` are 5.9 MB for each architecture.
 
-- **Read:** everything that FFmpeg can by itself. In a locked process a rare decoder costs size and little else, and so nobody has to ask for a format
+- **The small one plays** MP3, MP2, AAC, ALAC, FLAC, Opus, Vorbis, WavPack, Monkey's Audio, AC-3, E-AC-3, WMA 1 and 2, and the usual kinds of WAV and AIFF, from their own files and from MP4, Matroska, WebM, Ogg and
+  CAF. All of these were played with it. [T] What else is sound, such as DTS, needs the full one.
+- **The full one reads** everything that FFmpeg can by itself. In a locked process a rare decoder costs size and little else, and so nobody has to ask for a format
   first. zlib is for PNG and compressed tracks in Matroska. It's the version that `native/` has already, linked in.
 - **One library**, made of FFmpeg's and the two others, that shows FFmpeg's public functions and nothing else. It needs the C library only.
 - **What we change in it** is in `tools/ffmpeg.patch`, the limit for JPEG and PNG (section 1), **and what we add** in `tools/comb.c`, for interlaced films. That makes it 24 KB larger. The LGPL
