@@ -9,6 +9,7 @@ local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local readings = require("picture.metadata.reading")
 local recognizing = require("media.recognizing")
+local removing = require("picture.metadata.removing")
 local results = require("results")
 local shown = require("ui.shown")
 local solids = require("picture.solid")
@@ -48,6 +49,7 @@ end
 
 return function(o)
 	--: is(o, Options)
+	local without = removing({ reading = o.reading, open = o.open, png = o.png })
 	-- open: as of_content.
 	local function opened_of(picture, bytes, open)
 		--: is(picture, pictures.Picture); is(bytes, String); is(open, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}))
@@ -88,7 +90,7 @@ return function(o)
 						give(o.png(image, nil, nil, { chunks = chunks, is_straight = is_exact, has_color = nil }), lost and "Not all metadata was kept: " .. lost or nil)
 					end)
 				end)
-			end, close = function() picture:close() end }
+			end, without = function(part, give) without(bytes, part, function(new, is_png, said) give(new, is_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new
 	end

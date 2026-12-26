@@ -6,6 +6,7 @@
 --   exact(json) -> the same with integers of 16 digits or more as texts, as a Number would lose their last digits. ComfyUI's seeds have up to 20
 --   add(entries, name, value): adds a text unless the value is nil or empty
 --   write(entries) -> JSON. A name that is there twice gets a number
+local bytes = require("picture.metadata.bytes")
 local json = require("web.json")
 
 local M = {}
@@ -22,7 +23,7 @@ end
 
 function M.text(name, value)
 	--: is(name, String); is(value, String)
-	return { name = name, source = json.text(value), entries = nil }
+	return { name = name, source = json.text(bytes.text(value)), entries = nil }
 end
 --: is_function(M.text, { String, String }, { Entry })
 
@@ -67,7 +68,7 @@ end
 
 function M.json_of(text)
 	--: is(text, String)
-	text = without_nan(text)
+	text = without_nan(bytes.text(text))
 	return json.read(text) ~= nil and text or nil
 end
 --: is_function(M.json_of, { String }, { Optional(String) })
@@ -90,10 +91,11 @@ local function write(entries, indent)
 	if #entries == 0 then return "{}" end
 	local out, taken = {}, {} --: is(out, List(String)); is(taken, Set(String))
 	for i, one in ipairs(entries) do
-		local name, count, inside = one.name, 1, one.entries
+		local own_name, count, inside = bytes.text(one.name), 1, one.entries
+		local name = own_name
 		while taken[name] do
 			count = count + 1
-			name = one.name .. " (" .. count .. ")"
+			name = own_name .. " (" .. count .. ")"
 		end
 		taken[name] = true
 		out[i] = indent .. INDENT .. json.text(name) .. ": " .. (inside and write(inside, indent .. INDENT) or one.source or "null")

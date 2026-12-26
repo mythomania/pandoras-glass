@@ -7,6 +7,7 @@
 --     show(part or nil, timers, told) -> Showing: that part of it, or all. told(): `solid` is known now
 --     again(around, is_anew, hear): looks at the file again. is_anew: it's opened again even if the file is the same
 --     png(part, give): give(png, lost): that part as a PNG file, or nil. lost: which metadata of the picture isn't in it, for the person, or nil
+--     without(part or nil, give): that part, or all, without metadata: give(content, is_png, said), as picture.metadata.removing tells it; nil: not here
 --   Again: opened: another picture is there now. gone: why the file can't be read. why: it can be read, but not shown. Nothing: the picture is the same
 --   Showing: solid: for an animated picture with transparency, as picture.solid
 local changes = require("things.changes")
@@ -28,7 +29,7 @@ local way = require("everything.way")
 --: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }) }
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, exact = Optional(String), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), png = Function({ Part, Function({ Optional(String), Optional(String) }, {}) }, {}), close = Function({}, {}) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, exact = Optional(String), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), png = Function({ Part, Function({ Optional(String), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), Function({ Optional(String), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener }
 
@@ -297,7 +298,15 @@ return function(o)
 						return { says = solid_number .. (all.is_known() and " known " or " ") .. x .. " " .. y .. " " .. scale .. " " .. w .. " " .. h, rects = function() return all.rects(x, y, scale, NEAR, w, h) end }
 					end,
 					actions = function()
-						if not is_cropped() then return {} end
+						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
+						if without then rest[1] = { id = "save_without_metadata", needs = {}, run = function(_, context)
+							without(is_cropped() and part or nil, function(new, is_png, said)
+								local stem, ending = around.thing.name:match("^(.+)%.([^.]+)$")
+								if new then around.add((stem or around.thing.name) .. " without metadata" .. (is_png and ".png" or ending and "." .. ending or ""), new, said) else around.say(said) end
+								context.finish()
+							end)
+						end } end
+						if not is_cropped() then return rest end
 						local out = { { id = "discard", needs = {}, run = function(_, context)
 							crop(whole)
 							context.finish()
@@ -307,6 +316,7 @@ return function(o)
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))
+						for _, one in ipairs(rest) do out[#out + 1] = one end
 						local exact = picture.exact
 						if exact then out[#out + 1] = { id = "save", needs = {}, run = function(_, context)
 							save(exact)

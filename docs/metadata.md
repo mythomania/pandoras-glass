@@ -29,7 +29,7 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 
 ## Showing
 
-"Show metadata" in the menu and the command palette opens a window with the metadata as a tree, the same view that JSON files have. It's a window of its own, so that a prompt can be read beside its image. It's also available for images in a folder.
+"Show metadata" (Alt+Enter or Ctrl+I) in the menu and the command palette opens a window with the metadata as a tree, the same view that JSON files have. It's a window of its own, so that a prompt can be read beside its image. It's also available for images in a folder.
 
 - The tree shows JSON that is made from the metadata: first what people look for (prompt, camera, date taken, location, description), then everything that the file contains, by source.
 - Values are written for people: `1/250 s`, `f/2.8`, `Jul 4, 2024 18:30:05`.
@@ -41,12 +41,14 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 
 Before this, cropping lost all metadata: "Save a copy" wrote a PNG without it. "Save" wasn't offered for a PNG with text, because it would have been lost.
 
-Now a cropped image keeps EXIF (`eXIf`), XMP, texts and IPTC. A color profile isn't kept, because the pixels are converted to sRGB. Changed or removed, because it's no longer true:
+Now a cropped image (`cropping.lua`) keeps EXIF (`eXIf`), XMP, texts and IPTC. A color profile isn't kept, because the pixels are converted to sRGB. Changed or removed, because it's no longer true:
 
 - orientation (already applied), dimensions, and the subject area
 - the thumbnail, which would still show what was cropped off
 - in XMP: thumbnails, face regions and extended XMP (such as depth maps)
 - Content Credentials (C2PA), whose signature wouldn't match any more, and the modification time of a PNG
+
+"Save" is now offered for PNGs with text, EXIF or XMP, too. Their pixels are written exactly as they were.
 
 Cropping destroys stealth metadata, so its text is stored as PNG text with the same names.
 
@@ -54,7 +56,7 @@ EXIF is changed in place, so that all offsets stay valid, including those in the
 
 ## Removing
 
-"Save a copy without metadata" writes a new file beside the original. The original isn't changed. The pixels aren't encoded again, except as noted below.
+"Save a copy without metadata" (`removing.lua`) writes a new file beside the original, which can be undone. The original isn't changed. If the image is cropped, the copy is of what is seen, as a PNG. The pixels aren't encoded again, except as noted below.
 
 | Format | Kept | Everything else is removed |
 |---|---|---|
@@ -67,9 +69,11 @@ EXIF is changed in place, so that all offsets stay valid, including those in the
 
 - **Orientation** is kept: if it isn't the usual one, a new EXIF block with only the orientation is written.
 - **Stealth metadata:** if the signature is found, the pixels are decoded, the bits are cleared, and the result is written as a PNG. No color changes by more than 1 of 255. This doesn't work for animated images, which fail with that reason.
-- **Afterwards the new file is read again.** If any metadata is found in it, nothing is saved.
+- **Afterwards the new file is read again.** If any metadata is found in it, or it isn't an image of the same size, nothing is saved.
 - A message says what was removed, such as "Removed: location, camera, prompt".
 - **Not covered:** what can be seen in the image, watermarks in the pixels, and other ways of hiding data in them.
+
+- An image from a camera set to Adobe RGB may say so only in EXIF. The app doesn't use that, and other programs may show the copy with slightly different colors.
 
 ## Finding (not built)
 

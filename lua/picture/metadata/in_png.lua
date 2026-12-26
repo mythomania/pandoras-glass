@@ -3,7 +3,7 @@
 --   png(inflate) -> a Container (metadata.containers); besides:
 --     chunks(bytes, at) -> the chunks from there on, up to IEND. Raises an error at the first one that is cut off, unless `failed` is given: then it's called with the reason
 --     read_chunks(found, chunks)
---     kept(bytes) -> the chunks that say how the pixels are to be understood, for a file with the same pixels: colors and pixel density
+--     kept(bytes) -> the chunks that say how the pixels are to be understood, for a file with the same pixels: colors and pixel density. Of a file that is cut off, those that are there
 --   chunk(kind, data): one that draw.png_file writes
 local bytes = require("picture.metadata.bytes")
 local founds = require("picture.metadata.found")
@@ -108,7 +108,7 @@ end
 function M.kept(s)
 	--: is(s, String)
 	local out = {} --: is(out, List(Chunk))
-	for _, one in ipairs((M.chunks(s, 9, nil))) do
+	for _, one in ipairs((M.chunks(s, 9, function() end))) do
 		if COLORS[one.kind] or one.kind == "pHYs" then out[#out + 1] = { kind = one.kind, data = part(s, one.at + 8, one.size) } end
 	end
 	return out
