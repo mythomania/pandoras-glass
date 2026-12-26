@@ -277,6 +277,7 @@ function want_pictures(self)
 		--: is(why, Optional(String))
 		got(self, picture, why)
 	end
+	--: is(done, films.Shown)
 	local at = position(self)
 	if not last then
 		self.asking_picture = film:picture(at + self.leaves_out, done, self.size)
@@ -444,7 +445,7 @@ function start(self)
 			--: is(count, Number)
 			return take(self, from + at, count)
 		end
-		--: is_function(read, { Number, Number }, { Optional(memories.Floats) })
+		--: is(read, stretch.Take)
 		local heard = { rate = sound.rate, channels = sound.channels, count = nil, read = speed == 1 and read or stretch(opts.memory, sound.rate, sound.channels, speed, read) }
 		--: is(heard, outputs.Sound)
 		local how = { volume = self.volume, from = nil }

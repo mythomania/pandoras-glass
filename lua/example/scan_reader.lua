@@ -21,7 +21,7 @@ function M.read(store, id, width, height, ended)
 	--: is(store, stores.Store)
 	--: is(id, String)
 	--: is(width, Number); is(height, Number)
-	--: is(ended, Function({ Optional(String) }, {}))
+	--: is(ended, stores.Ended)
 	local areas = {}
 	--: is(areas, List(places.Area))
 	for i, line in ipairs(LINES) do

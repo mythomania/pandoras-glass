@@ -51,10 +51,9 @@ local PACKED_FROM = 1000
 --: local Header = http.Header
 --: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
 --: Listener = { port = Number, close = Method({}, {}) }
---: Listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) })
 --: Content = { type = String, body = String, keep = Optional(Boolean) }
 --: First = Function({ List(String) }, { String })
---: Options = { listen = Listen, wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: Options = { listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
 --: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {

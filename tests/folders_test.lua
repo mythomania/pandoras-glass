@@ -123,6 +123,8 @@ function CHECKS.what_was_added_is_there(world, own, eq)
 	assert(ago > -5 and ago < 60, "changed " .. ago .. " s ago")
 	eq(read(world, add(world, folder, "empty", "")), "")
 	eq(names(world, folder), "file " .. name .. ", file empty")
+	eq(found.is_same_as(file), true)
+	eq(found.is_same_as(list(world, folder).empty), false)
 end
 
 function CHECKS.nothing_is_overwritten(world, own, eq)
@@ -171,6 +173,8 @@ function CHECKS.folders_in_folders(world, own, eq)
 	add(world, deep, "b", "2")
 	add(world, folder, "in ner 2", "beside it")
 	eq(names(world, folder), "file in ner 2, folder in ner")
+	eq(list(world, folder)["in ner"].is_same_as(inner), true)
+	eq(deep.is_same_as(inner), false)
 	inner = list(world, folder)["in ner"]
 	eq(names(world, inner), "file a, folder deep")
 	eq(read(world, list(world, list(world, inner).deep).b), "2")
@@ -466,7 +470,7 @@ function M.a_disk_whose_process_ends()
 	local world = neighbors.new(support)
 	local folder, eq = world.folder(world.directory().path), support.eq
 	local function kill()
-		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if tr '\0' ' ' < $p/cmdline 2>/dev/null | grep -q "disk_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
+		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if { tr '\0' ' ' < $p/cmdline; } 2>/dev/null | grep -q "disk_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
 		assert(ok and printed == "killed", printed)
 	end
 	add(world, folder, "a", "1")

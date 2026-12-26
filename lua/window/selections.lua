@@ -32,7 +32,6 @@ local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.rea
 -- Only of what is dragged: take(type) says that it would be taken here, as that type; nil: it wouldn't. done(): all that was wanted is read.
 --: Given = { types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), take = Function({ Optional(String) }, {}), done = Function({}, {}) }
 
---: OnDrag = Function({ String, Given, Number, Number, Number }, {})
 
 --: Kind = { global = String, version = Number, set_selection = Number, receive = Number, offer_destroy = Number, ev_send = Number, ev_cancelled = Number, ev_selection = Number, ev_enter = Optional(Number) }
 -- offers: the mime types of each. offer: the one that is the selection now.
@@ -116,7 +115,7 @@ end
 --: is_function(read, { Selections, Selection, Number, String, Function({ Optional(String) }, {}) }, {})
 
 function Selections:hear(on_drag)
-	--: is(on_drag, OnDrag)
+	--: is(on_drag, Function({ String, Given, Number, Number, Number }, {}))
 	self.on_drag = on_drag
 end
 
@@ -315,7 +314,7 @@ function M.new(conn, seat, pipes, later)
 	--: is(all, Map(String, Selection))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end }, Selections)
 	--: is(self.over, Optional(Over))
-	--: is(self.on_drag, OnDrag)
+	--: is(self.on_drag, Function({ String, Given, Number, Number, Number }, {}))
 	for which, k in pairs(KINDS) do
 		local global = conn:global(k.global)
 		if global then

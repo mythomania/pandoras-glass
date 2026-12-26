@@ -83,8 +83,7 @@ Request.__index = Request
 local function new_request() return setmetatable({ is_cancelled = false }, Request) end
 function Request:cancel() self.is_cancelled = true end
 
---: Start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) })
---: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Start, now_ms = Function({}, { Number }) }
+--: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
 --: From = { path = Optional(String), bytes = Optional(String) }
 --: extends(From, source.From)
 --: Size = { width = Number, height = Number }

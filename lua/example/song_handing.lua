@@ -71,7 +71,7 @@ end
 --: is_function(M.left, { Number, Number, Number }, { Optional(String) })
 
 local function told(ended, why)
-	--: is(ended, handed_out.End)
+	--: is(ended, Function({ handed_out.Ended }, {}))
 	--: is(why, Optional(String))
 	if why then ended({ is = "refused", why = why }) else ended({ is = "done" }) end
 end

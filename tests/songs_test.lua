@@ -23,8 +23,7 @@ local tree = require("ui.tree")
 local trials = require("ui.trial")
 local things = require("things.store")
 
---: Root = Function({ String }, { elements.Element })
---: Window = { name = String, root = Root, kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
+--: Window = { name = String, root = Function({ String }, { elements.Element }), kept = keeping.Kept, view = song_view.View, closed = Function({}, {}) }
 --: Program = { windows = List(Window), out = Function({}, { song_opened.Windows }) }
 --: Options = { person = elements.Person, songs = handings.Source, opened = handings.Opened, storing = handings.Storing, saved = Optional(song_opened.Windows), now_ms = Function({}, { Number }), open = Function({ Window }, {}), handed = Optional(Function({ handed_out.Songs }, { handed_out.Songs })) }
 -- What a test uses of the songs, in the name of the windows.

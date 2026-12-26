@@ -21,7 +21,6 @@ local results = require("results")
 --: Options = { tools = Tools, look = Function({ results.Told(folders.File) }, { results.Running }) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
---: Fail = Function({ results.Trouble }, {})
 -- One in the archive, as its directory describes it (section 4.3.12). path: with "/" at the end for a folder. at: where it begins; next_at: where what follows begins
 -- when: its time as it's written, 4 bytes. new_path: what it's to be called. new: all of one that isn't there yet
 --: Entry = { path = String, made_by = Number, needs = Number, flags = Number, method = Number, when = String, crc = Number, packed_bytes = Number, size = Number, extra = String, comment = String, inner = Number, outer = Number, at = Number, next_at = Number, new_path = Optional(String), new = Optional(List(String)) }
@@ -125,11 +124,12 @@ return function(options)
 	local M = {}
 	-- What each folder's paths begin with, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
+	local files = weak_map() --: is(files, Map(folders.File, String))
 
 	-- fail or next_ once each: next_ with the archive as it is now
 	local function read(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Directory }, {}))
 		steps.now(options.look(function(looked)
 			if looked.is ~= "done" then return fail(looked) end
@@ -188,7 +188,7 @@ return function(options)
 		--: is(archive, folders.File)
 		--: is(segments, List(Segment))
 		--: is(take, Function({ String, results.Told(Nothing) }, { Running }))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		-- Those that follow each other are read at once, and short ones go together.
 		local merged, total = {}, 0
@@ -251,7 +251,7 @@ return function(options)
 	local function write(steps, directory, fail, next_)
 		--: is(steps, results.ProgressingSteps)
 		--: is(directory, Directory)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		local archive, entries = directory.archive, directory.entries
 		local segments, listed, at = {}, {}, directory.first_at
@@ -275,6 +275,7 @@ return function(options)
 				--: is(result, results.Result(folders.File))
 				if result.is == "done" then next_() else fail(result) end
 			end
+			--: is(replaced, results.Told(folders.File))
 			if at <= PIECE or not in_pieces then
 				local whole = {}
 				--: is(whole, List(String))
@@ -355,7 +356,7 @@ return function(options)
 	-- edit(directory) -> what next_ gets once the archive has it, or nil and why not
 	local function change(edit, told, next_)
 		--: is(edit, Function({ Directory }, { Optional(Entry), Optional(String) }))
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Entry }, {}))
 		local steps = results.steps_with_progress()
 		queue[#queue + 1] = function(done)
@@ -377,7 +378,7 @@ return function(options)
 		tools.wake(work, tools.now_ms())
 		return steps.running
 	end
-	--: is_function(change, { Function({ Directory }, { Optional(Entry), Optional(String) }), Fail, Function({ Entry }, {}) }, { Running })
+	--: is_function(change, { Function({ Directory }, { Optional(Entry), Optional(String) }), Function({ results.Trouble }, {}), Function({ Entry }, {}) }, { Running })
 
 	local function name_of(path)
 		--: is(path, String)
@@ -416,7 +417,7 @@ return function(options)
 		--: is(path, String)
 		--: is(mode, Number)
 		--: is(content, String)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Entry }, {}))
 		local packed, packed_bytes, crc, at = {}, 0, 0, 0
 		--: is(packed, List(String))
@@ -455,7 +456,7 @@ return function(options)
 		--: is(steps, results.ProgressingSteps)
 		--: is(directory, Directory)
 		--: is(entry, Entry)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
 		local name, archive = name_of(entry.path), directory.archive
 		if entry.flags % 2 == IS_ENCRYPTED then return fail(results.failed(name .. " is encrypted")) end
@@ -512,7 +513,7 @@ return function(options)
 		--: is(path, String)
 		--: is(entry, Optional(Entry))
 		--: is(to, String)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Entry }, {}))
 		local problem = folders.problem_of_name(name_of(to))
 		if problem then
@@ -542,17 +543,17 @@ return function(options)
 			next_(renamed)
 		end)
 	end
-	--: is_function(rename, { String, Optional(Entry), String, Fail, Function({ Entry }, {}) }, { Running })
+	--: is_function(rename, { String, Optional(Entry), String, Function({ results.Trouble }, {}), Function({ Entry }, {}) }, { Running })
 	-- nil, and `told`, if it's of another archive
 	local function into(place, told)
 		--: is(place, folders.NewPlace)
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		local own = places[place.folder]
 		if own then return own .. place.name end
 		tools.wake(function() told(results.failed("that folder isn't in this archive")) end, tools.now_ms())
 		return nil
 	end
-	--: is_function(into, { folders.NewPlace, Fail }, { Optional(String) })
+	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}) }, { Optional(String) })
 
 	-- before: what it replaces, or nil if there has to be nothing
 	local function put(path, mode, content, before, told, next_)
@@ -560,7 +561,7 @@ return function(options)
 		--: is(mode, Number)
 		--: is(content, String)
 		--: is(before, Optional(Entry))
-		--: is(told, Fail)
+		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Entry }, {}))
 		local steps = results.steps_with_progress()
 		pack(steps, path, mode, content, told, function(new)
@@ -586,7 +587,7 @@ return function(options)
 		end)
 		return steps.running
 	end
-	--: is_function(put, { String, Number, String, Optional(Entry), Fail, Function({ Entry }, {}) }, { Running })
+	--: is_function(put, { String, Number, String, Optional(Entry), Function({ results.Trouble }, {}), Function({ Entry }, {}) }, { Running })
 
 	function M.file(entry)
 		--: is(entry, Entry)
@@ -614,7 +615,7 @@ return function(options)
 			return rename(path, entry, to, told, function(now) told(results.done(M.file(now))) end)
 		end
 		--: is_function(renamed, { String, results.Told(folders.File) }, { Running })
-		return { is = "file", name = name, size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra), is_program = mode % 128 >= 64,
+		local own = { is = "file", name = name, is_same_as = function(other) return files[other] == path end, size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra), is_program = mode % 128 >= 64,
 			read = function(told) return content_of(false, told) end,
 			read_part = function(range, told)
 				local function cut(content)
@@ -656,7 +657,9 @@ return function(options)
 					if found then found.outer, found.made_by = all * 65536 + found.outer % 65536, 3 * 256 + found.made_by % 256 end
 					return found, why
 				end, told, function(now) told(results.done(M.file(now))) end)
-			end }
+			end } --: is(own, folders.File)
+		files[own] = path
+		return own
 	end
 	--: is_function(M.file, { Entry }, { folders.File })
 
@@ -678,7 +681,7 @@ return function(options)
 			return rename(path, nil, to, told, function() told(results.done(M.subfolder(to))) end)
 		end
 		--: is_function(renamed, { String, results.Told(folders.Subfolder) }, { Running })
-		local own = folders.subfolder(name, M.folder(path .. "/"), function(told)
+		local own = folders.subfolder(name, M.folder(path .. "/"), function(other) return places[other] == path .. "/" end, function(told)
 			return change(function(directory)
 				local found = nil
 				--: is(found, Optional(Entry))
@@ -703,7 +706,7 @@ return function(options)
 		--: is(path, String)
 		local function problem_of(name, told)
 			--: is(name, String)
-			--: is(told, Fail)
+			--: is(told, Function({ results.Trouble }, {}))
 			local problem = folders.problem_of_name(name)
 			if not problem then return false end
 			local why = results.failed(problem)

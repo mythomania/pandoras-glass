@@ -29,13 +29,12 @@ local services = require("net.service")
 -- What the server says of a mail that was added: message_id, and with UIDPLUS also where it is.
 --: Added = { message_id = String, validity = Optional(Number), number = Optional(Number) }
 -- What a mailbox has to know of the account that it is in.
---: Surroundings = { is_for = Purpose, name_of = Function({ mails.Mailbox }, { Optional(String) }), trash = Function({}, { Optional(String) }), add_draft = Optional(Function({ String, mails.NewMail, Fail, Function({ Added }, {}) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
+--: Surroundings = { is_for = Purpose, name_of = Function({ mails.Mailbox }, { Optional(String) }), trash = Function({}, { Optional(String) }), add_draft = Optional(Function({ String, mails.NewMail, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Mail = mails.Mail
 --: local Mailbox = mails.Mailbox
 --: local Json = json.Json
---: Fail = Function({ results.Trouble }, {})
 
 -- How many mails are told at a time, and when to look again if the server refused to show the mailbox.
 local PART, AGAIN_MS = 50, 60000
@@ -211,7 +210,7 @@ local function mailbox_of(options, surroundings)
 	-- Opens the mailbox unless it is.
 	local function open(steps, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Number }, {}))
 		local follow = connection.follow
 		if follow and not is_watched then
@@ -253,7 +252,7 @@ local function mailbox_of(options, surroundings)
 	local function open_again(steps, before, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(before, Number)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		open(steps, fail, function(now)
 			if now ~= before then return tools.wake(function() fail(results.failed("the server has forgotten which mail this was")) end, tools.now_ms()) end
@@ -266,7 +265,7 @@ local function mailbox_of(options, surroundings)
 		--: is(steps, results.Steps)
 		--: is(numbers, List(Number))
 		--: is(wanted, List(Json))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Map(Number, Map(String, Json)) }, {}))
 		--: is(progress, Optional(Function({ Number, Optional(Number) }, {})))
 		if #numbers == 0 then return next_({}) end
@@ -281,7 +280,7 @@ local function mailbox_of(options, surroundings)
 		--: is(steps, results.Steps)
 		--: is(own, Number)
 		--: is(numbers, List(Number))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Mail) }, {}))
 		fetch(steps, numbers, { "UID", "FLAGS", "INTERNALDATE", "ENVELOPE" }, fail, function(found)
 			local all = {}
@@ -298,7 +297,7 @@ local function mailbox_of(options, surroundings)
 	local function search(steps, keys, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(keys, List(Json))
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(Number) }, {}))
 		-- What came since isn't found until the server has told of it, which it may put off until it's asked (RFC 9051, section 7).
 		steps.now(imap.noop(connection, {}, function(news, noticed)
@@ -327,7 +326,7 @@ local function mailbox_of(options, surroundings)
 		--: is(sign, String)
 		--: is(flags, List(Json))
 		--: is(steps, results.Steps)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		open_again(steps, own, fail, function()
 			steps.now(imap.uid_store(connection, { ["sequence-set"] = ("%d"):format(number), ["store-att-flags"] = { word = sign, FLAGS = { [".SILENT"] = nil, word = items(flags) } } }, function(answer, outcome)
@@ -338,6 +337,8 @@ local function mailbox_of(options, surroundings)
 		end)
 	end
 
+	-- Which each is that was given out.
+	local known = weak_map() --: is(known, Map(Mail, String))
 	function M.mail(own, number, about)
 		--: is(own, Number)
 		--: is(number, Number)
@@ -431,7 +432,8 @@ local function mailbox_of(options, surroundings)
 		local flagged = nil
 		--: is(flagged, Optional(Boolean))
 		if can_flag then flagged = is_flagged end
-		return { sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
+		local place = own .. "/" .. number
+		local made = { is_same_as = function(other) return known[other] == place end, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
 			subject = message.words(text(field(envelope, "env-subject"))), message_id = text(field(envelope, "env-message-id")), arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
 			is_flagged = flagged, labels = labels,
 			set_labels = can_label and set_labels or nil, move_to = move_to, move_to_trash = move_to_trash,
@@ -462,7 +464,9 @@ local function mailbox_of(options, surroundings)
 					end))
 				end)
 				return steps.running
-			end or nil }
+			end or nil } --: is(made, Mail)
+		known[made] = place
+		return made
 	end
 	--: is_function(M.mail, { Number, Number, Map(String, Json) }, { Mail })
 
@@ -649,7 +653,7 @@ local function account(options)
 		--: is(from, mails.Person)
 		--: is(name, String)
 		--: is(mail, mails.NewMail)
-		--: is(fail, Fail)
+		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ Added }, {}))
 		local bytes = message.write(mail, from, { unix_time = tools.unix_time(), unique = hash.hex(tools.random(16)), shows_hidden = true })
 		return imap.append(own, { mailbox = name, ["flag-list"] = { "\\Draft", "\\Seen" }, ["date-time"] = nil, literal = bytes }, outcomes.expect(true, fail, function(answer)
@@ -658,7 +662,7 @@ local function account(options)
 			next_({ message_id = bytes:match("\r\nMessage%-ID: (%S+)\r\n") or "", validity = schema.number(field(at, "nz-number")), number = schema.number(field(at, "append-uid")) })
 		end))
 	end
-	--: is_function(add_draft, { mails.Person, String, mails.NewMail, Fail, Function({ Added }, {}) }, { Running })
+	--: is_function(add_draft, { mails.Person, String, mails.NewMail, Function({ results.Trouble }, {}), Function({ Added }, {}) }, { Running })
 
 	-- The same as long as nothing is different, so that its connection stays.
 	function M.mailbox(name, is_for)
