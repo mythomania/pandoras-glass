@@ -21,7 +21,7 @@ local taking = require("loose.taking")
 local telling = require("loose.telling")
 
 --: Options = { keeper = stores.Keeper, tell = Function({ Function({ telling.Told }, {}), Optional(String) }, {}), unix_time = Function({}, { Number }), log = Function({ String }, {}) }
--- path: of its bytes, which nobody may write to; nil if it's a text or has none. sets, to: of a tool.
+-- width, height: 1 if nobody knows. path: of its bytes, which nobody may write to; nil if it's a text or has none. sets, to: of a tool.
 --: Item = { id = String, shows = String, title = Optional(String), text = Optional(String), type = Optional(String), path = Optional(String), size = Number, width = Number, height = Number, length = Optional(Number), crop = Optional(pictures.Part), when_done = Optional(String), sets = Optional(String), to = Optional(String) }
 --: View = { id = String, item = String }
 --: Undoing = { says = Function({}, { Optional(String), Optional(String) }), step = Function({ Boolean }, {}) }
@@ -38,7 +38,7 @@ local HAND = "hand"
 local AUTHOR = { program = "loose", version = "1" }
 --: is(AUTHOR, stores.Author)
 -- What a person reads of what was done.
-local NAMES = { picture = "a picture", sound = "a sound", text = "a text", file = "a file", tool = "a tool" }
+local NAMES = { picture = "a picture", film = "a film", sound = "a sound", text = "a text", file = "a file", tool = "a tool" }
 --: is(NAMES, Map(String, String))
 
 function M.new(o)
@@ -50,9 +50,11 @@ function Holding:item(id)
 	--: is(id, String)
 	local thing = self.person.thing(id)
 	if not thing or thing.is_gone() or thing.text("kind") ~= "item" then return nil end
-	local content, crop = thing.content("content"), thing.text("crop")
+	local content, crop, shows, mime = thing.content("content"), thing.text("crop"), thing.text("shows") or "file", thing.text("type")
+	-- Earlier versions took a song for the picture of its cover, and kept that.
+	if shows == "picture" and mime and mime:find("^audio/") then shows = "sound" end
 	local place = crop and places.read(crop)
-	return { id = id, shows = thing.text("shows") or "file", title = thing.text("title"), text = thing.text("text"), type = thing.text("type"), path = content and self.o.keeper.path_of(content),
+	return { id = id, shows = shows, title = thing.text("title"), text = thing.text("text"), type = mime, path = content and self.o.keeper.path_of(content),
 		size = content and content.size or 0, width = thing.number("width") or 1, height = thing.number("height") or 1, length = thing.number("length"),
 		crop = place and place.area, when_done = thing.text("when_done"), sets = thing.text("sets"), to = thing.text("to") }
 end
