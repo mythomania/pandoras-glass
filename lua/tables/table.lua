@@ -20,7 +20,7 @@
 --   Shape: widths: of columns, in letters. merged: areas shown as one cell, that of their first row and column; rows by their number. rows_in_sight, columns_in_sight: so many of the first ones stay there. hidden: columns. left_out: what the file
 --     has besides that isn't told here
 --   Changes: changed: cells: of which column, what it was and what it's to be. added: values, from the first column on, and the key of the row that they come before, nil: at the end. removed: with some cells as they were
---   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes"; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
+--   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes": size: how many there are if they weren't read, and `bytes` is "" then: nobody can write or copy such a value; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
 --     "2024-01-31T08:00:00", without a time zone; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
 --   All values have an order: nothing, false, true, numbers, moments, texts by their bytes, bytes. A formula counts as its result. A row that has no such column has nothing there
 --
@@ -44,7 +44,7 @@ local M = {}
 
 --: local Running = results.Running
 --: Nothing = { is = "nothing" }
---: Bytes = { is = "bytes", bytes = results.Content(String) }
+--: Bytes = { is = "bytes", bytes = results.Content(String), size = Optional(Number) }
 --: Integer = { is = "integer", digits = results.Content(String) }
 --: Moment = { is = "moment", text = results.Content(String) }
 --: Formula = { is = "formula", source = results.Content(String), result = Optional(Value) }
@@ -159,6 +159,7 @@ function M.same(a, b)
 	if first == nil or second == nil or M.kind(first) ~= M.kind(second) then return false end
 	if type(first) == "table" and type(second) == "table" then
 		if first.is == "formula" and second.is == "formula" then return first.source == second.source end
+		if first.is == "bytes" and second.is == "bytes" then return first.size == second.size and first.bytes == second.bytes end
 	end
 	return M.compare(first, second) == 0
 end
@@ -382,7 +383,7 @@ function M.text(value)
 	elseif type(value) == "number" then return value % 1 == 0 and math.abs(value) < 2 ^ 53 and ("%.0f"):format(value) or ("%.15g"):format(value)
 	elseif type(value) == "boolean" then return tostring(value)
 	elseif value.is == "nothing" then return ""
-	elseif value.is == "bytes" then return ("%d bytes"):format(#value.bytes)
+	elseif value.is == "bytes" then return ("%d bytes"):format(value.size or #value.bytes)
 	elseif value.is == "integer" then return value.digits
 	elseif value.is == "moment" then return (value.text:gsub("T00:00:00$", ""):gsub("T", " "))
 	else return M.text(M.given(value.result)) end
@@ -438,6 +439,9 @@ function M.problem_of(name, kinds, values)
 		local kind, is_there = M.kind(value), false
 		for _, one in ipairs(kinds) do is_there = is_there or one == kind end
 		if not is_there then return ("%s can't hold a value of the kind %s"):format(name, kind) end
+		if type(value) == "table" then
+			if value.is == "bytes" then if value.size then return "bytes that weren't read can't be written" end else continue end
+		end
 		if type(value) == "number" and (value ~= value or value == math.huge or value == -math.huge) then return "this isn't a number that can be written" end
 	end
 	return nil

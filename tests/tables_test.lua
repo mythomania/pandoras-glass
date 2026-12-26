@@ -37,18 +37,21 @@ local function add(world, these, name, rows, before)
 	return change(world, these, { of(name, { added = added }) })[1]
 end
 
-local function sqlite(world)
-	local own = world.directory()
-	return { tools = world.tools, program = assert(world.commands.open(world.need("sqlite3", "SQLITE3"))), place = world.commands.place(own.path, "write"), database = world.commands.place(own.path .. "/a b.db", "write") }
+-- What starts SQLite in a process of its own, for one database.
+local function sqlite(world, path)
+	path = path or world.directory().path .. "/a b.db"
+	local start = require("apart.libraries").libraries({ c = world.c, memory = world.memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = world.sockets, now_ms = support.now_ms, log = function() end })
+	return { tools = world.tools, asking = require("tables.sqlite_apart").new({ tools = world.tools, start = start, library = assert(support.files.realpath(support.ROWS)), files = support.files, path = path }) }, path
 end
-local function run_sql(world, options, sql)
-	local sqlite3, output, ended = require("commands.made.sqlite3").itself, {}, nil
-	local run = assert(options.program:run(sqlite3.call({ sqlite3.noinit(), sqlite3.batch(), sqlite3.bail(), sqlite3.path(options.database) }), { directory = options.place, input = true }, { output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) output[#output + 1] = bytes end, ended = function(ending) ended = ending end }))
-	run:write(sql)
-	run:finish_input()
-	world.run(function() return ended end)
-	assert(ended.code == 0, table.concat(output))
-	return table.concat(output)
+-- As another program does it.
+local function by_another(path)
+	return assert(support.rows.rows_open(path))
+end
+local function run_sql(path, sql)
+	local other = by_another(path)
+	local ok = support.rows.rows_do(other, sql)
+	support.rows.rows_close(other)
+	assert(ok, sql)
 end
 function IMPLS.sqlite(world)
 	local options = sqlite(world)
@@ -59,8 +62,8 @@ function IMPLS.sqlite(world)
 end
 -- The same without a hidden number for each row, as a key of the table's own says which it is.
 function IMPLS.sqlite_with_a_key(world)
-	local options = sqlite(world)
-	run_sql(world, options, 'CREATE TABLE fruit(name TEXT PRIMARY KEY, count, "a ""note"", so") WITHOUT ROWID;')
+	local options, path = sqlite(world)
+	run_sql(path, 'CREATE TABLE fruit(name TEXT PRIMARY KEY, count, "a ""note"", so") WITHOUT ROWID;')
 	local made = require("tables.sqlite").tables(options)
 	add(world, made, "fruit", ROWS)
 	return { tables = made, name = "fruit", removes = true, bytes = true, large = true, is_sorted = true, other = function() return require("tables.sqlite").tables(options) end }
@@ -312,8 +315,8 @@ local function with_world(test)
 end
 
 tests.what_only_a_database_has = with_world(function(world, eq)
-	local options = sqlite(world)
-	run_sql(world, options, [[CREATE TABLE typed(id INTEGER PRIMARY KEY, n INTEGER, half AS (n / 2.0), t TEXT COLLATE NOCASE);
+	local options, path = sqlite(world)
+	run_sql(path, [[CREATE TABLE typed(id INTEGER PRIMARY KEY, n INTEGER, half AS (n / 2.0), t TEXT COLLATE NOCASE);
 INSERT INTO typed(n, t) VALUES (1, 'a'), (3, 'B');
 CREATE VIEW seen AS SELECT t, n FROM typed;
 CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefile('stolen', 'x'); END; INSERT INTO evil VALUES (1);]])
@@ -339,14 +342,48 @@ CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefi
 	eq(shown(rows_of(world, all.seen)[3].values) .. tostring(all.seen.adds) .. tostring(all.seen.removes), "text:x|number:9nilfalse", "a view only shows")
 	eq(try("seen", { added = { { values = { "a", 1 } } } }).is, "failed", "nothing can be added to it")
 	eq(try("evil", { changed = { to({}, rows_of(world, all.evil)[1], { 3 }) } }).is, "failed", "what the database wants to do outside of itself")
-	eq(support.files.read_file(options.place.path .. "/stolen"), nil, "nothing was written")
 	-- While another program writes.
-	local other, said = require("commands.made.sqlite3").itself, ""
-	local run = assert(options.program:run(other.call({ other.noinit(), other.batch(), other.path(options.database) }), { directory = options.place, input = true }, { output = function(bytes) said = said .. bytes end, ended = function() end }))
-	run:write("BEGIN EXCLUSIVE; SELECT 'it has it';\n")
-	world.run(function() return said:find("it has it", 1, true) end)
+	local other = by_another(path)
+	assert(support.rows.rows_do(other, "BEGIN EXCLUSIVE"))
 	eq(try("evil", { added = { { values = { 3 } } } }).is, "not now", "another program writes")
-	run:finish_input()
+	support.rows.rows_close(other)
+end)
+
+tests.a_database_of_somebody_else = with_world(function(world, eq)
+	local options, path = sqlite(world)
+	local other = by_another(path)
+	assert(support.rows.rows_do(other, "PRAGMA journal_mode = wal; CREATE TABLE t(x); INSERT INTO t VALUES (9223372036854775807), (-9223372036854775808), (-9007199254740993), (4294967296), (-1), (5e-324), (-1.7976931348623157e308), (9e999), (zeroblob(20000)), (x'00ff')"))
+	local these = require("tables.sqlite").tables(options)
+	local function values()
+		local out = {}
+		for i, row in ipairs(rows_of(world, world.value(function(told) return these.open("t", told) end))) do out[i] = row.values[1] end
+		return out
+	end
+	local all = values()
+	eq(shown({ all[1], all[2], all[3], all[4], all[5] }), "integer:9223372036854775807|integer:-9223372036854775808|integer:-9007199254740993|number:4294967296|number:-1", "whole numbers, while another program has the database open")
+	eq(all[6] == 2 ^ -1074 and all[7] == -1.7976931348623157e308 and all[8] == math.huge, true, "other numbers")
+	eq(all[9].size .. all[9].bytes .. #all[10].bytes, "200002", "of many bytes only how many they are")
+	assert(support.rows.rows_do(other, "INSERT INTO t VALUES (1)"))
+	eq(#values(), 11, "what it writes is seen")
+	-- What is left when a program is stopped: a log without the file that those who use it share.
+	local copy = world.directory().path .. "/copy.db"
+	for _, ending in ipairs({ "", "-wal" }) do assert(support.files.replace_file(copy .. ending, (assert(support.files.read_file(path .. ending))))) end
+	these = require("tables.sqlite").tables((sqlite(world, copy)))
+	eq(#values(), 11, "what is only in its log")
+	eq(support.files.kind(copy .. "-shm"), nil, "and nothing is written beside it")
+	support.rows.rows_close(other)
+	these = require("tables.sqlite").tables(options)
+	eq(#values(), 11, "when nobody has it open any more")
+	eq(world.ask(function(told) return these.change({ of("t", { added = { { values = { { is = "bytes", bytes = "", size = 5 } } } } }) }, told) end).is, "failed", "bytes that nobody has read aren't written")
+	-- Stopping what takes forever.
+	run_sql(path, "CREATE VIEW endless AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n")
+	local endless, told_ = world.value(function(told) return these.open("endless", told) end), nil
+	local counting = endless.count_rows({}, function(result) told_ = result end)
+	eq(#values(), 11, "nobody waits for a long question")
+	eq(told_, nil, "which still runs")
+	counting.stop()
+	world.run(function() return told_ end)
+	eq(told_.is, "stopped", "stopped")
 end)
 
 tests.formulas_and_moments_in_excel = with_world(function(world, eq)

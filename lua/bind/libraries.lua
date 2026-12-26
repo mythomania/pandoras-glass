@@ -40,7 +40,7 @@ return function(root)
 			claims = { c .. "claims/box3d/checks.claims", c .. "claims/box3d/looked-up.claims" },
 			root = root, kept = c .. "kept/box3d.PLATFORM",
 			builds = { ["linux-x86_64"] = { ["748d4ec6986ac7cb"] = "box3d 0.1.0" }, ["linux-aarch64"] = { ["6ab1e8b80ec3b267"] = "box3d 0.1.0" } } },
-		rows = { name = "rows", version = "rows 3", headers = { "rows.h" },
+		rows = { name = "rows", version = "rows 4", headers = { "rows.h" },
 			directories = { c .. "rows/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/rows/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/rows.PLATFORM", builds = {} },

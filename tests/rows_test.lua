@@ -199,7 +199,7 @@ function T.bytes_that_mean_nothing_are_refused()
 	with_file(function(path)
 		local db = assert(library.rows_open(path))
 		local query = assert(library.rows_prepare(db, "select ?, ?, ?"))
-		eq(library.rows_columns(query), 3) eq(library.rows_version(), "rows-3")
+		eq(library.rows_columns(query), 3) eq(library.rows_version(), "rows-4")
 		local function asked(bytes) return (library.rows_ask(query, memory.view(bytes))) end
 		eq(asked("\0\0\0"), 1)
 		for _, bytes in ipairs({ "\1", "\2\0\0", "\3\0\0", "\3\5\0\0\0abc", "\4\255\255\255\255", "\5", "\255\0" }) do eq(asked(bytes), nil) end

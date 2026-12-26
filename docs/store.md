@@ -156,12 +156,14 @@ hands it to programs; `examples/run.lua` saves its state with it. The test check
 
 **Why SQLite:** the power cuts; changes that needn't wait for the disk; an index of words; any tool opens the file. LMDB reads faster, but only waiting for the disk makes it safe, 6.6 ms for each change, and it took 482 MB for a million things instead of 227. [T] Our own would be a log, a tree and an index, each of which needs years of power cuts.
 
-**`librows.so`** is SQLite 3.55.0 and `tools/rows.c`, 278 lines with eleven functions, which are all it exports, and what cuts texts into pairs of characters for SQLite's index of words (FTS5). `tools/native.sh <out> <target> rows` builds it for both architectures. A statement gets its values as bytes and gives its rows as bytes, so no address of SQLite's
-reaches Lua, and nothing has to be claimed about how long a text lives. All 45 claims are about our own file, and a test compares what they quote with what is there. Whoever changes `data/c/rows/rows.h` or `tools/rows.c` gives `rows_version` another number, looks at the claims, builds, and runs `tools/claims/keep.lua`.
+**`librows.so`** is SQLite 3.55.0 and `tools/rows.c`, 291 lines with twelve functions, which are all it exports, and what cuts texts into pairs of characters for SQLite's index of words (FTS5). `tools/native.sh <out> <target> rows` builds it for both architectures. A statement gets its values as bytes and gives its rows as bytes, so no address of SQLite's
+reaches Lua, and nothing has to be claimed about how long a text lives. All 51 claims are about our own file, and a test compares what they quote with what is there. Whoever changes `data/c/rows/rows.h` or `tools/rows.c` gives `rows_version` another number, looks at the claims, builds, and runs `tools/claims/keep.lua`.
 
 - **One thread** (`SQLITE_THREADSAFE=0`): two threads of one process may not use it at the same time. We have one.
 - Files are only for this user (0600). Extensions can't be loaded, and no statement can write to SQLite's own tables.
 - `VACUUM INTO` makes a copy. Copying the file while it's in use can give a damaged one [R], and so can opening and closing it with other functions: on Linux that drops SQLite's locks [R].
+
+**Databases of others** (`tables/sqlite_apart.lua`) are read by the same library, in a process that is locked in. For them there's `rows_open_to_read`: it can't write at all, where `query_only` still brings a log into the file.
 
 **`lua/things/rows.lua`** packs and unpacks: a file, queries with values, changes that are all or nothing. A query is read by `one`, or by `each`, which ends the reading wherever it stops: one that stays open keeps SQLite from emptying its log, and no change can be made meanwhile. Who holds a database can do anything in it, and who holds the library can open any file, so a program gets neither. A whole number from 2^53 on is stored as a double, as that's what it is in Lua.
 
