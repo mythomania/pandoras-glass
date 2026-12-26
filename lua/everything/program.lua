@@ -811,7 +811,7 @@ function M.new(o)
 		local function always(id, ask)
 			--: is(id, String); is(ask, sources.Ask)
 			local said = o.shipped.sources[id]
-			return { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", open = function(_) return { ask = ask }, nil end }
+			return { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", is_at_once = id ~= "files", open = function(_) return { ask = ask }, nil end }
 		end
 		--: is_function(always, { String, sources.Ask }, { sources.Source })
 		local searched = {} --: is(searched, List(sources.Source))
