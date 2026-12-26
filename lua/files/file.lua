@@ -1,45 +1,42 @@
--- A file: content, and what is known about it. It knows no name and no place, as it can have several or none (docs/interfaces.md). What holds files is
--- lua/files/collection.lua and lua/folders/folder.lua, and what is in one lua/files/inside.lua.
+-- A file: content with metadata and properties. It has no name or location, because one file can have several or none. What holds files is in lua/files/collection.lua and
+-- lua/folders/folder.lua, and what is inside a file in lua/files/inside.lua. docs/interfaces.md, "Files", has the reasons.
 --
---   File: as it was when it was told. It isn't changed by what happens later
---     is_same_as(other): the same file, one of them perhaps as it was before, or as it was found somewhere else. Only true if that's known: most servers don't say that two
---       names are one file
---     size_bytes: nil if only reading all of it tells. A file in an archive has the size that the archive says, and reading fails if it's another
---     changed_at_unix_seconds: nil if nobody knows. is_program: whether it can be run; nil: files here don't have that
---     version: another one once the content or anything that is said about it is another, such as the ETag of a server. nil: nobody says, so only size and time tell
---     unpacks_before_bytes: nil: any part can be read right away. Else the content is packed: reading a part unpacks all that is before it, and so many bytes
---       before the first one. Not again if the part begins where the last one ended, or behind that
---     loses_if_changed: what is lost by changing the content in any way, such as a signature, also that of a file that this one is in
---     read(told): the whole content, as it is now. Fails above file.MOST_AT_ONCE
---     read_part(range, told): fewer bytes only if the file ends before. Fails if somebody else has changed the file since this one was told, so all parts belong
---       together
---     replace(content, told): the new File, which is the same one. Fails for the same reason, so nothing is lost that nobody has seen. A File that was replaced can't be
---       replaced again, but the new one can
---     replace_in_pieces(coming, told), set_is_program(whether, told): likewise. coming.size_bytes: how much it will be, or nil if that isn't known. If
---       is_size_needed_first is true, it fails without that. Fails at the end if it was another
---     delete_everywhere(told): whatever has it, it isn't there any more. nil, too, if it's in several places and not all of them are known
---     Properties: what somebody or some program says about it, as finding.property has it: tags, texts, numbers. list_properties(told)
---       set_property(property, told): the only one with that name, from now on. add_another_property(property, told): beside those with that name; done, too, if it's there already.
---         Fails where a name can be there only once. remove_property(property, told): this very one; done, too, if there is none. The File stays the one that was told
---   Writing: write(piece, told): one after the other, the next once this was told. finish(told): only now it's there, and only if nothing is in its way
---     then. give_up(told): nothing has happened then. After any other result than "done", only give_up is left
---   A change that failed or is unclear leaves a file as it was, or as it was to become, and never something in between.
+--   File: a snapshot, which later events don't change
+--     is_same_as(other): the same file, possibly at another time or found through another path. Only true if that's known; most servers don't say that two names are one file
+--     size_bytes: nil if it's only known after reading everything. For a file in an archive it's what the archive claims, and reading fails if that's wrong
+--     changed_at_unix_seconds: nil if unknown. is_program: whether it's executable; nil if the storage has no such flag
+--     version: changes with the content or any metadata, such as a server's ETag. nil: only size and time are available
+--     unpacks_before_bytes: nil: any part can be read directly. Otherwise reading a part first unpacks everything before it, and at least this many bytes for the first part. Reading
+--       at or after the previous end continues from there
+--     loses_if_changed: what any change of the content destroys, such as a signature, including those of files that contain this one
+--     read(told): the whole content. Fails above file.MOST_AT_ONCE
+--     read_part(range, told): returns fewer bytes only at the end of the file. Fails if the file was changed by others since this snapshot, so that all parts belong together
+--     replace(content, told): returns the new File, which is the same file. Fails if the file was changed by others. An already replaced File can't be replaced again; use the new one
+--     replace_in_pieces(coming, told), set_is_program(whether, told): likewise. coming.size_bytes: the size, or nil if unknown, which fails if is_size_needed_first is true. A wrong
+--       size fails at the end
+--     delete_everywhere(told): deletes the file at all of its places. nil if they aren't all known
+--     Properties: tags and other metadata, as in finding.property. list_properties(told)
+--       set_property(property, told): replaces all properties of that name. add_another_property(property, told): keeps them; done if it already exists, and fails if the storage allows
+--         a name only once. remove_property(property, told): removes exactly this one; done if it doesn't exist. This File remains usable
+--   Writing: write(piece, told): sequential; wait for each result. finish(told): only this makes the file visible, and only if nothing prevents it by then. give_up(told): discards
+--     everything. After any result but "done", only give_up may be called
+--   A failed or unclear change leaves the file either as it was or completely changed.
 --
--- What is made of these, for any file:
---   file.read_in_pieces(file, piece_bytes, take, told): take(piece, told) for each, the next once this was told, such as a Writing's write. The Running has progress
---   file.write_content(from, begin, told): begin(told) tells a Writing, which gets the content of `from`
--- For impls:
+-- For any file:
+--   file.read_in_pieces(file, piece_bytes, take, told): calls take(piece, told) for each piece, waiting for the result; a Writing's write fits. The Running has progress
+--   file.write_content(from, begin, told): copies the content of `from` into the Writing that begin(told) returns
+-- For implementations:
 --   file.write_whole(begin, content, piece_bytes, told)
---   file.read_whole(file, told): `read` by reading parts, for what has nothing better
---   file.find_size(file, told): size_bytes, or how much it is by reading all of it
---   file.problem_of_size(bytes) -> why that can't be had at once, or nil
+--   file.read_whole(file, told): implements `read` with read_part
+--   file.find_size(file, told): size_bytes, or else reads everything to find it
+--   file.problem_of_size(bytes) -> why this is too much to read at once, or nil
 local property = require("finding.property")
 local results = require("results")
 
 local M = {}
 
 M.MOST_AT_ONCE = 2 ^ 28
--- Bytes that are copied at once.
+-- The piece size for copying.
 M.PIECE = 8 * 2 ^ 20
 
 --: local Running = results.Running

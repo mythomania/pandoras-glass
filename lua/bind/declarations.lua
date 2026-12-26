@@ -1,14 +1,14 @@
--- Reads the declarations of a header: functions, types, and constants. Computes the size and the offsets of structs,
--- by the rules that x86-64 and aarch64 share (System V ABI, "Aggregates and Unions"; AAPCS64, 5.9), and Windows, too, but
--- for fields of bits (https://learn.microsoft.com/en-us/cpp/build/x64-software-conventions).
+-- Parses the declarations of a header: functions, types, and constants. Computes the size and the offsets of structs
+-- by the rules shared by x86-64 and aarch64 (System V ABI, "Aggregates and Unions"; AAPCS64, 5.9) and Windows, except
+-- for bit fields (https://learn.microsoft.com/en-us/cpp/build/x64-software-conventions).
 --
 -- declarations.read(headers, platform) -> a Header. headers: from preprocess.lua; platform: one of platforms.lua
 -- declarations.evaluator(platform) -> `evaluate` for preprocess.lua's options
 -- header:constant(name) -> the Value of an enum's constant or of a macro without parameters; or nil and why not
 -- header:type(name) -> the Type of a typedef, or of "struct x", "union x" or "enum x"; or nil and why not
--- declarations.size(type), declarations.align(type) -> in bytes, or nil if C doesn't say
+-- declarations.size(type), declarations.align(type) -> in bytes, or nil if C doesn't define it
 --
--- What can't be read is skipped up to the next declaration, and remembered under the names in it. Nothing is guessed.
+-- Declarations that can't be parsed are skipped, and recorded under the names in them. Nothing is guessed.
 local expressions = require("bind.expressions")
 local platforms = require("bind.platforms")
 local preprocess = require("bind.preprocess")
@@ -47,7 +47,7 @@ local function other(name)
 	return type
 end
 
--- Words that begin a type or say something about one, which we need no more of.
+-- Keywords and qualifiers in types that have no further effect here.
 local IGNORED = {}
 for word in ([[volatile __volatile__ __volatile restrict __restrict __restrict__ register auto _Noreturn noreturn
 	__extension__ __inline __inline__ inline _Thread_local __thread extern static typedef const __const __const__ constexpr
@@ -98,7 +98,7 @@ local function up(number, step)
 	return math.ceil(number / step) * step
 end
 
--- demanded: by an attribute, or 0. packed: by an attribute
+-- demanded: the alignment set by an attribute, or 0. packed: whether an attribute says so
 local function lay_out(record, packed, demanded)
 	--: is(record, Record); is(packed, Boolean); is(demanded, Number)
 	local bit_at, align, size = 0, 1, 0
@@ -106,7 +106,7 @@ local function lay_out(record, packed, demanded)
 		local own_size, own_align = declarations.size(field.type), declarations.align(field.type)
 		local type = resolve(field.type)
 		if type.kind == "array" and not type.count and index == #record.fields then
-			-- What follows the struct has no size of its own.
+			-- A flexible array at the end adds no size.
 			local to = type.to
 			own_size, own_align = 0, to and declarations.align(to) or nil
 		end
@@ -123,7 +123,7 @@ local function lay_out(record, packed, demanded)
 		if bits then
 			local unit = own_size * 8
 			if packed or record.pack > 0 then
-				-- Compilers differ from each other here.
+				-- Compilers differ here.
 				record.trouble = "it's packed, and has fields of bits"
 				return
 			elseif bits == 0 then
@@ -178,12 +178,12 @@ function Header:expect(text)
 	end
 end
 
--- Whether nothing more can be read of this declaration.
+-- Whether the parser has already given up on this declaration.
 function Header:is_over()
 	return self.cursor.trouble ~= nil or self.cursor.items[self.cursor.at] == nil
 end
 
--- Passes what stands in brackets, whose first is next. Returns the index of the last bracket.
+-- Skips a bracketed group that starts at the next token. Returns the index of the closing bracket.
 function Header:skip_brackets()
 	local cursor = self.cursor
 	local depth = 0
@@ -214,7 +214,7 @@ function Header:read_attributes(list)
 	while true do
 		local text = self:text()
 		if text == "__attribute__" or text == "__attribute" or text == "__declspec" then
-			-- One has two brackets, and the other, of Windows, one.
+			-- __attribute__ has two pairs of parentheses, __declspec of Windows one.
 			local depth_of_names = text == "__declspec" and 1 or 2
 			cursor.at = cursor.at + 1
 			local start = cursor.at
@@ -294,7 +294,7 @@ function Header:read_fields(record)
 		end
 		local specifiers = self:read_specifiers()
 		if self:text() == ";" then
-			-- The members of a struct without a name belong to the one around it.
+			-- The members of an anonymous struct belong to the surrounding one.
 			if specifiers.type.record and specifiers.type.kind == "record" then
 				record.fields[#record.fields + 1] = { type = specifiers.type, offset = 0, at = self.cursor.at }
 			end
@@ -322,7 +322,7 @@ function Header:read_fields(record)
 	end
 end
 
--- "struct", "union" or "enum" is next.
+-- The next token is "struct", "union" or "enum".
 function Header:read_record()
 	local cursor = self.cursor
 	local word, start = self:text(), cursor.at
@@ -356,7 +356,7 @@ function Header:read_record()
 		record.at, record.pack = start, self.pack
 		if word == "enum" then
 			self:read_constants(record)
-			-- As compilers do: int if a constant is negative, otherwise unsigned int.
+			-- As in compilers: int if a constant is negative, otherwise unsigned int.
 			type.unsigned = record.align == 4
 			record.align = 4
 		else
@@ -365,7 +365,7 @@ function Header:read_record()
 		self:expect("}")
 		self:read_attributes(attributes)
 		local is_whole = not cursor.trouble
-		-- Not before its size is known, as it can't be inside of itself.
+		-- Registered only once its size is known, because it can't contain itself.
 		record.is_complete = is_whole and word == "enum"
 		if word ~= "enum" and is_whole then
 			local aligned = find_attribute(attributes, "aligned")
@@ -412,10 +412,10 @@ function Header:read_constants(record)
 			self:fail(name .. " doesn't fit an int")
 			return
 		elseif number < 0 then
-			-- Only until the end of the enum: that there is a negative one.
+			-- Whether there is a negative constant is only known at the end of the enum.
 			record.align = 8
 		end
-		-- What fits an int is one, also in a macro. For the others it depends on the compiler.
+		-- Constants that fit an int have that type, also in macros. For others it depends on the compiler.
 		value = number < 2 ^ 31 and expressions.int(number) or value
 		previous = value
 		self.constants[name] = value
@@ -500,7 +500,7 @@ function Header:basic_type(counts)
 	elseif counts.char then
 		local signed = counts.signed or counts.__signed__ or counts.__signed
 		local type = new_type("integer", 1, unsigned or not signed and self.platform.has_unsigned_characters)
-		-- C has three: this one is for text.
+		-- Plain char, signed char and unsigned char are different types. Plain char is for text.
 		type.name = not signed and not unsigned and "char" or nil
 		return type
 	elseif counts.short then
@@ -522,12 +522,12 @@ function Header:basic_type(counts)
 		return other("a _Float16")
 	end
 	local type = other("a number of 128 bits")
-	-- Its size is known, so what stands after it in a struct is.
+	-- The size is known, so later fields of a struct still have correct offsets.
 	type.size = 16
 	return type
 end
 
--- The length of an array or of a field of bits.
+-- The length of an array or of a bit field.
 function Header:read_count()
 	local value = expressions.evaluate(self.cursor, self:types())
 	local number = value and expressions.to_number(value)
@@ -538,7 +538,7 @@ function Header:read_count()
 	return number
 end
 
--- What follows the name: lengths and parameters.
+-- The suffixes of a declarator: array lengths and parameters.
 function Header:read_suffix(type)
 	--: is(type, Type)
 	if self:accept("[") then
@@ -560,7 +560,7 @@ function Header:read_suffix(type)
 		if self:text() == "void" and second and second.text == ")" then
 			self.cursor.at = self.cursor.at + 1
 		elseif self:text() == ")" then
-			-- `f()` says nothing about the parameters, before C23.
+			-- Before C23, `f()` doesn't specify the parameters.
 			variadic = true
 		end
 		while not self:is_over() and self:text() ~= ")" do
@@ -617,7 +617,7 @@ function Header:read_declarator(type)
 	local token, following = cursor.items[cursor.at], cursor.items[cursor.at + 1]
 	local name, at = nil, cursor.at
 	if token and token.text == "(" and following and following.text ~= ")" and not (self:begins_type(following)) then
-		-- In brackets: what stands inside applies to what follows them.
+		-- A declarator in parentheses applies to the suffixes after them.
 		local inside = cursor.at + 1
 		self:skip_brackets()
 		type = self:read_suffix(type)
@@ -640,7 +640,7 @@ function Header:begins_type(token)
 		or self.typedefs[text] ~= nil) or false
 end
 
--- For expressions.lua: reads what a cast or sizeof mentions.
+-- For expressions.lua: reads the type in a cast or sizeof.
 function Header:types()
 	local header = self
 	local types = {
@@ -660,7 +660,7 @@ function Header:types()
 		size = declarations.size,
 		align = declarations.align,
 		constant = function(name)
-			-- Macros are expanded already, so what is left is of an enum.
+			-- Macros are already expanded, so the name must be an enum's constant.
 			return header.constants[name]
 		end,
 	}
@@ -668,7 +668,7 @@ function Header:types()
 	return types
 end
 
--- A declaration, up to its end. Returns the names in it.
+-- Reads one declaration. Returns the names in it.
 function Header:read_declaration()
 	local cursor = self.cursor
 	local start = cursor.at
@@ -682,7 +682,7 @@ function Header:read_declaration()
 	end
 	local second = cursor.items[cursor.at + 1]
 	if self:text() == "extern" and second and second.kind == "string" then
-		-- extern "C" isn't there for C.
+		-- extern "C" is only for C++.
 		self:fail("this is C++")
 		return names
 	end
@@ -751,7 +751,7 @@ function Header:read_declaration()
 	return names
 end
 
--- Goes from the start of a declaration that can't be read to its end, and remembers why, for each name in it.
+-- Skips a declaration that can't be parsed, and records the reason for each name in it.
 function Header:skip_declaration(start, message)
 	--: is(start, Number); is(message, String)
 	local cursor = self.cursor
@@ -784,7 +784,7 @@ function Header:skip_declaration(start, message)
 	end
 end
 
--- What a header gives ------------------------------------------------------------------------------------------------
+-- The parsed header ----------------------------------------------------------------------------------------------
 
 function Header:constant(name)
 	--: is(name, String)
@@ -833,8 +833,8 @@ function Header:type(name)
 	return nil, unread and unread.message or "the header doesn't have it"
 end
 
--- The type that a claim names for a parameter which the header doesn't: a name of `type`, a whole number of C, or an
--- address of either, with `const` for what's there. Returns nil and why if it isn't one of these.
+-- The type that a claim states for a parameter that the header doesn't declare: a name for `type`, an integer type of C, or a
+-- pointer to either, optionally `const`. Returns nil and why for anything else.
 local WHOLE = { int = 4, ["unsigned int"] = 4, ["long long"] = 8, ["unsigned long long"] = 8 }
 --: is(WHOLE, Map(String, Number))
 
@@ -862,7 +862,7 @@ function Header:named_type(text)
 	return type, nil
 end
 
--- The file, and the first and last byte, of the tokens from one index to another. All of one file.
+-- The file, and the first and last byte, of a range of tokens, which must be in one file.
 function Header:place(from, to)
 	--: is(from, Number); is(to, Number)
 	local first, last = self.cursor.items[from], self.cursor.items[to]
@@ -894,7 +894,7 @@ local function evaluate(items, platform)
 		align = function(_)
 			return nil
 		end,
-		-- A name that is no macro is 0 in an #if.
+		-- Undefined names are 0 in an #if.
 		constant = function(_)
 			return expressions.integer(0)
 		end,

@@ -1,5 +1,5 @@
--- The contents of an archive that can only be gone through from the beginning (files.libarchive), as if any of them could be read. All readers share one way through it,
--- so reading one file after the other goes through it once. Who jumps back, or reads two at the same time, begins anew.
+-- Random access to the entries of an archive that can only be read sequentially (files.libarchive). All readers share one pass, so reading the files in order needs only one. Going back,
+-- or reading two at the same time, starts again from the beginning.
 --
 --   entries(tools, open) -> stream(index) -> a files.unpacked Stream of the content of the index-th entry. open() -> an Archive of files.libarchive at its beginning
 local libarchives = require("files.libarchive")
@@ -9,7 +9,7 @@ local unpacked = require("files.unpacked")
 return function(tools, open)
 	--: is(tools, results.Tools)
 	--: is(open, Function({}, { libarchives.Archive }))
-	-- at: the entry that it's in. given: how much of its content came
+	-- at: the index of the current entry. given: how many bytes of its content were read
 	local archive, at, given = nil, 0, 0
 	--: is(archive, Optional(libarchives.Archive))
 	local queue, is_busy = {}, false
@@ -28,7 +28,7 @@ return function(tools, open)
 	end
 	return function(index)
 		--: is(index, Number)
-		-- How much of it this one has told.
+		-- How many bytes this stream has returned.
 		local own_given, is_over = 0, false
 		local stream = { close = function() is_over = true end, read = function(told)
 			local steps = results.steps()

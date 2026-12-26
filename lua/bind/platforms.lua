@@ -1,9 +1,9 @@
--- What a C compiler knows of the system and the processor that it compiles for, and no header says.
+-- Properties of the system and the processor that a C compiler knows, and that aren't in headers.
 --
 -- platforms.find(name) -> a Platform, or an error. name: "linux-x86_64", "linux-aarch64" or "windows-x86_64", as in native/
 --
---   long: how many bytes a `long` has. wide: and a wchar_t. has_unsigned_characters: whether `char`, and on Linux also wchar_t, has no sign.
---   defines: what compilers define by themselves. __GNUC__ is old enough that headers use no extension for which this one would be needed.
+--   long: the size of a `long` in bytes. wide: of a wchar_t. has_unsigned_characters: whether `char`, and on Linux also wchar_t, is unsigned.
+--   defines: predefined macros. __GNUC__ has an old version, so that headers don't use extensions that need a newer one.
 --   directories: of the C library's headers, in data/c/
 --: Platform = { name = String, system = String, architecture = String, long = Number, wide = Number, has_unsigned_characters = Boolean,
 --:     defines = Map(String, String), directories = List(String) }
@@ -12,7 +12,7 @@ local platforms = {}
 local COMMON = { __GNUC__ = "4", __GNUC_MINOR__ = "2", __STDC__ = "1", __STDC_VERSION__ = "201112L", __CHAR_BIT__ = "8", __BYTE_ORDER__ = "1234",
 	__ORDER_LITTLE_ENDIAN__ = "1234", __ORDER_BIG_ENDIAN__ = "4321", __STDC_HOSTED__ = "1" }
 local LINUX = { __LP64__ = "1", _LP64 = "1", __SIZEOF_LONG__ = "8", __linux__ = "1", __unix__ = "1" }
--- https://learn.microsoft.com/en-us/cpp/preprocessor/predefined-macros. The calling conventions are all the same with 64 bits. __declspec says where a function is, or how it's aligned, and headers of processors' own instructions aren't needed.
+-- https://learn.microsoft.com/en-us/cpp/preprocessor/predefined-macros. On 64 bits, all calling conventions are the same. __declspec only affects linkage and alignment, and headers for processor intrinsics aren't needed.
 local WINDOWS = { _WIN32 = "1", __SIZEOF_LONG__ = "4", __MSVCRT__ = "1", _UCRT = "1", _WIN64 = "1",
 	__MINGW32__ = "1", __MINGW64__ = "1",
 	__cdecl = "", __stdcall = "", __fastcall = "", _cdecl = "", _stdcall = "", __int64 = "long long", __int32 = "int", __int16 = "short", __int8 = "char",

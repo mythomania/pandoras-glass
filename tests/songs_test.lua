@@ -168,7 +168,7 @@ local function without_a_window()
 	for _, file in ipairs(support.library_files) do
 		local name = file:sub(3)
 		local folder = name:match("^(%a+)/")
-		if folder ~= "text" and folder ~= "draw" and folder ~= "window" and folder ~= "input" and folder ~= "linux" and folder ~= "c" and folder ~= "bind" or name == "text/edit.lua" then
+		if folder ~= "text" and folder ~= "draw" and folder ~= "window" and folder ~= "input" and folder ~= "linux" and folder ~= "c" and folder ~= "bind" or name == "text/edit.lua" or name == "text/pieces.lua" then
 			files[name] = support.read(support.root .. "/lua/" .. name)
 		end
 	end
@@ -226,7 +226,7 @@ function T.undo_shows_what_a_search_had_left_out()
 	t:press("textbox", "Search") t:type("winter")
 	-- From the list, undo is about the songs.
 	hit(t, shown(t, 1)) t:key("z", "ctrl")
-	eq(p.search.on.text, "") eq(p.choice.active, id) assert(item(t, id), "it is seen")
+	eq(p.search.on:text(), "") eq(p.choice.active, id) assert(item(t, id), "it is seen")
 end
 
 function T.escape_and_going_elsewhere()
@@ -273,10 +273,10 @@ function T.everything_is_as_it_was_after_a_restart()
 	-- And goes on.
 	t2:type("X") t2:key("z", "ctrl") t2:key("z", "ctrl")
 	local on = p2.kept:field("rename/" .. id, { now_ms = function() return 0 end }).on
-	eq(on.text, "Half a ", "typing from before the restart is taken back")
+	eq(on:text(), "Half a ", "typing from before the restart is taken back")
 	t2:key("escape") eq(button(t2, "Undo"), button(t2, "Undo"))
 	local count = p2.source.count()
-	t2:key("z", "ctrl") eq(p2.search.on.text, "", "the deleted song has no winter in it") assert(p2.source.count() > count)
+	t2:key("z", "ctrl") eq(p2.search.on:text(), "", "the deleted song has no winter in it") assert(p2.source.count() > count)
 end
 
 function T.the_focus_came_by_keyboard_also_after_a_restart()
@@ -663,7 +663,7 @@ function T.as_tiles_it_is_the_same_view()
 	local at = active and item(t, active)
 	local y = at and at.y
 	t:press("button", "Tiles")
-	eq(p.search.on.text, "r") eq(p.source.count(), count) eq(p.choice.count, 3) eq(p.choice.active, active)
+	eq(p.search.on:text(), "r") eq(p.source.count(), count) eq(p.choice.count, 3) eq(p.choice.active, active)
 	at = active and item(t, active)
 	eq(at and at.y, y, "the active one stands where it was")
 	assert(item(t, first), "which is seen") t:need("button", "List")
@@ -726,7 +726,7 @@ function T.what_undo_brings_back_is_in_sight()
 		hit(t, item(t, id) or error("not seen", 0)) t:key("delete")
 		t:key("home") t:press("textbox", "Search") t:type("winter")
 		t:press("button", "Undo")
-		eq(p.search.on.text, "") eq(p.choice.active, id)
+		eq(p.search.on:text(), "") eq(p.choice.active, id)
 		local node = item(t, id) or error("not in sight", 0)
 		assert(node.y >= 0 and node.y + node.h <= list(t).h, "all of it is seen")
 		-- Who only ends a search is where they were.
@@ -750,7 +750,7 @@ function T.a_second_window()
 	second:key("z", "ctrl") t:settle() eq(item(t, id), nil)
 
 	local t2, p2 = start(300, p)
-	eq(#p2.trials, 2) eq(p2.search.on.text, "winter") assert(t2:find("button", "List"), "the first is tiles")
+	eq(#p2.trials, 2) eq(p2.search.on:text(), "winter") assert(t2:find("button", "List"), "the first is tiles")
 	local other = p2.trials[2]
 	assert(other and other:find("button", "Tiles"))
 	local closing = p2.windows[2]

@@ -1,20 +1,19 @@
--- What is in a file, if one looks at it in a certain way. A ZIP is a file and holds files, and an installer is a program with an archive behind it, so what is in a File
--- is never a fact about it, but what a Format makes of it. Nothing looks inside by itself.
+-- The content of files that contain files, such as archives. That depends on how the file is interpreted: an installer can be a program and an archive at once. So a File says nothing
+-- about it, and a Format returns it on request. Nothing is ever opened automatically.
 --
---   Format: name: "ZIP". Each is made with what it needs, such as { tools }
---     recognize(file, told): whether the content looks like that. The rest of it can still be broken. It reads little
---     look_inside(file, told): the Inside. Fails if it isn't that, or if it's broken
---   Inside, by `is`:
---     "one content": file: what was packed as a whole, such as with gzip. It knows no name
---     "folder": folder. "files": collection: parts that have no place, but properties that say what they are
---     problems: what is there and can't be shown as it's meant, for people, such as a name that leads out of the archive
---     loses_if_changed: as with file.loses_if_changed, for changes that add or remove something
+--   Format: name: such as "ZIP". Each is created with what it needs, such as { tools }
+--     recognize(file, told): whether the file looks like this format; it can still be damaged. Reads only a little
+--     look_inside(file, told): the Inside. Fails if it isn't this format or is damaged
+--   Inside, distinguished by `is`:
+--     "one content": file: the unpacked file, without a name, such as from gzip
+--     "folder": folder. "files": collection: parts without a hierarchy, described by properties
+--     problems: for the user: content that can't be represented, such as a name outside the archive
+--     loses_if_changed: as file.loses_if_changed, for adding and removing
 --
---   What changes something in it replaces the File around it (file.replace, or in pieces), and nothing of that is there if that File can't be replaced. After that the
---   Inside is about the new one. If somebody else changes that File, all fails, and look_inside has to begin again with the File as it is then.
---   One change waits for the other.
+--   Changing the content replaces the surrounding File, as a whole or in pieces. If that File can't be replaced, the functions for changes are nil. The Inside stays usable after its own
+--   changes. If others change the File, everything fails, and look_inside must be called with the current File. Changes run one at a time.
 --
---   inside.find_formats(formats, file, told): those that recognize it, in the order in which they were given
+--   inside.find_formats(formats, file, told): the formats that recognize the file, in the given order
 local collections = require("files.collection")
 local files = require("files.file")
 local folders = require("folders.folder")

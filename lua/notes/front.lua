@@ -8,42 +8,54 @@
 local json = require("web.json")
 local property = require("finding.property")
 local schema = require("net.schema")
-local yaml = require("net.yaml")
+local tree = require("data.tree")
+local reader = require("data.yaml_read")
+local values = require("net.yaml")
+local yaml = require("data.yaml")
 
 local M = {}
 
 --: Rules = { lists = Set(String), written = Map(String, String) }
--- from_byte: 1 is the first. to_byte: with the end of its last line
---: Entry = { name = String, from_byte = Number, to_byte = Number }
+-- from_byte: 1 is the first. to_byte: with the end of its last line. value: nil if something is wrong with it
+--: Entry = { name = String, from_byte = Number, to_byte = Number, value = Optional(json.Json) }
 --: Front = { entries = List(Entry), inner_from = Number, inner_to = Number, body_from = Number, ends = String }
 
-local function name_in(line)
-	--: is(line, String)
-	local quoted = line:match('^"([^"\\]*)"%s*:%s') or line:match("^'([^']*)'%s*:%s")
-	if quoted then return quoted end
-	return line:match("^([^%s#%-\"'%[%]{},&*!|>%%@`][^:]-)%s*:%s") or line:match("^(%-[^%s:][^:]-)%s*:%s")
+local function is_sound(node)
+	--: is(node, tree.Node)
+	if node.entry.why and node.entry.why ~= reader.TWICE then return false end
+	for _, one in ipairs(node.items) do if not is_sound(one) then return false end end
+	return true
 end
+--: is_function(is_sound, { tree.Node }, { Boolean })
 
 -- nil: there is none.
 local function find(content)
 	--: is(content, String)
 	local start, ends = content:match("^%-%-%-[ \t]*()(\r?\n)")
 	if not start or not ends then return nil end
-	local entries, at, inner_from = {}, start + #ends, start + #ends
-	--: is(entries, List(Entry))
+	local inner_from = start + #ends
+	local at = inner_from
 	while true do
 		local line, next_at = content:match("^([^\n]*)\n()", at)
 		if not line or not next_at then
 			line, next_at = content:sub(at), #content + 1
 			if line == "" then return nil end
 		end
-		line = line:gsub("\r$", "")
-		if line:find("^%-%-%-[ \t]*$") or line:find("^%.%.%.[ \t]*$") then return { entries = entries, inner_from = inner_from, inner_to = at, body_from = next_at - 1, ends = ends } end
+		if line:find("^%-%-%-[ \t\r]*$") or line:find("^%.%.%.[ \t\r]*$") then
+			local entries, inner = {}, content:sub(inner_from, at - 1)
+			--: is(entries, List(Entry))
+			local top = reader.read(inner).root.items[1]
+			for _, one in ipairs(top and top.kind == "record" and top.style == "block" and top.items or {}) do
+				local entry = one.entry
+				local name = entry.name
+				if not name then continue end
+				local _, last = inner:find("\n", math.max(entry.last, 1), true)
+				if inner:sub(entry.last, entry.last) == "\n" then last = entry.last end
+				entries[#entries + 1] = { name = name, from_byte = inner_from + entry.from, to_byte = inner_from - 1 + (last or #inner), value = is_sound(one) and values.value(one) or nil }
+			end
+			return { entries = entries, inner_from = inner_from, inner_to = at, body_from = next_at - 1, ends = ends }
+		end
 		if next_at > #content then return nil end
-		local name, last = name_in(line .. " "), entries[#entries]
-		if name then entries[#entries + 1] = { name = name, from_byte = at, to_byte = next_at - 1 }
-		-- Empty lines and comments belong to nothing, unless something follows that goes on with the last one.
-		elseif last and not line:find("^%s*$") and not line:find("^#") then last.to_byte = next_at - 1 end
 		at = next_at
 	end
 end
@@ -66,14 +78,6 @@ function M.property(name, value)
 end
 --: is_function(M.property, { String, json.Json }, { List(property.Property) })
 
-local function value_of(content, entry)
-	--: is(content, String); is(entry, Entry)
-	local read = yaml.read((content:sub(entry.from_byte, entry.to_byte):gsub("\r", "")))
-	local fields = read ~= nil and schema.fields(read) or nil
-	return fields and fields[entry.name]
-end
---: is_function(value_of, { String, Entry }, { Optional(json.Json) })
-
 local function is_understood(value)
 	--: is(value, Optional(json.Json))
 	for _, one in ipairs(value ~= nil and schema.items(value) or {}) do if type(one) == "table" and one.is ~= "null" then return false end end
@@ -94,22 +98,22 @@ local function several(name, value)
 	return { is = "list", items = items }
 end
 --: is_function(several, { String, json.Json }, { json.Json })
-local function properties_of(content, entry)
-	--: is(content, String); is(entry, Entry)
-	local value = value_of(content, entry)
+local function properties_of(entry)
+	--: is(entry, Entry)
+	local value = entry.value
 	if value == nil then return {} end
 	local all = M.property(TOLD[entry.name] or entry.name, several(entry.name, value))
 	if all[1] and all[1].name == property.names.tag then for _, one in ipairs(all) do if one.is == "text" then one.text = one.text:gsub("^#", "") else continue end end end
 	return all
 end
---: is_function(properties_of, { String, Entry }, { List(property.Property) })
+--: is_function(properties_of, { Entry }, { List(property.Property) })
 
 function M.read(content)
 	--: is(content, String)
 	local front, all = find(content), {}
 	--: is(all, List(property.Property))
 	if not front then return all, 0 end
-	for _, entry in ipairs(front.entries) do for _, one in ipairs(properties_of(content, entry)) do all[#all + 1] = one end end
+	for _, entry in ipairs(front.entries) do for _, one in ipairs(properties_of(entry)) do all[#all + 1] = one end end
 	return all, front.body_from
 end
 --: is_function(M.read, { String }, { List(property.Property), Number })
@@ -141,25 +145,11 @@ local function scalar(one, is_in_brackets)
 	--: is(one, property.Property); is(is_in_brackets, Boolean)
 	if one.is == "number" then return json.number(one.number), nil elseif one.is == "yes or no" then return one.is_so and "true" or "false", nil
 	elseif one.is == "time" then return nil, "it has days and times without a zone, as texts" end
-	local text = one.text
-	-- Older programs take more words for yes and no.
-	local low = text:lower()
-	local is_word = low == "yes" or low == "no" or low == "on" or low == "off" or low == "y" or low == "n"
-	if text ~= "" and not is_word and not text:find("[%z\1-\31\"'#]") and not text:find(":%s") and not text:find(":$") and not text:find("^[%-?:,%[%]{}&*!|>%%@`=]") and not text:find("^%s") and not text:find("%s$") and not (is_in_brackets and text:find("[,%[%]{}]")) then
-		local read = yaml.read("x: " .. text)
-		local fields = read ~= nil and schema.fields(read) or nil
-		if fields and fields.x == text then return text, nil end
-	end
-	if not json.is_utf8(text) then return nil, "it isn't UTF-8" end
-	return json.text(text), nil
+	-- Obsidian takes it for a day only without quotes.
+	if reader.is_date(one.text) then return one.text, nil end
+	return yaml.text_source(one.text, "plain", is_in_brackets)
 end
 --: is_function(scalar, { property.Property, Boolean }, { Optional(String), Optional(String) })
-
-local function key_written(name)
-	--: is(name, String)
-	if name_in(name .. ": ") == name and not name:find("[#\"']") and not name:find("^[%d.]+$") then return name end
-	return json.text(name)
-end
 
 function M.change(content, taken, put, rules)
 	--: is(content, String); is(taken, List(property.Property)); is(put, List(property.Property)); is(rules, Rules)
@@ -177,7 +167,7 @@ function M.change(content, taken, put, rules)
 		if known then return known end
 		local entry, all = entry_of[name], {}
 		--: is(all, List(property.Property))
-		if entry then all = properties_of(content, entry) end
+		if entry then all = properties_of(entry) end
 		order[#order + 1], wanted[name] = name, all
 		return all
 	end
@@ -208,11 +198,11 @@ function M.change(content, taken, put, rules)
 	for _, name in ipairs(order) do
 		local all, entry = wanted[name] or {}, entry_of[name]
 		local before = entry and content:sub(entry.from_byte, entry.to_byte) or ""
-		local key = entry and before:match("^(\"[^\"]*\"%s*:)") or entry and before:match("^('[^']*'%s*:)") or entry and before:match("^([^:]*:)") or key_written(rules.written[name] or name) .. ":"
+		local key = entry and before:match("^(\"[^\"]*\"%s*:)") or entry and before:match("^('[^']*'%s*:)") or entry and before:match("^([^:]*:)") or yaml.name_source(rules.written[name] or name) .. ":"
 		local text = ""
 		local in_brackets = before:find("^[^\n]*:%s*%[") ~= nil
 		local was_list = in_brackets or before:find("\n%s*%-") ~= nil
-		if entry and not is_understood(value_of(content, entry)) then return nil, name .. " says something there that isn't understood here" end
+		if entry and not is_understood(entry.value) then return nil, name .. " says something there that isn't understood here" end
 		if #all == 1 and not was_list and not rules.lists[name] then
 			local first = all[1]
 			if first then

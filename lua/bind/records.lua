@@ -1,16 +1,16 @@
--- One struct that says its own size, with descriptors after it: how they go through a socket (cmsg(3)). Works on its memory
--- as numbers of 32 bits, whose places are checked, so a mistake here can mix up descriptors, but not memory.
+-- One struct that contains its own size, followed by descriptors, as they are sent through a socket (cmsg(3)). Works on its memory
+-- as 32-bit numbers with checked indexes, so a mistake here can mix up descriptors, but not corrupt memory.
 --
 -- records(layout) -> { room, write, read }. layout: { head, size_at, constants }:
---   head: the bytes up to the first descriptor. size_at: where its own size is. constants: { at, value }: what other
---   fields have to be. All places count in 32 bits, except for head
+--   head: the bytes before the first descriptor. size_at: the position of its size. constants: { at, value }: required values of other
+--   fields. All positions count 32-bit numbers, except for head
 local ceil = math.ceil
 
 --: Constant = { at = Number, value = Number }
 --: Shape = { head = Number, size_at = Number, constants = List(Constant) }
 --: Words = { get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}) }
 
--- What follows a struct begins at a multiple of 8.
+-- What follows such a struct is aligned to 8 bytes.
 local function up(size)
 	--: is(size, Number)
 	return ceil(size / 8) * 8
@@ -21,13 +21,13 @@ return function(layout)
 	local head = up(layout.head)
 	local records = {}
 
-	-- The bytes that `count` descriptors need.
+	-- The bytes needed for `count` descriptors.
 	function records.room(count)
 		--: is(count, Number)
 		return head + up(count * 4)
 	end
 
-	-- Writes the struct, which is all zeros before. Returns its length in bytes.
+	-- Writes the struct, which must be all zeros. Returns its length in bytes.
 	function records.write(words, numbers)
 		--: is(words, Words); is(numbers, List(Number))
 		if #numbers == 0 then
@@ -43,7 +43,7 @@ return function(layout)
 		return records.room(#numbers)
 	end
 
-	-- The numbers in what C wrote into the first `length` bytes.
+	-- The descriptors in the first `length` bytes, which C wrote.
 	function records.read(words, length)
 		--: is(words, Words); is(length, Number)
 		local numbers = {}

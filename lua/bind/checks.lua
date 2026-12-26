@@ -1,5 +1,5 @@
--- The checks of plain values that wrappers.lua writes into each wrapper: numbers, flags and texts. Each raises an error at
--- the place that called the wrapper. label: which parameter, for the message.
+-- Checks of plain values for the generated wrappers (wrappers.lua): numbers, flags and texts. Errors are raised at
+-- the caller of the wrapper. label: the parameter, for the message.
 local bit = require("bit")
 
 local checks = {}
@@ -41,10 +41,10 @@ function checks.choice(label, value, values)
 	end
 end
 
--- masks: what may be in it, each as a whole. required: what has to be. values: one of these has to be the rest
+-- masks: the allowed groups of bits, each only as a whole. required: bits that must be set. values: the remaining bits must equal one of these
 function checks.flags(label, value, masks, required, values)
 	--: is(label, String); is(masks, List(Number)); is(required, Number); is(values, Map(Number, Boolean))
-	-- `bit` can tell no more apart.
+	-- `bit` only has 32 bits.
 	if type(value) ~= "number" or not (value >= -2 ^ 31 and value < 2 ^ 32 and value % 1 == 0) then
 		refuse(label, "a whole number of 32 bits", value)
 		return
@@ -98,7 +98,7 @@ function checks.texts(label, value)
 	end
 end
 
--- What belongs to C, as Lua sees it: nothing can be done with it.
+-- How messages show opaque C values.
 --: Address = {}
 
 return checks

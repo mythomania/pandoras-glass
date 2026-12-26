@@ -14,8 +14,9 @@
 #     llvm. ffmpeg and ffmpeg_small also need meson, nasm, patch and pkgconf.
 #   windows-x86_64: with a cross compiler of MinGW-w64 on any system, whose name
 #     begins with what CROSS says. Only the libraries that Lua uses there: win,
-#     harfbuzz, rows and tls. ffmpeg and ffmpeg_small can be built, too, but nobody
-#     has tried them. They need nothing but what Windows has.
+#     shut, harfbuzz, ffmpeg, rows and tls. They need nothing but what Windows has.
+#     ffmpeg needs the same as above. ffmpeg_small can be built, too, but isn't used
+#     there yet.
 #
 # JOBS: how many programs make starts at once, for ffmpeg and ffmpeg_small.
 set -eu
@@ -33,7 +34,7 @@ esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
 case "$target" in
-	windows-*) all="win harfbuzz rows tls" ;;
+	windows-*) all="win shut harfbuzz ffmpeg rows tls" ;;
 	*) all="zlib harfbuzz box2d box3d ffmpeg ffmpeg_small rows tls colors languages" ;;
 esac
 libs=${*:-$all}
@@ -140,9 +141,8 @@ build_box3d() {
 }
 
 # FFmpeg with dav1d and zlib in it, as one library: its own ones need each other, and only public functions of all of them
-# are exported. It has no devices, no network and nothing that writes, and it can open nothing by a name: descriptor 0, or a
-# handle on Windows, is the only file for it (fd_open in libavformat/file.c). Of the filters, only the calculation of bwdif is
-# there, for comb.c. ffmpeg.patch says itself what it changes. Without --enable-gpl and --enable-nonfree, so the LGPL applies.
+# are exported. It has no devices, no network and nothing that writes, and it can open nothing by a name: descriptor 0 is the
+# only file for it (fd_open in libavformat/file.c). Of the filters, only the calculation of bwdif is there, for comb.c. ffmpeg.patch says itself what it changes. Without --enable-gpl and --enable-nonfree, so the LGPL applies.
 #
 # There are two. ffmpeg has everything that reads and decodes, for films. ffmpeg_small has what pictures and songs need and is a
 # quarter as large. docs/media.md says which one is used for what.
@@ -158,14 +158,15 @@ make_ffmpeg() {
 	mkdir -p "$prefix/include" "$prefix/lib"
 	cd "$zlib"
 	$cc -c -fPIC -O2 adler32.c crc32.c inffast.c inflate.c inftrees.c compress.c deflate.c trees.c uncompr.c zutil.c
-	ar=ar cross_options= system_libs=
+	ar=ar cross_options=
 	case "$target" in
 		"$host") ;;
 		windows-*)
 			ar=${cross}ar
-			cross_options="--enable-cross-compile --target-os=mingw32 --cross-prefix=$cross"
-			system_libs="-lole32 -l:libwinpthread.a"
-			set -- "$@" --enable-protocol=windows_handle
+			cross_options="--enable-cross-compile --target-os=mingw32 --cross-prefix=$cross --enable-w32threads"
+			# As shared does it. A compiler's own choice can need a library for threads that Windows doesn't have.
+			set -- "$@" --extra-ldflags=-nodefaultlibs \
+				--extra-libs="-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -ladvapi32 -luser32 -lkernel32 -lbcrypt -Wl,--end-group"
 			{
 				printf "[binaries]\nc = '%s'\nar = '%s'\nstrip = '%s'\n" "$cc" "$ar" "$strip"
 				printf "[host_machine]\nsystem = 'windows'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n" "$arch" "$arch"
@@ -199,13 +200,28 @@ make_ffmpeg() {
 	# makes the same bytes each time.
 	sed -i "s,$work,.,g" config.h
 	make -j "$jobs" >&2
-	echo "{ global: $exported comb_*; local: *; };" >"$work/public"
+	exported="$exported comb_*;"
+	echo "{ global: $exported local: *; };" >"$work/public"
+	case "$target" in
+		windows-*)
+			# The linker takes no such list for Windows, but one of all names, with those that aren't functions marked.
+			names=$(echo "$exported" | tr -d ' \t\n' | sed 's/;$//; s/;/|/g; s/\*/[a-zA-Z0-9_]*/g')
+			$cc -c -O2 -I. -I"$here/../data/c/ffmpeg" -o "$work/comb.o" "$here/comb.c"
+			{
+				echo EXPORTS
+				${cross}nm -g --defined-only "$work/comb.o" lib*/lib*.a 2>/dev/null | sed -nE "s/^[0-9a-f]+ ([TDRB]) ($names)\$/\2 \1/p" |
+					sed 's/ T$//; s/ [DRB]$/ DATA/' | sort -u
+			} >"$work/public.def"
+			set -- "$work/public.def"
+			;;
+		*) set -- -Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script="$work/public" ;;
+	esac
 	# -s: the names of what isn't exported are 2 MB.
-	shared "lib$library.so" -Wl,-s -Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script="$work/public" -Wl,--gc-sections \
+	shared "lib$library.so" -Wl,-s "$@" -Wl,--gc-sections \
 		-I. -I"$here/../data/c/ffmpeg" "$here/comb.c" \
 		-Wl,--whole-archive libavformat/libavformat.a libavcodec/libavcodec.a libswscale/libswscale.a \
 		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive libavfilter/libavfilter.a \
-		"$prefix/lib/libdav1d.a" "$prefix/lib/libz.a" -lm $system_libs
+		"$prefix/lib/libdav1d.a" "$prefix/lib/libz.a" -lm
 	rm -r "$ffmpeg" "$dav1d" "$zlib"
 }
 
@@ -310,6 +326,11 @@ build_win() {
 	set -- "$here"/win/*.c
 	shared libwin.so -std=gnu17 -I"$here/../data/c/win" "$@" -lmswsock -lshell32 -lshlwapi -lole32 -loleaut32 -luuid -luserenv -lgdi32 -limm32 \
 		-ldwmapi -lntdll
+}
+
+# The inside of a process that is shut in on Windows. Nothing here may need user32.dll, which such a process can't load.
+build_shut() {
+	shared libshut.so -std=gnu17 -I"$here/../data/c/shut" "$here/shut.c"
 }
 
 for lib in $libs; do

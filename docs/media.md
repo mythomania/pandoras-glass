@@ -412,7 +412,7 @@ The module has the whole C library until the process locks itself. So `sys` does
 
 ### What it may still do
 
-`lua/locked/lock.lua` does it with `seccomp` and Landlock, both without any rights from the system. `tests/locked/calls.lua` tries every number
+`lua/linux/lock.lua` does it with `seccomp` and Landlock, both without any rights from the system. `tests/locked/calls.lua` tries every number
 of a system call up to 1023 that isn't listed, the other kinds of `clone`, and executable memory: all fail, and a thread still starts.
 [T, Linux 7.3 on x86_64] In the trial before, FFmpeg decoded behind such a wall with four threads.
 
@@ -645,7 +645,7 @@ There are two builds of the same version, with the same functions, so `lua/c/ffm
   (`~/.local/share/everything/libraries`), named by its SHA-256. Until it's taken out of git, the one in `native/` is used where that isn't there.
 
 `lua/film/libraries.lua` finds them. Each file is opened with the small one first, which takes 15 ms. Only if that sees pictures that aren't a cover, or can't read something, does the full one get
-the file. If it isn't there, no process is started for it, and the person is told how to get it. For ARM there's no small one yet, so there the full one does everything.
+the file. If it isn't there, no process is started for it, and the person is told how to get it. For ARM and Windows there's no small one in `native/` yet, so there the full one does everything.
 
 The full one is only used if it has exactly the bytes that we know. That works as builds are reproducible: `tools/films.sh` builds in an Alpine Linux of its own, always with the same
 compiler, and the same bytes came out in four builds. [T] If Alpine changes that compiler, the script says that something else came out. Then the known checksum has to be changed, or Alpine's packages kept.

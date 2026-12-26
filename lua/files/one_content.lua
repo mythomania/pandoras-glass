@@ -1,8 +1,8 @@
--- What the formats have in common that pack one content as a whole, such as gzip: a Format of lua/files/inside.lua.
+-- The part shared by formats that compress a single content, such as gzip: a Format of lua/files/inside.lua.
 --
 --   one_content({ tools, name, recognize, look }) -> the Format
---     look(steps, file, fail, next_): next_(seen): what the file says about its content, how it's read (start: a Stream of files.unpacked), and how another one takes its
---       place. pack: nil if it can't be written. pack() -> { piece(text, told): what is to be written for it, finish(told): what is behind all of them, close(): nobody goes on }
+--     look(steps, file, fail, next_): next_(seen): what the file says about its content, how to read it (start: a Stream of files.unpacked), and how to replace it. pack: nil if it can't be
+--       written. pack() -> { piece(text, told): the packed bytes for it, finish(told): the bytes after the last piece, close(): abandons it }
 local files = require("files.file")
 local insides = require("files.inside")
 local property = require("finding.property")
@@ -19,7 +19,7 @@ local unpacked = require("files.unpacked")
 return function(options)
 	--: is(options, Options)
 	local tools = options.tools
-	-- What each is in. The content is the same one if that is.
+	-- The surrounding file of each content. Contents are the same file if those are.
 	local outer_of = weak_map() --: is(outer_of, Map(files.File, files.File))
 
 	local content_of

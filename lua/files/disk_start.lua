@@ -1,6 +1,6 @@
--- What a process of files.disks runs. It is outside (sandbox.lua) and nothing checks it, so it only puts together what others do:
+-- Entry point of the process of files.disks. It runs outside of the sandbox (sandbox.lua) and isn't type-checked, so it must only connect other modules.
 --
---   disk_start.lua ROOT PARENT, as companions.lua says
+--   disk_start.lua ROOT PARENT, as in companions.lua
 local root, parent = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")

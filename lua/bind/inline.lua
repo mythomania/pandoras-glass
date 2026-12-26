@@ -1,15 +1,15 @@
--- Functions that only exist in a header, `static inline` ones, can't be found in any library. This writes C that has one function of the library's kind for
--- each, so that a compiler makes a library of them. Macros with parameters have no types; a header of our own with an inline function that uses one brings it in.
+-- `static inline` functions only exist in headers, not in the library. This generates C with one exported function for
+-- each, which a compiler turns into a library. Macros with parameters have no types; to include one, write a header with an inline function that uses it.
 --
---   inline(header, headers, wanted) -> C, and the names it has functions for. headers: as an #include names them. wanted(file) -> whether functions in that file
---     are asked for
--- A function `f` is there as `inline_f`.
+--   inline(header, headers, wanted) -> C, and the names of its functions. headers: as in an #include. wanted(file) -> whether to include the functions of that
+--     file
+-- A function `f` is exported as `inline_f`.
 local declarations = require("bind.declarations")
 local expressions = require("bind.expressions")
 
 --: local Header = declarations.Header
 
--- What says how a function is there, and not what it takes.
+-- Specifiers that aren't part of the type.
 local DROPPED = { static = true, inline = true, __inline = true, __inline__ = true, extern = true, __extension__ = true, _Noreturn = true }
 
 return function(header, headers, wanted)
@@ -34,7 +34,7 @@ return function(header, headers, wanted)
 				-- The body.
 				if text == "{" and depth == 0 then break end
 				if text == "(" then depth = depth + 1 elseif text == ")" then depth = depth - 1 end
-				-- `__attribute__((...))` in front stays: it can matter for how it is called.
+				-- A leading `__attribute__((...))` stays, because it can affect the calling convention.
 				if not (depth == 0 and DROPPED[text]) then words[#words + 1] = text == name and depth == 0 and "inline_" .. name or text end
 			end
 			for index, param in ipairs(fn.type.params or {}) do

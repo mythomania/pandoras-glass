@@ -83,7 +83,7 @@ local function field_element(key, field, done)
 	--: is(key, String)
 	--: is(field, fields.Field)
 	--: is(done, Optional(Function({ String }, {})))
-	return { kind = "text", key = key, text = field.on.text, style = body, color = INK, editor = typing.wear(field, body),
+	return { kind = "text", key = key, text = field.on:text(), style = body, color = INK, editor = typing.wear(field, body),
 		stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
 		is = typing.edit({ name = key, field = field, done = done }) }
 end
@@ -239,15 +239,15 @@ function T.a_text_field()
 	local kept, saved = keeping.new(nil), {}
 	--: is(saved, List(String))
 	local field = kept:field("f", { text = "one", now_ms = zero,
-		changed = function(text) saved[#saved + 1] = text end })
+		changed = function(text) saved[#saved + 1] = text() end })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	t:key("tab") t:type(" two")
-	eq(field.on.text, "one two") eq(saved[#saved], "one two") eq(#saved, 4)
+	eq(field.on:text(), "one two") eq(saved[#saved], "one two") eq(#saved, 4)
 	t:key("left", "ctrl shift") t:key("c", "ctrl") eq(t.copied.clipboard, "two")
-	t:key("x", "ctrl") eq(field.on.text, "one ")
-	t:key("v", "ctrl") t:key("v", "ctrl") eq(field.on.text, "one twotwo")
-	t:key("z", "ctrl") eq(field.on.text, "one two")
-	t:key("z", "ctrl shift") eq(field.on.text, "one twotwo")
+	t:key("x", "ctrl") eq(field.on:text(), "one ")
+	t:key("v", "ctrl") t:key("v", "ctrl") eq(field.on:text(), "one twotwo")
+	t:key("z", "ctrl") eq(field.on:text(), "one two")
+	t:key("z", "ctrl shift") eq(field.on:text(), "one twotwo")
 	t:double("textbox", "f") eq(field.on:selected_text(), "twotwo", "a word") eq(t.copied.primary, "twotwo")
 end
 
@@ -260,11 +260,11 @@ function T.a_text_that_cant_be_changed()
 	t.copied.clipboard = "three"
 	t:key("x", "ctrl") t:key("v", "ctrl") eq(t.copied.clipboard, "three")
 	for _, key in ipairs({ "backspace", "delete", "enter" }) do eq(t:key(key), false, key) end
-	t:type("x") eq(field.on.text, "one two") eq(#field.on.done, 0)
+	t:type("x") eq(field.on:text(), "one two") eq(#field.on.done, 0)
 	field:let_change(true) t:settle()
-	t:type("x") eq(field.on.text, "one x")
+	t:type("x") eq(field.on:text(), "one x")
 	kept:field("f", { can_change = false, now_ms = zero }) t:settle()
-	eq(t:key("z", "ctrl"), false) eq(field.on.text, "one x")
+	eq(t:key("z", "ctrl"), false) eq(field.on:text(), "one x")
 end
 
 function T.selecting_with_the_mouse_is_shown()
@@ -283,7 +283,7 @@ function T.selecting_with_the_mouse_is_shown()
 	-- The middle button puts it where one presses.
 	typing.of(field):move_end(false)
 	t.input:down(290, 10, "middle", mouse) t:settle()
-	eq(field.on.text, "some words" .. (t.copied.primary or "nothing"))
+	eq(field.on:text(), "some words" .. (t.copied.primary or "nothing"))
 end
 
 -- The caret is seen at the end of a text longer than the field, and a press there hits what one sees.
@@ -307,10 +307,49 @@ function T.a_password_is_kept_from_everybody()
 	local field = kept:field("f", { password = true, now_ms = zero })
 	local t = start(function() return column({ field_element("f", field) }) end, kept)
 	t:key("tab") t:type("secret") t:key("a", "ctrl") t:key("c", "ctrl")
-	eq(field.on.text, "secret") eq(t.copied.clipboard, "")
+	eq(field.on:text(), "secret") eq(t.copied.clipboard, "")
 	local is = t:need("textbox", "f").el.is
 	eq(is and is.value, "")
 	eq(kept:out().fields.f, nil)
+end
+
+-- Code: line numbers beside it, what the keys and actions do to its lines, and several carets.
+function T.a_text_of_code()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { text = "one(\n\ttwo)\n", multiline = true, now_ms = zero })
+	field:write_as({ line = "--", around = nil, indent = nil })
+	local t = start(function()
+		local el = field_element("f", field)
+		if el.kind == "text" then el.numbers = INK else error("a field is a text", 0) end
+		return column({ el, field_element("g", kept:field("g", { now_ms = zero })) })
+	end, kept)
+	t:key("tab")
+	local node = t:need("textbox", "f")
+	assert(tree.slide_of(node) < -16, "room for the numbers")
+	t:key("home", "ctrl")
+	t:key("/", "ctrl") eq(field:text(), "-- one(\n\ttwo)\n")
+	t:key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
+	t:key("tab") eq(field:text(), "\tone(\n\ttwo)\n") t:key("tab", "shift")
+	t:key("down", "ctrl alt") t:type("x") eq(field:text(), "xone(\nx\ttwo)\n") eq(#field.on.selected, 2)
+	t:key("escape") eq(#field.on.selected, 1)
+	t:key("z", "ctrl") eq(field:text(), "one(\n\ttwo)\n")
+	field.on:select(3, 3) field:touched() t:settle()
+	eq(#typing.of(field):visible(0, 100).pair, 2)
+	for _, action in ipairs(typing.actions(field)) do
+		if action.id == "go_to_bracket" then action.run() eq(field.on.caret, 9) end
+		if action.id == "move_lines_up" then
+			action.run()
+			eq(field:text(), "\ttwo)\none(\n")
+		end
+	end
+	-- A press with Alt adds a caret where it is, beside the numbers' room.
+	field.on:select(0, 0) field:touched() t:settle()
+	t:press_at(node.sx - tree.slide_of(node) + 1, node.sy + 25, { alt = true })
+	eq(#field.on.selected, 2) eq(field.on.caret, 6)
+	t:key("tab", "ctrl") t:type("y") eq(field:text(), "\ttwo)\none(\n", "Ctrl+Tab leaves it")
+	typing.bind({ toggle_comment = { "ctrl+shift+/" } })
+	eq(typing.key_of("toggle_comment"), "Ctrl+Shift+/")
+	typing.bind({})
 end
 
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.
@@ -337,7 +376,7 @@ function T.a_text_of_several_lines()
 	t:wheel(100, 100, -1e6) eq(bar.from, 0, "a wheel leaves the caret behind")
 	t:type("x") assert(bar.from > 0.9, "typing goes back to it")
 	t:key("home", "ctrl") eq(bar.from, 0)
-	t:key("enter") eq(field.on.text:sub(1, 2), "\na") t:key("up") eq(field.on.caret, 0)
+	t:key("enter") eq(field.on:text():sub(1, 2), "\na") t:key("up") eq(field.on.caret, 0)
 	-- Down to the last line, seen all the way.
 	for _ = 1, 40 do
 		t:key("down")

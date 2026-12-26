@@ -3,6 +3,7 @@
 --
 --   code_colors.light, code_colors.dark: on light and on dark ground
 --   code_colors.on(ink) -> the one that fits where a text is in this color
+--   code_colors.emphasis: what is "bold" or "italic", by the same names; only in texts that mean it so, such as Markdown
 local M = {}
 
 --: Group = { color = Number, names = String }
@@ -36,6 +37,9 @@ M.dark = named({
 	{ color = 0xffe8c57a, names = "constant symbol variable.builtin parameter.builtin" },
 	{ color = 0xffb4c6e4, names = "property field variable.member variable.other.member string.special.key text.reference markup.link" },
 })
+
+M.emphasis = { ["text.strong"] = "bold", ["markup.bold"] = "bold", ["markup.strong"] = "bold", ["text.title"] = "bold", ["markup.heading"] = "bold", ["text.emphasis"] = "italic", ["markup.italic"] = "italic" }
+--: is(M.emphasis, Map(String, String))
 
 function M.on(ink)
 	--: is(ink, Number)

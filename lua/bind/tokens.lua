@@ -1,13 +1,13 @@
--- Splits C into tokens, each with its place in the file.
+-- Splits C into tokens with their positions in the file.
 --
--- tokens.reader(text, file) -> reader; file: a number that the tokens carry
--- reader:next(in_line) -> the next token, or nil at the end. in_line: only one of the same line
--- reader.comments: those that begin with "/**" and have been passed so far, for readers of notations
+-- tokens.reader(text, file) -> reader; file: a number that is stored in the tokens
+-- reader:next(in_line) -> the next token, or nil at the end. in_line: only from the same line
+-- reader.comments: the comments that begin with "/**" up to the current position, for comments.lua
 --
 --: Token = { kind = String, text = String, file = Number, at = Number, starts_line = Boolean, after_space = Boolean,
 --:     is_final = Optional(Boolean) }
 --   kind: "name", "number", "string", "character" or "mark". text: as written. at: its first byte.
---   is_final: a name that isn't to be expanded any more, see preprocess.lua
+--   is_final: a name that must not be expanded any more, see preprocess.lua
 --: Comment = { file = Number, from = Number, to = Number }
 local tokens = {}
 
@@ -26,11 +26,11 @@ function tokens.reader(text, file)
 	return setmetatable({ text = text, file = file, at = 1, starts_line = true, comments = {} }, Reader)
 end
 
--- Where the token that starts at `at` ends, and its kind.
+-- The end and the kind of the token that starts at `at`.
 local function token_end(text, at)
 	local _, last = find(text, "^[%a_][%w_]*", at)
 	if last then
-		-- L"..." and u8'x': the prefix belongs to it.
+		-- The prefix of L"..." and u8'x' is part of the token.
 		local quote = sub(text, last + 1, last + 1)
 		if (quote == '"' or quote == "'") and last - at < 2 and find(text, "^[LuU]8?['\"]", at) then
 			at = last + 1
@@ -122,7 +122,7 @@ function Reader:skip_line()
 	end
 end
 
--- Passes lines until the next that begins with "#", and stops before it. Returns whether there is one.
+-- Skips lines until the next that begins with "#", and stops before it. Returns whether there is one.
 function Reader:skip_to_directive()
 	local text, at = self.text, self.at
 	while true do

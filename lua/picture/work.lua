@@ -42,9 +42,9 @@ end
 
 return function(sys)
 	--: is(sys, tracks.System)
-	local c, f, memory = sys.c, sys.libraries.ffmpeg, sys.memory
+	local f, memory = sys.libraries.ffmpeg, sys.memory
 
-	return function(place)
+	return function()
 		local opener = tracks.new(sys)
 		local check = opener.check
 		f.av_log_set_level(f.AV_LOG_QUIET)
@@ -170,7 +170,7 @@ return function(sys)
 					end
 					return true
 				end
-				if reason ~= -c.EAGAIN and reason ~= f.AVERROR_EOF then why = opener.words("it can't be decoded", reason) end
+				if reason ~= -f.EAGAIN and reason ~= f.AVERROR_EOF then why = opener.words("it can't be decoded", reason) end
 				if decoder.is_over then return false end
 				local packet = packet_of()
 				local is_there
@@ -404,12 +404,7 @@ return function(sys)
 		local function write(bytes, at)
 			--: is(bytes, memories.Bytes)
 			--: is(at, Number)
-			local sent = 0
-			while sent < bytes:size() do
-				local n, reason = c.pwrite(place, bytes:part(sent, bytes:size() - sent), at + sent)
-				if not n and reason ~= c.EINTR then error("the shared memory can't be written", 0) end
-				sent = sent + (n or 0)
-			end
+			if not sys.place.write(at, bytes) then error("the shared memory can't be written", 0) end
 		end
 
 		local scaler = f.sws_alloc_context()
