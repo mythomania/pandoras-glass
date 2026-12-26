@@ -39,6 +39,7 @@ import folder from "./ways/folder.js";
 import * as model_way from "./ways/model.js";
 import opening_models from "./opening_models.js";
 import opening_pictures from "./opening_pictures.js";
+import * as drawing_tools from "../drawings/tools.js";
 import picture from "./ways/picture.js";
 import smalls_of from "./smalls.js";
 import text from "./ways/text.js";
@@ -537,6 +538,7 @@ begin("search", search_carried.Search(carrying), (found) => { if (found.is === "
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
 	ways.push(folder({ blank }), picture({
+		draw: first.can_change ? (wanted) => drawing_tools.new({ ...wanted, style: (size) => /** @type {any} */ ({ size }), palette: shipped.palette }) : undefined,
 		opener: opening_pictures({
 			tiles: tiles.value, file_of, edits: first.can_change ? new Promise((resolve) => begin("edits", picture_edits_carried.PictureEdits(carrying), (found) => { if (found.is === "done") resolve(found.value); })) : undefined,
 			folder_at: (at, told) => reach.find(at, (found) => found.is === "done" ? told(folder_carried.Folder(carrying).read(found.value.value), "") : told(undefined, "why" in found ? found.why : "")),

@@ -544,7 +544,7 @@ local function model_beside(path, names, into, done)
 	go_on()
 end
 local model_card, read_model = sys.model_card, sys.read_model
-local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory,
+local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory, wake = sys.wake,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done) sys.read_picture(from, {}, done) end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
@@ -589,7 +589,7 @@ local function begin_shared(now, gives, device, is_private)
 	made_pictures[device] = made_pictures[device] or editing.made()
 	local function edits_of(shared)
 		local originals = shared.originals
-		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], originals = originals,
+		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, pixels = pixels_of, made = made_pictures[device], originals = originals,
 			without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
 	end
 	local function models_of(shared, is_alone)
@@ -620,15 +620,14 @@ end
 -- By where the sources are, as several versions can be installed.
 local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(root) or root)):sub(1, 16) .. ".js"
 local function prepare(told)
-	sys.network.program("/bin/sh", { root .. "/page/app", script_path }, { "PATH=" .. (os.getenv("PATH") or "/usr/bin:/bin"), "LC_ALL=C" }).open(function(stream, trouble)
-		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
-		stream:watch(function()
-			local text, why = stream:read(65536)
-			if text then return end
-			stream:close()
-			-- After an error, an older page is still there, which might not fit.
-			told(why ~= "closed" and "The web page can't be built: " .. tostring(why) or nil)
-		end)
+	local stream, trouble = sys.build_page(script_path)
+	if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+	stream:watch(function()
+		local text, why = stream:read(65536)
+		if text == "" then return end
+		stream:close()
+		-- After an error, an older page is still there, which might not fit.
+		told(text ~= "done" and "The web page can't be built: " .. tostring(text or why) or nil)
 	end)
 end
 -- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.
