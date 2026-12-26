@@ -18,6 +18,7 @@
 local arranging = require("everything.arranging")
 local arounds = require("everything.around")
 local bindings = require("ui.bindings")
+local changes = require("things.changes")
 local described = require("web.described")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
