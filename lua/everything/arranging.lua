@@ -23,6 +23,8 @@ local M = {}
 --: local Thing = thing.Thing
 --: Value = OneOf(String, Number)
 --: Order = { id = String, value = Function({ Thing, Boolean }, { Optional(Value) }) }
+-- What the look of a folder says of this.
+--: Arranged = { sort = Optional(Map(String, String)), filter = Optional(Map(String, String)) }
 --: Clock = { now = Number, midnight = Number }
 -- days: from so many days before today. to_days: until before that. from_bytes, to_bytes: both inclusive
 --: Time = { id = String, label = String, days = Optional(Number), to_days = Optional(Number) }

@@ -62,7 +62,10 @@ local SIGNS = {
 	clear = sign_of({ { 3, 3, 11, 11 }, { 11, 3, 3, 11 } }),
 	tick = sign_of({ { 2, 7.5, 5.5, 11, 12, 3 } }),
 	none = sign_of({}),
-	dot = function(list, w, h, args) list:round_rect(w / 2 - 3, h / 2 - 3, 6, 6, 3, args[1]) end,
+	dot = function(list, w, h, args)
+		if (args[2] or 0) ~= 0 then list:round_rect(w / 2 - 4.5, h / 2 - 4.5, 9, 9, 4.5, args[2]) end
+		list:round_rect(w / 2 - 3, h / 2 - 3, 6, 6, 3, args[1])
+	end,
 } --: is(SIGNS, Map(String, elements.Draw))
 local function sign(name, colors, color)
 	--: is(name, String); is(colors, markings.Colors); is(color, Number)

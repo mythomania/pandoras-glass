@@ -209,9 +209,24 @@ local function look_file()
 	-- What is opened is never a link.
 	return sys.files.realpath(look_path) or look_path, ""
 end
+-- look.json can be a link, and other programs change the file that it leads to.
+local target, stop_target
+local function follow_target()
+	local now = sys.files.realpath(look_path)
+	if now == target then return end
+	if stop_target then stop_target() end
+	target, stop_target = now, nil
+	if now and now ~= look_path then stop_target = follow(on_disk.at_of(reach, (now:match("^(.*)/"))), now:match("[^/]+$"), look.again) end
+end
 -- The folder may not be there yet.
 local function follow_look()
-	if sys.files.kind(settings) == "dir" then return follow(on_disk.at_of(reach, settings), "look.json", look.again) end
+	if sys.files.kind(settings) == "dir" then
+		follow_target()
+		return follow(on_disk.at_of(reach, settings), "look.json", function()
+			look.again()
+			follow_target()
+		end)
+	end
 	local stop
 	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
 		if not stop or sys.files.kind(settings) ~= "dir" then return end
