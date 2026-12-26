@@ -276,8 +276,8 @@ If another manager offers the same content again, as `wl-clip-persist` does ever
 
 ## Staying in the background
 
-Remembering only works while the program is running, and today it ends with its last window. So there's a setting "Keep remembering copies when all windows are closed". With it, the process stays without a window, and Quit ends it. Starting it with the
-session is a second setting. Both are off by default.
+Remembering only works while the program is running, and today it ends with its last window. The clipboard has no setting of its own for that: it uses the program's
+"Keep running when all windows are closed", which is in the search window and off by default. With it, the process stays without a window, and Quit ends it. Starting it with the session isn't built.
 
 ## Order of work
 
@@ -287,7 +287,7 @@ Each step is usable by itself.
 2. `erase` in the store. Then entries on disk with expiry, and restoring after a start, through a window of ours.
 3. The interface with data control (both versions), rules, marks, and Pause.
 4. X11 for GNOME, then Windows.
-5. The background setting, the source program, the web page.
+5. The source program, the web page. Running in the background comes from the program's own setting.
 
 bin/everything doesn't use the store yet, only its own file with what is open. Step 2 is the first that does.
 
@@ -297,7 +297,7 @@ bin/everything doesn't use the store yet, only its own file with what is open. S
 
 1. **Remember what is copied in other programs?** Default: off until it's switched on with one action, which the history offers. Reason: unmarked passwords would end up on the disk. Plasma has it on, Windows has it off.
 2. **For how long?** Default: 30 days and at most 2 GiB. Tagged entries stay.
-3. **Keep running without windows, so that nothing is missed?** Default: no.
+3. **Keep running without windows, so that nothing is missed?** Default: no. It's the program's setting "Keep running when all windows are closed".
 
 **To be tried before building:**
 
