@@ -61,7 +61,7 @@ input fc34258a6e1e3578 lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua
 input a89ce1a74fec04b3 lua/bind/ids.lua
 input 59ac98365de6e43c lua/bind/integers.lua
-input fc76fe13e02abf6d lua/bind/kept.lua
+input 04a813a6f325891a lua/bind/kept.lua
 input 7e3c67b74c4e3c8e lua/bind/library.lua
 input c57ce773f892eca3 lua/bind/passing.lua
 input effe131cea756357 lua/bind/plan.lua
@@ -73,7 +73,7 @@ input 11e600d673f482fc lua/bind/raw_windows.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
 input 428c07a766569168 lua/bind/wrappers.lua
-input 41c28d4b020ae3a3 tools/claims/keep.lua
+input 20b1120f4ddc3729 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	

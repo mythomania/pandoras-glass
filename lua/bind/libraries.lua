@@ -34,7 +34,9 @@ return function(root)
 				"libswscale/swscale.h", "libswresample/swresample.h", "comb.h" },
 			directories = { c .. "ffmpeg/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/ffmpeg/looked-up.claims" },
-			root = root, kept = c .. "kept/ffmpeg.PLATFORM", builds = {} },
+			root = root, kept = c .. "kept/ffmpeg.PLATFORM", builds = {},
+			-- ffmpeg_small, and the full one as tools/films.sh builds it (tools/native.sh).
+			also = { ["linux-x86_64"] = { "c89f75cdb81509de", "b6630be1f7f711c4" } } },
 		box3d = { name = "box3d", version = "box3d 0.1.0", headers = { "box3d.h" },
 			directories = { c .. "box3d/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/box3d/checks.claims", c .. "claims/box3d/looked-up.claims" },
