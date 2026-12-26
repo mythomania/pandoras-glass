@@ -53,6 +53,7 @@ local memory = require("bind.memory")
 --: VkGraphicsPipelineCreateInfo = { pStages = List(VkPipelineShaderStageCreateInfo), pVertexInputState = VkPipelineVertexInputStateCreateInfo, pInputAssemblyState = VkPipelineInputAssemblyStateCreateInfo, pViewportState = VkPipelineViewportStateCreateInfo, pRasterizationState = VkPipelineRasterizationStateCreateInfo, pMultisampleState = VkPipelineMultisampleStateCreateInfo, pColorBlendState = VkPipelineColorBlendStateCreateInfo, pDynamicState = VkPipelineDynamicStateCreateInfo, layout = VkPipelineLayout, renderPass = VkRenderPass }
 --: VkImageCopy = { srcOffset = VkOffset3D, dstOffset = VkOffset3D, extent = VkExtent3D }
 --: VkImageCreateInfo = { format = Number, extent = VkExtent3D, usage = Number }
+--: VkImageFormatProperties = { maxExtent = VkExtent3D }
 --: VkImageMemoryBarrier = { srcAccessMask = Number, dstAccessMask = Number, oldLayout = Number, newLayout = Number, image = VkImage }
 --: VkImageViewCreateInfo = { image = VkImage, format = Number }
 --: VkInstanceCreateInfo = { pApplicationInfo = VkApplicationInfo }
@@ -140,6 +141,7 @@ local memory = require("bind.memory")
 --: 	vkGetDeviceQueue = Function({ VkDevice, Number }, { VkQueue }),
 --: 	vkGetImageMemoryRequirements = Function({ VkDevice, VkImage }, { VkMemoryRequirements }),
 --: 	vkGetPhysicalDeviceFormatProperties = Function({ VkPhysicalDevice, Number }, { VkFormatProperties }),
+--: 	vkGetPhysicalDeviceImageFormatProperties = Function({ VkPhysicalDevice, Number, Number }, { Optional(VkImageFormatProperties), Optional(Number) }),
 --: 	vkGetPhysicalDeviceMemoryProperties = Function({ VkPhysicalDevice }, { VkPhysicalDeviceMemoryProperties }),
 --: 	vkGetPhysicalDeviceProperties = Function({ VkPhysicalDevice }, { VkPhysicalDeviceProperties }),
 --: 	vkGetPhysicalDeviceQueueFamilyProperties = Function({ VkPhysicalDevice }, { List(VkQueueFamilyProperties) }),
@@ -163,12 +165,15 @@ local memory = require("bind.memory")
 --: 	VK_DYNAMIC_STATE_SCISSOR = Number,
 --: 	VK_DYNAMIC_STATE_VIEWPORT = Number,
 --: 	VK_ERROR_DEVICE_LOST = Number,
+--: 	VK_ERROR_FORMAT_NOT_SUPPORTED = Number,
 --: 	VK_ERROR_OUT_OF_DEVICE_MEMORY = Number,
 --: 	VK_ERROR_OUT_OF_HOST_MEMORY = Number,
 --: 	VK_FORMAT_B8G8R8A8_UNORM = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = Number,
 --: 	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT = Number,
 --: 	VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT = Number,
+--: 	VK_FORMAT_FEATURE_TRANSFER_DST_BIT = Number,
+--: 	VK_FORMAT_FEATURE_TRANSFER_SRC_BIT = Number,
 --: 	VK_FORMAT_R8_UNORM = Number,
 --: 	VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL = Number,
 --: 	VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL = Number,

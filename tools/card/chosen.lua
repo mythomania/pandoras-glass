@@ -22,6 +22,8 @@ M.commands = {
 	vkGetPhysicalDeviceQueueFamilyProperties = { given = "physicalDevice" },
 	vkGetPhysicalDeviceMemoryProperties = { given = "physicalDevice" },
 	vkGetPhysicalDeviceFormatProperties = { given = "physicalDevice format" },
+	vkGetPhysicalDeviceImageFormatProperties = { given = "physicalDevice format usage", fixed = { type = "VK_IMAGE_TYPE_2D",
+		tiling = "VK_IMAGE_TILING_OPTIMAL" } },
 	vkCreateDevice = { given = "physicalDevice pCreateInfo" },
 	vkGetDeviceQueue = { given = "device queueFamilyIndex", zero = "queueIndex" },
 	vkCreateBuffer = { given = "device pCreateInfo" },
@@ -79,6 +81,7 @@ M.structs = {
 	VkMemoryHeap = { given = "size" },
 	VkMemoryType = { given = "propertyFlags heapIndex" },
 	VkFormatProperties = { given = "optimalTilingFeatures" },
+	VkImageFormatProperties = { given = "maxExtent" },
 	VkMemoryRequirements = { given = "size alignment memoryTypeBits" },
 	VkDeviceQueueCreateInfo = { given = "queueFamilyIndex pQueuePriorities" },
 	VkPhysicalDeviceFeatures = { fixed = { robustBufferAccess = 1 } },
@@ -168,9 +171,9 @@ M.values = {
 	VkMemoryPropertyFlagBits = [[VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
 		VK_MEMORY_PROPERTY_HOST_COHERENT_BIT VK_MEMORY_PROPERTY_HOST_CACHED_BIT]],
 	VkFormatFeatureFlagBits = [[VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT
-		VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT]],
+		VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT VK_FORMAT_FEATURE_TRANSFER_SRC_BIT VK_FORMAT_FEATURE_TRANSFER_DST_BIT]],
 	VkResult = [[VK_SUCCESS VK_NOT_READY VK_TIMEOUT VK_INCOMPLETE VK_ERROR_OUT_OF_HOST_MEMORY VK_ERROR_OUT_OF_DEVICE_MEMORY
-		VK_ERROR_DEVICE_LOST]],
+		VK_ERROR_DEVICE_LOST VK_ERROR_FORMAT_NOT_SUPPORTED]],
 }
 
 return M

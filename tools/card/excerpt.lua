@@ -116,6 +116,11 @@ for tag, body in xml:gmatch("<enums(%s[^>]*)>(.-)</enums>") do
 		if value and not value_of[name] then value_of[name], owner[name] = value, group end
 	end
 end
+-- Bits that came with a later version than the first.
+for one in xml:gmatch("<enum(%s[^>]*)/>") do
+	local name, group, place = attribute(one, "name"), attribute(one, "extends"), attribute(one, "bitpos")
+	if group and place and not value_of[name] then value_of[name], owner[name] = 2 ^ tonumber(place), group end
+end
 local wanted = {}
 for group, names in pairs(chosen.values) do
 	for name in names:gmatch("%S+") do

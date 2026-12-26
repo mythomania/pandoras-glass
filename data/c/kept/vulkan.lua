@@ -57,6 +57,7 @@ declarations = {
 "typedef struct { int32_t sType; const void *pNext; uint32_t flags; uint64_t codeSize; const void *pCode; } @VkShaderModuleCreateInfo;",
 "typedef struct { uint64_t size; uint64_t alignment; uint32_t memoryTypeBits; } @VkMemoryRequirements;",
 "typedef struct { uint32_t linearTilingFeatures; uint32_t optimalTilingFeatures; uint32_t bufferFeatures; } @VkFormatProperties;",
+"typedef struct { @VkExtent3D maxExtent; uint32_t maxMipLevels; uint32_t maxArrayLayers; uint32_t sampleCounts; uint64_t maxResourceSize; } @VkImageFormatProperties;",
 "typedef struct { uint32_t propertyFlags; uint32_t heapIndex; } @VkMemoryType;",
 "typedef struct { uint64_t size; uint32_t flags; } @VkMemoryHeap;",
 "typedef struct { uint32_t memoryTypeCount; @VkMemoryType memoryTypes[32]; uint32_t memoryHeapCount; @VkMemoryHeap memoryHeaps[16]; } @VkPhysicalDeviceMemoryProperties;",
@@ -2053,6 +2054,49 @@ return function(physicalDevice, format)
 	return get_VkFormatProperties(a3[0])
 end
 ]==],
+vkGetPhysicalDeviceImageFormatProperties = [==[
+local core, library = ...
+local kind_VkPhysicalDevice = library.kinds.VkPhysicalDevice
+local values_VkFormat = { [9] = true, [44] = true }
+local masks_VkImageUsageFlags = { 1, 2, 4, 16 }
+local only_those = { [0] = true }
+local type_VkImageFormatProperties = core.struct(library, "@VkImageFormatProperties")
+local call_vkGetPhysicalDeviceImageFormatProperties = core.through(library, "vkGetPhysicalDeviceImageFormatProperties", "int32_t (*)(void *, int32_t, int32_t, int32_t, uint32_t, uint32_t, const void *)")
+local function get_VkExtent3D(p)
+	local r = {}
+	r.width = tonumber(p.width)
+	r.height = tonumber(p.height)
+	return r
+end
+local function get_VkImageFormatProperties(p)
+	local r = {}
+	r.maxExtent = get_VkExtent3D(p.maxExtent)
+	return r
+end
+return function(physicalDevice, format, usage)
+	core.sweep()
+	core.scratch_start()
+	local held = {}
+	local a1
+	core.handle("vkGetPhysicalDeviceImageFormatProperties.physicalDevice", kind_VkPhysicalDevice, physicalDevice)
+	held[#held + 1] = physicalDevice.cell
+	a1 = physicalDevice.cell.pointer
+	local a2
+	core.choice("vkGetPhysicalDeviceImageFormatProperties.format", format, values_VkFormat)
+	a2 = format
+	local a3 = 1
+	local a4 = 0
+	local a5
+	core.flags("vkGetPhysicalDeviceImageFormatProperties.usage", usage, masks_VkImageUsageFlags, 0, only_those)
+	core.right(usage ~= 0, "vkGetPhysicalDeviceImageFormatProperties.usage", "it has none of its flags")
+	a5 = usage
+	local a6 = 0
+	local a7 = core.scratch(type_VkImageFormatProperties, 1)
+	local code = call_vkGetPhysicalDeviceImageFormatProperties(a1, a2, a3, a4, a5, a6, a7)
+	if code < 0 then return nil, code end
+	return get_VkImageFormatProperties(a7[0])
+end
+]==],
 vkGetPhysicalDeviceMemoryProperties = [==[
 local core, library = ...
 local kind_VkPhysicalDevice = library.kinds.VkPhysicalDevice
@@ -2383,12 +2427,15 @@ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER = 7,
 VK_DYNAMIC_STATE_SCISSOR = 1,
 VK_DYNAMIC_STATE_VIEWPORT = 0,
 VK_ERROR_DEVICE_LOST = -4,
+VK_ERROR_FORMAT_NOT_SUPPORTED = -11,
 VK_ERROR_OUT_OF_DEVICE_MEMORY = -2,
 VK_ERROR_OUT_OF_HOST_MEMORY = -1,
 VK_FORMAT_B8G8R8A8_UNORM = 44,
 VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT = 128,
 VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT = 256,
 VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT = 1,
+VK_FORMAT_FEATURE_TRANSFER_DST_BIT = 32768,
+VK_FORMAT_FEATURE_TRANSFER_SRC_BIT = 16384,
 VK_FORMAT_R8_UNORM = 9,
 VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL = 2,
 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL = 5,
