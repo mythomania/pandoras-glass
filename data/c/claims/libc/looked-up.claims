@@ -1965,3 +1965,40 @@
 --:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
 --      closes a file descriptor, so that it no longer refers to any file and
 --: end
+
+-- That a process of a kind is there once, and that one goes on without the terminal it was started from.
+--: function c.flock(fd, op)
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/flock.2:26-27")
+--      Apply or remove an advisory lock on the open file specified by fd.
+--:   is_one_of(op, LOCK_SH, LOCK_EX, LOCK_UN)
+--:     documented("man-pages 6d4c5b67b948", "man2/flock.2:28-30")
+--      The argument op is one of the following:
+--:   is_flags(op, LOCK_NB)
+--:     documented("man-pages 6d4c5b67b948", "man2/flock.2:50-53")
+--      To make a nonblocking request, include LOCK_NB (by ORing) with any of the above operations.
+--:   never_writes_to(fd)
+--:     seen_in_code("musl 1.2.6", "src/linux/flock.c:6")
+--      return syscall(SYS_flock, fd, op);
+--:   keeps_nothing(fd)
+--:     seen_in_code("musl 1.2.6", "src/linux/flock.c:6")
+--      return syscall(SYS_flock, fd, op);
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/flock.2:97")
+--      On error, -1 is returned, and
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/flock.2:97-99")
+--      On error, -1 is returned, and errno is set to indicate the error.
+--:   is_zero_on_success(result)
+--:     documented("man-pages 6d4c5b67b948", "man2/flock.2:96")
+--      On success, zero is returned.
+--: end
+
+--: function c.setsid()
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/setsid.2:38-40")
+--      On error, (pid_t) -1 is returned, and
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/setsid.2:38-42")
+--      On error, (pid_t) -1 is returned, and errno is set to indicate the error.
+--: end

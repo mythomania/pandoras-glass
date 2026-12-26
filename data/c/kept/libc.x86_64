@@ -1,9 +1,9 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version musl 1.2.6
-entry libc musl 1.2.6 x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
+entry libc musl 1.2.6 x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input f9eb0d35d5e161ac data/c/claims/libc/looked-up.claims
+input a4db0ceabc917439 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -43,6 +43,7 @@ input 37137198317421b0 data/c/libc/stdio.h
 input e10c8ae7b4c98767 data/c/libc/stdlib.h
 input 4b8086f88151eee3 data/c/libc/string.h
 input 1e5d4b12666cc209 data/c/libc/strings.h
+input 7eb025840905b624 data/c/libc/sys/file.h
 input 0655d80b90cf1399 data/c/libc/sys/inotify.h
 input b805a578f25871d2 data/c/libc/sys/ioctl.h
 input 33ec5f9acc81a786 data/c/libc/sys/mman.h
@@ -111,6 +112,7 @@ input - data/c/libc/x86_64/stdio.h
 input - data/c/libc/x86_64/stdlib.h
 input - data/c/libc/x86_64/string.h
 input - data/c/libc/x86_64/strings.h
+input - data/c/libc/x86_64/sys/file.h
 input - data/c/libc/x86_64/sys/inotify.h
 input - data/c/libc/x86_64/sys/ioctl.h
 input - data/c/libc/x86_64/sys/mman.h
@@ -210,6 +212,7 @@ needs fcntl.F_GETPIPE_SZ	declare fcntl_F_GETPIPE_SZ;kind Descriptor;
 needs fcntl.F_GETSIG	declare fcntl_F_GETSIG;kind Descriptor;
 needs fcntl.F_GET_SEALS	declare fcntl_F_GET_SEALS;kind Descriptor;
 needs fcntl.F_SETFL	declare fcntl_F_SETFL;kind Descriptor;
+needs flock	declare flock;kind Descriptor;
 needs fsync	declare fsync;kind Descriptor;
 needs ftruncate	declare ftruncate;kind Descriptor;
 needs getcwd	declare getcwd;
@@ -268,6 +271,7 @@ needs rlimit	declare type_rlimit;layout rlimit;
 needs rmdir	declare rmdir;
 needs sendmsg	declare type_msghdr;declare type_iovec;declare type_cmsghdr;declare release_close;declare sendmsg;layout cmsghdr;layout iovec;layout msghdr;kind Descriptor;release close;
 needs setrlimit	declare type_rlimit;declare setrlimit;layout rlimit;
+needs setsid	declare setsid;
 needs setsockopt.NETLINK_ADD_MEMBERSHIP	declare setsockopt_NETLINK_ADD_MEMBERSHIP;kind Descriptor;
 needs setsockopt.SO_REUSEADDR	declare setsockopt_SO_REUSEADDR;kind Descriptor;
 needs setsockopt.TCP_NODELAY	declare setsockopt_TCP_NODELAY;kind Descriptor;
@@ -322,88 +326,90 @@ call fcntl.F_GETPIPE_SZ	8186 569
 call fcntl.F_GETSIG	8756 555
 call fcntl.F_GET_SEALS	9312 566
 call fcntl.F_SETFL	9879 693
-call fsync	10573 494
-call ftruncate	11068 635
-call getcwd	11704 631
-call getegid	12336 272
-call geteuid	12609 272
-call getgid	12882 270
-call getpgrp	13153 411
-call getpid	13565 270
-call getppid	13836 272
-call getsockname	14109 1050
-call getuid	15160 270
-call inotify_add_watch	15431 674
-call inotify_init1	16106 668
-call inotify_rm_watch	16775 610
-call kill	17386 521
-call link	17908 477
-call listen	18386 580
-call lseek	18967 726
-call lstat	19694 552
-call memfd_create	20247 714
-call mkdir	20962 605
-call open	21568 709
-call open.O_CREAT	22278 928
-call opendir	23207 549
-call pipe2	23757 856
-call poll	24614 893
-call posix_openpt	25508 675
-call posix_spawn	26184 1065
-call posix_spawn_file_actions_addchdir_np	27250 617
-call posix_spawn_file_actions_addclose	27868 607
-call posix_spawn_file_actions_adddup2	28476 1065
-call posix_spawn_file_actions_addopen	29542 928
-call posix_spawn_file_actions_destroy	30471 613
-call posix_spawn_file_actions_init	31085 590
-call posix_spawnattr_destroy	31676 567
-call posix_spawnattr_init	32244 555
-call posix_spawnattr_setflags	32800 668
-call prctl.PR_SET_NO_NEW_PRIVS	33469 901
-call prctl.PR_SET_PDEATHSIG	34371 515
-call prctl.PR_SET_SECCOMP	34887 992
-call pread	35880 885
-call ptsname_r	36766 732
-call pwrite	37499 837
-call read	38337 789
-call readdir	39127 555
-call readlink	39683 687
-call realpath	40371 662
-call recvmsg	41034 1071
-call rename	42106 485
-call renameat2	42592 892
-call rmdir	43485 441
-call sendmsg	43927 1083
-call setrlimit	45011 690
-call setsockopt.NETLINK_ADD_MEMBERSHIP	45702 1005
-call setsockopt.SO_REUSEADDR	46708 943
-call setsockopt.TCP_NODELAY	47652 937
-call setusershell	48590 227
-call sigaddset	48818 658
-call sigemptyset	49477 531
-call sigismember	50009 658
-call sigpending	50668 528
-call sigprocmask	51197 1024
-call sigtimedwait	52222 1104
-call socket	53327 945
-call socketpair	54273 1083
-call stat	55357 548
-call statvfs	55906 570
-call strerror	56477 357
-call symlink	56835 489
-call sync	57325 211
-call syscall.SYS_ioctl	57537 921
-call syscall.SYS_landlock_create_ruleset	58459 1091
-call syscall.SYS_landlock_restrict_self	59551 785
-call syscall.SYS_pidfd_open	60337 759
-call tcgetattr	61097 701
-call tcsetwinsize	61799 689
-call tzset	62489 213
-call unlink	62703 444
-call unlockpt	63148 503
-call vhangup	63652 401
-call waitpid	64054 771
-call write	64826 740
+call flock	10573 635
+call fsync	11209 494
+call ftruncate	11704 635
+call getcwd	12340 631
+call getegid	12972 272
+call geteuid	13245 272
+call getgid	13518 270
+call getpgrp	13789 411
+call getpid	14201 270
+call getppid	14472 272
+call getsockname	14745 1050
+call getuid	15796 270
+call inotify_add_watch	16067 674
+call inotify_init1	16742 668
+call inotify_rm_watch	17411 610
+call kill	18022 521
+call link	18544 477
+call listen	19022 580
+call lseek	19603 726
+call lstat	20330 552
+call memfd_create	20883 714
+call mkdir	21598 605
+call open	22204 709
+call open.O_CREAT	22914 928
+call opendir	23843 549
+call pipe2	24393 856
+call poll	25250 893
+call posix_openpt	26144 675
+call posix_spawn	26820 1065
+call posix_spawn_file_actions_addchdir_np	27886 617
+call posix_spawn_file_actions_addclose	28504 607
+call posix_spawn_file_actions_adddup2	29112 1065
+call posix_spawn_file_actions_addopen	30178 928
+call posix_spawn_file_actions_destroy	31107 613
+call posix_spawn_file_actions_init	31721 590
+call posix_spawnattr_destroy	32312 567
+call posix_spawnattr_init	32880 555
+call posix_spawnattr_setflags	33436 668
+call prctl.PR_SET_NO_NEW_PRIVS	34105 901
+call prctl.PR_SET_PDEATHSIG	35007 515
+call prctl.PR_SET_SECCOMP	35523 992
+call pread	36516 885
+call ptsname_r	37402 732
+call pwrite	38135 837
+call read	38973 789
+call readdir	39763 555
+call readlink	40319 687
+call realpath	41007 662
+call recvmsg	41670 1071
+call rename	42742 485
+call renameat2	43228 892
+call rmdir	44121 441
+call sendmsg	44563 1083
+call setrlimit	45647 690
+call setsid	46338 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	46748 1005
+call setsockopt.SO_REUSEADDR	47754 943
+call setsockopt.TCP_NODELAY	48698 937
+call setusershell	49636 227
+call sigaddset	49864 658
+call sigemptyset	50523 531
+call sigismember	51055 658
+call sigpending	51714 528
+call sigprocmask	52243 1024
+call sigtimedwait	53268 1104
+call socket	54373 945
+call socketpair	55319 1083
+call stat	56403 548
+call statvfs	56952 570
+call strerror	57523 357
+call symlink	57881 489
+call sync	58371 211
+call syscall.SYS_ioctl	58583 921
+call syscall.SYS_landlock_create_ruleset	59505 1091
+call syscall.SYS_landlock_restrict_self	60597 785
+call syscall.SYS_pidfd_open	61383 759
+call tcgetattr	62143 701
+call tcsetwinsize	62845 689
+call tzset	63535 213
+call unlink	63749 444
+call unlockpt	64194 503
+call vhangup	64698 401
+call waitpid	65100 771
+call write	65872 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -422,6 +428,7 @@ declare fcntl_F_GETPIPE_SZ	int32_t @fcntl_F_GETPIPE_SZ(int32_t, int32_t) __asm__
 declare fcntl_F_GETSIG	int32_t @fcntl_F_GETSIG(int32_t, int32_t) __asm__("fcntl");
 declare fcntl_F_GET_SEALS	int32_t @fcntl_F_GET_SEALS(int32_t, int32_t) __asm__("fcntl");
 declare fcntl_F_SETFL	int32_t @fcntl_F_SETFL(int32_t, int32_t, int32_t) __asm__("fcntl");
+declare flock	int32_t @flock(int32_t, int32_t) __asm__("flock");
 declare fsync	int32_t @fsync(int32_t) __asm__("fsync");
 declare ftruncate	int32_t @ftruncate(int32_t, int64_t) __asm__("ftruncate");
 declare getcwd	const char * @getcwd(void *, uint64_t) __asm__("getcwd");
@@ -479,6 +486,7 @@ declare renameat2	int32_t @renameat2(int32_t, const char *, int32_t, const char 
 declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
 declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
 declare setrlimit	int32_t @setrlimit(int32_t, void *) __asm__("setrlimit");
+declare setsid	int32_t @setsid(void) __asm__("setsid");
 declare setsockopt_NETLINK_ADD_MEMBERSHIP	int32_t @setsockopt_NETLINK_ADD_MEMBERSHIP(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
 declare setsockopt_SO_REUSEADDR	int32_t @setsockopt_SO_REUSEADDR(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
 declare setsockopt_TCP_NODELAY	int32_t @setsockopt_TCP_NODELAY(int32_t, int32_t, int32_t, void *, uint32_t) __asm__("setsockopt");
@@ -530,27 +538,27 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	65567 466
-layout dirent	66034 864
-layout iovec	66899 1037
-layout landlock_ruleset_attr	67937 3979
-layout msghdr	71917 2792
-layout pollfd	74710 1642
-layout rlimit	76353 739
-layout siginfo_t	77093 2295
-layout sigset_t	79389 195
-layout sock_filter	79585 1692
-layout sock_fprog	81278 995
-layout stat	82274 3066
-layout statvfs	85341 1480
-layout termios	86822 817
-layout timespec	87640 759
-layout winsize	88400 1230
+layout cmsghdr	66613 466
+layout dirent	67080 864
+layout iovec	67945 1037
+layout landlock_ruleset_attr	68983 3979
+layout msghdr	72963 2792
+layout pollfd	75756 1642
+layout rlimit	77399 739
+layout siginfo_t	78139 2295
+layout sigset_t	80435 195
+layout sock_filter	80631 1692
+layout sock_fprog	82324 995
+layout stat	83320 3066
+layout statvfs	86387 1480
+layout termios	87868 817
+layout timespec	88686 759
+layout winsize	89446 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 89631
+values 90677
 
 -- accept4
 local core, library = ...
@@ -928,6 +936,29 @@ return function(fd, arg)
 		return nil, reason ~= 0 and reason or nil
 	end
 	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- flock
+local core, library = ...
+local C = library.find("flock")
+local op_masks = { 4 }
+local op_values = { [1] = true, [2] = true, [8] = true }
+
+return function(fd, op)
+	core.handle("flock, fd", library.kinds.Descriptor, fd)
+	core.flags("flock, op", op, op_masks, 0, op_values)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, op)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
 	core.raise()
 	return o1
 end
@@ -2087,6 +2118,25 @@ return function(res, rlim)
 		return false, reason ~= 0 and reason or nil
 	end
 	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- setsid
+local core, library = ...
+local C = library.find("setsid")
+
+return function()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	core.errno[0] = 0
+	local result = call()
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = tonumber(result)
 	core.raise()
 	return o1
 end
@@ -4296,6 +4346,10 @@ constant LANDLOCK_SCOPE_SIGNAL	2
 constant LINE_MAX	4096
 constant LITTLE_ENDIAN	1234
 constant LLONG_MIN	-9.2233720368547758e+18
+constant LOCK_EX	2
+constant LOCK_NB	4
+constant LOCK_SH	1
+constant LOCK_UN	8
 constant LOGIN_NAME_MAX	256
 constant LONG_BIT	64
 constant LONG_MIN	-9.2233720368547758e+18
