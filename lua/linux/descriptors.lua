@@ -127,6 +127,9 @@ return function(c, memory, watch)
 		return n, reason
 	end
 
+	-- Writes what fits now, to a pipe or socket that doesn't block. Returns how many bytes, or nil and C's reason.
+	M.write = write_quietly
+
 	-- Whether fd may be written to: one that another process sent may not if it
 	-- is a file, since that can be this process's memory (docs/c.md, section 6).
 	-- C says so with an error.
