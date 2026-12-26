@@ -2,6 +2,28 @@
 import { bytes_of } from "../web/bytes.js";
 
 /** @typedef {{ mark: string, ends: string }} Form */
+/** @typedef {{ id: string, codes: Map<string, string>, broken: number }} Written */
+
+// Only UTF-8: a browser reads other encodings, but doesn't write them.
+export const encodings = [{ id: "utf-8", label: "Unicode (UTF-8)" }];
+export const label = () => "Unicode (UTF-8)";
+/** @param {string} id @returns {Written} */
+export const unwritten = (id) => ({ id, codes: new Map(), broken: 0 });
+/**
+ * @param {string} bytes
+ * @param {string | undefined} _language
+ * @param {number | undefined} most
+ * @returns {[string | undefined, boolean]}
+ */
+export function recognized(bytes, _language, most) {
+	return [is_text(most === undefined ? bytes : whole_letters(bytes, most)) ? "utf-8" : undefined, false];
+}
+/** @param {string} bytes @param {string} id @returns {[string, Written]} */
+export const decoded = (bytes, id) => [bytes, unwritten(id)];
+/** @param {string} content @returns {[string | undefined, string | undefined, number | undefined]} */
+export const encoded = (content) => [content, undefined, undefined];
+/** @param {string} bytes */
+export const sample = (bytes) => bytes.slice(0, 72);
 
 const MARK = "\ufeff";
 

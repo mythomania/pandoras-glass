@@ -164,7 +164,9 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
-**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* files that aren't UTF-8, in either view, and as text those above 4 MB.
+**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* as text those above 4 MB.
+
+**Files that aren't UTF-8** ("Texts in other encodings" below) are converted as a whole when they're opened, as the table needs UTF-8 and reads the file in parts. If the first such character is only found while the rows are counted, the table is opened again.
 
 What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. From other programs, a table in HTML is pasted as cells (`tables/copied_page.lua`), if there is nothing but that table; else the text is. LibreOffice and Excel say there which cells are texts, and LibreOffice the numbers as they are and not as they are shown. The page is read only as text: nothing runs, nothing is loaded, and what begins with "=" stays a text, since a formula could send cells to somebody.
 
@@ -653,3 +655,27 @@ Whoever needs more hands it in: a place in the `call` of a language server. What
 - Editing one document by several people at once.
 - Formatting code, and what a language server suggests besides fixes.
 - Wrappers for logs of the converter and of tables: `tools/watched` knows neither types from other files nor a value that is either a plain text or a table. Their private texts are marked, but numbers in a table have no mark: `values` has to be left out as a whole.
+
+## Texts in other encodings
+
+All texts, code, data files and CSV open in any encoding of the [WHATWG standard](https://encoding.spec.whatwg.org/), but ISO-2022-JP. Everything above `everything/encoded.lua` sees UTF-8, and nothing else has to know of it. `unicode/encodings.lua` converts, `unicode/encoding_guess.lua` guesses.
+
+**The tables come with the program, 65 KB in Git for all of Shift-JIS, EUC-JP, GB18030, Big5 and EUC-KR.** What the systems have doesn't do, although it would cost nothing:
+
+| | |
+| --- | --- |
+| `iconv` of musl, which comes with our LuaJIT | knows only JIS X 0208 of Shift-JIS, so ①, ㈱ and 髙 in files from Windows are missing [T]; takes pointers that it moves, which the claims of c.md can't say; doesn't write GB18030, Big5 and EUC-KR |
+| `iconv` of glibc | its tables are separate files, which distributions can leave out |
+| Windows, `MultiByteToWideChar` | another function with other results, that can't be tried here |
+
+They're the differences between neighbors, as printable characters, as Git packs that to less than half of the characters themselves (145 KB). It takes about 10 ms to unpack one, only when it's needed.
+
+**Which one it is:** a byte order mark, or valid UTF-8, says it. All else is a guess, and the window says so, with a list of encodings in which each shows a line of this file as it would read. That's how one can tell without knowing their names. Editors differ here: VS Code has guessing off by default and takes UTF-8, with replacement characters; Vim takes the first of a list that fits, in the end Latin-1, which always does. Firefox guesses best, with [chardetng](https://hsivonen.fi/chardetng/), at 62 KB of tables. Ours goes the same way with a few KB: an encoding with two bytes a letter is ruled out by the first that doesn't fit, and else scored by how many characters are among the most common half; one with a single byte by whether the letters are those of one language, and where capitals are. Where the bytes don't decide, the language of the system does. 44 samples of a line or less in 27 encodings are all guessed right (`tests/encodings_test.lua`) [T]; one word often isn't enough, and languages that aren't in the list are guessed worse.
+
+**Nothing is lost.** Bytes that mean nothing in the encoding are private characters, as in the standard's `x-user-defined`, one each. The window says how many there are, and they're written as they were. So a log in UTF-8 with a damaged byte opens as UTF-8, and only that byte is shown as a box. Where an encoding has two codes for a character, the text goes on with the one that it uses. Any bytes come out as they went in, which is tested with random ones for each encoding. Before saving, what is to be written is read again and compared.
+
+**A character that the encoding doesn't have** isn't replaced: saving says which one and in which line, and offers "Save as UTF-8", which is also in Ctrl+K. The byte order mark and line ends stay as they are.
+
+The encoding that was chosen is remembered with the window. It can only be changed when nothing is unsaved, as what was typed would be other characters. After that nothing can be undone from before, for the same reason.
+
+*Not built:* a web page of the program opens only UTF-8, as browsers read other encodings, but don't write them. The program's own settings have to be UTF-8.

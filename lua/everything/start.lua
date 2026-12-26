@@ -218,7 +218,7 @@ local function follow_look()
 end
 follow_look()
 sys.hear_shade(look.by_desktop)
-local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale }
 local ways = {
 	require("everything.ways.folder")({ blank = blank, draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })

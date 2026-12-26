@@ -20,6 +20,7 @@
 --     memory: bind.memory
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
 --     glyphs: text.glyphs, for draw.list's replay
+--     locale: the person's, such as "ja_JP.UTF-8", or on Windows "ja-JP"
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
 --     stands() -> window.stands' Stands, or nil where the desktop doesn't tell where windows are
 --     problem_with_window(where) -> why no window can be there, by window.places, or nil
@@ -457,6 +458,7 @@ return function(opts)
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
 		glyphs = images_of_glyphs,
+		locale = locale,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,

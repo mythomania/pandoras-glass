@@ -154,6 +154,12 @@ function M.new(o)
 				local new = { key = key, name = name, number = nil, waiting = nil, since = 0 } --: is(new, Live)
 				live[key .. "\n" .. name], one = new, new
 			end
+			if how == "anew" then
+				one.waiting = nil
+				local saved = one.number and field.on:out()
+				if saved then begin(one, saved) end
+				return
+			end
 			if not one.number then
 				local saved = field.on:out()
 				if not saved then return end

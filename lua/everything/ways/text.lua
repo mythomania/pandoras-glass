@@ -18,8 +18,9 @@ return function(coloring)
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
-		local text = text_files.whole_letters(begins, way.BEGINS)
-		if text == "" or not text_files.is_text(text) then return told(nil) end
+		local id = text_files.recognized(begins, coloring.language, way.BEGINS)
+		if begins == "" or not id then return told(nil) end
+		local text = text_files.whole_letters(text_files.decoded(begins, id), way.BEGINS)
 		local short = texts.first(text, SMALL_LETTERS)
 		told({ text = short == text and text or short .. "…" })
 	end
