@@ -208,7 +208,7 @@ Only `Told`, `Follower` and `Running` get a treatment of their own, since HTTP h
 
 ### What a function does
 
-Fractal's words for it, in `lua/results.lua` and written like `results.Content`: `ReadOnly(F)`, `Idempotent(F)` and `Destructive(F)` are F for the checker, and say something to whoever reads the annotation.
+Fractal's words for it, in `lua/results.lua` and written like `results.Content`: `ReadOnly(F)`, `Idempotent(F)` and `Destructive(F)`, and our own `Lasting(F)`, for what is ReadOnly and never changes, are F for the checker, and say something to whoever reads the annotation.
 
 ```lua
 --: Folder = { list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), … }
@@ -228,7 +228,9 @@ As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **wha
 | `lua/web/server.lua`, `reached` | what a device begins at, and the answers with their `ETag` |
 | `page/web/asking.js` | the page's side |
 | `lua/web/kept.lua`, `page/web/kept.js` | `both`: the old answer, then the new one; in a window only the new one |
-| `lua/picture/small.lua` | pictures in the size that they're shown in |
+| `lua/picture/tiles.lua`, `page/web/pictures.js`, `page/tiles.js` | pictures as small files or in tiles of fixed steps |
+| `lua/picture/looks.lua`, `lua/linux/thumbnails.lua` | small looks of files, kept on disk with those of other programs |
+| `lua/picture/small.lua` | pictures in the size that they're shown in; the tiles take its place |
 
 ### Things that give out things
 
@@ -268,7 +270,8 @@ asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safar
 
 - **So a page shows the old answer at once, marked as old, and then the new one.** That is one function for the UI, which hears both. In a window it hears only the new one.
 - **What changed** is only the computer's business: it makes the answer anew and compares. No interface needs times, `MODSEQ` or sync tokens for that; those save something between the computer and a server.
-- **Pictures come in the size they're shown** from a function that takes a File and a size, read only, on the computer. So the page gives back an address and gets a small picture, which is kept like all else.
+- **What never changes isn't asked for again:** `results.Lasting`, for what is asked about things whose address has the time of their last change in its hash. Then the server says `immutable`.
+- **Pictures come in tiles of fixed steps,** or as the file if it's small, from functions that take a File, on the computer (`media.md`, "Pictures in steps"). They're Lasting.
 - **Another version of our types** has another address, by a hash of the answer's type in the query, so nothing old is read wrongly. Bytes have none and stay.
 - **What is kept is what somebody looked at.** It lies in the browser's cache, no better protected than the device. What has a `results.Password` in it is `no-store`. All else is kept, as whoever may see something may keep it (`everything.md`).
 - **If the browser throws it away,** which it may do at any time, it's fetched again.

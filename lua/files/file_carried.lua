@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "0580f3ee"
+local VERSION = "a6d3cffc"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Writing_of = weak.create() --: is(Writing_of, weak.Weak(carried.Entry, file.Writing))
@@ -111,7 +111,7 @@ function M.File(side)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
 		local own_read = value.read
-		calls["read"] = { does = "reads", call = function(_, own_way, hear)
+		calls["read"] = { does = "reads", lasts = true, call = function(_, own_way, hear)
 			return carried.give(own_read, carried.content, own_way, hear)
 		end }
 		local own_read_part = value.read_part
