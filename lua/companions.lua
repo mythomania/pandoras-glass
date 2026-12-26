@@ -3,12 +3,13 @@
 --   start(file, arguments) -> a Stream (net.streams) to it, or nil and why. file: what it runs, in lua/. It gets the directory above lua/, what computer.lua takes as
 --     companion_of, and the arguments. It ends when the stream is closed, and it's ended if it hasn't soon after; and also if this process ends, however that happens
 --   Inside: what computer.lua gives with companion_of, or nil if whoever started it is gone already. It ends once parent says "closed"
+--     take_low_priority(): from here on, others go first at the processor and the disk. It can't be taken back. Nothing happens where the system can't do it
 --   random(count): bytes that nobody can guess
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local streams = require("net.streams")
 
 --: Start = Function({ String, List(String) }, { Optional(streams.Stream), Optional(String) })
---: Inside = { memory = memories.Memory, files = on_disk.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wait = Function({ Number }, { Boolean }), wake = Function({ Function({}, {}), Optional(Number) }, {}), parent = streams.Stream }
+--: Inside = { take_low_priority = Function({}, {}), memory = memories.Memory, files = on_disk.Files, random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wait = Function({ Number }, { Boolean }), wake = Function({ Function({}, {}), Optional(Number) }, {}), parent = streams.Stream }
 
 return {}

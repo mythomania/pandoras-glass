@@ -255,7 +255,10 @@ function M.new(o)
 			local first = all[1]
 			told(first and first.copied == before and copied == 0 and first or nil)
 		end)
-	end, put_back = function(copy) latest = copy end, hide = function(copies, is_hidden, told)
+	end, put_back = function(copy)
+		latest = copy
+		lasting.note("last", (not disk or split({ copy })[1] == nil) and copy.copied or nil)
+	end, hide = function(copies, is_hidden, told)
 		if is_hidden then forget(copies) end
 		on_both(copies, function(shelf, own, ended) shelf.hide(own, is_hidden, ended) end, told)
 	end, erase = function(copies, told)

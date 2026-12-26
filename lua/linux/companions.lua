@@ -77,7 +77,10 @@ function M.inside(c, memory, parent)
 	local fd = assert((c.dup(3)), "there is no socket")
 	c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
 	local socket, process, files = sockets(c, memory, function(why) error(why, 0) end), processes(c), files_of(c, memory)
-	return { memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.wake, parent = connections(c, memory, socket)(fd) }
+	return { take_low_priority = function()
+		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
+		c.setpriority(c.PRIO_PROCESS, 0, 19)
+	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.wake, parent = connections(c, memory, socket)(fd) }
 end
 
 return M

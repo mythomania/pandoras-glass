@@ -15,8 +15,9 @@ local M = {}
 --: Reach = { name = String, open = Function({ Opened }, { Function({}, {}) }) }
 --: Hearing = { got = Function({ String }, {}), ended = Function({ String }, {}), sent = Optional(Function({ Number }, {})) }
 
--- Taken from the stream at once, and in a row before others have their turn.
-local PIECE, IN_A_ROW = 65536, 8
+-- Taken from the stream at once, and in a row before others have their turn. Much smaller pieces of a large file would come to lie between what stays, where LuaJIT
+-- can't give their memory back: only strings of more than 128 KB have memory of their own.
+local PIECE, IN_A_ROW = 262144, 8
 
 local Link = {}
 Link.__index = Link

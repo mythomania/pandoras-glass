@@ -22,13 +22,10 @@ local M = {}
 
 --: extends(controls.Key, field_help.Key)
 --: extends(field_help.Help, editor.Marking)
---: Worn = { style = layouts.Wanted, editor = editor.Editor }
-local worn = weak_map()
---: is(worn, Map(field.Field, Worn))
 
 function M.of(one)
 	--: is(one, field.Field)
-	local known = worn[one]
+	local known = one.worn
 	if not known then error("nobody has said yet what this field looks like", 0) end
 	return known.editor
 end
@@ -37,13 +34,13 @@ end
 function M.wear(one, style)
 	--: is(one, field.Field)
 	--: is(style, layouts.Wanted)
-	local known = worn[one]
+	local known = one.worn
 	if not known then
 		local ed = editor.new(one.on, style)
 		ed:compare(one.comparison)
 		ed:fold_with(one.folding)
 		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
-		worn[one] = { style = style, editor = ed }
+		one.worn = { style = style, editor = ed }
 		return ed
 	elseif known.style ~= style then
 		known.style = style
@@ -118,7 +115,7 @@ function M.actions(of)
 		local label = command.label
 		if label and applies(command, of) then
 			out[#out + 1] = { id = command.id, label = label, run = function()
-				local known = worn[of]
+				local known = of.worn
 				if known and applies(command, of) and command.run(known.editor, of, nil) then of:touched() end
 			end }
 		end

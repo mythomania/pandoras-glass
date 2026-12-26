@@ -20,7 +20,7 @@ local UNITS = { "bytes", "KB", "MB", "GB", "TB", "PB" }
 local ENDS = { "_unix_seconds", "_seconds", "_bytes", "_ms" }
 local LINE = 160
 
-local function bytes_text(count)
+function M.bytes(count)
 	--: is(count, Number)
 	local unit = 1
 	while count >= 1000 and unit < #UNITS do count, unit = count / 1000, unit + 1 end
@@ -80,7 +80,7 @@ function M.new(o)
 		if type(value) == "boolean" then return value and "Yes" or "No" end
 		if type(value) == "number" then
 			if name:sub(-13) == "_unix_seconds" then return time_text(value) end
-			if name:sub(-6) == "_bytes" then return bytes_text(value) end
+			if name:sub(-6) == "_bytes" then return M.bytes(value) end
 			if name:sub(-8) == "_seconds" then return seconds_text(value) end
 			if name:sub(-3) == "_ms" then return seconds_text(value / 1000) end
 			return json.number(value)

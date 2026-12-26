@@ -282,7 +282,7 @@ function M.new(look, is_blurred)
 		sharing = looks.sheet({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = 1.25 * space },
 			everything = { lay = { kind = "down", gap = 0.75 * space } }, heading = { size = 1.125 },
-			button = own_button, choice = own_button, about = { color = palest, size = 0.875 },
+			button = own_button, choice = own_button, box = { line = lined, round = 0.1875 * round }, about = { color = palest, size = 0.875 },
 			scan = { lay = { kind = "down", gap = 0.5 * space } }, address = { color = palest, size = 0.875 },
 			actions = { lay = { kind = "across", gap = 0.5 * space } }, device = { lay = { kind = "down", gap = 0.25 * space } },
 		}),

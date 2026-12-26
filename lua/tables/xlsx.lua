@@ -698,8 +698,10 @@ local function cell_written(book, column, number, look, value)
 				local format = value.text:find("T00:00:00$") and 14 or 22
 				found = book.new_looks[format]
 				if not found then
-					if not (book.parts[book.styles] or ""):find("</[%w_]*:?cellXfs>") then return nil, "this file has no date format, so the date would be shown as a number" end
-					found = 0
+					local styles = book.parts[book.styles]
+					if styles and not styles:find("</[%w_]*:?cellXfs>") then return nil, "this file has no date format, so the date would be shown as a number" end
+					-- The first look is that of all cells without one.
+					found = 1
 					for i in pairs(book.looks) do found = math.max(found, i + 1) end
 					for _, i in pairs(book.new_looks) do found = math.max(found, i + 1) end
 					book.new_looks[format] = found
@@ -712,6 +714,10 @@ local function cell_written(book, column, number, look, value)
 end
 --: is_function(cell_written, { Book, Number, Number, String, Value }, { Optional(String), Optional(String) })
 
+-- What a workbook without looks gets. The first two fills have to be these.
+local NO_LOOKS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders>'
+	.. '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>'
+
 -- The part with the looks, with the new ones.
 local function styles_with(book)
 	--: is(book, Book)
@@ -719,13 +725,35 @@ local function styles_with(book)
 	for format in pairs(book.new_looks) do formats[#formats + 1] = format end
 	table.sort(formats, function(a, b) return (book.new_looks[a] or 0) < (book.new_looks[b] or 0) end)
 	for _, i in pairs(book.new_looks) do count = math.max(count, i + 1) end
-	return ((book.parts[book.styles] or ""):gsub("(<[%w_]*:?cellXfs%s[^>]-count=\")%d+", "%1" .. ("%d"):format(count), 1):gsub("</([%w_]*:?)cellXfs>", function(prefix)
+	return ((book.parts[book.styles] or NO_LOOKS):gsub("(<[%w_]*:?cellXfs%s[^>]-count=\")%d+", "%1" .. ("%d"):format(count), 1):gsub("</([%w_]*:?)cellXfs>", function(prefix)
 		local new = {} --: is(new, List(String))
 		for i, format in ipairs(formats) do new[i] = ('<%sxf numFmtId="%d" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'):format(prefix, format) end
 		return table.concat(new) .. "</" .. prefix .. "cellXfs>"
 	end, 1))
 end
 --: is_function(styles_with, { Book }, { String })
+
+local function add_looks(book, texts, steps, fail, next_)
+	--: is(book, Book); is(texts, Map(String, String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+	if not next(book.new_looks) then return next_() end
+	if book.parts[book.styles] then
+		texts[book.styles] = styles_with(book)
+		return next_()
+	end
+	-- A new part has to be named in two others.
+	local folder, main = (book.parts.main or ""):match("^(.-)([^/]*)$")
+	local links, path, types = (folder or "") .. "_rels/" .. (main or "") .. ".rels", (folder or "") .. "styles.xml", "[Content_Types].xml"
+	steps.now(book.archive.read(types, function(read)
+		if read.is ~= "done" then return fail(read) end
+		local own, linked = book.parts[links] or "", 0
+		texts[types] = read.value:gsub("</([%w_]*:?)Types>", '<%1Override PartName="/' .. path .. '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></%1Types>', 1)
+		texts[links], linked = own:gsub("</([%w_]*:?)Relationships>", '<%1Relationship Id="looks" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></%1Relationships>', 1)
+		if linked == 0 or book.archive.files[path] then return fail(results.failed("this file has no date format, so the date would be shown as a number")) end
+		texts[path] = styles_with(book)
+		next_()
+	end))
+end
+--: is_function(add_looks, { Book, Map(String, String), results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
 -- Takes away the results of all formulas, and lets the next program calculate them. gone: cells that are no formula any more, as "B2", by the number of their sheet
 local function forget_results(book, texts, gone, steps, fail, next_)
@@ -1034,15 +1062,16 @@ function M.tables(options)
 				--: is(i, Number)
 				local changes = all[i]
 				if not changes then
-					if next(book.new_looks) then texts[book.styles] = styles_with(book) end
-					return forget_results(book, texts, gone, steps, told, function()
-						steps.now(book.archive.write(texts, function(content)
-							if content.is ~= "done" then return told(content) end
-							steps.now(replace(content.value, function(replaced)
-								if replaced.is ~= "done" then return told(replaced) end
-								told(results.done(called))
+					return add_looks(book, texts, steps, told, function()
+						forget_results(book, texts, gone, steps, told, function()
+							steps.now(book.archive.write(texts, function(content)
+								if content.is ~= "done" then return told(content) end
+								steps.now(replace(content.value, function(replaced)
+									if replaced.is ~= "done" then return told(replaced) end
+									told(results.done(called))
+								end))
 							end))
-						end))
+						end)
 					end)
 				end
 				local sheet = sheet_of(book, changes.table_name)
