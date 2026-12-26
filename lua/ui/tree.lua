@@ -633,7 +633,7 @@ local function gutter_of(el, on)
 	--: is(el, elements.Text)
 	--: is(on, editor.Editor)
 	local comparison = on.comparison
-	if not el.numbers then return comparison and gap_of(el.style) or 0 end
+	if not el.numbers then return (comparison or on.folding) and gap_of(el.style) or 0 end
 	local lines = (pieces.measured(on.on.content, pieces.lines)[1] or 0) + 1
 	if comparison then lines = max(lines, (pieces.measured(comparison.base, pieces.lines)[1] or 0) + 1) end
 	-- 8 is one of the widest digits in fonts where the widths differ. At least three digits, so that a short text doesn't move with every tenth line.
@@ -1604,6 +1604,27 @@ local function draw_row(list, node, el, row, left)
 end
 --: is_function(draw_row, { display.DisplayList, Node, elements.Text, editor.ShownRow, Number }, {})
 
+-- What is folded, and, while the pointer is over the text, what can be.
+local function draw_folds(list, node, el, on, first, last, left)
+	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number); is(left, Number)
+	local folding, is_over = on.folding, node.hub.hovered == node.path
+	if not folding or not is_over and #folding.folded == 0 then return end
+	local quiet = el.numbers or el.color
+	for _, one in ipairs(on:fold_marks(first, last)) do
+		if one.is_folded then
+			local dots = sign_layout(el.style, "⋯")
+			-- An eighth of the text's color, so that it's seen on any background.
+			list:round_rect(one.x + left, one.y + 1, one.w, one.h - 2, 3, el.color % 0x1000000 + 0x20000000)
+			list:text(dots, one.x + left + (one.w - dots.width) / 2, one.y, el.color, nil, el.halo)
+		end
+		if one.is_folded or is_over then
+			local sign = sign_layout(el.style, one.is_folded and "▸" or "▾")
+			list:text(sign, sign_x(el, sign, left), one.top, quiet, nil, el.halo)
+		end
+	end
+end
+--: is_function(draw_folds, { display.DisplayList, Node, elements.Text, editor.Editor, Number, Number, Number }, {})
+
 -- Only draws the lines from node.top to node.bottom, because texts can have any length.
 local function draw_lines(list, node, el, on)
 	--: is(list, display.DisplayList)
@@ -1646,6 +1667,7 @@ local function draw_lines(list, node, el, on)
 		local plus = sign_layout(el.style, "+")
 		for _, r in ipairs(changes.added) do list:text(plus, sign_x(el, plus, left), r.y, el.color, nil, el.halo) end
 	end
+	draw_folds(list, node, el, on, shown.first, shown.last, left)
 	local quiet, parts = el.numbers, on.parts
 	if not quiet or not parts then return end
 	local first, own = layout.lines[shown.first], parts:line_number(on.on.caret)

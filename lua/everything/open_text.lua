@@ -220,6 +220,13 @@ local function open(around, coloring, join, told)
 			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
 			on:write_as(code)
 		end
+		local folding, folds = on.folding, own.folds
+		-- Only where the text is what it was then.
+		if folding and type(folds) == "table" and folds.is == "list" and own.shown == text_files.digest(on:text()) then
+			local these = {} --: is(these, List(Number))
+			for _, at in ipairs(folds.items) do if type(at) == "number" then these[#these + 1] = at end end
+			folding:back(these)
+		else end
 		local anchor, caret = own.anchor, own.caret
 		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
 		-- What differs from the file, shown in the text itself.
@@ -292,6 +299,12 @@ local function open(around, coloring, join, told)
 			out.given = text_files.digest(given)
 			out.anchor, out.caret = on:selection()
 			if is_comparing then out.compares = true end
+			local folding = on.folding
+			if folding and #folding.folded > 0 then
+				local folds = {} --: is(folds, List(json.Json))
+				for i, at in ipairs(folding:out()) do folds[i] = at end
+				out.folds, out.shown = { is = "list", items = folds }, text_files.digest(typed())
+			end
 			local now = coming
 			if now then out.coming = text_files.digest(now) end
 			return { is = "object", fields = out }

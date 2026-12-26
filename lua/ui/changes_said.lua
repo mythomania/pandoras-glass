@@ -1,6 +1,6 @@
--- The content of a comparison in a field for screen readers, since it's drawn without elements: removed and added lines, and folds that can be opened.
+-- What a field draws besides its text, for screen readers, as there are no elements for it: folds that can be opened and, if it's compared, removed and added lines.
 --
---   changes_said.of(ed, width) -> for controls.Is.inner. ed: a text.editor with a comparison; width: of the field, in logical pixels
+--   changes_said.of(ed, width) -> for controls.Is.inner. ed: a text.editor; width: of the field, in logical pixels
 local controls = require("ui.control")
 local editor = require("text.editor")
 local pieces = require("text.pieces")
@@ -20,7 +20,16 @@ function M.of(ed, width)
 	--: is(ed, editor.Editor); is(width, Number)
 	local out, comparison, parts = {}, ed.comparison, ed.parts
 	--: is(out, List(controls.Inner))
-	if not comparison or not parts then return out end
+	if not parts then return out end
+	if not comparison then
+		local folding = ed.folding
+		for _, one in ipairs(folding and folding:folds() or {}) do
+			local is = { role = "button", name = (one.lines == 1 and "1 folded line" or ("%d folded lines"):format(one.lines)) .. ", " .. lines_said(parts:line_number(one.from), one.lines),
+				press = function() if folding then folding:unfold(one.from - 1) end end } --: is(is, controls.Is)
+			out[#out + 1] = { key = ("fold %d"):format(one.from), is = is, box = nil }
+		end
+		return out
+	end
 	local boxes, seen = {}, parts.seen
 	--: is(boxes, Map(String, controls.InnerBox))
 	local top, bottom = seen.from_y, seen.from_y + seen.height
