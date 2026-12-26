@@ -88,3 +88,8 @@ The design is docs/launcher.md; section 5 there has the reasons.
 ## Converting and automating
 - **Converting between formats** (pictures, films, sound; one or many at once), as the user brought up with ezgif, FFmpeg, ImageMagick and HandBrake. Taken: not designed yet.
 - **Automation,** which the user expects to need a small language that the app interprets. Taken: not designed; the user said it can't be designed properly yet.
+
+## Dropping from other programs
+- **Dropping on empty space of the desktop** needs a surface of the app that also takes the clicks there. Taken: off until switched on, with a notice that says so.
+- **How large a dragged picture may be to be previewed before the drop.** Taken: 16 MB, `preview_drops_mb` in the settings. How large it is isn't known before it's read.
+- **A preview on empty space of the desktop, as the window that it would become.** Not built yet: only a line around the screen shows that a drop is accepted.
