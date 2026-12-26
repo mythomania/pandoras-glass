@@ -62,7 +62,7 @@ end
 --: is_function(kinds.Numbered, { Watcher }, { watching.Kind(terminal.Numbered, terminal.Numbered) })
 function texts.Numbered(value)
 	--: is(value, terminal.Numbered)
-	return "Numbered { number = " .. watching.number_text(value.number) .. " }"
+	return watching.fields("Numbered", watching.field("number", watching.number_text(value.number)))
 end
 
 function kinds.Exact(_)
@@ -71,7 +71,7 @@ end
 --: is_function(kinds.Exact, { Watcher }, { watching.Kind(terminal.Exact, terminal.Exact) })
 function texts.Exact(value)
 	--: is(value, terminal.Exact)
-	return "Exact { red = " .. watching.number_text(value.red) .. ", green = " .. watching.number_text(value.green) .. ", blue = " .. watching.number_text(value.blue) .. " }"
+	return watching.fields("Exact", watching.field("red", watching.number_text(value.red)) .. watching.field("green", watching.number_text(value.green)) .. watching.field("blue", watching.number_text(value.blue)))
 end
 
 function kinds.Color(_)
@@ -106,7 +106,7 @@ end
 --: is_function(kinds.Look, { Watcher }, { watching.Kind(terminal.Look, Look) })
 function texts.Look(value)
 	--: is(value, Look)
-	return "Look { is_bold = " .. watching.boolean_text(value.is_bold) .. ", is_faint = " .. watching.boolean_text(value.is_faint) .. ", is_italic = " .. watching.boolean_text(value.is_italic) .. ", underline = " .. texts.Underline(value.underline) .. ", is_blinking = " .. watching.boolean_text(value.is_blinking) .. ", is_inverse = " .. watching.boolean_text(value.is_inverse) .. ", is_hidden = " .. watching.boolean_text(value.is_hidden) .. ", is_struck = " .. watching.boolean_text(value.is_struck) .. ", is_overlined = " .. watching.boolean_text(value.is_overlined) .. ", text_color = " .. watching.optional_text(texts.Color)(value.text_color) .. ", back_color = " .. watching.optional_text(texts.Color)(value.back_color) .. ", underline_color = " .. watching.optional_text(texts.Color)(value.underline_color) .. ", link = " .. watching.optional_text(watching.content_text)(value.link) .. " }"
+	return watching.fields("Look", watching.field("is_bold", watching.boolean_text(value.is_bold)) .. watching.field("is_faint", watching.boolean_text(value.is_faint)) .. watching.field("is_italic", watching.boolean_text(value.is_italic)) .. watching.field("underline", texts.Underline(value.underline)) .. watching.field("is_blinking", watching.boolean_text(value.is_blinking)) .. watching.field("is_inverse", watching.boolean_text(value.is_inverse)) .. watching.field("is_hidden", watching.boolean_text(value.is_hidden)) .. watching.field("is_struck", watching.boolean_text(value.is_struck)) .. watching.field("is_overlined", watching.boolean_text(value.is_overlined)) .. watching.field("text_color", watching.optional_text(texts.Color)(value.text_color)) .. watching.field("back_color", watching.optional_text(texts.Color)(value.back_color)) .. watching.field("underline_color", watching.optional_text(texts.Color)(value.underline_color)) .. watching.field("link", watching.optional_text(watching.content_text)(value.link)))
 end
 
 function kinds.MarkKind(_)
@@ -124,7 +124,7 @@ end
 --: is_function(kinds.Mark, { Watcher }, { watching.Kind(terminal.Mark, terminal.Mark) })
 function texts.Mark(value)
 	--: is(value, terminal.Mark)
-	return "Mark { is = " .. texts.MarkKind(value.is) .. ", column = " .. watching.number_text(value.column) .. ", exit_code = " .. watching.optional_text(watching.number_text)(value.exit_code) .. " }"
+	return watching.fields("Mark", watching.field("is", texts.MarkKind(value.is)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("exit_code", watching.optional_text(watching.number_text)(value.exit_code)))
 end
 
 function kinds.Part(_)
@@ -133,7 +133,7 @@ end
 --: is_function(kinds.Part, { Watcher }, { watching.Kind(terminal.Part, terminal.Part) })
 function texts.Part(value)
 	--: is(value, terminal.Part)
-	return "Part { x = " .. watching.number_text(value.x) .. ", y = " .. watching.number_text(value.y) .. ", width = " .. watching.number_text(value.width) .. ", height = " .. watching.number_text(value.height) .. " }"
+	return watching.fields("Part", watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("width", watching.number_text(value.width)) .. watching.field("height", watching.number_text(value.height)))
 end
 
 function kinds.Stretch(watcher)
@@ -149,7 +149,7 @@ end
 --: is_function(kinds.Stretch, { Watcher }, { watching.Kind(terminal.Stretch, Stretch) })
 function texts.Stretch(value)
 	--: is(value, Stretch)
-	return "Stretch { text = " .. watching.content_text(value.text) .. ", column = " .. watching.number_text(value.column) .. ", cells_per_character = " .. watching.number_text(value.cells_per_character) .. ", is_one_character = " .. watching.boolean_text(value.is_one_character) .. ", look = " .. texts.Look(value.look) .. " }"
+	return watching.fields("Stretch", watching.field("text", watching.content_text(value.text)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("cells_per_character", watching.number_text(value.cells_per_character)) .. watching.field("is_one_character", watching.boolean_text(value.is_one_character)) .. watching.field("look", texts.Look(value.look)))
 end
 
 function kinds.KeyName(_)
@@ -183,7 +183,7 @@ end
 --: is_function(kinds.Named, { Watcher }, { watching.Kind(terminal.Named, terminal.Named) })
 function texts.Named(value)
 	--: is(value, terminal.Named)
-	return "Named { name = " .. texts.KeyName(value.name) .. " }"
+	return watching.fields("Named", watching.field("name", texts.KeyName(value.name)))
 end
 
 function kinds.Key(watcher)
@@ -215,7 +215,7 @@ end
 --: is_function(kinds.Press, { Watcher }, { watching.Kind(terminal.Press, Press) })
 function texts.Press(value)
 	--: is(value, Press)
-	return "Press { key = " .. texts.Key(value.key) .. ", has_shift = " .. watching.boolean_text(value.has_shift) .. ", has_ctrl = " .. watching.boolean_text(value.has_ctrl) .. ", has_alt = " .. watching.boolean_text(value.has_alt) .. ", has_super = " .. watching.boolean_text(value.has_super) .. " }"
+	return watching.fields("Press", watching.field("key", texts.Key(value.key)) .. watching.field("has_shift", watching.boolean_text(value.has_shift)) .. watching.field("has_ctrl", watching.boolean_text(value.has_ctrl)) .. watching.field("has_alt", watching.boolean_text(value.has_alt)) .. watching.field("has_super", watching.boolean_text(value.has_super)))
 end
 
 function kinds.Button(_)
@@ -242,7 +242,7 @@ end
 --: is_function(kinds.Point, { Watcher }, { watching.Kind(terminal.Point, terminal.Point) })
 function texts.Point(value)
 	--: is(value, terminal.Point)
-	return "Point { is = " .. texts.PointKind(value.is) .. ", button = " .. watching.optional_text(texts.Button)(value.button) .. ", column = " .. watching.number_text(value.column) .. ", row = " .. watching.number_text(value.row) .. ", x = " .. watching.number_text(value.x) .. ", y = " .. watching.number_text(value.y) .. ", has_shift = " .. watching.boolean_text(value.has_shift) .. ", has_ctrl = " .. watching.boolean_text(value.has_ctrl) .. ", has_alt = " .. watching.boolean_text(value.has_alt) .. " }"
+	return watching.fields("Point", watching.field("is", texts.PointKind(value.is)) .. watching.field("button", watching.optional_text(texts.Button)(value.button)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("row", watching.number_text(value.row)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("has_shift", watching.boolean_text(value.has_shift)) .. watching.field("has_ctrl", watching.boolean_text(value.has_ctrl)) .. watching.field("has_alt", watching.boolean_text(value.has_alt)))
 end
 
 function kinds.Size(_)
@@ -251,7 +251,7 @@ end
 --: is_function(kinds.Size, { Watcher }, { watching.Kind(terminal.Size, terminal.Size) })
 function texts.Size(value)
 	--: is(value, terminal.Size)
-	return "Size { columns = " .. watching.number_text(value.columns) .. ", rows = " .. watching.number_text(value.rows) .. ", cell_width_pixels = " .. watching.optional_text(watching.number_text)(value.cell_width_pixels) .. ", cell_height_pixels = " .. watching.optional_text(watching.number_text)(value.cell_height_pixels) .. " }"
+	return watching.fields("Size", watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)) .. watching.field("cell_width_pixels", watching.optional_text(watching.number_text)(value.cell_width_pixels)) .. watching.field("cell_height_pixels", watching.optional_text(watching.number_text)(value.cell_height_pixels)))
 end
 
 function kinds.PictureKind(_)
@@ -276,7 +276,7 @@ end
 --: is_function(kinds.PictureData, { Watcher }, { watching.Kind(terminal.PictureData, PictureData) })
 function texts.PictureData(value)
 	--: is(value, PictureData)
-	return "PictureData { kind = " .. texts.PictureKind(value.kind) .. ", width = " .. watching.number_text(value.width) .. ", height = " .. watching.number_text(value.height) .. ", bytes = " .. watching.content_text(value.bytes) .. " }"
+	return watching.fields("PictureData", watching.field("kind", texts.PictureKind(value.kind)) .. watching.field("width", watching.number_text(value.width)) .. watching.field("height", watching.number_text(value.height)) .. watching.field("bytes", watching.content_text(value.bytes)))
 end
 
 function kinds.Picture(watcher)
@@ -292,7 +292,7 @@ end
 --: is_function(kinds.Picture, { Watcher }, { watching.Kind(terminal.Picture, Picture) })
 function texts.Picture(value)
 	--: is(value, Picture)
-	return "Picture { column = " .. watching.number_text(value.column) .. ", columns = " .. watching.number_text(value.columns) .. ", rows = " .. watching.number_text(value.rows) .. ", part = " .. texts.Part(value.part) .. ", shift_x_pixels = " .. watching.number_text(value.shift_x_pixels) .. ", shift_y_pixels = " .. watching.number_text(value.shift_y_pixels) .. ", is_below_text = " .. watching.boolean_text(value.is_below_text) .. ", data = " .. texts.PictureData(value.data) .. " }"
+	return watching.fields("Picture", watching.field("column", watching.number_text(value.column)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)) .. watching.field("part", texts.Part(value.part)) .. watching.field("shift_x_pixels", watching.number_text(value.shift_x_pixels)) .. watching.field("shift_y_pixels", watching.number_text(value.shift_y_pixels)) .. watching.field("is_below_text", watching.boolean_text(value.is_below_text)) .. watching.field("data", texts.PictureData(value.data)))
 end
 
 function kinds.Row(watcher)
@@ -308,7 +308,7 @@ end
 --: is_function(kinds.Row, { Watcher }, { watching.Kind(terminal.Row, Row) })
 function texts.Row(value)
 	--: is(value, Row)
-	return "Row { stretches = " .. watching.list_text(texts.Stretch)(value.stretches) .. ", shown_columns = " .. watching.number_text(value.shown_columns) .. ", goes_on = " .. watching.boolean_text(value.goes_on) .. ", marks = " .. watching.list_text(texts.Mark)(value.marks) .. ", pictures = " .. watching.list_text(texts.Picture)(value.pictures) .. " }"
+	return watching.fields("Row", watching.field("stretches", watching.list_text(texts.Stretch)(value.stretches)) .. watching.field("shown_columns", watching.number_text(value.shown_columns)) .. watching.field("goes_on", watching.boolean_text(value.goes_on)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)) .. watching.field("pictures", watching.list_text(texts.Picture)(value.pictures)))
 end
 
 function kinds.Line(watcher)
@@ -324,7 +324,7 @@ end
 --: is_function(kinds.Line, { Watcher }, { watching.Kind(terminal.Line, Line) })
 function texts.Line(value)
 	--: is(value, Line)
-	return "Line { stretches = " .. watching.list_text(texts.Stretch)(value.stretches) .. ", columns = " .. watching.number_text(value.columns) .. ", marks = " .. watching.list_text(texts.Mark)(value.marks) .. " }"
+	return watching.fields("Line", watching.field("stretches", watching.list_text(texts.Stretch)(value.stretches)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("marks", watching.list_text(texts.Mark)(value.marks)))
 end
 
 function kinds.CursorShape(_)
@@ -342,7 +342,7 @@ end
 --: is_function(kinds.Cursor, { Watcher }, { watching.Kind(terminal.Cursor, terminal.Cursor) })
 function texts.Cursor(value)
 	--: is(value, terminal.Cursor)
-	return "Cursor { column = " .. watching.number_text(value.column) .. ", row = " .. watching.number_text(value.row) .. ", shape = " .. texts.CursorShape(value.shape) .. ", blinks = " .. watching.boolean_text(value.blinks) .. " }"
+	return watching.fields("Cursor", watching.field("column", watching.number_text(value.column)) .. watching.field("row", watching.number_text(value.row)) .. watching.field("shape", texts.CursorShape(value.shape)) .. watching.field("blinks", watching.boolean_text(value.blinks)))
 end
 
 function kinds.Returned(_)
@@ -351,7 +351,7 @@ end
 --: is_function(kinds.Returned, { Watcher }, { watching.Kind(terminal.Returned, terminal.Returned) })
 function texts.Returned(value)
 	--: is(value, terminal.Returned)
-	return "Returned { exit_code = " .. watching.number_text(value.exit_code) .. " }"
+	return watching.fields("Returned", watching.field("exit_code", watching.number_text(value.exit_code)))
 end
 
 function kinds.WasEnded(_)
@@ -360,7 +360,7 @@ end
 --: is_function(kinds.WasEnded, { Watcher }, { watching.Kind(terminal.WasEnded, terminal.WasEnded) })
 function texts.WasEnded(value)
 	--: is(value, terminal.WasEnded)
-	return "WasEnded { signal = " .. watching.number_text(value.signal) .. " }"
+	return watching.fields("WasEnded", watching.field("signal", watching.number_text(value.signal)))
 end
 
 function kinds.EndUnclear(_)
@@ -369,7 +369,7 @@ end
 --: is_function(kinds.EndUnclear, { Watcher }, { watching.Kind(terminal.EndUnclear, terminal.EndUnclear) })
 function texts.EndUnclear(value)
 	--: is(value, terminal.EndUnclear)
-	return "EndUnclear { why = " .. watching.quoted(value.why) .. " }"
+	return watching.fields("EndUnclear", watching.field("why", watching.quoted(value.why)))
 end
 
 function kinds.Ending(_)
@@ -389,7 +389,7 @@ end
 --: is_function(kinds.PaletteColor, { Watcher }, { watching.Kind(terminal.PaletteColor, terminal.PaletteColor) })
 function texts.PaletteColor(value)
 	--: is(value, terminal.PaletteColor)
-	return "PaletteColor { number = " .. watching.number_text(value.number) .. ", red_green_blue = " .. watching.number_text(value.red_green_blue) .. " }"
+	return watching.fields("PaletteColor", watching.field("number", watching.number_text(value.number)) .. watching.field("red_green_blue", watching.number_text(value.red_green_blue)))
 end
 
 function kinds.ChangedColors(_)
@@ -398,7 +398,7 @@ end
 --: is_function(kinds.ChangedColors, { Watcher }, { watching.Kind(terminal.ChangedColors, terminal.ChangedColors) })
 function texts.ChangedColors(value)
 	--: is(value, terminal.ChangedColors)
-	return "ChangedColors { text = " .. watching.optional_text(watching.number_text)(value.text) .. ", back = " .. watching.optional_text(watching.number_text)(value.back) .. ", cursor = " .. watching.optional_text(watching.number_text)(value.cursor) .. ", palette = " .. watching.list_text(texts.PaletteColor)(value.palette) .. " }"
+	return watching.fields("ChangedColors", watching.field("text", watching.optional_text(watching.number_text)(value.text)) .. watching.field("back", watching.optional_text(watching.number_text)(value.back)) .. watching.field("cursor", watching.optional_text(watching.number_text)(value.cursor)) .. watching.field("palette", watching.list_text(texts.PaletteColor)(value.palette)))
 end
 
 function kinds.Awaited(_)
@@ -425,7 +425,7 @@ end
 --: is_function(kinds.Progress, { Watcher }, { watching.Kind(terminal.Progress, terminal.Progress) })
 function texts.Progress(value)
 	--: is(value, terminal.Progress)
-	return "Progress { state = " .. texts.WayState(value.state) .. ", percent = " .. watching.optional_text(watching.number_text)(value.percent) .. " }"
+	return watching.fields("Progress", watching.field("state", texts.WayState(value.state)) .. watching.field("percent", watching.optional_text(watching.number_text)(value.percent)))
 end
 
 function kinds.Screen(watcher)
@@ -441,7 +441,7 @@ end
 --: is_function(kinds.Screen, { Watcher }, { watching.Kind(terminal.Screen, Screen) })
 function texts.Screen(value)
 	--: is(value, Screen)
-	return "Screen { columns = " .. watching.number_text(value.columns) .. ", rows = " .. watching.list_text(texts.Row)(value.rows) .. ", cursor = " .. watching.optional_text(texts.Cursor)(value.cursor) .. ", title = " .. watching.content_text(value.title) .. ", directory = " .. watching.content_text(value.directory) .. ", is_whole_page = " .. watching.boolean_text(value.is_whole_page) .. ", takes_pointer = " .. watching.boolean_text(value.takes_pointer) .. ", takes_wheel = " .. watching.boolean_text(value.takes_wheel) .. ", knows_pasting = " .. watching.boolean_text(value.knows_pasting) .. ", colors = " .. texts.ChangedColors(value.colors) .. ", waits_for = " .. watching.optional_text(texts.Awaited)(value.waits_for) .. ", progress = " .. watching.optional_text(texts.Progress)(value.progress) .. ", ending = " .. watching.optional_text(texts.Ending)(value.ending) .. " }"
+	return watching.fields("Screen", watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("cursor", watching.optional_text(texts.Cursor)(value.cursor)) .. watching.field("title", watching.content_text(value.title)) .. watching.field("directory", watching.content_text(value.directory)) .. watching.field("is_whole_page", watching.boolean_text(value.is_whole_page)) .. watching.field("takes_pointer", watching.boolean_text(value.takes_pointer)) .. watching.field("takes_wheel", watching.boolean_text(value.takes_wheel)) .. watching.field("knows_pasting", watching.boolean_text(value.knows_pasting)) .. watching.field("colors", texts.ChangedColors(value.colors)) .. watching.field("waits_for", watching.optional_text(texts.Awaited)(value.waits_for)) .. watching.field("progress", watching.optional_text(texts.Progress)(value.progress)) .. watching.field("ending", watching.optional_text(texts.Ending)(value.ending)))
 end
 
 function kinds.Seen(watcher)
@@ -457,7 +457,7 @@ end
 --: is_function(kinds.Seen, { Watcher }, { watching.Kind(terminal.Seen, Seen) })
 function texts.Seen(value)
 	--: is(value, Seen)
-	return "Seen { screen = " .. texts.Screen(value.screen) .. " }"
+	return watching.fields("Seen", watching.field("screen", texts.Screen(value.screen)))
 end
 
 function kinds.Rang(_)
@@ -482,7 +482,7 @@ end
 --: is_function(kinds.Notified, { Watcher }, { watching.Kind(terminal.Notified, Notified) })
 function texts.Notified(value)
 	--: is(value, Notified)
-	return "Notified { title = " .. watching.content_text(value.title) .. ", text = " .. watching.content_text(value.text) .. " }"
+	return watching.fields("Notified", watching.field("title", watching.content_text(value.title)) .. watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.CommandEnded(_)
@@ -491,7 +491,7 @@ end
 --: is_function(kinds.CommandEnded, { Watcher }, { watching.Kind(terminal.CommandEnded, terminal.CommandEnded) })
 function texts.CommandEnded(value)
 	--: is(value, terminal.CommandEnded)
-	return "CommandEnded { exit_code = " .. watching.optional_text(watching.number_text)(value.exit_code) .. " }"
+	return watching.fields("CommandEnded", watching.field("exit_code", watching.optional_text(watching.number_text)(value.exit_code)))
 end
 
 function kinds.WantsToCopy(watcher)
@@ -507,7 +507,7 @@ end
 --: is_function(kinds.WantsToCopy, { Watcher }, { watching.Kind(terminal.WantsToCopy, WantsToCopy) })
 function texts.WantsToCopy(value)
 	--: is(value, WantsToCopy)
-	return "WantsToCopy { text = " .. watching.content_text(value.text) .. " }"
+	return watching.fields("WantsToCopy", watching.field("text", watching.content_text(value.text)))
 end
 
 function kinds.Focus(_)
@@ -516,7 +516,7 @@ end
 --: is_function(kinds.Focus, { Watcher }, { watching.Kind(terminal.Focus, terminal.Focus) })
 function texts.Focus(value)
 	--: is(value, terminal.Focus)
-	return "Focus { is_in_front = " .. watching.boolean_text(value.is_in_front) .. " }"
+	return watching.fields("Focus", watching.field("is_in_front", watching.boolean_text(value.is_in_front)))
 end
 
 function kinds.Happening(watcher)
@@ -570,7 +570,7 @@ end
 --: is_function(kinds.Paste, { Watcher }, { watching.Kind(terminal.Paste, Paste) })
 function texts.Paste(value)
 	--: is(value, Paste)
-	return "Paste { text = " .. watching.content_text(value.text) .. ", may_run_lines = " .. watching.boolean_text(value.may_run_lines) .. " }"
+	return watching.fields("Paste", watching.field("text", watching.content_text(value.text)) .. watching.field("may_run_lines", watching.boolean_text(value.may_run_lines)))
 end
 
 function kinds.History(watcher)
@@ -722,7 +722,7 @@ end
 --: is_function(kinds.Terminal, { Watcher }, { watching.Kind(terminal.Terminal, terminal.Terminal) })
 function texts.Terminal(value)
 	--: is(value, terminal.Terminal)
-	return "Terminal { name = " .. watching.quoted(value.name) .. ", history = " .. watching.optional_text(texts.History)(value.history) .. " }"
+	return watching.fields("Terminal", watching.field("name", watching.quoted(value.name)) .. watching.field("history", watching.optional_text(texts.History)(value.history)))
 end
 function walks.Terminal(value, visitor)
 	--: is(value, terminal.Terminal)
@@ -745,7 +745,7 @@ end
 --: is_function(kinds.Variable, { Watcher }, { watching.Kind(terminal.Variable, Variable) })
 function texts.Variable(value)
 	--: is(value, Variable)
-	return "Variable { name = " .. watching.quoted(value.name) .. " }"
+	return watching.fields("Variable", watching.field("name", watching.quoted(value.name)))
 end
 
 function kinds.UnclearCode(_)
@@ -754,7 +754,7 @@ end
 --: is_function(kinds.UnclearCode, { Watcher }, { watching.Kind(terminal.UnclearCode, terminal.UnclearCode) })
 function texts.UnclearCode(value)
 	--: is(value, terminal.UnclearCode)
-	return "UnclearCode { exit_code = " .. watching.number_text(value.exit_code) .. ", why = " .. watching.quoted(value.why) .. " }"
+	return watching.fields("UnclearCode", watching.field("exit_code", watching.number_text(value.exit_code)) .. watching.field("why", watching.quoted(value.why)))
 end
 
 function kinds.NewTerminal(watcher)
@@ -770,7 +770,7 @@ end
 --: is_function(kinds.NewTerminal, { Watcher }, { watching.Kind(terminal.NewTerminal, NewTerminal) })
 function texts.NewTerminal(value)
 	--: is(value, NewTerminal)
-	return "NewTerminal { name = " .. watching.quoted(value.name) .. ", words = " .. watching.list_text(watching.quoted)(value.words) .. ", directory = " .. watching.quoted(value.directory) .. ", environment = " .. watching.list_text(texts.Variable)(value.environment) .. ", size = " .. texts.Size(value.size) .. ", unclear_codes = " .. watching.list_text(texts.UnclearCode)(value.unclear_codes) .. " }"
+	return watching.fields("NewTerminal", watching.field("name", watching.quoted(value.name)) .. watching.field("words", watching.list_text(watching.quoted)(value.words)) .. watching.field("directory", watching.quoted(value.directory)) .. watching.field("environment", watching.list_text(texts.Variable)(value.environment)) .. watching.field("size", texts.Size(value.size)) .. watching.field("unclear_codes", watching.list_text(texts.UnclearCode)(value.unclear_codes)))
 end
 
 function kinds.Terminals(watcher)
@@ -822,6 +822,20 @@ function walks.Terminals(value, visitor)
 	local take = visitor.Terminals
 	if take then take(value) end
 end
+
+function M.History(value, watcher)
+	--: is(value, terminal.History)
+	--: is(watcher, Watcher)
+	return kinds.History(watcher).wrap(value)
+end
+--: is_function(M.History, { terminal.History, Watcher }, { terminal.History })
+
+function M.Terminal(value, watcher)
+	--: is(value, terminal.Terminal)
+	--: is(watcher, Watcher)
+	return kinds.Terminal(watcher).wrap(value)
+end
+--: is_function(M.Terminal, { terminal.Terminal, Watcher }, { terminal.Terminal })
 
 function M.Terminals(value, watcher)
 	--: is(value, terminal.Terminals)
@@ -913,4 +927,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M
