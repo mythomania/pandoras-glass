@@ -34,6 +34,10 @@ return {
 			params = { { const = false, name = "commandBuffer", stars = 0, sync = "true", type = "VkCommandBuffer" }, { const = false, name = "pipelineBindPoint", stars = 0, type = "VkPipelineBindPoint" }, { const = false, name = "layout", stars = 0, type = "VkPipelineLayout" }, { const = false, name = "firstSet", stars = 0, type = "uint32_t" }, { const = false, name = "descriptorSetCount", stars = 0, type = "uint32_t" }, { const = true, len = "descriptorSetCount", name = "pDescriptorSets", optional = "false,true", stars = 1, type = "VkDescriptorSet" }, { const = false, name = "dynamicOffsetCount", optional = "true", stars = 0, type = "uint32_t" }, { const = true, len = "dynamicOffsetCount", name = "pDynamicOffsets", stars = 1, type = "uint32_t" } },
 			renderpass = "both",
 			result = "void" },
+		vkCmdBindIndexBuffer = {
+			params = { { const = false, name = "commandBuffer", stars = 0, sync = "true", type = "VkCommandBuffer" }, { const = false, name = "buffer", optional = "true", stars = 0, type = "VkBuffer" }, { const = false, name = "offset", stars = 0, type = "VkDeviceSize" }, { const = false, name = "indexType", stars = 0, type = "VkIndexType" } },
+			renderpass = "both",
+			result = "void" },
 		vkCmdBindPipeline = {
 			params = { { const = false, name = "commandBuffer", stars = 0, sync = "true", type = "VkCommandBuffer" }, { const = false, name = "pipelineBindPoint", stars = 0, type = "VkPipelineBindPoint" }, { const = false, name = "pipeline", stars = 0, type = "VkPipeline" } },
 			renderpass = "both",
@@ -52,6 +56,10 @@ return {
 			result = "void" },
 		vkCmdDraw = {
 			params = { { const = false, name = "commandBuffer", stars = 0, sync = "true", type = "VkCommandBuffer" }, { const = false, name = "vertexCount", stars = 0, type = "uint32_t" }, { const = false, name = "instanceCount", stars = 0, type = "uint32_t" }, { const = false, name = "firstVertex", stars = 0, type = "uint32_t" }, { const = false, name = "firstInstance", stars = 0, type = "uint32_t" } },
+			renderpass = "inside",
+			result = "void" },
+		vkCmdDrawIndexed = {
+			params = { { const = false, name = "commandBuffer", stars = 0, sync = "true", type = "VkCommandBuffer" }, { const = false, name = "indexCount", stars = 0, type = "uint32_t" }, { const = false, name = "instanceCount", stars = 0, type = "uint32_t" }, { const = false, name = "firstIndex", stars = 0, type = "uint32_t" }, { const = false, name = "vertexOffset", stars = 0, type = "int32_t" }, { const = false, name = "firstInstance", stars = 0, type = "uint32_t" } },
 			renderpass = "inside",
 			result = "void" },
 		vkCmdEndRenderPass = {
@@ -304,6 +312,9 @@ return {
 		VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA = {
 			7,
 			"VkBlendFactor" },
+		VK_BUFFER_USAGE_INDEX_BUFFER_BIT = {
+			64,
+			"VkBufferUsageFlagBits" },
 		VK_BUFFER_USAGE_STORAGE_BUFFER_BIT = {
 			32,
 			"VkBufferUsageFlagBits" },
@@ -451,6 +462,12 @@ return {
 		VK_INCOMPLETE = {
 			5,
 			"VkResult" },
+		VK_INDEX_TYPE_UINT16 = {
+			0,
+			"VkIndexType" },
+		VK_INDEX_TYPE_UINT32 = {
+			1,
+			"VkIndexType" },
 		VK_MAX_EXTENSION_NAME_SIZE = {
 			256,
 			"API Constants" },
@@ -797,6 +814,8 @@ return {
 		VkImageViewCreateFlags = {
 			bits = "VkImageViewCreateFlagBits" },
 		VkImageViewType = {
+			 },
+		VkIndexType = {
 			 },
 		VkInstanceCreateFlags = {
 			bits = "VkInstanceCreateFlagBits" },

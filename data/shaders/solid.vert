@@ -49,7 +49,8 @@ void main() {
 	// Every second triangle of a strip has its first two corners in the other order.
 	if (mode == MODE_STRIP) index = triangle + ((triangle & 1u) == 1u && corner < 2u ? 1u - corner : corner);
 	if (mode == MODE_FAN) index = corner == 0u ? 0u : triangle + corner;
-	if (records[draw + DRAW_INDICES_KIND] != KIND_NONE) index = uint(element(draw + DRAW_INDICES, index, vec4(0.0)).x);
+	if (indexed != 0) index = uint(gl_VertexIndex);
+	else if (records[draw + DRAW_INDICES_KIND] != KIND_NONE) index = uint(element(draw + DRAW_INDICES, index, vec4(0.0)).x);
 
 	uint m = records[draw + DRAW_MATRIX] >> 2;
 	mat4 matrix = mat4(
