@@ -108,6 +108,19 @@ in
   systemd.timers.nightly = { description = "Something each night"; wantedBy = [ "timers.target" ]; timerConfig = { OnCalendar = "*-*-* 03:00:00"; Persistent = false; }; };
   systemd.timers.fails = { description = "Something that fails"; wantedBy = [ "timers.target" ]; timerConfig = { OnCalendar = "hourly"; Persistent = true; }; };
 
+  # Another system, for NixOS to be switched to and back.
+  systemd.services.made-up-changes = { wantedBy = [ "multi-user.target" ]; environment.WHICH = lib.mkDefault "first"; serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity"; };
+  # All of the other one belongs to the first, so only what is missing there can differ.
+  environment.etc.only-in-the-first.source = lib.mkDefault pkgs.hello;
+  specialisation.other.configuration = {
+    environment.etc.which-system.text = "other";
+    environment.etc.only-in-the-first.source = pkgs.emptyFile;
+    systemd.services.made-up-changes.environment.WHICH = "other";
+    systemd.services.made-up-other = { wantedBy = [ "multi-user.target" ]; serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity"; };
+  };
+  # It's started without one.
+  boot.loader.grub.enable = false;
+
   # Everything is ready, or as ready as it gets, before the tests begin.
   systemd.services.tests = {
     wantedBy = [ "multi-user.target" ];
