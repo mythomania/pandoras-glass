@@ -66,6 +66,9 @@ M.people = {
 	edit = { label = "Edit", is_here = true },
 	apply = { label = "Done editing", is_here = true },
 	cancel = { label = "Cancel", is_here = true },
+	all_actions = { label = "All actions", words = "menu", is_here = true },
+	hide_buttons = { label = "Hide action buttons", words = "beside window controls toolbar", is_here = true },
+	show_buttons = { label = "Show action buttons", words = "beside window controls toolbar", is_here = true },
 	give_up_step = { label = "Skip step", is_here = true },
 	crop = { label = "Crop", is_here = true },
 	discard = { label = "Discard changes", is_here = true },
@@ -252,14 +255,14 @@ M.opens = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg ts mts m2ts ogv 3gp mp3 m4a
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path", show_metadata = "Click to show the metadata" }
 --: is(M.hands, Map(String, String))
 
--- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
+-- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name": those controls beside a thing, with ":click"
 -- or ":drag"; "thing:drag": what is under the pointer is pulled away. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
 	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
-	{ id = "apply", scope = "thing", keys = { "ctrl+e", "enter" }, pointer = { "apply:click" } },
+	{ id = "apply", scope = "thing", keys = { "ctrl+e", "enter" } },
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
 	-- Before as_text: in a tree with a graph, it's the next view.
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
@@ -367,8 +370,23 @@ M.slots = {
 
 -- What stands beside a window, and where: "top_left", "top_right", "bottom_left", "bottom_end" (the right end of the bottom) or "bottom" (directly below the window and as wide; what is at the other two is then below that). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "tools", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "changes", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
+
+-- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
+M.most_buttons = 5
+M.changes = { "save", "save_copy", "discard", "undo", "redo", "keep_mine", "take_theirs", "show_changes", "hide_changes" }
+--: is(M.changes, List(String))
+-- The menu with all actions. Those that aren't here are in the first group.
+M.groups = {
+	{ label = "Edit", ids = "undo redo give_up_step edit apply crop copy take put paste_as change_value change_name add_entry remove_entry entry_up entry_down copy_value copy_entry_path" },
+	{ label = "File", ids = "open rename move_to add_folder upload copy_path show_path show_metadata share save save_all save_copy save_without_metadata discard keep_mine take_theirs copy_changes save_as_utf8 change_encoding reload remove" },
+	{ label = "Playback", ids = "play_pause to_start back forward back_short forward_short back_long forward_long previous_picture next_picture mute louder quieter speed usual_speed faster slower sound_track next_sound_track subtitles next_subtitles" },
+	{ label = "View", ids = "as_text as_structure as_table as_graph list_as_table find_entry find_in_files show_changes hide_changes larger smaller reset_zoom layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
+	{ label = "Appearance", ids = "more_clear less_clear all_clear marking_opacity hide_buttons show_buttons look_dark look_light look_desktop behind_nothing behind_color behind_checkerboard look_for_type look_for_all look_usual edit_look" },
+	{ label = "Program", ids = "find clipboard_history switch_window switch_same index_folder indexed_folders open_with not_open_with close quit" },
+}
+--: is(M.groups, List({ label = String, ids = String }))
 
 -- How everything looks until the person has it otherwise (everything.look says what each word means).
 local none = looks.none
@@ -376,6 +394,8 @@ local all, light, dark, picture = none(), none(), none(), none()
 all.opacity = { window = 0.75, finder = 0.8, menu = 0.9 }
 all.contrast = { plain = 4.5, blurred = 3 }
 all.sizes = { letters = 1, round = 1, space = 1 }
+all.colors = { mask = 0xff000000 }
+all.crop = { outside = 0.7, outline = 0 }
 all.behind = "color"
 light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
 dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
