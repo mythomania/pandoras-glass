@@ -20,7 +20,7 @@ int wrapped(int at, int size, uint how) {
 
 // The picture between its four nearest texels, stored as B, G, R, A in sRGB and not premultiplied.
 vec4 texel(vec2 at) {
-	ivec2 size = ivec2(int(records[draw + DRAW_TEXTURE_W]), int(records[draw + DRAW_TEXTURE_H]));
+	ivec2 size = textureSize(picture, 0);
 	uint across = records[draw + DRAW_WRAP_ACROSS], down = records[draw + DRAW_WRAP_DOWN];
 	vec2 lies = at * vec2(size) - 0.5;
 	ivec2 first = ivec2(floor(lies));
@@ -43,7 +43,7 @@ void main() {
 	if (!is_front && records[draw + DRAW_SIDES] != 2u) discard;
 
 	vec4 base = vec4(real(DRAW_BASE), real(DRAW_BASE_G), real(DRAW_BASE_B), real(DRAW_BASE_A)) * color;
-	if (records[draw + DRAW_TEXTURE] != 0u) {
+	if (textured != 0 && records[draw + DRAW_TEXTURE] != 0u) {
 		vec2 at = vec2(real(DRAW_UV_A) * uv.x + real(DRAW_UV_C) * uv.y + real(DRAW_UV_E), real(DRAW_UV_B) * uv.x + real(DRAW_UV_D) * uv.y + real(DRAW_UV_F));
 		base *= texel(at);
 	}

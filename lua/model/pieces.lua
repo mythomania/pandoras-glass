@@ -4,7 +4,7 @@
 -- many vertices on that many pixels, whatever the triangles are: the rectangle is the bound, and the boxes that it's
 -- calculated from (scene.check_primitive) only make it small. A wrong box cuts the picture and makes nothing longer.
 --
---   pieces.new(draws, to_screen, w, h) -> a Walk through one picture of w x h pixels. draws: in the order in which
+--   pieces.new(draw_of, to_screen, w, h) -> a Walk through one picture of w x h pixels. draw_of(i): the ith of the draws, or nil, in the order in which
 --     they're drawn. to_screen: as model.camera's Projection has it
 --   walk.fill(cost, limit, work, add) -> goes on, and says why it stopped:
 --       "full": nothing more goes into this order. The next call is for the next order
@@ -13,7 +13,7 @@
 --       "stuck": a single triangle on a single pixel costs more than the limit
 --     cost(count, w, h) -> what count vertices cost at most on a rectangle of w x h pixels, with what a draw costs
 --       besides. limit: the most that an order's pieces cost together. add(draw, first, count, x, y, w, h): this
---       piece is in the order: of draws[draw], count vertices from vertex `first`, in this rectangle
+--       piece is in the order: of draw_of(draw), count vertices from vertex `first`, in this rectangle
 --
 -- Pieces of one draw come in the order of its triangles. Where a single triangle costs too much on its rectangle,
 -- the rectangle is halved and the same run goes once for each half, so what blends still does so in order.
@@ -39,8 +39,8 @@ local JOINED, APART = 1 / 64, 1.25
 -- Clip space's w below which a corner counts as behind the viewer.
 local BEHIND = 1e-6
 
-function M.new(draws, to_screen, w, h)
-	--: is(draws, List(Drawn)); is(to_screen, List(Number)); is(w, Number); is(h, Number)
+function M.new(draw_of, to_screen, w, h)
+	--: is(draw_of, Function({ Number }, { Optional(Drawn) })); is(to_screen, List(Number)); is(w, Number); is(h, Number)
 	-- next: the draw that is walked, from triangle `triangle` once it's entered. by: its matrix to the screen.
 	local next, triangle, is_entered, by = 1, 0, false, {}
 	--: is(by, List(Number))
@@ -89,7 +89,7 @@ function M.new(draws, to_screen, w, h)
 	-- Puts what is next of the draws on the stack. Returns false if there is nothing more.
 	local function go_on(cost, limit)
 		--: is(cost, Cost); is(limit, Number)
-		local draw = draws[next]
+		local draw = draw_of(next)
 		if not draw then return false end
 		local boxes, triangles = draw.boxes, draw.count / 3
 		if not is_entered then
@@ -192,6 +192,6 @@ function M.new(draws, to_screen, w, h)
 
 	return { fill = fill }
 end
---: is_function(M.new, { List(Drawn), List(Number), Number, Number }, { Walk })
+--: is_function(M.new, { Function({ Number }, { Optional(Drawn) }), List(Number), Number, Number }, { Walk })
 
 return M

@@ -17,12 +17,12 @@ local M = {}
 -- base: four floats, the color that all is multiplied with, not premultiplied
 -- alpha: one of `alphas`; cutoff: a float, below which a pixel is left out if alpha is "mask"
 -- sides: 2 if both sides are seen. unlit: 1 if the color is shown without light
--- texture: 1 if the draw's picture is its color; then its width, height, how it goes on beyond its edges across and
---   down (one of `wraps`), and six floats a to f that are applied to the uv first
+-- texture: 1 if a picture is its color, while the draw has one (the constant `textured`); then how it goes on beyond
+--   its edges across and down (one of `wraps`), and six floats a to f that are applied to the uv first
 M.draw = { "matrix", "mode", "turned", "indices", "indices_stride", "indices_kind", "indices_parts", "indices_normalized", "position", "position_stride", "position_kind",
 	"position_parts", "position_normalized", "normal", "normal_stride", "normal_kind", "normal_parts", "normal_normalized", "uv", "uv_stride", "uv_kind", "uv_parts",
 	"uv_normalized", "color", "color_stride", "color_kind", "color_parts", "color_normalized", "base", "base_g", "base_b", "base_a", "alpha", "cutoff", "sides", "unlit",
-	"texture", "texture_w", "texture_h", "wrap_across", "wrap_down", "uv_a", "uv_b", "uv_c", "uv_d", "uv_e", "uv_f" }
+	"texture", "wrap_across", "wrap_down", "uv_a", "uv_b", "uv_c", "uv_d", "uv_e", "uv_f" }
 M.DRAW = #M.draw
 -- place, stride, kind, parts, normalized
 M.VIEW = 5
@@ -39,8 +39,9 @@ M.bindings = { "records", "masks", "picture", "behind" }
 --: is(M.bindings, List(String))
 -- 32 bits each, whole numbers. at: the word of the draw's table. clears: 1 if the draw only empties the picture and
 -- its depth, and reads nothing. first: the number of the draw's first vertex, a multiple of 3, so that a draw can be
--- made in pieces
-M.constants = { "at", "clears", "first" }
+-- made in pieces. textured: 1 if the draw has a picture, which the card says itself, so that the records needn't
+-- change when a picture arrives
+M.constants = { "at", "clears", "first", "textured" }
 --: is(M.constants, List(String))
 -- Floats. to_screen: from the scene's coordinates to Vulkan's clip space, 16 floats column by column. eye: where the
 -- viewer is. light: the direction to the light, of length 1; light_much: how strong it is; around: how strong the light
@@ -50,6 +51,21 @@ M.reals = { "to_screen_0", "to_screen_1", "to_screen_2", "to_screen_3", "to_scre
 	"light_much", "around_above", "around_below" }
 --: is(M.reals, List(String))
 M.CONSTANTS = #M.constants + #M.reals
+-- How long the draws of one order can take at most. A card can't be interrupted: the kernel resets it after some
+-- seconds, for all programs. So nothing is submitted that could take long, whatever is in a file. Of a draw it's only
+-- known that each triangle covers no more than the scissor rectangle, once. Costs: of one fragment, one vertex and one
+-- draw (ms), as this card was measured to have them (gpu.solid_costs).
+-- longest: the most that the draws of an order may cost together (ms).
+--: Costs = { fragment = Number, vertex = Number, draw = Number, longest = Number }
+-- `longest` on a card, with much room to what a kernel allows, as a measurement can be off; and on a driver that calculates
+-- on the processor, which nothing resets: none, and whoever fills orders there follows how long they take (model.card_drawer).
+M.ON_CARD, M.ON_PROCESSOR = 50, 1e12
+-- count: of vertices. w, h: of the scissor rectangle. At its edges, whole blocks of 2x2 are calculated.
+function M.cost(costs, count, w, h)
+	--: is(costs, Costs); is(count, Number); is(w, Number); is(h, Number)
+	return count / 3 * (w + 2) * (h + 2) * costs.fragment + count * costs.vertex + costs.draw
+end
+--: is_function(M.cost, { Costs, Number, Number, Number }, { Number })
 -- What the vertex stage hands on: place in the scene, normal, uv, color, and the word of the draw's table.
 M.between = { 3, 3, 2, 4, 0 }
 --: is(M.between, List(Number))

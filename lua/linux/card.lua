@@ -12,7 +12,7 @@
 --     none now. It's another one after a crash, and nothing that was sent
 --     before is on the card then
 --   new_id(), give_id(id): a number for a picture, for writer():picture
---   new_writer(), in the options: called for each new process; send() then sends what its result's finish() gives, and
+--   new_writer(costs), in the options: for triangles. Called for each new process, with what they cost there (gpu.solid's Costs); send() then sends what its result's finish() gives, and
 --     nothing of writer()
 --   send(target, done): sends what was drawn with the writer. target: the
 --     descriptor of the memory that the pixels asked for go to, or nil. done(true)
@@ -36,6 +36,7 @@ local memories = require("bind.memory")
 local on_card = require("draw.on_card")
 local processes = require("linux.programs")
 local sockets = require("linux.sockets")
+local solid = require("gpu.solid")
 local values = require("apart.values")
 
 --: local Value = values.Value
@@ -49,7 +50,7 @@ local values = require("apart.values")
 --: Exported = Function({ Optional(Export) }, {})
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }),
 --:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), told = Function({ String }, {}),
---:     new_writer = Optional(Function({}, { Writer })) }
+--:     new_writer = Optional(Function({ solid.Costs }, { Writer })) }
 -- What writes orders in place of draw.on_card, for a process that doesn't draw windows.
 --: Writer = { finish = Method({}, { List(memories.Bytes) }) }
 
@@ -112,7 +113,7 @@ end
 -- Finds the chosen card and its drivers. Returns why there's none, or nil.
 function Card:find()
 	local all, which = self.found.list(), self.chosen
-	self.which = 1
+	self.which, self.unfit = 1, {}
 	if which == "software" then
 		self.card, self.drivers = nil, all
 		return nil
@@ -164,7 +165,7 @@ function Card:start()
 	local nodes, card = {}, self.card
 	--: is(nodes, List(Value))
 	for index, node in ipairs(card and card.nodes or {}) do nodes[index] = { kind = "items", items = { node[1] or 0, node[2] or 0 } } end
-	local settings = { nodes = { kind = "items", items = nodes }, driver = driver, is_software = card == nil, environment = { kind = "fields", fields = environment }, limits = self:limits(driver, kept_in) }
+	local settings = { nodes = { kind = "items", items = nodes }, driver = driver, is_software = card == nil, draws_solid = opts.new_writer ~= nil, environment = { kind = "fields", fields = environment }, limits = self:limits(driver, kept_in) }
 	--: is(settings, Map(String, Value))
 	self:say("start", 0, { { kind = "fields", fields = settings } }, nil)
 	return nil
@@ -191,8 +192,8 @@ function Card:lose(why, is_missing)
 	opts.socket.wake(self.on_late, nil)
 	opts.c.kill(self.pid, opts.c.SIGKILL)
 	self.programs.reap(self.pid, nil, function() end)
-	if why ~= "" then opts.log("graphics card: " .. why) end
-	if is_missing then self:next_driver() elseif why ~= "" then
+	if is_missing then self:next_driver(why) elseif why ~= "" then
+		opts.log("graphics card: " .. why)
 		self.tries = opts.now_ms() - self.ready_at > STEADY_MS and 1 or self.tries + 1
 		self.again_at = opts.now_ms() + AGAIN_MS * 4 ^ (self.tries - 1)
 		if self.tries >= TRIES then self:give_up("The graphics card failed repeatedly") end
@@ -205,9 +206,17 @@ function Card:lose(why, is_missing)
 	for _, sent in ipairs(waiting) do sent.done(false) end
 end
 
-function Card:next_driver()
+-- why: this one can't be used. Many computers have drivers for other cards, so that is only logged if none works.
+function Card:next_driver(why)
+	--: is(why, String)
+	self.unfit[#self.unfit + 1] = (self.drivers[self.which] or "") .. ": " .. why
 	self.which = self.which + 1
-	if self.drivers[self.which] then self.again_at = 0 else self:give_up("The graphics card can't be used") end
+	if self.drivers[self.which] then
+		self.again_at = 0
+		return
+	end
+	for _, one in ipairs(self.unfit) do self.opts.log("graphics card: " .. one) end
+	self:give_up("The graphics card can't be used")
 end
 
 local function fields_of(message)
@@ -238,6 +247,14 @@ local function nodes_of(fields)
 	return nodes
 end
 
+local function costs_of(fields)
+	--: is(fields, Map(String, Value))
+	local list = fields.costs
+	local items = type(list) == "table" and list.kind == "items" and list.items or {}
+	return { fragment = number(items[1]), vertex = number(items[2]), draw = number(items[3]), longest = number(items[4]) }
+end
+--: is_function(costs_of, { Map(String, Value) }, { solid.Costs })
+
 function Card:receive()
 	local connection = self.connection
 	if not connection then return end
@@ -250,7 +267,7 @@ function Card:receive()
 		if message.word == "ready" then
 			self.own, self.nodes, self.ready_at = on_card.new(self.opts.memory), nodes_of(fields_of(message)), self.opts.now_ms()
 			local new_writer = self.opts.new_writer
-			self.other = new_writer and new_writer()
+			self.other = new_writer and new_writer(costs_of(fields_of(message)))
 		elseif message.word == "exported" then
 			local fd, done, about = table.remove(self.fds, 1), self.exports[message.id], fields_of(message)
 			self.exports[message.id] = nil
@@ -280,8 +297,7 @@ function Card:writer()
 		end
 		local why = self:start()
 		if why then
-			self.opts.log("graphics card: " .. why)
-			self:next_driver()
+			self:next_driver(why)
 		end
 	end
 	return self.own
@@ -422,13 +438,13 @@ function M.new(opts)
 		return file
 	end, getenv = opts.getenv, architecture = opts.architecture })
 	local programs = processes({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
-	-- chosen: as choose() has it. card: the one that this means. which: of the drivers is tried. is_told: whether prefer() was called. waiting: who waits for a picture, in the order in which they were sent
-	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, which = 1, chosen = "none", card = nil, is_told = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
+	-- unfit: why the drivers before `which` can't be used. chosen: as choose() has it. card: the one that this means. which: of the drivers is tried. is_told: whether prefer() was called. waiting: who waits for a picture, in the order in which they were sent
+	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = {}, unfit = {}, which = 1, chosen = "none", card = nil, is_told = false, ready_at = 0, pid = 0, fd = nil, connection = nil, read = values.reader(),
 		own = nil, other = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, files = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
 	--: is(self.card, Optional(cards.Card))
 	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.Cards)); is(self.other, Optional(Writer))
 	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, Map(Number, Exported))
-	--: is(self.waiting, List(Sent)); is(self.files, List(File)); is(self.ids, Set(Number)); is(self.drivers, List(String))
+	--: is(self.waiting, List(Sent)); is(self.files, List(File)); is(self.ids, Set(Number)); is(self.drivers, List(String)); is(self.unfit, List(String))
 	self.on_ready = function() self:receive() end
 	self.on_late = function() self:lose("it gives no answer", false) end
 	return self
