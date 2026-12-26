@@ -245,7 +245,7 @@ It only does so if every thing that was given has such a hash, with a time in it
 | the computer, for pages | written tiles, 64 MB in memory, as `making_small` does now | the same; gone when the program ends, and written again when asked |
 | the computer | the process that has a picture decoded | in a window as long as it's open; for a page 10 s after its last tile, at most two of the four |
 
-**Writing the JPEG moves into the process that decodes.** It takes 100 to 120 ms for a megapixel [T], so 27 ms for a tile, and today that is time in which our windows stand still.
+**JPEG and PNG are written a few ms at a time** (`in_pieces`), so windows don't stand still for it: 27 ms for a tile as a JPEG and 100 as a PNG, and at most 6 at once [T]. Not in the process that decodes: LuaJIT's compiler is off there, and without it a tile takes 2.2 s [T]. FFmpeg could write them, but ours has only what reads.
 
 #### What it costs over a line
 
