@@ -13,37 +13,54 @@ import * as looking from "./look_layers.js";
 import * as looks from "../ui/looks.js";
 import * as reaching from "./reach.js";
 import * as arounds from "./around.js";
+import * as doings from "./doing.js";
 import * as handed from "./handed.js";
+import * as pasting from "./pasting.js";
+import * as selections from "../window/selections.js";
 import * as shipped from "./shipped.js";
 import * as finders from "./finder.js";
+import * as results from "../results.js";
 import * as search_carried from "./search_carried.js";
 import * as slots from "../actions/slots.js";
 import * as thing_windows from "./thing_window.js";
 import * as usages from "../actions/usage.js";
 import * as thing from "./thing.js";
+import * as text_colors_carried from "./text_colors_carried.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
 import * as languages from "../writing/languages.js";
+import files_there from "./files_there.js";
 import folder from "./ways/folder.js";
 import opening_pictures from "./opening_pictures.js";
 import picture from "./ways/picture.js";
 import smalls_of from "./smalls.js";
 import text from "./ways/text.js";
 import unknown from "./ways/unknown.js";
+import { FILES } from "../window/transfer.js";
 import { begin, side } from "../web/asking.js";
 import { presentation } from "./page_presentation.js";
+import { unsaved } from "./unsaved.js";
+import { uploading } from "./uploading.js";
+/** @import { Field } from "../ui/field.js" */
+/** @import { GivenFiles } from "../window/transfer.js" */
 /** @import { Picture } from "../ui/markup.js" */
 /** @import { Thing } from "./thing.js" */
 /** @import { Seen } from "./seen.js" */
 /** @import { Own, Program } from "./thing_window.js" */
 /** @import { Way } from "./way.js" */
 /** @import { Match, Search } from "./search.js" */
+/** @import { TextColors } from "./text_colors.js" */
 /** @import { Part, Result } from "../results.js" */
 
 /** How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time. */
 const SMALL = 320, MOST_HIDDEN = 8;
+/** How long after typing it's kept (ms). */
+const KEEP_MS = 300;
 
-/** look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called. @type {{ look: string | null, begins: string, name: string }} */
+/** look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called. can_change: this device can change files; can_arrange: also add, move and remove them. @type {{ look: string | null, begins: string, name: string, can_change: boolean, can_arrange: boolean }} */
 const first = JSON.parse(document.querySelector('head > script[type="application/json"]')?.textContent ?? "{}");
+
+/** Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (lua/everything/web_page.lua). */
+const SHARED = "shared", REMOTE_FILES = "files", REMOVED = "removed";
 
 const types = described.with(new Map(), [folder_types, file_types]);
 const reach = reaching.there(types);
@@ -104,9 +121,10 @@ function seen(type, at) {
 
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
-// What isn't there in a page yet, or needs more than reading.
-const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy"];
-const people = new Map([...shipped.people].filter(([id, one]) => !one.of_interface && !WITHOUT.includes(id)));
+// What isn't there in a page yet, and what this device isn't allowed to do.
+const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "marking_opacity", "edit", "save_copy", "save_without_metadata", "change_encoding",
+	"sort", "filter", ...[...shipped.people.keys()].filter((id) => /^(sort_|names_|folders_|filter_always)/.test(id)), ...(first.can_change ? [] : ["save"]), ...(first.can_arrange ? [] : ["take", "put", "upload"])];
+const people = new Map([...shipped.people].filter(([id, one]) => (first.can_change || !one.of_interface) && !WITHOUT.includes(id)));
 
 /** @param {string} at */
 const link_to = (at) => `?${encodeURI(at)}`;
@@ -114,9 +132,12 @@ const wanted = () => location.search ? decodeURIComponent(location.search.slice(
 
 // Windows ------------------------------------------------------------------------------------------------------------
 
-/** By the address of the thing, which is also what the window is called for the presentation. @type {Map<string, Own>} */
+/** By what the window is called for the presentation. What it shows can be moved, so its address is only known from itself. @type {Map<string, Own>} */
 const windows = new Map();
-/** What each had, with those that are gone. @type {Map<string, json.Json>} */
+let count = 0;
+/** @param {string} at @returns {[string, Own] | []} */
+const window_at = (at) => [...windows].find(([, own]) => own.thing.at === at) ?? [];
+/** What each had, with those that are gone, by the address of the thing. @type {Map<string, json.Json>} */
 const kept = new Map();
 /** The last ones that were open, the active one last. @type {string[]} */
 let were_open = [];
@@ -130,16 +151,35 @@ try {
 } catch (error) {
 	console.warn("Can't read what was kept.", error);
 }
+const not_saved = unsaved(first.name);
+/** The fields that somebody has typed in, by their names. @type {Map<Own, Map<string, Field>>} */
+const typed = new Map();
+let is_told = false;
+/** @param {Own} own */
+function keep(own) {
+	const { at } = own.thing, out = own.out(), fields = typed.get(own);
+	kept.set(at, out);
+	if (!fields) return;
+	if (!own.is_unsaved()) {
+		typed.delete(own);
+		return not_saved.drop(at);
+	}
+	if (not_saved.keep(at, out, new Map([...fields].map(([name, field]) => [name, field.on.text]))) || is_told) return;
+	is_told = true;
+	own.say("This browser can't keep unsaved changes. Save them before you close the page.");
+}
 function save() {
-	for (const [at, own] of windows) kept.set(at, own.out());
+	for (const own of windows.values()) keep(own);
 	/** @type {json.Json} */
-	const value = { is: "object", fields: new Map([["open", { is: "list", items: [...windows.keys()] }], ["kept", { is: "object", fields: kept }]]) };
+	const value = { is: "object", fields: new Map([["open", { is: "list", items: [...windows.values()].map(({ thing }) => thing.at) }], ["kept", { is: "object", fields: kept }]]) };
 	sessionStorage.setItem("windows", json.write(value));
 }
 addEventListener("pagehide", save);
 
 /** @param {string} at */
-const name_of = (at) => thing.place_of(at)[1] ?? first.name;
+const name_of = (at) => window_at(at)[1]?.thing.name ?? thing.place_of(at)[1] ?? first.name;
+/** @param {string} at */
+const is_removed = (at) => at.startsWith(`${REMOVED}/`);
 /**
  * The folders that it's in, the outermost first.
  * @param {string} at
@@ -147,19 +187,23 @@ const name_of = (at) => thing.place_of(at)[1] ?? first.name;
 function above(at) {
 	/** @type {{ name: string, to: string }[]} */
 	const out = [];
+	if (is_removed(at)) return out;
 	for (let [place] = thing.place_of(at); place !== undefined; [place] = thing.place_of(place)) out.unshift({ name: name_of(place), to: link_to(place) });
 	return out;
 }
 
 const shown = presentation({
 	log: console.warn, bindings: bound,
-	activated(at) {
+	activated(id) {
 		dress();
-		if (at === undefined) return go(first.begins);
+		if (id === undefined) return go(first.begins);
 		// The active one is the last in what is kept.
-		const own = windows.get(at);
-		if (own && windows.delete(at)) windows.set(at, own);
-		document.title = name_of(at);
+		const own = windows.get(id);
+		if (!own) return;
+		windows.delete(id);
+		windows.set(id, own);
+		const { at, name } = own.thing;
+		document.title = name;
 		if (at !== wanted()) history.replaceState(null, "", link_to(at));
 	},
 });
@@ -174,24 +218,95 @@ is_dark.addEventListener("change", dress);
 
 /** @type {Way[]} */
 const ways = [];
-const cannot = "This device can only read.";
 const usage = usages.new(new Map(), () => {});
 
 const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow });
 
+/** Those that show what is at that address. @param {string} at */
+function looked(at) {
+	for (const { thing, looked } of windows.values()) if (thing.at === at) looked();
+}
+const doing = doings.new({
+	reach, types, files: files_there(reach, REMOTE_FILES, REMOVED), is_wanted: (name) => people.get(name)?.of_interface === true, changed: looked,
+	moved(from, to, name) {
+		/** The new address of something that was at `at`. @param {string} at */
+		const after = (at) => at === from ? to : at.startsWith(`${from}/`) ? to + at.slice(from.length) : undefined;
+		for (const at of [...kept.keys()]) {
+			const now = after(at), out = kept.get(at);
+			if (now === undefined || out === undefined) continue;
+			kept.delete(at);
+			kept.set(now, out);
+			not_saved.move(at, now);
+		}
+		const [from_folder, old] = thing.place_of(from), [to_folder] = thing.place_of(to);
+		for (const own of windows.values()) {
+			const { at, name: own_name } = own.thing, now = after(at);
+			if (now !== undefined) own.moved(now, at === from ? name : own_name);
+			if (at === from_folder && at === to_folder && old !== undefined) own.renamed(old, name);
+		}
+		const own = windows.get(shown.active() ?? "");
+		if (own && own.thing.at !== wanted()) {
+			document.title = own.thing.name;
+			history.replaceState(null, "", link_to(own.thing.at));
+		}
+		save();
+	},
+	another(at) {
+		looked(at);
+		const [folder_at] = thing.place_of(at);
+		if (folder_at !== undefined) looked(folder_at);
+	},
+});
+const pasted = pasting.new({
+	reach, types, work: doing, key: (at) => at, cancel_key: () => bindings.shown(bound, "cancel"), busy() {}, log: console.warn, wake, now_ms,
+	own_folder: (told) => told(SHARED, ""), open: (at, _, told) => open(at, told),
+});
+const uploads = uploading({ reach, doing, now_ms });
+/**
+ * @param {GivenFiles} given
+ * @param {Thing | undefined} folder
+ * @param {Own | undefined} from
+ */
+function take(given, folder, from) {
+	// Beside a file whose window it is.
+	const folder_at = folder?.seen, near = folder_at ?? (from && thing.place_of(from.thing.at)[0]) ?? SHARED;
+	if (given.types.has(handed.OWN)) given.read(handed.OWN, (text) => { if (text !== undefined) pasted.put(text, folder_at, from); });
+	else if (given.files?.length > 0 && from) uploads.add(given.files, near, from);
+	else selections.read_text(given, (text) => {
+		if (!text) return;
+		const now = new Date(), two = (/** @type {number} */ n) => String(n).padStart(2, "0");
+		const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${[now.getHours(), now.getMinutes(), now.getSeconds()].map(two).join(".")}`;
+		pasted.add(`Text ${stamp}.txt`, text, folder_at, from, undefined, undefined, undefined);
+	});
+}
+/** What isn't in the same place on every device can't be changed from here. @returns {[undefined, string]} */
+const no_settings = () => [undefined, "The appearance can only be changed on the computer."];
+
 /** @type {Program} */
 const program = {
-	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, seen },
-	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: () => undefined, file_with: () => undefined,
-	add() {}, kept_at_once() {}, edited() {}, texts: () => new Map(), adopt() {}, open_look() {}, first_slots: shipped.slots, layout: arounds.nothing,
-	doing: { actions_of: () => [], move: (_, _to, _verb, told) => told(undefined, cannot), copy: (_, _to, told) => told(undefined, cannot), remove: (_, told) => told(undefined, cannot), add: (_, _content, _to, told) => told(undefined, cannot, ""), put_in_trash: (_, _bytes, told) => told(cannot), again: () => undefined },
+	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, change: no_settings, for_folders: no_settings, seen },
+	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: (at) => is_removed(at) ? "In the trash" : undefined, file_with: () => undefined, files_at: () => undefined, indexing_of: () => undefined, confirm: undefined,
+	clock() {
+		const now = new Date();
+		return { now: now.getTime() / 1000, midnight: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 };
+	},
+	cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || pasted.stop_copying(own),
+	add: (name, content, folder_at, own, said) => pasted.add(name, content, folder_at, own, undefined, said, undefined), kept_at_once: keep,
+	edited(own, name, _how, _edit, field) {
+		const fields = typed.get(own) ?? new Map();
+		fields.set(name, field);
+		typed.set(own, fields);
+		wake(save, now_ms() + KEEP_MS);
+	},
+	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, first_slots: shipped.slots, layout: arounds.nothing,
+	doing,
 	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
-	open: ({ at }) => go(at), find, pick_folder: (_, got) => got(undefined), folders: () => 0, asked: undefined, offer: handed.offer, takes: () => undefined, take() {},
-	gone(own, _, out) {
-		for (const [at, one] of windows) if (one === own) {
-			kept.set(at, out);
-			windows.delete(at);
-		}
+	open: ({ at }) => go(at), find, pick_folder: (from, got) => find(from, got), folders: () => [...windows.values()].filter((own) => own.folder()).length, asked: undefined, offer: handed.offer, take,
+	takes: ({ types }) => !first.can_arrange ? undefined : types.has(handed.OWN) ? handed.OWN : types.has(FILES) ? FILES : selections.text_type(types),
+	gone(own) {
+		keep(own);
+		typed.delete(own);
+		for (const [id, one] of windows) if (one === own) windows.delete(id);
 		save();
 		return true;
 	},
@@ -202,14 +317,17 @@ const program = {
 let search;
 /** @type {ReturnType<typeof finders.open>[0]} */
 let finder;
-/** @param {Own | undefined} from */
-function find(from) {
+/**
+ * @param {Own | undefined} from
+ * @param {(at: string | undefined) => void} [got] a folder is wanted
+ */
+function find(from, got) {
 	finder?.close();
 	/** @param {string} at */
-	const known = (at) => ({ at, name: name_of(at), is_folder: windows.get(at)?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
+	const known = (at) => ({ at, name: name_of(at), is_folder: at === SHARED || window_at(at)[1]?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
 	const [mine, why] = finders.open({
-		show: shown.own.open_palette, wants: "all", words: "", actions: () => from?.actions() ?? [], recent: () => [...new Set([...kept.keys(), ...windows.keys()])].reverse().map(known),
-		look: (words, add, ended) => looked_for(words, add, ended), home: known(first.begins), open: go, picked() {},
+		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", actions: () => from?.actions() ?? [], recent: () => [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known),
+		look: (words, add, ended) => looked_for(words, add, ended), home: known(first.begins), open: go, picked: (at) => got?.(at),
 		small(at) {
 			const small = smalls.small_at(at);
 			return small && { picture: small.picture, text: small.text };
@@ -243,12 +361,13 @@ const coming = new Set();
 /**
  * Has the window of what is at that address in front, and makes it if there is none.
  * @param {string} at
- * @param {() => void} [then]
+ * @param {(own: Own | undefined, why: string) => void} [then]
  */
 function open(at, then = () => {}) {
-	if (windows.has(at)) {
-		shown.activate(at);
-		return then();
+	const [known, there] = window_at(at);
+	if (known !== undefined) {
+		shown.activate(known);
+		return then(there, "");
 	}
 	if (coming.has(at)) return;
 	coming.add(at);
@@ -262,22 +381,22 @@ function open(at, then = () => {}) {
 		text.textContent = `${name}: ${why}`;
 		document.body.append(text);
 		setTimeout(() => text.remove(), 5000);
-		then();
+		then(undefined, why);
 	}
 	reach.find(at, (found) => {
 		if (found.is !== "done") return fail("why" in found ? found.why : "");
 		const one = thing.read(types, found.value.type, found.value.value);
 		if (!one) return fail("unsupported type.");
-		const own_name = one.name || name;
-		shown.name({ id: at, above: () => above(at) });
-		thing_windows.open(program, { at, seen: found.value.at, type: one.type, name: own_name, value: one.value, can: new Map() }, kept.get(at), (own, why) => {
+		const own_name = one.name || name, id = String(++count);
+		shown.name({ id, above: () => above(windows.get(id)?.thing.at ?? at), takes_files: first.can_arrange && thing.part(types, one, "folders.folder.Folder") !== undefined });
+		thing_windows.open(program, { at, seen: found.value.at, type: one.type, name: own_name, value: one.value, can: one.can }, kept.get(at) ?? not_saved.find(at)?.out, (own, why) => {
 			if (!own) return fail(why);
 			coming.delete(at);
-			windows.set(at, own);
+			windows.set(id, own);
 			// Where only one is seen, the others are there so that going back takes no time.
 			if (shown.is_single() && windows.size > MOST_HIDDEN) windows.values().next().value?.close();
 			save();
-			then();
+			then(own, "");
 		});
 	});
 }
@@ -288,6 +407,14 @@ function go(at) {
 }
 const follow_history = () => open(wanted());
 
+/** @type {Promise<TextColors>} */
+const colors = new Promise((resolve) => begin("colors", text_colors_carried.TextColors(carrying), (found) => { if (found.is === "done") resolve(found.value); }));
+/** @type {TextColors["read"]} */
+function color(what, told) {
+	const steps = results.steps();
+	colors.then(({ read }) => { if (!steps.is_stopped()) steps.now(read(what, told)); });
+	return steps.running;
+}
 begin("search", search_carried.Search(carrying), (found) => { if (found.is === "done") search = found.value; });
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
@@ -299,7 +426,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ languages: languages.shipped("", ""), colorer: { open: () => undefined } }), unknown());
+	}), text({ languages: languages.shipped("", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */
