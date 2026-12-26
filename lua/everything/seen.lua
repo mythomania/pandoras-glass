@@ -286,7 +286,7 @@ function M.new(look, is_blurred)
 		local side, key = M.SIDE * size, tostring(size) .. (wides and " " .. table.concat(wides, " ") or "")
 		local known = folders[key]
 		if known then return known end
-		local rows = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { state = "cut", solid = 0.4 }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { chosen = true, active = true, shadows = chosen_around } } --: is(rows, List(looks.When))
+		local rows = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { state = "cut", solid = 0.4 }, { state = "held", solid = 0.4 }, { state = "away", solid = 0 }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { chosen = true, active = true, shadows = chosen_around } } --: is(rows, List(looks.When))
 		local table_lay, row_lay, head_lay = { kind = "tiles", gap = 0.5 * space, least = side + 1 }, { kind = "down", gap = 0.375, to_start = true }, nil
 		--: is(table_lay, Optional(lays.Lay)); is(row_lay, lays.Lay); is(head_lay, Optional(lays.Lay))
 		-- Where the columns have no room, what they say is on a second line.

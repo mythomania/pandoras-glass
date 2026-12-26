@@ -14,6 +14,7 @@
 --     asked: a folder is to be pressed, in any window. offer(things, verb): as everything.handed. take(given, folder, own): something is put into that folder, or nowhere in particular, in that window
 local choosers = require("ui.chooser")
 local rows = require("ui.buttons")
+local helds = require("everything.held")
 local offered = require("everything.offered")
 local confirms = require("everything.confirm")
 local arounds = require("everything.around")
@@ -72,7 +73,8 @@ local M = {}
 -- find_around(path, text, own): opens the search in files for the folder around this file, for this text if it isn't nil; nil: not supported here
 -- Where a file is from on the web. is_link: the file holds nothing but the address (.url). is_converted: a browser converted the picture that is at the address
 --: Origin = { address = String, is_link = Boolean, is_converted = Boolean }
---: Program = { origin_of = Optional(Function({ String }, { Optional(Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download_from = Optional(Function({ String, String, Own, Boolean }, {})), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), confirm = Function({ confirms.Asked }, {}), download = Optional(Function({ List(Thing), Own }, {})), find_around = Optional(Function({ String, Optional(String), Own }, {})), indexing_of = Function({ String, Function({ String }, {}) }, { Optional(way.Indexing) }), files_at = Function({ String, Function({ String }, {}) }, { Optional(way.Files) }), cut = Cutting, stop_copying = Function({ Own }, { Boolean }), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(String) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), buttons = { signs = Map(String, List(List(Number))), most = Number, changes = List(String), offers = List(String), groups = List(offered.Group), keeps_more = Optional(Boolean) }, first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
+-- held: shared by all windows
+--: Program = { held = Optional(helds.Held), origin_of = Optional(Function({ String }, { Optional(Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download_from = Optional(Function({ String, String, Own, Boolean }, {})), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), confirm = Function({ confirms.Asked }, {}), download = Optional(Function({ List(Thing), Own }, {})), find_around = Optional(Function({ String, Optional(String), Own }, {})), indexing_of = Function({ String, Function({ String }, {}) }, { Optional(way.Indexing) }), files_at = Function({ String, Function({ String }, {}) }, { Optional(way.Files) }), cut = Cutting, stop_copying = Function({ Own }, { Boolean }), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(String) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), buttons = { signs = Map(String, List(List(Number))), most = Number, changes = List(String), offers = List(String), groups = List(offered.Group), keeps_more = Optional(Boolean) }, first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), usage = usages.Usage, slots = slots.Slots, windows = presentations.Presentation, person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
 --:   open_with = Optional(OpenWith), open = Function({ Thing }, {}), open_as = Function({ Thing, String, Optional(Own) }, {}), find = Function({ Optional(Own) }, {}), go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })), switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
 
@@ -99,6 +101,8 @@ local MOST_KEPT = 100
 -- How much more is seen through at a time, of 1.
 local CLEARER = 0.1
 local KIND = "folders.folder.Folder"
+-- So far, in logical pixels, a pointer still points at the same.
+local STILL = 8
 local count = 0
 
 -- The end of a long path says more than its beginning.
@@ -1181,7 +1185,9 @@ function M.open(program, first, saved, told, as, spot)
 			return { is = "object", fields = fields_out }
 		end, close = function() if opened then opened.close() end end, say = say, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
 		own = now_own
-		local over_paths = {} --: is(over_paths, List(String))
+		local over_paths, over_x, over_y = {}, 0, 0 --: is(over_paths, List(String)); is(over_x, Number); is(over_y, Number)
+		-- Where the pointer was when what it holds was given a place here. That moves other things, and one that comes to lie under the pointer isn't meant.
+		local aimed = nil --: is(aimed, Optional({ x = Number, y = Number }))
 		local function target()
 			-- What it would go into: a folder that is seen here, or this one.
 			local own_things = new.things
@@ -1193,6 +1199,31 @@ function M.open(program, first, saved, told, as, spot)
 		if type(w) == "number" and type(h) == "number" and w >= 1 and h >= 1 then
 			first_size = { w = math.floor(w), h = math.floor(h) }
 		end
+		-- What is held over a folder is shown in it, but only once it's held where it would go into that folder and not one in it.
+		local arrived = nil --: is(arrived, Optional(way.Held))
+		local function show_held(given)
+			--: is(given, Optional(selections.Given))
+			local own_things, held = new.things, program.held
+			local show = own_things and own_things.held
+			if not held or not show then return end
+			if not given then
+				held.leave()
+				aimed, arrived = nil, nil
+				return show(nil)
+			end
+			local to, here = target(), thing.part(types, mine, KIND)
+			-- Shown once, it stays in its place, so that nothing moves while a folder is aimed at.
+			if not to or not here or to.at ~= here.at then return end
+			held.over(given, function(name, small)
+				arrived = { name = name, small = small }
+				show_held(given)
+			end)
+			local now = arrived
+			if not now then return end
+			arrived, aimed = nil, { x = over_x, y = over_y }
+			show(now)
+		end
+		--: is_function(show_held, { Optional(selections.Given) }, {})
 		local window, why = program.windows.open({ spot = spot, person = person_here, title = title_of(mine.name), kept = kept, view = new, first = first_size, page = function() return program.layout(new.page(), items) end, seen = seen_now, controls = controls, press = press,
 			remembered = remembered, remember = function(name, one)
 				remembered[name] = one
@@ -1206,8 +1237,11 @@ function M.open(program, first, saved, told, as, spot)
 				if folder then asked.got(folder.seen) else say("That isn't a folder. To cancel, press " .. (bindings.shown(program.bindings, "cancel") or "Esc") .. ".") end
 				return true
 			end,
-			passing = { under = function(paths)
-				over_paths = paths
+			passing = { under = function(paths, x, y)
+				over_x, over_y = x, y
+				local there = aimed
+				if there and math.abs(there.x - x) + math.abs(there.y - y) < STILL then return end
+				aimed, over_paths = nil, paths
 				local own_things = new.things
 				if own_things then own_things.over(paths) end
 			end, lifted = function(paths)
@@ -1218,10 +1252,12 @@ function M.open(program, first, saved, told, as, spot)
 				return offered_of(what, "carry"), where
 			end, copied = function() return nil end, takes = function(given, is_dragged)
 				if not is_dragged then return nil end
+				show_held(given)
 				return program.takes(given)
 			end, over = function(is_over)
 				local own_things = new.things
 				if own_things and not is_over then own_things.over(nil) end
+				if not is_over then show_held(nil) end
 			end, take = function(given, at)
 				program.take(given, target(), now_own, nil, at)
 				if new.things then new.things.over(nil) end

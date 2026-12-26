@@ -53,7 +53,7 @@ local M = {}
 -- What is dragged and dropped, as ui.window's Passing.
 -- A point on a screen, as window.placed's: screen: the name of its connector. x, y: relative to it, in logical pixels.
 --: Spot = { screen = String, x = Number, y = Number }
---: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Spot) }, {}) }
+--: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Spot) }, {}) }
 -- spot: where a new window should be.
 --: Options = { spot = Optional(Spot), person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
 --:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }

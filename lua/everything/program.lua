@@ -57,6 +57,7 @@ local notices = require("everything.notice")
 local pasting = require("everything.pasting")
 local origins = require("everything.origins")
 local results = require("results")
+local helds = require("everything.held")
 local stands = require("window.stands")
 local drop_surfaces = require("everything.drop_surface")
 local seens = require("everything.seen")
@@ -107,6 +108,8 @@ local KEEP_MS = 1000
 
 local function nothing() end
 local MOST_RECENT = 30
+-- How large a dragged picture may be to be previewed before it's dropped, unless look.json says otherwise.
+local PREVIEW_DROPS_MB = 16
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
 -- How often, and after how long, a new window is asked again for its place.
@@ -523,8 +526,10 @@ function M.new(o)
 	local add, copy = pasted.add, pasted.copy
 	-- is_read: called once `given` isn't needed any more.
 	-- spot: where what is opened should be.
+	local held = helds.new({ small = o.smalls.of_bytes, most_bytes = function() return (o.look.own().preview_drops_mb or PREVIEW_DROPS_MB) * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	local function take(given, folder, from, is_read, spot)
 		--: is(spot, Optional(presentations.Spot))
+		given = held.of(given)
 		--: is(given, selections.Given)
 		--: is(folder, Optional(Thing))
 		--: is(from, Optional(Own))
@@ -1047,7 +1052,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, origin_of = function(at)
+		end, cut = pasted.cut, held = held, origin_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.origin_of and o.origin_of(path) or nil
 		end, open_link = o.open_link, download_from = pasted.download, stop_copying = pasted.stop_copying, clock = o.clock, written = o.written, share = share and function(path, own)

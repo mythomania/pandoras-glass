@@ -1,6 +1,7 @@
 -- Previews of things for lists. Each is made when it's first shown, by the first Way that supports it, a few at a time. Only a limited number is kept.
 --
---   smalls({ reach, types, ways, side, most_bytes, follow, target_of }) -> { small, small_at, again }
+--   smalls({ reach, types, ways, side, most_bytes, follow, target_of }) -> { small, small_at, of_bytes, again }
+--     of_bytes(name, begins, bytes, told): the preview of a file with this content (begins: its first way.BEGINS bytes) that doesn't exist yet: told(small), or told(nil)
 --     small(thing) -> its preview, or nil if it isn't ready or there is none. Whoever calls it while drawing is notified when it's ready
 --     small_at(at): the same for the thing with that address
 --     again(things): makes new previews, and shows the old ones until then
@@ -21,7 +22,7 @@ local way = require("everything.way")
 --: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }) }
 -- stop: stops watching; only for folders.
 --: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})), ask = Optional(Function({}, {})) }
---: Smalls = { small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
+--: Smalls = { of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
@@ -184,7 +185,27 @@ return function(o)
 		return nil
 	end
 	--: is_function(small_at, { String }, { Optional(way.Small) })
-	local smalls = { small = small_of, small_at = small_at, again = function(all)
+	-- Of something that has no file yet.
+	local function of_bytes(name, begins, bytes, told)
+		--: is(name, String); is(begins, String); is(bytes, String); is(told, Function({ Optional(way.Small) }, {}))
+		local nowhere, last = { at = "", seen = "", type = "files.file.File", name = name, value = {}, can = {} }, 0 --: is(nowhere, thing.Thing)
+		local function ask()
+			last = last + 1
+			local own = o.ways[last]
+			if not own then return told(nil) end
+			local small = own.small
+			if not small or own.shows ~= nowhere.type then return ask() end
+			small(begins, function(hear) hear(results.done(bytes)) end, o.side(), function(found)
+				if not found then return ask() end
+				found.way = own.id
+				told(found)
+			end, { at = "", name = name, reach = reach, types = o.types, part = nowhere })
+		end
+		--: is_function(ask, {}, {})
+		ask()
+	end
+	--: is_function(of_bytes, { String, String, String, Function({ Optional(way.Small) }, {}) }, {})
+	local smalls = { of_bytes = of_bytes, small = small_of, small_at = small_at, again = function(all)
 		for _, one in ipairs(all) do
 			leads[one.at] = nil
 			local there = known[key_of(one) or ""]
