@@ -11,9 +11,10 @@
 --     draw(out, into, x, y, w, h, clear, items, left, top, draws): items: the word at
 --       which they begin; draws: { first, count, masks, picture, behind,
 --       replaces, ... }, six numbers for each, 0 for no picture
---     read(out, from, x, y, w, h): answered with these pixels
---   orders.run(card, bytes, pictures) -> a Ticket and the rooms that are read
---     into, or nil and why not. pictures: by their numbers, from one order to the next
+--     read(out, from, x, y, w, h, at): answered with these pixels, which belong
+--       at that byte of the caller's memory
+--   orders.run(card, memory, bytes, pictures) -> a Ticket and the Answers, or
+--     nil and why not. pictures: by their numbers, from one order to the next
 local gpu = require("gpu.card")
 local memories = require("bind.memory")
 
@@ -24,6 +25,7 @@ local memories = require("bind.memory")
 --: local Ticket = gpu.Ticket
 --: local Step = gpu.Step
 --: local Draw = gpu.Draw
+--: Answer = { room = Room, at = Number, size = Number }
 
 local PICTURE, GONE, UPLOAD, COPY, DRAW, READ = 1, 2, 3, 4, 5, 6
 local KINDS = { "mask", "color" }
@@ -49,7 +51,7 @@ M.code = {
 		add(out, DRAW, into, x, y, w, h, clear and 1 or 0, items, left, top, #draws / FIELDS)
 		for _, value in ipairs(draws) do out[#out + 1] = value end
 	end,
-	read = function(out, from, x, y, w, h) add(out, READ, from, x, y, w, h) end,
+	read = function(out, from, x, y, w, h, at) add(out, READ, from, x, y, w, h, at) end,
 }
 
 function M.pack(memory, words, count, steps)
@@ -92,7 +94,7 @@ function M.run(card, memory, bytes, pictures)
 		return pictures[id] or error("there is no picture " .. id, 0)
 	end
 	local steps, rooms, gone = {}, {}, {}
-	--: is(steps, List(Step)); is(rooms, List(Room)); is(gone, List(Picture))
+	--: is(steps, List(Step)); is(rooms, List(Answer)); is(gone, List(Picture))
 	while at < stop do
 		local kind = number()
 		if kind == PICTURE then
@@ -122,10 +124,10 @@ function M.run(card, memory, bytes, pictures)
 			end
 			steps[#steps + 1] = step
 		elseif kind == READ then
-			local step_from, x, y, w, h = picture(), number(), number(), number(), number()
+			local step_from, x, y, w, h, place = picture(), number(), number(), number(), number(), number()
 			local room, trouble = card:room(w * h * 4)
 			if not room then return nil, trouble end
-			rooms[#rooms + 1] = room
+			rooms[#rooms + 1] = { room = room, at = place, size = w * h * 4 }
 			steps[#steps + 1] = { kind = "read", from = step_from, x = x, y = y, w = w, h = h, into = room }
 		else
 			error("there is no step " .. kind, 0)
@@ -134,9 +136,10 @@ function M.run(card, memory, bytes, pictures)
 	local ticket, trouble = card:run(steps)
 	-- What was drawn with them in this order keeps them for so long.
 	for _, one in ipairs(gone) do card:let_go(one) end
+	card:give_back(data)
 	if not ticket then return nil, trouble end
 	return ticket, rooms
 end
---: is_function(M.run, { Card, memories.Memory, Bytes, Map(Number, Picture) }, { Optional(Ticket), Optional(OneOf(String, List(Room))) })
+--: is_function(M.run, { Card, memories.Memory, Bytes, Map(Number, Picture) }, { Optional(Ticket), Optional(OneOf(String, List(Answer))) })
 
 return M

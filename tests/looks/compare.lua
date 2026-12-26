@@ -3,7 +3,7 @@
 --   compare.lua page DIR SCALE: writes DIR/index.html, DIR/zoomed.html for browsers without a scale, and their
 --     pictures
 --   compare.lua ours DIR SCALE: draws the same into DIR/ours.png
---   compare.lua order DIR SCALE: writes the same down for the graphics card, as DIR/order; lua/gpu/start.lua makes DIR/answer of it, and
+--   compare.lua order DIR SCALE: writes the same down for the graphics card, as DIR/order; tests/looks/card.lua makes DIR/answer of it, and
 --   compare.lua card DIR SCALE: DIR/card.png of that
 --   compare.lua diff DIR A B: how far DIR/A.png is from DIR/B.png, case by case
 --   compare.lua side DIR A B NAME: DIR/side.png, A, B and ten times their difference beside each other for the
@@ -156,8 +156,9 @@ elseif what == "ours" then
 	write_png(dir .. "/ours.png", s.w, s.h, function(x, y) return s.px:get(y * s.stride + x) end)
 elseif what == "order" then
 	local scale, cards = tonumber(arg[3]), on_card.new(memory)
-	draw(cards:start(1, W * scale, H * scale), scale)
-	cards:read(1, W * scale, H * scale)
+	cards:picture(1, W * scale, H * scale)
+	draw(cards:start(1, W * scale, 0, 0, W * scale, H * scale), scale)
+	cards:read(1, 0, 0, W * scale, H * scale, 0)
 	local order = cards:finish()
 	local f = assert(io.open(dir .. "/order", "wb"))
 	f:write(order:text(0, order:size()))

@@ -4,9 +4,13 @@
 -- masks, from the same functions that the processor draws with.
 --
 --   on_card(memory) -> cards
---   cards:start(id, w, h) -> a painter for the picture `id` of w x h pixels,
---     a number of the caller's below FIRST, which is cleared and drawn anew
---   cards:read(id, w, h): asks for the pixels of that picture
+--   cards:picture(id, w, h): a new one. id: a number of the caller's below
+--     FIRST. All of it has to be drawn first
+--   cards:let_go(id): it isn't needed any more
+--   cards:start(id, w, x0, y0, x1, y1) -> a painter for this part of the
+--     picture, which is w wide. The part is cleared and drawn anew
+--   cards:read(id, x, y, w, h, at): asks for these pixels of it. at: as
+--     gpu.orders has it
 --   cards:finish() -> the order for gpu.orders, as Bytes
 --
 -- Masks and pictures that were used lately stay on the card.
@@ -91,7 +95,7 @@ function M.new(memory)
 	--: is(pages, Map(String, List(Page)))
 	return setmetatable({ memory = memory, paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables,
 		words = new_words(memory, 65536), items = new_words(memory, 256 * ITEM), before = {}, steps = {}, next_id = M.FIRST, order = 1, cover = nil,
-		draws = {}, gone = {} }, Cards)
+		draws = {}, gone = {}, across = 0 }, Cards)
 end
 
 function Cards:new_id()
@@ -200,29 +204,44 @@ end
 
 -- Orders --------------------------------------------------------------------------------------------------------------
 
-local function new_target(cards, id, left, top, w, h, across, cover)
+-- into_x, into_y: which device pixel is the first of the picture
+local function new_target(cards, id, left, top, w, h, into_x, into_y, across, cover)
 	--: is(cards, Cards)
-	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(across, Number)
+	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(into_x, Number); is(into_y, Number); is(across, Number)
 	--: is(cover, covers.Cover)
 	local draws = {}
 	--: is(draws, List(Number))
-	return setmetatable({ cards = cards, id = id, left = left, top = top, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
+	return setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
 		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0 }, Target)
 end
 
-function Cards:start(id, w, h)
+function Cards:picture(id, w, h)
 	--: is(id, Number); is(w, Number); is(h, Number)
 	orders.code.picture(self.before, id, "color", w, h)
-	local target = new_target(self, id, 0, 0, w, h, w, covers.new(self.memory, w))
+end
+
+function Cards:let_go(id)
+	--: is(id, Number)
+	orders.code.gone(self.before, id)
+end
+
+function Cards:start(id, w, x0, y0, x1, y1)
+	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	local cover = self.cover
+	if not cover or w > self.across then
+		cover = covers.new(self.memory, w)
+		self.cover, self.across = cover, w
+	end
+	local target = new_target(self, id, x0, y0, x1 - x0, y1 - y0, 0, 0, w, cover)
 	self.draws[#self.draws + 1] = target
 	return target
 end
 
-function Cards:read(id, w, h)
-	--: is(id, Number); is(w, Number); is(h, Number)
+function Cards:read(id, x, y, w, h, at)
+	--: is(id, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(at, Number)
 	for _, target in ipairs(self.draws) do target:close() end
 	self.draws = {}
-	orders.code.read(self.steps, id, 0, 0, w, h)
+	orders.code.read(self.steps, id, x, y, w, h, at)
 end
 
 function Cards:finish()
@@ -275,7 +294,8 @@ end
 function Target:close()
 	if self.count > 0 then self:end_draw() end
 	if #self.draws == 0 and not self.is_new then return end
-	orders.code.draw(self.cards.steps, self.id, 0, 0, self.wide, self.high, self.is_new, huge, self.left, self.top, self.draws)
+	orders.code.draw(self.cards.steps, self.id, self.left - self.into_x, self.top - self.into_y, self.wide, self.high, self.is_new, huge, self.into_x, self.into_y,
+		self.draws)
 	self.draws, self.is_new, self.taken = {}, false, nil
 end
 
@@ -587,7 +607,7 @@ function Target:whole(as, contents)
 	self:clip(x0, y0, x1, y1)
 	local w, high = x1 - x0, y1 - y0
 	local id = cards:new_id()
-	local layer = new_target(cards, id, x0, y0, w, high, self.w, self.cover)
+	local layer = new_target(cards, id, x0, y0, w, high, x0, y0, self.w, self.cover)
 	contents(layer)
 	if #layer.draws > 0 or layer.count > 0 or not layer.is_new then
 		orders.code.picture(cards.before, id, "color", w, high)
@@ -600,7 +620,7 @@ function Target:whole(as, contents)
 			behind = cards:new_id()
 			orders.code.picture(cards.before, behind, "color", w, high)
 			cards.gone[#cards.gone + 1] = behind
-			orders.code.copy(cards.steps, self.id, behind, x0 - self.left, y0 - self.top, w, high, 0, 0)
+			orders.code.copy(cards.steps, self.id, behind, x0 - self.into_x, y0 - self.into_y, w, high, 0, 0)
 			list[3], list[4], list[5], kind = x0, y0, MODES[as.blend] or 0, PAINTS.blended
 		end
 		local paint = { kind = kind, at = cards:write(list, WHOLE) }

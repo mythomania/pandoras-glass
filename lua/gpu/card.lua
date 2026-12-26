@@ -12,6 +12,8 @@
 --   card:picture(kind, w, h): "mask", 8 bits for each pixel, which can't be
 --     drawn into, or "color", 0xAARRGGBB
 --   card:let_go(picture): it isn't needed any more
+--   card:give_back(one): nor is this buffer or room, and it can't be used
+--     again. Its memory is taken for the next once the card is done with it
 --   card:run(steps) -> a Ticket, or nil and why not. What they need stays
 --     there until they're finished, whether somebody still mentions it or not.
 --     Steps, one after the other:
@@ -48,8 +50,10 @@ local floor, min, max = math.floor, math.min, math.max
 --: Use = { layout = Number, stage = Number, access = Number, writes = Boolean }
 --: Picture = { kind = String, w = Number, h = Number, image = vulkan.VkImage, view = vulkan.VkImageView, memory = vulkan.VkDeviceMemory,
 --:     frames = Map(Boolean, vulkan.VkFramebuffer), use = Optional(Use), is_whole = Boolean }
---: Buffer = { size = Number, buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory }
---: Room = { size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
+--: Buffer = { kind = "buffer", size = Number, buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory }
+-- Memory that both see. ticket: of the last order that uses it
+--: Shared = { buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory, mapped = Bytes, size = Number, usage = Number, ticket = Optional(Ticket) }
+--: Room = { kind = "room", size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
 --: Ticket = { state = String, wait = Method({ Number }, { String }) }
 --: Part = { at = Number, x = Number, y = Number, w = Number, h = Number }
 --: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean }
@@ -59,10 +63,12 @@ local floor, min, max = math.floor, math.min, math.max
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 --: Step = OneOf(Upload, Copy, Drawing, Reading)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
---: Order = { commands = vulkan.VkCommandBuffer, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room) }
+--: Order = { commands = vulkan.VkCommandBuffer, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room), shared = List(Shared) }
 
 -- Whatever a newer driver's own limit is, it isn't below this.
 local MOST_BYTES = 2 ^ 30
+-- How much memory that was given back waits for the next that need some, and the least that is asked for at once.
+local SPARE, LEAST = 8, 65536
 
 -- Item 0 of these records covers everything and is transparent: what clears.
 local CLEARING = { 0, 0, 1e6, 1e6 }
@@ -115,16 +121,16 @@ return function(vk, memory, shaders)
 		return list
 	end
 
-	-- What a room has, which nobody gets before it's there.
+	-- What buffers and rooms are made of, until they're given back. Nobody gets what a room has before it's there.
 	local inside = weak_map()
-	--: is(inside, Map(Room, Bytes))
+	--: is(inside, Map(OneOf(Buffer, Room), Shared))
 	local Room_ = {}
 	Room_.__index = Room_
 	function Room_:bytes()
 		local own = inside[self]
 		local ticket = self.ticket
 		if not ticket or not own or ticket.state ~= "done" then error("this isn't read yet", 2) end
-		return own
+		return own.mapped
 	end
 
 	--: extends(Room_, Room)
@@ -175,7 +181,7 @@ return function(vk, memory, shaders)
 			pEnabledFeatures = {} })
 		if not device then return nil, "it can't be opened: " .. (code or 0) end
 		local card = setmetatable({ device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
-			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil }, Card)
+			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {} }, Card)
 		local why = card:prepare()
 		if why then return nil, why end
 		return card
@@ -212,7 +218,18 @@ return function(vk, memory, shaders)
 		--: is(usage, Number)
 		--: is(wished, List(Number))
 		if size < 4 or size > min(MOST_BYTES, self.limits.maxStorageBufferRange) - 4 then return nil, "a buffer can't have " .. size .. " bytes" end
-		local buffer, code = vk.vkCreateBuffer(self.device, { size = 4 * math.ceil(size / 4), usage = usage })
+		for index, one in ipairs(self.spare) do
+			local ticket = one.ticket
+			if one.usage == usage and one.size >= size and one.size <= 4 * max(size, LEAST) and (not ticket or ticket:wait(0) == "done") then
+				table.remove(self.spare, index)
+				one.ticket = nil
+				return one
+			end
+		end
+		-- With some to spare, as the next one is rarely as large.
+		size = min(max(LEAST, 4 * math.ceil(size * 1.25 / 4)), min(MOST_BYTES, self.limits.maxStorageBufferRange) - 4)
+		size = size - size % 4
+		local buffer, code = vk.vkCreateBuffer(self.device, { size = size, usage = usage })
 		if not buffer then return nil, "no buffer: " .. (code or 0) end
 		local needs = vk.vkGetBufferMemoryRequirements(self.device, buffer)
 		local own, why = self:allocate(needs, bor(vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT), wished)
@@ -221,7 +238,17 @@ return function(vk, memory, shaders)
 		if code ~= 0 then return nil, "no buffer: " .. code end
 		local mapped, other = vk.vkMapMemory(self.device, own, needs.size)
 		if not mapped then return nil, "no buffer: " .. (other or 0) end
-		return { buffer = buffer, memory = own, mapped = mapped }
+		return { buffer = buffer, memory = own, mapped = mapped, size = size, usage = usage, ticket = nil }
+	end
+	--: is_function(Card.shared, { Card, Number, Number, List(Number) }, { Optional(Shared), Optional(String) })
+
+	function Card:give_back(one)
+		--: is(one, OneOf(Buffer, Room))
+		local own = inside[one]
+		if not own then return end
+		inside[one] = nil
+		self.spare[#self.spare + 1] = own
+		if #self.spare > SPARE then table.remove(self.spare, 1) end
 	end
 
 	function Card:buffer(bytes)
@@ -229,10 +256,11 @@ return function(vk, memory, shaders)
 		local one, why = self:shared(bytes:size(), bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT),
 			{ vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT })
 		if not one then return nil, why end
-		-- Written before any order that reads it, and never again: nobody else sees `mapped`.
+		-- Written before any order that reads it, and not again before it's given back: nobody else sees `mapped`.
 		one.mapped:copy(0, bytes, 0, bytes:size())
-		local buffer = { size = bytes:size(), buffer = one.buffer, memory = one.memory }
+		local buffer = { kind = "buffer", size = bytes:size(), buffer = one.buffer, memory = one.memory }
 		--: is(buffer, Buffer)
+		inside[buffer] = one
 		return buffer
 	end
 
@@ -240,8 +268,8 @@ return function(vk, memory, shaders)
 		--: is(size, Number)
 		local one, why = self:shared(size, vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT, { vk.VK_MEMORY_PROPERTY_HOST_CACHED_BIT })
 		if not one then return nil, why end
-		local room = setmetatable({ size = size, buffer = one.buffer, ticket = nil }, Room_)
-		inside[room] = one.mapped
+		local room = setmetatable({ kind = "room", size = size, buffer = one.buffer, ticket = nil }, Room_)
+		inside[room] = one
 		return room
 	end
 
@@ -324,6 +352,15 @@ return function(vk, memory, shaders)
 		return nil
 	end
 	--: is_function(Card.prepare, { Card }, { Optional(String) })
+
+	-- That an order uses this, which nobody else gets meanwhile.
+	local function uses(order, one)
+		--: is(order, Order)
+		--: is(one, OneOf(Buffer, Room))
+		local own = inside[one]
+		if not own then error("this was given back", 4) end
+		order.shared[#order.shared + 1] = own
+	end
 
 	-- Steps -----------------------------------------------------------------------------------------------------------------
 
@@ -442,6 +479,7 @@ return function(vk, memory, shaders)
 			regions[index] = { bufferOffset = part.at, imageOffset = { x = part.x, y = part.y }, imageExtent = { width = part.w, height = part.h } }
 		end
 		filled(order, into, all)
+		uses(order, step.from)
 		become(order, into, FILLED)
 		vk.vkCmdCopyBufferToImage(order.commands, step.from.buffer, into.image, regions)
 		return nil
@@ -475,6 +513,7 @@ return function(vk, memory, shaders)
 		end
 		if into.ticket then error("something was read into this before", 3) end
 		order.rooms[#order.rooms + 1] = into
+		uses(order, into)
 		become(order, from, COPIED)
 		vk.vkCmdCopyImageToBuffer(order.commands, from.image, into.buffer, { { bufferOffset = 0, imageOffset = { x = step.x, y = step.y },
 			imageExtent = { width = step.w, height = step.h } } })
@@ -493,6 +532,7 @@ return function(vk, memory, shaders)
 		local is_all = within(into, step.x, step.y, step.w, step.h)
 		local most = floor(step.records.size / 4)
 		if step.items < 0 or step.items % 1 ~= 0 then error("the items begin at no word", 3) end
+		uses(order, step.records)
 		local sets = {}
 		--: is(sets, List(vulkan.VkDescriptorSet))
 		for index, one in ipairs(step.draws) do
@@ -532,7 +572,7 @@ return function(vk, memory, shaders)
 		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })
 		if not fence or not commands then return nil, "no memory for an order: " .. (code or 0) end
 		if vk.vkBeginCommandBuffer(commands, {}) ~= 0 then return nil, "no memory for an order" end
-		local order = { commands = commands, uses = {}, whole = {}, rooms = {} }
+		local order = { commands = commands, uses = {}, whole = {}, rooms = {}, shared = {} }
 		--: is(order, Order)
 		for _, step in ipairs(steps) do
 			local why = nil
@@ -555,6 +595,7 @@ return function(vk, memory, shaders)
 		for picture, one in pairs(order.uses) do picture.use = one end
 		for picture in pairs(order.whole) do picture.is_whole = true end
 		for _, room in ipairs(order.rooms) do room.ticket = ticket end
+		for _, one in ipairs(order.shared) do one.ticket = ticket end
 		return ticket
 	end
 

@@ -1,5 +1,4 @@
--- Who makes the pictures of a surface: the processor (wayland.buffers) or the
--- graphics card (wayland.card_pictures). Here are only the types.
+-- What makes the pictures of a surface (wayland.buffers). Here are only the types.
 --
 --   available(w, h) -> whether draw can be called: the compositor hasn't got
 --     all buffers of that size

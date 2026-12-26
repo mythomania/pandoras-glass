@@ -8,7 +8,7 @@
 --       (wayland.connection), compositor, compositor_version, shm (bound globals),
 --       fractional, viewporter (theirs, or nil if either is missing), outputs (by
 --       id), memory (bind.memory), shared_memory(size) (as wayland.buffers takes it),
---       glyphs (text.glyphs) }
+--       glyphs (text.glyphs), card (linux.card, or nil) }
 --   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
 --   surface.shown_w, shown_h: the logical size of the frame presented last, or
 --     nil before the first
@@ -20,6 +20,7 @@
 --   surface:ready(), surface:show(list, changed): as the window's
 --   surface:commit(), surface:close()
 local buffers = require("wayland.buffers")
+local cards = require("linux.card")
 local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local images = require("text.glyphs")
@@ -34,7 +35,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 --: extends(connection.Connection, buffers.Connection)
 
 --: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String) }
---: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), glyphs = images.M }
+--: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), glyphs = images.M, card = Optional(cards.Card) }
 
 -- Who hears of its frames. starved: whether ready() was false for want of a
 -- buffer.
@@ -187,7 +188,7 @@ return function(shared, w, h, scale, translucent)
 	end
 	local frames = { handler = nobody, starved = false }
 	--: is(frames, Frames)
-	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, shared.glyphs, translucent, function()
+	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, shared.glyphs, shared.card, translucent, function()
 		if frames.starved then
 			frames.starved = false
 			frames.handler("frame")

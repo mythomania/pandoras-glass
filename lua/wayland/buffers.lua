@@ -1,19 +1,23 @@
--- Pictures of a surface that the processor draws (wayland.pictures): one that is
--- drawn into, and a few shared-memory buffers that the compositor reads. Each
+-- Pictures of a surface in shared memory (wayland.pictures), drawn by the
+-- graphics card if there is one now, and by the processor otherwise: one that is
+-- drawn into, and a few buffers that the compositor reads. Each buffer
 -- keeps what changed in the picture since it was last written; when it is
 -- shown, only those rows are.
 --
---   buffers(conn, shm, new, shared_memory, glyphs, translucent, on_release) -> a Pictures
+--   buffers(conn, shm, new, shared_memory, glyphs, card, translucent, on_release) -> a Pictures
 --     conn: wayland.connection; shm: its wl_shm; new: bind.memory
 --     shared_memory(size) -> as linux.descriptors' function of that name
---     glyphs: text.glyphs. translucent: whether what is behind shows where the picture isn't opaque
+--     glyphs: text.glyphs. card: linux.card, or nil if only the processor draws
+--     translucent: whether what is behind shows where the picture isn't opaque
 --     on_release(): called when the compositor lets go of a buffer
 local libc = require("c.libc")
+local cards = require("linux.card")
 local descriptors = require("linux.descriptors")
 local frame = require("draw.frame")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local memory = require("bind.memory")
+local on_card = require("draw.on_card")
 local pictures = require("wayland.pictures")
 local raster = require("draw.raster")
 local region = require("draw.region")
@@ -24,6 +28,8 @@ local u32 = wire.u32
 --: local Descriptor = libc.Descriptor
 --: local SharedMemory = descriptors.SharedMemory
 --: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number }, {}) }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}) }
+-- The picture on the card. writer: of the process that has it
+--: OnCard = { card = cards.Card, writer = on_card.Cards, id = Number, w = Number, h = Number }
 -- stale: what changed in the picture since it was last written.
 --: Buffer = { id = Number, w = Number, h = Number, memory = SharedMemory, busy = Boolean, stale = List(region.Rect) }
 
@@ -89,13 +95,12 @@ function Pool:take(w, h)
 	return pick
 end
 
-function Pool:draw(list, changed, w, h, scale, done)
+-- With the processor. Returns what of the picture is another one now.
+function Pool:draw_here(b, list, changed, scale)
+	--: is(b, Buffer)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
-	--: is(done, pictures.Done)
-	local b, picture = self:take(w, h), self.picture
-	if not b then error("the compositor has all buffers", 0) end
-	local rects = region.within(changed, w, h)
+	local picture, w, h, rects = self.picture, b.w, b.h, changed
 	if not picture or picture.w ~= w or picture.h ~= h then
 		picture = raster.new(self.new, w, h)
 		self.picture = picture
@@ -103,29 +108,87 @@ function Pool:draw(list, changed, w, h, scale, done)
 	end
 	frame(picture, list, rects, scale, self.glyphs, self.translucent)
 	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
-	local bytes, row = picture.px:bytes(), b.w * 4
+	local bytes, row = picture.px:bytes(), w * 4
 	-- Whole rows: what is beside a rectangle is the same in both, and one write
 	-- of all rows takes less than one for each part of a row.
 	for _, r in ipairs(b.stale) do
 		if not b.memory:write(r[2] * row, bytes, r[2] * row, (r[4] - r[2]) * row) then error("cannot write shared memory", 0) end
 	end
-	b.stale, b.busy = {}, true
-	done(b.id, rects)
+	b.stale = {}
+	return rects
+end
+
+function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
+	--: is(card, cards.Card)
+	--: is(writer, on_card.Cards)
+	--: is(b, Buffer)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	--: is(done, pictures.Done)
+	local w, h, rects, on = b.w, b.h, changed, self.on
+	if not on or on.writer ~= writer or on.w ~= w or on.h ~= h then
+		self:leave_card()
+		on = { card = card, writer = writer, id = card:new_id(), w = w, h = h }
+		--: is(on, OnCard)
+		self.on, self.picture = on, nil
+		writer:picture(on.id, w, h)
+		rects = region.within({ { 0, 0, w, h } }, w, h)
+	end
+	for _, r in ipairs(rects) do list:draw(writer:start(on.id, w, r[1], r[2], r[3], r[4]), 0, 0, scale, self.glyphs) end
+	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
+	for _, r in ipairs(b.stale) do writer:read(on.id, 0, r[2], w, r[4] - r[2], r[2] * w * 4) end
+	b.stale = {}
+	card:send(b.memory.fd, function(is_done)
+		if self.is_closed then return end
+		if not is_done then
+			self:leave_card()
+			local all = region.within({ { 0, 0, w, h } }, w, h)
+			region.add_all(b.stale, all)
+			rects = self:draw_here(b, list, all, scale)
+		end
+		done(b.id, rects)
+	end)
+end
+
+function Pool:leave_card()
+	local on = self.on
+	if not on then return end
+	self.on = nil
+	on.writer:let_go(on.id)
+	on.card:give_id(on.id)
+end
+
+function Pool:draw(list, changed, w, h, scale, done)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	--: is(done, pictures.Done)
+	local b, card = self:take(w, h), self.card
+	if not b then error("the compositor has all buffers", 0) end
+	b.busy = true
+	local rects, writer = region.within(changed, w, h), card and card:writer()
+	if card and writer then return self:draw_on_card(card, writer, b, list, rects, scale, done) end
+	self:leave_card()
+	done(b.id, self:draw_here(b, list, rects, scale))
 end
 
 function Pool:close()
 	for _, b in ipairs(self.list) do self:drop(b) end
-	self.list = {}
+	self.list, self.is_closed = {}, true
+	local on = self.on
+	self:leave_card()
+	-- So that it doesn't stay there until something else is drawn.
+	if on and on.card:writer() == on.writer then on.card:send(nil, function() end) end
 end
 --: extends(Pool, pictures.Pictures)
 
-return function(conn, shm, new, shared_memory, glyphs, translucent, on_release)
+return function(conn, shm, new, shared_memory, glyphs, card, translucent, on_release)
+	--: is(card, Optional(cards.Card))
 	--: is(conn, Connection)
 	--: is(on_release, Function({}, {}))
 	--: is(new, memory.Memory)
 	--: is(glyphs, images.M)
 	--: is(translucent, Boolean)
 	--: is(shared_memory, Function({ Number }, { Optional(SharedMemory), Optional(String) }))
-	return setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, translucent = translucent, on_release = on_release,
-		list = {}, picture = nil }, Pool)
+	return setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, card = card, translucent = translucent, on_release = on_release,
+		list = {}, picture = nil, on = nil, is_closed = false }, Pool)
 end
