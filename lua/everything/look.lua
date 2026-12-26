@@ -126,6 +126,9 @@ local function layers_json(layers)
 	local fields, as = {}, layers.as --: is(fields, Map(String, Json))
 	if as then fields.as = as end
 	fields.graphics_card, fields.color_notation, fields.preview_drops_mb = layers.graphics_card, layers.color_notation, layers.preview_drops_mb
+	local limits = {} --: is(limits, Map(String, Json))
+	for key, number in pairs(layers.model_limits or {}) do limits[key] = number end
+	if next(limits) then fields.model_limits = object(limits) end
 	local views = {} --: is(views, Map(String, Json))
 	for name, one in pairs(layers.views) do views[name] = one end
 	if next(views) then fields.views = object(views) end
