@@ -168,8 +168,9 @@ function M.edit(o)
 			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
 			elseif done and e.key == "escape" then finish("escape")
 			elseif not type_key(on, e) then return false end
-			of:touched()
 			local typed = e.text
+			if typed then text_commands.typed(ed, of, typed) end
+			of:touched()
 			if help and typed then help:typed(typed) end
 			return true
 		end,

@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local folder_carried = require("folders.folder_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "d9321d47"
+local VERSION = "bad9a674"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Opener_of = weak.create() --: is(Opener_of, weak.Weak(carried.Entry, opener.Opener))

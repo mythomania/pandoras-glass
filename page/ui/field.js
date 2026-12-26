@@ -1,6 +1,8 @@
 // The text of a field in a page. Typing, the caret, taking back and copying are the browser's; this knows only what the text is
 // and what is wanted of the element. In a page it stands for lua/ui/field.lua.
 import { Changes } from "../things/changes.js";
+import { difference } from "../differences.js";
+/** @import { Difference } from "../differences.js" */
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
 /** @param {string} text */
@@ -31,6 +33,7 @@ export const sharing = (one, _other) => one;
  * @typedef {object} Options
  * @property {() => number} [now_ms]
  * @property {string | undefined} [text]
+ * @property {string | undefined} [content] a Version, in place of text
  * @property {boolean} [multiline]
  * @property {boolean} [can_change]
  * @property {boolean} [password]
@@ -47,6 +50,10 @@ export class Field {
 	#has_lines;
 	#can_change;
 	#changed;
+	/** @type {string | undefined} */
+	#base;
+	/** The last one. @type {{ base: string, text: string, is: Difference } | undefined} */
+	#difference;
 
 	/**
 	 * @param {Options} options
@@ -56,22 +63,26 @@ export class Field {
 		this.#has_lines = options.multiline ?? false;
 		this.#can_change = options.can_change ?? true;
 		this.#changed = options.changed;
+		/** @type {import("../colored.js").Colored | undefined} */
+		this.coloring = undefined;
+		/** What says what is wrong in the text and how it goes on. @type {import("../helped.js").Helping | undefined} */
+		this.helping = undefined;
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
-			text: saved?.text ?? options.text ?? "",
+			text: saved?.text ?? options.content ?? options.text ?? "",
 			/** All of it is to be selected when it gets the focus. */
 			is_selected: false,
 			select_all() {
 				this.is_selected = true;
 			},
 			multiline: this.#has_lines,
-			/** What changes is written down only by windows. @type {((how: string, edit: Edit) => void) | undefined} */
-			heard: undefined,
-			/** In bytes, as in a window. @param {number} from @param {number} to */
+			/** Of the window's text, whose places are bytes: as many UTF-16 units from there, which is enough for guessing its size. @param {number} from @param {number} to */
 			between(from, to) {
-				return new TextDecoder().decode(new TextEncoder().encode(this.text).subarray(from, to));
+				return this.text.slice(from, to);
 			},
+			/** For whom keeps what is typed. @type {((how: string, edit: undefined) => void) | undefined} */
+			heard: undefined,
 			/** @param {string} text */
 			set_text(text) {
 				this.text = text;
@@ -143,6 +154,11 @@ export class Field {
 		this.touched();
 	}
 
+	/** @param {string} version */
+	become(version) {
+		this.replace_with(version);
+	}
+
 	/** Undoing is the browser's. @param {boolean} _is_forth */
 	can_step(_is_forth) {
 		return false;
@@ -150,6 +166,8 @@ export class Field {
 
 	/** @param {boolean} _is_forth */
 	step(_is_forth) {}
+	/** Nothing before this can be taken back. */
+	start_over() {}
 
 	text() {
 		this.#changes.read("");
@@ -179,11 +197,33 @@ export class Field {
 		this.touched();
 	}
 
-	/** Syntax highlighting, differences and indenting are only there in windows so far. @param {unknown} _colored */
-	color(_colored) {}
-	/** @param {unknown} _base */
-	compare(_base) {}
+	/** What says what stands where in the text (page/colored.js). @param {import("../colored.js").Colored | undefined} colored */
+	color(colored) {
+		this.coloring = colored;
+		this.#changes.wrote("");
+	}
+
+	/** @param {import("../helped.js").Helping | undefined} helping */
+	help_with(helping) {
+		this.helping = helping;
+		this.#changes.wrote("");
+	}
+
+	/** Shows what is different from another text, also while it's edited. @param {string | undefined} base */
+	compare(base) {
+		this.#base = base;
+		this.#changes.wrote("");
+	}
+	/** @returns {Difference | undefined} */
+	difference() {
+		const text = this.text(), base = this.#base;
+		if (base === undefined) return this.#difference = undefined;
+		if (this.#difference?.base !== base || this.#difference.text !== text) this.#difference = { base, text, is: difference(base, text) };
+		return this.#difference.is;
+	}
+	/** All of them are beside the text (page_presentation.js), beginning with the first. */
 	go_to_change() {}
+	/** Indenting is only there in windows so far. */
 	/** @param {unknown} _code */
 	write_as(_code) {}
 
@@ -196,6 +236,8 @@ export class Field {
 	}
 	/** @param {string} _version */
 	share(_version) {}
+	/** @param {string} _version */
+	know(_version) {}
 
 	/** Whoever does something to `on` calls it afterwards. */
 	touched() {
@@ -203,6 +245,7 @@ export class Field {
 		const { text } = this.on;
 		if (text === this.before) return;
 		this.before = text;
+		this.on.heard?.("typed", undefined);
 		this.#changed?.(() => text);
 	}
 

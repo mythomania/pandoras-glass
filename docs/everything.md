@@ -107,6 +107,14 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - Sorting and filtering: "sort controls when", "also what about filter". "should they be outside window on hover too bc funny": the controls are beside the window on hover, like the six-dot handle.
 - Image metadata: "what about image metadata", pointing to ~/git/silliest/src/slices/image-gen-tools (sd-webui, ComfyUI, NovelAI, stealth bits) and chatbot-tools (character cards in PNG).
 - Private, invisible Hyprlands may run on the user's 7900 XTX: "sure". Drawing with our own GPU renderer on a real card is a separate question and still unanswered.
+- Blur: a switch isn't enough. "true vs false is a bit...", "its not like theres a single blur algorithm (nor setting) right?". The user's own system has no blur ("my system is zero blur").
+- Marking menus mustn't be the only way to something: "marking menus are hard to discover right? theyre convenient but not necessarily as the only option". The user also asked for visible buttons: "is there a visible button to save a copy instead of save", "no visible button to edit then?".
+- Cropping: "why crop start inset?", "should crop not have no outline and instead darken areas outside it?". Reference for editing an image: `~/git/qti/app/screenshot-editor/` ("check ... maybe").
+- A window about another thing shouldn't cover it: "ctrl+i on the image itself... brings up the info on top of the image itself".
+- Controls beside a window stay while a menu from them is open: "'sort by' menu being open should keep extra ui open right?"
+- Fonts: "do we support font fallbacks and font customization", and the system's default fallback order should stay in effect ("what about system default fallback order (?) if there is one").
+- File sizes belong in the folder view ("file sizes not shown on file browser?").
+- Language servers: "we'd want to make our own eventually. also why language servers at all right now? i mean if we can implement them decently i dont mind". The user's own projects, such as normalize, get no special support: "ideally my stuff kinda doesnt get support cuz it has 0 users".
 - Don't target a single machine or version: "we should support this for all versions of hyprland, + the new wayland version right". The versions in current Debian
   stable and Ubuntu LTS are the minimum that has to work, not a cutoff, and workarounds stay when a newer protocol replaces them: "cant, we should support old versions".
 - "ideally we work on any hardware someone could grab a hold of this thing". Don't rely on a GPU, a recent CPU or a lot of memory. Running it on old and ARM hardware "shall have to wait".

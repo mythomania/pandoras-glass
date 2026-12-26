@@ -1,11 +1,12 @@
 -- Which language a file with data is in, by its name, and what is pasted from another one.
 --
 --   languages.of(name) -> the Format of such a file, or nil if nothing here can read it. languages.formats: all of them
---     Format: id; label: what people call it; language: a Language (data.language); is_large(text): whether opening it as a tree or a change there would take long: a quarter of a second or more
+--     Format: id; label: what people call it; language: a Language (data.language); is_large(content): whether opening it as a tree or a change there would take long: a quarter of a second or more
 local language = require("data.language")
 local new_ini = require("data.ini")
 local new_json = require("data.json")
 local parts = require("data.parts")
+local pieces = require("text.pieces")
 local split = require("data.split")
 local toml = require("data.toml")
 local tree = require("data.tree")
@@ -72,13 +73,16 @@ end
 
 -- YAML, TOML and INI are quick up to here if they can be read in parts.
 local MOST = 4 * 2 ^ 20
---: Format = { id = String, label = String, language = Language, is_large = Function({ String }, { Boolean }) }
+--: Format = { id = String, label = String, language = Language, is_large = Function({ pieces.Pieces }, { Boolean }) }
 local formats = {} --: is(formats, List(Format))
 local by_ending, by_name = {}, {}
 --: is(by_ending, Map(String, Format)); is(by_name, Map(String, Format))
 local function add(id, label, most_bytes, language_, endings, names)
 	--: is(id, String); is(label, String); is(most_bytes, Number); is(language_, Language); is(endings, String); is(names, String)
-	local own = { id = id, label = label, language = language_, is_large = function(text) return #text > most_bytes and (#text > MOST or not split.is_cut(language_, text)) end } --: is(own, Format)
+	local own = { id = id, label = label, language = language_, is_large = function(content)
+		local size = content.bytes
+		return size > most_bytes and (size > MOST or not split.is_cut(language_, pieces.whole(content)))
+	end } --: is(own, Format)
 	formats[#formats + 1] = own
 	for one in endings:gmatch("%S+") do by_ending[one] = own end
 	for one in names:gmatch("%S+") do by_name[one] = own end

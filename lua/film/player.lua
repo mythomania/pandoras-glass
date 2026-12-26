@@ -46,6 +46,8 @@ local CHUNK, READY, KEPT = 0.25, 1, 1
 local LINES, LINES_LEFT = 30, 10
 -- A picture that comes later than this isn't waited for: the film goes on where it will be by then (seconds).
 local LATE = 0.1
+-- So many of the last pictures say how long one takes.
+local TOOK = 4
 -- After so many failures in a row, the pictures or the sound are given up until somebody goes elsewhere, and how many good
 -- ones make up for them. Before each new try it waits, twice as long each time, from AGAIN on (ms), and leaves out more.
 local FAILURES, GOOD, AGAIN = 5, 20, 100
@@ -235,7 +237,8 @@ local function got(self, picture, why)
 	--: is(why, Optional(String))
 	self.asking_picture = nil
 	local now, last = self.opts.now_ms(), self.last
-	self.took_ms = now - self.asked_at
+	table.insert(self.took, 1, now - self.asked_at)
+	self.took[TOOK + 1] = nil
 	if picture then
 		self.leaves_out, self.is_next_only = 0, false
 		self.picture_good = self.picture_good + 1
@@ -293,7 +296,11 @@ function want_pictures(self)
 	if self.leaves_out > 0 then
 		self.asking_picture = film:picture(max(at, ends_at) + self.leaves_out, done, self.size)
 	elseif runs(self) and not self.is_next_only and ends_at < at - LATE * self.speed then
-		self.asking_picture = film:picture(at + min(self.took_ms / 1000, 1) * self.speed, done, self.size)
+		-- The next one takes about as long as the last ones. If only some of them took longer, the process was held up or the way was long, and expecting that again would
+		-- leave out a part of the film.
+		local usual = 1000
+		for _, ms in ipairs(self.took) do usual = min(usual, ms) end
+		self.asking_picture = film:picture(at + usual / 1000 * self.speed, done, self.size)
 	else
 		self.asking_picture = film:picture_after(last, done, self.size)
 	end
@@ -740,7 +747,7 @@ return function(opts)
 			-- shown: what is seen; ahead: what comes after it; last: the last of these, or nil if the first one after a jump isn't there yet.
 			-- steps: how many of step are left; later: those in the other direction after them, one after the other, since they don't cancel each other
 			-- out where the film ends. leaves_out: how much of the film is left out, as something in it can't be read (seconds).
-			shown = nil, ahead = {}, last = nil, no_more = false, asking_picture = nil, asked_at = 0, took_ms = 0, again_at = nil, leaves_out = 0,
+			shown = nil, ahead = {}, last = nil, no_more = false, asking_picture = nil, asked_at = 0, took = {}, again_at = nil, leaves_out = 0,
 			is_next_only = false, picture_failures = 0, picture_good = 0, steps = 0, later = {},
 			is_dragged = false, dragged_to = nil, rests_at = nil,
 			-- track: which sound; chunks: its samples, without a gap; used: up to where they were taken.

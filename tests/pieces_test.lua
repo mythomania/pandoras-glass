@@ -76,11 +76,14 @@ function T.parts_of_a_long_string()
 		assert(table.concat(out) == text, "the parts are the text")
 		for _, at in ipairs({ 1, 2, 150000, #text - 3000 }) do
 			local a, b = brackets.close(long, at, false), brackets.close(short, at, false)
-			eq({ a.at or 0, a.count, a.is_plain }, { b.at or 0, b.count, b.is_plain })
+			eq(a.at, b.at)
+			eq(a.count, b.count)
+			eq(a.is_plain, b.is_plain)
 			eq(brackets.comma(long, at, 200, false), brackets.comma(short, at, 200, false))
 		end
 		eq(brackets.close(long, 1, false).count, 9000 + i)
-		local at = i * 33 * 1200 + 1
+		-- Where a line begins, behind what was put in before.
+		local at = i * 33 * 1200 + 1 + 2 * (i - 1)
 		text = text:sub(1, at) .. "5," .. text:sub(at + 1)
 		long, short = pieces.replaced(long, at, at, "5,"), pieces.replaced(short, at, at, "5,")
 	end

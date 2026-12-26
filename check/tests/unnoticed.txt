@@ -903,3 +903,214 @@ check/walk.lua: only the left of: lower.declared and upper.declared and lower.ki
 check/walk.lua: only the left of: lower.kind ~= upper.kind or lower.kind ~= "table" and lower.kind ~= "function"
 check/walk.lua: only the left of: (name == "is_function" or name == "is") and call_node.args[1] and not is_there(call_node.args[1]) and ALL or nil
 check/types.lua: ~= for ==: kind == "union"
+== only matters with several files, a circle or results of earlier runs, which few programs of the tests have. Compared once with the checker before, on mutated files of the repository
+check/checker.lua: left out: problem.origin = nil
+check/checker.lua: left out: state.reports = state.reports + 1
+check/checker.lua: one less or more: state.reports + 1
+check/checker.lua: only the left of: cache and new_kept(cache, resolve, results)
+check/checker.lua: never: result.types_at
+check/checker.lua: left out: result.packed, result.types_at = kept.types(result), nil
+check/checker.lua: always: not result.packed
+check/checker.lua: never: not result.packed
+check/checker.lua: left out: walk_file(path, parse(path, read(path)))
+check/checker.lua: left out: result = results[path]
+check/checker.lua: never: other ~= ""
+check/checker.lua: left out: with_types(other)
+check/checker.lua: only the right of: by_name[one.name] or one.type
+check/checker.lua: only the right of: one.is_listed and one.name
+check/checker.lua: only the right of: result.known_files or {}
+check/checker.lua: always: checking[#checking] and result.keeps_all
+check/checker.lua: never: checking[#checking] and result.keeps_all
+check/checker.lua: only the left of: checking[#checking] and result.keeps_all
+check/checker.lua: only the right of: checking[#checking] and result.keeps_all
+check/checker.lua: left out: results[checking[#checking]].keeps_all = true
+check/checker.lua: left out: func.made_for = is_lent and type or nil
+check/checker.lua: only the left of: is_lent and type or nil
+check/checker.lua: only the right of: is_lent and type or nil
+check/checker.lua: only the left of: is_lent and type
+check/checker.lua: only the right of: is_lent and type
+check/checker.lua: left out: requires[index], modules[index] = one.file, one.name
+check/checker.lua: returns nothing: return results[path].is_checked and not results[path].keeps_all
+check/checker.lua: only the left of: results[path].is_checked and not results[path].keeps_all
+check/checker.lua: only the right of: results[path].is_checked and not results[path].keeps_all
+check/checker.lua: always: settling[path] or has_circle[path]
+check/checker.lua: only the left of: settling[path] or has_circle[path]
+check/checker.lua: never: kept
+check/checker.lua: left out: key, requires = kept.requires(path, source)
+check/checker.lua: always: not requires
+check/checker.lua: always: not settle(other)
+check/checker.lua: never: not settle(other)
+check/checker.lua: left out: settling[path], has_circle[path] = nil, true
+check/checker.lua: left out: settling[path] = nil
+check/checker.lua: always: not kept
+check/checker.lua: always: found
+check/checker.lua: never: found
+check/checker.lua: left out: results[path], checked[#checked + 1] = found, path
+check/checker.lua: left out: own = own or parse(path, source)
+check/checker.lua: only the left of: own or parse(path, source)
+check/checker.lua: only the right of: own or parse(path, source)
+check/checker.lua: left out: walk_file(path, own)
+check/checker.lua: always: own.chunk
+check/checker.lua: never: own.chunk
+check/checker.lua: left out: kept.add(path, results[path], state.reports == before and { key = key, at = at, modules = own.modules } or nil)
+check/checker.lua: only the left of: state.reports == before and { key = key, at = at, modules = own.modules } or nil
+check/checker.lua: only the right of: state.reports == before and { key = key, at = at, modules = own.modules } or nil
+check/checker.lua: only the left of: state.reports == before and { key = key, at = at, modules = own.modules }
+check/checker.lua: only the right of: state.reports == before and { key = key, at = at, modules = own.modules }
+check/checker.lua: ~= for ==: state.reports == before
+check/checker.lua: left out: results[checking[index]].keeps_all = true
+check/checker.lua: always: not settle(path)
+check/checker.lua: always: node
+check/checker.lua: left out: lend(false)
+check/checker.lua: never: #state.extended == 0
+check/checker.lua: left out: result.known_files[path] = nil
+check/checker.lua: always: has_facts or result.keeps_all
+check/checker.lua: never: has_facts or result.keeps_all
+check/checker.lua: only the left of: has_facts or result.keeps_all
+check/checker.lua: only the right of: has_facts or result.keeps_all
+check/checker.lua: left out: state.compared, state.passed, state.lent, state.extended = compared, passed, lent, extended
+check/checker.lua: left out: lend(true)
+check/checker.lua: always: not results[path]
+check/closing.lua: always: seen[type] or type.closed or generic and generic[type]
+check/closing.lua: only the left of: generic and generic[type]
+check/closing.lua: left out: visit(type)
+check/closing.lua: left out: walk(part, type.kind == "poly" and type.generic or generic)
+check/closing.lua: only the right of: type.kind == "poly" and type.generic
+check/closing.lua: left out: walk_part(bounds[index])
+check/closing.lua: left out: types.each_part(type, walk_part)
+check/closing.lua: left out: walk(type)
+check/closing.lua: left out: each_shared({ type }, function(part) depends = depends or part.kind == "param" and part.level > 0 end)
+check/closing.lua: left out: depends = depends or part.kind == "param" and part.level > 0
+check/closing.lua: only the left of: depends or part.kind == "param" and part.level > 0
+check/closing.lua: only the left of: part.kind == "param" and part.level > 0
+check/closing.lua: >= for >: part.level > 0
+check/closing.lua: never: not depends
+check/closing.lua: left out: types.adjust(type, 0)
+check/closing.lua: left out: each_shared({ result, unpack(named_types) }, function(type) shared[type] = type.level and type.level > 0 and type.kind ~= "poly" or nil end)
+check/closing.lua: left out: shared[type] = type.level and type.level > 0 and type.kind ~= "poly" or nil
+check/closing.lua: only the left of: type.level and type.level > 0 and type.kind ~= "poly" or nil
+check/closing.lua: only the right of: type.level and type.level > 0 and type.kind ~= "poly" or nil
+check/closing.lua: only the left of: type.level and type.level > 0 and type.kind ~= "poly"
+check/closing.lua: only the right of: type.level and type.level > 0 and type.kind ~= "poly"
+check/closing.lua: only the left of: type.level and type.level > 0
+check/closing.lua: >= for >: type.level > 0
+check/closing.lua: == for ~=: type.kind ~= "poly"
+check/closing.lua: only the left of: type.level == 0 or shared[type]
+check/closing.lua: only the right of: type.packs or {}
+check/closing.lua: left out: reach(one.pack[index], true, of, is_known)
+check/closing.lua: never: one.pack.rest
+check/closing.lua: left out: reach(one.pack.rest, true, of, is_known)
+check/closing.lua: always: type.level == 0 or shared[type]
+check/closing.lua: always: type.kind == "function" or type.kind == "poly"
+check/closing.lua: never: type.kind == "function" or type.kind == "poly"
+check/closing.lua: only the left of: type.kind == "function" or type.kind == "poly"
+check/closing.lua: only the right of: type.kind == "function" or type.kind == "poly"
+check/closing.lua: left out: finished[#finished + 1] = type
+check/closing.lua: one less or more: #finished + 1
+check/closing.lua: left out: keep_bounds(before + 1)
+check/closing.lua: left out: one.is_finished = true
+check/generics.lua: left out: into.kind, into.name, into.file, into.is_table = "constructor", name, file or nil, is_table or nil
+check/generics.lua: only the left of: file or nil
+check/generics.lua: only the right of: file or nil
+check/generics.lua: only the left of: is_table or nil
+check/generics.lua: only the right of: is_table or nil
+check/generics.lua: only the left of: not types.NOT_COPIED[key] and value or nil
+check/generics.lua: only the right of: not types.NOT_COPIED[key] and value
+check/generics.lua: always: from
+check/generics.lua: never: from
+check/generics.lua: left out: state.extended[#state.extended + 1] = { param = param, goes = goes }
+check/generics.lua: one less or more: #state.extended + 1
+check/generics.lua: only the left of: (not one.from or state.known_files[one.from]) and one or nil
+check/generics.lua: only the right of: (not one.from or state.known_files[one.from]) and one
+check/generics.lua: only the left of: not one.from or state.known_files[one.from]
+check/generics.lua: only the left of: constructor.file ~= path and path or nil
+check/generics.lua: only the right of: constructor.file ~= path and path or nil
+check/generics.lua: only the left of: constructor.file ~= path and path
+check/generics.lua: only the right of: constructor.file ~= path and path
+check/generics.lua: == for ~=: constructor.file ~= path
+check/names.lua: returns nothing: return found and not data.outside[found] and found or nil
+check/names.lua: only the left of: found and not data.outside[found] and found or nil
+check/names.lua: only the right of: found and not data.outside[found] and found or nil
+check/names.lua: only the left of: found and not data.outside[found] and found
+check/names.lua: only the right of: found and not data.outside[found] and found
+check/names.lua: only the left of: found and not data.outside[found]
+check/names.lua: only the right of: found and not data.outside[found]
+check/types.lua: left out: types.adjust_pack(pack, tail.level)
+check/types.lua: only the right of: (from == source.file or state.known_files[from]) and not seen[parent.constructor or parent]
+check/types.lua: never: while path ~= type.file and position > 1 and type.parents_from[position - 1] ~= type.file and type.parents_from[position - 1] > path
+check/types.lua: only the left of: path ~= type.file and position > 1 and type.parents_from[position - 1] ~= type.file and type.parents_from[position - 1] > path
+check/types.lua: only the left of: path ~= type.file and position > 1 and type.parents_from[position - 1] ~= type.file
+check/types.lua: only the right of: path ~= type.file and position > 1
+check/types.lua: == for ~=: path ~= type.file
+check/types.lua: == for ~=: type.parents_from[position - 1] ~= type.file
+check/types.lua: one less or more: position - 1
+check/types.lua: >= for >: type.parents_from[position - 1] > path
+check/types.lua: left out: position = position - 1
+check/types.lua: only the left of: one.type and one.type.parents
+check/types.lua: only the left of: one.param and one.param.goes
+check/types.lua: only the right of: one.param and one.param.goes
+check/types.lua: never: one.type and one.type.parents_from[index] == path
+check/types.lua: only the left of: one.type and one.type.parents_from[index] == path
+check/types.lua: ~= for ==: one.type.parents_from[index] == path
+check/types.lua: left out: table.remove(one.type.parents_from, index)
+check/types.lua: always: one.param and list[index].from == path
+check/types.lua: never: one.param and list[index].from == path
+check/types.lua: only the left of: one.param and list[index].from == path
+check/types.lua: only the right of: one.param and list[index].from == path
+check/types.lua: ~= for ==: list[index].from == path
+check/types.lua: left out: table.remove(list, index)
+check/types.lua: left out: one.goes.from = path
+check/types.lua: left out: types.lead(one.param, one.goes)
+check/types.lua: never: type.closed or type.is_finished
+check/types.lua: only the left of: type.closed or type.is_finished
+check/types.lua: only the right of: type.closed or type.is_finished
+check/types.lua: only the right of: type.packs or {}
+check/types.lua: left out: types.adjust_pack(one.pack, level)
+check/types.lua: left out: adjust(pack[index], level)
+check/types.lua: left out: adjust(pack.rest, level)
+check/types.lua: always: seen[type] or type.closed or type.is_finished
+check/types.lua: only the left of: seen[type] or type.closed or type.is_finished
+check/types.lua: only the left of: seen[type] or type.closed
+check/types.lua: never: type.closed or type.kind == "table" and type.level and type.level <= level
+check/types.lua: only the left of: type.closed or type.kind == "table" and type.level and type.level <= level
+check/types.lua: only the right of: type.closed or type.kind == "table" and type.level and type.level <= level
+check/types.lua: only the left of: type.kind == "var" and not is_positive
+check/types.lua: only the left of: found and found.kind == "var" and generic[found] and not positive[found] and not found.packs and not found.is_wrong and found or nil
+check/types.lua: only the left of: found and found.kind == "var" and generic[found] and not positive[found] and not found.packs and not found.is_wrong
+check/types.lua: only the left of: found and found.kind == "var" and generic[found] and not positive[found] and not found.packs
+check/types.lua: only the left of: found and found.kind == "var" and generic[found]
+check/types.lua: only the left of: generic[type] and not positive[type] and type or nil
+check/types.lua: only the right of: generic[type] and not positive[type] and type
+check/types.lua: only the left of: generic[type] and not positive[type]
+check/types.lua: only the right of: generic[type] and not positive[type]
+check/types.lua: never: while last and count < LONGEST_CHAIN
+check/types.lua: <= for <: count < LONGEST_CHAIN
+check/types.lua: only the left of: skipped and skipped ~= last
+check/types.lua: only the left of: not types.NOT_COPIED[key] and value or nil
+check/types.lua: only the left of: type.level <= poly.level or type.closed and not poly.generic[type]
+check/types.lua: only the left of: type.closed and not poly.generic[type]
+check/types.lua: only the left of: compared[rhs] == true or compared[rhs] and compared[rhs] == state.site
+check/types.lua: left out: entry.is_unread = nil
+check/types.lua: always: table.open and not table.closed
+check/types.lua: only the left of: table.open and not table.closed
+check/types.lua: only the right of: table.open and not table.closed
+check/types.lua: always: not entry.is_unread or not upper or #upper ~= 1 or upper[1] ~= index.value.get
+check/types.lua: only the left of: not entry.is_unread or not upper or #upper ~= 1 or upper[1] ~= index.value.get
+check/types.lua: only the right of: not entry.is_unread or not upper or #upper ~= 1 or upper[1] ~= index.value.get
+check/types.lua: only the left of: not entry.is_unread or not upper or #upper ~= 1
+check/types.lua: only the right of: not entry.is_unread or not upper or #upper ~= 1
+check/types.lua: only the left of: not entry.is_unread or not upper
+check/types.lua: only the right of: not entry.is_unread or not upper
+check/types.lua: == for ~=: #upper ~= 1
+check/types.lua: == for ~=: upper[1] ~= index.value.get
+check/types.lua: left out: state.lent[lhs] = lhs.is_finished and rhs or nil
+check/types.lua: only the left of: lhs.is_finished and rhs or nil
+check/types.lua: only the right of: lhs.is_finished and rhs or nil
+check/types.lua: only the left of: lhs.is_finished and rhs
+check/types.lua: only the right of: lhs.is_finished and rhs
+check/walk.lua: left out: object.fields[key].is_unread = nil
+check/walk.lua: only the left of: not type.instances and name or nil
+check/walk.lua: only the right of: not type.instances and name
+check/walk.lua: left out: entry.is_unread = nil
+check/walk.lua: only the right of: lower.args and types.with_params(upper, params)
+check/walk.lua: always: extended.file ~= file.path

@@ -4,7 +4,7 @@
 --
 --   system(opts) -> sys; opts:
 --     c, hb: the C library and HarfBuzz (c.libc, c.harfbuzz)
---     memory: bind.memory
+--     memory: bind.memory; share: bind.core's
 --     rows: c.rows, or nil for a program that opens no store
 --     architecture: "x86_64" or "aarch64"
 --     getenv(name) -> an environment variable, or nil
@@ -147,7 +147,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(WindowOptions, windows.Options)
@@ -161,7 +161,7 @@ return function(opts)
 	local log, memory = opts.log, opts.memory
 	local process, file = processes(opts.c), files(opts.c, memory)
 	local socket = sockets(opts.c, memory, log)
-	local descriptor = descriptors(opts.c, memory, socket.watch)
+	local descriptor = descriptors(opts.c, memory, socket.watch, opts.share)
 	local unpacker = inflate(memory)
 	local images = png(memory, unpacker)
 	local outlines = outline(memory)

@@ -44,6 +44,9 @@
 --       Sample 0 is where the film begins. Where the sound has none, there's silence
 --     lines(n, from, to, done): those of the n-th of texts, also if they are pictures, that are seen at some moment from one time to before the
 --       other: a list of Lines, in their order. One that began more than 10 seconds before `from` can be missing, as no file says that it's there
+--     give(px): pixels of a picture that nobody has any more. The next one of this size is written over them, as new memory of that size takes longer than
+--       filling it
+--     room(count): such memory, or new, with anything in it
 --     rest(): ends the processes that have nothing to do, which frees their memory. The next question starts them again, which takes about 0.1 s
 --     close()
 --   Line: { at, length, pictures } and film.styled's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
@@ -76,6 +79,8 @@ local LIMITS = { memory = 3 * 2 ^ 30, file = 2 ^ 28 }
 local MOST_TEXT, MOST_PROBLEMS = 2 ^ 24, 100
 -- How many colors a picture of the subtitles has. For how long this side makes their pixels until the program can do something else (ms).
 local COLORS, SLICE = 256, 4
+-- As many pictures' memory is kept for the next ones.
+local GIVEN = 4
 
 local floor, max = math.floor, math.max
 
@@ -273,7 +278,7 @@ local function show(self, worker, request, word, tick, size, done)
 		if not answer or not process then return done(nil, why) end
 		local numbers = answer.numbers
 		if numbers[5] == 1 then return done(nil) end
-		local px = self.opts.memory.UInt32s(w * h)
+		local px = self:room(w * h)
 		if not process:read(0, px:bytes()) then return done(nil, "the picture can't be read") end
 		if numbers[4] == 1 then multiply(px, w * h) end
 		local at, length = numbers[2] or 0, numbers[3] or -1
@@ -553,7 +558,22 @@ end
 
 -- Opening -------------------------------------------------------------------
 
+function Film:give(px)
+	--: is(px, memories.UInt32s)
+	local first = self.given[1]
+	if first and first:size() ~= px:size() then self.given = {} end
+	if #self.given < GIVEN then self.given[#self.given + 1] = px end
+end
+
+function Film:room(count)
+	local first = self.given[1]
+	if first and first:size() == count then return table.remove(self.given) or first end
+	return self.opts.memory.UInt32s(count)
+end
+--: is_function(Film.room, { Film, Number }, { memories.UInt32s })
+
 function Film:rest()
+	self.given = {}
 	for _, all in ipairs({ { self.asking, self.looking or self.asking, self.covering or self.asking, self.indexing or self.asking }, self.listening, self.reading }) do
 		for _, worker in ipairs(all) do
 			if not worker.is_busy and not worker.questions[1] then stop(worker) end
@@ -711,7 +731,7 @@ local function films(opts)
 			-- start: where the film begins in its own time (seconds). library: which FFmpeg reads it (linux.lua). file: open until it's closed. asking: the process that said what
 			-- is in it, which then finds the pictures. looking, covering, indexing, listening, reading: for the pictures, the cover, the
 			-- index, each sound and each of the texts. ticks: when each picture is seen.
-			local self = setmetatable({ opts = opts, library = library, file = file, is_closed = false, start = 0, length = nil, format = "", pictures = nil, sounds = {}, texts = {},
+			local self = setmetatable({ opts = opts, library = library, file = file, is_closed = false, start = 0, length = nil, format = "", given = {}, pictures = nil, sounds = {}, texts = {},
 				chapters = {}, about = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
 				looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, ticks = nil }, Film)
 			--: is(self.length, Optional(Number)); is(self.pictures, Optional(Pictures)); is(self.sounds, List(Sound))

@@ -315,6 +315,25 @@ packs just that into one flat list of numbers and strings, and everything else b
 - Files that require each other in a cycle, and files that require one of those, are kept whole. A cycle is an error, so that doesn't last.
 - With `has_facts`, as in `to_js.lua`, all files are kept whole, since the compiler needs the types of all expressions.
 
+## Checking only what changed
+
+`check.lua` keeps results between runs in `~/.cache/everything-check` (or below `$XDG_CACHE_HOME`), so a run only walks files whose result can differ. The
+folder can be deleted at any time.
+
+- **What a result depends on:** the path and source of the file, the checker, LuaJIT, which files its `require`s find, and the *identity* of each of those. A hash of all
+  that is the name under which the result is kept, so an entry is never out of date and nothing has to be invalidated. Checkouts and
+  simultaneous runs share the entries.
+- **Identity:** a hash of what `interface.lua` packs, without the places, and of the identities of the files whose types occur in it. If a file changes but its identity
+  doesn't, files that require it aren't walked again. The types of a file refer to nodes by number, so an error shows the current places even in a file that
+  wasn't walked.
+- **Errors are never kept.** A file with an error is walked in each run, and so are files in or above a cycle.
+- **What is read:** a run always reads and hashes all sources. The types of a file are only read when a file that requires it is walked.
+- **Size:** about 35 MB for the whole repository. Entries that are written or used are in `new`. When that exceeds 256 MB it replaces `old`, so there are never
+  more than two such generations. An entry begins with its own hash, and a damaged one counts as missing.
+- `kept.lua` decides what is looked up and kept, `cache.lua` stores it.
+
+`to_js.lua` keeps nothing between runs, since it needs the types of all expressions.
+
 ## Implementation and tests
 
 Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", ICFP 2020), extended with mutable fields, nominal types and flow-sensitive narrowing.

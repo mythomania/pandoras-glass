@@ -372,7 +372,13 @@ return function(o)
 			first:ask()
 		end
 		if typed_in("find") ~= "" then search() end
-		return { page = page, out = function()
+		return { set_text = function(text)
+			local field = typed.find
+			if not field then return end
+			field.on:set_text(text)
+			field.on:select_all()
+			field:touched()
+		end, page = page, out = function()
 			local out = {} --: is(out, Map(String, Json))
 			for _, id in ipairs(TYPED) do out[id] = typed_in(id) end
 			for _, id in ipairs(CHECKS) do out[id] = checks[id] == true end

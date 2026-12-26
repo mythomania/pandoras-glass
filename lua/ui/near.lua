@@ -67,7 +67,7 @@ function M.open(o)
 	ui:update()
 	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale))
 	if not popup then
-		-- What its content has read would keep it, and the window with it.
+		-- What it has read would go on telling it, and keep the whole window.
 		ui:close()
 		return nil, why
 	end

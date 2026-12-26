@@ -4,7 +4,7 @@
 -- attacks it. cells.lua tracks lifetimes, checks.lua checks plain values, and wrappers.lua generates the wrappers, which
 -- call C using the functions below.
 --
--- core(outside) -> { load, view, count, open, digest, libc_build, memory, state, result_of, channel_test, all }. outside:
+-- core(outside) -> { load, view, count, open, digest, libc_build, memory, state, result_of, channel_test, share, all }. outside:
 --   ffi; uncompiled(f): makes LuaJIT run f in its interpreter; compile(source, name) -> a function; require(name): for raw.lua
 -- load(library, file, name, is_channel) -> { calls = { [name] = function }, new = { [layout] = function(n) } }.
 --   library: a description by wrappers.lua; file: from `open`, or nil for what the process already contains; name: for
@@ -16,6 +16,9 @@
 -- libc_build() -> the build id of the process's C library; "windows" on Windows, whose API only grows; or ""
 -- view(s) -> the bytes of a String, read-only
 -- memory: see bind/memory.lua
+-- share(descriptor, size) -> memory that is shared with other processes, as UInt32s, and end_it(); or nil. descriptor: of a file
+--   in memory made with MFD_ALLOW_SEALING, `size` bytes large. Others can change it at any time, so it only takes and gives numbers
+--   and copies: C functions refuse it, as does `bytes`. end_it() gives it up, and it's all zeros from then on
 -- count() -> the number of living C objects, for tests
 -- state.is_in_use: whether a wrapper has called any C function
 -- result_of, channel_test, all: see raw.lua
@@ -112,6 +115,7 @@ local floor = math.floor
 --:     words = Function({ Memory, Number, Cell }, { Words }),
 --:     add_records = Function({ Layout, Function({ Memory, List(Handle) }, {}), Function({ Memory }, { List(Handle) }) }, {}),
 --:     view = Function({ String, Cell }, { Memory }),
+--:     share = Function({ Number, Number, Cell }, { Optional(Memory), Optional(Function({}, {})) }),
 --:     callback = Function({ Loaded, String, Function({}, {}), Address, Optional(Address) }, { Optional(Address) }),
 --:     free_callback = Function({ Address }, {}), address = Function({ Number }, { Address }),
 --:     digest = Function({ String }, { String }), open = Function({ String, String }, { Optional(File) }),
@@ -137,6 +141,7 @@ local floor = math.floor
 --:     open = Function({ String, String }, { Optional(File) }),
 --:     load = Function({ Description, Optional(File), String, Optional(Function({ Number }, { Boolean })) }, { Loaded_ }),
 --:     libc_build = Function({}, { String }), view = Function({ String }, { Memory }), memory = memories.Memory,
+--:     share = Function({ Handle, Number }, { Optional(Memory), Optional(Function({}, {})) }),
 --:     result_of = Function({ Callable }, { Optional(String) }), tools = Address,
 --:     channel_test = Function({ Loaded_, Map(String, Number) }, { Function({ Number }, { Boolean }) }),
 --:     all = Function({ String, Map(String, Callable), Map(String, Maker), Function({ String }, { Optional(Value) }) },
@@ -210,6 +215,14 @@ return function(outside)
 		--: is(memory, Memory)
 		if memory.store.count ~= 0 then
 			error("this " .. memory.layout.name .. " can only be read" .. (memory.store.pointer and "" or ", because C is using it"), 3)
+		end
+	end
+
+	-- What was checked in shared memory can be something else by the time it's used.
+	function tools.unshared(memory)
+		--: is(memory, Memory)
+		if memory.store.is_shared then
+			error("this " .. memory.layout.name .. " is shared with other processes, so it can only be read and written as numbers", 3)
 		end
 	end
 
@@ -324,6 +337,7 @@ return function(outside)
 		elseif value.length < least then
 			error(label .. ": at least " .. least .. " elements expected, not " .. value.length, 3)
 		end
+		tools.unshared(value)
 	end
 
 	-- Lists the address ranges of a memory and everything that it points to.
@@ -1104,6 +1118,18 @@ return function(outside)
 		return raw.view(text, store)
 	end
 
+	local function share(descriptor, size)
+		--: is(descriptor, Handle); is(size, Number)
+		local cell = type(descriptor) == "table" and descriptor.cell
+		if not cell or raw.handles[cell] ~= descriptor or descriptor.kind.name ~= "Descriptor" or type(size) ~= "number" then
+			checks.refuse("share", "an open Descriptor and a size", descriptor)
+			return nil
+		end
+		local store = cells.new()
+		store.is_shared = true
+		return raw.share(cell.key, size, store)
+	end
+
 	local functions = { begin = begin, finish = finish, enter = enter, leave = leave, separate = separate,
 		put_handle = put_handle, put_memory = put_memory, put_text = put_text, put_function = put_function, allocate = allocate, fetch = fetch }
 	--: is(functions, Functions)
@@ -1121,7 +1147,7 @@ return function(outside)
 	end
 	local core = { load = load, view = view, count = count, open = raw.open, digest = raw.digest,
 		libc_build = libc_build, memory = raw.memories(allocate, view), state = state, result_of = raw.result_of,
-		channel_test = raw.channel_test, all = raw.all, tools = raw.tools }
+		channel_test = raw.channel_test, share = share, all = raw.all, tools = raw.tools }
 	--: is(core, Core)
 	return core
 end

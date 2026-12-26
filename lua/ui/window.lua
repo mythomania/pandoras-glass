@@ -564,6 +564,8 @@ end
 local HEIR_MS = 1000
 -- Memory is given back after so long without events, or after LONGEST_MS if there is no such pause, for example while a film is playing.
 local PAUSE_MS, LONGEST_MS = 400, 10000
+-- How long after a window was closed its memory is given back once more.
+local CLOSED_MS = 2000
 
 local Windows = {}
 Windows.__index = Windows
@@ -678,9 +680,13 @@ end
 function Windows:is_open() return #self.all > 0 end
 --: is_function(Windows.is_open, { Windows }, { Boolean })
 
+-- Something large isn't needed any more, as after closing a window: its memory is given back before the next wait.
+function Windows:freed() self.has_freed = true end
+
 function Windows:run()
 	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
-	local has_closed, used_ms, clean_ms, is_clean = false, self.system.now_ms(), self.system.now_ms(), true
+	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
+	local has_closed, used_ms, clean_ms, is_clean, again_ms = false, self.system.now_ms(), self.system.now_ms(), true, nil --: is(again_ms, Optional(Number))
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
@@ -700,11 +706,16 @@ function Windows:run()
 			end
 		end
 		local before_waiting = self.system.before_waiting
+		if self.has_freed then self.has_freed, has_closed, is_clean = false, true, false end
 		-- That can take longer than a frame, so it's only done in a pause.
-		if wait ~= 0 and before_waiting and not is_clean then
-			local rest = max(0, ceil(min(used_ms + PAUSE_MS, clean_ms + LONGEST_MS) - now))
+		local clean_at = again_ms
+		if not is_clean then clean_at = min(used_ms + PAUSE_MS, clean_ms + LONGEST_MS) end
+		if wait ~= 0 and before_waiting and clean_at then
+			local rest = max(0, ceil(clean_at - now))
 			if rest == 0 then
-				before_waiting(has_closed)
+				local is_again = again_ms ~= nil and now >= again_ms
+				before_waiting(has_closed or is_again)
+				if has_closed then again_ms = now + CLOSED_MS elseif is_again then again_ms = nil end
 				has_closed, clean_ms, is_clean = false, now, true
 			else wait = wait < 0 and rest or min(wait, rest) end
 		end
