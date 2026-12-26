@@ -1,10 +1,9 @@
 # The program
 
-What the user has settled is in everything.md. The rest here is concluded by an LLM. **Built:** any thing in the plain way, functions and forms, windows, and all of it as it was after a new start. *Designed, not built:* better ways,
-search, pasting, the log and undo. **[T]** is tried: a sketch of it passes the checker; it wasn't run.
+What the user has settled is in everything.md. The rest here is concluded by an LLM. **Built:** pictures, texts and folders as windows, what can be done with them, finding, pasting, undo in each window, and all of it as it was after
+a new start. *Designed, not built:* all other things, the log. **[T]** is tried: a sketch of it passes the checker; it wasn't run.
 
-**A window shows one thing: what it says, and what one can do with it.** What comes out of that is a thing again. The start page, the log and what was pasted are things
-like any other, so there are no screens to build for them. The program knows no interface.
+**A window is one thing.** There is nothing around it, and when nothing is open, nothing is there. Finding is called up by a key, over whatever is there, and goes away again.
 
 ## Any thing, in one form
 
@@ -20,49 +19,50 @@ is marked with is data in `folder_types.lua`, a module of its own, as a page doe
 ## Who hands things over
 
 `lua/everything/start.lua` is the only file that has the computer, and the only one that knows impls. What is there from the start is its table `begins`: a name, and the `_carried` that writes it. There is one entry, **what opens more**
-(`everything.opener`): a table with a function `open_folder` that takes a path and tells a Folder. Its form comes by itself, like all others, and what it tells is put on the start page. So nobody gets a folder that the person hasn't
+(`everything.opener`): a table with a function `open_folder` that takes a path and tells a Folder. Its form comes by itself, like all others. So nobody gets a folder that the person hasn't
 named. Another impl is one more function there, or one more entry.
 
-What is open is in `$XDG_STATE_HOME/everything/open.json`: what was opened, and for each window its pages, what is chosen, where it was scrolled to and half-typed text. Passwords aren't. It's written half a second after a change.
+What is open is in `$XDG_STATE_HOME/everything/open.json`: for each window its thing, what is chosen, where it was scrolled to and half-typed text; what was open before; and how often what was used. Passwords aren't. It's written half a second after a change.
 
-## Showing it
+## How a thing is shown
 
-**The plain way** takes any Value: fields as text, records and lists in them to be opened, a list as a table with the fields as columns, functions as buttons. Numbers are written by the unit in their name
-(`_bytes`, `_unix_seconds`), which is the convention everywhere here.
+**A Way** (`everything/way.lua`) shows one kind of thing: a text as its text, a picture as the picture, a folder as the things in it, each as it looks itself. `start.lua` has the list; the first that can show it does. A Way says what only
+it can do (`actions`), what of it can be had with the hand and at which side (`parts`), and which things are in it (`things`). It names no key, no movement, no menu and nothing around it. What no Way knows shows its name.
 
-- A function that is ReadOnly, takes nothing and tells a list in parts is called at once, so a folder shows its files. A follower that is ReadOnly runs as long as its thing is shown. Everything
-  else waits until it's pressed, as it can be large or do something. Without a mark nothing is called by itself.
-- After a change made here, what is seen from the same entry of the start page is asked again, in all windows. When a follower hears something, its own window asks again.
+**What a person can do is one kind of action,** `{ id, needs, run }`, for everything that calls it (`lua/actions`, after ~/git/interact, packages/actions). Those of a thing come from the functions of its interface: what a function takes is what
+the action needs (`everything/doing.lua`). What is still missing is asked for by how it was called: after a stroke the next folder that is pressed, after the palette by a picker, an area on the picture itself.
 
-**A better way** is an interface, and `start.lua` has the list of them:
+**All of these only present actions,** and can be exchanged without a thing, a Way or an action knowing it:
 
-    Way = { name, can_show(value, told Boolean) -> Running, show(value, around) -> View }
+- the marking menu (`ui/marking.lua`): the right button. Clicked, it's open around the pointer; pressed and stroked, it's done without waiting. Which action is in which direction follows from use, seldom changes, and is set by
+  pulling an entry elsewhere (`actions/slots.lua`)
+- the palette (`ui/palette.lua`, `everything/finder.lua`): it's also the finding field
+- what stands beside a thing (`ui/beside.lua`): what is grabbed directly, and the name. It comes with the pointer, can lie outside the window, and stays while the pointer is on its way there (WCAG 1.4.13)
+- **what is around a thing** (`everything/around.lua`): a function that gets the page and the actions, and gives the page with what is around it. A toolbar, a menu bar, tabs or a way back is one more function there, and its name in
+  `shipped.around`. Now it's nothing. A way back would also need the window to go to another thing; now a window has one
 
-- A way for pictures requires `files.file_carried`, makes a File from the address with it, reads how it begins, and says whether it can. The program only sees Ways.
-- The first that can is taken, the plain one is last and always can. All that can are in a menu, and the choice is kept for each type.
-- `around` is what every view gets: the person, `ui.kept`, the time, and `room`: all of it, or a line in a table. So a File can be a small picture in a list.
-- A View is a part of a page and not a page: a `things.Thing`, with its pictures and documents, its menu, and `close`. The views in `lua/loose` become this, and documents (`pages`) and terminals are Ways, too.
+**What ships is data, in `everything/shipped.lua`:** what actions are called, which keys and movements call them, where they are in the menu, what is around. What a person has changed is kept beside it and lies over it; there's no page to change keys
+with yet, only `keys` in the file with what is open. Colors and sizes are in `everything/seen.lua`.
 
-## Doing something with it
+Where it differs from ~/git/interact:
 
-- **Buttons** for its own functions. The same goes for functions of what is on the start page that take such a thing, with it already filled in: a printer there puts "print" on a File.
-- **What it takes** is a form in a dialog, made from Asked: field, check, choice, "add another". A secret is a password field and is never kept. A thing is chosen by the same search, with only what fits, or by pasting it. Where content
-  is asked for, a File will do.
-- **While it runs** there's its progress and Stop. The other things go on.
-- **What became of it:** `done` shows the Value, with losses beside it. `failed` says why. `not now` says why, with "Again". `unclear` says that nobody knows, and "Again" asks first. `stopped` says so.
-- **Destructive** asks first, as nobody can know before whether it can be taken back. With several things chosen it asks once, and names them.
-- *Not built:* functions of other things that take such a thing, content out of a File, and choosing among more than what is open or on the start page.
+- An action tells by a callback when it's over, and what is missing comes by one, as there are no promises here. What is pending is one object with `cancel` (`actions/pending.lua`).
+- The menu shows only to who hesitates (a third of a second), or who clicks. It and the controls are popups, as they can reach beyond the window.
+- Bindings have no releases, holds, sequences or gamepads yet, as nothing needs them.
+- What typing finds isn't ranked by use, only what can be done is.
 
-## Pasting
+## Putting something somewhere
 
-`loose.taking` already picks the best of what is offered: a path, bytes or a text. If no text field has the focus, it goes to `own.add_file({ content, properties })`: its name, the type that the other program
-said, and when. What comes back is a File, and the window shows it. What it is isn't stored: a Way finds out by its content. The bytes of a path are copied, so the program keeps no right to
-the disk. `loose.holding`, `finding`, `telling` and `loose` itself aren't needed then. `handing` stays, for copying out.
+Things go through the clipboard or by the hand (`everything/handed.lua`): in the program as themselves, to other programs as files. "Take" and "put" move, "copy" and "put" copy, pulling moves. Into a folder it goes there. Nowhere in particular it goes
+into `$XDG_DATA_HOME/everything/things` and is there as a window. From other programs it's always a copy.
+
+Nothing is written over: a name that is taken gets a number. What is removed goes to the desktop's bin (freedesktop.org, Trash).
 
 ## Windows
 
-One process. Starting it again opens another window (`only_one`). All windows have the same `things`, log and `own`. Each has its way back and forward, as a browser has, a field to search with, and `kept:under(window)`.
-Anything can be opened here or in a new window. Searching is `finding.all` over the sources; they are of different types, and `finding.changed` makes them one, by what `_carried` writes of each. [T]
+One process. Starting it again calls up finding (`only_one`), so a key of the desktop can be bound to that. Finding goes through all folders that were open, by names and by what is written in texts; there is no index.
+
+Each window has its own undo, and says what was undone. What a thing remembers by itself, as a text does, comes first.
 
 ## The log, and undo
 
@@ -83,8 +83,10 @@ What it doesn't do: the functions are gone when the program ends, so only what o
 
 ## What is written
 
-`lua/web/described.lua` and the tool; `lua/everything/`: `start`, `program` (all windows), `window` (one, in the plain way), `listed`, `form`, `places`, `look`; `bin/everything`. In this order, each to be opened: things and the plain way; functions and forms; pasting
-and search; the log and undo; more ways. If a file needs the name of an interface, other than `start` and the ways, the design is wrong.
+`lua/web/described.lua` and the tool; `lua/actions/`; `lua/ui/`: `bindings`, `marking`, `near`, `beside`, `palette`; `lua/everything/`: `start`, `program` (all windows), `thing_window` (one), `finder`, `doing`, `ways/`, `shipped`, `seen`;
+`bin/everything`. If a file needs the name of an interface, other than `start`, the ways, and what puts things into folders, the design is wrong.
+
+Not connected any more: `everything/window`, `form`, `listed`, `columns`, `places`, `look`, which showed anything as fields and buttons.
 
 ## What stands in the way
 
@@ -108,12 +110,12 @@ Until they say, it does what stands first.
 
 1. **What is there at the first start?** Nothing but what they open. Or their home folder?
 2. **A file that is pasted or dropped:** a copy of it, or the file itself, so that changing it changes that one? The second needs a lasting right to it.
-3. **Does pasting show it here,** or in a window of its own, as `lua/loose` did?
-4. **What does Ctrl+Z take back:** the last thing done in this window, or anywhere? They said "depends on intent, ideally should be obvious what is being undone".
+3. **What does Remove do to a window** of what was removed? It stays, so that it can be undone there.
+4. **What does Ctrl+Z take back:** the last thing done in this window, or anywhere? Now it's this window. They said "depends on intent, ideally should be obvious what is being undone".
 5. **How long does the log stay,** and what is in it? Until the program ends, without content and without what was only read. Does undo have to work after a new start?
 6. **Passwords:** asked for again after each start. Or kept, and where: in the desktop's keyring?
-7. **What does opening something do:** go there in this window, or open another?
-8. **What asks first?** Only what is marked Destructive.
+7. **Texts** are written half a second after the last letter. Or only when somebody says so?
+8. **What asks first?** Nothing now, as all of it can be undone.
 9. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** may they be deleted once this does what they did?
 
 How it looks and feels comes after that, on the first version.

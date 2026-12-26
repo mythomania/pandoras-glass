@@ -19,7 +19,8 @@ local huge = math.huge
 
 -- asked: ui.asking about source. What the keys and presses do comes in the order in which they came. open(keys): Enter, with the chosen items, if there are any; or a double press, with the one under it. key(e): a key that a
 -- list has no use for; whether it was taken.
---: Options = { name = String, source = controls.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })) }
+-- opens_at_once: a single press opens, too, as in what is only there for something to be picked from.
+--: Options = { opens_at_once = Optional(Boolean), name = String, source = controls.Source, asked = asking.Asked, choice = choices.Choice, open = Function({ List(String) }, {}), key = Optional(Function({ controls.Key }, { Boolean })) }
 
 local ListBox = {}
 ListBox.__index = ListBox
@@ -166,7 +167,7 @@ function ListBox:option(key)
 		role = "option", name = source.name(key), selected = choice:has(key),
 		press = function(p)
 			o.asked.turn(function()
-				if p.count == 2 and not p.shift and not p.ctrl then o.open({ key })
+				if (p.count == 2 or o.opens_at_once) and not p.shift and not p.ctrl then o.open({ key })
 				elseif p.shift then up_to(self, key)
 				elseif p.ctrl then choice:toggle(key)
 				else choice:only({ key }) end
