@@ -3,6 +3,8 @@
 --
 --   rows.open(library, memory, path) -> database, or nil and why. library: c.rows; memory: bind.memory. Makes the file, not its
 --     directory. Several processes can have the same file open; it has to be on a disk of this machine
+--   rows.open_to_read(library, memory, path) -> the same for a file of another program, in which nothing can be changed. The file has to be there. If it has a write-ahead log
+--     and nobody else has it open, SQLite moves the log into the file when this is closed
 --   database:run(sql): statements without values
 --   database:query(sql) -> query, with ? for its values. Made once and asked often
 --   database:change(f) -> true: all that f writes, or after an error, nothing. Another process waits meanwhile, and what f reads was
@@ -62,10 +64,11 @@ local function why(self)
 	return room:text(0, self.library.rows_why(self.db, room))
 end
 
-function M.open(library, memory, path)
+local function open(library, memory, path, first, ms)
 	--: is(library, c_rows.Library)
 	--: is(memory, memories.Memory)
-	--: is(path, String)
+	--: is(path, String); is(first, String)
+	--: is(ms, Number)
 	local db = library.rows_open(path)
 	if not db then return nil, "cannot open " .. path end
 	local queries = {}
@@ -74,14 +77,31 @@ function M.open(library, memory, path)
 	local numbers = { whole = whole, whole_bytes = whole:bytes(), double = double, double_bytes = double:bytes() }
 	--: is(numbers, Numbers)
 	local self = setmetatable({ library = library, memory = memory, db = db, numbers = numbers, queries = queries, changing = false, reading = 0 }, Database)
-	-- Only now it reads the file. A small change then costs no wait for the disk, and a power cut never leaves half of one.
-	if not library.rows_do(db, "pragma busy_timeout = " .. OPENING_MS .. "; pragma journal_mode = wal") then
+	-- Only now it reads the file.
+	if not library.rows_do(db, "pragma busy_timeout = " .. ms .. "; " .. first) then
 		local reason = why(self)
 		library.rows_close(db)
 		return nil, "cannot open " .. path .. ": " .. reason
 	end
 	self:wait(WAIT_MS)
 	return self
+end
+--: is_function(open, { c_rows.Library, memories.Memory, String, String, Number }, { Optional(Database), Optional(String) })
+
+function M.open_to_read(library, memory, path)
+	--: is(library, c_rows.Library)
+	--: is(memory, memories.Memory)
+	--: is(path, String)
+	return open(library, memory, path, "pragma query_only = 1; select count(*) from sqlite_master", WAIT_MS)
+end
+--: is_function(M.open_to_read, { c_rows.Library, memories.Memory, String }, { Optional(Database), Optional(String) })
+
+function M.open(library, memory, path)
+	--: is(library, c_rows.Library)
+	--: is(memory, memories.Memory)
+	--: is(path, String)
+	-- With a write-ahead log a small change costs no wait for the disk, and a power cut never leaves half of one.
+	return open(library, memory, path, "pragma journal_mode = wal", OPENING_MS)
 end
 --: is_function(M.open, { c_rows.Library, memories.Memory, String }, { Optional(Database), Optional(String) })
 

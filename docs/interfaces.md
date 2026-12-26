@@ -217,4 +217,7 @@ two numbers. Weather services learn it only to two digits, about a kilometer.
 **Model** (`lua/language_models/model.lua`: OpenAI's way of asking, which llama.cpp and others have, too; Anthropic's). A question with all that was said before, and an answer in parts. It says why it ended,
 since one that is too long or refused reads like a whole one. It can do nothing: what it writes is text, and no function of this program is called because of it.
 
+**Session**, **Permissions**, **SavedSessions** and **Agent** (`lua/agent_sessions/session.lua`: Claude Code and Codex, running and saved; what OpenCode saved): conversations with programs that run commands
+and change files. Allowing is a right apart from reading and talking, and nothing is ever allowed by itself. Why, and how these relate to Chat and Repository: docs/agent-sessions.md.
+
 **Finding and bookmarks** are the same for all of these: docs/finding.md.
