@@ -2,15 +2,17 @@
 local log = require("logs.log")
 local results = require("results")
 local watching = require("watching")
+local property = require("finding.property")
+local property_watched = require("finding.property_watched")
 
---: Place = OneOf("Entry.text", "Field.content")
+--: Place = OneOf("Entry.text", "Field.content", "Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
 --: Entry = { at_unix_seconds = Number, text = watching.Content, severity = Optional(log.Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
 --: Field = { name = String, content = watching.Content }
---: Log_find = { does = "log.Log.find", on = log.Log, given = log.Query, part = Number, result = Optional(results.Result(watching.SomeOf(Entry))) }
+--: Log_find = { does = "log.Log.find", on = log.Log, given = List(property_watched.Condition), part = Number, result = Optional(results.Result(watching.SomeOf(Entry))) }
 --: Log_follow = { does = "log.Log.follow", on = log.Log, heard = Optional(watching.Heard(Entry)) }
---: Call = OneOf(Log_find, Log_follow)
+--: Call = OneOf(Log_find, Log_follow, property_watched.Call)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Log = Optional(Function({ log.Log }, {})) }
+--: Visitor = { Log = Optional(Function({ log.Log }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -21,6 +23,21 @@ local function keeps(watcher, place)
 	--: is(place, Place)
 	local keeps_content = watcher.keeps_content
 	return keeps_content ~= nil and keeps_content(place)
+end
+
+local function property_watcher(watcher)
+	--: is(watcher, Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+--: is_function(property_watcher, { Watcher }, { property_watched.Watcher })
+local function property_visitor(visitor)
+	--: is(visitor, Visitor)
+	return { UnreadText = visitor.UnreadText }
+end
+--: is_function(property_visitor, { Visitor }, { property_watched.Visitor })
+local function kind_property_Condition(watcher)
+	--: is(watcher, Watcher)
+	return property_watched.kinds.Condition(property_watcher(watcher))
 end
 
 function kinds.Severity(_)
@@ -64,15 +81,6 @@ function texts.Field(value)
 	return watching.fields("Field", watching.field("name", watching.quoted(value.name)) .. watching.field("content", watching.content_text(value.content)))
 end
 
-function kinds.Query(_)
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
-end
---: is_function(kinds.Query, { Watcher }, { watching.Kind(log.Query, log.Query) })
-function texts.Query(value)
-	--: is(value, log.Query)
-	return watching.fields("Query", watching.field("from_unix_seconds", watching.optional_text(watching.number_text)(value.from_unix_seconds)) .. watching.field("to_unix_seconds", watching.optional_text(watching.number_text)(value.to_unix_seconds)) .. watching.field("least", watching.optional_text(texts.Severity)(value.least)) .. watching.field("program_name", watching.optional_text(watching.quoted)(value.program_name)) .. watching.field("words", watching.optional_text(watching.quoted)(value.words)))
-end
-
 function kinds.Log(watcher)
 	--: is(watcher, Watcher)
 	local function unwrap(value)
@@ -88,8 +96,8 @@ function kinds.Log(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			find = function(given, told)
-			local given_noted = kinds.Query(watcher).note(given)
-			return watching.listed(function(own_told) return own_find(kinds.Query(watcher).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(part, result)
+			local given_noted = watching.list(kind_property_Condition(watcher)).note(given)
+			return watching.listed(function(own_told) return own_find(watching.list(kind_property_Condition(watcher)).unwrap(given), own_told) end, kinds.Entry(watcher), watcher.began, function(part, result)
 				local call = { does = "log.Log.find", on = on(), given = given_noted, part = part, result = result } --: is(call, Log_find)
 				return call
 			end, 1)(told)
@@ -128,7 +136,9 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
-	if call.does == "log.Log.find" then
+	if call.does == "property.UnreadText.read" then
+		property_watched.visit(call, property_visitor(visitor))
+	elseif call.does == "log.Log.find" then
 		walks.Log(call.on, visitor)
 	else
 		walks.Log(call.on, visitor)
@@ -137,8 +147,10 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
-	if call.does == "log.Log.find" then
-		return texts.Log(call.on) .. ": find(" .. texts.Query(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Entry))(call.result)
+	if call.does == "property.UnreadText.read" then
+		return property_watched.to_text(call)
+	elseif call.does == "log.Log.find" then
+		return texts.Log(call.on) .. ": find(" .. watching.list_text(property_watched.texts.Condition)(call.given) .. ", part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Entry))(call.result)
 	else
 		return texts.Log(call.on) .. ": follow()" .. watching.heard_text(texts.Entry)(call.heard)
 	end
