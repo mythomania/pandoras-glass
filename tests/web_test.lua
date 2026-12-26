@@ -784,6 +784,22 @@ function T.nobody_is_told_the_path_of_a_device()
 	house.handing:stop() eq(#house.log, 0)
 end
 
+-- What a frame of the page shows has headers of its own, and what only tells something leaves the page where it is.
+function T.a_frame_in_the_page()
+	local own = { ["Content-Security-Policy"] = "sandbox; frame-ancestors 'self'" }
+	--: is(own, Map(String, String))
+	local house = house_of(nil, nil, function(path)
+		if path == "/frame/" then return { type = "text/html", body = "<p>In it", headers = own } end
+		return path == "/frame/1" and { type = "text/plain", body = "", status = 204 } or { type = "text/html", body = "<p>Songs" }
+	end)
+	local cookie = enter(house)
+	local page, frame, pressed = fetch(house, request("GET", at(cookie, "/"), cookie)), fetch(house, request("GET", at(cookie, "/frame/"), cookie)), fetch(house, request("GET", at(cookie, "/frame/1"), cookie))
+	has(page, "frame-ancestors 'none'; frame-src 'self'\r\n")
+	has(frame, "\r\nContent-Security-Policy: sandbox; frame-ancestors 'self'\r\n") has(frame, "\r\nX-Content-Type-Options: nosniff\r\n")
+	eq(frame:find("frame-src", 1, true), nil)
+	has(pressed, "HTTP/1.1 204 No Content\r\n") eq(pressed:find("Content-Length", 1, true), nil)
+end
+
 -- A request that fails is written down without its path.
 -- Only what has a hash in its address is kept, and that holds nothing of the person's.
 function T.what_a_browser_may_keep()

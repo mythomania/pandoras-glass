@@ -9,10 +9,12 @@
 --     name: a word of small letters, for the cookie: programs under one name of a machine would otherwise share it
 --     port: 0 for any that is free; origins(port) -> list: under which addresses the page is reached, as "https://machine.example.ts.net". Requests
 --       for any other are refused. The first is used for links. What stands in front has to hand on the Host that the browser sent.
---     content(path, device, first) -> { type, body, keep }, or nil: the page, "/", and its files. Only devices that were let in get any. For
+--     content(path, device, first) -> { type, body, keep, headers, status }, or nil: the page, "/", and its files. Only devices that were let in get any. For
 --       a browser all of it lies in a path of the device's own (web.devices), so addresses in it have to be relative: "ui.js", "line".
 --       keep: a browser may keep it for ever, as for web.files'; nothing of the person's is to be kept. first(asked): web.line's line:first
 --       for this device, for the page to bring along.
+--       headers: instead of ours of the same name, for what a frame in the page shows (pages.framed); such a page can only be in a frame if they say so.
+--       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
 --     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
@@ -51,13 +53,13 @@ local PACKED_FROM = 1000
 --: local Header = http.Header
 --: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
 --: Listener = { port = Number, close = Method({}, {}) }
---: Content = { type = String, body = String, keep = Optional(Boolean) }
+--: Content = { type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
 --: First = Function({ List(String) }, { String })
 --: Options = { listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
 --: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
-	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
 	{ "X-Content-Type-Options", "nosniff" }, { "Referrer-Policy", "no-referrer" }, { "Cross-Origin-Resource-Policy", "same-origin" },
 	{ "Cross-Origin-Opener-Policy", "same-origin" },
 }
@@ -185,17 +187,18 @@ local function hang_up(self, code)
 end
 
 -- keep: whether a browser may.
-local function answer(self, status, more, body, without_body, keep)
+local function answer(self, status, more, body, without_body, keep, own)
 	--: is(self, Visitor)
 	--: is(status, Number)
 	--: is(more, List(Header))
 	--: is(body, String)
 	--: is(without_body, Optional(Boolean))
 	--: is(keep, Optional(Boolean))
+	--: is(own, Optional(Map(String, String)))
 	-- For a year, without asking whether it's still the same; and only the browser, not what stands between.
 	local headers = { { "Cache-Control", keep and "private, max-age=31536000, immutable" or "no-store" } }
 	--: is(headers, List(Header))
-	for _, header in ipairs(SAFE) do headers[#headers + 1] = header end
+	for _, header in ipairs(SAFE) do headers[#headers + 1] = { header[1], own and own[header[1]] or header[2] } end
 	for _, header in ipairs(more) do headers[#headers + 1] = header end
 	self.state = "ending"
 	send(self, http.answer(status, headers, body, without_body))
@@ -333,11 +336,12 @@ local function respond(self, request)
 	end
 	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "This can only be read.") end
 	local without_body = request.method == "HEAD"
-	local function give(status, kind, body, keep)
+	local function give(status, kind, body, keep, own)
 		--: is(status, Number)
 		--: is(kind, String)
 		--: is(body, String)
 		--: is(keep, Optional(Boolean))
+		--: is(own, Optional(Map(String, String)))
 		local about = { { "Content-Type", kind } }
 		--: is(about, List(Header))
 		if (kind:find("^text/") or kind == "application/json") and #body >= PACKED_FROM then
@@ -350,7 +354,7 @@ local function respond(self, request)
 				body = packed
 			end
 		end
-		answer(self, status, about, body, without_body, keep)
+		answer(self, status, about, body, without_body, keep, own)
 	end
 	if request.path == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
 	if request.path == "/" then return give(200, "text/html; charset=utf-8", ENTRY) end
@@ -361,7 +365,7 @@ local function respond(self, request)
 	-- What gave it may have ended the device.
 	if self.state == "over" then return end
 	if not content then return plain(self, 404, "There is nothing here.") end
-	give(200, content.type, content.body, content.keep)
+	give(content.status or 200, content.type, content.body, content.keep, content.headers)
 end
 
 function Visitor:ready()
