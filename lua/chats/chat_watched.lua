@@ -304,4 +304,7 @@ function M.Several(value, watcher)
 end
 --: is_function(M.Several, { chat.Several, Watcher }, { chat.Several })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds = kinds
+
 return M

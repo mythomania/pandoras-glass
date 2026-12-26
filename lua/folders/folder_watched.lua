@@ -251,4 +251,7 @@ function M.Folder(value, watcher)
 end
 --: is_function(M.Folder, { folder.Folder, Watcher }, { folder.Folder })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds = kinds
+
 return M

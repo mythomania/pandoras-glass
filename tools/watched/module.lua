@@ -20,8 +20,15 @@ end
 
 function M.write(parse, name, source)
 	local chunk = assert(parse(source))
+	-- others: the interfaces that this one takes types from, by the locals that have them.
 	local types, aliases, order, used, extended = {}, {}, {}, {}, {}
+	local others, wanted = {}, {}
 	for _, annotation in ipairs(chunk.body) do
+		if annotation.type == "Local" then
+			for i, value in ipairs(annotation.values) do
+				if value.type == "Call" and value.callee.name == "require" and value.args[1].value ~= "results" then others[annotation.names[i].name] = value.args[1].value end
+			end
+		end
 		for _, one in ipairs(annotation.type == "Annotation" and annotation.statements or {}) do
 			if one.type == "Local" then aliases[one.names[1].name] = one.values[1]
 			elseif one.type == "Assign" and one.targets[1].type == "Name" then
@@ -41,6 +48,8 @@ function M.write(parse, name, source)
 
 	-- Whether a type has functions in it, however deep.
 	local function has_functions(node, seen)
+		-- Of another file: it's wrapped there, and costs nothing if there is nothing in it.
+		if node.type == "Index" then return others[node.object.name] ~= nil end
 		if node.type == "Name" then
 			local own = types[node.name]
 			if not own or seen[node.name] then return false end
@@ -66,6 +75,11 @@ function M.write(parse, name, source)
 		elseif node.type == "Index" then
 			if node.object.name == "results" and node.key.value == "Nothing" then return "watching.nothing" end
 			if node.object.name == "results" and node.key.value == "Login" then return "watching.login(watcher)" end
+			local other = others[node.object.name]
+			if other then
+				wanted[node.object.name] = other
+				return ("%s_watched.kinds.%s(watcher)"):format(node.object.name, node.key.value)
+			end
 		else
 			local called, args = call_of(node, aliases)
 			if called == "List" then return ("watching.list(%s)"):format(kind(args[1], where)) end
@@ -106,6 +120,7 @@ function M.write(parse, name, source)
 
 	put("-- From lua/%s.lua. Made by tools/watched/write.lua: don't change it here.", (name:gsub("%.", "/")))
 	put("local %s = require(%q)", short, name)
+	local place_of_others = #out + 1
 	put('local watching = require("watching")')
 	put("")
 	put("--: local Watcher = watching.Watcher")
@@ -219,6 +234,13 @@ function M.write(parse, name, source)
 			put("--: is_function(M.%s, { %s.%s, Watcher }, { %s.%s })", own, short, own, short, own)
 		end
 	end
+	put("")
+	put("-- For the wrappers of interfaces that have these types in them.")
+	put("M.kinds = kinds")
+	local locals = {}
+	for own in pairs(wanted) do locals[#locals + 1] = own end
+	table.sort(locals, function(a, b) return a > b end)
+	for _, own in ipairs(locals) do table.insert(out, place_of_others, ('local %s_watched = require("%s_watched")'):format(own, wanted[own])) end
 	put("")
 	put("return M")
 	return table.concat(out, "\n") .. "\n"

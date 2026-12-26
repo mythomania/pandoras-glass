@@ -142,4 +142,7 @@ function M.Printer(value, watcher)
 end
 --: is_function(M.Printer, { printer.Printer, Watcher }, { printer.Printer })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds = kinds
+
 return M

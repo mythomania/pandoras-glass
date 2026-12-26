@@ -230,4 +230,7 @@ function M.MailSender(value, watcher)
 end
 --: is_function(M.MailSender, { mail.MailSender, Watcher }, { mail.MailSender })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds = kinds
+
 return M

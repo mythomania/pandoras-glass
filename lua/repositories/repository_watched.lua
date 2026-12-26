@@ -468,4 +468,7 @@ function M.Repository(value, watcher)
 end
 --: is_function(M.Repository, { repository.Repository, Watcher }, { repository.Repository })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds = kinds
+
 return M
