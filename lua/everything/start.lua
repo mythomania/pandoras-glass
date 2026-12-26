@@ -226,7 +226,7 @@ local ways = {
 	end }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
-	require("everything.ways.data")(coloring, look.view),
+	require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
@@ -245,7 +245,10 @@ for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
-program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+local endings = shipped.opens
+for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
+
+program = require("everything.program").new({ open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
 			local surface = require("draw.raster").new(sys.memory, w, h)

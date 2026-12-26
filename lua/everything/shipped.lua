@@ -40,6 +40,8 @@ M.people = {
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
+	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
+	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
 	change_name = { label = "Rename", is_here = true },
 	add_entry = { label = "Add entry", is_here = true },
@@ -85,6 +87,8 @@ M.people = {
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
 	edit_look = { label = "Appearance settings…", is_here = true },
+	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
+	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
@@ -108,6 +112,7 @@ local WORDS = {
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
 	as_table = "grid rows columns",
+	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
 	add_entry = "new insert",
@@ -135,11 +140,16 @@ local WORDS = {
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
 	edit_look = "change look as a text settings colors theme opacity transparency",
+	open_with = "open with register default program file types explorer",
+	not_open_with = "open with unregister default program file types explorer",
 }
 for id, words in pairs(WORDS) do
 	local person = M.people[id]
 	if person then person.words = words end
 end
+
+-- The endings of files that it's offered for by the system, with those of the languages.
+M.opens = "png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
 
 -- What only a window can do with a control beside a thing, for whoever points at the control.
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }

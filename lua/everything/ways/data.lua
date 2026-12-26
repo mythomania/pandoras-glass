@@ -1,31 +1,42 @@
--- A file with data is what is in it: a tree of entries, or its text, which are two views of one open text (everything.open_text), so that both have one undo and one Save.
+-- A file with data is what is in it: a tree of entries, a table for a list of records in it (data.records), or its text, which are views of one open text (everything.open_text), so that all have one undo and one Save.
 --
---   data(coloring, view_of) -> a Way. coloring: as open_text.open has it. view_of(format): whether the person wants files of that format as a "tree" or as "text"; nil: as a tree, unless it's too large to be changed quickly there. What was chosen for
+--   data(tools, coloring, view_of) -> a Way. coloring: as open_text.open has it. view_of(format): whether the person wants files of that format as a "tree" or as "text"; nil: as a tree, unless it's too large to be changed quickly there. What was chosen for
 --     a file is remembered with its window
 local changes = require("things.changes")
 local controls = require("ui.control")
 local descriptions = require("data.description")
 local fields = require("ui.field")
+local grid_actions = require("everything.grid_actions")
+local grid_shown = require("ui.grid_shown")
+local grids = require("ui.grid")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local language = require("data.language")
 local languages = require("data.languages")
 local looks = require("ui.looks")
 local open_text = require("everything.open_text")
+local records = require("data.records")
+local results = require("results")
 local selections = require("window.selections")
 local settings = require("data.setting")
+local shown = require("ui.shown")
 local structures = require("data.structure")
 local things = require("ui.things")
 local values = require("web.values")
 local way = require("everything.way")
 
 --: local Entry = language.Entry
+--: extends(grid_shown.Shown, shown.Shown)
+-- The list that is seen as a table.
+--: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown }
 
 -- Logical pixels.
-local WIDE, LEAST_HIGH, MOST_HIGH, AROUND = 640, 120, 640, 72
+local WIDE, LEAST_HIGH, MOST_HIGH, AROUND, LETTERS, MOST_WIDE = 640, 120, 640, 72, 14, 1000
 -- Heights of the text: how much further in a level is, what is before the name of the first one, and how wide the mark before that is.
 local LEVEL, BEFORE, MARK = 1.125, 0.5, 1
 local NONE = {} --: is(NONE, looks.Rule)
+-- So many entries of the file's record are looked at for a list of records.
+local NEAR = 100
 
 local SAID = { name = "said" } --: is(SAID, looks.Rule)
 local swatches = {} --: is(swatches, Map(looks.Rule, Map(Number, looks.Rule)))
@@ -67,8 +78,8 @@ local function at_level(name, level, color)
 end
 --: is_function(at_level, { String, Number, Optional(looks.Color) }, { looks.Rule })
 
-return function(coloring, view_of)
-	--: is(coloring, open_text.Coloring); is(view_of, Function({ String }, { Optional(String) }))
+return function(tools, coloring, view_of)
+	--: is(tools, results.Tools); is(coloring, open_text.Coloring); is(view_of, Function({ String }, { Optional(String) }))
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -88,7 +99,7 @@ return function(coloring, view_of)
 			if not text then return told(nil) end
 			local noted, saved, scale = changes.new(), text.saved, 1
 			local chosen = nil --: is(chosen, Optional(String))
-			for _, one in ipairs({ "text", "tree" }) do if saved.as == one then chosen = one end end
+			for _, one in ipairs({ "text", "tree", "table" }) do if saved.as == one then chosen = one end end
 			local wanted = chosen or view_of(format.id)
 			local is_large = wanted == nil and #text.begun > format.most_bytes
 			local is_text = wanted == "text" or is_large
@@ -194,7 +205,7 @@ return function(coloring, view_of)
 			-- A press on the mark opens and closes.
 			list.o.pressed = function(key, p)
 				local line = structure.line(key)
-				if not line or line.entry.count == 0 or p.shift or p.ctrl then return false end
+				if not line or line.is_open == nil or line.entry.count == 0 and not line.unset or p.shift or p.ctrl then return false end
 				local em = around.person.style(16).size * scale
 				if p.x > (BEFORE + (line.level - 1) * LEVEL + MARK) * em then return false end
 				structure.toggle(key)
@@ -241,26 +252,125 @@ return function(coloring, view_of)
 				end_search()
 				return true
 			end } --: is(tool, way.Tool)
-			local tools = { tool } --: is(tools, List(way.Tool))
+			local seen = nil --: is(seen, Optional(Seen))
+			local cells = { id = "cells", stays = true, says = "Enter: edit cell · Insert: add row · Delete: clear", begin = function()
+				structure.let_change(true)
+				if seen then seen.grid:let_change(true) end
+			end, finish = function()
+				local now = seen
+				if now then
+					now.shown:end_typing()
+					now.grid:let_change(false)
+				end
+				structure.let_change(false)
+			end, give_up = function()
+				local now = seen
+				if not now or not now.grid.typed then return false end
+				now.grid:give_up()
+				return true
+			end } --: is(cells, way.Tool)
+			local tree_tools, table_tools = { tool }, { cells } --: is(tree_tools, List(way.Tool)); is(table_tools, List(way.Tool))
+			local function tools_now()
+				if is_text then return nil end
+				return seen and table_tools or tree_tools
+			end
+			--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
+			-- The list of records that one is in or at, or the only one of the file; nil: none.
+			local function list_here()
+				local doc, one = structure.doc(), structure.active()
+				local key = one and one.key or ""
+				while key ~= "" do
+					local there = structure.entry_of(key)
+					if there and there.kind == "list" and records.is_table(doc, doc.inside(there.value_from, there.key)) then return key end
+					key = key:match("^(.*)/") or ""
+				end
+				local whole = doc.inside(language.WHOLE, "")
+				local top = whole.entry(1)
+				if whole.count == 1 and top and top.kind == "list" and records.is_table(doc, doc.inside(top.value_from, top.key)) then return top.key end
+				if records.is_table(doc, whole) then return "" end
+				-- The only one that is in the file's record.
+				local found, inside = nil, whole.count == 1 and top and top.kind == "record" and doc.inside(top.value_from, top.key) or nil --: is(found, Optional(String))
+				for i = 1, math.min(NEAR, inside and inside.count or 0) do
+					local each = inside and inside.entry(i)
+					if each and each.kind == "list" and records.is_table(doc, doc.inside(each.value_from, each.key)) then
+						if found then return nil end
+						found = each.key
+					end
+				end
+				return found
+			end
+			--: is_function(list_here, {}, { Optional(String) })
 			local history = { text = "typing", can = text.history.can, step = text.history.step } --: is(history, way.History)
 			local view = nil --: is(view, Optional(way.View))
-			local function show(as_text)
-				--: is(as_text, Boolean)
-				local now = view
-				if as_text then
-					around.edited(false)
+			local show
+			local is_ours = false
+			-- key: of the list. grid: what was saved of it.
+			local function open_list(key, grid_was)
+				--: is(key, String); is(grid_was, Optional(json.Json))
+				local grid = nil --: is(grid, Optional(grids.Grid))
+				local own = records.new({ tools = tools, list = key, language = spoken, structure = { doc = structure.doc, entry_of = structure.entry_of, put = function(parts, after, kind)
+					is_ours = true
+					structure.put(parts, after, kind)
+					is_ours = false
+				end }, changed = function(what) if grid then grid:heard(what) end end })
+				if not own.is_there() then return false end
+				local edit = around.key("edit")
+				local new = grids.new({ tools = tools, table = own.table(), writes = own.writes, saved = grid_was, say = around.say, view_only = "View only. " .. (edit and "Press " .. edit .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."), open = function(row, column)
+					-- What a cell can't show is seen in the tree.
+					local one = own.entry(row, column)
+					if not one or one.kind ~= "record" and one.kind ~= "list" or one.key == row then return end
+					structure.go_to(one.key)
+					show("tree")
+				end })
+				grid = new
+				new:let_change(structure.can_change())
+				new.asks = true
+				seen = { key = key, records = own, grid = new, shown = grid_shown.new(new, { person = around.person, kept = around.kept, name = around.thing.name, size = LETTERS * scale, colors = function() return around.seen("table", around.thing).cells end }) }
+				new:start()
+				return true
+			end
+			--: is_function(open_list, { String, Optional(json.Json) }, { Boolean })
+			-- as: "text", "tree" or "table".
+			show = function(as)
+				--: is(as, String)
+				local now, was = view, seen
+				if was and not was.shown:end_typing() then return end
+				local key = as == "table" and list_here() or nil
+				if as == "table" and not key then return end
+				if as ~= "tree" or was then around.edited(false) end
+				seen, searched = nil, nil
+				if key then
+					structure.give_up()
+					if not open_list(key, nil) then return end
+					structure.go_to(key)
+				end
+				if as == "text" then
 					opened = structure.out()
 					structure.to_text()
-					searched = nil
 					text.field:ask()
 				end
-				is_text, is_large, chosen = as_text, false, as_text and "text" or "tree"
-				if now then now.tools = not as_text and tools or nil end
-				if not as_text then structure.from_text() end
+				local was_text = is_text
+				is_text, is_large, chosen = as == "text", false, as
+				if now then now.tools = tools_now() end
+				if as == "tree" then if was_text then structure.from_text() else list:ask() end end
 				noted:wrote("page")
 				around.keep()
 			end
-			if is_text then text.field:ask() else structure.from_text() end
+			-- The text was changed by undoing, or by another program.
+			local is_coming = false
+			text.field.on:follow(function()
+				if is_ours or not seen or is_coming then return end
+				is_coming = true
+				tools.wake(function()
+					is_coming = false
+					local now = seen
+					if not now then return end
+					if now.records.is_there() then now.records.read_again() else show("tree") end
+				end, tools.now_ms())
+			end)
+			local list_was = saved.list
+			if chosen == "table" and type(list_was) == "string" and open_list(list_was, saved.grid) then structure.go_to(list_was)
+			elseif is_text then text.field:ask() else structure.from_text() end
 			history.can = function(is_forth)
 				if not text.history.can(is_forth) then return false end
 				local on = text.field.on
@@ -272,6 +382,11 @@ return function(coloring, view_of)
 			end
 			history.step = function(is_forth)
 				structure.give_up()
+				local now = seen
+				if now then
+					now.grid:give_up()
+					return text.history.step(is_forth)
+				end
 				if not is_text then structure.to_text() end
 				text.history.step(is_forth)
 				if not is_text then structure.from_text() end
@@ -279,10 +394,32 @@ return function(coloring, view_of)
 
 			local made = { page = function()
 				noted:read("page")
+				local now = seen
+				if now then
+					now.grid.changes:read("about")
+					local data_sheet = around.seen("data", around.thing).data(scale)
+					local top, path = text.top(data_sheet), structure.path()
+					top[#top + 1] = { kind = "text", key = "path", look = data_sheet.path, text = path == "" and "Whole file" or path }
+					return { title = around.thing.name, look = around.seen("table", around.thing).table(scale), top = top, main = { kind = "document", key = "cells", document = "table", label = around.thing.name } }
+				end
 				if not is_text then return structure_page() end
 				local sheet = around.seen("text", around.thing).text(scale)
-				return text.page(sheet, is_large and { { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }, { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show(false) end } } or {})
+				return text.page(sheet, is_large and { { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }, { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end } } or {})
+			end, documents = function()
+				local now = seen
+				if not now then error("there is no table", 0) end
+				return now.shown
+			end, point = function(box_of, x, y)
+				local now, box = seen, box_of(function(path) return path:find("/grid$") ~= nil end)
+				if not now or not box or x < box.x or y < box.y or x >= box.x + box.w or y >= box.y + box.h then return end
+				now.shown:end_typing()
+				now.shown:point_at(x - box.x, y - box.y)
 			end, size = function()
+				local now = seen
+				if now then
+					local w, h = now.shown:natural()
+					return math.floor(math.max(WIDE, math.min(MOST_WIDE, w + AROUND))), math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, h + AROUND)))
+				end
 				local lines, source = 1, list.o.source
 				for i = 1, math.min(source.count(), 40) do
 					local key = source.key_at(i)
@@ -292,12 +429,18 @@ return function(coloring, view_of)
 				if structure.mistakes() ~= 0 then lines = lines + 2 end
 				local high = lines * around.person.style(16).size * 1.75 + AROUND
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
-			end, close = text.close, closing = text.closing, unsaved = text.unsaved, out = function()
+			end, close = function(tell)
+				local now = seen
+				if now then now.shown:end_typing() end
+				text.close(tell)
+			end, closing = text.closing, unsaved = text.unsaved, out = function()
 				if not is_text then structure.to_text() end
 				local open_now = {} --: is(open_now, List(json.Json))
 				-- As text it isn't read, only to say this.
 				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
-				return text.out({ scale = scale, as = chosen, open = { is = "list", items = open_now } })
+				local fields_, now = { scale = scale, as = chosen, open = { is = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
+				if now then fields_.list, fields_.grid = now.key, now.grid:out() end
+				return text.out(fields_)
 			end, actions = function()
 				local out = text.actions()
 				local function add(id, run)
@@ -307,12 +450,25 @@ return function(coloring, view_of)
 						context.finish()
 					end }
 				end
-				if is_text then
-					add("as_structure", function() show(false) end)
+				local now = seen
+				if now then
+					-- What is still being typed belongs to it, such as when it's saved.
+					for _, one in ipairs(out) do
+						local run = one.run
+						one.run = function(given, context)
+							now.shown:end_typing()
+							return run(given, context)
+						end
+					end
+				end
+				if is_text or now then
+					add("as_structure", function() show("tree") end)
+					if now then grid_actions.add(out, now.grid, now.shown, around) end
 					return out
 				end
 				local one, can = structure.active(), structure.can_change()
-				add("as_text", function() show(true) end)
+				add("as_text", function() show("text") end)
+				if list_here() then add("list_as_table", function() show("table") end) end
 				add("find_entry", search)
 				if structure.mistakes() ~= 0 then add("next_mistake", structure.next_mistake) end
 				if one then add("copy_entry_path", function()
@@ -332,8 +488,13 @@ return function(coloring, view_of)
 				add("entry_up", function() structure.move(-1) end)
 				add("entry_down", function() structure.move(1) end)
 				return out
-			end, label = function(id) return id == "remove_entry" and structure.removing() or nil end, tools = not is_text and tools or nil, history = history, zoom = function(by)
+			end, label = function(id)
+				local now = seen
+				if now then return grid_actions.label(id, now.grid) end
+				return id == "remove_entry" and structure.removing() or nil
+			end, tools = tools_now(), history = history, zoom = function(by)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
+				if seen then seen.shown:resize(LETTERS * scale) end
 				noted:wrote("page")
 				around.keep()
 			end, is_paper = true, looked = text.looked, reload = text.reload } --: is(made, way.View)

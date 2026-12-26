@@ -240,6 +240,13 @@ local function open_window(o, options)
 				taken = wants_taken
 				if not where then places = nil
 				elseif where.rects then places = where.rects()
+				elseif where.is_part then
+					local all = {} --: is(all, List(popups.Rect))
+					for _, one in ipairs(given.boxes(where.is_part)) do
+						local x0, y0, x1, y1 = math.max(0, math.floor(one.x)), math.max(0, math.floor(one.y)), math.min(w, math.ceil(one.x + one.w)), math.min(h, math.ceil(one.y + one.h))
+						if x1 > x0 and y1 > y0 then all[#all + 1] = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } end
+					end
+					places = all
 				else
 					local list = given.list()
 					places = list and filled(o.picture_of(list, win.w, win.h, win.scale), win.scale, MOST_PLACES)
