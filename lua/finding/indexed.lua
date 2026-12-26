@@ -1,9 +1,15 @@
 -- Finds things of a source without going through all of them: what is known about them is filed once, and again when they change. docs/finding.md has why and how.
 --
---   indexed.new({ tools, filed, source, log }) -> { findable, close }
+--   indexed.new({ tools, filed, source, place, is_wanted, log }) -> { findable, look_again, take_out, give_up, close }, or nil and why
+--     place: what the things are on, a Place: is_encrypted, is_removable, needs_password: nil: nobody knows. If any of these is so or isn't known, there is only an index if the person has said that they want it for
+--       this source, is_wanted: with it, what is in the things can be read from this computer's own disk
 --     filed: the file for this source (finding.indexes). source: a finding.sources Source(T). log(line): never what is in a thing
 --     findable: finds the same things as if each were looked at (finding.by_asking). Each that it tells was asked for again just now, and fits. Until all is filed, the losses say what isn't
 --     close(): nothing is filed any more. What was goes on being there for the next time
+--
+--       If something can have changed since the source was asked last, there is a loss with that time (since_unix_seconds)
+--     look_again(told): what "Reload" does: done once it has been asked again for all that has changed
+--     take_out(keys, told): what was just deleted for good. It's done once nothing of it can be read in the file any more. give_up(told): closes it, and deletes the file
 --
 -- It begins at once, and in pieces: first which things there are, then, one after the other, the texts that have to be read. Whoever looks for something meanwhile comes first.
 local changes = require("finding.changes")
@@ -17,8 +23,22 @@ local sources = require("finding.sources")
 local M = {}
 
 --: local Running = results.Running
---: function Options(T) return { tools = results.Tools, filed = filing.Filed, source = sources.Source(T), log = Function({ String }, {}) } end
---: function Indexed(T) return { findable = finding.Findable(T), close = Function({}, {}) } end
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, results.Tools)
+--: Place = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean) }
+--: function Options(T) return { tools = Tools, place = Place, is_wanted = Boolean, filed = filing.Filed, source = sources.Source(T), log = Function({ String }, {}) } end
+--: function Indexed(T) return { findable = finding.Findable(T), look_again = Function({ results.Told(results.Nothing) }, { Running }), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }),
+--:     give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) } end
+
+local function why_not(place)
+	--: is(place, Place)
+	if place.is_encrypted then return "it's on an encrypted disk" end
+	if place.is_removable then return "it's on a disk that can be taken away" end
+	if place.needs_password then return "it needs a password" end
+	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "nobody knows whether it's encrypted, can be taken away or needs a password" end
+	return nil
+end
+--: is_function(why_not, { Place }, { Optional(String) })
 
 -- So many things are filed at once, or fewer if they have more than so many bytes of texts.
 local PIECE, BYTES = 32, 2 ^ 20
@@ -27,6 +47,8 @@ local AGAIN_MS = 60 * 1000
 
 function M.new(options)
 	--: is(options, Options(T))
+	local reason = why_not(options.place)
+	if reason and not options.is_wanted then return nil, reason .. ", and what is in it isn't kept anywhere else unless you want that" end
 	local tools, filed, source = options.tools, options.filed, options.source
 	-- What has changed isn't known before everything was listed once since the start, and since a gap in what is heard.
 	local is_known = false
@@ -35,6 +57,9 @@ function M.new(options)
 	-- Which things may be others now, each once, in their order.
 	local queue, is_queued, listing_losses = {}, {}, {}
 	--: is(queue, List(String)); is(is_queued, Set(String)); is(listing_losses, List(results.Loss))
+	-- Who waits for the next pass to end, and those for whom the one that runs now has begun early enough.
+	local waiting, served = {}, {}
+	--: is(waiting, List(results.Told(results.Nothing))); is(served, List(results.Told(results.Nothing)))
 	local work
 
 	local function wake(ms)
@@ -103,6 +128,8 @@ function M.new(options)
 			local function next_thing()
 				at = at + 1
 				local one = changed[at]
+				-- It's looked at again anyway, and may have been taken out since it was listed.
+				if one and is_queued[one.key] then return next_thing() end
 				if not one or #some >= PIECE or size > BYTES then
 					at = at - 1
 					if #some == 0 then return next_() end
@@ -136,11 +163,26 @@ function M.new(options)
 	end
 	--: is_function(file, { List(changes.Changed(T)), Function({}, {}) }, {})
 
+	local function ask_again()
+		is_pass_wanted = true
+		if not is_busy then work() end
+	end
+	local function tell_served(result)
+		--: is(result, results.Result(results.Nothing))
+		local all = served
+		served = {}
+		for _, told in ipairs(all) do told(result) end
+	end
+	--: is_function(tell_served, { results.Result(results.Nothing) }, {})
+
 	local function list_changes()
 		is_pass_wanted = false
+		served, waiting = waiting, {}
+		local looked_at = tools.unix_time()
 		local function again(trouble)
 			--: is(trouble, results.Trouble)
-			is_pass_wanted = true
+			is_pass_wanted, is_known = true, false
+			tell_served(trouble)
 			fail(trouble)
 		end
 		local losses, is_all = {}, true
@@ -163,19 +205,18 @@ function M.new(options)
 				for _, one in ipairs(new.losses) do losses[#losses + 1] = one end
 				is_all = is_all and new.is_all
 				file(new.changed, function()
-					steps.now(filed.keep(new.same, filed_or_fail(function()
+					local same = new.same
+					for _, one in ipairs(new.changed) do if is_queued[one.key] then same[#same + 1] = one.key end end
+					steps.now(filed.keep(same, filed_or_fail(function()
 						steps.now(filed.keep_below(new.unknown_below, filed_or_fail(function()
 							steps.now(filed.take_out(new.gone, source.is_tree, filed_or_fail(function()
 								local more = new.list_more
 								if more then return steps.now(more(hear)) end
-								steps.now(filed.end_pass(with(new.token), is_all, filed_or_fail(function()
+								steps.now(filed.end_pass(with(new.token), is_all, looked_at, filed_or_fail(function()
 									listing_losses, is_known = losses, not is_pass_wanted
-									if not following then tools.wake(function()
-										if is_closed then return end
-										is_pass_wanted = true
-										if not is_busy then work() end
-									end, tools.now_ms() + source.again_ms) end
+									if not following then tools.wake(ask_again, tools.now_ms() + source.again_ms) end
 									ended()
+									tell_served(results.nothing)
 								end)))
 							end)))
 						end)))
@@ -284,8 +325,10 @@ function M.new(options)
 				-- A piece without anything tells nobody anything.
 				if #keys + #losses == 0 and go_on then return asking.now(go_on(hear(asking, tell, false))) end
 				if not go_on then
-					if not own.is_whole then losses[#losses + 1] = { what = "things that nobody has looked at yet", why = "the index is made for the first time, and how many there are isn't known yet" } end
-					if own.is_whole and not is_known then losses[#losses + 1] = { what = "what has changed since it was looked at last", why = "it's being looked at again" } end
+					local since = own.looked_at_unix_seconds
+					if not since then losses[#losses + 1] = { what = "things that nobody has looked at yet", why = "the index is made for the first time, and how many there are isn't known yet" } end
+					if since and not is_known then losses[#losses + 1] = { what = "what is new or was changed since it was looked at last", why = last_why or "it's being looked at again", since_unix_seconds = since }
+					elseif since and not source.is_heard() then losses[#losses + 1] = { what = "what is new or was changed since it was looked at last", why = "it doesn't tell when something changes, so it's asked now and then", since_unix_seconds = since } end
 					for _, one in ipairs(own.unread) do
 						local depends = false
 						for _, wanted in ipairs(conditions) do depends = depends or property.depends_on(wanted, one.name) end
@@ -362,14 +405,44 @@ function M.new(options)
 		end)
 	end
 	wake(0)
-	return { findable = { find = find }, close = function()
+	local function close()
 		is_closed = true
 		tools.wake(work, nil)
+		tools.wake(ask_again, nil)
 		steps.running.stop()
 		if following then following.stop() end
+		local all = waiting
+		waiting = {}
+		for _, told in ipairs(all) do told({ is = "stopped" }) end
+		tell_served({ is = "stopped" })
+	end
+	return { findable = { find = find }, look_again = function(told)
+		waiting[#waiting + 1] = told
+		is_pass_wanted = true
+		if not is_busy then wake(0) end
+		return { stop = function()
+			for _, all in ipairs({ waiting, served }) do
+				for i, one in ipairs(all) do
+					if one == told then
+						local stopped = { is = "stopped" } --: is(stopped, results.Result(results.Nothing))
+						table.remove(all, i)
+						return told(stopped)
+					end
+				end
+			end
+		end }
+	end, take_out = function(keys, told)
+		-- What is being filed right now may still have it, so it's looked at once more.
+		put_in_queue(keys)
+		return filed.take_out(keys, source.is_tree, told)
+	end, give_up = function(told)
+		close()
+		return filed.delete(told)
+	end, close = function()
+		close()
 		filed.close()
-	end }
+	end }, nil
 end
---: is_function(M.new, { Options(T) }, { Indexed(T) })
+--: is_function(M.new, { Options(T) }, { Optional(Indexed(T)), Optional(String) })
 
 return M

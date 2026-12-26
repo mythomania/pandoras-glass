@@ -310,7 +310,7 @@ function M.open(options)
 		--: is(told, results.Told(List(Card)))
 		local steps, all = results.steps(), {}
 		--: is(all, List(Card))
-		steps.now(results.list_all(function(hear) return notebook.find({}, hear) end, function(listed)
+		steps.now(results.list_all(function(hear) return notebook.find({ { is = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
 			if listed.is ~= "done" then return told(listed) end
 			local at = 0

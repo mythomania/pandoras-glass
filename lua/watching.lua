@@ -140,7 +140,7 @@ local function seen_losses(losses)
 	return all
 end
 --: is_function(seen_losses, { List(results.Loss) }, { List(SeenLoss) })
-M.loss = { wrap = same, unwrap = same, note = function(loss) return { what = loss.what, content = nil, why = loss.why } end } --: is(M.loss, Kind(results.Loss, results.Loss))
+M.loss = { wrap = same, unwrap = same, note = function(loss) return { what = loss.what, content = nil, why = loss.why, since_unix_seconds = loss.since_unix_seconds } end } --: is(M.loss, Kind(results.Loss, results.Loss))
 function M.with_losses(kind)
 	--: is(kind, Kind(T, N))
 	return { wrap = function(value) return { value = kind.wrap(value.value), losses = value.losses } end, unwrap = function(value) return { value = kind.unwrap(value.value), losses = value.losses } end,

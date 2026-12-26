@@ -28,7 +28,8 @@
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
---       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (finding.indexes)
+--       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     place_of(path, directory) -> a finding.indexed Place: what `path` is on, for an index in `directory` (linux.places)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -101,6 +102,7 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
+local index_places = require("linux.places")
 local keepers = require("things.keepers")
 local indexes = require("finding.indexes")
 local mounts = require("linux.mounts")
@@ -385,6 +387,7 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		place_of = index_places({ c = opts.c, memory = memory }),
 		sound = output,
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,

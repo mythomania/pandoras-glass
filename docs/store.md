@@ -38,9 +38,9 @@ is noted again if somebody says it who has an undo of their own; a program that 
 
 **The words of a change** quote a value with at most 60 characters, on one line. That is done when they're read, so nothing is copied.
 
-**Searching** takes conditions, as finding does everywhere (docs/finding.md): `store.find({ kind = "song", conditions = property.typed("blue gar") })`. A kind and links stand beside them, as what a thing is and what it's linked to are no properties. A text
-is looked for in the index, whatever property it's asked of; anything else is found by looking at each thing of that kind, which takes longer. It finds what contains the text, anywhere in its texts and also in the middle of a word: no language needs spaces for it. `lua/unicode/folding.lua` says what counts as the same: upper and lower case in all scripts, letters with and without accents (é and e, ø and o, ё and е, ß and ss),
-wide, narrow and styled forms, Hiragana and Katakana, one space and several. Not the same are か and が, つ and っ, й and и, as those are other letters to who reads them. Lists are sorted by the same. A smaller store looks only through what is in it and never asks the index, so neither the answer nor
+**Searching** takes conditions, as finding does everywhere (docs/finding.md): `store.find({ kind = "song", conditions = property.typed("blue gar") })`. A kind and links stand beside them, as what a thing is and what it's linked to are no properties. What the
+things say is filed as for everything else that is searched (`lua/finding/by_value.lua`), so the link or the condition that the fewest have leads to those that fit, and only these are looked at. Only "not" and an empty text lead nowhere, and then each thing of that kind is looked at. It finds what contains the text, anywhere in its texts and also in the middle of a word: no language needs spaces for it. `lua/unicode/folding.lua` says what counts as the same: upper and lower case in all scripts, letters with and without accents (é and e, ø and o, ё and е, ß and ss),
+wide, narrow and styled forms, Hiragana and Katakana, one space and several. Not the same are か and が, つ and っ, й and и, as those are other letters to who reads them. Lists are sorted by the same. A smaller store looks only through what is in it and never at what is filed, so neither the answer nor
 the time it takes says anything about the rest. [T]
 
 **Nothing makes a window stand still.** What takes long goes on while the program waits for something:
@@ -51,9 +51,9 @@ the time it takes says anything about the rest. [T]
 - *A change to very many things* runs for at most 30 ms at once. Then it stands still in the middle, `change` returns false, and it goes on in `work`, some ms at a time, before all later ones. It stays one change: until all of it is stored, everybody sees
   everything as it was before, also this window; afterwards all of it, at once. If it fails, the program ends or the power is cut, nothing of it was. `keeper.waiting()` also says how many values it has written, and of how many, if that's known, as it is for undo. What is changed meanwhile, here or in
   another process, waits until it's done.
-- *Waiting for the disk, sorting, and the words for the index* are the work of another process, `lua/things/helping.lua`. `sys.open_store` (`lua/things/keepers.lua`) starts one for each store that is open, and it ends with it. If it's killed, the program does its work. It isn't locked, as it reads and writes only what we wrote.
+- *Waiting for the disk, sorting, and filing what things say* are the work of another process, `lua/things/helping.lua`. `sys.open_store` (`lua/things/keepers.lua`) starts one for each store that is open, and it ends with it. If it's killed, the program does its work. It isn't locked, as it reads and writes only what we wrote.
 
-A thing that has just changed isn't in the index yet. Until it is, it's looked through itself, so it's found at once.
+A thing that has just changed isn't filed as it is now yet. Until it is, it's looked through itself, so it's found at once.
 
 At once and not in pieces, as they are small in all that we know: `ids()` of a list, 70 ms for 100,000; `log`, `parts`, the links of one thing, `put_back` of a whole smaller store, and a list that is asked for in the middle of a change, as it has to be right for whoever goes on writing.
 
@@ -202,11 +202,14 @@ The two long pieces: from 64 MB of log on, this process brings it into the file 
 
 **A list** holds 4 bytes for each thing in it, so any place in it is there at once. After up to 64 changes only those things are looked at again.
 
-**The index of words** has each pair of neighboring characters, folded, and each character by itself; not the texts. A text of more than some KB is in several pieces that overlap by 196 bytes; what is longer than that is looked up by its beginning, and then in the text itself. Without the characters by themselves it would be a third smaller, but one letter would take 100 ms. [T]
+**Finding by what things say** is the same as in docs/finding.md, in tables of the store's own file: each value by its field, and each word. The folded texts are there once more, so that what was filed can be taken out. What is deleted is taken out as well, and filed again if it's restored. Erasing isn't built; it has to take out what is
+filed in the same change. Until version 4 the file had each pair of neighboring characters instead. A store of that version is brought to 5 when it's opened, and an older program can't open it any more.
+
+**A list** that few fit is made of those: up to 500, or a 200th of all things. They are looked at and sorted. If more fit, they are marked, and the list of all of that kind, which is sorted already, is gone through. So that takes longer only with how many fit, too.
 
 `tests/store/simple.lua` does the same with plain tables, and random steps are compared with it: changes, errors in the middle, searches, lists that aren't done while things change, undo, history, smaller stores, two that have the file open, and opening it again.
 
-**1,000,000 things** with six fields each, by `tests/store/run.lua large`, with the other process and a disk that others kept busy [T]. 436 MB, 83 of them for the words. *Longest* is the longest that a window couldn't have answered meanwhile.
+**1,000,000 things** with six fields each, by `tests/store/run.lua large`, with the other process and a disk that others kept busy [T]. 436 MB. *Longest* is the longest that a window couldn't have answered meanwhile.
 
 | | median, or until all is there | longest |
 |---|---|---|
@@ -215,16 +218,14 @@ The two long pieces: from 64 MB of log on, this process brings it into the file 
 | the list of all by title, the first time | 227 ms; the first 12,000 after 4 ms | 5 ms |
 | 50 from any place of it, with two fields | 2.3 ms | 39 ms |
 | the 3,334 with one tag | 60 ms | 10 ms |
-| a search: “s” finds 568,049, “store” 3,849, “時間” 4,902, “zq” none | 215, 91, 87, 92 ms | 19 ms |
 | a change of a title | 0.3 ms | 34 ms |
 | the same, with the list right after it | 8.6 ms | 20 ms |
-| the words of 600 changes into the index | 0.2 s | 5 ms |
 | all as it was 100 changes ago | 58 ms | 24 ms |
 | **the list by another field, the first time ever** | **73 s**, by title until then | 30 ms |
 | bringing them in, a thousand in each change | 243 s | 3.5 s |
-| their words into the index, after that | 64 s | 43 ms |
 
-Until those are in the index, a search looks through the things themselves: 20 s for all when none of them is, 38 ms at the longest.
+That was before version 5, which finds differently. With 100,000 things of five fields, some on others, tried once: "s" finds 38,503 songs in 0.2 s, "store" 3,478 in 4 ms, "時間日" 4 in 1 ms, and a number between two others 43 in 2 ms. The file has 57 MB, and had 40 before. Filing all of them takes 17 s, and took 6 before. While
+that goes on, a search looks through what isn't filed yet. A text of 0.6 MB takes 0.2 s to file, in the other process, and whoever changes something meanwhile waits for that.
 
 Sorting by another field happens once for each kind and field; it takes one to two seconds for 20,000 things. Memory: 318 MB with all these lists.
 
@@ -273,7 +274,7 @@ So shorter ones would save about half on the line. That isn't needed: whoever ch
 
 **Each program gets a file of its own,** `$XDG_STATE_HOME/everything/stores/NAME`. Whoever starts the program opens it and hands it what is in it (`lua/example/own.lua`): no path, no way to open another, nothing of the keeper. So it's private from other programs because they never get hold of it, and not because they are asked to keep out. The person can open the file, with this library or any other SQLite.
 
-*Why not one store for all, with a part for each program:* a part can't use the index of words or the sorted table, as the time that takes would say something about the rest. 100,000 songs would be looked through one by one. What several programs are to share belongs in a store that isn't a program's own; that isn't decided here.
+*Why not one store for all, with a part for each program:* a part can't use what is filed or the sorted table, as the time that takes would say something about the rest. 100,000 songs would be looked through one by one. What several programs are to share belongs in a store that isn't a program's own; that isn't decided here.
 
 **What the program says and what the person says stay apart.** The songs that the example invents are the program's words. A rename or a delete is the person's, also from another device, and stands beside them.
 
@@ -331,7 +332,7 @@ All three are called without a pause, so nothing gets between them, also where t
 
 *What would be simpler:* a few bytes that are stored together with the next change, but without history and untouched by undo; the same as notes without history (section 7).
 
-**A change can end late,** as another process may be writing: the one that puts words into the index does, for up to 2 seconds after very much was brought in. [T] So whoever is handed a change is told its end when it's there, and the line waits with whatever the same page has sent after it. If nobody says it for a minute, the page hears that it isn't known, unless the store still has something to do: then its end will come. What the page reads and asks is answered meanwhile. Only the question what an undo took back waits for that undo.
+**A change can end late,** as another process may be writing: the one that files what things say does, for up to 2 seconds after very much was brought in. [T] So whoever is handed a change is told its end when it's there, and the line waits with whatever the same page has sent after it. If nobody says it for a minute, the page hears that it isn't known, unless the store still has something to do: then its end will come. What the page reads and asks is answered meanwhile. Only the question what an undo took back waits for that undo.
 
 **What the person is told:**
 

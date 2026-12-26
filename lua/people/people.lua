@@ -86,10 +86,12 @@ M.sources = weak_map() --: is(M.sources, Map(AddressBook, sources.Source(Person)
 
 function M.source(tools, book)
 	--: is(tools, results.Tools); is(book, AddressBook)
-	local known, follow = M.sources[book], book.follow_changes
+	local known, follow_changes, follow, is_heard = M.sources[book], book.follow_changes, nil, nil
+	--: is(follow, Optional(sources.Follow)); is(is_heard, Optional(Function({}, { Boolean })))
 	if known then return known end
+	if follow_changes then follow, is_heard = sources.following(follow_changes, function(happening) return happening.person.key end) end
 	return sources.listed({ tools = tools, list = book.list_people, key_of = function(person) return person.key end, find_one = book.find_one, properties_of = M.properties_of,
-		follow = follow and sources.following(follow, function(happening) return happening.person.key end), again_ms = sources.AGAIN_MS })
+		follow = follow, is_heard = is_heard, again_ms = sources.AGAIN_MS })
 end
 --: is_function(M.source, { results.Tools, AddressBook }, { sources.Source(Person) })
 

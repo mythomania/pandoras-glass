@@ -328,7 +328,7 @@ function M.source(options)
 			end
 			count_followed = 0
 		end }
-	end or nil, again_ms = sources.AGAIN_MS, is_tree = true, version = options.read_text and "texts 1" or "1" }
+	end or nil, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = options.read_text and "texts 1" or "1" }
 end
 --: is_function(M.source, { ToFind }, { sources.Source(Found) })
 
