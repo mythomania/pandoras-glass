@@ -1,14 +1,16 @@
 -- Has the PictureEdits (everything.picture_edits) for the pictures of this computer.
 --
---   editing_pictures.new({ tools, open, cropping, without, made, originals }) -> a PictureEdits. open: linux.system's open_picture. cropping: picture.crop_file's. without: picture.metadata.removing's
+--   editing_pictures.new({ tools, open, cropping, without, made, originals, pixels }) -> a PictureEdits. pixels: as in everything.opening_pictures. open: linux.system's open_picture. cropping: picture.crop_file's. without: picture.metadata.removing's
 --     made: of M.made(), whose pictures only this one gives out: each device needs its own, and it stays when the page is loaded again
 --     Originals: put_over(what, told): replaces what the file has, unless its digest (everything.text_files) isn't `expects`. trashes: that goes to the trash first, and told gets its path there
 --       read_trashed(path, told): what was put there
 --
 -- Undoing doesn't depend on how much fits into the memory: originals are read from the trash, and an edited picture that isn't in the memory anymore is made again from the original.
 local crop_files = require("picture.crop_file")
+local drawings = require("drawings.drawing")
 local edits = require("everything.picture_edits")
 local files = require("files.file")
+local memories = require("bind.memory")
 local pictures = require("picture.picture")
 local removing = require("picture.metadata.removing")
 local results = require("results")
@@ -19,6 +21,8 @@ local M = {}
 
 -- What is kept of made pictures (bytes). The last two always are.
 local MOST_BYTES, LEAST_COUNT = 2 ^ 28, 2
+-- What a drawing can have, and how far it can reach (pixels).
+local MOST_SHAPES, MOST_POINTS, MOST_LETTERS, MOST_FAR = 10000, 200000, 100000, 2 ^ 20
 
 --: local Running = results.Running
 -- bytes: nil if it's to be made again. digest: of them. from: of what the file has to have for them to replace it. wanted: how it was made; nil: it's an original. trashed: where that is
@@ -28,7 +32,7 @@ local MOST_BYTES, LEAST_COUNT = 2 ^ 28, 2
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
 --: Originals = { put_over = Function({ ToPut, results.Told(Optional(String)) }, { Running }), read_trashed = Function({ String, results.Told(String) }, { Running }) }
 --: Rendered = { bytes = String, is_png = Boolean, said = Optional(String), from = String }
---: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals }
+--: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
 
 function M.made() return { count = 0, all = {}, order = {} } end
 --: is_function(M.made, {}, { Made })
@@ -93,15 +97,36 @@ function M.new(o)
 	end
 	--: is_function(look, { files.File, results.Told(edits.Look) }, { Running })
 
+	-- What is drawn over it, or nil, and why it can't be: the shapes come from another device.
+	local function over_of(shapes)
+		--: is(shapes, Optional(List(edits.Shape)))
+		if not shapes or #shapes == 0 then return nil, nil end
+		local points, letters, all = 0, 0, {} --: is(all, List(drawings.Shape))
+		for i, one in ipairs(shapes) do
+			local own = {} --: is(own, List(drawings.Point))
+			for n, at in ipairs(one.points) do own[n] = { x = at.x, y = at.y } end
+			all[i] = { id = one.id, is = one.is, points = own, stroke = one.stroke, fill = one.fill, size = one.size, text = one.text }
+			points, letters = points + #one.points, letters + #one.text
+			local is_good = one.size >= 0 and one.size <= MOST_FAR and one.stroke >= 0 and one.stroke < 2 ^ 32 and one.fill >= 0 and one.fill < 2 ^ 32
+			for _, at in ipairs(one.points) do is_good = is_good and at.x >= -MOST_FAR and at.x <= MOST_FAR and at.y >= -MOST_FAR and at.y <= MOST_FAR end
+			if not is_good then return nil, "This drawing can't be read." end
+		end
+		if #shapes > MOST_SHAPES or points > MOST_POINTS or letters > MOST_LETTERS then return nil, "There is too much drawn on it." end
+		return function(area) return o.pixels(all, area) end, nil
+	end
+	--: is_function(over_of, { Optional(List(edits.Shape)) }, { Optional(crop_files.Over), Optional(String) })
+
 	-- file: what to read; it can be a later version of wanted.file.
 	local function render(wanted, file, told)
 		--: is(wanted, edits.Wanted); is(file, files.File); is(told, results.Told(Rendered))
 		local steps, part = results.steps(), wanted.part
+		local over, wrong = over_of(wanted.shapes)
+		if wrong then return results.later(tools, told, results.failed(wrong)) end
 		if wanted.is_bare then
 			steps.now(file.read(function(got)
 				if got.is ~= "done" then return told(got) end
 				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(pictures.Part))
-				o.without(got.value, own_part, nil, function(new, is_png, said)
+				o.without(got.value, own_part, over, function(new, is_png, said)
 					if not new then return told(results.failed(said)) end
 					local out = { bytes = new, is_png = is_png, said = said, from = text_files.digest(got.value) } --: is(out, Rendered)
 					told(results.done(out))
@@ -118,7 +143,7 @@ function M.new(o)
 				return told(results.failed("The picture has changed."))
 			end
 			local jpeg = not wanted.is_png and cropping.look(bytes) or nil
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = { x = x, y = y, width = w, height = h }, is_bare = false }, function(new, why)
+			cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = { x = x, y = y, width = w, height = h }, is_bare = false, over = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Can't read the picture" .. (why and ": " .. why or "."))) end
 				local out = { bytes = new.bytes, is_png = new.is_png, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)

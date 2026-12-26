@@ -32,10 +32,11 @@ function M.new(o)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
-	-- TODO: the card that draws windows (`chosen`), and the software driver if none does. Orders for a model have a
-	-- limit on a card now (gpu.solid), but with it a model of a million triangles is slower on the built-in graphics
-	-- that was tried than on the software driver (docs/models.md). Until that is repaired, always the software driver.
-	-- MODELS_ON in the environment names another, as linux.card's choose has it, for trials.
+	-- TODO: the card that draws windows (`chosen`), and the software driver if none does. The limit on an order's time
+	-- on a card (gpu.solid) now counts the triangles' areas and perimeters instead of each one's whole rectangle; until
+	-- that count has been read by someone other than its author, always the software driver, because an order that
+	-- takes too long makes the kernel reset the card for every program. MODELS_ON in the environment names another, as
+	-- linux.card's choose has it, for trials.
 	local function on(_)
 		--: is(_, String)
 		return o.card.getenv("MODELS_ON") or "software"

@@ -268,6 +268,7 @@ local function setup(conn, system, opts, where)
 		if self.opened then push(queue, { type = "decoration", csd = self.csd }) end
 	end }) or nil
 	self.can_blur = self.blurred ~= nil and self.blurred.can
+	self.popups:blurs_by(self.blurred)
 	local extents = conn:global("zxdg_output_manager_v1")
 	self.extents = extents and conn:bind(extents, 2) or nil
 	conn:each_global("wl_output", function(g) self:add_output(g) end, function(g) self:remove_output(g) end)
@@ -942,7 +943,10 @@ end
 function Window:blur(w, h, round)
 	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
 	local blurred = self.blurred
-	return blurred ~= nil and blurred:set(self.surface.id, w, h, round)
+	if not blurred then return false end
+	if not w then return blurred:set(self.surface.id, nil, nil) end
+	local whole = { x = 0, y = 0, w = w, h = h, round = round } --: is(whole, window_popups.Part)
+	return blurred:set(self.surface.id, { whole }, nil)
 end
 --: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
 

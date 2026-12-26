@@ -299,7 +299,7 @@ Starting programs: [Desktop Entry Specification](http://specifications.freedeskt
 
 On branch `launcher`, December 27, 2026. Tried once each with made-up files: in a private headless sway 1.12 with software rendering, the page in headless Chromium 158 in a network of its own, and the portal key in a private Hyprland 0.57.2 on the built-in graphics. Nothing was tried on the user's desktop, on GNOME or KDE, or on Windows.
 
-**The list of sources** (`lua/everything/sources.lua`). The search window (`everything/finder.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `everything/program.lua`, where the window is opened; calculator, units and applications come from `everything/start.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has the first three (`page/everything/start.js`).
+**The list of sources** (`lua/everything/sources.lua`). The search window (`everything/finder.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `everything/program.lua`, where the window is opened; calculator, units and applications come from `everything/start.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has actions, recent things, files and its open windows itself (`page/everything/start.js`), and asks the computer for calculator, units, notes and tasks (web.md, "Search").
 
 | Design | Built | Differs |
 |---|---|---|
@@ -361,20 +361,23 @@ On branch `launcher`, December 27, 2026. Tried once each with made-up files: in 
 - An open thing is one row: the window's row has the key of its thing, so the row of the file or the recent thing doesn't come beside it. The same holds for a note and its file.
 - **Naming a notebook:** with a folder in the front window, the search window has "Search this folder as notes" and "Stop searching this folder as notes". The folders are in `notebooks.json` in the settings folder. Nothing looks for notebooks by itself.
 - Tried on a made-up folder with three notes: found by title ("pear"), by text ("varnish", in a subfolder, which the row names), Enter opened the file, and taking the folder away emptied `notebooks.json`.
-- **Kinds of notebooks:** a folder is a Markdown folder as Obsidian has it, a Logseq graph or a folder of Org files. The kind is found out when the folder is named (`logseq/config.edn` makes it a graph; files ending in `.org` and none in `.md` at its top make it Org) and written beside the path in `notebooks.json` as `"kind"`, where the person can correct it. A changed kind counts after a restart, as an opened notebook is kept (`everything/kept_notebooks.lua`).
-- **Tasks in notes** are a source of their own (`everything/task_source.lua`, scope words "task", "tasks", "todo"): the unfinished tasks whose own text has the typed words, from the first 30 notes of each notebook that have them. Enter opens the note. It shares the opened notebooks with the notes source.
-- Tried with made-up folders: a Logseq graph (a page, a journal day, TODO and LATER found as tasks, DONE left out), an Org folder (a note by its `#+title:` and by a word under a heading, its TODO as a task), Markdown check boxes; "task pear" and "in:tasks the" list only tasks; Enter on a task opened its note.
-- **Two notebooks at once** both give rows, each naming its notebook. **Notes that change while the app runs** are seen at the next search: a new note, a removed one, and new words in a note of each notebook.
-- **A large notebook is slow and takes much memory.** Made-up Markdown notes of 4 KB each, on 4 cores:
+- **Notes are found as the files they are.** The notes source asks the search that files have (`everything.looking`), with the notebook folders as its roots, and keeps the note files (`everything/note_files.lua` says which those are for each kind). No notebook is opened: `notes/kept.lua` reads, parses and keeps every note, which is what links and renaming need and a search doesn't (its header has the cost: 10,000 notes of 4 KB took over 20 s and 2 GB, and typed letters came late).
+- **Names are found at once, texts where the folder has an index** (finding.md, "Indexed folders"). Naming a notebook doesn't index it: the message that names it says "By their names. Choose “Index this folder” to search their text, too." where there is no index. The index is on the disk, built and kept current outside the thread that takes keys.
+- **Two searches run for each text:** by names to the end, with at most 20 rows for each kind of fit, so that the note that is called as the text is there however many others have the word; and in the indexed texts, stopped once 20 rows are listed. A file called as the text without its extension counts as the same (`looking.lua`'s rank 1), for files as well.
+- **Kinds of notebooks:** a folder is a Markdown folder as Obsidian has it, a Logseq graph or a folder of Org files. The kind is found out when the folder is named (`logseq/config.edn` makes it a graph; files ending in `.org` and none in `.md` at its top make it Org) and written beside the path in `notebooks.json` as `"kind"`, where the person can correct it. A row is called as the file for Markdown, by Logseq's rule for file names (a day's page is called as its file, `2026_12_20`, not as Logseq writes the day), and as `#+title:` says for Org, read from the files of the rows shown.
+- **Tasks in notes** are a source of their own (`everything/task_source.lua`, scope words "task", "tasks", "todo"): the unfinished tasks whose own text has the typed words, from the first 30 note files that the search finds, which are read and parsed for it and not kept. Enter opens the note. Without an index only notes whose names have the words are found, so a task is found by its own words only where the folder is indexed.
+- Tried with made-up folders, without an index: a Logseq page (its copy in `logseq/bak` left out), an Org note under its `#+title:`, a Markdown note, tasks of the notes found (TODO and LATER, check boxes; DONE left out), "task rhu" listing only tasks. With an index: notes by words in their text, tasks by their own words, a note written while the app ran found by its text seconds later, and the one note called "zephyr" first among 800 that begin so.
+- **Measured** with made-up notes of 4 KB each on 4 cores. The app alone holds 70 MB.
 
-  | Notes | First search done after | Later searches | Memory the app holds afterwards |
-  |---|---|---|---|
-  | 3 | at once | at once | as without |
-  | 1,000 (4 MB) | 3.5 s | 1.2 s | about 0.5 GB |
-  | 10,000 (40 MB) | over 20 s | 3.5 s | 2.0 GB |
+  | Notebook | Without an index: names | With an index: first rows | Search by names ended | App's memory after searches | Index on disk, built in |
+  |---|---|---|---|---|---|
+  | 1,000 Markdown (4 MB) | 0.2 s | 4 ms | 0.2 s | 80 MB | 6 MB, 13 s |
+  | 10,000 Markdown (40 MB) | 0.5 s | 30 to 150 ms | 0.6 to 0.9 s | 100 MB, and 30 MB in helper processes | 50 MB, 60 s |
+  | 10,000 Logseq | 0.6 s | 70 ms | 0.7 s | not measured alone | 50 MB, 53 s |
+  | 10,000 Org | 0.6 s | 120 to 140 ms | 0.8 s | not measured alone | 50 MB, 52 s |
 
-  While it reads, typed letters reach the field late (1.6 s once). The time and the memory are the notebook's (`notes/obsidian.lua` reads and keeps every note), not the source's, which only asks it. Other rows come at once and the status line says "Still searching: Notes".
-- **The status line and the list:** when the line appears or goes, the rows are drawn where they belonged one layout before: the line covers the first row, or an empty line stays above it. The page that `ui/palette.lua` gives is right each time; the rows are placed in `ui/shown.lua`. Not repaired.
+  The rows come when the index answers; the search by names goes on behind them, as `looking` lists the folder's names anew for each search even with an index, which is the 0.6 to 0.9 s. While an index of 10,000 notes is built, the app's own process used 20 to 26 s of processor time and up to 570 MB for a short time; that is the indexing's, as for any folder.
+- **The status line and the list:** rows were drawn where they belonged one layout before when the line appeared or went. Repaired by `a73b444c073794419` in `ui/tree.lua` on its branch.
 - **With no window open, the search offers only "Quit"** besides what is typed for. The clipboard history and the program's other actions run in a window (`copies.lua`, `thing_window.lua`), so the launcher can't reach them when all is closed.
 - **Copies while no window is open** (asked by `a60484ead01c5c27b`): with "Keep running" on, copies from other programs switched on and all windows closed, a text copied with `wl-copy` was in the clipboard history afterwards.
 

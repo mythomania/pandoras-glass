@@ -7,6 +7,7 @@
 --   effects.is_blurred(list): whether so much is blurred that letters are easier to read over it
 --   effects.asks_blur(list): whether a desktop is to blur it
 --   effects.css(list) -> CSS's backdrop-filter
+--   effects.noise(list) -> how strong its noise is, for a page, which draws that itself
 --   effects.key(list) -> a text that is the same for lists that do the same
 local blur = require("backdrop.kinds.blur")
 local color = require("backdrop.kinds.color")
@@ -138,6 +139,14 @@ function M.css(list)
 	return #out > 0 and table.concat(out, " ") or "none"
 end
 --: is_function(M.css, { List(Effect) }, { String })
+
+function M.noise(list)
+	--: is(list, List(Effect))
+	local sum = 0
+	for _, one in ipairs(list) do if one.kind == "noise" then sum = sum + (one.values.amount or noise.USUAL) end end
+	return math.min(1, sum)
+end
+--: is_function(M.noise, { List(Effect) }, { Number })
 
 function M.key(list)
 	--: is(list, List(Effect))

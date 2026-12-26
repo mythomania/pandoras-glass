@@ -20,9 +20,9 @@ local floor, huge = math.floor, math.huge
 -- matrices: the word where the matrices begin. words: all of the records. draws, nodes: how many tables and matrices.
 --: Layout = { places = List(Number), tables = Number, matrices = Number, words = Number, draws = Number, nodes = Number }
 -- at: the word of its table. count: vertices. image: whose picture is its color, if it has one. blends: it's translucent,
--- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes: the primitive's.
+-- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: the primitive's.
 --: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean, matrix = List(Number), least = Optional(List(Number)),
---:     most = Optional(List(Number)), boxes = Optional(List(Number)) }
+--:     most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
 --: Has = Function({ Number, Number }, { Boolean })
 --: Pictured = { id = Number, w = Number, h = Number }
 
@@ -169,7 +169,7 @@ function M.write(scene, layout, words, has)
 						for i = 1, 6 do floats:set(at + named("uv_a") + i - 1, uv[i] or 0) end
 					end
 					local draw = { at = at, count = count, image = image, blends = alpha == solid.alphas.blend, matrix = matrix, least = primitive.least,
-						most = primitive.most, boxes = primitive.boxes }
+						most = primitive.most, boxes = primitive.boxes, sizes = primitive.sizes }
 					--: is(draw, Draw)
 					if draw.blends then blended[#blended + 1] = draw else opaque[#opaque + 1] = draw end
 				end

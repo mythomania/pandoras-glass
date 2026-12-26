@@ -34,6 +34,8 @@
 --       { width, height } that it gets, or nil for its own
 --     picture_after(picture, done, size), picture_before(...): the one next to it. Without
 --       a picture and a reason, there is none
+--     Whoever draws with draw.planes passes true after size, to picture, picture_after, picture_before and key_picture: then most pictures come as
+--       the decoder returned them, in the size of the film
 --     key_picture(at, done, size): one that is seen then or before, which is found
 --       sooner, for as long as somebody drags
 --     picture_number(n, done, size): the first is 0. The file has to be read once for this
@@ -54,7 +56,8 @@
 --     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a film's black edges were cut off. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
---     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels
+--     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
+--     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
 --
 -- Times are seconds from where the film begins, which needn't be 0 in the file. A
 -- Number has 53 bits, so a time that comes from here says exactly which picture
@@ -63,6 +66,7 @@ local files = require("files.on_disk")
 local libraries_of = require("film.libraries")
 local memories = require("bind.memory")
 local message = require("locked.message")
+local planes = require("draw.planes")
 local processes = require("locked.process")
 local raster = require("draw.raster")
 local rewritten = require("draw.rewritten")
@@ -104,7 +108,7 @@ function Request:cancel() self.is_cancelled = true end
 --: Chapter = { at = Number, title = String }
 --: Problem = { at = Optional(Number), why = String }
 -- tick: `at` in the unit of the file.
---: Picture = { px = memories.UInt32s, w = Number, h = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean }
+--: Picture = { px = memories.UInt32s, w = Number, h = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean, planes = Optional(planes.Planes) }
 --: extends(Picture, raster.Image)
 --: Answered = Function({ Optional(message.Message), Optional(String) }, {})
 -- What a process is asked, as film.work says. answered: gets the answer when it's done.
@@ -260,7 +264,7 @@ end
 
 --: Shown = Function({ Optional(Picture), Optional(String) }, {})
 
-local function show(self, worker, request, word, tick, size, done)
+local function show(self, worker, request, word, tick, size, done, takes_planes)
 	--: is(self, Film)
 	--: is(worker, Worker)
 	--: is(request, Request)
@@ -268,22 +272,35 @@ local function show(self, worker, request, word, tick, size, done)
 	--: is(tick, Number)
 	--: is(size, Size)
 	--: is(done, Shown)
+	--: is(takes_planes, Optional(Boolean))
 	local w, h = size.width, size.height
 	if not (w >= 1 and h >= 1 and w % 1 == 0 and h % 1 == 0 and w * h * 4 <= LIMITS.file) then
 		error("a picture can't be " .. w .. "x" .. h .. " large")
 	end
 	-- What is beyond all times of files is before or after all pictures.
 	tick = max(-message.MOST, math.min(message.MOST, tick))
-	ask(self, worker, request, word, { tick, w, h }, MOST_MS, function(answer, why)
+	ask(self, worker, request, word, { tick, w, h, takes_planes and 1 or 0 }, MOST_MS, function(answer, why)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
 		local numbers = answer.numbers
-		if numbers[5] == 1 then return done(nil) end
-		local px = self:room(w * h)
+		local is = numbers[4]
+		if is == 2 then return done(nil) end
+		local format, own, size_of = nil, nil, w * h * 4
+		--: is(format, Optional(planes.Format)); is(own, Optional(planes.Planes))
+		if is == 3 then
+			format = planes.unpack(numbers[5] or 0, numbers[6] or 0)
+			size_of = format and planes.layout(format).size or math.huge
+			if not takes_planes or size_of > LIMITS.file then return done(nil, "the picture can't be read") end
+		end
+		local px = self:room(math.ceil(size_of / 4))
 		if not process:read(0, px:bytes()) then return done(nil, "the picture can't be read") end
-		if numbers[4] == 1 then multiply(px, w * h) end
+		if is == 1 then multiply(px, w * h) end
+		if format then
+			own = { words = px, turned = (self.pictures and self.pictures.turned or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, step = format.step, shift_x = format.shift_x,
+				shift_y = format.shift_y, siting_x = format.siting_x, siting_y = format.siting_y, matrix = format.matrix, is_full = format.is_full }
+		end
 		local at, length = numbers[2] or 0, numbers[3] or -1
-		done({ px = px, w = w, h = h, has_alpha = numbers[4] == 1, tick = at, at = at * worker.num / worker.den - self.start,
+		done({ px = px, w = format and format.w or w, h = format and format.h or h, planes = own, has_alpha = is == 1, tick = at, at = at * worker.num / worker.den - self.start,
 			length = length >= 0 and length * worker.num / worker.den or nil })
 	end)
 	return request
@@ -308,40 +325,44 @@ local function tick_at(self, worker, at)
 	return floor(ticks + 1e-6 + math.abs(ticks) * 1e-15)
 end
 
-function Film:picture(at, done, size)
+function Film:picture(at, done, size, takes_planes)
 	--: is(at, Number)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
+	--: is(takes_planes, Optional(Boolean))
 	local worker, its_size = looking(self, size)
-	return show(self, worker, new_request(), "at", tick_at(self, worker, at), its_size, done)
+	return show(self, worker, new_request(), "at", tick_at(self, worker, at), its_size, done, takes_planes)
 end
 
-function Film:key_picture(at, done, size)
+function Film:key_picture(at, done, size, takes_planes)
 	--: is(at, Number)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
+	--: is(takes_planes, Optional(Boolean))
 	local worker, its_size = looking(self, size)
-	return show(self, worker, new_request(), "key", tick_at(self, worker, at), its_size, done)
+	return show(self, worker, new_request(), "key", tick_at(self, worker, at), its_size, done, takes_planes)
 end
 
-function Film:picture_after(picture, done, size)
+function Film:picture_after(picture, done, size, takes_planes)
 	--: is(picture, Picture)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
+	--: is(takes_planes, Optional(Boolean))
 	local worker, its_size = looking(self, size)
-	return show(self, worker, new_request(), "after", picture.tick, its_size, done)
+	return show(self, worker, new_request(), "after", picture.tick, its_size, done, takes_planes)
 end
 
-function Film:picture_before(picture, done, size)
+function Film:picture_before(picture, done, size, takes_planes)
 	--: is(picture, Picture)
 	--: is(done, Shown)
 	--: is(size, Optional(Size))
+	--: is(takes_planes, Optional(Boolean))
 	local worker, its_size = looking(self, size)
 	return show(self, worker, new_request(), "at", picture.tick - 1, its_size, function(found, why)
 		-- Before the first there's none, and then the first is what is seen.
 		if found and found.tick >= picture.tick then return done(nil) end
 		done(found, why)
-	end)
+	end, takes_planes)
 end
 
 function Film:cover(done, size)

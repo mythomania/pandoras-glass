@@ -15,7 +15,8 @@
 --     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.card has it. It overrides graphics.choose()
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
---     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does
+--     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does;
+--       draws(): whether one does now
 --     now_ms(): a monotonic clock, milliseconds
 --     memory: bind.memory
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
@@ -61,6 +62,7 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: files.on_disk's Files
+--     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/everything/page_start.lua says
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
 --     home: the path of the person's own directory
@@ -480,6 +482,7 @@ return function(opts)
 		place_of = place_of,
 		graphics = {
 			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
+			draws = function() return card ~= nil and card:shares(nil, nil) end,
 			choose = function(which, told)
 				--: is(which, String); is(told, Function({ String }, {}))
 				said = told
@@ -560,6 +563,10 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		build_page = function(to)
+			--: is(to, String)
+			return companion.start("everything/page_start.lua", { to })
+		end,
 		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))

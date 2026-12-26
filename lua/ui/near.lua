@@ -11,6 +11,7 @@
 --   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
 --   near.gone: whether the compositor has closed it
 local behinds = require("backdrop.behind")
+local effects = require("backdrop.effects")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local fields = require("ui.field")
@@ -142,12 +143,12 @@ end
 
 function Near:backs(out)
 	--: is(out, List(behinds.Back))
-	local popup, effects = self.popup, self.o.backdrop()
-	if self.gone or #effects == 0 or not popup:ready() then return end
+	local popup, wanted = self.popup, self.o.backdrop()
+	if self.gone or #wanted == 0 or not popup:ready() then return end
 	local left, top, scale = 0, 0, self.win.scale
 	left, top = popup:position()
 	for _, one in ipairs(self.ui:grounds()) do
-		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, w = one.w, h = one.h, round = min(one.round, one.w / 2, one.h / 2), effects = effects }
+		out[#out + 1] = { x = left / scale + one.x, y = top / scale + one.y, w = one.w, h = one.h, round = min(one.round, one.w / 2, one.h / 2), effects = wanted }
 	end
 end
 
@@ -165,6 +166,11 @@ function Near:show()
 		self.w, self.h = self.wants.w, self.wants.h
 		self:put(self.place)
 	end
+	local parts = {} --: is(parts, List(popups.Part))
+	if effects.asks_blur(self.o.backdrop()) then
+		for i, one in ipairs(ui:grounds()) do parts[i] = { x = one.x, y = one.y, w = one.w, h = one.h, round = one.round } end
+	end
+	if popup:blur(parts) then ui.hub.stale = true end
 	local list, changed = ui:frame()
 	if not list then return end
 	popup:show(list, changed)

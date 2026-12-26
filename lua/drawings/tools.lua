@@ -187,7 +187,7 @@ function M.new(o)
 			if now.is == "pen" then
 				if last and abs(p.x - last.x) < APART * at.unit and abs(p.y - last.y) < APART * at.unit then return end
 				points[#points + 1] = p
-			elseif first then points[2] = at.shift and straight(now.is, first, p) or p end
+			elseif first then now.points = { first, at.shift and straight(now.is, first, p) or p } end
 		else return end
 		changed()
 	end, done = function(at)
