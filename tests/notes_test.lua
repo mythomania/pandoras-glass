@@ -1066,6 +1066,21 @@ function CHECKS.moving(world, own, eq)
 	eq(titles(world, own.again()), "", "undone")
 end
 
+-- The first one isn't there now, so the second one gets it.
+function CHECKS_OF.writing_down_somewhere(world, own, eq)
+	local away = { name = "away", write_down = function(_, told) return results.later(world.tools, told, { is = "not now", why = "no network" }) end }
+	local unclear = { name = "unclear", write_down = function(_, told) return results.later(world.tools, told, { is = "unclear", why = "who knows" }) end }
+	local note = world.value(function(told) return notebooks.write_down({ away, own.notebook }, "a thought", told) end)
+	assert(plain(read(world, note)):find("a thought", 1, true), "written")
+	eq(world.ask(function(told) return notebooks.write_down({ unclear, own.notebook }, "another", told) end).is, "unclear", "not twice")
+	eq(world.ask(function(told) return notebooks.write_down({ away }, "another", told) end).is, "not now", "none")
+	eq(#all_notes(world, own.notebook, { words = "another", conditions = {} }), 0, "nowhere")
+	own.put("To do.md", "- [ ] sow \240\159\147\133 2026-12-27\n- [x] reap\n")
+	local list = world.value(notebooks.task_list(own.notebook).list_tasks)
+	eq(#list .. list[1].title .. list[1].due.day.day .. tostring(list[2].is_done), "2sow27true", "tasks as in any list")
+end
+IMPLS_OF.writing_down_somewhere = IMPLS.obsidian
+
 local tests = neighbors.each(support, IMPLS, CHECKS)
 for of, check in pairs(CHECKS_OF) do tests["own_" .. of] = neighbors.each(support, { [of] = IMPLS[of] or IMPLS_OF[of] }, { own = check })["own_" .. of] end
 

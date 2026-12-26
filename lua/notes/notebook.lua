@@ -41,6 +41,9 @@
 -- For any notebook:
 --   notebook.add(notebook, note, told), rename(notebook, note, title, told), remove(notebook, note, told), set(notebook, note, property, told): as the only one with that name
 --   notebook.list_all_tasks(notebook, told)
+--   notebook.task_list(notebook): the same as a tasks.task TaskList, to be seen with all others. A task is added by writing it in a note
+--   notebook.write_down(notebooks, text, told): in the first of these that can now, such as one on this computer after one that is only there with a network. Only "not now" lets it go on to the next: what
+--     is unclear could be written twice. If none can, it's told as the last one did
 --   notebook.properties_of(note): with the title, as finding has it
 local boards = require("boards.board")
 local days = require("times.days")
@@ -158,5 +161,38 @@ function M.list_all_tasks(notebook, told)
 	return steps.running
 end
 --: is_function(M.list_all_tasks, { Notebook, results.Told(List(TaskThere)) }, { Running })
+
+function M.task_list(notebook)
+	--: is(notebook, Notebook)
+	return { name = notebook.name, list_tasks = function(told)
+		return M.list_all_tasks(notebook, function(listed)
+			--: is(listed, results.Result(List(TaskThere)))
+			if listed.is ~= "done" then return told(listed) end
+			local all = {}
+			--: is(all, List(tasks.Task))
+			for i, one in ipairs(listed.value) do all[i] = one.task end
+			told(results.done(all))
+		end)
+	end, add_task = nil, follow_changes = nil, remove_with_all_tasks = nil }
+end
+--: is_function(M.task_list, { Notebook }, { tasks.TaskList })
+
+function M.write_down(all, text, told)
+	--: is(all, List(Notebook)); is(text, String); is(told, results.Told(Note))
+	local steps, at = results.steps(), 0
+	local function go_on(trouble)
+		--: is(trouble, results.Trouble)
+		at = at + 1
+		local own = all[at]
+		if not own then return told(trouble) end
+		steps.now(own.write_down(text, function(result)
+			if result.is == "not now" and not steps.is_stopped() then go_on(result) else told(result) end
+		end))
+	end
+	--: is_function(go_on, { results.Trouble }, {})
+	go_on({ is = "failed", why = "there is nothing to write it down in" })
+	return steps.running
+end
+--: is_function(M.write_down, { List(Notebook), String, results.Told(Note) }, { Running })
 
 return M
