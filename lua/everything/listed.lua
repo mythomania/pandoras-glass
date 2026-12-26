@@ -6,7 +6,7 @@
 --   Listed:
 --     put(items, losses, more): what is there now, in place of what was. more: the address of the next part, or nil
 --     sort(): order() says something else
---     columns() -> those that say something. table(key, keys, menu) -> to be shown; chosen() -> the items that are chosen; items(); count(); losses(); trouble(): why there is no more
+--     columns() -> those that say something. table(key, number, menu) -> to be shown; number: another one for another list at the same place, so that this one doesn't pass for it; chosen() -> the items that are chosen; items(); count(); losses(); trouble(): why there is no more
 local changes = require("things.changes")
 local columns_of = require("everything.columns")
 local controls = require("ui.control")
@@ -25,7 +25,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Options = { types = described.Types, kind = described.Kind, name = String, kept = keeping.Kept, words = words.Words, order = Function({}, { Optional(String) }), open = Function({ Json, Number }, {}), read_more = Function({ String, results.Told(Json) }, {}) }
---: Listed = { put = Function({ List(Json), List(Json), Optional(String) }, {}), sort = Function({}, {}), columns = Function({}, { List(columns_of.Column) }), table = Function({ String, Function({}, { List(things.Item) }) }, { things.Thing }), chosen = Function({}, { List(Json) }), count = Function({}, { Number }), losses = Function({}, { List(Json) }), trouble = Function({}, { Optional(String) }), ask = Function({}, {}), items = Function({}, { List(Json) }), name = String, kind = described.Kind }
+--: Listed = { put = Function({ List(Json), List(Json), Optional(String) }, {}), sort = Function({}, {}), columns = Function({}, { List(columns_of.Column) }), table = Function({ String, Number, Function({}, { List(things.Item) }) }, { things.Thing }), chosen = Function({}, { List(Json) }), count = Function({}, { Number }), losses = Function({}, { List(Json) }), trouble = Function({}, { Optional(String) }), ask = Function({}, {}), items = Function({}, { List(Json) }), name = String, kind = described.Kind }
 
 -- How far from the end the next part is asked for.
 local AHEAD = 60
@@ -39,6 +39,7 @@ function M.new(o)
 	-- By key: which one it is in items; and the keys in the order in which they are shown.
 	local by_key, order, places = {}, {}, {}
 	--: is(by_key, Map(String, Number)); is(order, List(String)); is(places, Map(String, Number))
+	local gone = {} --: is(gone, Map(String, Number))
 
 	local function text_of(item, column)
 		--: is(item, Json)
@@ -77,8 +78,10 @@ function M.new(o)
 				return (by_key[a] or 0) < (by_key[b] or 0)
 			end)
 		end
+		-- What isn't there any more stands where it was, so that the next one takes its place.
+		for key, at in pairs(places) do gone[key] = at end
 		order, places = keys, {}
-		for i, key in ipairs(keys) do places[key] = i end
+		for i, key in ipairs(keys) do places[key], gone[key] = i, nil end
 		noted:wrote("rows")
 	end
 
@@ -133,7 +136,7 @@ function M.new(o)
 	end, index_of = function(key)
 		local at = places[key]
 		if at then return at, true end
-		return 1, false
+		return math.max(1, math.min(gone[key] or 1, #order)), false
 	end, name = function(key)
 		local item, column = items[by_key[key] or 0], shown[1]
 		return item ~= nil and column and text_of(item, column) or key
@@ -150,7 +153,12 @@ function M.new(o)
 		end, sort = sort, count = function()
 			noted:read("rows")
 			return #items
-		end, losses = function() return losses end, trouble = function() return trouble end, ask = function() list:ask() end,
+		end, losses = function() return losses end, trouble = function() return trouble end, ask = function()
+			-- So that one sees where the keys go.
+			local choice, first = o.kept:choice("chosen"), order[1]
+			if not choice.active and first then choice:activate(first) end
+			list:ask()
+		end,
 		columns = function()
 			noted:read("rows")
 			return shown
@@ -163,11 +171,11 @@ function M.new(o)
 			end
 			return out
 		end,
-		table = function(key, menu)
+		table = function(key, number, menu)
 			noted:read("rows")
 			local names = {} --: is(names, List(things.Column))
 			for i, one in ipairs(shown) do names[i] = { name = one.label } end
-			return { kind = "table", key = key, look = look.sheet.table, row_look = look.of("row" .. #shown), name = o.name, columns = names, source = source, shows = #shown .. " " .. (o.order() or ""), list = list, menu = menu,
+			return { kind = "table", key = key, look = look.sheet.table, row_look = look.of("row" .. #shown), name = o.name, columns = names, source = source, shows = number .. " " .. #shown .. " " .. (o.order() or ""), list = list, menu = menu,
 				row = function(row)
 					noted:read("rows")
 					local item, cells = items[by_key[row] or 0], {}

@@ -99,6 +99,8 @@ end
 local function key_down(self, e)
 	--: is(self, ListBox)
 	--: is(e, controls.Key)
+	-- With Alt no key means anything in a list, so it's for what is around it, as Alt+Up for what something is in.
+	if e.alt then return false end
 	local o = self.o
 	local choice, turn, by, other, typed = o.choice, o.asked.turn, e.by, o.key, type_ahead.typed(e)
 	if by then

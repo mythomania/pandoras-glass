@@ -5,7 +5,7 @@
 --     types, known(wanted) -> List(Known): the things a person can choose from where a thing is asked for: those that fit the type `wanted`
 --     kept: ui.kept's, for this form alone; answers: what isn't typed: which checks are on, what was chosen, how many there are of something. Both are all of its state, so whoever keeps
 --       them has a half-filled form again after a new start. Texts of passwords aren't kept
---     changed(): something else is to be shown. send(): Enter in a text of one line
+--     changed(): something else is to be shown. send(): Enter in a text of one line. leave(): Escape in any text
 --   Form: things() -> what to show; value() -> what was filled in, or nil and why not yet; ask(): the first text wants the keys
 local described = require("web.described")
 local keeping = require("ui.kept")
@@ -20,7 +20,7 @@ local M = {}
 --: local Json = json.Json
 --: local Kind = described.Kind
 --: Known = { at = String, text = String, type = String }
---: Options = { kind = Kind, label = String, types = described.Types, known = Function({ String }, { List(Known) }), kept = keeping.Kept, answers = Map(String, String), now_ms = Function({}, { Number }), changed = Function({}, {}), send = Function({}, {}) }
+--: Options = { kind = Kind, label = String, types = described.Types, known = Function({ String }, { List(Known) }), kept = keeping.Kept, answers = Map(String, String), now_ms = Function({}, { Number }), changed = Function({}, {}), send = Function({}, {}), leave = Function({}, {}) }
 --: Form = { things = Function({}, { List(things.Thing) }), value = Function({}, { Optional(Json), Optional(String) }), ask = Function({}, {}) }
 --: Pick = { key = String, text = String }
 
@@ -113,9 +113,9 @@ function M.new(o)
 		--: is(label, String)
 		if kind.is == "text" then
 			labeled(out, path, label, { kind = "field", key = "text", look = kind.holds == "content" and look.long or look.short, label = label, field = field_of(path, kind.holds),
-				done = function(how) if how == "enter" then o.send() end end })
+				done = function(how) if how == "enter" then o.send() elseif how == "escape" then o.leave() end end })
 		elseif kind.is == "number" then
-			labeled(out, path, label, { kind = "field", key = "text", look = look.short, label = label, field = field_of(path, ""), done = function(how) if how == "enter" then o.send() end end })
+			labeled(out, path, label, { kind = "field", key = "text", look = look.short, label = label, field = field_of(path, ""), done = function(how) if how == "enter" then o.send() elseif how == "escape" then o.leave() end end })
 		elseif kind.is == "yes or no" then
 			out[#out + 1] = { kind = "check", key = path, text = label, checked = answers[path] == "yes" and "true" or "false", set = function(is_on) answer(path, is_on and "yes" or nil) end }
 		elseif kind.is == "optional" then
@@ -141,7 +141,7 @@ function M.new(o)
 			out[#out + 1] = { kind = "group", key = path, look = look.several, children = inside }
 		elseif kind.is == "login" then
 			labeled(out, path .. ".user", "User name", { kind = "field", key = "text", look = look.short, label = "User name", field = field_of(path .. ".user", "") })
-			labeled(out, path .. ".password", "Password", { kind = "field", key = "text", look = look.short, label = "Password", field = field_of(path .. ".password", "a password"), done = function(how) if how == "enter" then o.send() end end })
+			labeled(out, path .. ".password", "Password", { kind = "field", key = "text", look = look.short, label = "Password", field = field_of(path .. ".password", "a password"), done = function(how) if how == "enter" then o.send() elseif how == "escape" then o.leave() end end })
 		elseif kind.is == "type" then
 			local own = types[kind.name]
 			if not own then return end

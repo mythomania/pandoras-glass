@@ -66,9 +66,10 @@ program = require("everything.program").new({ reach = require("everything.reach"
 		if not ok then log("What is open couldn't be kept: " .. trouble) end
 	end })
 
-local ok, problem = xpcall(function()
-	program.start()
+local ok, was_shown = xpcall(function()
+	if not program.start() then return false end
 	windows:run()
+	return true
 end, function(e)
 	e = tostring(e)
 	return e:sub(-#INTERRUPTED) == INTERRUPTED and INTERRUPTED or debug.traceback(e, 2)
@@ -76,4 +77,5 @@ end)
 program.finish()
 disk.close()
 free()
-if not ok and problem ~= INTERRUPTED then error(problem, 0) end
+if not ok and was_shown ~= INTERRUPTED then error(was_shown, 0) end
+if ok and not was_shown then os.exit(1) end

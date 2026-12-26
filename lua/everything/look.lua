@@ -30,6 +30,8 @@ local all = {
 	field = { fill = white, line = line, round = 0.5, across = 0.625, down = 0.375, when = { { active = true, ring = accent } } },
 	short = { least_w = 24 },
 	long = { least_w = 36, least_h = 8, most_h = 16 },
+	headline = { lay = { kind = "across", gap = 0.5 }, least_h = 2.4 },
+	beside = { lay = { kind = "across", gap = 0.5 }, before = 1 },
 	doing = { lay = { kind = "across", gap = 0.5 }, fill = over, round = 0.5, across = 0.75, down = 0.375 },
 	went_wrong = { lay = { kind = "across", gap = 0.5 }, fill = color("wrong-soft", 0xfffbe9e7), color = wrong, round = 0.5, across = 0.75, down = 0.375 },
 	main = { lay = { kind = "down", gap = 1 }, across = 1, down = 1 },

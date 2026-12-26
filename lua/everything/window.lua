@@ -21,6 +21,7 @@ local look = require("everything.look")
 local places = require("everything.places")
 local reaching = require("everything.reach")
 local results = require("results")
+local spots = require("ui.place")
 local things = require("ui.things")
 local values = require("web.values")
 local words = require("everything.words")
@@ -40,7 +41,8 @@ local M = {}
 -- What is there. path: in what is kept.
 --: Now = { kind = Kind, value = Json, found = reaching.Found }
 -- A function that is to be called: what it takes is being filled in, or whether it's really meant is asked.
---: Asked = { target = Target, can = described.Can, answers = Map(String, String), problem = Optional(String), is_sent = Boolean, form = Optional(forms.Form) }
+-- others: with which the same is done after it, if there are several; then nothing is taken.
+--: Asked = { others = Optional(List(Asked)), target = Target, can = described.Can, answers = Map(String, String), problem = Optional(String), is_sent = Boolean, form = Optional(forms.Form) }
 --: Doing = { number = Number, label = String, asked = Asked, given = Optional(Json), state = OneOf("running", "done", "failed", "not now", "unclear", "stopped"), why = Optional(String), progress = Optional(results.Progress), stop = Function({}, {}), result = Optional(Place), text = Optional(String) }
 
 local START = "Everything"
@@ -119,7 +121,7 @@ function M.new(o)
 				for _, one in ipairs(record.functions) do
 					if where and type_ and one.name == name then
 						can[one.name] = true
-						asked = { target = { at = where, type = type_, text = text or "", can = can }, can = one, answers = answers, problem = nil, is_sent = false, form = nil }
+						asked = { others = nil, target = { at = where, type = type_, text = text or "", can = can }, can = one, answers = answers, problem = nil, is_sent = false, form = nil }
 					end
 				end
 			end
@@ -134,6 +136,17 @@ function M.new(o)
 	-- Names of lists that functions tell, in the order of the interface; which of them have told something, and what went wrong with others.
 	local told_lists, troubles = {}, {}
 	--: is(told_lists, List(String)); is(troubles, Map(String, String))
+
+	-- Where the page that was left stood, until it's there again.
+	local stood = before and kept:place("/main/all"):out() --: is(stood, Optional(spots.At))
+	-- What comes next is a thing's first page, which has begun while only the way to it was there.
+	local function begin()
+		if now then return end
+		kept:forget("/main")
+		local there = stood
+		if there then kept:place("/main/all"):set(there) end
+		stood = nil
+	end
 
 	local function place() return stack[at] or places.start end
 	--: is_function(place, {}, { Place })
@@ -288,14 +301,16 @@ function M.new(o)
 		program.wake(function() if mine == token and not is_closed then load(true) end end, program.now_ms() + AGAIN_MS)
 	end
 
-	-- is_again: what is seen stays until the new is there.
-	function load(is_again)
+	-- is_again: what is seen stays until the new is there. is_same: also here, as it's the same thing that is somewhere else now.
+	function load(is_again, is_same)
 		--: is(is_again, Boolean)
+		--: is(is_same, Optional(Boolean))
 		local here = place()
 		if not is_again then
 			token = token + 1
 			stop_all()
-			now, trouble, follows, lists, told_lists, troubles = nil, nil, false, {}, {}, {}
+			if not is_same then now = nil end
+			trouble, follows, lists, told_lists, troubles = nil, false, {}, {}, {}
 			o.titled(title())
 		end
 		local mine = token
@@ -312,7 +327,8 @@ function M.new(o)
 			if result.is ~= "done" then return wrong(result) end
 			local found = result.value
 			if here.at == "" then
-				now, trouble = { kind = { is = "type", name = found.type }, value = found.value, found = found }, nil
+				begin()
+			now, trouble = { kind = { is = "type", name = found.type }, value = found.value, found = found }, nil
 				local lines, all = {}, program.opened()
 				--: is(lines, List(Json))
 				for i, one in ipairs(all) do
@@ -346,12 +362,14 @@ function M.new(o)
 						stack[at] = places.of(address)
 						return load(false)
 					end
+					begin()
 					now, trouble = { kind = own, value = there, found = found }, nil
 					find_lists(own, there, {}, title(), 0)
 					tell()
 				end)
 				return
 			end
+			begin()
 			now, trouble = { kind = { is = "type", name = found.type }, value = found.value, found = found }, nil
 			find_lists(now.kind, found.value, {}, title(), 0)
 			local can = names_of(found.value)
@@ -399,13 +417,16 @@ function M.new(o)
 		wants_keys = true
 		while #stack > BACK do table.remove(stack, 1) end
 		at = #stack
+		-- Another thing is seen from its beginning.
+		stood = nil
+		kept:forget("/list")
 		load(false)
 	end
 	local function move(by)
 		--: is(by, Number)
 		local to = at + by
 		if not stack[to] then return end
-		at, wants_keys = to, true
+		at, wants_keys, stood = to, true, nil
 		load(false)
 	end
 
@@ -417,6 +438,13 @@ function M.new(o)
 		return words.label(can.name) .. (target.text ~= "" and target.text ~= START and ": " .. target.text or "")
 	end
 	--: is_function(label_of, { Target, described.Can }, { String })
+
+	local function label_of_asked(one)
+		--: is(one, Asked)
+		local others = one.others
+		return others and ("%s: %d things"):format(words.label(one.can.name), #others + 1) or label_of(one.target, one.can)
+	end
+	--: is_function(label_of_asked, { Asked }, { String })
 
 	-- What came of it, in short.
 	local function short(kind, value)
@@ -431,9 +459,24 @@ function M.new(o)
 	end
 	--: is_function(short, { Kind, Json }, { Optional(String) })
 
+	-- Where something was asked, which gets the keys again when all dialogs about it are closed: the list, if it was in a menu, as that is gone by then, or else what had them.
+	local came_from, had_keys = nil, nil --: is(came_from, Optional(listed.Listed)); is(had_keys, Optional(String))
+	local function give_back()
+		local list, name = came_from, had_keys
+		came_from, had_keys = nil, nil
+		if list then list.ask() elseif name then kept:state():ask(name) end
+	end
+	local function comes_from(list)
+		--: is(list, Optional(listed.Listed))
+		local focus = kept:focus()
+		came_from, had_keys = list, not list and focus and focus.path or nil
+	end
+	--: is_function(comes_from, { Optional(listed.Listed) }, {})
+
 	local function close_form()
 		asked = nil
 		kept:forget("form")
+		give_back()
 		tell()
 	end
 
@@ -449,8 +492,16 @@ function M.new(o)
 		reach.find(beside, function(result)
 			if mine ~= token or is_closed then return end
 			stack[at] = places.of(result.is == "done" and beside or address)
-			load(false)
+			load(false, true)
 		end)
+	end
+
+	local function forget(doing)
+		--: is(doing, Doing)
+		local left = {} --: is(left, List(Doing))
+		for _, other in ipairs(doings) do if other ~= doing then left[#left + 1] = other end end
+		doings = left
+		tell()
 	end
 
 	local function perform(one, given)
@@ -458,18 +509,83 @@ function M.new(o)
 		--: is(given, Optional(Json))
 		local target, can = one.target, one.can
 		last_number = last_number + 1
-		local doing = { number = last_number, label = label_of(target, can), asked = one, given = given, state = "running", why = nil, progress = nil, stop = function() end, result = nil, text = nil }
+		local doing = { number = last_number, label = label_of_asked(one), asked = one, given = given, state = "running", why = nil, progress = nil, stop = function() end, result = nil, text = nil }
 		--: is(doing, Doing)
 		-- What went well before is no news any more.
 		local left = {} --: is(left, List(Doing))
 		for _, other in ipairs(doings) do if other.state ~= "done" and other.label ~= doing.label or other.state == "running" then left[#left + 1] = other end end
 		left[#left + 1] = doing
 		doings = left
+		local others = one.others
+		if others then
+			local all, wrong, roots = { one, unpack(others) }, {}, {}
+			--: is(all, List(Asked)); is(wrong, List(Asked)); is(roots, Set(String))
+			local is_halted = false
+			local worst = nil --: is(worst, Optional(OneOf("failed", "not now", "unclear")))
+			local function finish(from)
+				--: is(from, Number)
+				for i = from, #all do wrong[#wrong + 1] = all[i] end
+				local first = table.remove(wrong, 1)
+				doing.text = ("%d of %d"):format(first and #all - #wrong - 1 or #all, #all)
+				if first then
+					-- Only those are left to be tried again.
+					local again = { others = #wrong > 0 and wrong or nil, target = first.target, can = first.can, answers = first.answers, problem = nil, is_sent = false, form = nil } --: is(again, Asked)
+					doing.asked = again
+				end
+				for root in pairs(roots) do program.changed(root) end
+				tell()
+			end
+			local function step(i)
+				--: is(i, Number)
+				local its = all[i]
+				if not its then
+					doing.state = worst or "done"
+					return finish(i)
+				end
+				doing.text = ("%d of %d"):format(i - 1, #all)
+				noted:wrote("page")
+				-- Not from inside: many that answer at once would go deeper each time.
+				local function go_on() program.wake(function()
+					if is_closed then return end
+					if is_halted and all[i + 1] then
+						doing.state = "stopped"
+						return finish(i + 1)
+					end
+					step(i + 1)
+				end, program.now_ms()) end
+				local run = reach.call(its.target.at, its.can.name, nil, function(result)
+					roots[root_of(its.target.at)] = true
+					if result.is == "done" then go_on()
+					elseif result.is == "stopped" then
+						doing.state = "stopped"
+						finish(i)
+					else
+						-- Of several that went wrong, the worst counts: nobody knowing is worse than nothing having happened.
+						if worst ~= "unclear" then worst = result.is end
+						doing.why = (doing.why and doing.why .. " " or "") .. its.target.text .. ": " .. results.why(result)
+						wrong[#wrong + 1] = its
+						go_on()
+					end
+				end)
+				doing.stop = function()
+					is_halted = true
+					run.stop()
+				end
+			end
+			return step(1)
+		end
+		one.is_sent = true
 		local run = reach.call(target.at, can.name, given, function(result)
-			doing.state = result.is
+			doing.state, one.is_sent = result.is, false
 			if result.is ~= "done" then
 				if result.is == "stopped" then return tell() end
 				doing.why = results.why(result)
+				-- As long as the form is there, it's said in it. Whether to do something again that may have happened, is asked below it.
+				local is_open = asked == one
+				if is_open and doing.state ~= "unclear" then
+					one.problem = doing.why
+					forget(doing)
+				elseif is_open then close_form() end
 				-- Something of it can have happened.
 				program.changed(root_of(target.at))
 				return tell()
@@ -526,8 +642,10 @@ function M.new(o)
 		--: is(one, Asked)
 		--: is(given, Optional(Json))
 		if one.can.does == "reads" then return read(one, given) end
-		if one.can.destroys then
-			sure = { target = one.target, can = one.can, answers = one.answers, problem = nil, is_sent = false, form = one.form }
+		local destroys = one.can.destroys
+		for _, other in ipairs(one.others or {}) do destroys = destroys or other.can.destroys end
+		if destroys then
+			sure = { others = one.others, target = one.target, can = one.can, answers = one.answers, problem = nil, is_sent = false, form = one.form }
 			return tell()
 		end
 		perform(one, given)
@@ -547,7 +665,7 @@ function M.new(o)
 		--: is(one, Asked)
 		local known, takes = one.form, one.can.takes
 		if known or not takes then return known end
-		local new = forms.new({ kind = takes, label = words.label(one.can.name), types = types, known = program.find_known, kept = kept:under("form"), answers = one.answers, now_ms = program.now_ms, changed = tell, send = send })
+		local new = forms.new({ kind = takes, label = words.label(one.can.name), types = types, known = program.find_known, kept = kept:under("form"), answers = one.answers, now_ms = program.now_ms, changed = tell, send = send, leave = close_form })
 		one.form = new
 		return new
 	end
@@ -557,7 +675,7 @@ function M.new(o)
 		--: is(target, Target)
 		--: is(can, described.Can)
 		local answers = {} --: is(answers, Map(String, String))
-		local one = { target = target, can = can, answers = answers, problem = nil, is_sent = false, form = nil } --: is(one, Asked)
+		local one = { others = nil, target = target, can = can, answers = answers, problem = nil, is_sent = false, form = nil } --: is(one, Asked)
 		if not can.takes then return start(one, nil) end
 		kept:forget("form")
 		asked = one
@@ -599,18 +717,25 @@ function M.new(o)
 		--: is(key, String)
 		local all = {} --: is(all, List(Thing))
 		for i, one in ipairs(functions_of(target)) do
-			all[i] = { kind = "button", key = one.name, look = place().at == "" and i == 1 and look.sheet.first or nil, text = written(one), press = function() act(target, one) end }
+			all[i] = { kind = "button", key = one.name, look = place().at == "" and i == 1 and look.sheet.first or nil, text = written(one), press = function()
+				comes_from(nil)
+				act(target, one)
+			end }
 		end
 		if #all > 0 then out[#out + 1] = { kind = "group", key = key, look = look.sheet.actions, children = all } end
 	end
 
-	local function items_of(target)
+	local function items_of(target, list)
 		--: is(target, Target)
+		--: is(list, listed.Listed)
 		local all = {} --: is(all, List(things.Item))
-		for i, one in ipairs(functions_of(target)) do all[i] = { key = one.name, text = written(one), press = function() act(target, one) end } end
+		for i, one in ipairs(functions_of(target)) do all[i] = { key = one.name, text = written(one), press = function()
+			comes_from(list)
+			act(target, one)
+		end } end
 		return all
 	end
-	--: is_function(items_of, { Target }, { List(things.Item) })
+	--: is_function(items_of, { Target, listed.Listed }, { List(things.Item) })
 
 	-- What can be done with the lines that are chosen.
 	local function menu_of(list)
@@ -636,7 +761,7 @@ function M.new(o)
 			if #chosen == 1 and target then
 				local to = places.of(target.at)
 				all = { { key = "open", text = "Open", press = function() go(to) end }, { key = "window", text = "Open in a new window", press = function() program.open_window(to) end } }
-				for i, one in ipairs(items_of(target)) do
+				for i, one in ipairs(items_of(target, list)) do
 					if i == 1 then one.line = true end
 					all[#all + 1] = one
 				end
@@ -645,22 +770,34 @@ function M.new(o)
 						local inner, value = columns.type_name(field.kind), values.fields(item)[field.name]
 						local deeper = inner and value ~= nil and target_of(inner, value, target.text) or nil
 						if deeper then
-							local own = items_of(deeper)
+							local own = items_of(deeper, list)
 							if #own > 0 then all[#all + 1] = { key = "in " .. field.name, text = words.label(field.name), line = true, items = function() return own end } end
 						end
 					end
 				end
 				return all
 			end
-			-- Of several, what can be done with each without asking for anything.
+			-- Of several, what each of them can without asking for anything. The same name can mean more in one of them, so each has its own.
 			for _, one in ipairs(target and functions_of(target) or {}) do
-				local targets = {} --: is(targets, List(Target))
+				local each = {} --: is(each, List(Asked))
 				for _, other in ipairs(chosen) do
 					local its = target_of(type_, other, short(list.kind, other) or "")
-					if its and its.can[one.name] then targets[#targets + 1] = its end
+					for _, can in ipairs(its and functions_of(its) or {}) do
+						if its and can.name == one.name and not can.takes and can.does ~= "reads" then
+							local answers = {} --: is(answers, Map(String, String))
+							each[#each + 1] = { others = nil, target = its, can = can, answers = answers, problem = nil, is_sent = false, form = nil }
+						end
+					end
 				end
-				if #targets == #chosen and not one.takes and one.does ~= "reads" and not one.destroys then
-					all[#all + 1] = { key = one.name, text = ("%s (%d)"):format(written(one), #targets), press = function() for _, its in ipairs(targets) do act(its, one) end end }
+				if #each == #chosen then
+					all[#all + 1] = { key = one.name, text = ("%s (%d)"):format(written(one), #each), press = function()
+						local first = table.remove(each, 1)
+						if first then
+							first.others = each
+							comes_from(list)
+							start(first, nil)
+						end
+					end }
 				end
 			end
 			if #all == 0 then all[1] = { key = "none", text = "Nothing that can be done with all of them at once", off = true } end
@@ -693,7 +830,7 @@ function M.new(o)
 		--: is(list, listed.Listed)
 		if list.count() == 0 then out[#out + 1] = { kind = "text", key = "empty", look = rule("note"), text = "Nothing is in it." } else
 			out[#out + 1] = head_of(list)
-			out[#out + 1] = list.table("table " .. path, menu_of(list))
+			out[#out + 1] = list.table("table " .. path, at, menu_of(list))
 		end
 		add_losses(out, list.losses())
 		local why = list.trouble()
@@ -747,6 +884,8 @@ function M.new(o)
 					if one == nil or values.is_nil(one) or not bare then continue end
 					local label = field.name == "is" and "Kind" or words.label(field.name)
 					local line = program.words.of(field.name, one)
+					-- That is the heading already.
+					if deep == 0 and #path == 0 and line == text then continue end
 					local is_long = type(one) == "string" and (#one > 200 or one:find("\n") ~= nil or not json.is_utf8(one))
 					if line and not is_long then
 						out[#out + 1] = { kind = "group", key = field.name, look = look.sheet.field_line, children = { { kind = "text", key = "label", look = rule("label"), text = label }, { kind = "text", key = "value", look = rule("value"), text = line } } }
@@ -774,19 +913,15 @@ function M.new(o)
 		else out[#out + 1] = { kind = "text", key = "value", text = program.words.of("", value) or "" } end
 	end
 
-	local function doing_of(one)
+	-- is_beside: in a line that is there anyway.
+	local function doing_of(one, is_beside)
 		--: is(one, Doing)
+		--: is(is_beside, Boolean)
 		local progress, text = one.progress, one.label
 		--: is(text, String)
 		local all = {} --: is(all, List(Thing))
-		local function forget()
-			local left = {} --: is(left, List(Doing))
-			for _, other in ipairs(doings) do if other ~= one then left[#left + 1] = other end end
-			doings = left
-			tell()
-		end
 		local function again()
-			forget()
+			forget(one)
 			if one.asked.can.takes then
 				asked = one.asked
 				one.asked.problem = one.why
@@ -795,7 +930,7 @@ function M.new(o)
 			start(one.asked, one.given)
 		end
 		if one.state == "running" then
-			text = text .. " …"
+			text = text .. " …" .. (one.text and " " .. one.text or "")
 			if progress then
 				local total = progress.total
 				local function count(number)
@@ -808,20 +943,21 @@ function M.new(o)
 			all[1] = { kind = "button", key = "stop", text = "Stop", press = one.stop }
 		else
 			local why = one.why and ": " .. one.why or ""
+			if one.text and one.state ~= "done" then why = " with all of them, only with " .. one.text .. why end
 			if one.state == "done" then text = text .. " — done" .. (one.text and one.text ~= one.asked.target.text and ": " .. one.text or "")
-			elseif one.state == "stopped" then text = text .. " — stopped, and nothing was done"
+			elseif one.state == "stopped" then text = text .. (one.text and " — stopped: done with " .. one.text or " — stopped, and nothing was done")
 			elseif one.state == "failed" then text = text .. " — this didn't work" .. why
 			elseif one.state == "not now" then text = text .. " — not possible at the moment" .. why
 			else text = text .. " — nobody knows whether this happened" .. why .. ". Doing it again could be doing it twice." end
 			local result = one.result
 			if result and places.key(result) ~= places.key(place()) then all[#all + 1] = { kind = "button", key = "show", text = "Show it", press = function() go(result) end } end
 			if one.state ~= "done" then all[#all + 1] = { kind = "button", key = "again", text = one.asked.can.takes and "Change it and try again" or "Try again", press = again } end
-			all[#all + 1] = { kind = "button", key = "forget", text = "OK", label = "OK, hide this", press = forget }
+			all[#all + 1] = { kind = "button", key = "forget", text = "OK", label = "OK, hide this", press = function() forget(one) end }
 		end
 		table.insert(all, 1, { kind = "text", key = "said", text = text, live = one.state == "failed" and "alert" or "status", done = progress and progress.total and one.state == "running" and math.min(1, progress.done / math.max(1, progress.total)) or nil, label = one.label })
-		return { kind = "group", key = "doing" .. one.number, look = (one.state == "running" or one.state == "done" or one.state == "stopped") and look.sheet.doing or look.sheet.went_wrong, children = all }
+		return { kind = "group", key = "doing" .. one.number, look = is_beside and look.sheet.beside or (one.state == "running" or one.state == "done" or one.state == "stopped") and look.sheet.doing or look.sheet.went_wrong, children = all }
 	end
-	--: is_function(doing_of, { Doing }, { Thing })
+	--: is_function(doing_of, { Doing, Boolean }, { Thing })
 
 	local function dialogs()
 		local all, one, other = {}, asked, sure
@@ -832,7 +968,7 @@ function M.new(o)
 			for _, thing in ipairs(form and form.things() or {}) do children[#children + 1] = thing end
 			children[#children + 1] = { kind = "text", key = "problem", look = rule("trouble"), text = one.problem or "", live = "alert" }
 			children[#children + 1] = { kind = "group", key = "answers", look = look.sheet.answers, children = {
-				{ kind = "button", key = "send", look = look.sheet.first, text = one.is_sent and "Looking…" or words.label(one.can.name), off = one.is_sent, press = send },
+				{ kind = "button", key = "send", look = look.sheet.first, text = one.is_sent and "One moment…" or words.label(one.can.name), off = one.is_sent, press = send },
 				{ kind = "button", key = "cancel", text = "Cancel", press = close_form },
 			} }
 			all[1] = { kind = "dialog", key = "form", look = look.sheet.dialog, name = label_of(one.target, one.can), open = sure == nil, close = close_form, children = children }
@@ -840,10 +976,15 @@ function M.new(o)
 		if other then
 			local function no()
 				sure = nil
+				if not asked then give_back() end
 				tell()
 			end
+			local which, more = other.target.text, other.others or {}
+			for i, its in ipairs(more) do if i < 10 then which = which .. ", " .. its.target.text end end
+			if #more > 9 then which = ("%s, and %d more"):format(which, #more - 9) end
 			all[#all + 1] = { kind = "dialog", key = "sure", look = look.sheet.dialog, name = "Really?", open = true, close = no, children = {
-				{ kind = "heading", key = "title", look = rule("title"), text = label_of(other.target, other.can) },
+				{ kind = "heading", key = "title", look = rule("title"), text = label_of_asked(other) },
+				{ kind = "text", key = "which", look = rule("note"), text = which },
 				{ kind = "text", key = "what", text = "What is gone after this can't be brought back from here." },
 				{ kind = "group", key = "answers", look = look.sheet.answers, children = {
 					{ kind = "button", key = "no", text = "Leave it as it is", press = no },
@@ -854,6 +995,7 @@ function M.new(o)
 						if form then given = form.value() end
 						-- The form belongs to what was asked before.
 						perform(asked and asked.form == form and form and asked or other, given)
+						if not asked then give_back() end
 					end },
 				} },
 			} }
@@ -914,6 +1056,10 @@ function M.new(o)
 				way[#way + 1] = to and { kind = "button", key = "crumb" .. i, look = look.sheet.crumb, text = one.text, press = function() go(to) end } or { kind = "text", key = "crumb" .. i, text = one.text }
 			end
 		end
+		-- What went well stands where there is room for it anyway: nothing has to move for it.
+		local heading, last_doing = { { kind = "heading", key = "here", look = rule("here"), text = title() } }, doings[#doings] --: is(heading, List(Thing))
+		local is_beside = last_doing ~= nil and last_doing.state == "done"
+		if last_doing and is_beside then heading[2] = doing_of(last_doing, true) end
 		local top = { { kind = "group", key = "bar", look = look.sheet.bar, children = {
 			{ kind = "group", key = "steps", look = look.sheet.steps, children = {
 				{ kind = "button", key = "back", text = "Back", off = at <= 1, press = function() move(-1) end, keys = { "alt+left" } },
@@ -921,7 +1067,7 @@ function M.new(o)
 				{ kind = "button", key = "more", text = "Window", menu = menu },
 			} },
 			{ kind = "group", key = "way", look = look.sheet.way, children = way },
-		} }, { kind = "heading", key = "here", look = rule("here"), text = title() } } --: is(top, List(Thing))
+		} }, { kind = "group", key = "heading", look = look.sheet.headline, children = heading } } --: is(top, List(Thing))
 		local out, own, only = {}, now, nil
 		--: is(out, List(Thing)); is(only, Optional(listed.Listed))
 		if own and not place().name then
@@ -929,7 +1075,7 @@ function M.new(o)
 			local target = type_ and target_of(type_, own.value, title())
 			if target then buttons(top, target, "actions") end
 		end
-		for _, one in ipairs(doings) do top[#top + 1] = doing_of(one) end
+		for _, one in ipairs(doings) do if not (is_beside and one == last_doing) then top[#top + 1] = doing_of(one, false) end end
 		if own then
 			if place().at ~= "" then add_value(out, own.kind, own.value, NONE, title(), 0) end
 			local shown = {} --: is(shown, List(String))
@@ -970,7 +1116,7 @@ function M.new(o)
 			for _, one in ipairs(out) do top[#top + 1] = one end
 			top[#top + 1] = { kind = "group", key = "sorting", look = look.sheet.actions, children = { sorting(only), { kind = "text", key = "count", look = rule("note"), text = ("%d in it"):format(only.count()) } } }
 			top[#top + 1] = head_of(only)
-			result.main = only.table("list", menu_of(only))
+			result.main = only.table("list", at, menu_of(only))
 		end
 		return result
 	end

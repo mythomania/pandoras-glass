@@ -3,7 +3,7 @@
 --   program.new(options) -> Program_; options:
 --     reach, begins, words: as everything.window has them; windows: ui.window's; person, frame: as those take them
 --     saved: what was kept, as JSON, or nil. keep(text): keeps it. now_ms, wake: as linux.system has them. log(message)
---   Program_: start(): the windows as they were left, or a first one. open(): one more, as somebody has started the program again. finish(): keeps what isn't kept yet
+--   Program_: start() -> whether there is a window: those that were left, or a first one. open(): one more, as somebody has started the program again. finish(): keeps what isn't kept yet
 --
 -- A window that a person closes is gone. The last one isn't: it's there again at the next start, as closing it is how the program is ended.
 local elements = require("ui.elements")
@@ -22,7 +22,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Options = { reach = reaching.Reach, begins = Map(String, String), words = words.Words, windows = keeping_open.Windows, person = elements.Person, frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), saved = Optional(Json), keep = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
---: Program = { start = Function({}, {}), open = Function({}, {}), finish = Function({}, {}) }
+--: Program = { start = Function({}, { Boolean }), open = Function({}, {}), finish = Function({}, {}) }
 --: One = { window = windows.Window, opened = Optional(keeping_open.Opened) }
 
 -- So long after a change it's kept.
@@ -35,6 +35,8 @@ function M.new(o)
 	-- As the last window was when it was closed.
 	local last = nil --: is(last, Optional(Json))
 	local left = {} --: is(left, List(Json))
+	-- Those that couldn't be shown this time, as without a compositor, and are to be there the next time.
+	local not_shown = {} --: is(not_shown, List(Json))
 
 	local saved = o.saved
 	attempt(function()
@@ -57,6 +59,7 @@ function M.new(o)
 		for name, label in pairs(orders) do by[name] = label end
 		for i, one in ipairs(all) do open[i] = one.window.out() end
 		if #open == 0 and last ~= nil then open[1] = last end
+		for _, one in ipairs(not_shown) do open[#open + 1] = one end
 		local text, why = attempt(function()
 			return json.write_any({ is = "object", fields = { opened = { is = "list", items = lines }, orders = { is = "object", fields = by }, windows = { is = "list", items = open } } })
 		end)
@@ -150,6 +153,7 @@ function M.new(o)
 			end })
 		if not new then
 			table.remove(all)
+			not_shown[#not_shown + 1] = before
 			window.closed()
 			return o.log(why or "there is no window")
 		end
@@ -161,7 +165,8 @@ function M.new(o)
 
 	return { start = function()
 		for _, one in ipairs(left) do open_window(places.start, one) end
-		if #all == 0 then open_window(places.start, nil) end
+		if #left == 0 then open_window(places.start, nil) end
+		return #all > 0
 	end, open = function() open_window(places.start, nil) end, finish = function()
 		if not is_ending then keep() end
 	end }
