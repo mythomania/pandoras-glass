@@ -214,8 +214,7 @@ local function run(sys, fonts, path, log)
 		end
 	end
 
-	local function draw(surface, at)
-		--: is(surface, raster.Surface)
+	local function draw(at)
 		--: is(at, Number)
 		local list = display_list.new()
 		local w, h, scale = win.w / win.scale, win.h / win.scale, win.scale
@@ -239,8 +238,7 @@ local function run(sys, fonts, path, log)
 		list:round_rect(left, h - BAR / 2 - 3, long, 6, 3, GROOVE)
 		if length > 0 then list:round_rect(left, h - BAR / 2 - 3, math.max(6, long * math.min(1, at / length)), 6, 3, DONE) end
 		list:text(layout.new(clock(at) .. " / " .. clock(length), style), left + long + 12, h - BAR + 8, TEXT)
-		list:replay(surface, 0, 0, scale, sys.glyphs)
-		win:present({ { 0, 0, win.w, win.h } })
+		win:show(list, { { 0, 0, win.w, win.h } })
 	end
 
 	local function toggle()
@@ -351,11 +349,8 @@ local function run(sys, fonts, path, log)
 			end
 			-- Nothing is drawn as long as everything stays as it is.
 			if is_dirty or shown ~= drawn or math.floor(at) ~= drawn_second then
-				local surface = win:buffer()
-				if surface then
-					draw(surface, at)
-					drawn, drawn_second, is_dirty = shown, math.floor(at), false
-				end
+				draw(at)
+				drawn, drawn_second, is_dirty = shown, math.floor(at), false
 			end
 		end
 		for _, e in ipairs(win:poll(-1)) do handle(e) end

@@ -1,6 +1,8 @@
 -- Windows (window.window), on the compositor of tests/compositor.lua.
 local keyboard = require("input.keyboard")
 local latin1 = require("window.latin1")
+local lists = require("draw.list")
+local raster = require("draw.raster")
 local support = ...
 local xkb = require("input.xkb")
 local wire = require("wayland.wire")
@@ -31,7 +33,6 @@ function T.frames_are_paced()
 	win:poll(0)
 	draw(win)
 	eq(win:ready(), false, "a frame is on its way")
-	eq(win:buffer(), nil)
 	eq(#win:poll(0), 0)
 	comp:frame()
 	assert(pick(win:poll(-1), "frame"), "the compositor wants the next")
@@ -43,19 +44,18 @@ end
 function T.a_buffer_shows_the_picture()
 	local comp = compositor.new()
 	local win = comp:open({ width = 9, height = 7 })
-	local random = 1
+	local random, list, s = 1, nil, nil
 	local function pick_one(n)
 		random = random * 48271 % 2147483647
 		return random % n
 	end
 	for i = 1, 60 do
 		if i == 40 then comp:configure(5, 11) win:poll(0) end
-		local s = win:buffer()
-		if not s then
+		if not win:ready() then
 			comp:release()
 			win:poll(0)
-			s = win:buffer()
 		end
+		if i == 1 or i == 40 then list, s = lists.new(), raster.new(support.memory, win.w, win.h) end
 		local before, rects = comp:shown(), {}
 		local was = before and before:bytes():text(0, before:size() * 4)
 		for r = 1, i % 40 == 1 and 1 or pick_one(3) + 1 do
@@ -63,12 +63,14 @@ function T.a_buffer_shows_the_picture()
 			local x1, y1 = x0 + 1 + pick_one(s.w - x0), y0 + 1 + pick_one(s.h - y0)
 			if i == 1 or i == 40 then x0, y0, x1, y1 = 0, 0, s.w, s.h end
 			rects[r] = { x0, y0, x1, y1 }
-			for y = y0, y1 - 1 do
-				for x = x0, x1 - 1 do s.px:set(y * s.stride + x, i * 1000 + pick_one(1000)) end
-			end
+			local more = lists.new()
+			more:group(list, {})
+			more:fill(x0, y0, x1 - x0, y1 - y0, 0xff000000 + i * 1000 + pick_one(1000))
+			list = more
 		end
 		eq(before and before:bytes():text(0, before:size() * 4), was, "what is shown while frame " .. i .. " is drawn")
-		win:present(rects)
+		list:replay(s, 0, 0, 1, support.glyphs())
+		win:show(list, rects)
 		local shown = comp:shown()
 		assert(shown ~= before, "another buffer")
 		eq(shown:bytes():text(0, s.w * s.h * 4), s.px:bytes():text(0, s.w * s.h * 4), "frame " .. i)
@@ -80,14 +82,14 @@ end
 
 function T.a_buffer_holds_the_last_frame()
 	local comp = compositor.new()
-	local win = comp:open({ width = 10, height = 10 })
+	local win, list = comp:open({ width = 10, height = 10 }), lists.new()
 	for i = 1, 6 do
-		local s = win:buffer()
-		if i > 1 then
-			for x = 0, i - 2 do eq(s.px:get(x), x + 1, "pixel " .. x .. " of frame " .. i) end
-		end
-		s.px:set(i - 1, i)
-		win:present({ { i - 1, 0, i, 1 } })
+		local more = lists.new()
+		more:group(list, {})
+		more:fill(i - 1, 0, 1, 1, 0xff000000 + i)
+		list = more
+		win:show(list, { { i - 1, 0, i, 1 } })
+		for x = 0, i - 1 do eq(comp:shown():get(x) % 2 ^ 24, x + 1, "pixel " .. x .. " of frame " .. i) end
 		comp:frame()
 		comp:release()
 		win:poll(0)

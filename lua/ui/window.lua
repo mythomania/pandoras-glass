@@ -14,13 +14,12 @@ local changes = require("things.changes")
 local controls = require("ui.control")
 local editor = require("text.editor")
 local elements = require("ui.elements")
-local images = require("text.glyphs")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
 local places = require("window.places")
 local popped = require("ui.popped")
-local raster = require("draw.raster")
+local display = require("draw.list")
 local selections = require("window.selections")
 local text_input = require("window.text_input")
 local things = require("ui.things")
@@ -35,7 +34,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
@@ -74,42 +73,20 @@ local function edge_at(x, y, w, h)
 	return edge ~= "" and edge or nil
 end
 
--- A smaller picture of x, y, w, h in image (its pixels), at most ALONG pixels of a surface with `scale` large -> its size, and a function that draws it.
-local function along_of(image, x, y, w, h, scale)
-	--: is(image, raster.Image)
+-- What of a list lies in x, y, w, h, at most ALONG large.
+local function along_of(list, x, y, w, h)
+	--: is(list, display.DisplayList)
 	--: is(x, Number)
 	--: is(y, Number)
 	--: is(w, Number)
 	--: is(h, Number)
-	--: is(scale, Number)
-	x, y = max(0, floor(x)), max(0, floor(y))
-	w, h = min(ceil(w), image.w - x), min(ceil(h), image.h - y)
-	if w < 1 or h < 1 then return nil end
-	local smaller = max(1, w / (ALONG * scale), h / (ALONG * scale))
-	local out_w, out_h = max(1, floor(w / smaller)), max(1, floor(h / smaller))
-	return { w = out_w / scale, h = out_h / scale, draw = function(s)
-		--: is(s, raster.Surface)
-		local from, to = image.px, s.px
-		for row = 0, min(out_h, s.h) - 1 do
-			local y0 = y + floor(row * smaller)
-			local y1 = max(y0 + 1, y + floor((row + 1) * smaller))
-			for column = 0, min(out_w, s.w) - 1 do
-				local x0 = x + floor(column * smaller)
-				local x1 = max(x0 + 1, x + floor((column + 1) * smaller))
-				local a, r, g, b, count = 0, 0, 0, 0, (x1 - x0) * (y1 - y0)
-				for v = y0, y1 - 1 do
-					for u = x0, x1 - 1 do
-						local c = from:get(v * image.w + u)
-						a, r, g, b = a + rshift(c, 24), r + band(rshift(c, 16), 255), g + band(rshift(c, 8), 255), b + band(c, 255)
-					end
-				end
-				to:set(row * s.stride + column, bor(lshift(floor(a / count), 24), lshift(floor(r / count), 16), lshift(floor(g / count), 8), floor(b / count)))
-			end
-		end
-	end }
+	if w <= 0 or h <= 0 then return nil end
+	local by = 1 / max(1, w / ALONG, h / ALONG)
+	local small = display.new()
+	small:group(list, { within = { x = x, y = y, w = w, h = h }, map = { by, 0, 0, by, -x * by, -y * by } })
+	return { w = ceil(w * by), h = ceil(h * by), list = small }
 end
---: extends(raster.Surface, raster.Image)
---: is_function(along_of, { raster.Image, Number, Number, Number, Number, Number }, { Optional(windows.Icon) })
+--: is_function(along_of, { display.DisplayList, Number, Number, Number, Number }, { Optional(windows.Icon) })
 
 -- The editor's own tables for what an input method says.
 local function update_of(e)
@@ -164,8 +141,11 @@ local function open_one(system, o, where)
 		return o.root(given)
 	end
 	local passing = o.passing
-	local ui = tree.new({ clear = o.bare, opens = true, person = o.person, glyphs = system.glyphs, kept = o.kept, root = root,
+	local ui = tree.new({ opens = true, person = o.person, kept = o.kept, root = root,
 		w = win.w / win.scale, h = win.h / win.scale, scale = win.scale })
+	-- What was shown last
+	local seen = nil
+	--: is(seen, Optional(display.DisplayList))
 	local input = inputs.new(ui, system.now_ms, {
 		set = function(which, text) win:set_clipboard(which, text) end,
 		get = function(which, fn) win:get_clipboard(which, fn) end,
@@ -174,11 +154,10 @@ local function open_one(system, o, where)
 		if what.text then return win:drag(selections.text(what.text), nil) end
 		local offered, path = passing.lifted(what.paths)
 		if not offered then return false end
-		local node, picture = path and path ~= "" and ui.hub.by_path[path], win:picture()
+		local node = path and path ~= "" and ui.hub.by_path[path]
 		local x, y, w, h = 0, 0, ui.w, ui.h
 		if node then x, y, w, h = tree.box_of(node) end
-		local scale = win.scale
-		return win:drag(offered, picture and along_of(picture, x * scale, y * scale, w * scale, h * scale, scale) or nil)
+		return win:drag(offered, seen and along_of(seen, x, y, w, h) or nil)
 	end or nil)
 	local menu = nil
 	--: is(menu, Optional(popped.Popped))
@@ -194,7 +173,7 @@ local function open_one(system, o, where)
 		if not asked then return end
 		close_menu()
 		local problem
-		menu, problem = popped.open({ win = win, person = o.person, glyphs = system.glyphs, now_ms = system.now_ms, look = asked.look, name = title,
+		menu, problem = popped.open({ win = win, person = o.person, now_ms = system.now_ms, look = asked.look, name = title,
 			items = asked.items, place = { x = x, y = y, w = 1, h = 1 } })
 		if problem then o.log(problem) end
 	end
@@ -327,10 +306,10 @@ local function open_one(system, o, where)
 		resize()
 		ui:update()
 		if ui.hub.stale and win:ready() then
-			local surface = win:buffer()
-			if surface then
-				local rects = ui:draw(surface)
-				win:present(rects)
+			local list, changed = ui:frame()
+			if list then
+				seen = list
+				win:show(list, changed)
 				-- Another element may lie under the pointer now.
 				input:hover()
 				show_cursor()

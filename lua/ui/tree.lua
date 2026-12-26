@@ -21,11 +21,9 @@ local elements = require("ui.elements")
 local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
-local images = require("text.glyphs")
 local layouts = require("text.layout")
 local place = require("ui.place")
 local states = require("ui.state")
-local raster = require("draw.raster")
 local region = require("draw.region")
 local shapes = require("draw.shape")
 
@@ -42,7 +40,7 @@ Node.__index = Node
 -- pixels in one of them.
 -- opens: it is a window that has just been opened, so somebody in it has the focus from the start, as if they had come there by a key.
 -- clear: what is behind the window shows where nothing is drawn.
---: Options = { clear = Optional(Boolean), opens = Optional(Boolean), person = elements.Person, glyphs = images.M, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
+--: Options = { opens = Optional(Boolean), person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
 
 --: Twins = { one = Node, other = Node }
 -- What all elements of one UI share.
@@ -1025,7 +1023,7 @@ function M.new(o)
 	--: is(hub, Hub)
 	hub.state:resize(o.w)
 	local root = node_for(hub, nil, nil, "", elements.part("", o.root))
-	return setmetatable({ clear = o.clear == true, hub = hub, root = root, glyphs = o.glyphs, w = o.w, h = o.h }, UI)
+	return setmetatable({ hub = hub, root = root, w = o.w, h = o.h }, UI)
 end
 
 function UI:resize(w, h, scale)
@@ -1733,14 +1731,14 @@ function finish(hub, on)
 end
 --: is_function(finish, { Hub, Canvas }, {})
 
-function UI:draw(s)
-	--: is(s, raster.Surface)
+-- What it shows now, as one list, and where that is other than what the last one showed, in device pixels; nil if nothing is.
+function UI:frame()
 	self:update()
 	place_tops(self)
 	local hub, rects, leaves = self.hub, {}, {}
 	--: is(rects, List(region.Rect))
 	--: is(leaves, List(Leaf))
-	if not hub.stale then return rects end
+	if not hub.stale then return nil, rects end
 	local w, h, scale = ceil(self.w * hub.scale), ceil(self.h * hub.scale), hub.scale
 	local on = canvas(leaves, false)
 	walk(hub, on, self.root, nil, 0, 0, 0, 0, w, h, false)
@@ -1751,24 +1749,16 @@ function UI:draw(s)
 		walk(hub, over, top, owner, 0, 0, 0, 0, w, h, false)
 		finish(hub, over)
 	end
-	for _, r in ipairs(hub.damage) do
-		local x0, y0, x1, y1 = max(0, r[1]), max(0, r[2]), min(w, r[3]), min(h, r[4])
-		if x0 < x1 and y0 < y1 then
-			rects[#rects + 1] = { x0, y0, x1, y1 }
-			if self.clear then
-				raster.clip(s, 0, 0, w, h)
-				raster.clear(s, x0, y0, x1, y1)
-			end
-			for _, leaf in ipairs(leaves) do
-				raster.clip(s, max(x0, leaf.x0), max(y0, leaf.y0), min(x1, leaf.x1), min(y1, leaf.y1))
-				if s.x0 < s.x1 and s.y0 < s.y1 then leaf.list:replay(s, leaf.x, leaf.y, scale, self.glyphs) end
-			end
-		end
+	for _, r in ipairs(region.within(hub.damage, w, h)) do rects[#rects + 1] = r end
+	local all = display.new()
+	for _, leaf in ipairs(leaves) do
+		local x, y = leaf.x, leaf.y
+		all:group(leaf.list, { at = { x, y }, within = { x = leaf.x0 / scale - x, y = leaf.y0 / scale - y, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
 	end
-	raster.clip(s, 0, 0, w, h)
 	hub.damage, hub.spoiled, hub.stale = {}, 0, false
-	return rects
+	return all, rects
 end
+--: is_function(UI.frame, { UI }, { Optional(display.DisplayList), List(region.Rect) })
 
 -- Scrolling -----------------------------------------------------------------------------
 

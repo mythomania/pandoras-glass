@@ -11,7 +11,7 @@ local passings = require("windows.passing")
 local places = require("window.places")
 local popups = require("window.popup")
 local popups_of = require("windows.popup")
-local raster = require("draw.raster")
+local lists = require("draw.list")
 local region = require("draw.region")
 local selections = require("window.selections")
 local win = require("c.win")
@@ -528,35 +528,19 @@ function Window:drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	local picture = along and along:buffer()
-	if along and icon and picture then
-		icon.draw(picture)
-		along:present({ { 0, 0, picture.w, picture.h } })
-	end
+	if along and icon then along:show(icon.list, {}) end
 	return true
 end
-
-function Window:picture()
-	local pane = self.pane
-	return pane and pane:picture() or nil
-end
---: is_function(Window.picture, { Window }, { Optional(raster.Surface) })
 
 function Window:ready()
 	local pane = self.pane
 	return pane ~= nil and pane:ready()
 end
 
-function Window:buffer()
+function Window:show(list, changed)
+	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	local pane = self.pane
-	return pane and pane:buffer() or nil
-end
---: is_function(Window.buffer, { Window }, { Optional(raster.Surface) })
-
-function Window:present(rects)
-	--: is(rects, List(region.Rect))
-	local pane = self.pane
-	if pane then pane:present(rects) end
+	if pane then pane:show(list, changed) end
 end
 
 function Window:poll(timeout_ms)

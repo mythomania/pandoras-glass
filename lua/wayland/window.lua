@@ -31,7 +31,9 @@ local memory = require("bind.memory")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local popups = require("wayland.popup")
-local raster = require("draw.raster")
+local images = require("text.glyphs")
+local lists = require("draw.list")
+local region = require("draw.region")
 local selections = require("wayland.selections")
 local sockets = require("linux.sockets")
 local surfaces = require("wayland.surface")
@@ -68,7 +70,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.Options
 --: local Icon = windows.Icon
 --: local Event = windows.Event
@@ -146,7 +148,7 @@ local function setup(conn, system, opts, where)
 	local outputs = {}
 	--: is(outputs, Map(Number, surfaces.Output))
 	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
-		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory }
+		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, nil, function(what, popup)
@@ -287,6 +289,10 @@ function Window:hear_surface()
 			self.cursor:set_scale(surface.scale)
 		elseif what == "frame" then
 			push(self.queue, { type = "frame" })
+		elseif what == "showing" then
+			-- Nothing goes along with it.
+		elseif what == "shown" then
+			self:let_grow()
 		elseif self.opened then
 			push(self.queue, { type = "resize", w = surface.w, h = surface.h })
 		end
@@ -940,8 +946,6 @@ function Window:offer(which, offered)
 	if self.seat then self.seat.selections:offer(which, offered, self.input_serial) end
 end
 
-function Window:picture() return self.surface.pool.picture end
-
 function Window:given(which)
 	--: is(which, String)
 	return self.seat and self.seat.selections:given(which) or nil
@@ -965,12 +969,7 @@ function Window:drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	local picture = along and along:buffer()
-	if along and icon and picture then
-		raster.clear(picture, 0, 0, picture.w, picture.h)
-		icon.draw(picture)
-		along:present({ { 0, 0, picture.w, picture.h } })
-	end
+	if along and icon then along:show(icon.list, {}) end
 	return true
 end
 
@@ -978,13 +977,14 @@ end
 
 function Window:ready() return self.configured and self.surface:ready() end
 
-function Window:buffer()
-	if not self.configured then return nil end
-	return (self.surface:buffer())
+function Window:show(list, changed)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	if self.configured then self.surface:show(list, changed) end
 end
 
-function Window:present(rects)
-	self.surface:present(rects)
+-- After the first frame: the size that it was held to is let go.
+function Window:let_grow()
 	local held, toplevel = self.held_size, self.toplevel
 	if not held or not toplevel then return end
 	self.held_size = nil

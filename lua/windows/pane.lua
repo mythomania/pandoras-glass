@@ -4,8 +4,12 @@
 --   pane.window, pane.number: the win_window and its number. pane.x, pane.y, pane.w, pane.h: its place on the screen; pane.scale, pane.state: as win_window_about has them. They are
 --     what they were at the last pane:look()
 --   pane:put(x, y, w, h). pane:look() -> whether it has another size than before
---   pane:ready(), pane:buffer(), pane:present(rects), pane:picture(), as window.window has them. pane:framed(): the screen can take the next one
+--   pane:ready(), pane:show(list, changed), as window.window has them. pane:framed(): the screen can take the next one
 --   pane:close()
+local bit = require("bit")
+local frame = require("draw.frame")
+local images = require("text.glyphs")
+local lists = require("draw.list")
 local desks = require("windows.desk")
 local memories = require("bind.memory")
 local passings = require("windows.passing")
@@ -16,7 +20,7 @@ local turns_of = require("windows.turns")
 local win = require("c.win")
 local windows = require("window.window")
 
---: System = { c = win.Library, memory = memories.Memory, turns = turns_of.M, desk = desks.Desk, passing = passings.M, windows = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: System = { c = win.Library, memory = memories.Memory, turns = turns_of.M, desk = desks.Desk, passing = passings.M, glyphs = images.M, windows = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 local Pane = {}
 Pane.__index = Pane
@@ -44,26 +48,21 @@ function Pane:ready() return not self.is_pending and not self.is_closed end
 
 function Pane:framed() self.is_pending = false end
 
-function Pane:picture() return self.is_drawn and self.surface or nil end
-
-function Pane:buffer()
-	if not self:ready() then return nil end
-	local surface = self.surface or raster.new(self.sys.memory, self.w, self.h)
-	self.surface = surface
-	return surface
-end
-
-function Pane:present(rects)
-	--: is(rects, List(region.Rect))
-	local c, surface = self.sys.c, self.surface
-	if not surface or self.is_closed then return end
-	local w, h = surface.w, surface.h
-	for _, rect in ipairs(rects) do
-		local x0, y0, x1, y1 = math.max(0, math.floor(rect[1])), math.max(0, math.floor(rect[2])), math.min(w, math.ceil(rect[3])), math.min(h, math.ceil(rect[4]))
-		if x0 < x1 and y0 < y1 then
-			local ok, code = c.win_window_draw(self.window, surface.px, w, h, x0, y0, x1, y1)
-			if not ok then self.sys.log("cannot show a picture: " .. texts_of(c, self.sys.memory).why(code)) end
-		end
+function Pane:show(list, changed)
+	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	if self.is_closed then return end
+	if self.is_pending then error("a frame can only be shown when ready() is true", 0) end
+	local c, surface, w, h = self.sys.c, self.surface, self.w, self.h
+	local rects = region.within(changed, w, h)
+	if not surface then
+		surface = raster.new(self.sys.memory, w, h)
+		self.surface = surface
+		rects = region.within({ { 0, 0, w, h } }, w, h)
+	end
+	frame(surface, list, rects, self.scale, self.sys.glyphs, self.is_translucent)
+	for _, r in ipairs(rects) do
+		local ok, code = c.win_window_draw(self.window, surface.px, w, h, r[1], r[2], r[3], r[4])
+		if not ok then self.sys.log("cannot show a picture: " .. texts_of(c, self.sys.memory).why(code)) end
 	end
 	if c.win_window_present(self.window) then self.is_pending = true end
 	self.is_drawn = true
@@ -82,7 +81,7 @@ return function(sys, looks, above, title)
 	local window, code = c.win_window_open(looks, above and above.window, title)
 	if not window then return nil, "Windows opens no window: " .. texts_of(c, sys.memory).why(code) end
 	local self = setmetatable({ sys = sys, window = window, number = c.win_window_number(window), about = sys.memory.Doubles(c.WIN_WINDOW_ABOUT), x = 0, y = 0, w = 0, h = 0, outer_w = 0, outer_h = 0,
-		scale = 1, state = 0, surface = nil, is_drawn = false, is_pending = false, is_closed = false }, Pane)
+		scale = 1, state = 0, surface = nil, is_translucent = bit.band(looks, c.WIN_CLEAR) ~= 0, is_drawn = false, is_pending = false, is_closed = false }, Pane)
 	--: is(self, Pane)
 	self:look()
 	return self

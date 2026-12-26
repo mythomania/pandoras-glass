@@ -7,7 +7,6 @@ local edits = require("text.edit")
 local editor = require("text.editor")
 local layout = require("text.layout")
 local images = require("text.glyphs")
-local raster = require("draw.raster")
 local region = require("draw.region")
 local text_input = require("window.text_input")
 local windows = require("window.window")
@@ -46,6 +45,7 @@ local function run(sys, fonts, log)
 
 	local field = editor.new(edits.new({ multiline = true, now_ms = sys.now_ms }), style)
 	local box = { x = 0, y = 0, w = 0, h = 0 } -- the text field's text, logical pixels
+	--: is(box, display_list.Rect)
 	local scroll, focused, pointer_x, pointer_y = 0, false, 0, 0
 	local last_press, presses = { at = -1000, x = 0, y = 0, held = false }, 0
 	local status = layout.new("", style)
@@ -60,7 +60,9 @@ local function run(sys, fonts, log)
 		local w, h = win.w / win.scale, win.h / win.scale
 		samples:set_width(w - 2 * PAD)
 		local y = top() + 90 + samples.height + PAD
-		box = { x = PAD + 8, y = y + 8, w = math.max(1, w - 2 * PAD - 16), h = math.max(40, h - y - PAD - 40) }
+		local room = { x = PAD + 8, y = y + 8, w = math.max(1, w - 2 * PAD - 16), h = math.max(40, h - y - PAD - 40) }
+		--: is(room, display_list.Rect)
+		box = room
 		field:set_width(box.w)
 	end
 
@@ -127,31 +129,20 @@ local function run(sys, fonts, log)
 	end
 	--: is_function(device, { Number, Number, Number, Number }, { region.Rect })
 
-	local function draw(surface)
-		--: is(surface, raster.Surface)
-		local rects = {}
+	local function draw()
+		local rects, list, w, h = {}, display_list.new(), win.w / win.scale, win.h / win.scale
 		--: is(rects, List(region.Rect))
-		local function part(r, record)
-			--: is(r, region.Rect)
-			--: is(record, Function({ display_list.DisplayList }, {}))
-			local list = display_list.new()
-			record(list)
-			raster.clip(surface, r[1], r[2], r[3], r[4])
-			list:replay(surface, 0, 0, win.scale, sys.glyphs)
-			raster.clip(surface, 0, 0, win.w, win.h)
-			rects[#rects + 1] = r
-		end
-		local w, h = win.w / win.scale, win.h / win.scale
-		if dirty[PAGE] then part(device(0, 0, w, h), draw_page) end
-		if dirty[PAGE] or dirty[FIELD] then part(device(box.x, box.y, box.w, box.h), draw_field) end
-		if dirty[PAGE] or dirty[STATUS] then
-			part(device(0, h - 40, w, 40), function(list)
-				list:fill(0, h - 40, w, 40, BACKGROUND)
-				list:text(status, PAD, h - 34, BORDER)
-			end)
-		end
+		draw_page(list)
+		local typed = display_list.new()
+		draw_field(typed)
+		list:group(typed, { within = box })
+		list:fill(0, h - 40, w, 40, BACKGROUND)
+		list:text(status, PAD, h - 34, BORDER)
+		if dirty[PAGE] then rects[#rects + 1] = device(0, 0, w, h) end
+		if dirty[FIELD] then rects[#rects + 1] = device(box.x, box.y, box.w, box.h) end
+		if dirty[STATUS] then rects[#rects + 1] = device(0, h - 40, w, 40) end
 		dirty = {}
-		win:present(rects)
+		win:show(list, rects)
 	end
 
 	local function say(text)
@@ -349,10 +340,7 @@ local function run(sys, fonts, log)
 
 	arrange()
 	while open do
-		local surface = nil
-		--: is(surface, Optional(raster.Surface))
-		if next(dirty) and win:ready() then surface = win:buffer() end
-		if surface then draw(surface) end
+		if next(dirty) and win:ready() then draw() end
 		for _, e in ipairs(win:poll(-1)) do handle(e) end
 		tell_input_method()
 	end

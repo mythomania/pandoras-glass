@@ -131,6 +131,7 @@ return function(opts)
 	local unpacker = inflate(memory)
 	local images = png(memory, unpacker)
 	local outlines = outline(memory)
+	local images_of_glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES)
 
 	local function env(name)
 		local v = opts.getenv(name)
@@ -331,6 +332,7 @@ return function(opts)
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
 			app_id = opts.app_id, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			glyphs = images_of_glyphs,
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()
@@ -374,7 +376,7 @@ return function(opts)
 		now_ms = process.now_ms,
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
-		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
+		glyphs = images_of_glyphs,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,

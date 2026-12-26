@@ -79,6 +79,7 @@ return function(opts)
 	local start = companions.new({ c = c, memory = memory, turns = turns, root = opts.root, now_ms = now_ms, log = log })
 	local hb, unpacker = harfbuzz(opts.hb, memory), inflate(memory)
 	local images, outlines = png(memory, unpacker), outline(memory)
+	local images_of_glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES)
 
 	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid: what stays on this computer. "state" and "cache" are one for Windows.
 	local function own_directory(which)
@@ -146,7 +147,7 @@ return function(opts)
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}
 	--: is(all, Map(windows.Window, Function({}, {})))
-	local shown = { c = c, memory = memory, turns = turns, desk = desk, passing = passing_of, windows = all, now_ms = now_ms, log = log }
+	local shown = { c = c, memory = memory, turns = turns, desk = desk, passing = passing_of, glyphs = images_of_glyphs, windows = all, now_ms = now_ms, log = log }
 	--: is(shown, panes.System)
 	local function open_window(o, where)
 		--: is(o, windows.Options)
@@ -181,7 +182,7 @@ return function(opts)
 		unix_time = unix_time,
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = files.about(c.WIN_LANGUAGE) or "C", system = fonts_of_system }),
-		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
+		glyphs = images_of_glyphs,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
