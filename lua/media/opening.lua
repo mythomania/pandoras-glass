@@ -1,0 +1,24 @@
+-- Opening files of any Folder as Pictures and Films. docs/making.md
+--
+--   PictureOpener: open(file, told): an OpenedPicture. What the file has and this doesn't show is a loss: colors that sRGB doesn't have, or what couldn't be read
+--     picture: something given, or an "SVG", which stays sharp. One that moves goes on again from its beginning only where the caller says so
+--     icc_profile: what the colors in the file meant, or nil. The picture has them as sRGB already
+--     about: what the file says of itself, such as EXIF, by the names that the file has, in lower case; nil: this opener doesn't know
+--   FilmOpener: open(file, told): an OpenedFilm. Also for files with sound alone
+--     list_problems(told): what couldn't be read so far, since a broken place is found only once it's read
+--   close(): of both: only once nobody uses them any more, or anything that was made of them. Nothing can be read then
+local films = require("media.films")
+local folders = require("folders.folder")
+local pictures = require("media.pictures")
+local results = require("results")
+
+local M = {}
+
+--: OpenedPicture = { picture = pictures.Picture, icc_profile = Optional(String), about = Optional(films.About), close = Function({}, {}) }
+--: PictureOpener = { open = Function({ folders.File, results.Told(results.WithLosses(OpenedPicture)) }, { results.Running }) }
+-- at_seconds: nil if it's about the whole
+--: Problem = { at_seconds = Optional(Number), why = String }
+--: OpenedFilm = { film = films.Film, list_problems = Function({ results.Told(results.Part(Problem)) }, { results.Running }), close = Function({}, {}) }
+--: FilmOpener = { open = Function({ folders.File, results.Told(results.WithLosses(OpenedFilm)) }, { results.Running }) }
+
+return M

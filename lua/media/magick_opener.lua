@@ -1,0 +1,120 @@
+-- Opens pictures with ImageMagick 7: also SVG, and with what the file says of itself.
+--
+--   magick_opener(workshop, memory) -> a PictureOpener (media.opening). workshop: media.workshop's, with the program `magick`
+--   It reads files with the user's rights, so it isn't for those of strangers: library_opener is
+local films = require("media.films")
+local folders = require("folders.folder")
+local images = require("media.images")
+local magick = require("commands.made.magick")
+local memories = require("bind.memory")
+local opening = require("media.opening")
+local pictures = require("media.pictures")
+local results = require("results")
+local workshops = require("media.workshop")
+
+--: Arguments = List(magick.OfMagick)
+-- seconds: how long this one is seen, or 0 if there's only one
+--: Shown = { format = String, width = Number, height = Number, seconds = Number, orientation = String }
+
+local command = magick.itself
+-- As they are written: turned by a quarter, some also as in a mirror.
+local TURNED = { LeftTop = true, RightTop = true, RightBottom = true, LeftBottom = true } --: is(TURNED, Set(String))
+-- What it tells of these, but what comes from itself.
+local OWN = { exif = true, iptc = true } --: is(OWN, Set(String))
+
+-- "exif:Model=X" and "comment=Y". A value can have several lines.
+local function about_of(text)
+	--: is(text, String)
+	local about, last = {}, nil
+	--: is(about, films.About)
+	--: is(last, Optional(String))
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+		local from, name, value = line:match("^(%a[%w-]*):([^=]*)=(.*)$")
+		if not from then
+			local alone, its = line:match("^(%a[%w-]*)=(.*)$")
+			from, name, value = "", alone, its
+		end
+		if name and value then
+			last = (OWN[from or ""] or from == "") and name:lower() or nil
+			if last then about[last] = value end
+		elseif last and line ~= "" then about[last] = (about[last] or "") .. "\n" .. line end
+	end
+	return about
+end
+--: is_function(about_of, { String }, { films.About })
+
+return function(workshop, memory)
+	--: is(workshop, workshops.Workshop)
+	--: is(memory, memories.Memory)
+
+	local function given(ending, content, all, width, height)
+		--: is(ending, String)
+		--: is(content, String)
+		--: is(all, List(Shown))
+		--: is(width, Number)
+		--: is(height, Number)
+		local sum = 0
+		for _, one in ipairs(all) do sum = sum + one.seconds end
+		return { is = "given", source = { width_px = width, height_px = height, seconds = #all > 1 and sum or nil, read = function(at, told)
+			local number, start = 0, 0
+			for i, one in ipairs(all) do
+				if at >= start then number = i - 1 end
+				start = start + one.seconds
+			end
+			return workshops.work(workshop, { { ending = ending, content = content } }, function(bench)
+				local list = { command.raw(bench.names[1] or "") } --: is(list, Arguments)
+				-- Those of an animation can be only what changed since the one before.
+				if #all > 1 then for _, one in ipairs({ command.coalesce(), command.raw("("), command.clone(("%d"):format(number)), command.raw(")"), command.delete(("0-%d"):format(#all - 1)) }) do list[#list + 1] = one end end
+				for _, one in ipairs({ command.auto_orient(), command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") }) do list[#list + 1] = one end
+				bench.run(command.call(list), nil, function(output)
+					local image = images.of_text(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height }, output)
+					bench.tell(image and results.done(image) or results.failed("ImageMagick gave a picture of another size"))
+				end)
+			end, told)
+		end } }
+	end
+	--: is_function(given, { String, String, List(Shown), Number, Number }, { pictures.Picture })
+
+	return { open = function(file, told)
+		--: is(file, folders.File)
+		local steps = results.steps()
+		-- Only letters and digits, as it takes some other ends for something to do.
+		local ending = (file.name:match("%.(%w+)$") or "picture"):lower()
+		steps.now(file.read(function(read)
+			if read.is ~= "done" then return told(read) end
+			local content = read.value
+			steps.now(workshops.work(workshop, { { ending = ending, content = content } }, function(bench)
+				local name = bench.names[1] or ""
+				bench.run(command.call({ command.raw(name), command.format("%m\n%w\n%h\n%W\n%H\n%T\n%[orientation]\n"), command.raw("info:-") }), nil, function(output)
+					local all = {} --: is(all, List(Shown))
+					for format, width, height, wide, high, hundredths, orientation in output:gmatch("([^\n]+)\n(%d+)\n(%d+)\n(%d+)\n(%d+)\n(%d+)\n([^\n]*)\n") do
+						-- What changed can be smaller than the whole.
+						if tonumber(hundredths) ~= 0 then width, height = wide, high end
+						all[#all + 1] = { format = format, width = tonumber(width) or 0, height = tonumber(height) or 0, seconds = (tonumber(hundredths) or 0) / 100, orientation = orientation }
+					end
+					local first = all[1]
+					if not first then return bench.tell(results.failed("this is no picture")) end
+					bench.run(command.call({ command.raw(name .. "[0]"), command.format("%[profile:icc]\n%[EXIF:*]%[*]"), command.raw("info:-") }), nil, function(said)
+						local described, rest = said:match("^([^\n]*)\n(.*)$")
+						local losses, about = {}, about_of(rest or "")
+						--: is(losses, List(results.Loss))
+						if described and described ~= "" and not described:find("sRGB", 1, true) then losses[1] = { what = "what its colors mean", why = "ImageMagick has none to turn " .. described .. " into sRGB: they are taken for it" }
+						elseif first.format == "AVIF" or first.format == "HEIC" then losses[1] = { what = "what its colors mean, if it says so without a profile", why = "ImageMagick doesn't tell, and takes them for sRGB" } end
+						local width, height = first.width, first.height
+						if TURNED[first.orientation] then width, height = height, width end
+						local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(ending, content, all, width, height) --: is(picture, pictures.Picture)
+						local function tell(profile)
+							--: is(profile, Optional(String))
+							local opened = { picture = picture, icc_profile = profile, about = about, close = function() end } --: is(opened, opening.OpenedPicture)
+							bench.tell(results.with_losses(opened, losses))
+						end
+						--: is_function(tell, { Optional(String) }, {})
+						if not described or described == "" then return tell(nil) end
+						bench.run(command.call({ command.raw(name .. "[0]"), command.raw("icc:-") }), nil, tell)
+					end)
+				end)
+			end, told))
+		end))
+		return steps.running
+	end }
+end
