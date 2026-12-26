@@ -20,6 +20,8 @@ return {
 	-- `jj help -k templates`: json(value) exists for commits and the like
 	jj = { writes = { { command = "log", form = "json", words = { "--no-graph", "--template", "json(self) ++ \"\\n\"" }, from = "--template" } } },
 	sl = { help = "help", lists = "help commands", also = { "init" }, writes = { { command = "", form = "json", words = { "--template", "json" }, from = "--template" } } },
+	-- mkfs.fat(8). Its help has only one space between this option and what it does
+	["mkfs.fat"] = { says = { [""] = "Options:\n  --offset=NUMBER  Write at a specific sector\n" } },
 	-- svn_error_codes.h, SVN_ERR_WC_LOCKED
 	svn = { help = "help", busy = { "E155004" } },
 	-- The pages of its newer commands begin with one that is about "nix". These are of nix3-profile-*(1), nix3-store-*(1) and nix3-path-info(1).
