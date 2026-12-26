@@ -200,7 +200,7 @@ TypeScript. The page is a client of the HTTP one like any other.
 | a thing in an answer | its values, `at`: its address, `can`: the functions it has | **new,** below |
 | a thing that is given back, as in `move_to` | its `at` | **new** |
 | `list_more` | the address of the next part | their `cursor`, but whole |
-| a follower | `follow` and `leave` over the page's one WebSocket. For others the same address as server-sent events | theirs is one stream for each call; `web.md`, section 5, has why a page can't: six connections |
+| a follower | `follow` and `leave` over the page's one WebSocket. For others the same address as server-sent events | theirs is one stream for each call; `web.md`, "Connecting other devices", has why a page can't: six connections |
 | `follow_progress` | over the same WebSocket, from when something takes longer than 5 s | theirs is in the answer |
 | `stop` | a GET is hung up. Else `POST calls/{key}/stop`, as a phone that loses its network doesn't mean "stop" | theirs always hangs up |
 
@@ -243,7 +243,7 @@ Neither project has this: their functions are fixed, and a thing is an id among 
 - **Nothing is overwritten that nobody has seen.** `at` ends in a short hash of the values that the thing was told with. If the way leads to one with other values, the call fails: "it was changed since". A list has no such values, so it's always as it is now.
 - **What a change gives** can't be reached a second time by doing it again. Its address begins with the call's, `calls/{key}/…`, and it's kept until the page has been gone for an hour. A Writing that isn't finished by then is given up. After a restart of the program: "look again".
 
-**An address alone gives no right.** It begins at what this device was handed, and counts only with the device's own path and key (`web.md`, section 7). So nobody can guess themselves to more than they were given, and what usually gives such addresses away, a history, a referrer, a log or a
+**An address alone gives no right.** It begins at what this device was handed, and counts only with the device's own path and key (`web.md`, "Authorization"). So nobody can guess themselves to more than they were given, and what usually gives such addresses away, a history, a referrer, a log or a
 copied link, gives nothing away. *Not chosen:* a random address for each thing. It would be another one after each start, so nothing kept could be used again, and the computer would have to remember all of them. To show somebody a single folder, it's handed out as a new beginning of its own, with a path of its own.
 
 ### When the line breaks
