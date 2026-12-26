@@ -206,11 +206,13 @@ function M.new(o)
 		-- By names alone, one folder after the other.
 		local function find_names(next_)
 			--: is(next_, Function({}, {}))
-			local at, names_count, by_words = 0, 0, #folded > 0 and #folded == #conditions
+			-- The limit is for each rank, so that a name that is the text isn't left out because many poorer ones came before it.
+			local at, counts, by_words = 0, { 0, 0, 0, 0 }, #folded > 0 and #folded == #conditions
+			--: is(counts, List(Number))
 			local function next_walk()
 				at = at + 1
 				local walk = walks[at]
-				if not walk or not by_words or names_count >= MOST_NAMES then return next_() end
+				if not walk or not by_words then return next_() end
 				local function heard_names(told)
 					--: is(told, results.Result(results.Part(folder_finding.Found)))
 					if told.is == "stopped" then return end
@@ -218,15 +220,15 @@ function M.new(o)
 					local out = {} --: is(out, List(Found))
 					for _, one in ipairs(told.value.items) do
 						local rank = rank_of(one.entry.name, one.folder_names, folded)
-						local found = rank and names_count < MOST_NAMES and found_of(walk.root, one.entry, one.folder_names, rank)
-						if found then out[#out + 1], names_count = found, names_count + 1 end
+						local found = rank and (counts[rank] or 0) < MOST_NAMES and found_of(walk.root, one.entry, one.folder_names, rank)
+						if found and rank then out[#out + 1], counts[rank] = found, (counts[rank] or 0) + 1 end
 					end
 					if #out > 0 then
 						count = count + #out
 						add(out)
 					end
 					local more = told.value.list_more
-					if more and names_count < MOST_NAMES then steps.now(more(heard_names)) else next_walk() end
+					if more then steps.now(more(heard_names)) else next_walk() end
 				end
 				--: is(heard_names, results.Told(results.Part(folder_finding.Found)))
 				steps.now(walk.list(heard_names))

@@ -11,6 +11,7 @@
 --     trash: files.trash' Trash. date_text(): the current local time, such as "2026-12-26T21:15:00". shown(path): the path as displayed to users. file_with(name, content): the path of a file with this content for another program, or nil. home: the path of the user's home folder. own(): the path of the folder for things that are pasted without a target, which is created if necessary, or nil and why
 --     is_file(path), read_file(path): access the disk, for paths that other programs pass to this one
 --     find: creates an everything.looking for some roots. folder(path): the folder there
+--     sources: what the search window searches besides the actions, the recently opened things and the files (everything.sources); nil: nothing
 --     journal: the state from the last run. unix_time, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
 --     say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet
@@ -54,6 +55,7 @@ local results = require("results")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
 local slots = require("actions.slots")
+local sources = require("everything.sources")
 local smalls = require("everything.smalls")
 local naming = require("loose.naming")
 local property = require("finding.property")
@@ -78,7 +80,7 @@ local M = {}
 --: Shipped = { most_buttons = Number, changes = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
---: Options = { indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -126,6 +128,8 @@ function M.new(o)
 	local finding = nil --: is(finding, Optional(String))
 	local finder = nil --: is(finder, Optional(finders.Finder))
 	local use_state, slot_state, own_keys, own_pointer = {}, {}, {}, {}
+	-- What was picked in the search window, by the text that was typed for it.
+	local chosen_state = sources.no_choices()
 	--: is(use_state, usages.State); is(slot_state, slots.State); is(own_keys, Map(String, List(String))); is(own_pointer, Map(String, List(String)))
 
 	-- Saved state ---------------------------------------------------------------------------------------------
@@ -151,6 +155,27 @@ function M.new(o)
 				end
 				use_state[name] = { clock = values.number(c.clock), uses = uses }
 			end
+		end
+		if f.chosen ~= nil then
+			local function uses_of(one)
+				--: is(one, Optional(Json))
+				local c, uses = values.fields(one), {} --: is(uses, Map(String, sources.Use))
+				for id, use in pairs(values.fields(c.uses)) do
+					local u = values.fields(use)
+					uses[id] = { weight = values.number(u.weight), at = values.number(u.at) }
+				end
+				return { clock = values.number(c.clock), uses = uses }
+			end
+			--: is_function(uses_of, { Optional(Json) }, { sources.Uses })
+			local c = values.fields(f.chosen)
+			-- A list, as the order says which text goes first once there are too many.
+			for _, one in ipairs(values.items(c.typed)) do
+				local t = values.fields(one)
+				local text = values.text(t.text)
+				chosen_state.typed[text] = uses_of(t.uses)
+				chosen_state.order[#chosen_state.order + 1] = text
+			end
+			chosen_state.all = uses_of(c.all)
 		end
 		if f.slots ~= nil then
 			for name, one in pairs(values.fields(f.slots)) do
@@ -216,8 +241,20 @@ function M.new(o)
 			end
 			return object(out)
 		end
+		local function uses_out(own)
+			--: is(own, sources.Uses)
+			local uses = {} --: is(uses, Map(String, Json))
+			for id, one in pairs(own.uses) do uses[id] = object({ weight = one.weight, at = one.at }) end
+			return object({ clock = own.clock, uses = object(uses) })
+		end
+		--: is_function(uses_out, { sources.Uses }, { Json })
+		local typed = {} --: is(typed, List(Json))
+		for _, text in ipairs(chosen_state.order) do
+			local own = chosen_state.typed[text]
+			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
+		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ look = o.look.out(), finding = finding, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }))
+		o.journal:keep(object({ look = o.look.out(), finding = finding, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }))
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -236,6 +273,7 @@ function M.new(o)
 	save_soon = save
 	o.look.changed(save)
 	local usage = usages.new(use_state, save)
+	local chosen = sources.chosen(chosen_state, save)
 	local by_use = slots.new({ count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
 	local bound = bindings.bind(o.shipped.bindings, own_keys, own_pointer)
 	typing.bind(own_keys)
@@ -606,18 +644,86 @@ function M.new(o)
 		finder = nil
 		if before then before.close() end
 		local mine = nil --: is(mine, Optional(finders.Finder))
-		local new, why = finders.open({ list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, actions = function()
-			if from then return from.actions() end
-			local person = o.shipped.people.quit
-			return person and { { key = "do quit", is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, "quit"), run = quit } } or {}
-		end, recent = function()
-			local out = {} --: is(out, List(finders.Known))
+		local wants_folder = wants == "folder"
+		local function open_found(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end
+		--: is_function(open_found, { String, String }, {})
+		local function item_of(one, is_first)
+			--: is(one, finders.Known); is(is_first, Boolean)
+			return { is_first = is_first, key = one.at, label = one.name, note = one.note, hint = nil, small = function() return small_in_finder(one.at) end, run = function()
+				if wants_folder then return picked(one.at) end
+				open_found(one.at, one.name)
+			end }
+		end
+		--: is_function(item_of, { finders.Known, Boolean }, { palettes.Item })
+		-- Once the user has asked for contents, all searches until the palette closes include them.
+		local reads_all = false --: is(reads_all, Boolean)
+		local function always(id, label, scope, ask)
+			--: is(id, String); is(label, String); is(scope, List(String)); is(ask, sources.Ask)
+			return { id = id, label = label, scope = scope, asked = "always", open = function() return { ask = ask }, nil end }
+		end
+		--: is_function(always, { String, String, List(String), sources.Ask }, { sources.Source })
+		local searched = {} --: is(searched, List(sources.Source))
+		if not wants_folder then
+			searched[#searched + 1] = always("actions", "Actions", { "action", "actions" }, function(typed, add, ended)
+				local out, all = {}, nil --: is(out, List(sources.Entry)); is(all, Optional(List(palettes.Item)))
+				if from then all = from.actions()
+				else
+					local person = o.shipped.people.quit
+					all = person and { { key = "do quit", is_last = person.is_last, label = person.label, words = person.words, note = "", hint = bindings.shown(bound, "quit"), run = quit } } or {}
+				end
+				for _, one in ipairs(all or {}) do if finders.begins(one.label .. " " .. (one.words or ""), typed) then
+					-- Before anything is typed, the actions stay in their order, which is by use; what is marked as last stays last.
+					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
+					out[#out + 1] = { item = one, fit = nil }
+				end end
+				add(out)
+				ended()
+				return nil
+			end)
+		end
+		searched[#searched + 1] = always("recent", "Recently opened", { "recent" }, function(typed, add, ended)
+			local out = {} --: is(out, List(sources.Entry))
 			for _, one in ipairs(recent) do
-				if o.kind(one.path) then out[#out + 1] = { at = disk.at_of(reach, one.path), name = name_of(one.path), is_folder = one.is_folder, note = short(one.path) } end
+				if o.kind(one.path) and finders.matches(name_of(one.path), typed) and (one.is_folder or not wants_folder) then
+					out[#out + 1] = { item = item_of({ at = disk.at_of(reach, one.path), name = name_of(one.path), is_folder = one.is_folder, note = short(one.path) }, typed == ""), fit = nil }
+				end
 			end
-			return out
-		end, look = look, complete = complete, home = { at = disk.at_of(reach, o.home), name = "Home folder", is_folder = true, note = "" }, open = function(at, name) open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end) end,
-			new_text = function(name) add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+			if finders.begins("Home folder", typed) then out[#out + 1] = { item = item_of({ at = disk.at_of(reach, o.home), name = "Home folder", is_folder = true, note = "" }, typed == ""), fit = nil } end
+			add(out)
+			ended()
+			return nil
+		end)
+		searched[#searched + 1] = always("files", "Files", { "file", "files" }, function(typed, give, ended, again)
+			if not typed:find("%S") then
+				ended()
+				return nil
+			end
+			return look(typed, function(found)
+				local more = {} --: is(more, List(sources.Entry))
+				for _, one in ipairs(found) do
+					local is_folder = one.thing.type == "folders.folder.Subfolder"
+					if is_folder or not wants_folder then
+						more[#more + 1] = { item = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = one.line or table.concat(one.places, " / ") }, false), fit = one.rank >= 4 and one.rank or nil }
+					end
+				end
+				give(more)
+			end, function(is_left_out)
+				local name, offers = typed:match("^%s*(.-)%s*$") or typed, {} --: is(offers, List(sources.Entry))
+				if not wants_folder then
+					if is_left_out then
+						offers[#offers + 1] = { item = { is_offer = true, stays = true, key = "contents", label = "Search file contents for “" .. name .. "”", note = "", hint = nil, small = nil, run = function()
+							reads_all = true
+							again()
+						end }, fit = nil }
+					end
+					offers[#offers + 1] = { item = { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end }, fit = nil }
+				end
+				give(offers)
+				ended()
+			end, wants_folder and "names" or reads_all and "all" or "indexed")
+		end)
+		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
+		local new, why = finders.open({ list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, complete = complete, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then

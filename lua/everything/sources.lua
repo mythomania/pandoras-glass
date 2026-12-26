@@ -1,0 +1,141 @@
+-- The sources of the search window (docs/launcher.md): what a source is, how well a typed text fits a name, which sources a text is addressed to, and what was chosen before.
+--
+--   Source: id: never changes; settings and what was chosen are kept by it. label: what people call it, such as "Games"
+--     scope: words that address a text to it: "game portal", or "in:game portal" anywhere in the text. Several sources can have the same word
+--     asked: "always"; "when named": only for a text that is addressed to it
+--     open() -> an Asked, or nil and why it can't be had on this computer. Called once, when it's first asked: until then a source costs nothing
+--   Asked: ask(words, add, ended, again) -> a Running, or nil if it's done at once
+--     add(entries): any number of times, now or later. ended(): nothing more comes. again(): asks all sources once more, for an entry that changes what is searched
+--     A source decides what fits. For an empty text it gives what it wants to be shown before anything is typed, or nothing
+--   Entry: item: as in ui.palette. Its rank is set by the search window, unless it has is_first or is_offer. fit: how well the text fits, if the name alone doesn't say it:
+--     4: only with what it's in, such as its folder. 5: only by something else, such as its content. nil: by its label
+--
+--   sources.fit(name, folded) -> 1: the name is the text. 2: it has all words and begins with the first. 3: it has all words. nil: it doesn't. folded: the words, as unicode.texts' fold gives them
+--   sources.addressed(all, text) -> the sources that this text is for, and the text without the words that say so. is_named: whether it named any
+--   sources.rank(fit, use, place, places) -> the rank for ui.palette: the fit first, then use from 0 to 1, then the place of the source among all. Always below the next fit
+--   sources.chosen(state, changed) -> Chosen: what people chose for which text. state: plain data that is kept, sources.no_choices() at first
+--     choose(text, id). score(text, id) -> from 0 to 1: how much it was chosen for this text, and a little for any text. Recent choices outweigh old ones
+--     At most TEXTS typed texts are kept, and at most THINGS things for any text; the least recently chosen go first.
+local palettes = require("ui.palette")
+local results = require("results")
+local texts = require("unicode.texts")
+
+local M = {}
+
+--: Entry = { item = palettes.Item, fit = Optional(Number) }
+--: Ask = Function({ String, Function({ List(Entry) }, {}), Function({}, {}), Function({}, {}) }, { Optional(results.Running) })
+--: Asked = { ask = Ask }
+--: Source = { id = String, label = String, scope = List(String), asked = OneOf("always", "when named"), open = Function({}, { Optional(Asked), Optional(String) }) }
+--: Use = { weight = Number, at = Number }
+--: Uses = { clock = Number, uses = Map(String, Use) }
+--: State = { typed = Map(String, Uses), order = List(String), all = Uses }
+--: Chosen = { choose = Function({ String, String }, {}), score = Function({ String, String }, { Number }) }
+
+-- After so many choices an old one weighs half; with so much weight a thing is halfway to the top.
+local HALF_LIFE, HALFWAY = 30, 2
+local TEXTS, THINGS = 200, 1000
+M.TEXTS = TEXTS
+
+function M.fit(name, folded)
+	--: is(name, String); is(folded, List(String))
+	local own, first = texts.fold(name), folded[1]
+	if not first then return nil end
+	if own == table.concat(folded, " ") then return 1 end
+	for _, word in ipairs(folded) do if not own:find(word, 1, true) then return nil end end
+	return texts.starts(own, first) and 2 or 3
+end
+--: is_function(M.fit, { String, List(String) }, { Optional(Number) })
+
+function M.addressed(all, text)
+	--: is(all, List(Source)); is(text, String)
+	local named, rest = {}, {} --: is(named, Set(String)); is(rest, List(String))
+	local is_first = true
+	for word in text:gmatch("%S+") do
+		local folded = texts.fold(word)
+		local scope = folded:match("^in:(.+)$")
+		-- A scope word alone at the start counts once a space follows it, so that "game" still finds things with that name while it's typed.
+		if not scope and is_first and text:find("^%s*%S+%s") then
+			for _, source in ipairs(all) do for _, own in ipairs(source.scope) do if own == folded then scope = folded end end end
+		end
+		is_first = false
+		if scope then named[scope] = true else rest[#rest + 1] = word end
+	end
+	local out = {} --: is(out, List(Source))
+	if not next(named) then
+		for _, source in ipairs(all) do if source.asked == "always" then out[#out + 1] = source end end
+		return out, text, false
+	end
+	for _, source in ipairs(all) do
+		local is_in = named[texts.fold(source.id)] or false
+		for _, own in ipairs(source.scope) do is_in = is_in or named[own] or false end
+		if is_in then out[#out + 1] = source end
+	end
+	return out, table.concat(rest, " "), true
+end
+--: is_function(M.addressed, { List(Source), String }, { List(Source), String, Boolean })
+
+function M.rank(fit, use, place, places)
+	--: is(fit, Number); is(use, Number); is(place, Number); is(places, Number)
+	return fit + 0.9 * (1 - use) + 0.09 * place / math.max(places, 1)
+end
+--: is_function(M.rank, { Number, Number, Number, Number }, { Number })
+
+function M.no_choices() return { typed = {}, order = {}, all = { clock = 0, uses = {} } } end
+--: is_function(M.no_choices, {}, { State })
+
+local function weight_in(uses, id)
+	--: is(uses, Optional(Uses)); is(id, String)
+	local use = uses and uses.uses[id]
+	if not uses or not use then return 0 end
+	return use.weight * 2 ^ ((use.at - uses.clock) / HALF_LIFE)
+end
+--: is_function(weight_in, { Optional(Uses), String }, { Number })
+
+local function count_in(uses, id)
+	--: is(uses, Uses); is(id, String)
+	local before = weight_in(uses, id)
+	uses.clock = uses.clock + 1
+	local now = { at = uses.clock, weight = before * 2 ^ (-1 / HALF_LIFE) + 1 } --: is(now, Use)
+	uses.uses[id] = now
+end
+--: is_function(count_in, { Uses, String }, {})
+
+function M.chosen(state, changed)
+	--: is(state, State); is(changed, Function({}, {}))
+	local things = 0
+	for _ in pairs(state.all.uses) do things = things + 1 end
+	return { choose = function(text, id)
+		local typed = texts.fold(text):gsub("%s+", " ")
+		if typed ~= "" and typed ~= " " then
+			local uses = state.typed[typed] or { clock = 0, uses = {} }
+			--: is(uses, Uses)
+			for i, one in ipairs(state.order) do if one == typed then
+				table.remove(state.order, i)
+				break
+			end end
+			state.typed[typed] = uses
+			state.order[#state.order + 1] = typed
+			count_in(uses, id)
+			while #state.order > TEXTS do state.typed[table.remove(state.order, 1) or ""] = nil end
+		end
+		if not state.all.uses[id] then things = things + 1 end
+		count_in(state.all, id)
+		if things > THINGS then
+			-- The weaker half goes: those chosen longest ago, as weights fall with time.
+			local ids = {} --: is(ids, List(String))
+			for each in pairs(state.all.uses) do ids[#ids + 1] = each end
+			table.sort(ids, function(a, b) return weight_in(state.all, a) > weight_in(state.all, b) end)
+			for i = math.floor(THINGS / 2) + 1, #ids do state.all.uses[ids[i] or ""] = nil end
+			things = math.floor(THINGS / 2)
+		end
+		changed()
+	end, score = function(text, id)
+		local typed = texts.fold(text):gsub("%s+", " ")
+		local here, anywhere = weight_in(state.typed[typed], id), weight_in(state.all, id)
+		local for_text = here / (here + HALFWAY)
+		return for_text + (1 - for_text) * 0.5 * anywhere / (anywhere + HALFWAY)
+	end }
+end
+--: is_function(M.chosen, { State, Function({}, {}) }, { Chosen })
+
+return M
