@@ -37,7 +37,7 @@ for line in io.lines("data/vulkan/usage") do
 	end
 end
 for id in pairs(known) do assert(texts[id], id .. " isn't a rule any more") end
-if #missing > 0 then error("nothing says what holds these:\n" .. table.concat(missing, "\n"), 0) end
+if #missing > 0 then error("no rule covers these:\n" .. table.concat(missing, "\n"), 0) end
 
 if layers then
 	local seen = {}

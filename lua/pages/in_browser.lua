@@ -25,7 +25,7 @@ local xml = require("net.xml")
 -- Fills in as a user does, so that scripts of the page hear of it, and presses the button. arguments: number of the form, { { name, value } }.
 local SEND = [[
 const [at, answers] = arguments, form = document.querySelectorAll("form")[at - 1]
-if (!form) return "the form isn't there any more"
+if (!form) return "the form no longer exists"
 const wanted = new Map()
 for (const [name, value] of answers) wanted.set(name, [...(wanted.get(name) || []), value])
 for (const one of form.elements) {

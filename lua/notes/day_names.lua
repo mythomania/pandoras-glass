@@ -93,7 +93,7 @@ local function names(format, known, quote)
 					if not found and known[one] and (length == #letters or letters:sub(length + 1, length + 1) ~= letters:sub(length, length)) then found = one end
 				end
 				local token = found and known[found]
-				if not found or not token then return nil, ("%q in the names of days isn't known here"):format(letters) end
+				if not found or not token then return nil, ("%q isn't supported in the names of daily notes"):format(letters) end
 				all[#all + 1] = token
 				if token.sets ~= "" then has[token.sets] = true end
 				at = at + #found
@@ -103,7 +103,7 @@ local function names(format, known, quote)
 			end
 		end
 	end
-	if not has.year or not has.month or not has.day then return nil, "the names of days don't say which day it is" end
+	if not has.year or not has.month or not has.day then return nil, "the format for the names of daily notes doesn't contain the full date" end
 	local patterns, sets = {}, {}
 	--: is(patterns, List(String)); is(sets, List(Token))
 	for i, one in ipairs(all) do

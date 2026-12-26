@@ -49,6 +49,7 @@
 --       With a window, its poll does this. An error in a handler, such as that of a connection
 --     wake(f, time): f is called once when now_ms has reached time, while the program waits for something; nil: it isn't.
 --       A function has one time: a new one replaces it
+--     addresses(): linux.addresses': those of this machine by which others can reach it
 --     web: web.server, which hands things to pages on other devices; it listens only once something is handed out
 --     bus(which) -> a new connection to a bus of D-Bus, "session" or "system": a Bus of dbus.service, which hands out single programs.
 --       Whether it can be reached shows later: its state, and the problem of each call.
@@ -59,6 +60,7 @@
 --     home: the path of the person's own directory
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
+--     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
@@ -69,6 +71,7 @@
 --     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
+local addresses = require("linux.addresses")
 local cards = require("linux.card")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -127,6 +130,7 @@ local thumbnails = require("picture.thumbnails")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
+local desktop_stillness = require("ui.desktop_stillness")
 local folder = require("folders.folder")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
@@ -487,6 +491,7 @@ return function(opts)
 		listen = listen,
 		wait = socket.wait,
 		wake = socket.wake,
+		addresses = function() return addresses(function(path) return (file.read_file(path)) end) end,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
 		bus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
@@ -502,6 +507,10 @@ return function(opts)
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+		end,
+		hear_stillness = function(told)
+			--: is(told, Function({ Boolean }, {}))
+			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		zone = zone,
 		small_looks = function(o)

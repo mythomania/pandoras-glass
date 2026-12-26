@@ -1,7 +1,7 @@
--- What opens more: how things of this computer and of others get into the program. A person names something, and only that is there from then on.
+-- How the program gets access to things: only to those that the user names.
 --
---   Opener: each function takes what is needed to find something, and tells it. They only read, so going the same way again leads to the same thing, also after a new start
---     open_folder(where, told): path: from "/" on, or "~/" for one's own folder. Fails if no folder is there
+--   Opener: each function takes what is needed to find something. They only read, so calling one again, also after a restart, returns the same thing
+--     open_folder(where, told): path: absolute, or beginning with "~/" for the home folder. Fails if there is no folder
 local folders = require("folders.folder")
 local results = require("results")
 

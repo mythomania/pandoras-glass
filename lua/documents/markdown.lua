@@ -1611,7 +1611,7 @@ function M.language(parts)
 			return moved_in("\n\n" .. text, at.before), nil
 		end,
 		suggest = function(_, _, place, new, suggestion)
-			if place.kind == "fenced" or place.kind == "code" then return nil, "nothing can be suggested in code" end
+			if place.kind == "fenced" or place.kind == "code" then return nil, "suggestions can't be added in code" end
 			local written, why = write(new.text, place, "text")
 			if is_html(place) then written, why = in_html.fresh(new.text, place) end
 			if not written then return nil, why end

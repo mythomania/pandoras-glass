@@ -44,6 +44,15 @@ export function first(text, count) {
 	return Array.from(text.slice(0, 2 * count)).slice(0, count).join("");
 }
 
+/**
+ * Its last characters, likewise.
+ * @param {string} text
+ * @param {number} count
+ */
+export function last(text, count) {
+	return Array.from(text.slice(-2 * count)).slice(-count).join("");
+}
+
 const utf8 = new TextEncoder();
 
 /**

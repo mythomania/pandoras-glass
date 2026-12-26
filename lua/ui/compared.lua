@@ -1,9 +1,9 @@
--- Two texts that can both be edited, compared with each other: one of them is edited, and the other one is its base (text.comparison). Swapping them keeps the changes, the history and the selection of both.
+-- Compares two texts that can both be edited. One of them is being edited, and the other one is its base (text.comparison). Swapping them keeps the changes, undo history and selection of both.
 --
---   compared.new(one, other, how, colors, told) -> own. one: the ui.field that is edited first. how: text.difference's. colors(field) -> its text in a writing.colorer, opened anew, or nil. told(): own.field is the other one now
---   own.field: the one to show and to edit; own.base: the other one
---   own:swap(). It is also the command "swap_sides" (ui.text_commands) of the field
---   own:close(): the fields stay
+--   compared.new(one, other, how, colors, told) -> own. one: the ui.field that is edited first. how: text.difference's. colors(field) -> a new writing.colorer for its text, or nil. told(): called after a swap
+--   own.field: the one to show and edit; own.base: the other one
+--   own:swap(). It's also the field's command "swap_sides" (ui.text_commands)
+--   own:close(): ends the comparison; the fields stay open
 local colorers = require("writing.colorer")
 local difference = require("text.difference")
 local fields = require("ui.field")
@@ -15,7 +15,7 @@ Compared.__index = Compared
 
 --: Colors = Function({ fields.Field }, { Optional(colorers.Colored) })
 
--- Compares self.field with self.base, whichever they are now.
+-- Compares self.field with self.base, in their current roles.
 local function begin(self)
 	--: is(self, Compared)
 	local field, base = self.field, self.base
@@ -23,7 +23,7 @@ local function begin(self)
 	local comparison = field.comparison
 	if not comparison then return end
 	comparison.swap = function() self:swap() end
-	-- It can change without being shown, such as when its file does.
+	-- The base can change without being visible, for example when its file changes.
 	self.unfollow = base.on:follow(function(from, to, text) comparison:base_replaced(from, to, text) end)
 end
 

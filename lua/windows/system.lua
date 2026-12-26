@@ -259,6 +259,8 @@ return function(opts)
 		listen = network.listen,
 		wait = turns.wait,
 		wake = turns.wake,
+		-- Nothing can listen there so far.
+		addresses = function() return {} end,
 		web = servers.new({ listen = network.listen, wake = turns.wake, memory = memory, now_ms = now_ms, unix_time = unix_time, random = random, log = log }),
 		network = network,
 		files = disk,
@@ -269,6 +271,8 @@ return function(opts)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return trash({ at = at, c = c, memory = memory, turns = turns, files = disk })
 		end,
+		-- TODO: SPI_GETCLIENTAREAANIMATION
+		hear_stillness = function() return function() end end,
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			local known = nil --: is(known, Optional(Number))

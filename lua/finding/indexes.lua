@@ -34,7 +34,7 @@ return function(opts)
 		local own, question = connection, asked
 		connection, asked = nil, nil
 		if own then own:close() end
-		if question then tell(question, { is = "not now", why = "the process that looks into the index has ended", again_in_ms = AGAIN_MS }) end
+		if question then tell(question, { is = "not now", why = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS }) end
 	end
 	--: is_function(ended, {}, {})
 
@@ -50,7 +50,7 @@ return function(opts)
 			end
 			next_one()
 		end, ended = function()
-			opts.log("the process that looks into the index has ended")
+			opts.log("the indexing process ended unexpectedly")
 			ended_at = opts.now_ms()
 			ended()
 			next_one()
@@ -68,7 +68,7 @@ return function(opts)
 			local why = is_closed and "it's closed" or nil
 			if not why and not connection then
 				local at = ended_at
-				if at and opts.now_ms() - at < AGAIN_MS then why = "the process that looks into the index has ended" else why = start() end
+				if at and opts.now_ms() - at < AGAIN_MS then why = "the indexing process ended unexpectedly" else why = start() end
 			end
 			local own = connection
 			if why or not own then tell(one, { is = "not now", why = why or "", again_in_ms = AGAIN_MS })

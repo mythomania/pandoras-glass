@@ -36,10 +36,10 @@ function M.read(text)
 			--: is(properties, List(property.Property))
 			for _, one in ipairs(schema.items(own.properties) or {}) do
 				local known = read_property(one)
-				if known then properties[#properties + 1] = known else losses[#losses + 1] = { what = "something about what is in line " .. number, why = "it isn't a property" } end
+				if known then properties[#properties + 1] = known else losses[#losses + 1] = { what = "a property in line " .. number, why = "it isn't a property" } end
 			end
 			all[#all + 1] = { note = note, properties = properties, from_byte = from, to_byte = stop - 1 }
-		elseif line:find("%S") then losses[#losses + 1] = { what = "line " .. number, why = "it isn't a mark" } end
+		elseif line:find("%S") then losses[#losses + 1] = { what = "line " .. number, why = "it isn't a valid mark" } end
 	end
 	return all, losses
 end

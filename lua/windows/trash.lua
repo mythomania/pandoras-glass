@@ -58,7 +58,7 @@ local function trash(o)
 					if after.is == "done" then return told(there, "") end
 					move(there, path, nil, function(trouble)
 						if not trouble then forget(there) end
-						told(nil, name_of(path) .. " was changed since" .. (trouble and ", and what is there by now went to the Recycle Bin" or ""))
+						told(nil, name_of(path) .. " has changed since it was loaded" .. (trouble and ". The new version is now in the Recycle Bin" or ""))
 					end)
 				end)
 			end)

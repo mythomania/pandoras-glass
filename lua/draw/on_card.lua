@@ -20,6 +20,7 @@
 -- Recently used masks and pictures stay on the card. So does the content of
 -- movable groups, as records in their own coordinates (a Scene): while a group is
 -- moved, turned or zoomed, a frame only contains its new position.
+local bends = require("draw.bend")
 local changes = require("things.changes")
 local covers = require("draw.cover")
 local harfbuzz = require("text.harfbuzz")
@@ -246,7 +247,7 @@ local function new_target(cards, id, left, top, w, h, into_x, into_y, across, co
 	local draws = {}
 	--: is(draws, List(Number))
 	local self = setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, scene = nil, maps = {}, own_map = nil, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
-		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_going_on = false, is_bending = false, later = nil,
+		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_slow = false, is_going_on = false, is_bending = false, later = nil,
 		all_x0 = left, all_y0 = top, all_x1 = left + w, all_y1 = top + h }, Target)
 	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.later, Optional(List(scaled.Later))); is(self.own_map, Optional(Number))
 	return self
@@ -823,6 +824,31 @@ function Target:whole(as, contents)
 		end
 	end
 	self:clip(e, f, g, h)
+end
+
+local BENT = { true, true, true, true, true, true, [7] = false, [8] = true, [9] = true, [10] = true, [11] = true }
+--: is(BENT, Map(Number, Boolean))
+
+function Target:bent(bend, _, contents)
+	--: is(bend, bends.Bend); is(contents, Function({ Painter, bends.Level }, {}))
+	local cards, scene, points = self.cards, self.scene, {}
+	--: is(points, List(Number))
+	for index, u in ipairs(bend.us) do points[2 * index - 1], points[2 * index] = u, bend.vs[index] or 0 end
+	local corners, which = cards:write_floats(points), cards.records:room(#bend.which)
+	for index, value in ipairs(bend.which) do cards.records.own:set(which + index - 1, value) end
+	for index, level in ipairs(bend.levels) do
+		local id, w, h = cards:new_id(), level.w, level.h
+		local layer = new_target(cards, id, 0, 0, w, h, 0, 0, w, cards:cover_for(w))
+		layer.scene, layer.is_going_on, layer.is_bending = scene, self.is_going_on, self.is_bending
+		contents(layer, level)
+		if #layer.draws > 0 or layer.count > 0 or not layer.is_new then
+			orders.code.picture(cards.before, id, "color", w, h)
+			if scene then scene.layers[#scene.layers + 1] = id else cards.gone[#cards.gone + 1] = id end
+			layer:close()
+			local at = cards:write({ bend.x, bend.y, bend.cell, bend.across, bend.down, index, level.by, level.x, level.y, corners, which }, BENT)
+			self:item(level.left, level.top, level.right, level.bottom, NOTHING, NOTHING, false, { kind = PAINTS.bent, at = at }, 0, 1, 0, id, 0)
+		end
+	end
 end
 
 -- Movable groups --------------------------------------------------------------------------------------------------------

@@ -623,7 +623,7 @@ function M.helper(options)
 			steps.now(ask_now("textDocument/rename", { textDocument = own_document, position = position, newName = renaming.new_name }, told, function(answer, count)
 				local spots = spots_of(answer)
 				if not spots then return told(results.failed("files would have to be renamed for this, too")) end
-				if #spots == 0 then return told(results.failed("there is nothing here that could be renamed")) end
+				if #spots == 0 then return told(results.failed("there is nothing to rename here")) end
 				changes_of(own, spots, count, steps, told, function(changes)
 					if #changes < #spots then return told(results.failed("something would have to change outside of the folder")) end
 					told(results.done(changes))

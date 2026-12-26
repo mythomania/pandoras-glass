@@ -48,7 +48,7 @@ return function(tools, service)
 		stop_hearing = prompt_made.hear.Completed(asking, function(signal, problem)
 			finish(function()
 				if not signal then return fail(bus_outcomes.trouble(problem, false)) end
-				if signal.dismissed then return fail(results.failed("whoever was asked didn't open it")) end
+				if signal.dismissed then return fail(results.failed("the request to unlock it was dismissed")) end
 				next_()
 			end)
 		end)
@@ -152,7 +152,7 @@ return function(tools, service)
 		end, add = function(new, told)
 			local steps = results.steps()
 			look(steps, told, function(all)
-				for _, one in ipairs(all) do if one.name == new.name then return told(results.failed("there is a secret with this name already: " .. new.name)) end end
+				for _, one in ipairs(all) do if one.name == new.name then return told(results.failed("there is already a secret with this name: " .. new.name)) end end
 				local notes = {} --: is(notes, List(values.Value))
 				for i, one in ipairs(new.notes) do notes[i] = values.items({ values.text(one.name), values.text(one.content) }) end
 				with_session(steps, told, function(session)

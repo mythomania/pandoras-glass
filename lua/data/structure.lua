@@ -12,6 +12,7 @@
 --     shown(entry): a value as it's seen in a line, a text only in quotes where it could be taken for something else. can_be(entry, kind): whether make(kind) can do it. typed_of(entry): as the language has it. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
 --     change(what): the "name" or the "value" is typed; yes becomes no. make(kind): "text" or "number" of what is there. add(), move(by), find(text), next_mistake(). remove(), removing(): what that does, in
 --     words, or nil if there's nothing to remove
+--     describe(description): what can be in it is that from now on, or nil. show_unset(so): whether what isn't set is seen; what has_all always does
 --     doc() -> the text as it's read now (data.language). entry_of(key). put(parts, after, kind): changes the text, and nobody is taken there. go_to(key): opens what it's in
 --     mistakes() -> how many there are, or nil if that would take long; wrong() -> what is wrong with the file as a whole, or nil
 local asking = require("ui.asking")
@@ -19,6 +20,7 @@ local changes = require("things.changes")
 local choices = require("ui.choice")
 local controls = require("ui.control")
 local descriptions = require("data.description")
+local json = require("web.json")
 local edits = require("text.edit")
 local fields = require("ui.field")
 local language = require("data.language")
@@ -52,6 +54,8 @@ local M = {}
 local ALL_OPEN, SMALL_BYTES = 30, 16384
 -- Up to so many bytes, mistakes are looked for by itself, which takes 0.2 s for a megabyte; above, once somebody asks. Then they stay known, where the language can carry them on.
 local MOST_FOR_MISTAKES = 2 ^ 19
+-- With more entries in it, a record isn't compared with what it could be.
+local MANY = 1000
 -- The key of what isn't in the text yet; no key of an entry begins so.
 local NEW = "new"
 -- What the key of a line begins with whose value isn't set.
@@ -97,7 +101,51 @@ function M.new(o)
 	local typing = nil --: is(typing, Optional(Typing))
 	local list, now_seen = nil, nil --: is(list, Optional(lists.ListBox)); is(now_seen, Optional(Lines))
 	for _, key in ipairs(o.opened or {}) do to_open[key] = true end
-	local described = o.description
+	local described, shows_unset = o.description, false
+	local type_names = described and described.names or {} --: is(type_names, types.Names)
+	-- What the description says of what is in one, which can depend on what is in it. In one with very many entries it isn't looked for.
+	local function seen_within(now, inside, type_)
+		--: is(now, Doc); is(inside, language.Inside); is(type_, Optional(types.Type))
+		if not type_ or inside.at == language.WHOLE then return type_ end
+		local by_name = nil --: is(by_name, Optional(Map(String, Entry)))
+		return descriptions.within(type_, type_names, inside.kind, function(name)
+			if inside.count > MANY then return nil end
+			local all = by_name or {} --: is(all, Map(String, Entry))
+			if not by_name then
+				for _, one in ipairs(language.entries(inside)) do all[one.name or ""] = one end
+				by_name = all
+			end
+			local one = all[name]
+			if not one or holds_others(one) then return nil end
+			return { kind = one.kind, said = (o.language.typed_of(now, one)) }
+		end)
+	end
+	--: is_function(seen_within, { Doc, language.Inside, Optional(types.Type) }, { Optional(types.Type) })
+	-- What is said of an entry in one that is `within`: its type, and what it's for. nil: there can't be such a name.
+	local function seen_child(inside, within, name)
+		--: is(inside, language.Inside); is(within, Optional(types.Type)); is(name, Optional(String))
+		if not within then return nil, nil end
+		if inside.at == language.WHOLE then return descriptions.plain(within, type_names), nil end
+		local own, about = descriptions.child(within, name)
+		return own and descriptions.plain(own, type_names), about
+	end
+	--: is_function(seen_child, { language.Inside, Optional(types.Type), Optional(String) }, { Optional(types.Type), Optional(String) })
+	-- What has to be in it and isn't, as people are told.
+	local function missing_in(now, one, type_)
+		--: is(now, Doc); is(one, Entry); is(type_, Optional(types.Type))
+		if one.kind ~= "record" or one.count > MANY or not type_ then return nil end
+		local inside = now.inside(one.value_from, one.key)
+		local within = seen_within(now, inside, type_)
+		if not within or within.is ~= "record" then return nil end
+		local there = {} --: is(there, Set(String))
+		for _, each in ipairs(language.entries(inside)) do there[each.name or ""] = true end
+		-- YAML's way to take over what another one has.
+		if there["<<"] then return nil end
+		local all = descriptions.missing(within, function(name) return there[name] == true end)
+		return #all > 0 and "Missing: " .. table.concat(all, ", ") .. "." or nil
+	end
+	--: is_function(missing_in, { Doc, Entry, Optional(types.Type) }, { Optional(String) })
+	local wrong_known, wrong_of = nil, nil --: is(wrong_known, Optional(List(Line))); is(wrong_of, Optional(Doc))
 	-- By key, as what isn't set begins nowhere.
 	local unset_open = {} --: is(unset_open, Set(String))
 	for _, key in ipairs(o.opened or {}) do if key:sub(1, #UNSET) == UNSET then unset_open[key] = true end end
@@ -179,8 +227,9 @@ function M.new(o)
 			--: is(index, Number); is(line, Line)
 			made[index], by_key[line.entry.key] = line, index
 		end
-		local function block_of(inside, level, type_, path, start)
-			--: is(inside, language.Inside); is(level, Number); is(type_, Optional(types.Type)); is(path, List(String)); is(start, Number)
+		local function block_of(inside, level, given_type, path, start)
+			--: is(inside, language.Inside); is(level, Number); is(given_type, Optional(types.Type)); is(path, List(String)); is(start, Number)
+			local type_ = seen_within(doc, inside, given_type)
 			local is_here = draft ~= nil and draft.in_at == inside.at
 			local function put_new(index)
 				--: is(index, Number)
@@ -199,7 +248,7 @@ function M.new(o)
 					open[#open + 1], opened_now[#opened_now + 1] = one.key, one.value_from
 					local own_path, name = { unpack(path) }, one.name --: is(own_path, List(String))
 					if name and type_ then own_path[#own_path + 1] = name end
-					inner = block_of(doc.inside(one.value_from, one.key), level + 1, name and type_ and descriptions.of_name(type_, name) or nil, own_path, start + index)
+					inner = block_of(doc.inside(one.value_from, one.key), level + 1, (seen_child(inside, type_, name)), own_path, start + index)
 				end
 				local then_ = inner and inner.size or 0
 				if own == 1 and is_here and draft and draft.after == one.index and one.index > 0 then
@@ -219,16 +268,22 @@ function M.new(o)
 					local own, missing = { unpack(own_path) }, { unpack(names) } --: is(own, List(String)); is(missing, List(String))
 					own[#own + 1], missing[#missing + 1] = one.name, one.name
 					local key, is_open = UNSET .. "/" .. table.concat(own, "/"), nil --: is(is_open, Optional(Boolean))
-					if #descriptions.fields(one.type) > 0 then is_open = everything or unset_open[key] == true end
+					local one_type = descriptions.plain(one.type, type_names)
+					local inner = descriptions.within(one_type, type_names, "record", function() return nil end)
+					local count = #descriptions.fields(inner)
+					-- What a schema says can go on without end.
+					if count > 0 then is_open = everything and described ~= nil and described.has_all or unset_open[key] == true end
+					local usual = one.usual
+					local holds = described and described.holds(own) or usual ~= nil and (type(usual) == "string" and usual or json.write(usual)) or nil
 					local entry = blank(key, one.name)
-					entry.index, entry.count = i, #descriptions.fields(one.type)
+					entry.index, entry.count = i, count
 					size = size + 1
-					put(start + size, { entry = entry, level = level_, count = #all, over = over, is_open = is_open, in_at = inside.at, in_key = inside.key, type = one.type, about = one.about, unset = { names = missing, holds = described and described.holds(own) } })
-					if is_open then rest(level_ + 1, one.type, own, missing, {}, start + size) end
+					put(start + size, { entry = entry, level = level_, count = #all, over = over, is_open = is_open, in_at = inside.at, in_key = inside.key, type = one_type, about = one.about, unset = { names = missing, holds = holds } })
+					if is_open then rest(level_ + 1, inner, own, missing, {}, start + size) end
 				end
 			end
 			--: is_function(rest, { Number, Optional(types.Type), List(String), List(String), Set(String), Number }, {})
-			if inside.kind == "record" and type_ then
+			if inside.kind == "record" and type_ and (shows_unset or described and described.has_all) then
 				local is_there = {} --: is(is_there, Set(String))
 				for _, one in ipairs(language.entries(inside)) do is_there[one.name or ""] = true end
 				rest(level, type_, path, {}, is_there, start)
@@ -273,9 +328,14 @@ function M.new(o)
 			local one = inside.item(item)
 			if not one then return nil end
 			local own_type, about, why, name = nil, nil, one.why, one.name --: is(own_type, Optional(types.Type)); is(about, Optional(String))
-			if name and type_ then
-				own_type, about = descriptions.of_name(type_, name)
-				if not why then why = not own_type and "Unknown name." or own_type and one.kind ~= "mistake" and descriptions.wrong(own_type, one.kind, (o.language.typed_of(doc, one))) or nil end
+			if type_ and one.kind ~= "comment" then
+				own_type, about = seen_child(inside, type_, name)
+				-- "$schema" and YAML's "<<" are about the file itself.
+				local is_own = name == "$schema" or name == "<<"
+				if not why and not is_own then
+					if not own_type then why = "Unknown name."
+					elseif one.kind ~= "mistake" and one.kind ~= "same" then why = descriptions.wrong(own_type, one.kind, holds_others(one) and "" or (o.language.typed_of(doc, one))) or missing_in(doc, one, own_type) end
+				end
 			end
 			local line = { entry = one, level = block.level, count = inside.count, over = block.start, is_open = nil, in_at = inside.at, in_key = inside.key, type = own_type, about = about, why = why } --: is(line, Line)
 			if holds_others(one) then line.is_open = is_open == true end
@@ -810,8 +870,10 @@ function M.new(o)
 	-- What only the description finds wrong.
 	local function wrong_lines()
 		if not described then return {} end
+		if wrong_known and wrong_of == doc then return wrong_known end
 		local out = {} --: is(out, List(Line))
 		for _, line in ipairs(all_lines()) do if line.why and not line.entry.why then out[#out + 1] = line end end
+		wrong_known, wrong_of = out, doc
 		return out
 	end
 	--: is_function(wrong_lines, {}, { List(Line) })
@@ -846,6 +908,14 @@ function M.new(o)
 	return { doc = function()
 		up_to_date()
 		return doc
+	end, describe = function(new)
+		--: is(new, Optional(descriptions.Description))
+		described, type_names, wrong_known = new, new and new.names or {}, nil
+		again()
+	end, show_unset = function(so)
+		--: is(so, Boolean)
+		shows_unset = so
+		again()
 	end, entry_of = function(key)
 		up_to_date()
 		return entry_of(key)
@@ -939,7 +1009,8 @@ function M.new(o)
 		table.sort(all, function(a, b) return a.at < b.at end)
 		local from, first = line and line.entry.value_from or -1, all[1]
 		if not first then
-			return o.say(top and top.why or "No errors.")
+			local unchecked = described and described.unchecked or {}
+			return o.say(top and top.why or #unchecked > 0 and "No errors. Rules of the schema that aren't checked: " .. table.concat(unchecked, ", ") .. "." or "No errors.")
 		end
 		for _, one in ipairs(all) do
 			if one.at > from then
@@ -956,7 +1027,7 @@ function M.new(o)
 	end, wrong = function()
 		up_to_date()
 		local _, top = top_of(doc)
-		return top and top.why
+		return top and (top.why or described and missing_in(doc, top, descriptions.plain(described.type, type_names)))
 	end, typed_of = function(one)
 		--: is(one, Entry)
 		return o.language.typed_of(doc, one)

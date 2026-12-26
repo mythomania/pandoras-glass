@@ -239,7 +239,7 @@ function M.address_book(options)
 			--: is(result, results.Result(card.Card))
 			if result.is ~= "done" then return told(result) end
 			local person = make(result.value)
-			if person then told(results.done(person)) else told({ is = "unclear", why = "it was written, but can't be understood" }) end
+			if person then told(results.done(person)) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 		end
 	end
 	--: is_function(tell, { results.Told(Person) }, { results.Told(card.Card) })

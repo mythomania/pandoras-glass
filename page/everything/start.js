@@ -1,21 +1,23 @@
-// The program in a browser: one thing at a time, which fills the page. What it is, and what can be seen of it, comes from the computer; everything else is done here.
+// The program in a browser: the windows of things (lua/everything/thing_window.lua), shown by page_presentation.js. What things are, and what can be seen of them, comes from the computer; everything else is done here.
 //
-// The address of the page says what it shows: after "?" is the address of the thing, as lua/web/reaching.lua has it. So each has a link of its own, and the browser goes back and forth.
-// Each step in its history has a number, under which is kept what belongs only to the UI, such as how far somebody has scrolled.
+// The address of the page says which window is active: after "?" is the address of its thing, as lua/web/reaching.lua has it. So each has a link of its own, and the browser goes back and forth between them.
+// What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
 import * as described from "../web/described.js";
 import file_types from "../files/file_types.js";
 import folder_types from "../folders/folder_types.js";
 import * as bindings from "../ui/bindings.js";
-import * as changes from "../things/changes.js";
 import * as file_carried from "../files/file_carried.js";
 import * as following from "./following.js";
 import * as json from "../web/json.js";
-import * as keeping from "../ui/kept.js";
-import * as kept_json from "../ui/kept_json.js";
 import * as looking from "./look_layers.js";
 import * as looks from "../ui/looks.js";
 import * as reaching from "./reach.js";
+import * as arounds from "./around.js";
+import * as handed from "./handed.js";
 import * as shipped from "./shipped.js";
+import * as slots from "../actions/slots.js";
+import * as thing_windows from "./thing_window.js";
+import * as usages from "../actions/usage.js";
 import * as thing from "./thing.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
 import * as languages from "../writing/languages.js";
@@ -25,22 +27,18 @@ import picture from "./ways/picture.js";
 import smalls_of from "./smalls.js";
 import text from "./ways/text.js";
 import unknown from "./ways/unknown.js";
-import { BEGINS } from "./way.js";
 import { begin, side } from "../web/asking.js";
-import { sheets } from "../sheets.js";
-import { show } from "../show.js";
-/** @import { Page, Thing as Shown } from "../ui/things.js" */
-/** @import { Result } from "../results.js" */
-/** @import { Sheet } from "../ui/looks.js" */
+import { presentation } from "./page_presentation.js";
 /** @import { Picture } from "../ui/markup.js" */
 /** @import { Thing } from "./thing.js" */
 /** @import { Seen } from "./seen.js" */
-/** @import { Around, View, Way } from "./way.js" */
+/** @import { Own, Program } from "./thing_window.js" */
+/** @import { Way } from "./way.js" */
 
-/** How large thumbnails are (device pixels), and for how long nothing happens before what is kept is written (ms). */
-const SMALL = 320, SAVED_AFTER = 300;
+/** How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time. */
+const SMALL = 320, MOST_HIDDEN = 8;
 
-/** look: the person's look.json. begins, name: the address of what the page shows if its own says nothing, and what that is called. @type {{ look: string | null, begins: string, name: string }} */
+/** look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called. @type {{ look: string | null, begins: string, name: string }} */
 const first = JSON.parse(document.querySelector('head > script[type="application/json"]')?.textContent ?? "{}");
 
 const types = described.with(new Map(), [folder_types, file_types]);
@@ -84,6 +82,8 @@ if (first.look) try {
 } catch (error) {
 	console.warn("Can't read look.json, so the usual appearance is shown.", error);
 }
+// Browsers can blur what is behind a window.
+look.blurs(true);
 const is_dark = matchMedia("(prefers-color-scheme: dark)");
 look.by_desktop(is_dark.matches);
 is_dark.addEventListener("change", () => look.by_desktop(is_dark.matches));
@@ -98,204 +98,154 @@ function seen(type, at) {
 	return own.behind === "nothing" ? { ...own, behind: "color" } : own;
 }
 
-const bound = bindings.bind(shipped.bindings, new Map());
+// These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
+const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
+// What isn't there in a page yet, or needs more than reading.
+const WITHOUT = ["quit", "find", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy"];
+const people = new Map([...shipped.people].filter(([id, one]) => !one.of_interface && !WITHOUT.includes(id)));
 
 /** @param {string} at */
 const link_to = (at) => `?${encodeURI(at)}`;
 const wanted = () => location.search ? decodeURIComponent(location.search.slice(1)) : first.begins;
 
-/** What was kept by an earlier page in this tab. */
-function read_kept() {
-	const [value] = json.read(sessionStorage.getItem("kept") ?? "null");
-	try {
-		return value === undefined || typeof value === "object" && value.is === "null" ? undefined : kept_json.read(value);
-	} catch (error) {
-		console.warn(error);
-		return undefined;
+// Windows ------------------------------------------------------------------------------------------------------------
+
+/** By the address of the thing, which is also what the window is called for the presentation. @type {Map<string, Own>} */
+const windows = new Map();
+/** What each had, with those that are gone. @type {Map<string, json.Json>} */
+const kept = new Map();
+/** The last ones that were open, the active one last. @type {string[]} */
+let were_open = [];
+try {
+	const [value] = json.read(sessionStorage.getItem("windows") ?? "null");
+	if (typeof value === "object" && value.is === "object") {
+		const { open, kept: all } = Object.fromEntries(value.fields);
+		if (typeof all === "object" && all.is === "object") for (const [at, one] of all.fields) kept.set(at, one);
+		if (typeof open === "object" && open.is === "list") were_open = open.items.filter((one) => typeof one === "string");
 	}
+} catch (error) {
+	console.warn("Can't read what was kept.", error);
 }
-const kept = keeping.new(read_kept());
-
-// What is shown ------------------------------------------------------------------------------------------------------
-
-const noted = new changes.Changes();
-/** number: of the step in the history. trouble: why there is nothing to see. @type {{ at: string, number: number, name: string, view: View | undefined, trouble: string | undefined, stops: (() => void)[] }} */
-let now = { at: wanted(), number: 0, name: "", view: undefined, trouble: undefined, stops: [] };
-/** A number for each time that something is opened, so that only the last one counts. */
-let turn = 0;
-/** @type {() => void} */
-let keep = () => {};
+function save() {
+	for (const [at, own] of windows) kept.set(at, own.out());
+	/** @type {json.Json} */
+	const value = { is: "object", fields: new Map([["open", { is: "list", items: [...windows.keys()] }], ["kept", { is: "object", fields: kept }]]) };
+	sessionStorage.setItem("windows", json.write(value));
+}
+addEventListener("pagehide", save);
 
 /** @param {string} at */
-const name_of = (at) => thing.place_of(at)[1] ?? (at === first.begins ? first.name : "");
-
+const name_of = (at) => thing.place_of(at)[1] ?? first.name;
 /**
  * The folders that it's in, the outermost first.
  * @param {string} at
  */
 function above(at) {
-	/** @type {{ at: string, name: string }[]} */
+	/** @type {{ name: string, to: string }[]} */
 	const out = [];
-	for (let [place] = thing.place_of(at); place !== undefined; [place] = thing.place_of(place)) out.unshift({ at: place, name: name_of(place) });
+	for (let [place] = thing.place_of(at); place !== undefined; [place] = thing.place_of(place)) out.unshift({ name: name_of(place), to: link_to(place) });
 	return out;
 }
 
-/** @type {WeakMap<Sheet, Sheet>} */
-const sheets_with_path = new WeakMap();
-/**
- * The look of a view, with rules for what is above it.
- * @param {Sheet} sheet
- */
-function with_path(sheet) {
-	const known = sheets_with_path.get(sheet);
-	if (known) return known;
-	const out = looks.sheet(new Map([...sheet,
-		["path", { lay: { kind: "across", gap: 0.5 }, across: 0.5, down: 0.375 }],
-		["above", { down: 0.25, when: [{ hovered: true, solid: 0.7 }] }],
-		["here", { weight: 600, down: 0.25 }],
-	]));
-	sheets_with_path.set(sheet, out);
-	return out;
+const shown = presentation({
+	log: console.warn,
+	activated(at) {
+		dress();
+		if (at === undefined) return go(first.begins);
+		// The active one is the last in what is kept.
+		const own = windows.get(at);
+		if (own && windows.delete(at)) windows.set(at, own);
+		document.title = name_of(at);
+		if (at !== wanted()) history.replaceState(null, "", link_to(at));
+	},
+});
+/** What is behind the windows, and what a page of one is on. A look can be transparent, for the desktop behind a window; here it's this. */
+function dress() {
+	const { style } = document.documentElement;
+	style.background = looks.hex(0xff000000 + seen(undefined, undefined).colors.fill % 2 ** 24);
+	style.colorScheme = look.is_dark() ? "dark" : "light";
 }
-
-/** @returns {Page} */
-function page() {
-	noted.read("");
-	const { at, number, name, view, trouble } = now;
-	/** @type {Page} */
-	const own = view?.page() ?? { title: name, look: seen(undefined, undefined).unknown, top: [], main: { kind: "text", key: "", text: trouble ?? "Loading…", live: "status" } };
-	const sheet = with_path(own.look), rule = (/** @type {string} */ one) => sheet.get(one);
-	/** @type {Shown[]} */
-	const path = above(at).map((one) => ({ kind: "link", key: one.at, look: rule("above"), text: one.name, to: link_to(one.at) }));
-	path.push({ kind: "heading", key: "name", look: rule("here"), text: own.title || name });
-	let { main } = own;
-	// What can't be changed is a text, and no field.
-	if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: "", look: main.look, letters: main.letters, text: main.field.text() };
-	return { ...own, look: sheet, top: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("path"), children: path }, ...own.top], main: { ...main, key: String(number) } };
-}
-
-// Opening ------------------------------------------------------------------------------------------------------------
+dress();
+is_dark.addEventListener("change", dress);
 
 /** @type {Way[]} */
 const ways = [];
-
-/**
- * @param {Thing} one
- * @param {Thing} part
- * @param {number} number
- * @param {(() => void)[]} stops
- * @returns {Around}
- */
-function around(one, part, number, stops) {
-	const cannot = { is: /** @type {const} */ ("failed"), why: "This device can only read." };
-	/**
-	 * @param {string} at
-	 * @param {string} name
-	 * @param {json.Json | undefined} given
-	 * @param {(result: Result<string>) => void} hear
-	 */
-	const read = (at, name, given, hear) => void reach.call(at, name, given, (got) => {
-		if (got.is !== "done") return hear(got);
-		hear(typeof got.value.value === "string" ? { is: "done", value: got.value.value } : { is: "failed", why: "It has no readable content." });
-	});
-	return {
-		thing: one, part, at: () => one.at, saved: undefined, frame: undefined, applied: undefined, reach, types, person, kept: kept.under(String(number)), now_ms, seen, link_to: ({ at }) => link_to(at),
-		log: console.warn, say: (text) => { if (text) console.info(text); },
-		begins: (hear) => read(part.seen, "read_part", { is: "object", fields: new Map([["from_byte", 0], ["count_bytes", BEGINS]]) }, hear),
-		read: (hear) => read(part.seen, "read", undefined, hear),
-		read_again: (hear) => void reach.find(one.at, (found) => {
-			if (found.is !== "done") return hear(found);
-			const there = thing.read(types, found.value.type, found.value.value), its = there && thing.part(types, there, part.type);
-			if (!its) return hear({ is: "failed", why: "The file was replaced by something else." });
-			read(its.seen, "read", undefined, hear);
-		}),
-		replace: (_, hear) => hear(cannot), add() {}, put_in_trash: (_, told) => told(cannot.why),
-		note() {}, did() {}, copy() {}, edited() {}, keep() {},
-		label: (id) => shipped.people.get(id)?.label ?? id, key: () => undefined,
-		follow: (folder_at, hear) => void stops.push(follow(folder_at, undefined, hear)),
-		small: smalls.small, small_again: smalls.again,
-		opens: (press) => bindings.has(bound, "open", "thing", bindings.of_press(press)),
-		run(id, all) {
-			const [wanted] = all;
-			if (id === "open" && wanted) go(wanted.at);
-		},
-	};
-}
-
-/**
- * Shows what is at that address. What was there stays until then.
- * @param {string} at
- * @param {number} number
- */
-function open(at, number) {
-	const mine = ++turn;
-	/** @type {(() => void)[]} */
-	const stops = [];
-	/**
-	 * @param {string} name
-	 * @param {View | undefined} view
-	 * @param {string} [trouble]
-	 */
-	function put(name, view, trouble) {
-		if (mine !== turn) {
-			view?.close(() => {});
-			return stops.forEach((stop) => stop());
-		}
-		keep();
-		const before = now;
-		now = { at, number, name, view, trouble, stops };
-		before.view?.close(() => {});
-		for (const stop of before.stops) stop();
-		noted.wrote("");
-	}
-	reach.find(at, (found) => {
-		const [folder_at] = thing.place_of(at), name = name_of(at);
-		if (found.is !== "done") return put(name, undefined, "why" in found ? found.why : "");
-		const one = thing.read(types, found.value.type, found.value.value);
-		if (!one) return put(name, undefined, "Can't show this: unsupported type.");
-		one.name ||= name;
-		/** @param {number} i */
-		const ask = (i) => {
-			const way = ways[i], part = way && thing.part(types, one, way.shows);
-			if (!way) return put(one.name, undefined, `Can't show “${one.name}”: unsupported file type.`);
-			if (!part) return ask(i + 1);
-			way.open(around(one, part, number, stops), (view) => {
-				if (!view) return ask(i + 1);
-				put(one.name, view);
-				if (folder_at !== undefined && way.shows === "files.file.File") stops.push(follow(folder_at, one.name, view.looked));
-			});
-		};
-		ask(0);
-	});
-}
-
-function next_number() {
-	const number = Number(sessionStorage.getItem("last number") ?? 0) + 1;
-	sessionStorage.setItem("last number", String(number));
-	return number;
-}
-/** @param {string} at */
-function go(at) {
-	const number = next_number();
-	history.pushState({ number }, "", link_to(at));
-	open(at, number);
-}
-/** Where the browser is in its history by now. */
-function follow_history() {
-	/** @type {unknown} */
-	const state = history.state;
-	let number = typeof state === "object" && state !== null && "number" in state && typeof state.number === "number" ? state.number : undefined;
-	if (number === undefined) history.replaceState({ number: number = next_number() }, "");
-	open(wanted(), number);
-}
+const cannot = "This device can only read.";
+const usage = usages.new(new Map(), () => {});
 
 const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow });
 
-begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
-	if (tiles.is !== "done") {
-		now = { ...now, trouble: "why" in tiles ? tiles.why : "" };
-		return noted.wrote("");
+/** @type {Program} */
+const program = {
+	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, seen },
+	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: () => undefined, file_with: () => undefined,
+	add() {}, kept_at_once() {}, edited() {}, texts: () => new Map(), adopt() {}, open_look() {}, first_slots: shipped.slots, layout: arounds.nothing,
+	doing: { actions_of: () => [], move: (_, _to, _verb, told) => told(undefined, cannot), copy: (_, _to, told) => told(undefined, cannot), remove: (_, told) => told(undefined, cannot), add: (_, _content, _to, told) => told(undefined, cannot, ""), put_in_trash: (_, _bytes, told) => told(cannot), again: () => undefined },
+	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
+	open: ({ at }) => go(at), find() {}, pick_folder: (_, got) => got(undefined), folders: () => 0, asked: undefined, offer: handed.offer, takes: () => undefined, take() {},
+	gone(own, _, out) {
+		for (const [at, one] of windows) if (one === own) {
+			kept.set(at, out);
+			windows.delete(at);
+		}
+		save();
+		return true;
+	},
+	quit() {}, left() {}, restored() {}, came_forward() {},
+};
+
+/** Those that are being opened. @type {Set<string>} */
+const coming = new Set();
+/**
+ * Has the window of what is at that address in front, and makes it if there is none.
+ * @param {string} at
+ * @param {() => void} [then]
+ */
+function open(at, then = () => {}) {
+	if (windows.has(at)) {
+		shown.activate(at);
+		return then();
 	}
+	if (coming.has(at)) return;
+	coming.add(at);
+	const name = name_of(at);
+	/** @param {string} why */
+	function fail(why) {
+		coming.delete(at);
+		console.warn(`${name}: ${why}`);
+		const text = document.createElement("p");
+		text.role = "alert";
+		text.textContent = `${name}: ${why}`;
+		document.body.append(text);
+		setTimeout(() => text.remove(), 5000);
+		then();
+	}
+	reach.find(at, (found) => {
+		if (found.is !== "done") return fail("why" in found ? found.why : "");
+		const one = thing.read(types, found.value.type, found.value.value);
+		if (!one) return fail("unsupported type.");
+		const own_name = one.name || name;
+		shown.name({ id: at, above: () => above(at) });
+		thing_windows.open(program, { at, seen: found.value.at, type: one.type, name: own_name, value: one.value, can: new Map() }, kept.get(at), (own, why) => {
+			if (!own) return fail(why);
+			coming.delete(at);
+			windows.set(at, own);
+			// Where only one is seen, the others are there so that going back takes no time.
+			if (shown.is_single() && windows.size > MOST_HIDDEN) windows.values().next().value?.close();
+			save();
+			then();
+		});
+	});
+}
+/** @param {string} at */
+function go(at) {
+	if (at !== wanted()) history.pushState(null, "", link_to(at));
+	open(at);
+}
+const follow_history = () => open(wanted());
+
+begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
+	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
 	ways.push(folder({ blank }), picture({
 		opener: opening_pictures({ tiles: tiles.value, file_of }),
 		checkers(one, other) {
@@ -305,7 +255,16 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			return known;
 		},
 	}), text({ languages: languages.shipped("", ""), colorer: { open: () => undefined } }), unknown());
-	follow_history();
+	// One after the other, so that they lie as they did.
+	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
+	/** @param {number} i */
+	const next = (i) => {
+		const at = all[i];
+		// Opening the others has changed the address.
+		if (at === undefined) open(active);
+		else open(at, () => next(i + 1));
+	};
+	next(0);
 });
 addEventListener("popstate", follow_history);
 
@@ -316,30 +275,3 @@ document.addEventListener("click", (e) => {
 	e.preventDefault();
 	go(decodeURIComponent(to.slice(1)));
 });
-
-const put_on = sheets((name) => now.view?.pictures?.(name));
-/** @param {Page} page */
-function wear(page) {
-	// A look can be transparent, for the desktop behind a window. Here, its own paper is behind it, and not the white of the browser.
-	const { style } = document.documentElement;
-	style.background = looks.hex(0xff000000 + seen(undefined, undefined).colors.fill % 2 ** 24);
-	style.colorScheme = look.is_dark() ? "dark" : "light";
-	return put_on(page);
-}
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let timer;
-function save() {
-	clearTimeout(timer);
-	timer = undefined;
-	keep();
-	sessionStorage.setItem("kept", json.write(kept_json.write(kept.out())));
-}
-keep = show({
-	kept, page, wear,
-	pictures: (name) => now.view?.large?.(name)?.picture ?? now.view?.pictures?.(name),
-	stepped: (name) => now.view?.large?.(name)?.stepped,
-	noted() {
-		timer ??= setTimeout(save, SAVED_AFTER);
-	},
-});
-addEventListener("pagehide", save);

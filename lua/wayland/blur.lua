@@ -1,10 +1,9 @@
--- What is behind a window, blurred by the compositor where one can see through it: by ext-background-effect-v1 (wayland-protocols, staging) or, as KWin had it before, by org_kde_kwin_blur
--- (plasma-wayland-protocols).
+-- Lets the compositor blur what is behind a translucent window, through ext-background-effect-v1 (wayland-protocols, staging) or KWin's older org_kde_kwin_blur (plasma-wayland-protocols).
 --
---   blur.new({ conn, compositor, told }) -> a Blur, or nil if the compositor has none. told(can): whether it can, whenever that is another one. It can say so and still not blur: Hyprland does if
---     its settings say that nothing is blurred
---   blur:set(surface, w, h, round) -> whether that is another one than before: from its next commit on, that part of the surface, with round corners; logical pixels. w nil: nothing of it
---   blur:leave(): the surface goes, and another one can come
+--   blur.new({ conn, compositor, told }) -> a Blur, or nil if the compositor doesn't support it. told(can): called when the support changes. The compositor may still not blur anything, such as Hyprland if blur is disabled
+--     in its settings
+--   blur:set(surface, w, h, round) -> whether this is a change: blurs this part of the surface, with rounded corners, from its next commit on; logical pixels. w nil: no blur
+--   blur:leave(): the surface is about to be destroyed, and there can be another one
 local connection = require("wayland.connection")
 local wire = require("wayland.wire")
 
@@ -42,7 +41,7 @@ function M.new(o)
 end
 --: is_function(M.new, { Options }, { Optional(Blur) })
 
--- A region is made of rectangles, so round corners are a row for each pixel.
+-- Regions consist of rectangles, so rounded corners need one per row of pixels.
 local function region_of(self, w, h, round)
 	--: is(self, Blur)
 	--: is(w, Number); is(h, Number); is(round, Number)
@@ -77,7 +76,7 @@ function Blur:set(surface, w, h, round)
 		self.effect = nil
 		return true
 	end
-	-- One that asks for nothing to be blurred isn't the same as one that doesn't ask: Hyprland blurs those as its settings say.
+	-- An empty region is different from none: without one, Hyprland blurs the window according to its settings.
 	local effect = self.effect
 	if not effect then
 		effect = conn:new_id()

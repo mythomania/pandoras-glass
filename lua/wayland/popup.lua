@@ -1,20 +1,20 @@
--- Popups (xdg_popup): surfaces above the window that may reach beyond it, such
--- as menus. docs/screens.md, "Fingers, and popups", has the reasons.
+-- Popups (xdg_popup), such as menus: surfaces above the window that can extend beyond it.
+-- docs/screens.md, "Fingers, and popups", has the reasons.
 --
---   popups(shared, wm, surface, xdg_surface, tell) -> popups, those of a window
---     shared: as wayland.surface takes it; wm: { id, version } of its
+--   popups(shared, wm, surface, xdg_surface, tell) -> the popups of a window
+--     shared: as for wayland.surface; wm: { id, version } of its
 --     xdg_wm_base; surface: the window's wayland.surface; xdg_surface: its object, nil if it's pinned
---   popups:belong_to(surface, xdg_surface, layer): the window has others from now on; layer: the wayland.layer that it's pinned with
 --     tell(what, popup): "resize", "scale", "frame" or "popup_done"
---   popups.seat: the wl_seat, or nil; popups.serial: of the press, or the key's
---     release, that a grab is asked for with, or nil
+--   popups:belong_to(surface, xdg_surface, layer): the window has new objects; layer: the wayland.layer that it's pinned with
+--   popups.seat: the wl_seat, or nil; popups.serial: of the last press or key
+--     release, which a grab needs, or nil
 --   popups:open(parent, place) -> popup, or nil and why; parent: a popup, or nil
---     for the window; place: as window.window's open_popup takes it
---   popups:find(surface) -> the popup of a wl_surface, or nil. popups:own(popup) -> the same popup, as one of these, or nil
---   popups:close(told): all of them; told: whether "popup_done" comes for each
---   popup:offset() -> x, y: from the window's top-left, in logical pixels
+--     for the window; place: as for window.window's open_popup
+--   popups:find(surface) -> the popup of a wl_surface, or nil. popups:own(popup) -> the same popup with this module's type, or nil
+--   popups:close(told): closes all; told: whether to send "popup_done" for each
+--   popup:offset() -> x, y: from the window's top left corner, in logical pixels
 --   popup.surface: its wayland.surface
---   the rest of a popup: see window.window
+--   everything else: see window.window
 local bit = require("bit")
 local layers = require("wayland.layer")
 local lists = require("draw.list")
@@ -30,7 +30,7 @@ local u32, read_i32 = wire.u32, wire.read_i32
 --: local Place = popups.Place
 --: local Margin = popups.Margin
 --: Wm = { id = Number, version = Number }
--- Logical pixels, from the top-left of the parent without its margin.
+-- In logical pixels, relative to the parent without its margin.
 --: Configured = { x = Number, y = Number, w = Number, h = Number }
 
 local Popups = {}
@@ -54,12 +54,12 @@ local function named(names, name, what)
 end
 --: is_function(named, { Map(String, Number), String, String }, { Number })
 
--- The logical pixels that size device pixels need. The scale is a fraction
--- that a float rounds, so what is a whole number may come out above it.
+-- Converts a size from device to logical pixels, rounded up. The scale is a rounded
+-- fraction, so the result for a whole number can be slightly too large.
 local function logical(size, scale) return max(1, ceil(size / scale - 1e-6)) end
 
--- Of the device pixels [from, to) those logical ones within a parent that is
--- size long, at least one: the protocol ends the connection otherwise.
+-- Converts the range [from, to) from device to logical pixels, limited to a parent of
+-- this size, and at least 1 long: otherwise the compositor ends the connection.
 local function inside(from, to, scale, size)
 	local a = max(0, min(floor(from / scale), size - 1))
 	return a, max(a + 1, min(ceil(to / scale), size))
@@ -69,7 +69,7 @@ end
 local NONE = { top = 0, right = 0, bottom = 0, left = 0 }
 --: is(NONE, Margin)
 
--- A margin in whole logical pixels.
+-- Converts a margin to whole logical pixels.
 local function logical_margin(m, scale)
 	--: is(m, Optional(Margin))
 	if not m then return NONE end
@@ -78,14 +78,14 @@ local function logical_margin(m, scale)
 end
 --: is_function(logical_margin, { Optional(Margin), Number }, { Margin })
 
--- An xdg_positioner of place, for a popup of surface on, whose margin is around in logical
--- pixels. The caller destroys it.
+-- Creates an xdg_positioner for a popup of surface `on`, whose margin is `around` in logical
+-- pixels. The caller has to destroy it.
 function Popups:positioner(on, around, place)
 	--: is(on, Surface)
 	--: is(around, Margin)
 	--: is(place, Place)
 	local conn, wm, scale, r = self.shared.conn, self.wm, on.scale, place.rect
-	-- Its window geometry, which the protocol counts from.
+	-- The protocol counts from its window geometry.
 	local w, h = (on.shown_w or on.logical_w) - around.left - around.right, (on.shown_h or on.logical_h) - around.top - around.bottom
 	local x, y = r.x - around.left * scale, r.y - around.top * scale
 	local anchor, gravity = named(SIDES, place.anchor, "anchor"), named(SIDES, place.gravity, "gravity")
@@ -135,10 +135,10 @@ function Popups:open(parent, place)
 	local layer = self.layer
 	if layer and not parent then layer:adopt(id) end
 	conn:destroy(positioner, 0)
-	-- x, y: from the parent's top-left, in logical pixels; pending: until a
+	-- x, y: relative to the parent, in logical pixels; pending: until a
 	-- configure; later: where to move it once it's shown. around: its margin in
-	-- logical pixels; told_w, told_h: the size that the compositor knows its window
-	-- geometry for.
+	-- logical pixels; told_w, told_h: the size for which the window geometry
+	-- was last sent.
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
 		grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
 		closed = false, pending = nil, later = nil, around = around, margin = NONE, told_w = nil, told_h = nil }, Popup)
@@ -150,13 +150,13 @@ function Popups:open(parent, place)
 	measure()
 	surface:adopt(function(what)
 		measure()
-		-- Its size is known with the first configure only.
+		-- Its size is only known after the first configure.
 		if what == "showing" then
 			popup:tell_margin()
 		elseif what == "shown" then
 			popup:move_later()
 		elseif what == "moved" then
-			-- Nothing here goes by the screen.
+			-- Popups don't depend on the output.
 		elseif popup.configured then
 			tell(what, popup)
 		end
@@ -224,8 +224,8 @@ function Popup:configure(m)
 	elseif w ~= surface.logical_w or h ~= surface.logical_h then
 		surface:resize(w, h)
 	elseif surface.shown_w then
-		-- A new place takes effect with the next commit, and nobody has
-		-- anything to draw.
+		-- A new position only takes effect with a commit, and there's
+		-- nothing new to draw.
 		surface:commit()
 	end
 end
@@ -239,8 +239,8 @@ function Popup:offset()
 	return x - self.around.left, y - self.around.top
 end
 
--- Its margin is neither a part of it, so that it's placed without, nor does a
--- press there arrive. Both take effect with the next commit.
+-- Excludes the margin from positioning and from input. Both take effect
+-- with the next commit.
 function Popup:tell_margin()
 	local surface, around, shared = self.surface, self.around, self.popups.shared
 	local w, h, conn = surface.logical_w, surface.logical_h, shared.conn
@@ -284,7 +284,7 @@ function Popup:move(place)
 	--: is(place, Place)
 	local popups, parent = self.popups, self.parent
 	if self.closed or popups.wm.version < 3 then return false end
-	-- xdg_popup.reposition is for one that is mapped.
+	-- xdg_popup.reposition requires a mapped popup.
 	if not self.surface.shown_w then
 		self.later = place
 		return true
@@ -295,8 +295,8 @@ function Popup:move(place)
 	return true
 end
 
--- Closes it after those in it, as the protocol demands. told: whether the
--- program hears of it.
+-- Closes it after the popups that belong to it, as the protocol requires. told: whether
+-- to send "popup_done".
 function Popup:finish(told)
 	--: is(told, Boolean)
 	if self.closed then return end

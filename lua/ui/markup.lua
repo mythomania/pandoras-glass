@@ -30,7 +30,8 @@ local M = {}
 
 -- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). rows(table) -> the first and the last row to include; the markup
 -- states the total.
---: Options = { pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
+-- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
+--: Options = { prefix = Optional(String), pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
 
 -- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
 -- "\0" is kept, because HTML can't contain it.
@@ -42,8 +43,12 @@ local function id_of(key)
 		:gsub("\t", "%%09"):gsub("\n", "%%0A"):gsub("\v", "%%0B"):gsub("\f", "%%0C"):gsub("\r", "%%0D"))
 end
 --: is_function(id_of, { String }, { String })
-local function dialog_id(key) return "dialog:" .. id_of(key) end
---: is_function(dialog_id, { String }, { String })
+local function dialog_id(o, key)
+	--: is(o, Options)
+	--: is(key, String)
+	return (o.prefix or "") .. "dialog:" .. id_of(key)
+end
+--: is_function(dialog_id, { Options, String }, { String })
 
 local KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", super = "Meta", delete = "Delete", enter = "Enter", escape = "Escape",
 	space = "Space", up = "ArrowUp", down = "ArrowDown", left = "ArrowLeft", right = "ArrowRight", page_up = "PageUp",
@@ -179,7 +184,7 @@ local function menu_of(on, items, name, id, top)
 		if one.checked then all:add("aria-checked", one.checked) end
 		if one.off then all:add("aria-disabled", "true")
 		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
-		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(opens))
+		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
 		else all:add("popovertarget", top):add("popovertargetaction", "hide") end
 		-- The first item gets the focus when the menu opens, as in a window.
 		all:on("autofocus", first)
@@ -328,8 +333,8 @@ local function all_of(on, children, before)
 end
 --: is_function(all_of, { Writing, List(things.Thing), String }, { List(Piece) })
 
--- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it.
-local function check_of(all, states, text, checked, off, name, value, from)
+-- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it. label: its name if it isn't the text.
+local function check_of(all, states, text, checked, off, name, value, from, label)
 	--: is(all, Attributes)
 	--: is(states, Optional(List(String)))
 	--: is(text, String)
@@ -337,11 +342,11 @@ local function check_of(all, states, text, checked, off, name, value, from)
 	--: is(off, Optional(Boolean))
 	--: is(name, Optional(String))
 	--: is(value, Optional(String))
-	--: is(from, From)
-	return element("label", all.list, { element("input", attributes():add("class", class(nil, states)):add("type", name and "radio" or "checkbox"):add("name", name)
+	--: is(from, From); is(label, Optional(String))
+	return element("label", all.list, { element("input", attributes():add("aria-label", label):add("class", class(nil, states)):add("type", name and "radio" or "checkbox"):add("name", name)
 		:add("value", value):on("checked", checked):on("disabled", off).list, {}, from), element("span", {}, { words(text) }) })
 end
---: is_function(check_of, { Attributes, Optional(List(String)), String, Boolean, Optional(Boolean), Optional(String), Optional(String), From }, { Piece })
+--: is_function(check_of, { Attributes, Optional(List(String)), String, Boolean, Optional(Boolean), Optional(String), Optional(String), From, Optional(String) }, { Piece })
 
 local function choose_of(on, el, id)
 	--: is(on, Writing)
@@ -352,7 +357,7 @@ local function choose_of(on, el, id)
 	if things.is_spread(el, on.look) then
 		for i = 1, source.count() do
 			local key = source.key_at(i)
-			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { is = "one", of = el, key = key }) end
+			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { is = "one", of = el, key = key }, nil) end
 		end
 		return element("fieldset", all:add("role", "radiogroup"):add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", thing = el, before = on.before })
 	end
@@ -391,8 +396,8 @@ local function thing(on, el)
 		local keys, items, opens, closes = shortcuts(el.keys), el.menu, el.opens, el.closes
 		all:add("type", "button"):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
 		if items then all:add("aria-haspopup", "menu"):add("popovertarget", "menu:" .. id)
-		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(opens))
-		elseif closes then all:add("command", "close"):add("commandfor", dialog_id(closes)) end
+		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
+		elseif closes then all:add("command", "close"):add("commandfor", dialog_id(on.options, closes)) end
 		return with_menu(on, element("button", all.list, written_on(on, el.text, el.picture, items ~= nil), from), items, el.label or el.text, id)
 	elseif el.kind == "field" then return { field_of(on, el, id) }
 	elseif el.kind == "check" then
@@ -400,7 +405,7 @@ local function thing(on, el)
 		--: is(states, List(String))
 		if el.checked == "mixed" then states[1] = "mixed" end
 		for _, state in ipairs(el.states or {}) do states[#states + 1] = state end
-		return { check_of(attributes():add("id", id):add("class", class(el.look, states)), states, el.text, el.checked == "true", el.off, nil, nil, from) }
+		return { check_of(attributes():add("id", id):add("class", class(el.look, states)), states, el.text, el.checked == "true", el.off, nil, nil, from, el.label) }
 	elseif el.kind == "one_of" then return { choose_of(on, el, id) }
 	elseif el.kind == "unfold" then
 		local children = { element("summary", {}, { element("span", {}, { words(el.text) }) }) }
@@ -463,14 +468,15 @@ end
 function M.page(page, o)
 	--: is(page, things.Page)
 	--: is(o, Options)
-	local on = writing(page, o, "")
-	local out = { element("header", {}, all_of(on, page.top, "")), element("main", {}, all_of(on, { page.main }, "main:")) }
+	local on, before = writing(page, o, ""), o.prefix or ""
+	-- A document has one main at most.
+	local out = { element("header", {}, all_of(on, page.top, before)), element(before == "" and "main" or "section", {}, all_of(on, { page.main }, before .. "main:")) }
 	--: is(out, List(Piece))
 	local side = things.side_of(page)
-	if side then out[#out + 1] = element("aside", {}, all_of(on, { side }, "side:")) end
+	if side then out[#out + 1] = element("aside", {}, all_of(on, { side }, before .. "side:")) end
 	for _, one in ipairs(page.dialogs or {}) do
-		out[#out + 1] = element("dialog", attributes():add("id", dialog_id(one.key)):add("class", class(one.look, one.states)):add("aria-label", one.name):on("open", one.open).list,
-			all_of(on, one.children, dialog_id(one.key) .. "/"), { is = "dialog", dialog = one })
+		out[#out + 1] = element("dialog", attributes():add("id", dialog_id(o, one.key)):add("class", class(one.look, one.states)):add("aria-label", one.name):on("open", one.open).list,
+			all_of(on, one.children, dialog_id(o, one.key) .. "/"), { is = "dialog", dialog = one })
 	end
 	local asks = on.asks
 	if asks then asks:add("autofocus", "") end

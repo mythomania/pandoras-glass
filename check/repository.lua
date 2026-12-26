@@ -50,6 +50,7 @@ return {
 		["tools/commands/typed.lua"] = true,
 		["tools/net/extract.lua"] = true,
 		["tools/net/keep.lua"] = true,
+		["tools/schemas.lua"] = true,
 		["tools/net/module.lua"] = true,
 		["tools/watched/write.lua"] = true,
 		["tools/carried/write.lua"] = true,

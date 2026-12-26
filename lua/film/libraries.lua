@@ -57,7 +57,7 @@ function M.fetch(o, told)
 	return o.visitor.fetch(o.address, build.size, function(got)
 		if got.is ~= "done" then return told(got) end
 		local content, path = got.value.content, path_in(o.folder, build)
-		if hash.hex(hash.sha256(content)) ~= build.sha256 then return told(results.failed("What was downloaded isn't the FFmpeg that this program knows.")) end
+		if hash.hex(hash.sha256(content)) ~= build.sha256 then return told(results.failed("The download doesn't match the expected version of FFmpeg.")) end
 		local ok, why = o.files.replace_file(path, content)
 		if not ok then return told(results.failed("FFmpeg can't be saved: " .. (why or ""))) end
 		told(results.done(path))

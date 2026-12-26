@@ -224,7 +224,7 @@ return function(options)
 		local found = {} --: is(found, Map(String, folders.PlacedFile))
 		walk(steps, folder, "", function(on_the_way) return path:sub(1, #on_the_way + 1) == on_the_way .. "/" end, found, fail, function()
 			local placed = found[path]
-			if not placed or not placed.file.is_same_as(file) then return fail(results.failed(path .. " isn't there any more")) end
+			if not placed or not placed.file.is_same_as(file) then return fail(results.failed(path .. " no longer exists")) end
 			next_()
 		end)
 	end
@@ -317,14 +317,14 @@ return function(options)
 							for _, one in ipairs(paths) do
 								if one == path then
 									return change(steps, tmsu.untag.call({ tmsu.untag.all(), tmsu.untag.raw("./" .. path) }), function(trouble)
-										tell({ is = "unclear", why = "it's gone, but TMSU may still have its tags: " .. results.why(trouble) })
+										tell({ is = "unclear", why = "it was deleted, but TMSU may still have its tags: " .. results.why(trouble) })
 									end, function() tell(results.nothing) end)
 								end
 							end
 							tell(results.nothing)
 						end
 						--: is_function(forget, { List(String) }, {})
-						tagged(steps, nil, function(trouble) tell({ is = "unclear", why = "it's gone, but TMSU may still have its tags: " .. results.why(trouble) }) end, forget)
+						tagged(steps, nil, function(trouble) tell({ is = "unclear", why = "it was deleted, but TMSU may still have its tags: " .. results.why(trouble) }) end, forget)
 					end))
 				end, told)
 			end,

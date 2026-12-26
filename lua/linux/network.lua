@@ -3,8 +3,8 @@
 --
 --   network(opts) -> { to, secure, program, tools }; opts: { c, memory, socket, now_ms, unix_time, read_file, random, decoder, tls }: as linux.system has
 --     them; tls: c.tls, or nil if the program was started without it
---   to(host, port) -> a Reach (net.streams): what is said can be read on the way
---   secure(host, port) -> a Reach inside TLS, with the certificates that this system trusts; or nil and why there can't be one
+--   to(host, port, is_allowed) -> a Reach (net.streams): what is said can be read on the way
+--   secure(host, port, is_allowed) -> a Reach inside TLS, with the certificates that this system trusts; or nil and why there can't be one
 --   program(path, arguments, environment) -> a Reach, as linux.speaking has it
 --   tools: what the connect functions of net.* take as their first
 --   trust() -> a Trust (net.tls), for those that begin in the open and go on inside TLS (net.smtp), or nil and why
@@ -47,11 +47,12 @@ return function(opts)
 	end
 	--: is_function(trust, {}, { Optional(tls.Trust), Optional(String) })
 	return { to = to, trust = trust, tools = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
-		secure = function(host, port)
+		secure = function(host, port, is_allowed)
 			--: is(host, String)
 			--: is(port, Number)
+			--: is(is_allowed, Optional(Function({ String }, { Boolean })))
 			local own, why = trust()
 			if not own then return nil, why end
-			return tls.over(tools, own, to(host, port), host), nil
+			return tls.over(tools, own, to(host, port, is_allowed), host), nil
 		end }
 end
