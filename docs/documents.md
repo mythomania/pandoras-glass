@@ -551,7 +551,7 @@ done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/
 
 **Where the syntax is broken,** tree-sitter puts what it can't read into an `ERROR` node, and most queries color a keyword only in a complete statement. `writing.broken_code` adds patterns for the
 keywords in such nodes, taken from the query itself. `writing.unclosed` is for strings that must end on their line, in languages whose grammar reads on to the next quote (`short_strings` in
-`writing/shipped_languages.lua`): the process gets the line's last character as the missing quote, so that the text below keeps its colors. The text itself isn't changed. In shell scripts a broken
+`writing/shipped_languages.lua`): the process gets the line's last character as the missing quote, so that the text below keeps its colors. That includes quotes that the grammar sees no string at all in, as in CSS. The text itself isn't changed. In shell scripts a broken
 statement can still lose its colors, as the parser leaves its words out.
 
 **What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].

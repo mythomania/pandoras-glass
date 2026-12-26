@@ -178,10 +178,10 @@ return function(o)
 		end
 		--: is_function(unpatch, { Run }, {})
 		-- Whether something has to be asked again before the marks are told, because of a string that isn't closed.
-		local function mends(now, marks, from)
-			--: is(now, Run); is(marks, List(colorers.Mark)); is(from, Number)
+		local function mends(now, marks, from, to)
+			--: is(now, Run); is(marks, List(colorers.Mark)); is(from, Number); is(to, Number)
 			local quotes = language.grammar and language.grammar.short_strings
-			if not quotes or now.rounds >= ROUNDS or #marks == 0 then return false end
+			if not quotes or now.rounds >= ROUNDS then return false end
 			local text, first = read(LONGEST), marks[1]
 			-- It may be ahead of the changes that were told.
 			if not text or #text ~= now.length then return false end
@@ -189,13 +189,15 @@ return function(o)
 				now.back = now.back == 0 and BACK or now.back * BACK_BY
 				return true
 			end
-			local patch = unclosed.find(text, marks, quotes)
+			local patch = unclosed.find(text, marks, quotes) or unclosed.loose(text, marks, quotes, from, to)
 			if not patch then return false end
+			-- Tried already, and it's still no string.
+			for _, one in ipairs(now.patches) do if one.from == patch.from then return false end end
 			now.patches[#now.patches + 1], now.own[#now.own + 1] = patch, { at = patch.at, removed = #patch.was, added = patch.is }
 			now.rounds, now.back = now.rounds + 1, 0
 			return true
 		end
-		--: is_function(mends, { Run, List(colorers.Mark), Number }, { Boolean })
+		--: is_function(mends, { Run, List(colorers.Mark), Number, Number }, { Boolean })
 
 		local go_on
 		function go_on(now)
@@ -225,7 +227,7 @@ return function(o)
 				failures, said = 0, nil
 				local has_more = lacks(now, count * 12, answer.numbers[2] or 0)
 				local latest = asked
-				if latest and not latest.is_new and not has_more and #now.edits == 0 and mends(now, marks, from) then
+				if latest and not latest.is_new and not has_more and #now.edits == 0 and mends(now, marks, from, to) then
 					latest.is_new = true
 					return go_on(now)
 				end
