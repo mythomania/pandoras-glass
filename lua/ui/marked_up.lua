@@ -1,15 +1,15 @@
 -- A short text in Markdown as elements of the UI, such as the explanation of a name in a program (ui.help_popup).
 --
 --   marked_up.elements(text, { person, size, ink, line, halo, wide, most_bytes }) -> List(Element), below each other. size: of the letters. ink: their color, and line: that of lines (ARGB). wide: they take all of the width
---   marked_up.plain(text, most_bytes) -> the same in words, for a screen reader
 --
+-- documents.short_markdown has the same in words, for a screen reader.
 -- Nothing is loaded: a picture is what is said instead of it, and a link is its text alone. HTML is left out.
 local arrange = require("ui.arrange")
 local code_colors = require("ui.code_colors")
 local colorer = require("writing.colorer")
 local documents = require("documents.document")
 local elements = require("ui.elements")
-local markdown = require("documents.markdown")
+local short_markdown = require("documents.short_markdown")
 local display = require("draw.list")
 
 local M = {}
@@ -23,28 +23,12 @@ local max, min = math.max, math.min
 local LOOKS = { emphasized = "text.emphasis", strong = "text.strong" } --: is(LOOKS, Map(String, String))
 local BAR, STEP = 3, 1.5
 
-local language = nil --: is(language, Optional(Function({ String }, { List(documents.Block) })))
-local function blocks_of(text)
-	--: is(text, String)
-	local known = language
-	if not known then
-		local own = markdown.language(markdown.usual)
-		known = function(content)
-			local reading = own.read({ content })
-			return reading and reading.blocks or {}
-		end
-		language = known
-	end
-	return known((text:gsub("\r\n?", "\n")))
-end
---: is_function(blocks_of, { String }, { List(documents.Block) })
 
 local function cut(text, budget)
 	--: is(text, String); is(budget, Budget)
 	local most = budget.left
 	budget.left = most - #text
-	if #text <= most then return text end
-	return text:sub(1, max(0, most)):gsub("[\192-\255][\128-\191]*$", "") .. "…"
+	return short_markdown.cut(text, most)
 end
 --: is_function(cut, { String, Budget }, { String })
 
@@ -142,14 +126,9 @@ end
 function M.elements(text, o)
 	--: is(text, String); is(o, Options)
 	local known = described
-	return known and known(blocks_of(text), o, { left = o.most_bytes }) or {}
+	return known and known(short_markdown.blocks(text), o, { left = o.most_bytes }) or {}
 end
 --: is_function(M.elements, { String, Options }, { List(elements.Element) })
 
-function M.plain(text, most_bytes)
-	--: is(text, String); is(most_bytes, Number)
-	return cut(documents.plain(blocks_of(text)):gsub("%s+$", ""), { left = most_bytes })
-end
---: is_function(M.plain, { String, Number }, { String })
 
 return M

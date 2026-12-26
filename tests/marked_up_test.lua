@@ -35,7 +35,8 @@ end
 
 function T.long_ones_are_cut()
 	eq(texts_of("ééé\n\nmore", 5), "éé…")
-	eq(marked_up.plain("a **b**\n\nc", 100), "a b\nc")
+	eq(texts_of("ééé", 6), "ééé")
+	eq(require("documents.short_markdown").plain("a **b**\n\nc", 100), "a b\nc")
 end
 
 return T
