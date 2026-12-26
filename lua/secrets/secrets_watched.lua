@@ -34,7 +34,7 @@ function kinds.Secret(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, secrets.Secret)
-		return "Secret { name = " .. watching.text(watcher, "Secret.name").describe(value.name) .. ", notes = " .. watching.list(kinds.Note(watcher)).describe(value.notes) .. ", changed_at_unix_seconds = " .. watching.optional(watching.number).describe(value.changed_at_unix_seconds) .. " }"
+		return "Secret { name = " .. watching.text(watcher, "Secret.name").describe(value.name) .. " }"
 	end
 	return { describe = describe, unwrap = function(value)
 		--: is(value, secrets.Secret)
@@ -44,8 +44,7 @@ function kinds.Secret(watcher)
 		local function on() return describe(value) end
 		local wrapped = {
 			name = value.name,
-			notes = value.notes,
-			changed_at_unix_seconds = value.changed_at_unix_seconds,
+			find_notes = watching.called(watcher, on, "find_notes", value.find_notes, watching.list(kinds.Note(watcher))),
 			read_secret = watching.called(watcher, on, "read_secret", value.read_secret, kinds.Content(watcher)),
 			replace_secret = watching.called_with(watcher, on, "replace_secret", value.replace_secret, kinds.Content(watcher), watching.nothing),
 			remove = watching.called(watcher, on, "remove", value.remove, watching.nothing),

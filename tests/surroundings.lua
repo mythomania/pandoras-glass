@@ -2,7 +2,7 @@
 --
 --   surroundings.bus(world, support) -> a bus of its own: { bus: a dbus.service Bus on it, address, connect() -> another connection to it as a Bus }. Never the one of whoever runs this
 --   surroundings.system_bus(world, support) -> the same for the system's. Only in the virtual computer (tests/in_vm); an error anywhere else
---   surroundings.start(world, path, arguments, environment, is_ready) -> { said(), write(bytes), stop(), is_running() }: once is_ready(said) is true. said: all that it wrote. It ends with the world
+--   surroundings.start(world, path, arguments, environment, is_ready) -> { said(), write(bytes), finish_input(), stop(), is_running() }: once is_ready(said) is true. said: all that it wrote. It ends with the world
 --   surroundings.wait(world, look): until look() gives something, which it returns; while the world goes on
 local connections = require("dbus.connection")
 local notes = require("dbus.notes")
@@ -19,7 +19,7 @@ function M.start(world, path, arguments, environment, is_ready)
 	local function hear(bytes) said = (said .. bytes):sub(-100000) end
 	local run = assert(program:run(words.call(program.name, {}, list), { directory = world.commands.place(world.home, "write"), environment = environment, input = true },
 		{ output = hear, said = hear, ended = function(ending) ended = ending end }))
-	local own = { said = function() return said end, is_running = function() return not ended end, write = function(bytes) run:write(bytes) end, stop = function()
+	local own = { said = function() return said end, is_running = function() return not ended end, write = function(bytes) run:write(bytes) end, finish_input = function() run:finish_input() end, stop = function()
 		if ended then return end
 		run:stop()
 		world.run(function() return ended end)
@@ -36,7 +36,10 @@ local function connector(world, support, address)
 	return function()
 		local connect = connections({ sockets = world.sockets, now_ms = support.now_ms, uid = require("linux.processes")(support.libc).uid(), memory = support.memory,
 			close = function(fd) support.libc.close(fd) end, log = function(why) error(why, 0) end })
-		local bus = services(connect(address), notes)
+		local connection = connect(address)
+		local bus = services(connection, notes)
+		-- For stand-ins, which say something by themselves.
+		bus.connection = connection
 		world.also_close(bus.close)
 		return bus
 	end
