@@ -61,6 +61,7 @@ function kinds.Plan(watcher)
 			unknowns = value.unknowns,
 			download_bytes = value.download_bytes,
 			carry_out = watching.called(watcher, on, "carry_out", value.carry_out, watching.nothing),
+			give_up = value.give_up and watching.called(watcher, on, "give_up", value.give_up, watching.nothing) or nil,
 		} --: is(wrapped, plan.Plan)
 		Plan_originals[wrapped] = value
 		return wrapped

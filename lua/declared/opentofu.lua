@@ -1,11 +1,14 @@
--- opentofu({ tools, program, place, environment, plan_name }) -> a declared.declared.Declared: what the .tf files in a place say, with OpenTofu, or with Terraform.
+-- opentofu({ tools, program, place, environment, make_memory_file }) -> a declared.declared.Declared: what the .tf files in a place say, with OpenTofu, or with Terraform.
 --   program: tofu, as linux.commands opens it. place: the directory with the files. environment: what it needs, such as "HOME=..." and what its providers want to know
---   plan_name: the file in place that plans are kept in, such as "next.plan". It says all that the state says, passwords as well, and it stays there
+--   make_memory_file: of declared.memory_file
 --
+-- A plan of OpenTofu's says all that the state says, passwords as well. It's kept in memory only, and goes once it was carried out, whether that went well or not or was stopped, when it's given up, when the next
+-- one is made, and when this program ends, also if it's killed. Where that isn't possible, nothing is planned. The state itself is where the .tf files say, in terraform.tfstate beside them if they say nothing.
 -- `tofu init` isn't run here, as it fetches programs: where it's missing, the plan fails and says so. A new plan takes the place of the one before, whose carry_out fails from then on. What provisioners do isn't told.
 -- Values that are marked as sensitive, and others that are the same, are only told as "(sensitive)". There is no list_earlier: a state that was isn't a state that can be made real again.
 local commands = require("linux.commands")
 local declared = require("declared.declared")
+local memory_file = require("declared.memory_file")
 local json = require("web.json")
 local made = require("commands.made.tofu")
 local places = require("commands.places")
@@ -14,7 +17,7 @@ local results = require("results")
 local running = require("repositories.running")
 local schema = require("net.schema")
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), plan_name = String }
+--: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), make_memory_file = Function({ String }, { Optional(memory_file.MemoryFile), Optional(String) }) }
 --: Fail = Function({ results.Trouble }, {})
 
 local NONE = {} --: is(NONE, schema.Fields)
@@ -91,25 +94,37 @@ end
 
 return function(options)
 	--: is(options, Options)
-	local tools, tofu, name = options.tools, made, options.plan_name
+	local tools, tofu = options.tools, made
 	local environment = { "CHECKPOINT_DISABLE=1" } --: is(environment, List(String))
 	for _, one in ipairs(options.environment) do environment[#environment + 1] = one end
 	local runner = running.new({ tools = tools, program = options.program, place = options.place, environment = environment,
 		is_busy = function(said) return said:find("Error acquiring the state lock", 1, true) ~= nil end })
 
-	local function show(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Fail)
-		--: is(next_, Function({ String }, {}))
-		running.look(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(name) }), fail, function(output) next_(output) end)
+	-- The one plan that there is.
+	local kept = nil --: is(kept, Optional(memory_file.MemoryFile))
+	local function forget(file)
+		--: is(file, memory_file.MemoryFile)
+		file.close()
+		if kept == file then kept = nil end
 	end
-	--: is_function(show, { results.Steps, Fail, Function({ String }, {}) }, {})
 
 	local all = { list_earlier = nil, plan = function(told)
 		--: is(told, results.Told(plans.Plan))
-		return running.queued(runner, function(steps, told_)
-			running.ask(runner, steps, tofu.plan.call({ tofu.plan.input("false"), tofu.plan.no_color(), tofu.plan.raw("-out=" .. name) }), { is_change = false, network = true }, told_, function()
-				show(steps, told_, function(shown)
+		return running.queued(runner, function(steps, told_plan)
+			if kept then forget(kept) end
+			local made_file, trouble = options.make_memory_file("plan")
+			if not made_file then return told_plan(results.failed("a plan has secrets in it, and can't be kept in memory here: " .. (trouble or "nobody knows why"))) end
+			local file = made_file
+			kept = file
+			local function told_(result)
+				--: is(result, results.Result(plans.Plan))
+				if result.is == "done" then return told_plan(result) end
+				forget(file)
+				told_plan(result)
+			end
+			--: is_function(told_, { results.Result(plans.Plan) }, {})
+			running.ask(runner, steps, tofu.plan.call({ tofu.plan.input("false"), tofu.plan.no_color(), tofu.plan.raw("-out=" .. file.path) }), { is_change = false, network = true }, told_, function()
+				running.look(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(file.path) }), told_, function(shown)
 					local value, why = json.read(shown)
 					local top = schema.fields(value)
 					if not top then return told_(results.failed(why or "the plan can't be read")) end
@@ -142,16 +157,24 @@ return function(options)
 					for output in pairs(fields_of(top.output_changes)) do outputs[#outputs + 1] = output end
 					table.sort(outputs)
 					for _, output in ipairs(outputs) do add("output." .. output, fields_of(fields_of(top.output_changes)[output]), false) end
-					local plan = { changes = changes, losses = losses, unknowns = unknowns, download_bytes = nil, carry_out = plans.once(tools, function(told_end)
+					local is_begun = false
+					local plan = { changes = changes, losses = losses, unknowns = unknowns, download_bytes = nil, give_up = function(told_up)
+						--: is(told_up, results.Told(results.Nothing))
+						if not is_begun then forget(file) end
+						return results.later(tools, told_up, results.nothing)
+					end, carry_out = plans.once(tools, function(told_end)
 						--: is(told_end, results.Told(results.Nothing))
+						is_begun = true
 						return running.queued(runner, function(own_steps, tell)
-							-- Whatever is in the file is carried out, also if somebody else put it there.
-							show(own_steps, tell, function(now)
-								if now ~= shown then return tell(results.failed("there is a newer plan")) end
-								-- It fails by itself if the state has changed since.
-								running.run(runner, own_steps, tofu.apply.call({ tofu.apply.input("false"), tofu.apply.no_color(), tofu.apply.text(name) }), tell, function() tell(results.nothing) end)
-							end)
-						end, told_end)
+							if kept ~= file then return tell(results.failed("this plan was given up, or there is a newer one")) end
+							-- It fails by itself if the state has changed since.
+							running.run(runner, own_steps, tofu.apply.call({ tofu.apply.input("false"), tofu.apply.no_color(), tofu.apply.text(file.path) }), tell, function() tell(results.nothing) end)
+						end, function(result)
+							--: is(result, results.Result(results.Nothing))
+							-- Also if it was stopped before its turn.
+							forget(file)
+							told_end(result)
+						end)
 					end) } --: is(plan, plans.Plan)
 					told_(results.done(plan))
 				end)

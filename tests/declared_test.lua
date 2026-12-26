@@ -4,6 +4,20 @@ local support = ...
 local IMPLS = {}
 
 local function read(path) return support.files.read_file(path) or "" end
+local make_memory_file = require("declared.memory_file")(support.libc, support.memory)
+-- The plans that this process has in memory.
+local function kept()
+	local all = {}
+	for _, entry in ipairs(support.files.list("/proc/self/fd")) do
+		if support.files.read_link("/proc/self/fd/" .. entry.name) == "/memfd:plan (deleted)" then all[#all + 1] = "/proc/self/fd/" .. entry.name end
+	end
+	return all
+end
+-- All that is below a directory.
+local function below(path)
+	local _, printed = support.run(60, "sh", "-c", 'cd "$1" && find . -mindepth 1 | LC_ALL=C sort', "sh", path)
+	return (printed:gsub("\n", " "))
+end
 
 function IMPLS.opentofu(world)
 	local own = world.directory()
@@ -23,7 +37,12 @@ output "size" { value = %d }
 ]]):format(size, size, size, size) .. (size == 1 and 'resource "terraform_data" "old" { input = "goes" }\n' or ""))
 	end
 	write(1)
-	return { declared = require("declared.opentofu")({ tools = world.tools, program = assert(world.commands.open(world.need("tofu", "TOFU"))), place = world.commands.place(own.path, "write"), environment = {}, plan_name = "next.plan" }),
+	return { declared = require("declared.opentofu")({ tools = world.tools, program = assert(world.commands.open(world.need("tofu", "TOFU"))), place = world.commands.place(own.path, "write"), environment = { "TMPDIR=" .. world.home }, make_memory_file = function(name)
+			local file, why = make_memory_file(name)
+			-- What a test left there would be counted by the next one.
+			if file then world.also_close(file.close) end
+			return file, why
+		end }),
 		change = function() write(2) end, first = "size 1", second = "size 2", directory = own, look = function()
 			local value = read(own.path .. "/terraform.tfstate"):match('"size": {%s*"value": (%d+)')
 			return "size " .. (value or "none")
@@ -43,13 +62,24 @@ function IMPLS.ansible(world)
       ansible.builtin.file: { path: "%s/other", state: %s, mode: "0600" }
 ]]):format(text, own.path, own.path, is_there and "touch" or "absent"))
 	end
-	-- What it runs on the computers it's for doesn't go by HOME, so its folders are named.
-	local environment = { "ANSIBLE_HOME=" .. own.path .. "/ansible", "ANSIBLE_LOCAL_TEMP=" .. own.path .. "/ansible/local", "ANSIBLE_REMOTE_TMP=" .. own.path .. "/ansible/remote", "PATH=" .. world.need("mkdir", "MKDIR"):match("^(.*)/") }
+	-- Ansible doesn't go by HOME for all that it writes. An empty folder stands in for the home of whoever runs this, so that nothing gets there even if the impl is wrong.
+	local _, account = support.run(60, "sh", "-c", "eval echo ~$(id -un)")
+	assert(account:find("^/%w"), account)
+	assert(support.run(60, "mkdir", own.path .. "/account", own.path .. "/ansible", own.path .. "/bin"))
+	own.write("bin/ansible-playbook", ('#!/bin/sh\nexec "%s" --ro-bind / / --dev /dev --proc /proc --bind "%s" "%s" --bind "%s" "%s" --bind "%s/account" "%s" "%s" "$@"\n'):format(world.need("bwrap", "BWRAP"), own.path, own.path, world.home, world.home, own.path, account, world.need("ansible-playbook", "ANSIBLE_PLAYBOOK")))
+	assert(support.run(60, "chmod", "+x", own.path .. "/bin/ansible-playbook"))
+	local environment = { "PATH=" .. world.need("mkdir", "MKDIR"):match("^(.*)/") }
 	-- "touch" would change its times each time.
 	own.write("other", "")
 	write("first", false)
-	return { declared = require("declared.ansible")({ tools = world.tools, program = assert(world.commands.open(world.need("ansible-playbook", "ANSIBLE_PLAYBOOK"))), place = world.commands.place(own.path, "write"), environment = environment,
-		playbook = "site.yml", inventory = "localhost,", connection = "local" }), change = function() write("second", false) end, first = "first\n", second = "second\n", directory = own, look = function() return read(own.path .. "/made") end }
+	local options = { tools = world.tools, program = assert(world.commands.open(own.path .. "/bin/ansible-playbook")), place = world.commands.place(own.path, "write"), environment = environment, folder = own.path .. "/ansible",
+		playbook = "site.yml", inventory = "localhost,", connection = "local" }
+	return { declared = require("declared.ansible")(options), with = function(others)
+		local all = {}
+		for name, value in pairs(options) do all[name] = value end
+		all.inventory, all.connection = others.inventory, others.connection
+		return all
+	end, change = function() write("second", false) end, first = "first\n", second = "second\n", directory = own, look = function() return read(own.path .. "/made") end }
 end
 for _, name in ipairs({ "opentofu", "ansible" }) do
 	IMPLS[name .. "_watched"] = function(world)
@@ -137,5 +167,109 @@ tests.what_ansible_would_do = alone(IMPLS.ansible, function(world, own, eq)
 	own.directory.write("site.yml", "- hosts: [")
 	eq(world.ask(own.declared.plan).is, "failed")
 end)
+
+tests.where_opentofu_keeps_a_plan = alone(IMPLS.opentofu, function(world, own, eq)
+	local path = own.directory.path
+	eq(#kept(), 0)
+	local plan = world.value(own.declared.plan)
+	-- It has no name in any folder, and whoever can't look into this directory can't open it.
+	eq(#kept(), 1)
+	eq(support.files.status("/proc/self/fd").rights, 320) -- 0500
+	assert(read(kept()[1]):sub(1, 2) == "PK", "it's not a plan")
+	eq(below(path), "./main.tf")
+	-- Given up
+	world.value(plan.give_up)
+	eq(#kept(), 0)
+	eq(world.ask(plan.carry_out).is, "failed")
+	world.value(plan.give_up)
+	-- The next one takes its place.
+	world.value(own.declared.plan)
+	plan = world.value(own.declared.plan)
+	eq(#kept(), 1)
+	-- Carried out
+	world.value(plan.carry_out)
+	eq(#kept(), 0)
+	eq(below(path), "./main.tf ./terraform.tfstate")
+	-- Planning fails
+	own.directory.write("main.tf", "resource {")
+	eq(world.ask(own.declared.plan).is, "failed")
+	eq(#kept(), 0)
+	-- Carrying out fails
+	own.directory.write("main.tf", 'resource "terraform_data" "breaks" {\n  provisioner "local-exec" {\n    interpreter = ["/bin/sh", "-c"]\n    command     = "exit 3"\n  }\n}\n')
+	eq(world.ask(world.value(own.declared.plan).carry_out).is, "failed")
+	eq(#kept(), 0)
+	-- Nothing of it was put anywhere else. This one is empty, for settings of OpenTofu's own.
+	eq(below(world.home), "./.terraform.d")
+	eq(below(path), "./main.tf ./terraform.tfstate ./terraform.tfstate.backup")
+end)
+
+tests.stopping_opentofu = alone(IMPLS.opentofu, function(world, own, eq)
+	local path = own.directory.path
+	local function stopped(start, is_far_enough)
+		local got
+		local running = start(function(result) got = result end)
+		world.run(is_far_enough)
+		running.stop()
+		world.run(function() return got end)
+		eq(#kept(), 0)
+		return got
+	end
+	eq(stopped(own.declared.plan, function() return #kept() == 1 end).is, "stopped")
+	eq(below(path), "./main.tf")
+	-- Before its turn
+	local plan = world.value(own.declared.plan)
+	stopped(plan.carry_out, function() return true end)
+	-- While it works
+	own.directory.write("main.tf", ('resource "terraform_data" "slow" {\n  provisioner "local-exec" {\n    interpreter = ["/bin/sh", "-c"]\n    command     = "echo > %s/begun; while :; do :; done"\n  }\n}\n'):format(path))
+	plan = world.value(own.declared.plan)
+	-- It ends in order, and says how far it got.
+	local result = stopped(plan.carry_out, function() return support.files.stat(path .. "/begun") end)
+	assert(result.is == "failed" or result.is == "unclear", result.is)
+end)
+
+-- Without a place in memory nothing is planned, and nothing is written.
+tests.no_place_for_a_plan = alone(function(world)
+	local own = world.directory()
+	own.write("main.tf", 'output "size" { value = 1 }\n')
+	return { directory = own, declared = require("declared.opentofu")({ tools = world.tools, program = assert(world.commands.open(world.need("tofu", "TOFU"))), place = world.commands.place(own.path, "write"), environment = {}, make_memory_file = function() return nil, "none is left" end }) }
+end, function(world, own, eq)
+	local result = world.ask(own.declared.plan)
+	eq(result.is, "failed")
+	assert(result.why:find("none is left", 1, true), result.why)
+	eq(below(own.directory.path), "./main.tf")
+end)
+
+-- With what puts files into each of Ansible's folders: modules, tasks that go on by themselves, and those for this computer in a play about another one.
+local function writes_only_there(connection, inventory)
+	return alone(function(world)
+		local own = IMPLS.ansible(world)
+		own.directory.write("inventory", inventory)
+		own.directory.write("site.yml", ([[
+- hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.copy: { content: "x", dest: "%s/made" }
+      delegate_to: localhost
+- hosts: here
+  gather_facts: false
+  tasks:
+    - ansible.builtin.copy: { content: "x", dest: "%s/also" }
+    - ansible.builtin.command: "/bin/sh -c 'echo ran > %s/ran'"
+      async: 20
+      poll: 1
+]]):format(own.directory.path, own.directory.path, own.directory.path))
+		own.declared = require("declared.ansible")(own.with({ inventory = own.directory.path .. "/inventory", connection = connection }))
+		return own
+	end, function(world, own, eq)
+		local path = own.directory.path
+		world.value(world.value(own.declared.plan).carry_out)
+		eq(read(path .. "/ran"), "ran\n")
+		eq(below(path .. "/account"), "")
+		eq(below(world.home), "")
+		assert(below(path .. "/ansible"):find("./async", 1, true), "where it keeps what goes on by itself")
+	end)
+end
+tests.ansible_writes_only_into_its_folder = writes_only_there("local", "here\n")
+tests.ansible_goes_by_the_inventory = writes_only_there(nil, "here ansible_connection=local\n")
 
 return tests

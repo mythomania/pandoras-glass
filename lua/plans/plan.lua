@@ -8,6 +8,8 @@
 --     download_bytes: nil if nobody knows
 --     carry_out(told): does just that. If something is no longer as it was when the plan was made, it fails and nothing is done. If it fails later, some of the
 --       changes can have been made; why says how far it got if that is known. It can be carried out once
+--     give_up(told): it won't be carried out, and what was kept for it goes. It does nothing once carry_out was called, or a second time. nil where nothing is kept. What nobody gives up is
+--       gone at the latest when this program ends
 --   Change: is: "runs" for what is done and leaves nothing behind that could be compared. from, to: what it is before and after, for people, nil where there is
 --     nothing or where nobody knows. waits_for_restart: whether it's only in effect once the computer has started again
 --   Earlier: how something was at a time, such as all programs of a person. plan_return: to make it like that again
@@ -21,7 +23,7 @@ local M = {}
 --: ChangeKind = OneOf("adds", "changes", "replaces", "removes", "runs")
 --: Change = { is = ChangeKind, what = String, from = Optional(String), to = Optional(String), waits_for_restart = Boolean }
 --: Lost = { what = String, why = String }
---: Plan = { changes = List(Change), losses = List(Lost), unknowns = List(String), download_bytes = Optional(Number), carry_out = Function({ results.Told(results.Nothing) }, { results.Running }) }
+--: Plan = { changes = List(Change), losses = List(Lost), unknowns = List(String), download_bytes = Optional(Number), carry_out = Function({ results.Told(results.Nothing) }, { results.Running }), give_up = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
 --: Earlier = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_return = Function({ results.Told(Plan) }, { results.Running }) }
 
 function M.is_empty(plan)
