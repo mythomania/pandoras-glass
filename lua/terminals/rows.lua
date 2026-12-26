@@ -5,6 +5,7 @@
 --   rows.reuse(row, style): makes a blank one of one that isn't used any more
 --   rows.erase(row, from, to, style): columns from 1, both included. rows.fit(row, width): cut, or longer
 --   rows.stretches(row) -> what is seen of it. Asked again without a change, it's the same table
+--   rows.shown_columns(row) -> the last one where there's anything to see
 --   rows.line_of(list, number) -> the Line that these rows are, each of which goes on in the next
 --   rows.rows_of(line, width, style) -> the rows that it takes at this width
 --   rows.join(list) -> many Lines as one
@@ -149,6 +150,8 @@ local function end_of(row)
 	return last
 end
 --: is_function(end_of, { Row }, { Number })
+
+M.shown_columns = end_of
 
 -- Makes a row that nobody uses any more a blank one, which is a lot faster than a new one.
 function M.reuse(row, style)

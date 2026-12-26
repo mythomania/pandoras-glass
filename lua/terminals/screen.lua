@@ -22,6 +22,7 @@ local parser = require("terminals.parser")
 local pictures = require("terminals.pictures")
 local rows_of = require("terminals.rows")
 local segment = require("unicode.segment")
+local terminal = require("terminals.terminal")
 local utf8 = require("unicode.utf8")
 local widths = require("unicode.width")
 
@@ -31,11 +32,11 @@ local byte, char, floor, max, min = string.byte, string.char, math.floor, math.m
 
 --: local Row = rows_of.Row
 --: local Style = looks.Style
---: Event = OneOf({ is = "rang" }, { is = "wants to copy", text = String, is_selection = Boolean }, { is = "notifies", title = String, text = String }, { is = "progress", state = OneOf("none", "going", "failed", "unknown", "paused"), percent = Number }, { is = "command ended", exit_code = Optional(Number) })
+--: Event = OneOf({ is = "rang" }, { is = "wants to copy", text = String, is_selection = Boolean }, { is = "notifies", title = String, text = String }, { is = "progress", state = OneOf("none", "going", "failed", "unknown", "paused"), percent = Number }, { is = "waits for a command" }, { is = "command begins" }, { is = "command ended", exit_code = Optional(Number) })
 --: Colors = { text = Number, back = Number, cursor = Number, palette = Map(Number, Number), is_dark = Boolean }
 --: Options = { columns = Number, rows = Number, history_bytes = Number, answer = Function({ String }, {}), tell = Function({ Event }, {}), decompress = Optional(Function({ String }, { Optional(String) })), has_screen_reading = Optional(Boolean) }
---: CursorShape = OneOf("block", "underline", "bar")
---: Cursor = { column = Number, row = Number, shape = CursorShape, blinks = Boolean }
+--: local CursorShape = terminal.CursorShape
+--: local Cursor = terminal.Cursor
 --: PointerWish = OneOf("none", "presses", "presses and releases", "drags", "moves")
 -- has_application_keys: DECCKM; has_application_keypad: DECKPAM; kitty_flags: of the Kitty keyboard protocol, 0 for none; other_keys: xterm's
 -- modifyOtherKeys; pointer_form: how places are written; wheel_is_arrows: where nothing scrolls; marks_pasted: bracketed paste
@@ -974,6 +975,7 @@ function Screen:mark(rest)
 	local row, code = self:row(self.y), tonumber(rest:match("^D;(%d+)"))
 	if #row.marks < 16 then row.marks[#row.marks + 1] = { is = is, column = self.is_past and self.x + 1 or self.x, exit_code = code } end
 	row.version = row.version + 1
+	if is == "typed" then self:tell({ is = "waits for a command" }) elseif is == "output" or is == "prompt" then self:tell({ is = "command begins" }) end
 	if is == "ended" then self:tell({ is = "command ended", exit_code = code }) end
 end
 

@@ -9,11 +9,13 @@
 --     follow(follower): hears first what is seen now, then each change of it, and what happens besides. Several can follow at once. After an interruption
 --       it's again all of what is seen. Not everything that was seen in between is told, only what is seen in the end
 --     read_screen(told): what is seen now
---     type_text(typed, told): as keys would, one after the other, without anything around it. Done once the program can read it, which doesn't say that it has
+--     type_text(typed, told): as keys would, one after the other, without anything around it. Done once it's on its way to the program, which doesn't say that it has
+--       read it. It fails if there are characters in it that no key types, such as an escape
 --     press(press, told): one key
 --     paste(paste, told): text that is there already, which programs can tell from typing. Its control characters are left out. It fails if the program can't tell, so
 --       that each line would do what Enter does, unless may_run_lines
 --     point(point, told): with the pointer. Nothing happens if the program doesn't care, which Screen.takes_pointer and takes_wheel say before. nil where that can't be handed on
+--     tell_focus(focus, told): whether somebody has it in front of them, for programs that care. nil where that can't be handed on
 --     resize(size, told): for everybody who looks: a program has one size. nil where somebody else decides
 --     rename(name, told), remove(told): not now, while its program runs. ask_to_end(told): as when a window is closed; done once that is said, not once it has
 --       ended, as some go on. end_now(told)
@@ -22,19 +24,19 @@
 --   Happening.is:
 --     "seen": screen
 --     "rang": it wants to be noticed. "notified": it says why, with a title or ""
---     "waits": for "a command" or "a password". Only what is known: a shell that marks its prompts says so, and one that types without it being shown takes a
---       password. Programs that wait for something else can't be told from those that are busy, so nothing is said
 --     "command ended": in a shell that marks its commands. exit_code: nil if it doesn't say
 --     "wants to copy": the program would have the text in the clipboard. Nobody else has done that yet: whoever hears it decides. What it can't do is read it
---     "went on": how far it is, for programs that say so. percent: nil if it doesn't know
---     "ended": the program. What was seen last can still be read
+
 --   Ending.is: "returned": exit_code. "was ended": by a signal, with its number. "unclear": the way to it was lost, so it may still run, or nobody has said
 --   Screen: columns, rows: a list as long as the terminal is high. A row that is the same table as in the one before is unchanged
 --     cursor: nil if it isn't shown. title, directory: what the program says of itself, "" if nothing. Anybody can write anything there
 --     takes_pointer, takes_wheel: whether the program wants to know. Without the first, the pointer is there to select text, and without the second, the wheel to look at
 --       the history. knows_pasting: whether it can tell what was pasted
 --     is_whole_page: a program such as an editor has all of it, and nothing scrolls away
---     colors: that the program has changed. ending: nil while it runs
+--     colors: that the program has changed
+--     waits_for: "a command": a shell that marks its prompts says so. "a password": what is typed isn't shown. nil: it's busy, waits for something else, or nobody knows
+--     progress: how far it is, for programs that say so. percent: nil if it doesn't know
+--     ending: nil while it runs. What was seen last stays
 --   Row: goes_on: the next one is still the same line. shown_columns: up to where there's anything to see
 --   Line: as it was written, however wide the terminal was
 --   Stretch, Mark, Look: as terminals.rows and terminals.looks have them. link: only http, https and mailto. The text over it can say anything, so whoever
@@ -80,22 +82,21 @@ local results = require("results")
 --: Ending = OneOf(Returned, WasEnded, EndUnclear)
 --: PaletteColor = { number = Number, red_green_blue = Number }
 --: ChangedColors = { text = Optional(Number), back = Optional(Number), cursor = Optional(Number), palette = List(PaletteColor) }
---: Screen = { columns = Number, rows = List(Row), cursor = Optional(Cursor), title = results.Content(String), directory = results.Content(String), is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = ChangedColors, ending = Optional(Ending) }
+--: Awaited = OneOf("a command", "a password")
+--: WayState = OneOf("going", "failed", "paused")
+--: Progress = { state = WayState, percent = Optional(Number) }
+--: Screen = { columns = Number, rows = List(Row), cursor = Optional(Cursor), title = results.Content(String), directory = results.Content(String), is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = ChangedColors, waits_for = Optional(Awaited), progress = Optional(Progress), ending = Optional(Ending) }
 --: Seen = { is = "seen", screen = Screen }
 --: Rang = { is = "rang" }
 --: Notified = { is = "notified", title = results.Content(String), text = results.Content(String) }
---: Awaited = OneOf("a command", "a password")
---: Waits = { is = "waits", waits_for = Awaited }
 --: CommandEnded = { is = "command ended", exit_code = Optional(Number) }
 --: WantsToCopy = { is = "wants to copy", text = results.Content(String) }
---: WayState = OneOf("begun", "failed", "paused", "finished")
---: WentOn = { is = "went on", state = WayState, percent = Optional(Number) }
---: Ended = { is = "ended", ending = Ending }
---: Happening = OneOf(Seen, Rang, Notified, Waits, CommandEnded, WantsToCopy, WentOn, Ended)
+--: Focus = { is_in_front = Boolean }
+--: Happening = OneOf(Seen, Rang, Notified, CommandEnded, WantsToCopy)
 --: Typed = { text = results.Password(String) }
 --: Paste = { text = results.Content(String), may_run_lines = Boolean }
 --: History = { list_lines = Function({ results.Told(results.Part(Line)) }, { Running }), forget = Optional(Function({ results.Told(Nothing) }, { Running })) }
---: Terminal = { name = String, is_same_as = Function({ Terminal }, { Boolean }), follow = Function({ results.Follower(Happening) }, { Running }), read_screen = Function({ results.Told(Screen) }, { Running }), type_text = Function({ Typed, results.Told(Nothing) }, { Running }), press = Function({ Press, results.Told(Nothing) }, { Running }), paste = Function({ Paste, results.Told(Nothing) }, { Running }), point = Optional(Function({ Point, results.Told(Nothing) }, { Running })), resize = Optional(Function({ Size, results.Told(Nothing) }, { Running })), rename = Optional(Function({ String, results.Told(Nothing) }, { Running })), ask_to_end = Function({ results.Told(Nothing) }, { Running }), end_now = Function({ results.Told(Nothing) }, { Running }), remove = Function({ results.Told(Nothing) }, { Running }), history = Optional(History) }
+--: Terminal = { name = String, is_same_as = Function({ Terminal }, { Boolean }), follow = Function({ results.Follower(Happening) }, { Running }), read_screen = Function({ results.Told(Screen) }, { Running }), type_text = Function({ Typed, results.Told(Nothing) }, { Running }), press = Function({ Press, results.Told(Nothing) }, { Running }), paste = Function({ Paste, results.Told(Nothing) }, { Running }), tell_focus = Optional(Function({ Focus, results.Told(Nothing) }, { Running })), point = Optional(Function({ Point, results.Told(Nothing) }, { Running })), resize = Optional(Function({ Size, results.Told(Nothing) }, { Running })), rename = Optional(Function({ String, results.Told(Nothing) }, { Running })), ask_to_end = Function({ results.Told(Nothing) }, { Running }), end_now = Function({ results.Told(Nothing) }, { Running }), remove = Function({ results.Told(Nothing) }, { Running }), history = Optional(History) }
 --: Variable = { name = String, value = results.Password(String) }
 --: UnclearCode = { exit_code = Number, why = String }
 --: NewTerminal = { name = String, words = List(String), directory = String, environment = List(Variable), size = Size, unclear_codes = List(UnclearCode) }

@@ -13,11 +13,11 @@ local watching = require("watching")
 --: Picture = { column = Number, columns = Number, rows = Number, part = terminal.Part, shift_x_pixels = Number, shift_y_pixels = Number, is_below_text = Boolean, data = PictureData }
 --: Row = { stretches = List(Stretch), shown_columns = Number, goes_on = Boolean, marks = List(terminal.Mark), pictures = List(Picture) }
 --: Line = { stretches = List(Stretch), columns = Number, marks = List(terminal.Mark) }
---: Screen = { columns = Number, rows = List(Row), cursor = Optional(terminal.Cursor), title = watching.Content, directory = watching.Content, is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = terminal.ChangedColors, ending = Optional(terminal.Ending) }
+--: Screen = { columns = Number, rows = List(Row), cursor = Optional(terminal.Cursor), title = watching.Content, directory = watching.Content, is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = terminal.ChangedColors, waits_for = Optional(terminal.Awaited), progress = Optional(terminal.Progress), ending = Optional(terminal.Ending) }
 --: Seen = { is = "seen", screen = Screen }
 --: Notified = { is = "notified", title = watching.Content, text = watching.Content }
 --: WantsToCopy = { is = "wants to copy", text = watching.Content }
---: Happening = OneOf(Seen, terminal.Rang, Notified, terminal.Waits, terminal.CommandEnded, WantsToCopy, terminal.WentOn, terminal.Ended)
+--: Happening = OneOf(Seen, terminal.Rang, Notified, terminal.CommandEnded, WantsToCopy)
 --: Typed = {  }
 --: Paste = { text = watching.Content, may_run_lines = Boolean }
 --: Variable = { name = String }
@@ -29,6 +29,7 @@ local watching = require("watching")
 --: Terminal_type_text = { does = "terminal.Terminal.type_text", on = terminal.Terminal, given = Typed, result = Optional(results.Result(results.Nothing)) }
 --: Terminal_press = { does = "terminal.Terminal.press", on = terminal.Terminal, given = Press, result = Optional(results.Result(results.Nothing)) }
 --: Terminal_paste = { does = "terminal.Terminal.paste", on = terminal.Terminal, given = Paste, result = Optional(results.Result(results.Nothing)) }
+--: Terminal_tell_focus = { does = "terminal.Terminal.tell_focus", on = terminal.Terminal, given = terminal.Focus, result = Optional(results.Result(results.Nothing)) }
 --: Terminal_point = { does = "terminal.Terminal.point", on = terminal.Terminal, given = terminal.Point, result = Optional(results.Result(results.Nothing)) }
 --: Terminal_resize = { does = "terminal.Terminal.resize", on = terminal.Terminal, given = terminal.Size, result = Optional(results.Result(results.Nothing)) }
 --: Terminal_rename = { does = "terminal.Terminal.rename", on = terminal.Terminal, given = String, result = Optional(results.Result(results.Nothing)) }
@@ -38,7 +39,7 @@ local watching = require("watching")
 --: Terminals_list = { does = "terminal.Terminals.list", on = terminal.Terminals, result = Optional(results.Result(List(terminal.Terminal))) }
 --: Terminals_start = { does = "terminal.Terminals.start", on = terminal.Terminals, given = NewTerminal, result = Optional(results.Result(terminal.Terminal)) }
 --: Terminals_follow_list = { does = "terminal.Terminals.follow_list", on = terminal.Terminals, heard = Optional(watching.Heard(List(terminal.Terminal))) }
---: Call = OneOf(History_list_lines, History_forget, Terminal_follow, Terminal_read_screen, Terminal_type_text, Terminal_press, Terminal_paste, Terminal_point, Terminal_resize, Terminal_rename, Terminal_ask_to_end, Terminal_end_now, Terminal_remove, Terminals_list, Terminals_start, Terminals_follow_list)
+--: Call = OneOf(History_list_lines, History_forget, Terminal_follow, Terminal_read_screen, Terminal_type_text, Terminal_press, Terminal_paste, Terminal_tell_focus, Terminal_point, Terminal_resize, Terminal_rename, Terminal_ask_to_end, Terminal_end_now, Terminal_remove, Terminals_list, Terminals_start, Terminals_follow_list)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { History = Optional(Function({ terminal.History }, {})), Terminal = Optional(Function({ terminal.Terminal }, {})), Terminals = Optional(Function({ terminal.Terminals }, {})) }
 
@@ -400,11 +401,38 @@ function texts.ChangedColors(value)
 	return "ChangedColors { text = " .. watching.optional_text(watching.number_text)(value.text) .. ", back = " .. watching.optional_text(watching.number_text)(value.back) .. ", cursor = " .. watching.optional_text(watching.number_text)(value.cursor) .. ", palette = " .. watching.list_text(texts.PaletteColor)(value.palette) .. " }"
 end
 
+function kinds.Awaited(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Awaited, { Watcher }, { watching.Kind(terminal.Awaited, terminal.Awaited) })
+function texts.Awaited(value)
+	--: is(value, terminal.Awaited)
+	return watching.quoted(value)
+end
+
+function kinds.WayState(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.WayState, { Watcher }, { watching.Kind(terminal.WayState, terminal.WayState) })
+function texts.WayState(value)
+	--: is(value, terminal.WayState)
+	return watching.quoted(value)
+end
+
+function kinds.Progress(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Progress, { Watcher }, { watching.Kind(terminal.Progress, terminal.Progress) })
+function texts.Progress(value)
+	--: is(value, terminal.Progress)
+	return "Progress { state = " .. texts.WayState(value.state) .. ", percent = " .. watching.optional_text(watching.number_text)(value.percent) .. " }"
+end
+
 function kinds.Screen(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, terminal.Screen)
-		local own = { columns = value.columns, rows = watching.list(kinds.Row(watcher)).note(value.rows), cursor = value.cursor, title = watching.content(keeps(watcher, "Screen.title")).note(value.title), directory = watching.content(keeps(watcher, "Screen.directory")).note(value.directory), is_whole_page = value.is_whole_page, takes_pointer = value.takes_pointer, takes_wheel = value.takes_wheel, knows_pasting = value.knows_pasting, colors = value.colors, ending = value.ending } --: is(own, Screen)
+		local own = { columns = value.columns, rows = watching.list(kinds.Row(watcher)).note(value.rows), cursor = value.cursor, title = watching.content(keeps(watcher, "Screen.title")).note(value.title), directory = watching.content(keeps(watcher, "Screen.directory")).note(value.directory), is_whole_page = value.is_whole_page, takes_pointer = value.takes_pointer, takes_wheel = value.takes_wheel, knows_pasting = value.knows_pasting, colors = value.colors, waits_for = value.waits_for, progress = value.progress, ending = value.ending } --: is(own, Screen)
 		return own
 	end
 	--: is_function(note, { terminal.Screen }, { Screen })
@@ -413,7 +441,7 @@ end
 --: is_function(kinds.Screen, { Watcher }, { watching.Kind(terminal.Screen, Screen) })
 function texts.Screen(value)
 	--: is(value, Screen)
-	return "Screen { columns = " .. watching.number_text(value.columns) .. ", rows = " .. watching.list_text(texts.Row)(value.rows) .. ", cursor = " .. watching.optional_text(texts.Cursor)(value.cursor) .. ", title = " .. watching.content_text(value.title) .. ", directory = " .. watching.content_text(value.directory) .. ", is_whole_page = " .. watching.boolean_text(value.is_whole_page) .. ", takes_pointer = " .. watching.boolean_text(value.takes_pointer) .. ", takes_wheel = " .. watching.boolean_text(value.takes_wheel) .. ", knows_pasting = " .. watching.boolean_text(value.knows_pasting) .. ", colors = " .. texts.ChangedColors(value.colors) .. ", ending = " .. watching.optional_text(texts.Ending)(value.ending) .. " }"
+	return "Screen { columns = " .. watching.number_text(value.columns) .. ", rows = " .. watching.list_text(texts.Row)(value.rows) .. ", cursor = " .. watching.optional_text(texts.Cursor)(value.cursor) .. ", title = " .. watching.content_text(value.title) .. ", directory = " .. watching.content_text(value.directory) .. ", is_whole_page = " .. watching.boolean_text(value.is_whole_page) .. ", takes_pointer = " .. watching.boolean_text(value.takes_pointer) .. ", takes_wheel = " .. watching.boolean_text(value.takes_wheel) .. ", knows_pasting = " .. watching.boolean_text(value.knows_pasting) .. ", colors = " .. texts.ChangedColors(value.colors) .. ", waits_for = " .. watching.optional_text(texts.Awaited)(value.waits_for) .. ", progress = " .. watching.optional_text(texts.Progress)(value.progress) .. ", ending = " .. watching.optional_text(texts.Ending)(value.ending) .. " }"
 end
 
 function kinds.Seen(watcher)
@@ -457,24 +485,6 @@ function texts.Notified(value)
 	return "Notified { title = " .. watching.content_text(value.title) .. ", text = " .. watching.content_text(value.text) .. " }"
 end
 
-function kinds.Awaited(_)
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
-end
---: is_function(kinds.Awaited, { Watcher }, { watching.Kind(terminal.Awaited, terminal.Awaited) })
-function texts.Awaited(value)
-	--: is(value, terminal.Awaited)
-	return watching.quoted(value)
-end
-
-function kinds.Waits(_)
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
-end
---: is_function(kinds.Waits, { Watcher }, { watching.Kind(terminal.Waits, terminal.Waits) })
-function texts.Waits(value)
-	--: is(value, terminal.Waits)
-	return "Waits { waits_for = " .. texts.Awaited(value.waits_for) .. " }"
-end
-
 function kinds.CommandEnded(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
@@ -500,31 +510,13 @@ function texts.WantsToCopy(value)
 	return "WantsToCopy { text = " .. watching.content_text(value.text) .. " }"
 end
 
-function kinds.WayState(_)
+function kinds.Focus(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.WayState, { Watcher }, { watching.Kind(terminal.WayState, terminal.WayState) })
-function texts.WayState(value)
-	--: is(value, terminal.WayState)
-	return watching.quoted(value)
-end
-
-function kinds.WentOn(_)
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
-end
---: is_function(kinds.WentOn, { Watcher }, { watching.Kind(terminal.WentOn, terminal.WentOn) })
-function texts.WentOn(value)
-	--: is(value, terminal.WentOn)
-	return "WentOn { state = " .. texts.WayState(value.state) .. ", percent = " .. watching.optional_text(watching.number_text)(value.percent) .. " }"
-end
-
-function kinds.Ended(_)
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
-end
---: is_function(kinds.Ended, { Watcher }, { watching.Kind(terminal.Ended, terminal.Ended) })
-function texts.Ended(value)
-	--: is(value, terminal.Ended)
-	return "Ended { ending = " .. texts.Ending(value.ending) .. " }"
+--: is_function(kinds.Focus, { Watcher }, { watching.Kind(terminal.Focus, terminal.Focus) })
+function texts.Focus(value)
+	--: is(value, terminal.Focus)
+	return "Focus { is_in_front = " .. watching.boolean_text(value.is_in_front) .. " }"
 end
 
 function kinds.Happening(watcher)
@@ -534,11 +526,8 @@ function kinds.Happening(watcher)
 		if value.is == "seen" then return kinds.Seen(watcher).note(value)
 		elseif value.is == "rang" then return kinds.Rang(watcher).note(value)
 		elseif value.is == "notified" then return kinds.Notified(watcher).note(value)
-		elseif value.is == "waits" then return kinds.Waits(watcher).note(value)
 		elseif value.is == "command ended" then return kinds.CommandEnded(watcher).note(value)
-		elseif value.is == "wants to copy" then return kinds.WantsToCopy(watcher).note(value)
-		elseif value.is == "went on" then return kinds.WentOn(watcher).note(value)
-		else return kinds.Ended(watcher).note(value) end
+		else return kinds.WantsToCopy(watcher).note(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
@@ -548,11 +537,8 @@ function texts.Happening(value)
 		if value.is == "seen" then return texts.Seen(value)
 		elseif value.is == "rang" then return texts.Rang(value)
 		elseif value.is == "notified" then return texts.Notified(value)
-		elseif value.is == "waits" then return texts.Waits(value)
 		elseif value.is == "command ended" then return texts.CommandEnded(value)
-		elseif value.is == "wants to copy" then return texts.WantsToCopy(value)
-		elseif value.is == "went on" then return texts.WentOn(value)
-		else return texts.Ended(value) end
+		else return texts.WantsToCopy(value) end
 end
 
 function kinds.Typed(watcher)
@@ -643,6 +629,7 @@ function kinds.Terminal(watcher)
 		local own_type_text = value.type_text
 		local own_press = value.press
 		local own_paste = value.paste
+		local own_tell_focus = value.tell_focus
 		local own_point = value.point
 		local own_resize = value.resize
 		local own_rename = value.rename
@@ -683,6 +670,13 @@ function kinds.Terminal(watcher)
 				return call
 			end)(told)
 		end,
+			tell_focus = own_tell_focus and function(given, told)
+			local given_noted = kinds.Focus(watcher).note(given)
+			return watching.called(function(own_told) return own_tell_focus(kinds.Focus(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
+				local call = { does = "terminal.Terminal.tell_focus", on = on(), given = given_noted, result = result } --: is(call, Terminal_tell_focus)
+				return call
+			end)(told)
+		end or nil,
 			point = own_point and function(given, told)
 			local given_noted = kinds.Point(watcher).note(given)
 			return watching.called(function(own_told) return own_point(kinds.Point(watcher).unwrap(given), own_told) end, watching.nothing, watcher.began, function(result)
@@ -853,6 +847,8 @@ function M.visit(call, visitor)
 		walks.Terminal(call.on, visitor)
 	elseif call.does == "terminal.Terminal.paste" then
 		walks.Terminal(call.on, visitor)
+	elseif call.does == "terminal.Terminal.tell_focus" then
+		walks.Terminal(call.on, visitor)
 	elseif call.does == "terminal.Terminal.point" then
 		walks.Terminal(call.on, visitor)
 	elseif call.does == "terminal.Terminal.resize" then
@@ -893,6 +889,8 @@ function M.to_text(call)
 		return texts.Terminal(call.on) .. ": press(" .. texts.Press(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "terminal.Terminal.paste" then
 		return texts.Terminal(call.on) .. ": paste(" .. texts.Paste(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
+	elseif call.does == "terminal.Terminal.tell_focus" then
+		return texts.Terminal(call.on) .. ": tell_focus(" .. texts.Focus(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "terminal.Terminal.point" then
 		return texts.Terminal(call.on) .. ": point(" .. texts.Point(call.given) .. ")" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "terminal.Terminal.resize" then
