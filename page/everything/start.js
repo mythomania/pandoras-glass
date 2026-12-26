@@ -38,7 +38,7 @@ import { presentation } from "./page_presentation.js";
 /** How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time. */
 const SMALL = 320, MOST_HIDDEN = 8;
 
-/** look: the person's look.json. begins, name: the address of what the page shows if its own says nothing, and what that is called. @type {{ look: string | null, begins: string, name: string }} */
+/** look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called. @type {{ look: string | null, begins: string, name: string }} */
 const first = JSON.parse(document.querySelector('head > script[type="application/json"]')?.textContent ?? "{}");
 
 const types = described.with(new Map(), [folder_types, file_types]);
@@ -135,7 +135,7 @@ function save() {
 addEventListener("pagehide", save);
 
 /** @param {string} at */
-const name_of = (at) => thing.place_of(at)[1] ?? (at === first.begins ? first.name : "");
+const name_of = (at) => thing.place_of(at)[1] ?? first.name;
 /**
  * The folders that it's in, the outermost first.
  * @param {string} at

@@ -25,6 +25,7 @@ M.people = {
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
+	share = { label = "Share with a device…", words = "web browser phone link qr code network connect send devices" },
 	show_path = { label = "Show path", is_here = true, asks = "Path" },
 	edit = { label = "Edit", is_here = true },
 	apply = { label = "Done editing", is_here = true },

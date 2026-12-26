@@ -49,6 +49,7 @@
 --       With a window, its poll does this. An error in a handler, such as that of a connection
 --     wake(f, time): f is called once when now_ms has reached time, while the program waits for something; nil: it isn't.
 --       A function has one time: a new one replaces it
+--     addresses(): linux.addresses': those of this machine by which others can reach it
 --     web: web.server, which hands things to pages on other devices; it listens only once something is handed out
 --     bus(which) -> a new connection to a bus of D-Bus, "session" or "system": a Bus of dbus.service, which hands out single programs.
 --       Whether it can be reached shows later: its state, and the problem of each call.
@@ -69,6 +70,7 @@
 --     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
+local addresses = require("linux.addresses")
 local cards = require("linux.card")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -487,6 +489,7 @@ return function(opts)
 		listen = listen,
 		wait = socket.wait,
 		wake = socket.wake,
+		addresses = function() return addresses(function(path) return (file.read_file(path)) end) end,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
 		bus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
