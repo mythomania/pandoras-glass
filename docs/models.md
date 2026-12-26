@@ -408,7 +408,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
    (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
 
-   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in look.json under `model` (light, the free camera's angle, opening at the file's camera; `lua/everything/look_layers.lua` lists them). Not there yet: the other settings of the table above (turning freely, limits, smoothing), an action for each; a message
+   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in look.json under `model` (light, the free camera's angle, opening at the file's camera; `lua/everything/look_layers.lua` lists them). The limits on memory and time are `model_limits` at the top of look.json. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

@@ -184,6 +184,12 @@ return function(ids, cards)
 	return record({
 		field("graphics_card", { is = "text", choices = graphics }, "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
 		field("color_notation", { is = "text", choices = written }, "How picked colors are written: " .. table.concat(shown, ", ") .. "."),
+		field("model_limits", record({
+			field("memory_mb", { is = "number", is_whole = false, least = 16, most = 16384 }, "Memory, in MB, that the process may take that reads a 3D model. Usually 512."),
+			field("read_seconds", { is = "number", is_whole = false, least = 1, most = 3600 }, "How long reading a 3D model may take. Usually 20."),
+			field("geometry_mb", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most geometry of a 3D model, in MB, that is drawn. Usually 256."),
+			field("draw_seconds", { is = "number", is_whole = false, least = 1, most = 600 }, "How long one picture of a 3D model may take before it's given up. Usually 10."),
+		}), "Limits for 3D models."),
 		field("preview_drops_mb", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),

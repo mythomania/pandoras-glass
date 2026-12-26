@@ -489,12 +489,30 @@ function asked_of(source, words, copy, add, ended) {
 
 /** Those that are being opened. @type {Set<string>} */
 const coming = new Set();
+/** So many links are followed one after the other, as they can lead to each other. */
+const MOST_LINKS = 10;
+/**
+ * Where a link leads, or nothing if that isn't in what is shared: the computer doesn't say it then.
+ * @param {string} at of the link
+ * @param {string} leads_to
+ */
+function target_of(at, leads_to) {
+	let [to] = thing.place_of(at);
+	if (leads_to === "") return undefined;
+	for (const part of leads_to.split("/")) {
+		if (to === undefined) return undefined;
+		if (part === "..") [to] = thing.place_of(to);
+		else if (part !== "" && part !== ".") to = thing.in_folder(reach, to, part);
+	}
+	return to;
+}
 /**
  * Has the window of what is at that address in front, and makes it if there is none.
  * @param {string} at
  * @param {(own: Own | undefined, why: string) => void} [then]
+ * @param {number} [links] how many led here
  */
-function open(at, then = () => {}) {
+function open(at, then = () => {}, links = 0) {
 	const [known, there] = window_at(at);
 	if (known !== undefined) {
 		shown.activate(known);
@@ -518,6 +536,13 @@ function open(at, then = () => {}) {
 		if (found.is !== "done") return fail("why" in found ? found.why : "");
 		const one = thing.read(types, found.value.type, found.value.value);
 		if (!one) return fail("unsupported type.");
+		if (one.type === thing.LINK) {
+			const leads_to = one.value.get("leads_to"), to = typeof leads_to === "string" ? target_of(at, leads_to) : undefined;
+			if (to === undefined) return fail("this link leads to something that isn't shared with this device.");
+			if (links >= MOST_LINKS) return fail("this link leads to too many other links.");
+			coming.delete(at);
+			return open(to, then, links + 1);
+		}
 		const own_name = one.name || name, id = String(++count);
 		shown.name({ id, above: () => above(windows.get(id)?.thing.at ?? at), takes_files: first.can_arrange && thing.part(types, one, "folders.folder.Folder") !== undefined });
 		thing_windows.open(program, { at, seen: found.value.at, type: one.type, name: own_name, value: one.value, can: one.can }, kept.get(at) ?? not_saved.find(at)?.out, (own, why) => {

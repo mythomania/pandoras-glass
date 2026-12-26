@@ -554,10 +554,21 @@ local function model_beside(path, names, into, done)
 	go_on()
 end
 local model_card, read_model = sys.model_card, sys.read_model
+-- What look.json's model_limits says, or what is usual.
+local function model_limit(name, usual)
+	local limits = look.own().model_limits
+	return limits and limits[name] or usual
+end
+local function limit_models()
+	if sys.limit_models then sys.limit_models(model_limit("memory_mb", 512) * 2 ^ 20, model_limit("read_seconds", 20) * 1000) end
+end
+limit_models()
+look.follow(limit_models)
 local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory, wake = sys.wake,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done) sys.read_picture(from, {}, done) end,
-	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
+	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms,
+		most_bytes = function() return model_limit("geometry_mb", 256) * 2 ^ 20 end, longest_ms = function() return model_limit("draw_seconds", 10) * 1000 end }) })
 local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening, set_of = function(path) return look.seen("model", path).model end }) })
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
