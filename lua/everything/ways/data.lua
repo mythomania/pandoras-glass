@@ -118,8 +118,8 @@ return function(tools, coloring, view_of, schemas_)
 				for _, one in ipairs(values.items(kept_open)) do if type(one) == "string" then all[#all + 1] = one end end
 				opened = all
 			end
-			local function hint() around.say("View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
-			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, key = around.key, opened = opened, only_looked = hint })
+			local function hint() around.say(around.is_derived and "View only" or "View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
+			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, key = around.key, opened = opened, only_looked = hint, is_derived = around.is_derived })
 			local list = structure.list
 			local searched = nil --: is(searched, Optional(fields.Field))
 
@@ -234,7 +234,7 @@ return function(tools, coloring, view_of, schemas_)
 			-- The schema ------------------------------------------------------------------------------
 			local found, is_getting, is_put_off, wants_more, shows_unset = nil, false, saved.no_schema == true, false, saved.unset == true --: is(found, Optional(schemas.Found))
 			local tried = {} --: is(tried, Set(String))
-			local function here() return schemas_.path_of(around.at()) end
+			local function here() return not around.is_derived and schemas_.path_of(around.at()) or nil end
 			--: is_function(here, {}, { Optional(String) })
 			local function told_schema() end
 			local function get(all, said)
@@ -251,7 +251,7 @@ return function(tools, coloring, view_of, schemas_)
 			--: is_function(get, { List(String), Optional(String) }, {})
 			-- Which schema it goes by now. Only the tree has a use for it.
 			function told_schema()
-				if is_text or around.applied then return end
+				if is_text or around.applied or around.is_derived then return end
 				local doc, named = structure.doc(), nil --: is(named, Optional(String))
 				local whole = doc.inside(language.WHOLE, "")
 				local top = whole.entry(1)
@@ -347,7 +347,7 @@ return function(tools, coloring, view_of, schemas_)
 			end } --: is(cells, way.Tool)
 			local tree_tools, table_tools = { tool }, { cells } --: is(tree_tools, List(way.Tool)); is(table_tools, List(way.Tool))
 			local function tools_now()
-				if is_text then return nil end
+				if is_text or around.is_derived then return nil end
 				return seen and table_tools or tree_tools
 			end
 			--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
@@ -585,6 +585,10 @@ return function(tools, coloring, view_of, schemas_)
 						if why then around.say(why) end
 					end) end
 				end
+				if one and one.kind ~= "comment" then add("copy_value", function()
+					around.copy(selections.text(structure.value_of(one)))
+					around.say("Copied: " .. structure.title(one))
+				end) end
 				if one then add("copy_entry_path", function()
 					around.copy(selections.text(structure.path()))
 					around.say("Copied: " .. structure.path())

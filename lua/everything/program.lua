@@ -304,13 +304,15 @@ function M.new(o)
 	end
 	--: is_function(loading, { String }, { Function({}, {}) })
 
-	local function open_at(at, name, before, told)
+	-- as: which Way shows it, for one that has to be asked for (thing_window.open).
+	local function open_at(at, name, before, told, as)
+		--: is(as, Optional(String))
 		--: is(at, String); is(name, String)
 		--: is(before, Optional(Json))
 		--: is(told, Function({ Optional(Own), String }, {}))
 		local path = disk.path_of(at)
 		for _, one in ipairs(all) do
-			if path and disk.path_of(one.thing.at) == path then
+			if path and one.as == as and disk.path_of(one.thing.at) == path then
 				one.come_forward()
 				one.say("It's already open.")
 				return told(one, "")
@@ -318,7 +320,10 @@ function M.new(o)
 		end
 		if is_ending then
 			-- Who has it as it was keeps that.
-			if not before then not_shown[#not_shown + 1] = object({ at = at }) end
+			if not before then 				local fields = { at = at } --: is(fields, Map(String, Json))
+				if as then fields.as = as end
+				not_shown[#not_shown + 1] = object(fields)
+			end
 			return told(nil, "")
 		end
 		-- One that couldn't be shown when the program started comes as it was then, and one that was closed as that left it.
@@ -326,9 +331,9 @@ function M.new(o)
 		if was == nil then
 			for _, one in ipairs(not_shown) do
 				local there = attempt(function() return values.text(values.fields(one).at) end)
-				if path and there and disk.path_of(there) == path then was = one break end
+				if path and there and values.fields(one).as == as and disk.path_of(there) == path then was = one break end
 			end
-			if was == nil then was = done_in.before(key_of(at)) end
+			if was == nil and not as then was = done_in.before(key_of(at)) end
 		end
 		opening = opening + 1
 		local loaded = loading(name)
@@ -352,10 +357,10 @@ function M.new(o)
 			if not one or not now then return finish(nil, name .. " can't be shown.") end
 			-- What was given out says what its functions are, but not always where it is, nor what it's called.
 			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
-			thing_windows.open(now, own, was, finish)
+			thing_windows.open(now, own, was, finish, as)
 		end)
 	end
-	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}) }, {})
+	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String) }, {})
 
 	-- Putting -------------------------------------------------------------------------------------------------------
 
@@ -659,7 +664,10 @@ function M.new(o)
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
 		doing = work, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = o.present(bound), person = o.person, now_ms = o.now_ms, log = o.log, save = save,
-		open = function(one) open_at(one.at, one.name, nil, function() end) end, find = find,
+		open = function(one) open_at(one.at, one.name, nil, function() end) end, open_as = function(one, as) open_at(one.at, one.name, nil, function(_, trouble)
+			local front = all[#all]
+			if trouble ~= "" and front then front.say(trouble) end
+		end, as) end, find = find,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end) end,
 		-- In how many windows there are folders to be pressed.
 		folders = function()
@@ -691,7 +699,7 @@ function M.new(o)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil
 		end, texts = function(at) return done_in.texts(key_of(at)) end, adopt = function(at, name, text) done_in.adopt(key_of(at), name, text) end, gone = function(own, is_lost, out, is_unsaved, is_wanted)
-			done_in.closed(key_of(own.thing.at), out, is_unsaved, is_wanted)
+			if not own.as then done_in.closed(key_of(own.thing.at), out, is_unsaved, is_wanted) end
 			-- When the compositor goes, so do all windows, and nobody has closed them.
 			if is_lost and not is_ending then
 				keep()
@@ -749,9 +757,11 @@ function M.new(o)
 				is_on = true
 				go_on(i + 1)
 			end
-			local at, name = nil, "" --: is(at, Optional(String))
+			local at, name, as = nil, "", nil --: is(at, Optional(String)); is(as, Optional(String))
 			attempt(function()
-				at = values.text(values.fields(one).at)
+				local fields = values.fields(one)
+				at = values.text(fields.at)
+				as = type(fields.as) == "string" and fields.as or nil
 				return true
 			end)
 			local there = at
@@ -762,7 +772,7 @@ function M.new(o)
 					if not own then not_shown[#not_shown + 1] = one end
 					look_for_one()
 					next_one()
-				end)
+				end, as)
 				if not is_on then o.wake(next_one, o.now_ms() + PATIENCE_MS) end
 			else
 				waiting[i] = nil

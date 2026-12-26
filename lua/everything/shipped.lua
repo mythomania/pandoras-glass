@@ -57,6 +57,8 @@ M.people = {
 	entry_down = { label = "Move down", is_here = true },
 	make_text = { label = "Change to text", is_here = true },
 	make_number = { label = "Change to number", is_here = true },
+	copy_value = { label = "Copy value", is_here = true },
+	show_metadata = { label = "Show metadata" },
 	copy_entry_path = { label = "Copy path to entry", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -128,6 +130,8 @@ local WORDS = {
 	entry_down = "entry down",
 	make_text = "make the value a text",
 	make_number = "make the value a number",
+	copy_value = "copy text without quotes",
+	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	copy_entry_path = "copy where the entry is",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -191,6 +195,7 @@ M.bindings = {
 	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
+	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
@@ -231,6 +236,7 @@ M.slots = {
 	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
 	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	data = { "add_entry", "change_name", "save", "as_text", "edit", "remove_entry", "undo", "find" },
+	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
