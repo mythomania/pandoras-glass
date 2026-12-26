@@ -295,7 +295,7 @@ function M.open(options)
 		local title = address:match("^title:(.+)$")
 		return title and noted.decoded(title)
 	end } --: is(scheme, by_id.Scheme)
-	return kept({ tools = tools, name = options.name, keeping = keeping, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = M.TEXTS.parts, own = M.TEXTS.own, take_tag = M.TEXTS.take_tag, headings = nil, can_have = function() return nil end, only_one = {}, has_days = true, to_dos = false }), unfinished = nil })
+	return kept({ tools = tools, name = options.name, keeping = keeping, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = M.TEXTS.parts, own = M.TEXTS.own, take_tag = M.TEXTS.take_tag, headings = nil, can_have = function() return nil end, only_one = {}, always = {}, shows_notes = true, has_days = true, to_dos = false }), unfinished = nil })
 end
 --: is_function(M.open, { Options }, { notebooks.Notebook })
 

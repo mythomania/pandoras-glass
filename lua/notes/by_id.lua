@@ -1,11 +1,12 @@
 -- Notes in Markdown that have an id each, whatever they're called, as a Notation. A link has the id, so nothing else changes when a note is renamed. What is said about a note stands in a notes.header.
 --
---   by_id({ tools, clock, scheme, parts, own, take_tag, headings, can_have, has_days, joins }) -> a Notation
+--   by_id({ tools, clock, scheme, parts, own, take_tag, headings, can_have, only_one, always, shows_notes, has_days, to_dos }) -> a Notation
 --     scheme: how a link has an id: written(key, is_file) -> an address, without its part. read(address) -> the key, or nil if it isn't one of these.
 --       nothing(title) -> an address for a note that isn't there yet, and title_in(address) -> its title; nil: there is no such link
 --     parts, own: of documents.markdown. take_tag: for tags in the text; nil: there are none
 --     headings: what a link calls a heading, of its text: the name counts up if there are several. nil: a heading or a paragraph gets a name of its own at its end, " ^name", which stays when its text changes
 --     can_have(property): why a note can't have it, or nil. only_one: names that a note has once at most
+--     always: what each note has, with the value that a new one gets if nothing else is said. shows_notes: whether a note can be seen in another one
 --     has_days: whether a note can be one for a day; then what is typed goes into today's, or else into a note of its own that is called as its first line
 --     to_dos: a note can be a task as a whole, with `is_to_do`, "due" and "done at"; nil: only what has a box in the text is one. Names are those of M.names
 local boxes = require("notes.boxes")
@@ -26,7 +27,7 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Scheme = { written = Function({ String, Boolean }, { String }), read = Function({ String }, { Optional(String) }), nothing = Optional(Function({ String }, { String })), title_in = Optional(Function({ String }, { Optional(String) })) }
---: Options = { tools = results.Tools, clock = day_names.Clock, scheme = Scheme, parts = markdown.Parts, own = markdown.Own, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), has_days = Boolean, to_dos = Boolean }
+--: Options = { tools = results.Tools, clock = day_names.Clock, scheme = Scheme, parts = markdown.Parts, own = markdown.Own, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
 
 --: Called = { name = String, block = documents.Block }
 
@@ -132,14 +133,15 @@ function M.notation(options)
 	-- All headings, with what links call them. The second "Part" is "part-2".
 	local function headings_of(read_, name_of)
 		--: is(read_, keepings.Read); is(name_of, Function({ String }, { String }))
-		local all, count = {}, {}
-		--: is(all, List(Called)); is(count, Map(String, Number))
+		local all, known = {}, {}
+		--: is(all, List(Called)); is(known, Set(String))
 		for _, block in ipairs(documents.texts(read_.document.blocks)) do
 			if block.is ~= "heading" then continue end
-			local name = name_of(block.text)
-			local number = (count[name] or 0) + 1
-			count[name] = number
-			all[#all + 1] = { name = number > 1 and name .. "-" .. number or name, block = block }
+			local first = name_of(block.text)
+			local name, number = first, 2
+			while known[name] do name, number = first .. "-" .. number, number + 1 end
+			known[name] = true
+			all[#all + 1] = { name = name, block = block }
 		end
 		return all
 	end
@@ -185,6 +187,11 @@ function M.notation(options)
 			end
 			if not is_there then all[#all + 1] = one end
 		end
+		for _, one in ipairs(options.always) do
+			local has_one = false
+			for _, own in ipairs(all) do has_one = has_one or own.name == one.name end
+			if not has_one then return nil, "a note there always has a " .. one.name end
+		end
 		return header.written(all, content:sub(body_from + 1)), nil
 	end
 	--: is_function(changed, { String, List(property.Property), List(property.Property) }, { Optional(String), Optional(String) })
@@ -199,6 +206,11 @@ function M.notation(options)
 		local said = { property.title(title) }
 		--: is(said, List(property.Property))
 		if day then said[2] = { is = "text", name = M.names.day, text = title } end
+		for _, one in ipairs(options.always) do
+			local has_one = false
+			for _, own in ipairs(new.properties) do has_one = has_one or own.name == one.name end
+			if not has_one then said[#said + 1] = one end
+		end
 		local content, why = changed(header.written(said, new.text == "" and "" or new.text .. "\n"), {}, new.properties)
 		if not content then return nil, why end
 		return { key = day and M.names.day .. " " .. title or nil, content = content }, nil
@@ -217,6 +229,7 @@ function M.notation(options)
 		return name and "^" .. name, said, why
 	end, link = function(_, key, meant, text, is_embedded)
 		if text:find("\n", 1, true) then return nil, "this text can't be in a link" end
+		if is_embedded and meant.is == "note" and not options.shows_notes then return nil, "no note can be seen in another one there" end
 		local target, part = target_of(key, meant)
 		if not target then return nil, meant.is == "nothing yet" and "a link can only lead to a note that is there" or "nothing can lead there" end
 		return noted.written({ is_embedded = is_embedded, is_wiki = false, target = target, part = part, text = text:gsub("[%[%]\\*_`]", "\\%0"), tail = "" }), nil
