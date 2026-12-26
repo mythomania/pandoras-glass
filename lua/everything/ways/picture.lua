@@ -324,6 +324,8 @@ return function(o)
 							crop(whole)
 							context.finish()
 						end }, { id = "save_copy", needs = {}, run = function(_, context)
+							-- Encoding a large picture takes a few seconds.
+							around.say("Saving a copy…")
 							picture.crop(part, false, function(new)
 								if new then around.add(cropped_name(new.is_png), new.bytes, new.lost) else around.say("Can't read the picture.") end
 								context.finish()
