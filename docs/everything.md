@@ -105,6 +105,8 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
   function of the file, its size included.
 - "super careful about repo size", and "it's kinda fair that we can't fit EVERYTHING in a git repo. just almost everything". Git keeps each version of a library for good, so one is only
   committed when there's a reason. The full FFmpeg for films is fetched or built, with its checksum here. Pictures, databases and all else work in a fresh clone.
+- What the program says uses the words that people know from other programs: Reload, Unsaved changes, Drag to move. Of "Once more removes “port” and the comment that belongs to it": "this ui prose
+  idk about". The docs and comments here are written in a style of their own; it doesn't belong in the UI.
 
 ### Ideas, neither settled nor asked to be built
 
