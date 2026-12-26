@@ -603,7 +603,7 @@ return function(o)
 				local is_plain = not has_picture()
 				local view = { page = function()
 					noted:read("")
-					if has_picture() then return placed.page(wide, high, "nothing") end
+					if has_picture() then return placed.page(wide, high, "nothing", nil) end
 					return { title = around.thing.name, look = around.seen("unknown", around.thing).unknown, top = {}, main = { kind = "text", key = "name", text = around.thing.name } }
 				end, size = function(w, h)
 					noted:read("")

@@ -314,7 +314,7 @@ const program = {
 		typed.set(own, fields);
 		wake(save, now_ms() + KEEP_MS);
 	},
-	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, first_slots: shipped.slots, layout: arounds.nothing,
+	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { most: shipped.most_buttons, changes: shipped.changes, groups: shipped.groups }, first_slots: shipped.slots, layout: arounds.nothing,
 	doing,
 	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
 	open: ({ at }) => go(at), find, pick_folder: (from, got) => find(from, got), folders: () => [...windows.values()].filter((own) => own.folder()).length, asked: undefined, offer: handed.offer, take,
