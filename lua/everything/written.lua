@@ -156,8 +156,9 @@ function M.new(o)
 				if how == "new" then
 					-- As it was before, since this step is only beginning.
 					table.remove(saved.done)
-					saved.text = saved.text:sub(1, edit.pos) .. edit.removed .. saved.text:sub(edit.pos + #edit.inserted + 1)
-					saved.anchor, saved.caret = edit.before.anchor, edit.before.caret
+					saved.text = edits.taken_back(saved.text, edit)
+					local before = edit.before[#edit.before]
+					if before then saved.anchor, saved.caret = before.anchor, before.caret end
 					one.waiting = edit
 				end
 				begin(one, saved)

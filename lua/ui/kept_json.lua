@@ -51,23 +51,49 @@ local function read_texts(value)
 end
 --: is_function(read_texts, { Optional(Json) }, { List(String) })
 
+local function write_selections(all)
+	--: is(all, List(edits.Selection))
+	local out = {} --: is(out, List(Json))
+	for _, one in ipairs(all) do out[#out + 1], out[#out + 2] = one.anchor, one.caret end
+	return list(out)
+end
+--: is_function(write_selections, { List(edits.Selection) }, { Json })
+-- An edit: [kind, at, [pos, removed, inserted, of the next place, …], [anchor, caret, …] before, the same after]
 local function write_edits(all)
 	--: is(all, List(edits.Edit))
 	local out = {} --: is(out, List(Json))
 	for i, one in ipairs(all) do
-		out[i] = list({ one.kind, one.pos, one.removed, one.inserted, one.before.anchor, one.before.caret, one.after.anchor, one.after.caret, one.at })
+		local parts = {} --: is(parts, List(Json))
+		for _, part in ipairs(one.parts) do parts[#parts + 1], parts[#parts + 2], parts[#parts + 3] = part.pos, part.removed, part.inserted end
+		out[i] = list({ one.kind, one.at, list(parts), write_selections(one.before), write_selections(one.after) })
 	end
 	return list(out)
 end
 --: is_function(write_edits, { List(edits.Edit) }, { Json })
 M.write_edits = write_edits
+local function read_selections(value)
+	--: is(value, Optional(Json))
+	local v, out = values.items(value), {} --: is(out, List(edits.Selection))
+	for i = 1, #v, 2 do out[#out + 1] = { anchor = values.number(v[i]), caret = values.number(v[i + 1]) } end
+	if #out == 0 then error("an edit without a selection", 0) end
+	return out
+end
+--: is_function(read_selections, { Optional(Json) }, { List(edits.Selection) })
 local function read_edits(value)
 	--: is(value, Optional(Json))
 	local out = {} --: is(out, List(edits.Edit))
 	for i, one in ipairs(values.items(value)) do
 		local v = values.items(one)
-		out[i] = { kind = values.text(v[1]), pos = values.number(v[2]), removed = values.text(v[3]), inserted = values.text(v[4]),
-			before = { anchor = values.number(v[5]), caret = values.number(v[6]) }, after = { anchor = values.number(v[7]), caret = values.number(v[8]) }, at = values.number(v[9]) }
+		if type(v[3]) == "string" then
+			-- As it was written until December 2026, when an edit had one place.
+			out[i] = { kind = values.text(v[1]), parts = { { pos = values.number(v[2]), removed = values.text(v[3]), inserted = values.text(v[4]) } },
+				before = { { anchor = values.number(v[5]), caret = values.number(v[6]) } }, after = { { anchor = values.number(v[7]), caret = values.number(v[8]) } }, at = values.number(v[9]) }
+		else
+			local p, parts = values.items(v[3]), {} --: is(parts, List(edits.Part))
+			for j = 1, #p, 3 do parts[#parts + 1] = { pos = values.number(p[j]), removed = values.text(p[j + 1]), inserted = values.text(p[j + 2]) } end
+			if #parts == 0 then error("an edit without a place", 0) end
+			out[i] = { kind = values.text(v[1]), parts = parts, before = read_selections(v[4]), after = read_selections(v[5]), at = values.number(v[2]) }
+		end
 	end
 	return out
 end
