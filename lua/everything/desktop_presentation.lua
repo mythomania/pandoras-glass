@@ -7,6 +7,7 @@
 --     blurs(can): whether the desktop can blur what is behind a window. picture_of(list, w, h, scale): draws a display list on the CPU, w by h device pixels
 local arranges = require("ui.arrange")
 local besides = require("ui.beside")
+local buttons = require("ui.buttons")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -234,12 +235,6 @@ local function open_window(o, options)
 			{ kind = "group", arrange = now.is_wide and WIDE_PATH or WIDE, children = { { kind = "group", arrange = arranges.column(4), children = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, halo = colors.halo, whole = true }, field } } } } } }
 	end
 	--: is_function(typed_near, { String }, { elements.Element })
-	local function apply_near()
-		local now, hint = control("apply"), bindings.shown(o.bindings, "apply")
-		if not now then return nothing() end
-		return text_near(hint and now.label .. "  " .. hint or now.label, { role = "button", name = now.label, cursor = "pointer" })
-	end
-	--: is_function(apply_near, { String }, { elements.Element })
 	local function copy_near()
 		local now, colors = control("copy_path"), colors_now()
 		if not now then return nothing() end
@@ -253,7 +248,7 @@ local function open_window(o, options)
 	end
 	--: is_function(info_near, { String }, { elements.Element })
 	local STANDS = { info = { raw = true, make = info_near }, name = { raw = true, make = name_near }, said = { raw = false, make = said_near }, typed = { raw = false, make = typed_near },
-		handle = { raw = true, make = handle }, copy_path = { raw = true, make = copy_near }, apply = { raw = true, make = apply_near } } --: is(STANDS, Map(String, Stand))
+		handle = { raw = true, make = handle }, copy_path = { raw = true, make = copy_near } } --: is(STANDS, Map(String, Stand))
 	-- Settings of the content (ui.chooser): the one whose panel is shown, or is to be.
 	local open_id = nil --: is(open_id, Optional(String))
 	local panel, panel_of = nil, "" --: is(panel, Optional(nears.Near))
@@ -303,6 +298,8 @@ local function open_window(o, options)
 	--: is_function(panel_near, { String }, { elements.Element })
 	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
 	-- turn_wheel(part): the wheel was turned over this part of the toolbar
+	-- tip_on: the control that the tip belongs to
+	local tip_on = nil --: is(tip_on, Optional(String))
 	local over_x, tip_of, turn_wheel = 0, nil, nil --: is(tip_of, Optional(Function({}, { toolbars.Tip }))); is(turn_wheel, Optional(Function({ String }, {})))
 	local function toolbar_near(id)
 		--: is(id, String)
@@ -313,7 +310,7 @@ local function open_window(o, options)
 			local bar, run = now and now.toolbar, now and now.run
 			if not bar or not run or not win then return nothing() end
 			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
-				tip_of = new
+				tip_of, tip_on = new, id
 				noted:wrote("tip")
 			end, wheel = function(part) if turn_wheel then turn_wheel(part) end end })
 		end
@@ -322,6 +319,25 @@ local function open_window(o, options)
 		return make
 	end
 	--: is_function(toolbar_near, { String }, { Function({ String }, { elements.Element }) })
+	local function buttons_near(id)
+		--: is(id, String)
+		local known = chooser_nears[id]
+		if known then return known end
+		local function make()
+			local now = control(id)
+			local list, run = now and now.buttons, now and now.run
+			local all = list and list() or {}
+			if not now or not run or #all == 0 then return nothing() end
+			return buttons.row({ label = now.label, buttons = all, person = person, colors = colors_now(), run = run, over = function(hint)
+				tip_of, tip_on = hint and function() return { text = hint, picture = nil } end or nil, id
+				noted:wrote("tip")
+			end })
+		end
+		--: is_function(make, { String }, { elements.Element })
+		chooser_nears[id] = make
+		return make
+	end
+	--: is_function(buttons_near, { String }, { Function({ String }, { elements.Element }) })
 	local function tip_near()
 		noted:read("tip")
 		local ask, colors = tip_of, colors_now()
@@ -348,7 +364,7 @@ local function open_window(o, options)
 		for i, one in ipairs(o.beside) do place[one.id] = i end
 		for _, one in ipairs(options.controls()) do
 			local how, side = STANDS[one.id], one.at and "over_bottom" or sides[one.id]
-			if side then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
+			if side then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
 		table.sort(out, function(a, b) return (place[a.key] or last) < (place[b.key] or last) end)
@@ -426,10 +442,10 @@ local function open_window(o, options)
 			return nil, nil
 		end
 		--: is_function(bar_now, {}, { Optional(String), Optional(toolbars.Toolbar) })
-		-- Above the toolbar, at the pointer.
+		-- Above the control, at the pointer.
 		local function show_tip()
 			if not tip_of and not tip then return end
-			local id = bar_now()
+			local id = tip_on
 			local near = id and shown_now:near(id)
 			local box = near and near:box()
 			if not near then tip_of = nil end

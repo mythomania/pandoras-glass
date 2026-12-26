@@ -384,11 +384,15 @@ export function presentation(shared) {
 					if (one.lines.length > 0) bar.push({ kind: "text", key: "lines", look: rule("bar_line"), text: one.lines.join("\n") });
 				} else if (one.id === "said") bar.push({ kind: "text", key: "said", look: rule("bar_line"), text: one.label, live: "status" });
 				else if (one.id === "typed" && field) bar.push({ kind: "field", key: "typed", look: rule("bar_field"), label: one.label, field, done: (how) => done?.(how === "enter" ? field.text() : undefined) });
+				else if (one.id === "more") continue;
 				else if (one.chooser) {
 					const own = one.chooser, { id, label } = own, says = own.says();
 					bar.push({ kind: "button", key: `chooser ${id}`, look: rule("bar_press"), text: says ?? label, label: says ? `${label}: ${says}` : label, press: () => open_chooser(id) });
 					panels.push(panel_of(own, chooser === id, () => open_chooser(undefined), rule));
-				} else if (one.id === "apply") bar.push({ kind: "button", key: "apply", look: rule("bar_press"), text: one.label, press: () => void press("apply:click", false, { on: "apply" }) });
+				} else if (one.buttons && (one.id === "tools" || one.id === "changes")) {
+					// The most used actions and the menu with all of them are in the menu, as there is little room in the bar.
+					for (const { id, label, is_on } of one.buttons()) bar.push({ kind: "button", key: `${one.id} ${id}`, look: rule("bar_press"), text: is_on ? `✓ ${label}` : label, label, press: () => one.run?.(id) });
+				}
 			}
 			bar.push({
 				kind: "button", key: "menu", look: rule("bar_press"), text: "Menu", menu: () => items,

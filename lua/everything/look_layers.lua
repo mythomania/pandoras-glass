@@ -20,6 +20,8 @@
 --   "through": whether clicks on empty space go to the window behind
 --   "sort", "filter", "layout": how folders are sorted, what they show at first, and whether as tiles or as a list (everything.arranging)
 --   "help": { "problems", "completion", "explanations" }: true or false: what is shown by itself while typing (ui.field_help)
+--   "controls": { "actions", "more", "tools", … }: false: this isn't shown beside windows. CONTROLS has all names
+--   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
 --   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
 --   "font", "code_font": { "family": a name or a path, "fallback": [the same, …], "size": 0.5 to 4, "weight": 1 to 1000, "features": { "ss01": 1 }, "axes": { "opsz": 20 } }. docs/fonts.md
@@ -37,11 +39,11 @@ local M = {}
 
 --: local Json = json.Json
 -- backdrop: by surface; "": for all that aren't there
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean) }
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
-local COLORS = { paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
+local COLORS = { mask = true, paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
 local PLACES = { window = true, finder = true, menu = true, marking = true, panel = true, small = true, line = true } --: is(PLACES, Set(String))
 -- The parts that a single opacity value applies to.
 local TOGETHER = { "window", "finder", "menu" } --: is(TOGETHER, List(String))
@@ -52,9 +54,15 @@ local HELP = { problems = true, completion = true, explanations = true } --: is(
 local EDITOR = { line_numbers = true, wrap = true, indent_guides = true, whitespace = true, same_word = true, position = true, position_always = true } --: is(EDITOR, Set(String))
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
+-- What can stand beside a window (everything.shipped has where), except for what is said and typed there.
+M.CONTROLS = { "name", "handle", "copy_path", "info", "actions", "more", "tools", "changes", "player", "speed", "sound_track", "subtitles", "filter", "filter_rows", "sort", "layout" } --: is(M.CONTROLS, List(String))
+local CONTROLS = {} --: is(CONTROLS, Set(String))
+for _, one in ipairs(M.CONTROLS) do CONTROLS[one] = true end
+local CROP = { outside = { 0, 1 }, outline = { 0, 4 } } --: is(CROP, Map(String, List(Number)))
+
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {} } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {}, controls = {}, crop = {} } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -175,7 +183,7 @@ local function read_partial(value, where, faults)
 	end
 	--: is_function(font, { String }, { Optional(choices.Choice) })
 	out.font, out.code_font = font("font"), font("code_font")
-	for name, there in pairs({ help = { names = HELP, into = out.help }, editor = { names = EDITOR, into = out.editor } }) do
+	for name, there in pairs({ help = { names = HELP, into = out.help }, editor = { names = EDITOR, into = out.editor }, controls = { names = CONTROLS, into = out.controls } }) do
 		local given = fields[name]
 		if given ~= nil then
 			for key, one in pairs(fields_of(given, where .. ": " .. name, faults)) do
@@ -184,12 +192,19 @@ local function read_partial(value, where, faults)
 			end
 		end
 	end
+	local crop = fields.crop
+	if crop ~= nil then
+		for key, one in pairs(fields_of(crop, where .. ": crop", faults)) do
+			local size = CROP[key]
+			if size then out.crop[key] = number(one, key .. " of crop", size[1] or 0, size[2] or 0) else wrong(("%s: unknown name in crop: “%s”"):format(where, key)) end
+		end
+	end
 	local behind = fields.behind
 	if type(behind) == "string" and BEHIND[behind] then out.behind = behind elseif behind ~= nil then wrong(where .. ": behind must be \"nothing\", \"color\" or \"checkerboard\"") end
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "backdrop" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" and name ~= "editor" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "backdrop" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" and name ~= "editor" and name ~= "controls" and name ~= "crop" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -250,6 +265,8 @@ local function lay(under, over)
 	for name, one in pairs(over.sizes) do under.sizes[name] = one end
 	for name, one in pairs(over.help) do under.help[name] = one end
 	for name, one in pairs(over.editor) do under.editor[name] = one end
+	for name, one in pairs(over.controls) do under.controls[name] = one end
+	for name, one in pairs(over.crop) do under.crop[name] = one end
 	under.behind = over.behind or under.behind
 	-- Afterwards `backdrop` has what `blur` says as well.
 	local whole = over.backdrop[""] --: is(whole, Optional(List(kinds.Effect)))
@@ -298,7 +315,7 @@ function M.new(first)
 			lay(all, layers.things[key or ""])
 		end
 		if least and (all.opacity.window or 1) < least then all.opacity.window = least end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop }, is_blurred)
 		known[at] = new
 		return new
 	end

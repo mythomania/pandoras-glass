@@ -94,6 +94,7 @@ local function partial_json(one)
 	local clear = one.opacity
 	if clear.window and clear.window == clear.finder and clear.window == clear.menu and not clear.marking and not clear.small and not clear.line then fields.opacity = clear.window else put("opacity", clear) end
 	put("contrast", one.contrast)
+	put("crop", one.crop)
 	for name, number in pairs(one.sizes) do fields[name] = number end
 	for name, font in pairs({ font = one.font, code_font = one.code_font }) do fields[name] = font_json(font) end
 	local backdrop, surfaces = one.backdrop, {} --: is(surfaces, Map(String, Json))
@@ -105,7 +106,7 @@ local function partial_json(one)
 		for key, word in pairs(words) do all[key] = word end
 		fields[name] = object(all)
 	end
-	for name, all in pairs({ help = one.help, editor = one.editor }) do
+	for name, all in pairs({ help = one.help, editor = one.editor, controls = one.controls }) do
 		local out = {} --: is(out, Map(String, Json))
 		for key, so in pairs(all) do out[key] = so end
 		if next(out) then fields[name] = object(out) end
@@ -450,6 +451,7 @@ function M.new(o)
 		elseif key == "sort" then return all.sort and all.sort[part or ""] or nil
 		elseif key == "filter" then return all.filter and all.filter[part or ""] or nil
 		elseif key == "help" then return part and tostring(all.help[part] ~= false) or nil
+		elseif key == "controls" then return part and tostring(all.controls[part] ~= false) or nil
 		elseif key == "editor" then
 			local so = all.editor[part or ""]
 			if so == nil and (part == "wrap" or part == "same_word") then so = true elseif so == nil and (part == "whitespace" or part == "position_always") then so = false end
@@ -457,7 +459,7 @@ function M.new(o)
 		elseif key == "layout" then return all.layout and all.layout[part or ""] or nil
 		elseif key == "blur" then return all.blur ~= nil and tostring(all.blur) or nil end
 		local number = nil --: is(number, Optional(Number))
-		if key == "opacity" then number = all.opacity[part or ""] elseif key == "contrast" then number = all.contrast[part or ""] elseif SIZES[key] then number = all.sizes[key] or 1 end
+		if key == "opacity" then number = all.opacity[part or ""] elseif key == "contrast" then number = all.contrast[part or ""] elseif key == "crop" then number = all.crop[part or ""] elseif SIZES[key] then number = all.sizes[key] or 1 end
 		return number and ("%g"):format(number)
 	end
 	--: is_function(holds, { List(String) }, { Optional(String) })
