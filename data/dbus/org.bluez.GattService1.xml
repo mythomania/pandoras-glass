@@ -1,0 +1,10 @@
+<node>
+ <!-- bluez 5.87, as the program says it -->
+ <interface name="org.bluez.GattService1">
+  <property name="Handle" type="q" access="read"/>
+  <property name="UUID" type="s" access="read"/>
+  <property name="Device" type="o" access="read"/>
+  <property name="Primary" type="b" access="read"/>
+  <property name="Includes" type="ao" access="read"/>
+ </interface>
+</node>

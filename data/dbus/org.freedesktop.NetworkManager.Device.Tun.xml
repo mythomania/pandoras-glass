@@ -1,0 +1,12 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Tun">
+  <property name="Owner" type="x" access="read"/>
+  <property name="Group" type="x" access="read"/>
+  <property name="Mode" type="s" access="read"/>
+  <property name="NoPi" type="b" access="read"/>
+  <property name="VnetHdr" type="b" access="read"/>
+  <property name="MultiQueue" type="b" access="read"/>
+  <property name="HwAddress" type="s" access="read"/>
+ </interface>
+</node>

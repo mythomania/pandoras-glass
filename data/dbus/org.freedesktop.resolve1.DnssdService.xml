@@ -1,0 +1,7 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.resolve1.DnssdService">
+  <method name="Unregister"/>
+  <signal name="Conflicted"/>
+ </interface>
+</node>

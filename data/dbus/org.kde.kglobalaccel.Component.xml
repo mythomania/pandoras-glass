@@ -1,0 +1,63 @@
+<node>
+ <!-- kglobalaccel 6.32.0 -->
+ <interface name="org.kde.kglobalaccel.Component">
+  <method name="cleanUp">
+   <arg type="b" direction="out"/>
+  </method>
+  <method name="isActive">
+   <arg type="b" direction="out"/>
+  </method>
+  <method name="shortcutNames">
+   <arg name="context" type="s" direction="in"/>
+   <arg type="as" direction="out"/>
+  </method>
+  <method name="shortcutNames">
+   <arg type="as" direction="out"/>
+  </method>
+  <method name="allShortcutInfos">
+   <arg name="context" type="s" direction="in"/>
+   <arg type="a(ssssssaiai)" direction="out"/>
+  </method>
+  <method name="allShortcutInfos">
+   <arg type="a(ssssssaiai)" direction="out"/>
+  </method>
+  <method name="getShortcutContexts">
+   <arg type="as" direction="out"/>
+  </method>
+  <method name="invokeShortcut">
+   <arg name="actionName" type="s" direction="in"/>
+  </method>
+  <signal name="globalShortcutPressed">
+   <arg name="componentUnique" type="s"/>
+   <arg name="actionUnique" type="s"/>
+   <arg name="timestamp" type="x"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </signal>
+  <signal name="globalShortcutRepeated">
+   <arg name="componentUnique" type="s"/>
+   <arg name="actionUnique" type="s"/>
+   <arg name="timestamp" type="x"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </signal>
+  <signal name="globalShortcutReleased">
+   <arg name="componentUnique" type="s"/>
+   <arg name="actionUnique" type="s"/>
+   <arg name="timestamp" type="x"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </signal>
+  <signal name="pressed">
+   <arg name="actionId" type="s"/>
+   <arg name="options" type="a{sv}"/>
+  </signal>
+  <signal name="repeated">
+   <arg name="actionId" type="s"/>
+   <arg name="info" type="a{sv}"/>
+  </signal>
+  <signal name="released">
+   <arg name="actionId" type="s"/>
+   <arg name="info" type="a{sv}"/>
+  </signal>
+  <property name="friendlyName" type="s" access="read"/>
+  <property name="uniqueName" type="s" access="read"/>
+ </interface>
+</node>

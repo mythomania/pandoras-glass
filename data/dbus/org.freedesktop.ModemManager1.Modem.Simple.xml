@@ -1,0 +1,15 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Simple">
+  <method name="Connect">
+   <arg name="properties" type="a{sv}" direction="in"/>
+   <arg name="bearer" type="o" direction="out"/>
+  </method>
+  <method name="Disconnect">
+   <arg name="bearer" type="o" direction="in"/>
+  </method>
+  <method name="GetStatus">
+   <arg name="properties" type="a{sv}" direction="out"/>
+  </method>
+ </interface>
+</node>

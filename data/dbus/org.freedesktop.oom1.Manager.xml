@@ -1,0 +1,12 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.oom1.Manager">
+  <method name="DumpByFileDescriptor">
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <signal name="Killed">
+   <arg name="cgroup" type="s"/>
+   <arg name="reason" type="s"/>
+  </signal>
+ </interface>
+</node>

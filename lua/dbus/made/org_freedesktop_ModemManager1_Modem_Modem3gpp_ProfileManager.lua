@@ -1,0 +1,137 @@
+-- org.freedesktop.ModemManager1.Modem.Modem3gpp.ProfileManager, made by tools/dbus/write.lua from data/dbus/org.freedesktop.ModemManager1.Modem.Modem3gpp.ProfileManager.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.ModemManager1.Modem.Modem3gpp.ProfileManager"
+
+--: ListAnswer = { profiles = List(Map(String, values.Variant)) }
+--: SetAnswer = { stored_properties = Map(String, values.Variant) }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { IndexField = Optional(String) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function reading.aaDsvE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, reading.aDsvE)
+	--: is(list, List(Map(String, values.Variant)))
+	return list
+end
+--: is_function(reading.aaDsvE, { wire.Reader }, { List(Map(String, values.Variant)) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.List(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "List", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "aa{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { profiles = reading.aaDsvE(from) }
+		--: is(all, ListAnswer)
+		return all
+	end, done)
+end
+
+function call.Set(object, requested_properties, options, done)
+	--: is(object, services.Object)
+	--: is(requested_properties, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(SetAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Set", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, requested_properties)
+	end }, "a{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { stored_properties = reading.aDsvE(from) }
+		--: is(all, SetAnswer)
+		return all
+	end, done)
+end
+
+function call.Delete(object, properties, options, done)
+	--: is(object, services.Object)
+	--: is(properties, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Delete", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, properties)
+	end }, "", calls.nothing, done)
+end
+
+function hear.Updated(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "Updated", "", calls.nothing, heard)
+end
+
+function read.IndexField(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "IndexField", "s", calls.reading.s, options, done)
+end
+
+local ROWS = {
+	["IndexField"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.IndexField = from:s()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		IndexField = calls.newer(all.IndexField, old.IndexField)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

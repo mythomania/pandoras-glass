@@ -1,0 +1,7 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Infiniband">
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Carrier" type="b" access="read"/>
+ </interface>
+</node>

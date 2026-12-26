@@ -1,0 +1,69 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.portal.Documents">
+  <method name="GetMountPoint">
+   <arg name="path" type="ay" direction="out"/>
+  </method>
+  <method name="Add">
+   <arg name="o_path_fd" type="h" direction="in"/>
+   <arg name="reuse_existing" type="b" direction="in"/>
+   <arg name="persistent" type="b" direction="in"/>
+   <arg name="doc_id" type="s" direction="out"/>
+  </method>
+  <method name="AddNamed">
+   <arg name="o_path_parent_fd" type="h" direction="in"/>
+   <arg name="filename" type="ay" direction="in"/>
+   <arg name="reuse_existing" type="b" direction="in"/>
+   <arg name="persistent" type="b" direction="in"/>
+   <arg name="doc_id" type="s" direction="out"/>
+  </method>
+  <method name="AddFull">
+   <arg name="o_path_fds" type="ah" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="app_id" type="s" direction="in"/>
+   <arg name="permissions" type="as" direction="in"/>
+   <arg name="doc_ids" type="as" direction="out"/>
+   <arg name="extra_out" type="a{sv}" direction="out"/>
+  </method>
+  <method name="AddNamedFull">
+   <arg name="o_path_fd" type="h" direction="in"/>
+   <arg name="filename" type="ay" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="app_id" type="s" direction="in"/>
+   <arg name="permissions" type="as" direction="in"/>
+   <arg name="doc_id" type="s" direction="out"/>
+   <arg name="extra_out" type="a{sv}" direction="out"/>
+  </method>
+  <method name="GrantPermissions">
+   <arg name="doc_id" type="s" direction="in"/>
+   <arg name="app_id" type="s" direction="in"/>
+   <arg name="permissions" type="as" direction="in"/>
+  </method>
+  <method name="RevokePermissions">
+   <arg name="doc_id" type="s" direction="in"/>
+   <arg name="app_id" type="s" direction="in"/>
+   <arg name="permissions" type="as" direction="in"/>
+  </method>
+  <method name="Delete">
+   <arg name="doc_id" type="s" direction="in"/>
+  </method>
+  <method name="Lookup">
+   <arg name="filename" type="ay" direction="in"/>
+   <arg name="doc_id" type="s" direction="out"/>
+  </method>
+  <method name="Info">
+   <arg name="doc_id" type="s" direction="in"/>
+   <arg name="path" type="ay" direction="out"/>
+   <arg name="apps" type="a{sas}" direction="out"/>
+  </method>
+  <method name="List">
+   <arg name="app_id" type="s" direction="in"/>
+   <arg name="docs" type="a{say}" direction="out"/>
+  </method>
+  <method name="GetHostPaths">
+   <arg name="doc_ids" type="as" direction="in"/>
+   <arg name="paths" type="a{say}" direction="out"/>
+  </method>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,99 @@
+-- org.freedesktop.impl.portal.Inhibit, made by tools/dbus/write.lua from data/dbus/org.freedesktop.impl.portal.Inhibit.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.impl.portal.Inhibit"
+
+--: CreateMonitorAnswer = { response = Number }
+--: StateChangedSignal = { session_handle = String, state = Map(String, values.Variant) }
+
+local call = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.Inhibit(object, handle, app_id, window, flags, options_, options, done)
+	--: is(object, services.Object)
+	--: is(handle, String)
+	--: is(app_id, String)
+	--: is(window, String)
+	--: is(flags, Number)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Inhibit", signature = "ossua{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(handle)
+		to:s(app_id)
+		to:s(window)
+		to:u(flags)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.CreateMonitor(object, handle, session_handle, app_id, window, options, done)
+	--: is(object, services.Object)
+	--: is(handle, String)
+	--: is(session_handle, String)
+	--: is(app_id, String)
+	--: is(window, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(CreateMonitorAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "CreateMonitor", signature = "ooss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(handle)
+		to:o(session_handle)
+		to:s(app_id)
+		to:s(window)
+	end }, "u", function(from)
+		--: is(from, wire.Reader)
+		local all = { response = from:u() }
+		--: is(all, CreateMonitorAnswer)
+		return all
+	end, done)
+end
+
+function call.QueryEndResponse(object, session_handle, options, done)
+	--: is(object, services.Object)
+	--: is(session_handle, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "QueryEndResponse", signature = "o", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(session_handle)
+	end }, "", calls.nothing, done)
+end
+
+function hear.StateChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(StateChangedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "StateChanged", "oa{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { session_handle = from:o(), state = reading.aDsvE(from) }
+		--: is(all, StateChangedSignal)
+		return all
+	end, heard)
+end
+
+return { call = call, hear = hear, NAME = NAME }

@@ -41,6 +41,8 @@
 --     wake(f, time): f is called once when now_ms has reached time, while the program waits for something; nil: it isn't.
 --       A function has one time: a new one replaces it
 --     web: web.server, which hands things to pages on other devices; it listens only once something is handed out
+--     bus(which) -> a new connection to a bus of D-Bus, "session" or "system": a Bus of dbus.service, which hands out single programs.
+--       Whether it can be reached shows later: its state, and the problem of each call.
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
@@ -48,6 +50,9 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local cursor_theme = require("window.cursor_theme")
 local dbus = require("input.dbus")
+local dbus_connection = require("dbus.connection")
+local dbus_notes = require("dbus.notes")
+local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
@@ -168,6 +173,17 @@ return function(opts)
 	end
 	--: is_function(connect_bus, { Optional(String) }, { Optional(dbus.Conn) })
 	local function session_bus() return connect_bus(env("DBUS_SESSION_BUS_ADDRESS")) end
+
+	local connect_any = dbus_connection({ sockets = socket, now_ms = process.now_ms, uid = process.uid(), memory = memory, log = log,
+		close = function(fd) opts.c.close(fd) end })
+	local function open_bus(which)
+		--: is(which, OneOf("session", "system"))
+		-- "Well-known Message Bus Instances". Where nothing says where that of the session is, systemd has it there (sd_bus_open_user.3).
+		local runtime = env("XDG_RUNTIME_DIR")
+		local address = which == "system" and (env("DBUS_SYSTEM_BUS_ADDRESS") or "unix:path=/run/dbus/system_bus_socket;unix:path=/var/run/dbus/system_bus_socket")
+			or env("DBUS_SESSION_BUS_ADDRESS") or runtime and "unix:path=" .. runtime .. "/bus" or ""
+		return dbus_service(connect_any(address), dbus_notes)
+	end
 
 	-- The session bus knows its address, unless the environment has another.
 	local function accessibility_bus()
@@ -298,6 +314,7 @@ return function(opts)
 		wait = socket.wait,
 		wake = socket.wake,
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
+		bus = open_bus,
 		accessibility_bus = accessibility_bus,
 	}
 end

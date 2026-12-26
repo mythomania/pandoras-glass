@@ -1,0 +1,31 @@
+<node>
+ <!-- as programs with GLib say it -->
+ <interface name="org.gtk.Actions">
+  <method name="List">
+   <arg name="list" type="as" direction="out"/>
+  </method>
+  <method name="Describe">
+   <arg name="action_name" type="s" direction="in"/>
+   <arg name="description" type="(bgav)" direction="out"/>
+  </method>
+  <method name="DescribeAll">
+   <arg name="descriptions" type="a{s(bgav)}" direction="out"/>
+  </method>
+  <method name="Activate">
+   <arg name="action_name" type="s" direction="in"/>
+   <arg name="parameter" type="av" direction="in"/>
+   <arg name="platform_data" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetState">
+   <arg name="action_name" type="s" direction="in"/>
+   <arg name="value" type="v" direction="in"/>
+   <arg name="platform_data" type="a{sv}" direction="in"/>
+  </method>
+  <signal name="Changed">
+   <arg name="removals" type="as"/>
+   <arg name="enable_changes" type="a{sb}"/>
+   <arg name="state_changes" type="a{sv}"/>
+   <arg name="additions" type="a{s(bgav)}"/>
+  </signal>
+ </interface>
+</node>

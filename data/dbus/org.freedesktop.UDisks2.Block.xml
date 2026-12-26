@@ -1,0 +1,75 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.Block">
+  <method name="AddConfigurationItem">
+   <arg name="item" type="(sa{sv})" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="RemoveConfigurationItem">
+   <arg name="item" type="(sa{sv})" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="UpdateConfigurationItem">
+   <arg name="old_item" type="(sa{sv})" direction="in"/>
+   <arg name="new_item" type="(sa{sv})" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="GetSecretConfiguration">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="configuration" type="a(sa{sv})" direction="out"/>
+  </method>
+  <method name="Format">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="OpenForBackup">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <method name="OpenForRestore">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <method name="OpenForBenchmark">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <method name="OpenDevice">
+   <arg name="mode" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <method name="Rescan">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="RestoreEncryptedHeader">
+   <arg name="backup_file" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="Device" type="ay" access="read"/>
+  <property name="PreferredDevice" type="ay" access="read"/>
+  <property name="Symlinks" type="aay" access="read"/>
+  <property name="DeviceNumber" type="t" access="read"/>
+  <property name="Id" type="s" access="read"/>
+  <property name="Size" type="t" access="read"/>
+  <property name="ReadOnly" type="b" access="read"/>
+  <property name="Drive" type="o" access="read"/>
+  <property name="MDRaid" type="o" access="read"/>
+  <property name="MDRaidMember" type="o" access="read"/>
+  <property name="IdUsage" type="s" access="read"/>
+  <property name="IdType" type="s" access="read"/>
+  <property name="IdVersion" type="s" access="read"/>
+  <property name="IdLabel" type="s" access="read"/>
+  <property name="IdUUID" type="s" access="read"/>
+  <property name="Configuration" type="a(sa{sv})" access="read"/>
+  <property name="CryptoBackingDevice" type="o" access="read"/>
+  <property name="HintPartitionable" type="b" access="read"/>
+  <property name="HintSystem" type="b" access="read"/>
+  <property name="HintIgnore" type="b" access="read"/>
+  <property name="HintAuto" type="b" access="read"/>
+  <property name="HintName" type="s" access="read"/>
+  <property name="HintIconName" type="s" access="read"/>
+  <property name="HintSymbolicIconName" type="s" access="read"/>
+  <property name="UserspaceMountOptions" type="as" access="read"/>
+ </interface>
+</node>

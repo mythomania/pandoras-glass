@@ -1,0 +1,47 @@
+-- org.freedesktop.impl.portal.Wallpaper, made by tools/dbus/write.lua from data/dbus/org.freedesktop.impl.portal.Wallpaper.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.impl.portal.Wallpaper"
+
+--: SetWallpaperURIAnswer = { response = Number }
+
+local call = {}
+local writing = {}
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.SetWallpaperURI(object, handle, app_id, parent_window, uri, options_, options, done)
+	--: is(object, services.Object)
+	--: is(handle, String)
+	--: is(app_id, String)
+	--: is(parent_window, String)
+	--: is(uri, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(SetWallpaperURIAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetWallpaperURI", signature = "osssa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(handle)
+		to:s(app_id)
+		to:s(parent_window)
+		to:s(uri)
+		writing.aDsvE(to, options_)
+	end }, "u", function(from)
+		--: is(from, wire.Reader)
+		local all = { response = from:u() }
+		--: is(all, SetWallpaperURIAnswer)
+		return all
+	end, done)
+end
+
+return { call = call, NAME = NAME }

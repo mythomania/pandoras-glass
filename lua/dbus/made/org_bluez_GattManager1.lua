@@ -1,0 +1,46 @@
+-- org.bluez.GattManager1, made by tools/dbus/write.lua from data/dbus/org.bluez.GattManager1.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.bluez.GattManager1"
+
+local call = {}
+local writing = {}
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.RegisterApplication(object, application, options_, options, done)
+	--: is(object, services.Object)
+	--: is(application, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RegisterApplication", signature = "oa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(application)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnregisterApplication(object, application, options, done)
+	--: is(object, services.Object)
+	--: is(application, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnregisterApplication", signature = "o", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(application)
+	end }, "", calls.nothing, done)
+end
+
+return { call = call, NAME = NAME }

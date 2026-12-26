@@ -1,0 +1,9 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Macvlan">
+  <property name="Parent" type="o" access="read"/>
+  <property name="Mode" type="s" access="read"/>
+  <property name="NoPromisc" type="b" access="read"/>
+  <property name="Tap" type="b" access="read"/>
+ </interface>
+</node>

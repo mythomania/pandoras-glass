@@ -1,0 +1,59 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.Manager">
+  <method name="CanFormat">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="available" type="(bs)" direction="out"/>
+  </method>
+  <method name="CanResize">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="available" type="(bts)" direction="out"/>
+  </method>
+  <method name="CanCheck">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="available" type="(bs)" direction="out"/>
+  </method>
+  <method name="CanRepair">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="available" type="(bs)" direction="out"/>
+  </method>
+  <method name="LoopSetup">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="resulting_device" type="o" direction="out"/>
+  </method>
+  <method name="MDRaidCreate">
+   <arg name="blocks" type="ao" direction="in"/>
+   <arg name="level" type="s" direction="in"/>
+   <arg name="name" type="s" direction="in"/>
+   <arg name="chunk" type="t" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="resulting_array" type="o" direction="out"/>
+  </method>
+  <method name="EnableModules">
+   <arg name="enable" type="b" direction="in"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="EnableModule">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="enable" type="b" direction="in"/>
+  </method>
+  <method name="GetBlockDevices">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="block_objects" type="ao" direction="out"/>
+  </method>
+  <method name="GetDrives">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="drive_objects" type="ao" direction="out"/>
+  </method>
+  <method name="ResolveDevice">
+   <arg name="devspec" type="a{sv}" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="devices" type="ao" direction="out"/>
+  </method>
+  <property name="Version" type="s" access="read"/>
+  <property name="SupportedFilesystems" type="as" access="read"/>
+  <property name="SupportedEncryptionTypes" type="as" access="read"/>
+  <property name="DefaultEncryptionType" type="s" access="read"/>
+ </interface>
+</node>

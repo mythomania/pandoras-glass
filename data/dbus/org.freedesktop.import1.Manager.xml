@@ -1,0 +1,152 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.import1.Manager">
+  <method name="ImportTar">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="force" type="b" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ImportTarEx">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ImportRaw">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="force" type="b" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ImportRawEx">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ImportFileSystem">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="force" type="b" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ImportFileSystemEx">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ExportTar">
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="format" type="s" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ExportTarEx">
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="format" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ExportRaw">
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="format" type="s" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ExportRawEx">
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="format" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="PullTar">
+   <arg name="url" type="s" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="verify_mode" type="s" direction="in"/>
+   <arg name="force" type="b" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="PullTarEx">
+   <arg name="url" type="s" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="verify_mode" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="PullRaw">
+   <arg name="url" type="s" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="verify_mode" type="s" direction="in"/>
+   <arg name="force" type="b" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="PullRawEx">
+   <arg name="url" type="s" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="verify_mode" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="PullOci">
+   <arg name="ref" type="s" direction="in"/>
+   <arg name="local_name" type="s" direction="in"/>
+   <arg name="class" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfer_id" type="u" direction="out"/>
+   <arg name="transfer_path" type="o" direction="out"/>
+  </method>
+  <method name="ListTransfers">
+   <arg name="transfers" type="a(usssdo)" direction="out"/>
+  </method>
+  <method name="ListTransfersEx">
+   <arg name="class" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="transfers" type="a(ussssdo)" direction="out"/>
+  </method>
+  <method name="CancelTransfer">
+   <arg name="transfer_id" type="u" direction="in"/>
+  </method>
+  <method name="ListImages">
+   <arg name="class" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="images" type="a(ssssbtttttt)" direction="out"/>
+  </method>
+  <signal name="TransferNew">
+   <arg name="transfer_id" type="u"/>
+   <arg name="transfer_path" type="o"/>
+  </signal>
+  <signal name="TransferRemoved">
+   <arg name="transfer_id" type="u"/>
+   <arg name="transfer_path" type="o"/>
+   <arg name="result" type="s"/>
+  </signal>
+ </interface>
+</node>

@@ -1,0 +1,32 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Settings.Connection">
+  <method name="Update">
+   <arg name="properties" type="a{sa{sv}}" direction="in"/>
+  </method>
+  <method name="UpdateUnsaved">
+   <arg name="properties" type="a{sa{sv}}" direction="in"/>
+  </method>
+  <method name="Delete"/>
+  <method name="GetSettings">
+   <arg name="settings" type="a{sa{sv}}" direction="out"/>
+  </method>
+  <method name="GetSecrets">
+   <arg name="setting_name" type="s" direction="in"/>
+   <arg name="secrets" type="a{sa{sv}}" direction="out"/>
+  </method>
+  <method name="ClearSecrets"/>
+  <method name="Save"/>
+  <method name="Update2">
+   <arg name="settings" type="a{sa{sv}}" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="args" type="a{sv}" direction="in"/>
+   <arg name="result" type="a{sv}" direction="out"/>
+  </method>
+  <signal name="Updated"/>
+  <signal name="Removed"/>
+  <property name="Unsaved" type="b" access="read"/>
+  <property name="Flags" type="u" access="read"/>
+  <property name="Filename" type="s" access="read"/>
+ </interface>
+</node>

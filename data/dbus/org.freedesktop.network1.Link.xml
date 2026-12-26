@@ -1,0 +1,53 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.network1.Link">
+  <method name="SetNTP">
+   <arg name="servers" type="as" direction="in"/>
+  </method>
+  <method name="SetDNS">
+   <arg name="addresses" type="a(iay)" direction="in"/>
+  </method>
+  <method name="SetDNSEx">
+   <arg name="addresses" type="a(iayqs)" direction="in"/>
+  </method>
+  <method name="SetDomains">
+   <arg name="domains" type="a(sb)" direction="in"/>
+  </method>
+  <method name="SetDefaultRoute">
+   <arg name="enable" type="b" direction="in"/>
+  </method>
+  <method name="SetLLMNR">
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetMulticastDNS">
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetDNSOverTLS">
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetDNSSEC">
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetDNSSECNegativeTrustAnchors">
+   <arg name="names" type="as" direction="in"/>
+  </method>
+  <method name="RevertNTP"/>
+  <method name="RevertDNS"/>
+  <method name="Renew"/>
+  <method name="ForceRenew"/>
+  <method name="Reconfigure"/>
+  <method name="Describe">
+   <arg name="json" type="s" direction="out"/>
+  </method>
+  <property name="OperationalState" type="s" access="read"/>
+  <property name="CarrierState" type="s" access="read"/>
+  <property name="AddressState" type="s" access="read"/>
+  <property name="IPv4AddressState" type="s" access="read"/>
+  <property name="IPv6AddressState" type="s" access="read"/>
+  <property name="OnlineState" type="s" access="read"/>
+  <property name="AdministrativeState" type="s" access="read"/>
+  <property name="BitRates" type="(tt)" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+ </interface>
+</node>

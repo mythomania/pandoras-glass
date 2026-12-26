@@ -1,0 +1,7 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Lowpan">
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Parent" type="o" access="read"/>
+ </interface>
+</node>

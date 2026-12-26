@@ -1,0 +1,28 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.portal.ScreenCast">
+  <method name="CreateSession">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="handle" type="o" direction="out"/>
+  </method>
+  <method name="SelectSources">
+   <arg name="session_handle" type="o" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="handle" type="o" direction="out"/>
+  </method>
+  <method name="Start">
+   <arg name="session_handle" type="o" direction="in"/>
+   <arg name="parent_window" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="handle" type="o" direction="out"/>
+  </method>
+  <method name="OpenPipeWireRemote">
+   <arg name="session_handle" type="o" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <property name="AvailableSourceTypes" type="u" access="read"/>
+  <property name="AvailableCursorModes" type="u" access="read"/>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

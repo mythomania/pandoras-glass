@@ -1,0 +1,6 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Vrf">
+  <property name="Table" type="u" access="read"/>
+ </interface>
+</node>

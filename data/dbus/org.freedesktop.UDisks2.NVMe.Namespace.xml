@@ -1,0 +1,19 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.NVMe.Namespace">
+  <method name="FormatNamespace">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="NSID" type="u" access="read"/>
+  <property name="NGUID" type="s" access="read"/>
+  <property name="EUI64" type="s" access="read"/>
+  <property name="UUID" type="s" access="read"/>
+  <property name="WWN" type="s" access="read"/>
+  <property name="LBAFormats" type="a(qqy)" access="read"/>
+  <property name="FormattedLBASize" type="(qqy)" access="read"/>
+  <property name="NamespaceSize" type="t" access="read"/>
+  <property name="NamespaceCapacity" type="t" access="read"/>
+  <property name="NamespaceUtilization" type="t" access="read"/>
+  <property name="FormatPercentRemaining" type="i" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,102 @@
+-- org.freedesktop.NetworkManager.Device.Macvlan, made by tools/dbus/write.lua from data/dbus/org.freedesktop.NetworkManager.Device.Macvlan.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.NetworkManager.Device.Macvlan"
+
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { Parent = Optional(String),
+--:     Mode = Optional(String),
+--:     NoPromisc = Optional(Boolean),
+--:     Tap = Optional(Boolean) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local read = {}
+
+function read.Parent(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Parent", "o", calls.reading.o, options, done)
+end
+
+function read.Mode(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Mode", "s", calls.reading.s, options, done)
+end
+
+function read.NoPromisc(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "NoPromisc", "b", calls.reading.b, options, done)
+end
+
+function read.Tap(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Tap", "b", calls.reading.b, options, done)
+end
+
+local ROWS = {
+	["Parent"] = { signature = "o", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Parent = from:o()
+	end },
+	["Mode"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Mode = from:s()
+	end },
+	["NoPromisc"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.NoPromisc = from:b()
+	end },
+	["Tap"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Tap = from:b()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		Parent = calls.newer(all.Parent, old.Parent),
+		Mode = calls.newer(all.Mode, old.Mode),
+		NoPromisc = calls.newer(all.NoPromisc, old.NoPromisc),
+		Tap = calls.newer(all.Tap, old.Tap)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { read = read, NAME = NAME, follow = follow }

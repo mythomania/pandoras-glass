@@ -1,0 +1,32 @@
+<node>
+ <!-- mpris-spec, https://gitlab.freedesktop.org/mpris/mpris-spec, master in December 2026 -->
+ <interface name="org.mpris.MediaPlayer2.Playlists">
+  <method name="ActivatePlaylist">
+   <arg name="PlaylistId" type="o" direction="in"/>
+  </method>
+  <method name="GetPlaylists">
+   <arg name="Index" type="u" direction="in"/>
+   <arg name="MaxCount" type="u" direction="in"/>
+   <arg name="Order" type="s" direction="in"/>
+   <arg name="ReverseOrder" type="b" direction="in"/>
+   <arg name="Playlists" type="a(oss)" direction="out"/>
+  </method>
+  <method name="GetPlaylistIconFd">
+   <arg name="PlaylistId" type="o" direction="in"/>
+   <arg name="MimeType" type="s" direction="out"/>
+   <arg name="Icon" type="h" direction="out"/>
+  </method>
+  <signal name="PlaylistChanged">
+   <arg name="Playlist" type="(oss)"/>
+  </signal>
+  <property name="PlaylistCount" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+  </property>
+  <property name="Orderings" type="as" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+  </property>
+  <property name="ActivePlaylist" type="(b(oss))" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="true"/>
+  </property>
+ </interface>
+</node>

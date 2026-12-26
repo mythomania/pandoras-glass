@@ -1,0 +1,11 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.VPN.Connection">
+  <signal name="VpnStateChanged">
+   <arg name="state" type="u"/>
+   <arg name="reason" type="u"/>
+  </signal>
+  <property name="VpnState" type="u" access="read"/>
+  <property name="Banner" type="s" access="read"/>
+ </interface>
+</node>

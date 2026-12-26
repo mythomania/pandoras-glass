@@ -1,0 +1,86 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem">
+  <method name="Enable">
+   <arg name="enable" type="b" direction="in"/>
+  </method>
+  <method name="ListBearers">
+   <arg name="bearers" type="ao" direction="out"/>
+  </method>
+  <method name="CreateBearer">
+   <arg name="properties" type="a{sv}" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="DeleteBearer">
+   <arg name="bearer" type="o" direction="in"/>
+  </method>
+  <method name="Reset"/>
+  <method name="FactoryReset">
+   <arg name="code" type="s" direction="in"/>
+  </method>
+  <method name="SetPowerState">
+   <arg name="state" type="u" direction="in"/>
+  </method>
+  <method name="SetCurrentCapabilities">
+   <arg name="capabilities" type="u" direction="in"/>
+  </method>
+  <method name="SetCurrentModes">
+   <arg name="modes" type="(uu)" direction="in"/>
+  </method>
+  <method name="SetCurrentBands">
+   <arg name="bands" type="au" direction="in"/>
+  </method>
+  <method name="SetPrimarySimSlot">
+   <arg name="sim_slot" type="u" direction="in"/>
+  </method>
+  <method name="GetCellInfo">
+   <arg name="cell_info" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="Command">
+   <arg name="cmd" type="s" direction="in"/>
+   <arg name="timeout" type="u" direction="in"/>
+   <arg name="response" type="s" direction="out"/>
+  </method>
+  <signal name="StateChanged">
+   <arg name="old" type="i"/>
+   <arg name="new" type="i"/>
+   <arg name="reason" type="u"/>
+  </signal>
+  <property name="Sim" type="o" access="read"/>
+  <property name="SimSlots" type="ao" access="read"/>
+  <property name="PrimarySimSlot" type="u" access="read"/>
+  <property name="Bearers" type="ao" access="read"/>
+  <property name="SupportedCapabilities" type="au" access="read"/>
+  <property name="CurrentCapabilities" type="u" access="read"/>
+  <property name="MaxBearers" type="u" access="read"/>
+  <property name="MaxActiveBearers" type="u" access="read"/>
+  <property name="MaxActiveMultiplexedBearers" type="u" access="read"/>
+  <property name="Manufacturer" type="s" access="read"/>
+  <property name="Model" type="s" access="read"/>
+  <property name="Revision" type="s" access="read"/>
+  <property name="CarrierConfiguration" type="s" access="read"/>
+  <property name="CarrierConfigurationRevision" type="s" access="read"/>
+  <property name="HardwareRevision" type="s" access="read"/>
+  <property name="DeviceIdentifier" type="s" access="read"/>
+  <property name="Device" type="s" access="read"/>
+  <property name="Physdev" type="s" access="read"/>
+  <property name="Drivers" type="as" access="read"/>
+  <property name="Plugin" type="s" access="read"/>
+  <property name="PrimaryPort" type="s" access="read"/>
+  <property name="Ports" type="a(su)" access="read"/>
+  <property name="EquipmentIdentifier" type="s" access="read"/>
+  <property name="UnlockRequired" type="u" access="read"/>
+  <property name="UnlockRetries" type="a{uu}" access="read"/>
+  <property name="State" type="i" access="read"/>
+  <property name="StateFailedReason" type="u" access="read"/>
+  <property name="AccessTechnologies" type="u" access="read"/>
+  <property name="SignalQuality" type="(ub)" access="read"/>
+  <property name="OwnNumbers" type="as" access="read"/>
+  <property name="PowerState" type="u" access="read"/>
+  <property name="SupportedModes" type="a(uu)" access="read"/>
+  <property name="CurrentModes" type="(uu)" access="read"/>
+  <property name="SupportedBands" type="au" access="read"/>
+  <property name="CurrentBands" type="au" access="read"/>
+  <property name="SupportedIpFamilies" type="u" access="read"/>
+ </interface>
+</node>

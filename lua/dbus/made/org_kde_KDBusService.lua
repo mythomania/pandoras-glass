@@ -1,0 +1,49 @@
+-- org.kde.KDBusService, made by tools/dbus/write.lua from data/dbus/org.kde.KDBusService.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.kde.KDBusService"
+
+--: CommandLineAnswer = { exit_status = Number }
+
+local call = {}
+local writing = {}
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.CommandLine(object, arguments, working_dir, platform_data, options, done)
+	--: is(object, services.Object)
+	--: is(arguments, List(String))
+	--: is(working_dir, String)
+	--: is(platform_data, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(CommandLineAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "CommandLine", signature = "assa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, arguments)
+		to:s(working_dir)
+		writing.aDsvE(to, platform_data)
+	end }, "i", function(from)
+		--: is(from, wire.Reader)
+		local all = { exit_status = from:i() }
+		--: is(all, CommandLineAnswer)
+		return all
+	end, done)
+end
+
+return { call = call, NAME = NAME }

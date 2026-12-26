@@ -1,0 +1,168 @@
+<node>
+ <!-- fwupd 2.1.10 -->
+ <interface name="org.freedesktop.fwupd">
+  <method name="GetDevices">
+   <arg name="devices" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetPlugins">
+   <arg name="plugins" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetReleases">
+   <arg name="device_id" type="s" direction="in"/>
+   <arg name="releases" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetDowngrades">
+   <arg name="device_id" type="s" direction="in"/>
+   <arg name="releases" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetUpgrades">
+   <arg name="device_id" type="s" direction="in"/>
+   <arg name="releases" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetDetails">
+   <arg name="handle" type="h" direction="in"/>
+   <arg name="results" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetHistory">
+   <arg name="devices" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetHostSecurityAttrs">
+   <arg name="attrs" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetHostSecurityEvents">
+   <arg name="limit" type="u" direction="in"/>
+   <arg name="attrs" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetReportMetadata">
+   <arg name="attrs" type="a{ss}" direction="out"/>
+  </method>
+  <method name="SetHints">
+   <arg name="hints" type="a{ss}" direction="in"/>
+  </method>
+  <method name="Install">
+   <arg name="id" type="s" direction="in"/>
+   <arg name="handle" type="h" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Verify">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <method name="VerifyUpdate">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <method name="Unlock">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <method name="Activate">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <method name="GetResults">
+   <arg name="id" type="s" direction="in"/>
+   <arg name="results" type="a{sv}" direction="out"/>
+  </method>
+  <method name="GetRemotes">
+   <arg name="results" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="GetApprovedFirmware">
+   <arg name="checksums" type="as" direction="out"/>
+  </method>
+  <method name="SetApprovedFirmware">
+   <arg name="checksums" type="as" direction="in"/>
+  </method>
+  <method name="SetFeatureFlags">
+   <arg name="feature_flags" type="t" direction="in"/>
+  </method>
+  <method name="ClearResults">
+   <arg name="id" type="s" direction="in"/>
+  </method>
+  <method name="ModifyDevice">
+   <arg name="device_id" type="s" direction="in"/>
+   <arg name="key" type="s" direction="in"/>
+   <arg name="value" type="s" direction="in"/>
+  </method>
+  <method name="ModifyConfig">
+   <arg name="section" type="s" direction="in"/>
+   <arg name="key" type="s" direction="in"/>
+   <arg name="value" type="s" direction="in"/>
+  </method>
+  <method name="ResetConfig">
+   <arg name="section" type="s" direction="in"/>
+  </method>
+  <method name="UpdateMetadata">
+   <arg name="remote_id" type="s" direction="in"/>
+   <arg name="data" type="h" direction="in"/>
+   <arg name="signature" type="h" direction="in"/>
+  </method>
+  <method name="ModifyRemote">
+   <arg name="remote_id" type="s" direction="in"/>
+   <arg name="key" type="s" direction="in"/>
+   <arg name="value" type="s" direction="in"/>
+  </method>
+  <method name="CleanRemote">
+   <arg name="remote_id" type="s" direction="in"/>
+  </method>
+  <method name="FixHostSecurityAttr">
+   <arg name="appstream_id" type="s" direction="in"/>
+  </method>
+  <method name="UndoHostSecurityAttr">
+   <arg name="appstream_id" type="s" direction="in"/>
+  </method>
+  <method name="SelfSign">
+   <arg name="data" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="sig" type="s" direction="out"/>
+  </method>
+  <method name="SetBiosSettings">
+   <arg name="settings" type="a{ss}" direction="in"/>
+  </method>
+  <method name="GetBiosSettings">
+   <arg name="attrs" type="aa{sv}" direction="out"/>
+  </method>
+  <method name="Inhibit">
+   <arg name="reason" type="s" direction="in"/>
+   <arg name="inhibit_id" type="s" direction="out"/>
+  </method>
+  <method name="Uninhibit">
+   <arg name="inhibit_id" type="s" direction="in"/>
+  </method>
+  <method name="Quit"/>
+  <method name="EmulationLoad">
+   <arg name="handle" type="h" direction="in"/>
+  </method>
+  <method name="EmulationSave">
+   <arg name="handle" type="h" direction="in"/>
+  </method>
+  <method name="Search">
+   <arg name="token" type="s" direction="in"/>
+   <arg name="results" type="aa{sv}" direction="out"/>
+  </method>
+  <signal name="Changed"/>
+  <signal name="DeviceAdded">
+   <arg name="device" type="a{sv}"/>
+  </signal>
+  <signal name="DeviceRemoved">
+   <arg name="device" type="a{sv}"/>
+  </signal>
+  <signal name="DeviceChanged">
+   <arg name="device" type="a{sv}"/>
+  </signal>
+  <signal name="DeviceRequest">
+   <arg name="request" type="a{sv}"/>
+  </signal>
+  <property name="DaemonVersion" type="s" access="read"/>
+  <property name="HostBkc" type="s" access="read"/>
+  <property name="HostVendor" type="s" access="read"/>
+  <property name="HostProduct" type="s" access="read"/>
+  <property name="HostMachineId" type="s" access="read"/>
+  <property name="HostSecurityId" type="s" access="read"/>
+  <property name="Tainted" type="b" access="read"/>
+  <property name="Interactive" type="b" access="read"/>
+  <property name="Status" type="u" access="read"/>
+  <property name="Percentage" type="u" access="read"/>
+  <property name="PercentageFull" type="d" access="read"/>
+  <property name="BatteryLevel" type="u" access="read"/>
+  <property name="BatteryThreshold" type="u" access="read"/>
+  <property name="OnlyTrusted" type="b" access="read"/>
+  <property name="Hwids" type="a(ss)" access="read"/>
+ </interface>
+</node>

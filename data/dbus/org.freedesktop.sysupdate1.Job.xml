@@ -1,0 +1,16 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.sysupdate1.Job">
+  <method name="Cancel"/>
+  <property name="Id" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Type" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Offline" type="b" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Progress" type="u" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,8 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Bluetooth">
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Name" type="s" access="read"/>
+  <property name="BtCapabilities" type="u" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,303 @@
+-- org.kde.StatusNotifierItem, made by tools/dbus/write.lua from data/dbus/org.kde.StatusNotifierItem.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.kde.StatusNotifierItem"
+
+--: NewStatusSignal = { item1 = String }
+--: Struct_iiay = { item1 = Number, item2 = Number, item3 = String }
+--: Struct_saSiiayEss = { item1 = String, item2 = List(Struct_iiay), item3 = String, item4 = String }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { Category = Optional(String),
+--:     Id = Optional(String),
+--:     Title = Optional(String),
+--:     Status = Optional(String),
+--:     WindowId = Optional(Number),
+--:     IconName = Optional(String),
+--:     IconPixmap = Optional(List(Struct_iiay)),
+--:     ToolTip = Optional(Struct_saSiiayEss),
+--:     ItemIsMenu = Optional(Boolean),
+--:     Menu = Optional(String) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local hear = {}
+local reading = {}
+
+function reading.SiiayE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:i(), item2 = from:i(), item3 = from:ay() }
+	--: is(struct, Struct_iiay)
+	return struct
+end
+--: is_function(reading.SiiayE, { wire.Reader }, { Struct_iiay })
+
+function reading.aSiiayE(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 8, reading.SiiayE)
+	--: is(list, List(Struct_iiay))
+	return list
+end
+--: is_function(reading.aSiiayE, { wire.Reader }, { List(Struct_iiay) })
+
+function reading.SsaSiiayEssE(from)
+	--: is(from, wire.Reader)
+	from:struct()
+	local struct = { item1 = from:s(), item2 = reading.aSiiayE(from), item3 = from:s(), item4 = from:s() }
+	--: is(struct, Struct_saSiiayEss)
+	return struct
+end
+--: is_function(reading.SsaSiiayEssE, { wire.Reader }, { Struct_saSiiayEss })
+
+function call.Activate(object, item1, item2, options, done)
+	--: is(object, services.Object)
+	--: is(item1, Number)
+	--: is(item2, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Activate", signature = "ii", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:i(item1)
+		to:i(item2)
+	end }, "", calls.nothing, done)
+end
+
+function call.SecondaryActivate(object, item1, item2, options, done)
+	--: is(object, services.Object)
+	--: is(item1, Number)
+	--: is(item2, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SecondaryActivate", signature = "ii", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:i(item1)
+		to:i(item2)
+	end }, "", calls.nothing, done)
+end
+
+function call.ContextMenu(object, item1, item2, options, done)
+	--: is(object, services.Object)
+	--: is(item1, Number)
+	--: is(item2, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ContextMenu", signature = "ii", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:i(item1)
+		to:i(item2)
+	end }, "", calls.nothing, done)
+end
+
+function call.Scroll(object, item1, item2, options, done)
+	--: is(object, services.Object)
+	--: is(item1, Number)
+	--: is(item2, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Scroll", signature = "is", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:i(item1)
+		to:s(item2)
+	end }, "", calls.nothing, done)
+end
+
+function hear.NewTitle(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "NewTitle", "", calls.nothing, heard)
+end
+
+function hear.NewIcon(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "NewIcon", "", calls.nothing, heard)
+end
+
+function hear.NewToolTip(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "NewToolTip", "", calls.nothing, heard)
+end
+
+function hear.NewStatus(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(NewStatusSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "NewStatus", "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = from:s() }
+		--: is(all, NewStatusSignal)
+		return all
+	end, heard)
+end
+
+function read.Category(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Category", "s", calls.reading.s, options, done)
+end
+
+function read.Id(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Id", "s", calls.reading.s, options, done)
+end
+
+function read.Title(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Title", "s", calls.reading.s, options, done)
+end
+
+function read.Status(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Status", "s", calls.reading.s, options, done)
+end
+
+function read.WindowId(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "WindowId", "i", calls.reading.i, options, done)
+end
+
+function read.IconName(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "IconName", "s", calls.reading.s, options, done)
+end
+
+function read.IconPixmap(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(Struct_iiay)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "IconPixmap", "a(iiay)", reading.aSiiayE, options, done)
+end
+
+function read.ToolTip(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Struct_saSiiayEss), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ToolTip", "(sa(iiay)ss)", reading.SsaSiiayEssE, options, done)
+end
+
+function read.ItemIsMenu(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "ItemIsMenu", "b", calls.reading.b, options, done)
+end
+
+function read.Menu(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Menu", "o", calls.reading.o, options, done)
+end
+
+local ROWS = {
+	["Category"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Category = from:s()
+	end },
+	["Id"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Id = from:s()
+	end },
+	["Title"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Title = from:s()
+	end },
+	["Status"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Status = from:s()
+	end },
+	["WindowId"] = { signature = "i", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.WindowId = from:i()
+	end },
+	["IconName"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.IconName = from:s()
+	end },
+	["IconPixmap"] = { signature = "a(iiay)", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.IconPixmap = reading.aSiiayE(from)
+	end },
+	["ToolTip"] = { signature = "(sa(iiay)ss)", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ToolTip = reading.SsaSiiayEssE(from)
+	end },
+	["ItemIsMenu"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.ItemIsMenu = from:b()
+	end },
+	["Menu"] = { signature = "o", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Menu = from:o()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		Category = calls.newer(all.Category, old.Category),
+		Id = calls.newer(all.Id, old.Id),
+		Title = calls.newer(all.Title, old.Title),
+		Status = calls.newer(all.Status, old.Status),
+		WindowId = calls.newer(all.WindowId, old.WindowId),
+		IconName = calls.newer(all.IconName, old.IconName),
+		IconPixmap = calls.newer(all.IconPixmap, old.IconPixmap),
+		ToolTip = calls.newer(all.ToolTip, old.ToolTip),
+		ItemIsMenu = calls.newer(all.ItemIsMenu, old.ItemIsMenu),
+		Menu = calls.newer(all.Menu, old.Menu)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

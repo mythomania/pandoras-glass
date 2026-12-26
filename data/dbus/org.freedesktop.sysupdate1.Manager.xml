@@ -1,0 +1,19 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.sysupdate1.Manager">
+  <method name="ListTargets">
+   <arg name="targets" type="a(sso)" direction="out"/>
+  </method>
+  <method name="ListJobs">
+   <arg name="jobs" type="a(tsuo)" direction="out"/>
+  </method>
+  <method name="ListAppStream">
+   <arg name="urls" type="as" direction="out"/>
+  </method>
+  <signal name="JobRemoved">
+   <arg name="id" type="t"/>
+   <arg name="path" type="o"/>
+   <arg name="status" type="i"/>
+  </signal>
+ </interface>
+</node>

@@ -1,0 +1,8 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.OlpcMesh">
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Companion" type="o" access="read"/>
+  <property name="ActiveChannel" type="u" access="read"/>
+ </interface>
+</node>

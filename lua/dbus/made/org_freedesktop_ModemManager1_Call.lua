@@ -1,0 +1,244 @@
+-- org.freedesktop.ModemManager1.Call, made by tools/dbus/write.lua from data/dbus/org.freedesktop.ModemManager1.Call.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.ModemManager1.Call"
+
+--: DtmfReceivedSignal = { dtmf = String }
+--: StateChangedSignal = { old = Number, new = Number, reason = Number }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { State = Optional(Number),
+--:     StateReason = Optional(Number),
+--:     Direction = Optional(Number),
+--:     Number = Optional(String),
+--:     Multiparty = Optional(Boolean),
+--:     AudioPort = Optional(String),
+--:     AudioFormat = Optional(Map(String, values.Variant)) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local hear = {}
+local reading = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function call.Start(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Start", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Accept(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Accept", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Deflect(object, number, options, done)
+	--: is(object, services.Object)
+	--: is(number, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Deflect", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(number)
+	end }, "", calls.nothing, done)
+end
+
+function call.JoinMultiparty(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "JoinMultiparty", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.LeaveMultiparty(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "LeaveMultiparty", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.Hangup(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Hangup", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+end
+
+function call.SendDtmf(object, dtmf, options, done)
+	--: is(object, services.Object)
+	--: is(dtmf, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SendDtmf", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(dtmf)
+	end }, "", calls.nothing, done)
+end
+
+function hear.DtmfReceived(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(DtmfReceivedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "DtmfReceived", "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { dtmf = from:s() }
+		--: is(all, DtmfReceivedSignal)
+		return all
+	end, heard)
+end
+
+function hear.StateChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(StateChangedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "StateChanged", "iiu", function(from)
+		--: is(from, wire.Reader)
+		local all = { old = from:i(), new = from:i(), reason = from:u() }
+		--: is(all, StateChangedSignal)
+		return all
+	end, heard)
+end
+
+function read.State(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "State", "i", calls.reading.i, options, done)
+end
+
+function read.StateReason(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "StateReason", "i", calls.reading.i, options, done)
+end
+
+function read.Direction(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Direction", "i", calls.reading.i, options, done)
+end
+
+function read.Number(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Number", "s", calls.reading.s, options, done)
+end
+
+function read.Multiparty(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Multiparty", "b", calls.reading.b, options, done)
+end
+
+function read.AudioPort(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "AudioPort", "s", calls.reading.s, options, done)
+end
+
+function read.AudioFormat(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Map(String, values.Variant)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "AudioFormat", "a{sv}", reading.aDsvE, options, done)
+end
+
+local ROWS = {
+	["State"] = { signature = "i", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.State = from:i()
+	end },
+	["StateReason"] = { signature = "i", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.StateReason = from:i()
+	end },
+	["Direction"] = { signature = "i", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Direction = from:i()
+	end },
+	["Number"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Number = from:s()
+	end },
+	["Multiparty"] = { signature = "b", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Multiparty = from:b()
+	end },
+	["AudioPort"] = { signature = "s", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.AudioPort = from:s()
+	end },
+	["AudioFormat"] = { signature = "a{sv}", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.AudioFormat = reading.aDsvE(from)
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		State = calls.newer(all.State, old.State),
+		StateReason = calls.newer(all.StateReason, old.StateReason),
+		Direction = calls.newer(all.Direction, old.Direction),
+		Number = calls.newer(all.Number, old.Number),
+		Multiparty = calls.newer(all.Multiparty, old.Multiparty),
+		AudioPort = calls.newer(all.AudioPort, old.AudioPort),
+		AudioFormat = calls.newer(all.AudioFormat, old.AudioFormat)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

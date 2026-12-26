@@ -1,0 +1,44 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.portal.DynamicLauncher">
+  <method name="Install">
+   <arg name="token" type="s" direction="in"/>
+   <arg name="desktop_file_id" type="s" direction="in"/>
+   <arg name="desktop_entry" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="PrepareInstall">
+   <arg name="parent_window" type="s" direction="in"/>
+   <arg name="name" type="s" direction="in"/>
+   <arg name="icon_v" type="v" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="handle" type="o" direction="out"/>
+  </method>
+  <method name="RequestInstallToken">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="icon_v" type="v" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="token" type="s" direction="out"/>
+  </method>
+  <method name="Uninstall">
+   <arg name="desktop_file_id" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="GetDesktopEntry">
+   <arg name="desktop_file_id" type="s" direction="in"/>
+   <arg name="contents" type="s" direction="out"/>
+  </method>
+  <method name="GetIcon">
+   <arg name="desktop_file_id" type="s" direction="in"/>
+   <arg name="icon_v" type="v" direction="out"/>
+   <arg name="icon_format" type="s" direction="out"/>
+   <arg name="icon_size" type="u" direction="out"/>
+  </method>
+  <method name="Launch">
+   <arg name="desktop_file_id" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="SupportedLauncherTypes" type="u" access="read"/>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

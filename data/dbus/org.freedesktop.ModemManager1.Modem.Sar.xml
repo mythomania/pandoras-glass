@@ -1,0 +1,13 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Sar">
+  <method name="Enable">
+   <arg name="enable" type="b" direction="in"/>
+  </method>
+  <method name="SetPowerLevel">
+   <arg name="level" type="u" direction="in"/>
+  </method>
+  <property name="State" type="b" access="read"/>
+  <property name="PowerLevel" type="u" access="read"/>
+ </interface>
+</node>

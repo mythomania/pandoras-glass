@@ -1,0 +1,20 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Bearer">
+  <method name="Connect"/>
+  <method name="Disconnect"/>
+  <property name="Interface" type="s" access="read"/>
+  <property name="Connected" type="b" access="read"/>
+  <property name="ConnectionError" type="(ss)" access="read"/>
+  <property name="Suspended" type="b" access="read"/>
+  <property name="Multiplexed" type="b" access="read"/>
+  <property name="Ip4Config" type="a{sv}" access="read"/>
+  <property name="Ip6Config" type="a{sv}" access="read"/>
+  <property name="Stats" type="a{sv}" access="read"/>
+  <property name="ReloadStatsSupported" type="b" access="read"/>
+  <property name="IpTimeout" type="u" access="read"/>
+  <property name="BearerType" type="u" access="read"/>
+  <property name="ProfileId" type="i" access="read"/>
+  <property name="Properties" type="a{sv}" access="read"/>
+ </interface>
+</node>

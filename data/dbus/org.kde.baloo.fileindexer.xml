@@ -1,0 +1,24 @@
+<node>
+ <!-- baloo 6.32.0 -->
+ <interface name="org.kde.baloo.fileindexer">
+  <method name="registerMonitor"/>
+  <method name="unregisterMonitor"/>
+  <signal name="startedIndexingFile">
+   <arg name="filePath" type="s"/>
+  </signal>
+  <signal name="finishedIndexingFile">
+   <arg name="filePath" type="s"/>
+  </signal>
+  <signal name="finishedIndexingFile1">
+   <arg name="filePath" type="s"/>
+   <arg name="changed" type="i"/>
+   <arg name="fileStatus" type="i"/>
+  </signal>
+  <signal name="committedBatch">
+   <arg name="time" type="u"/>
+   <arg name="batchSize" type="u"/>
+  </signal>
+  <property name="currentFile" type="s" access="read"/>
+  <property name="indexFast" type="b" access="read"/>
+ </interface>
+</node>

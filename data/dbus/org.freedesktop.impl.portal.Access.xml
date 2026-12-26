@@ -1,0 +1,16 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.impl.portal.Access">
+  <method name="AccessDialog">
+   <arg name="handle" type="o" direction="in"/>
+   <arg name="app_id" type="s" direction="in"/>
+   <arg name="parent_window" type="s" direction="in"/>
+   <arg name="title" type="s" direction="in"/>
+   <arg name="subtitle" type="s" direction="in"/>
+   <arg name="body" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="response" type="u" direction="out"/>
+   <arg name="results" type="a{sv}" direction="out"/>
+  </method>
+ </interface>
+</node>

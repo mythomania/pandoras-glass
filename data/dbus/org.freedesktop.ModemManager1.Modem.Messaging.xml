@@ -1,0 +1,28 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Messaging">
+  <method name="List">
+   <arg name="result" type="ao" direction="out"/>
+  </method>
+  <method name="SetDefaultStorage">
+   <arg name="storage" type="u" direction="in"/>
+  </method>
+  <method name="Delete">
+   <arg name="path" type="o" direction="in"/>
+  </method>
+  <method name="Create">
+   <arg name="properties" type="a{sv}" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <signal name="Added">
+   <arg name="path" type="o"/>
+   <arg name="received" type="b"/>
+  </signal>
+  <signal name="Deleted">
+   <arg name="path" type="o"/>
+  </signal>
+  <property name="Messages" type="ao" access="read"/>
+  <property name="SupportedStorages" type="au" access="read"/>
+  <property name="DefaultStorage" type="u" access="read"/>
+ </interface>
+</node>

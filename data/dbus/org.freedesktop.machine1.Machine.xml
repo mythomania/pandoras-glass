@@ -1,0 +1,123 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.machine1.Machine">
+  <method name="Terminate"/>
+  <method name="Kill">
+   <arg name="whom" type="s" direction="in"/>
+   <arg name="signal" type="i" direction="in"/>
+  </method>
+  <method name="GetAddresses">
+   <arg name="addresses" type="a(iay)" direction="out"/>
+  </method>
+  <method name="GetSSHInfo">
+   <arg name="ssh_address" type="s" direction="out"/>
+   <arg name="ssh_private_key_path" type="s" direction="out"/>
+  </method>
+  <method name="GetOSRelease">
+   <arg name="fields" type="a{ss}" direction="out"/>
+  </method>
+  <method name="GetUIDShift">
+   <arg name="shift" type="u" direction="out"/>
+  </method>
+  <method name="OpenPTY">
+   <arg name="pty" type="h" direction="out"/>
+   <arg name="pty_path" type="s" direction="out"/>
+  </method>
+  <method name="OpenLogin">
+   <arg name="pty" type="h" direction="out"/>
+   <arg name="pty_path" type="s" direction="out"/>
+  </method>
+  <method name="OpenShell">
+   <arg name="user" type="s" direction="in"/>
+   <arg name="path" type="s" direction="in"/>
+   <arg name="args" type="as" direction="in"/>
+   <arg name="environment" type="as" direction="in"/>
+   <arg name="pty" type="h" direction="out"/>
+   <arg name="pty_path" type="s" direction="out"/>
+  </method>
+  <method name="BindMount">
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+   <arg name="read_only" type="b" direction="in"/>
+   <arg name="mkdir" type="b" direction="in"/>
+  </method>
+  <method name="CopyFrom">
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+  </method>
+  <method name="CopyTo">
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+  </method>
+  <method name="CopyFromWithFlags">
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="CopyToWithFlags">
+   <arg name="source" type="s" direction="in"/>
+   <arg name="destination" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="OpenRootDirectory">
+   <arg name="fd" type="h" direction="out"/>
+  </method>
+  <property name="Name" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Id" type="ay" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Timestamp" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="TimestampMonotonic" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Service" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Unit" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Subgroup" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Leader" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="LeaderPIDFDId" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Supervisor" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="SupervisorPIDFDId" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Class" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="RootDirectory" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="NetworkInterfaces" type="ai" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="VSockCID" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="SSHAddress" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="SSHPrivateKeyPath" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="State" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="UID" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+ </interface>
+</node>

@@ -1,0 +1,17 @@
+<node>
+ <!-- as programs with GLib say it -->
+ <interface name="org.freedesktop.Application">
+  <method name="Activate">
+   <arg name="platform-data" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Open">
+   <arg name="uris" type="as" direction="in"/>
+   <arg name="platform-data" type="a{sv}" direction="in"/>
+  </method>
+  <method name="ActivateAction">
+   <arg name="action-name" type="s" direction="in"/>
+   <arg name="parameter" type="av" direction="in"/>
+   <arg name="platform-data" type="a{sv}" direction="in"/>
+  </method>
+ </interface>
+</node>

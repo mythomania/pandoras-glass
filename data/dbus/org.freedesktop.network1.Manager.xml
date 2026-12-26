@@ -1,0 +1,93 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.network1.Manager">
+  <method name="ListLinks">
+   <arg name="links" type="a(iso)" direction="out"/>
+  </method>
+  <method name="GetLinkByName">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="ifindex" type="i" direction="out"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="GetLinkByIndex">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="name" type="s" direction="out"/>
+   <arg name="path" type="o" direction="out"/>
+  </method>
+  <method name="SetLinkNTP">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="servers" type="as" direction="in"/>
+  </method>
+  <method name="SetLinkDNS">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="addresses" type="a(iay)" direction="in"/>
+  </method>
+  <method name="SetLinkDNSEx">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="addresses" type="a(iayqs)" direction="in"/>
+  </method>
+  <method name="SetLinkDomains">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="domains" type="a(sb)" direction="in"/>
+  </method>
+  <method name="SetLinkDefaultRoute">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="enable" type="b" direction="in"/>
+  </method>
+  <method name="SetLinkLLMNR">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetLinkMulticastDNS">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetLinkDNSOverTLS">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetLinkDNSSEC">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="mode" type="s" direction="in"/>
+  </method>
+  <method name="SetLinkDNSSECNegativeTrustAnchors">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="names" type="as" direction="in"/>
+  </method>
+  <method name="RevertLinkNTP">
+   <arg name="ifindex" type="i" direction="in"/>
+  </method>
+  <method name="RevertLinkDNS">
+   <arg name="ifindex" type="i" direction="in"/>
+  </method>
+  <method name="RenewLink">
+   <arg name="ifindex" type="i" direction="in"/>
+  </method>
+  <method name="ForceRenewLink">
+   <arg name="ifindex" type="i" direction="in"/>
+  </method>
+  <method name="ReconfigureLink">
+   <arg name="ifindex" type="i" direction="in"/>
+  </method>
+  <method name="Reload"/>
+  <method name="DescribeLink">
+   <arg name="ifindex" type="i" direction="in"/>
+   <arg name="json" type="s" direction="out"/>
+  </method>
+  <method name="Describe">
+   <arg name="json" type="s" direction="out"/>
+  </method>
+  <property name="OperationalState" type="s" access="read"/>
+  <property name="CarrierState" type="s" access="read"/>
+  <property name="AddressState" type="s" access="read"/>
+  <property name="IPv4AddressState" type="s" access="read"/>
+  <property name="IPv6AddressState" type="s" access="read"/>
+  <property name="OnlineState" type="s" access="read"/>
+  <property name="NamespaceId" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="NamespaceNSID" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+ </interface>
+</node>

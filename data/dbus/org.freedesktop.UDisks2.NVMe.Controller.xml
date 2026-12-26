@@ -1,0 +1,37 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.NVMe.Controller">
+  <method name="SmartUpdate">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SmartGetAttributes">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="attributes" type="a{sv}" direction="out"/>
+  </method>
+  <method name="SmartSelftestStart">
+   <arg name="type" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SmartSelftestAbort">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SanitizeStart">
+   <arg name="action" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="State" type="s" access="read"/>
+  <property name="ControllerID" type="q" access="read"/>
+  <property name="SubsystemNQN" type="ay" access="read"/>
+  <property name="FGUID" type="s" access="read"/>
+  <property name="NVMeRevision" type="s" access="read"/>
+  <property name="UnallocatedCapacity" type="t" access="read"/>
+  <property name="SmartUpdated" type="t" access="read"/>
+  <property name="SmartCriticalWarning" type="as" access="read"/>
+  <property name="SmartPowerOnHours" type="t" access="read"/>
+  <property name="SmartTemperature" type="q" access="read"/>
+  <property name="SmartSelftestStatus" type="s" access="read"/>
+  <property name="SmartSelftestPercentRemaining" type="i" access="read"/>
+  <property name="SanitizeStatus" type="s" access="read"/>
+  <property name="SanitizePercentRemaining" type="i" access="read"/>
+ </interface>
+</node>

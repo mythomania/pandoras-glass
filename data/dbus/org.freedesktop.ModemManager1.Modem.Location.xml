@@ -1,0 +1,29 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1.Modem.Location">
+  <method name="Setup">
+   <arg name="sources" type="u" direction="in"/>
+   <arg name="signal_location" type="b" direction="in"/>
+  </method>
+  <method name="GetLocation">
+   <arg name="Location" type="a{uv}" direction="out"/>
+  </method>
+  <method name="SetSuplServer">
+   <arg name="supl" type="s" direction="in"/>
+  </method>
+  <method name="InjectAssistanceData">
+   <arg name="data" type="ay" direction="in"/>
+  </method>
+  <method name="SetGpsRefreshRate">
+   <arg name="rate" type="u" direction="in"/>
+  </method>
+  <property name="Capabilities" type="u" access="read"/>
+  <property name="SupportedAssistanceData" type="u" access="read"/>
+  <property name="Enabled" type="u" access="read"/>
+  <property name="SignalsLocation" type="b" access="read"/>
+  <property name="Location" type="a{uv}" access="read"/>
+  <property name="SuplServer" type="s" access="read"/>
+  <property name="AssistanceDataServers" type="as" access="read"/>
+  <property name="GpsRefreshRate" type="u" access="read"/>
+ </interface>
+</node>

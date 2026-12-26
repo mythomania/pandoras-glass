@@ -1,0 +1,8 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.DnsManager">
+  <property name="Mode" type="s" access="read"/>
+  <property name="RcManager" type="s" access="read"/>
+  <property name="Configuration" type="aa{sv}" access="read"/>
+ </interface>
+</node>

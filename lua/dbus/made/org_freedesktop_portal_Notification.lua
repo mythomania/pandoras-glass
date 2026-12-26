@@ -1,0 +1,139 @@
+-- org.freedesktop.portal.Notification, made by tools/dbus/write.lua from data/dbus/org.freedesktop.portal.Notification.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.portal.Notification"
+
+--: ActionInvokedSignal = { id = String, action = String, parameter = List(values.Variant) }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { SupportedOptions = Optional(Map(String, values.Variant)),
+--:     version = Optional(Number) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local hear = {}
+local reading = {}
+local writing = {}
+
+function reading.av(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 1, values.read_variant)
+	--: is(list, List(values.Variant))
+	return list
+end
+--: is_function(reading.av, { wire.Reader }, { List(values.Variant) })
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.AddNotification(object, id, notification, options, done)
+	--: is(object, services.Object)
+	--: is(id, String)
+	--: is(notification, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "AddNotification", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(id)
+		writing.aDsvE(to, notification)
+	end }, "", calls.nothing, done)
+end
+
+function call.RemoveNotification(object, id, options, done)
+	--: is(object, services.Object)
+	--: is(id, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RemoveNotification", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(id)
+	end }, "", calls.nothing, done)
+end
+
+function hear.ActionInvoked(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(ActionInvokedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "ActionInvoked", "ssav", function(from)
+		--: is(from, wire.Reader)
+		local all = { id = from:s(), action = from:s(), parameter = reading.av(from) }
+		--: is(all, ActionInvokedSignal)
+		return all
+	end, heard)
+end
+
+function read.SupportedOptions(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Map(String, values.Variant)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SupportedOptions", "a{sv}", reading.aDsvE, options, done)
+end
+
+function read.version(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+end
+
+local ROWS = {
+	["SupportedOptions"] = { signature = "a{sv}", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SupportedOptions = reading.aDsvE(from)
+	end },
+	["version"] = { signature = "u", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.version = from:u()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		SupportedOptions = calls.newer(all.SupportedOptions, old.SupportedOptions),
+		version = calls.newer(all.version, old.version)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

@@ -1,0 +1,68 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.home1.Home">
+  <method name="Activate">
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="ActivateIfReferenced">
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="Deactivate"/>
+  <method name="Unregister"/>
+  <method name="Realize">
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="Remove"/>
+  <method name="Fixate">
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="Authenticate">
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="Update">
+   <arg name="user_record" type="s" direction="in"/>
+  </method>
+  <method name="UpdateEx">
+   <arg name="user_record" type="s" direction="in"/>
+   <arg name="blobs" type="a{sh}" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="Resize">
+   <arg name="size" type="t" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="ChangePassword">
+   <arg name="new_secret" type="s" direction="in"/>
+   <arg name="old_secret" type="s" direction="in"/>
+  </method>
+  <method name="Lock"/>
+  <method name="Unlock">
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="Acquire">
+   <arg name="secret" type="s" direction="in"/>
+   <arg name="please_suspend" type="b" direction="in"/>
+   <arg name="send_fd" type="h" direction="out"/>
+  </method>
+  <method name="Ref">
+   <arg name="please_suspend" type="b" direction="in"/>
+   <arg name="send_fd" type="h" direction="out"/>
+  </method>
+  <method name="RefUnrestricted">
+   <arg name="please_suspend" type="b" direction="in"/>
+   <arg name="send_fd" type="h" direction="out"/>
+  </method>
+  <method name="Release"/>
+  <property name="UserName" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="UID" type="u" access="read"/>
+  <property name="UnixRecord" type="(suusss)" access="read"/>
+  <property name="State" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="UserRecord" type="(sb)" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="invalidates"/>
+  </property>
+ </interface>
+</node>

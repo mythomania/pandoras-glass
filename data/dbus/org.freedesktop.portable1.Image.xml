@@ -1,0 +1,109 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.portable1.Image">
+  <method name="GetOSRelease">
+   <arg name="os_release" type="a{ss}" direction="out"/>
+  </method>
+  <method name="GetMetadata">
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="image" type="s" direction="out"/>
+   <arg name="os_release" type="ay" direction="out"/>
+   <arg name="units" type="a{say}" direction="out"/>
+  </method>
+  <method name="GetMetadataWithExtensions">
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="image" type="s" direction="out"/>
+   <arg name="os_release" type="ay" direction="out"/>
+   <arg name="extensions" type="a{say}" direction="out"/>
+   <arg name="units" type="a{say}" direction="out"/>
+  </method>
+  <method name="GetState">
+   <arg name="state" type="s" direction="out"/>
+  </method>
+  <method name="GetStateWithExtensions">
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="state" type="s" direction="out"/>
+  </method>
+  <method name="Attach">
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="runtime" type="b" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="AttachWithExtensions">
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="Detach">
+   <arg name="runtime" type="b" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="DetachWithExtensions">
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="changes" type="a(sss)" direction="out"/>
+  </method>
+  <method name="Reattach">
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="runtime" type="b" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="changes_removed" type="a(sss)" direction="out"/>
+   <arg name="changes_updated" type="a(sss)" direction="out"/>
+  </method>
+  <method name="ReattachWithExtensions">
+   <arg name="extensions" type="as" direction="in"/>
+   <arg name="matches" type="as" direction="in"/>
+   <arg name="profile" type="s" direction="in"/>
+   <arg name="copy_mode" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="changes_removed" type="a(sss)" direction="out"/>
+   <arg name="changes_updated" type="a(sss)" direction="out"/>
+  </method>
+  <method name="Remove"/>
+  <method name="MarkReadOnly">
+   <arg name="read_only" type="b" direction="in"/>
+  </method>
+  <method name="SetLimit">
+   <arg name="limit" type="t" direction="in"/>
+  </method>
+  <property name="Name" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="Path" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="Type" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="ReadOnly" type="b" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="CreationTimestamp" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="ModificationTimestamp" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="Usage" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="Limit" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="UsageExclusive" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+  <property name="LimitExclusive" type="t" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="false"/>
+  </property>
+ </interface>
+</node>

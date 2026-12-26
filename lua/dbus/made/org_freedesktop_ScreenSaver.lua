@@ -1,0 +1,72 @@
+-- org.freedesktop.ScreenSaver, made by tools/dbus/write.lua from data/dbus/org.freedesktop.ScreenSaver.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.ScreenSaver"
+
+--: GetActiveAnswer = { item1 = Boolean }
+--: InhibitAnswer = { item1 = Number }
+--: ActiveChangedSignal = { item1 = Boolean }
+
+local call = {}
+local hear = {}
+
+function call.GetActive(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(GetActiveAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "GetActive", signature = "", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = from:b() }
+		--: is(all, GetActiveAnswer)
+		return all
+	end, done)
+end
+
+function call.Inhibit(object, item1, item2, options, done)
+	--: is(object, services.Object)
+	--: is(item1, String)
+	--: is(item2, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(InhibitAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Inhibit", signature = "ss", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(item1)
+		to:s(item2)
+	end }, "u", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = from:u() }
+		--: is(all, InhibitAnswer)
+		return all
+	end, done)
+end
+
+function call.UnInhibit(object, item1, options, done)
+	--: is(object, services.Object)
+	--: is(item1, Number)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnInhibit", signature = "u", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:u(item1)
+	end }, "", calls.nothing, done)
+end
+
+function hear.ActiveChanged(object, heard)
+	--: is(object, services.Object)
+	--: is(heard, Function({ Optional(ActiveChangedSignal), Optional(problems.Problem) }, {}))
+	return calls.hear(object, NAME, "ActiveChanged", "b", function(from)
+		--: is(from, wire.Reader)
+		local all = { item1 = from:b() }
+		--: is(all, ActiveChangedSignal)
+		return all
+	end, heard)
+end
+
+return { call = call, hear = hear, NAME = NAME }

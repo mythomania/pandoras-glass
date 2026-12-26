@@ -1,0 +1,92 @@
+<node>
+ <!-- flatpak 1.18.4 -->
+ <interface name="org.freedesktop.Flatpak.SystemHelper">
+  <method name="Deploy">
+   <arg name="repo_path" type="ay" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="ref" type="s" direction="in"/>
+   <arg name="origin" type="s" direction="in"/>
+   <arg name="subpaths" type="as" direction="in"/>
+   <arg name="previous_ids" type="as" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="DeployAppstream">
+   <arg name="repo_path" type="ay" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="origin" type="s" direction="in"/>
+   <arg name="arch" type="s" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="Uninstall">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="ref" type="s" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="InstallBundle">
+   <arg name="bundle_path" type="ay" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="remote" type="s" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+   <arg name="ref" type="s" direction="out"/>
+  </method>
+  <method name="ConfigureRemote">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="remote" type="s" direction="in"/>
+   <arg name="config" type="s" direction="in"/>
+   <arg name="gpg_key" type="ay" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="Configure">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="key" type="s" direction="in"/>
+   <arg name="value" type="s" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="UpdateRemote">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="remote" type="s" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+   <arg name="summary_path" type="ay" direction="in"/>
+   <arg name="summary_sig_path" type="ay" direction="in"/>
+  </method>
+  <method name="RemoveLocalRef">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="remote" type="s" direction="in"/>
+   <arg name="ref" type="s" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="PruneLocalRepo">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="RunTriggers">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="EnsureRepo">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="UpdateSummary">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="GenerateOciSummary">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="origin" type="s" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+  </method>
+  <method name="CancelPull">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+   <arg name="src_dir" type="s" direction="in"/>
+  </method>
+  <method name="GetRevokefsFd">
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="installation" type="s" direction="in"/>
+   <arg name="fd_index" type="h" direction="out"/>
+   <arg name="src_dir" type="s" direction="out"/>
+  </method>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,35 @@
+-- org.kde.BalooWatcherApplication, made by tools/dbus/write.lua from data/dbus/org.kde.BalooWatcherApplication.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.kde.BalooWatcherApplication"
+
+local call = {}
+local writing = {}
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function call.renamedFiles(object, from_, to_, listFiles, options, done)
+	--: is(object, services.Object)
+	--: is(from_, String)
+	--: is(to_, String)
+	--: is(listFiles, List(String))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "renamedFiles", signature = "ssas", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(from_)
+		to:s(to_)
+		writing.as(to, listFiles)
+	end }, "", calls.nothing, done)
+end
+
+return { call = call, NAME = NAME }

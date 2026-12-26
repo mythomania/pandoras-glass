@@ -1,0 +1,11 @@
+<node>
+ <!-- kjobwidgets 6.32.0 -->
+ <interface name="org.kde.JobViewServer">
+  <method name="requestView">
+   <arg name="appName" type="s" direction="in"/>
+   <arg name="appIconName" type="s" direction="in"/>
+   <arg name="capabilities" type="i" direction="in"/>
+   <arg name="trackerPath" type="o" direction="out"/>
+  </method>
+ </interface>
+</node>

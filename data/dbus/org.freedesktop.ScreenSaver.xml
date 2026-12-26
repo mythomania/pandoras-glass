@@ -1,0 +1,19 @@
+<node>
+ <!-- as a program that has it says it -->
+ <interface name="org.freedesktop.ScreenSaver">
+  <method name="GetActive">
+   <arg type="b" direction="out"/>
+  </method>
+  <method name="Inhibit">
+   <arg type="s" direction="in"/>
+   <arg type="s" direction="in"/>
+   <arg type="u" direction="out"/>
+  </method>
+  <method name="UnInhibit">
+   <arg type="u" direction="in"/>
+  </method>
+  <signal name="ActiveChanged">
+   <arg type="b"/>
+  </signal>
+ </interface>
+</node>

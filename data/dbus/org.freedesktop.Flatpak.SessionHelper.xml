@@ -1,0 +1,9 @@
+<node>
+ <!-- flatpak 1.18.4 -->
+ <interface name="org.freedesktop.Flatpak.SessionHelper">
+  <method name="RequestSession">
+   <arg name="data" type="a{sv}" direction="out"/>
+  </method>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

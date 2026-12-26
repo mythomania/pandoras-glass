@@ -1,0 +1,25 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.systemd1.Job">
+  <method name="Cancel"/>
+  <method name="GetAfter">
+   <arg name="jobs" type="a(usssoo)" direction="out"/>
+  </method>
+  <method name="GetBefore">
+   <arg name="jobs" type="a(usssoo)" direction="out"/>
+  </method>
+  <property name="Id" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Unit" type="(so)" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="JobType" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="State" type="s" access="read"/>
+  <property name="ActivationDetails" type="a(ss)" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+ </interface>
+</node>

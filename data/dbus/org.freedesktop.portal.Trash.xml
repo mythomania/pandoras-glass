@@ -1,0 +1,10 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.portal.Trash">
+  <method name="TrashFile">
+   <arg name="fd" type="h" direction="in"/>
+   <arg name="result" type="u" direction="out"/>
+  </method>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

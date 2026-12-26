@@ -1,0 +1,24 @@
+<node>
+ <!-- xdg-desktop-portal 1.22.1 -->
+ <interface name="org.freedesktop.portal.NetworkMonitor">
+  <method name="GetAvailable">
+   <arg name="available" type="b" direction="out"/>
+  </method>
+  <method name="GetMetered">
+   <arg name="metered" type="b" direction="out"/>
+  </method>
+  <method name="GetConnectivity">
+   <arg name="connectivity" type="u" direction="out"/>
+  </method>
+  <method name="GetStatus">
+   <arg name="status" type="a{sv}" direction="out"/>
+  </method>
+  <method name="CanReach">
+   <arg name="hostname" type="s" direction="in"/>
+   <arg name="port" type="u" direction="in"/>
+   <arg name="reachable" type="b" direction="out"/>
+  </method>
+  <signal name="changed"/>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

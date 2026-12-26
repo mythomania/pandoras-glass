@@ -1,0 +1,28 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Wireless">
+  <method name="GetAccessPoints">
+   <arg name="access_points" type="ao" direction="out"/>
+  </method>
+  <method name="GetAllAccessPoints">
+   <arg name="access_points" type="ao" direction="out"/>
+  </method>
+  <method name="RequestScan">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <signal name="AccessPointAdded">
+   <arg name="access_point" type="o"/>
+  </signal>
+  <signal name="AccessPointRemoved">
+   <arg name="access_point" type="o"/>
+  </signal>
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="PermHwAddress" type="s" access="read"/>
+  <property name="Mode" type="u" access="read"/>
+  <property name="Bitrate" type="u" access="read"/>
+  <property name="AccessPoints" type="ao" access="read"/>
+  <property name="ActiveAccessPoint" type="o" access="read"/>
+  <property name="WirelessCapabilities" type="u" access="read"/>
+  <property name="LastScan" type="x" access="read"/>
+ </interface>
+</node>

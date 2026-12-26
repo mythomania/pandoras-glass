@@ -15,6 +15,7 @@ return {
 		{ "examples/", "lua/" },
 		{ "tests/", "lua/", "tests/" },
 		{ "check/", "check/" },
+		{ "tools/dbus/", "lua/" },
 	},
 
 	outside = {
@@ -30,6 +31,7 @@ return {
 		["tests/store/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
+		["tools/dbus/write.lua"] = true,
 		["lua/locked/start.lua"] = true,
 		["lua/things/helping_start.lua"] = true,
 		["tests/locked/calls.lua"] = true,

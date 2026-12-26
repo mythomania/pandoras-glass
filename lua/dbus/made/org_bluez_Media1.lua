@@ -1,0 +1,170 @@
+-- org.bluez.Media1, made by tools/dbus/write.lua from data/dbus/org.bluez.Media1.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.bluez.Media1"
+
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { SupportedUUIDs = Optional(List(String)),
+--:     SupportedFeatures = Optional(List(String)) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local reading = {}
+local writing = {}
+
+function reading.as(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.s)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.as, { wire.Reader }, { List(String) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.RegisterEndpoint(object, endpoint, properties, options, done)
+	--: is(object, services.Object)
+	--: is(endpoint, String)
+	--: is(properties, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RegisterEndpoint", signature = "oa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(endpoint)
+		writing.aDsvE(to, properties)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnregisterEndpoint(object, endpoint, options, done)
+	--: is(object, services.Object)
+	--: is(endpoint, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnregisterEndpoint", signature = "o", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(endpoint)
+	end }, "", calls.nothing, done)
+end
+
+function call.RegisterPlayer(object, player, properties, options, done)
+	--: is(object, services.Object)
+	--: is(player, String)
+	--: is(properties, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RegisterPlayer", signature = "oa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(player)
+		writing.aDsvE(to, properties)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnregisterPlayer(object, player, options, done)
+	--: is(object, services.Object)
+	--: is(player, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnregisterPlayer", signature = "o", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(player)
+	end }, "", calls.nothing, done)
+end
+
+function call.RegisterApplication(object, application, options_, options, done)
+	--: is(object, services.Object)
+	--: is(application, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "RegisterApplication", signature = "oa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(application)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.UnregisterApplication(object, application, options, done)
+	--: is(object, services.Object)
+	--: is(application, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "UnregisterApplication", signature = "o", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(application)
+	end }, "", calls.nothing, done)
+end
+
+function read.SupportedUUIDs(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SupportedUUIDs", "as", reading.as, options, done)
+end
+
+function read.SupportedFeatures(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "SupportedFeatures", "as", reading.as, options, done)
+end
+
+local ROWS = {
+	["SupportedUUIDs"] = { signature = "as", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SupportedUUIDs = reading.as(from)
+	end },
+	["SupportedFeatures"] = { signature = "as", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.SupportedFeatures = reading.as(from)
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		SupportedUUIDs = calls.newer(all.SupportedUUIDs, old.SupportedUUIDs),
+		SupportedFeatures = calls.newer(all.SupportedFeatures, old.SupportedFeatures)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, NAME = NAME, follow = follow }

@@ -1,0 +1,37 @@
+<node>
+ <!-- udisks 2.11.2, as the program says it -->
+ <interface name="org.freedesktop.UDisks2.Filesystem">
+  <method name="SetLabel">
+   <arg name="label" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetUUID">
+   <arg name="uuid" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Mount">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="mount_path" type="s" direction="out"/>
+  </method>
+  <method name="Unmount">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Resize">
+   <arg name="size" type="t" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <method name="Check">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="consistent" type="b" direction="out"/>
+  </method>
+  <method name="Repair">
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="repaired" type="b" direction="out"/>
+  </method>
+  <method name="TakeOwnership">
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <property name="MountPoints" type="aay" access="read"/>
+  <property name="Size" type="t" access="read"/>
+ </interface>
+</node>

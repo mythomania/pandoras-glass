@@ -1,0 +1,23 @@
+<node>
+ <!-- flatpak 1.18.4 -->
+ <interface name="org.freedesktop.Flatpak.Development">
+  <method name="HostCommand">
+   <arg name="cwd_path" type="ay" direction="in"/>
+   <arg name="argv" type="aay" direction="in"/>
+   <arg name="fds" type="a{uh}" direction="in"/>
+   <arg name="envs" type="a{ss}" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="pid" type="u" direction="out"/>
+  </method>
+  <method name="HostCommandSignal">
+   <arg name="pid" type="u" direction="in"/>
+   <arg name="signal" type="u" direction="in"/>
+   <arg name="to_process_group" type="b" direction="in"/>
+  </method>
+  <signal name="HostCommandExited">
+   <arg name="pid" type="u"/>
+   <arg name="exit_status" type="u"/>
+  </signal>
+  <property name="version" type="u" access="read"/>
+ </interface>
+</node>

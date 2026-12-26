@@ -1,0 +1,18 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.IPTunnel">
+  <property name="Mode" type="u" access="read"/>
+  <property name="Parent" type="o" access="read"/>
+  <property name="Local" type="s" access="read"/>
+  <property name="Remote" type="s" access="read"/>
+  <property name="Ttl" type="y" access="read"/>
+  <property name="Tos" type="y" access="read"/>
+  <property name="PathMtuDiscovery" type="b" access="read"/>
+  <property name="InputKey" type="s" access="read"/>
+  <property name="OutputKey" type="s" access="read"/>
+  <property name="EncapsulationLimit" type="y" access="read"/>
+  <property name="FlowLabel" type="u" access="read"/>
+  <property name="FwMark" type="u" access="read"/>
+  <property name="Flags" type="u" access="read"/>
+ </interface>
+</node>

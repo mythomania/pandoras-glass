@@ -1,0 +1,149 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.home1.Manager">
+  <method name="GetHomeByName">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="uid" type="u" direction="out"/>
+   <arg name="home_state" type="s" direction="out"/>
+   <arg name="gid" type="u" direction="out"/>
+   <arg name="real_name" type="s" direction="out"/>
+   <arg name="home_directory" type="s" direction="out"/>
+   <arg name="shell" type="s" direction="out"/>
+   <arg name="bus_path" type="o" direction="out"/>
+  </method>
+  <method name="GetHomeByUID">
+   <arg name="uid" type="u" direction="in"/>
+   <arg name="user_name" type="s" direction="out"/>
+   <arg name="home_state" type="s" direction="out"/>
+   <arg name="gid" type="u" direction="out"/>
+   <arg name="real_name" type="s" direction="out"/>
+   <arg name="home_directory" type="s" direction="out"/>
+   <arg name="shell" type="s" direction="out"/>
+   <arg name="bus_path" type="o" direction="out"/>
+  </method>
+  <method name="GetUserRecordByName">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="user_record" type="s" direction="out"/>
+   <arg name="incomplete" type="b" direction="out"/>
+   <arg name="bus_path" type="o" direction="out"/>
+  </method>
+  <method name="GetUserRecordByUID">
+   <arg name="uid" type="u" direction="in"/>
+   <arg name="user_record" type="s" direction="out"/>
+   <arg name="incomplete" type="b" direction="out"/>
+   <arg name="bus_path" type="o" direction="out"/>
+  </method>
+  <method name="ListHomes">
+   <arg name="home_areas" type="a(susussso)" direction="out"/>
+  </method>
+  <method name="ActivateHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="ActivateHomeIfReferenced">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="DeactivateHome">
+   <arg name="user_name" type="s" direction="in"/>
+  </method>
+  <method name="RegisterHome">
+   <arg name="user_record" type="s" direction="in"/>
+  </method>
+  <method name="AdoptHome">
+   <arg name="image_path" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="UnregisterHome">
+   <arg name="user_name" type="s" direction="in"/>
+  </method>
+  <method name="CreateHome">
+   <arg name="user_record" type="s" direction="in"/>
+  </method>
+  <method name="CreateHomeEx">
+   <arg name="user_record" type="s" direction="in"/>
+   <arg name="blobs" type="a{sh}" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="RealizeHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="RemoveHome">
+   <arg name="user_name" type="s" direction="in"/>
+  </method>
+  <method name="FixateHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="AuthenticateHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="UpdateHome">
+   <arg name="user_record" type="s" direction="in"/>
+  </method>
+  <method name="UpdateHomeEx">
+   <arg name="user_record" type="s" direction="in"/>
+   <arg name="blobs" type="a{sh}" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="ResizeHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="size" type="t" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="ChangePasswordHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="new_secret" type="s" direction="in"/>
+   <arg name="old_secret" type="s" direction="in"/>
+  </method>
+  <method name="LockHome">
+   <arg name="user_name" type="s" direction="in"/>
+  </method>
+  <method name="UnlockHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+  </method>
+  <method name="AcquireHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="secret" type="s" direction="in"/>
+   <arg name="please_suspend" type="b" direction="in"/>
+   <arg name="send_fd" type="h" direction="out"/>
+  </method>
+  <method name="RefHome">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="please_suspend" type="b" direction="in"/>
+   <arg name="send_fd" type="h" direction="out"/>
+  </method>
+  <method name="RefHomeUnrestricted">
+   <arg name="user_name" type="s" direction="in"/>
+   <arg name="please_suspend" type="b" direction="in"/>
+   <arg name="send_fd" type="h" direction="out"/>
+  </method>
+  <method name="ReleaseHome">
+   <arg name="user_name" type="s" direction="in"/>
+  </method>
+  <method name="ListSigningKeys">
+   <arg name="keys" type="a(sst)" direction="out"/>
+  </method>
+  <method name="GetSigningKey">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="der" type="s" direction="out"/>
+   <arg name="flags" type="t" direction="out"/>
+  </method>
+  <method name="AddSigningKey">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="pem" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="RemoveSigningKey">
+   <arg name="name" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <method name="LockAllHomes"/>
+  <method name="DeactivateAllHomes"/>
+  <method name="Rebalance"/>
+  <property name="AutoLogin" type="a(sso)" access="read"/>
+ </interface>
+</node>

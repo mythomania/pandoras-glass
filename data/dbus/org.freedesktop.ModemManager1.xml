@@ -1,0 +1,17 @@
+<node>
+ <!-- modemmanager 1.24.2 -->
+ <interface name="org.freedesktop.ModemManager1">
+  <method name="ScanDevices"/>
+  <method name="SetLogging">
+   <arg name="level" type="s" direction="in"/>
+  </method>
+  <method name="ReportKernelEvent">
+   <arg name="properties" type="a{sv}" direction="in"/>
+  </method>
+  <method name="InhibitDevice">
+   <arg name="uid" type="s" direction="in"/>
+   <arg name="inhibit" type="b" direction="in"/>
+  </method>
+  <property name="Version" type="s" access="read"/>
+ </interface>
+</node>

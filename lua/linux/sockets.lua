@@ -178,15 +178,22 @@ return function(c, memory, log)
 		return true
 	end
 
-	-- Sends as much of data as there's room for, without waiting. Returns how
+	-- Sends as much of data as there's room for, without waiting, with the
+	-- descriptors fds (a list, or nil) attached to its first byte. Returns how
 	-- many bytes, or nil and why.
-	function Socket:offer(data)
+	function Socket:offer(data, fds)
 		--: is(data, memories.View)
+		--: is(fds, Optional(List(Descriptor)))
 		local fd = self.fd
 		if not fd then return nil, "send: the socket is closed" end
 		local iov, msg = c.new.iovec(1), c.new.msghdr(1)
 		iov:set_iov_base(0, data)
 		msg:set_msg_iov(0, iov)
+		if fds and #fds > 0 then
+			local control = c.new.cmsghdr(#fds)
+			control:set_handles(fds)
+			msg:set_msg_control(0, control)
+		end
 		local n, reason = c.sendmsg(fd, msg, c.MSG_NOSIGNAL + c.MSG_DONTWAIT)
 		if n then return n end
 		if reason == c.EAGAIN or reason == c.EINTR then return 0 end

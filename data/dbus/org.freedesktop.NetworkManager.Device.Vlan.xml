@@ -1,0 +1,9 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Vlan">
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Carrier" type="b" access="read"/>
+  <property name="Parent" type="o" access="read"/>
+  <property name="VlanId" type="u" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,9 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Ipvlan">
+  <property name="Parent" type="o" access="read"/>
+  <property name="Vepa" type="b" access="read"/>
+  <property name="Mode" type="s" access="read"/>
+  <property name="Private" type="b" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,21 @@
+<node>
+ <!-- dolphin 26.08.3, as the program says it -->
+ <interface name="org.qtproject.Qt.QApplication">
+  <method name="setStyleSheet">
+   <arg name="sheet" type="s" direction="in"/>
+  </method>
+  <method name="setAutoSipEnabled">
+   <arg name="enabled" type="b" direction="in"/>
+  </method>
+  <method name="closeAllWindows"/>
+  <method name="aboutQt"/>
+  <property name="cursorFlashTime" type="i" access="readwrite"/>
+  <property name="doubleClickInterval" type="i" access="readwrite"/>
+  <property name="keyboardInputInterval" type="i" access="readwrite"/>
+  <property name="wheelScrollLines" type="i" access="readwrite"/>
+  <property name="startDragTime" type="i" access="readwrite"/>
+  <property name="startDragDistance" type="i" access="readwrite"/>
+  <property name="styleSheet" type="s" access="readwrite"/>
+  <property name="autoSipEnabled" type="b" access="readwrite"/>
+ </interface>
+</node>

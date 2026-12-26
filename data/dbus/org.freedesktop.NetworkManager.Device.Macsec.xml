@@ -1,0 +1,18 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Macsec">
+  <property name="Parent" type="o" access="read"/>
+  <property name="Sci" type="t" access="read"/>
+  <property name="IcvLength" type="y" access="read"/>
+  <property name="CipherSuite" type="t" access="read"/>
+  <property name="Window" type="u" access="read"/>
+  <property name="EncodingSa" type="y" access="read"/>
+  <property name="Validation" type="s" access="read"/>
+  <property name="Encrypt" type="b" access="read"/>
+  <property name="Protect" type="b" access="read"/>
+  <property name="IncludeSci" type="b" access="read"/>
+  <property name="Es" type="b" access="read"/>
+  <property name="Scb" type="b" access="read"/>
+  <property name="ReplayProtect" type="b" access="read"/>
+ </interface>
+</node>

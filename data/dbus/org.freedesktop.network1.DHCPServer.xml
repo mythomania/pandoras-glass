@@ -1,0 +1,12 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.network1.DHCPServer">
+  <property name="Leases" type="a(uayayayayt)" access="read"/>
+  <property name="PoolSize" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="PoolOffset" type="u" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+ </interface>
+</node>

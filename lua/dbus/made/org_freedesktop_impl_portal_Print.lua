@@ -1,0 +1,89 @@
+-- org.freedesktop.impl.portal.Print, made by tools/dbus/write.lua from data/dbus/org.freedesktop.impl.portal.Print.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local libc = require("c.libc")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.impl.portal.Print"
+
+--: PreparePrintAnswer = { response = Number, results = Map(String, values.Variant) }
+--: PrintAnswer = { response = Number, results = Map(String, values.Variant) }
+
+local call = {}
+local reading = {}
+local writing = {}
+
+function reading.aDsvE(from)
+	--: is(from, wire.Reader)
+	local map = wire.map(from, calls.reading.s, values.read_variant)
+	--: is(map, Map(String, values.Variant))
+	return map
+end
+--: is_function(reading.aDsvE, { wire.Reader }, { Map(String, values.Variant) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.PreparePrint(object, handle, app_id, parent_window, title, settings, page_setup, options_, options, done)
+	--: is(object, services.Object)
+	--: is(handle, String)
+	--: is(app_id, String)
+	--: is(parent_window, String)
+	--: is(title, String)
+	--: is(settings, Map(String, values.Variant))
+	--: is(page_setup, Map(String, values.Variant))
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(PreparePrintAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "PreparePrint", signature = "osssa{sv}a{sv}a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(handle)
+		to:s(app_id)
+		to:s(parent_window)
+		to:s(title)
+		writing.aDsvE(to, settings)
+		writing.aDsvE(to, page_setup)
+		writing.aDsvE(to, options_)
+	end }, "ua{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { response = from:u(), results = reading.aDsvE(from) }
+		--: is(all, PreparePrintAnswer)
+		return all
+	end, done)
+end
+
+function call.Print(object, handle, app_id, parent_window, title, fd, options_, options, done)
+	--: is(object, services.Object)
+	--: is(handle, String)
+	--: is(app_id, String)
+	--: is(parent_window, String)
+	--: is(title, String)
+	--: is(fd, libc.Descriptor)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(PrintAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Print", signature = "osssha{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:o(handle)
+		to:s(app_id)
+		to:s(parent_window)
+		to:s(title)
+		to:h(fd)
+		writing.aDsvE(to, options_)
+	end }, "ua{sv}", function(from)
+		--: is(from, wire.Reader)
+		local all = { response = from:u(), results = reading.aDsvE(from) }
+		--: is(all, PrintAnswer)
+		return all
+	end, done)
+end
+
+return { call = call, NAME = NAME }

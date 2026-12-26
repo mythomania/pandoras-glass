@@ -1,0 +1,11 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Geneve">
+  <property name="Id" type="u" access="read"/>
+  <property name="Remote" type="s" access="read"/>
+  <property name="Tos" type="y" access="read"/>
+  <property name="Ttl" type="i" access="read"/>
+  <property name="Df" type="y" access="read"/>
+  <property name="DstPort" type="q" access="read"/>
+ </interface>
+</node>

@@ -1,0 +1,64 @@
+<node>
+ <!-- systemd 262 -->
+ <interface name="org.freedesktop.sysupdate1.Target">
+  <method name="List">
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="versions" type="as" direction="out"/>
+  </method>
+  <method name="Describe">
+   <arg name="version" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="json" type="s" direction="out"/>
+  </method>
+  <method name="CheckNew">
+   <arg name="new_version" type="s" direction="out"/>
+  </method>
+  <method name="Acquire">
+   <arg name="new_version" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="new_version" type="s" direction="out"/>
+   <arg name="job_id" type="t" direction="out"/>
+   <arg name="job_path" type="o" direction="out"/>
+  </method>
+  <method name="Install">
+   <arg name="new_version" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="new_version" type="s" direction="out"/>
+   <arg name="job_id" type="t" direction="out"/>
+   <arg name="job_path" type="o" direction="out"/>
+  </method>
+  <method name="Vacuum">
+   <arg name="instances" type="u" direction="out"/>
+   <arg name="disabled_transfers" type="u" direction="out"/>
+  </method>
+  <method name="GetAppStream">
+   <arg name="appstream" type="as" direction="out"/>
+  </method>
+  <method name="GetVersion">
+   <arg name="version" type="s" direction="out"/>
+  </method>
+  <method name="ListFeatures">
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="features" type="as" direction="out"/>
+  </method>
+  <method name="DescribeFeature">
+   <arg name="feature" type="s" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+   <arg name="json" type="s" direction="out"/>
+  </method>
+  <method name="SetFeatureEnabled">
+   <arg name="feature" type="s" direction="in"/>
+   <arg name="enabled" type="i" direction="in"/>
+   <arg name="flags" type="t" direction="in"/>
+  </method>
+  <property name="Class" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Name" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+  <property name="Path" type="s" access="read">
+   <annotation name="org.freedesktop.DBus.Property.EmitsChangedSignal" value="const"/>
+  </property>
+ </interface>
+</node>

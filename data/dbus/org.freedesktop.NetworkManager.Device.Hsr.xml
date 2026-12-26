@@ -1,0 +1,10 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Hsr">
+  <property name="Port1" type="o" access="read"/>
+  <property name="Port2" type="o" access="read"/>
+  <property name="SupervisionAddress" type="s" access="read"/>
+  <property name="MulticastSpec" type="y" access="read"/>
+  <property name="Prp" type="b" access="read"/>
+ </interface>
+</node>

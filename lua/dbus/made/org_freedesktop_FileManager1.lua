@@ -1,0 +1,80 @@
+-- org.freedesktop.FileManager1, made by tools/dbus/write.lua from data/dbus/org.freedesktop.FileManager1.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.FileManager1"
+
+--: SortOrderForUrlAnswer = { role = String, order = String }
+
+local call = {}
+local writing = {}
+
+function writing.as(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, List(String))
+	wire.write_items(to, 4, value, calls.writing.s)
+end
+
+function call.ShowFolders(object, uriList, startUpId, options, done)
+	--: is(object, services.Object)
+	--: is(uriList, List(String))
+	--: is(startUpId, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ShowFolders", signature = "ass", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, uriList)
+		to:s(startUpId)
+	end }, "", calls.nothing, done)
+end
+
+function call.ShowItems(object, uriList, startUpId, options, done)
+	--: is(object, services.Object)
+	--: is(uriList, List(String))
+	--: is(startUpId, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ShowItems", signature = "ass", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, uriList)
+		to:s(startUpId)
+	end }, "", calls.nothing, done)
+end
+
+function call.ShowItemProperties(object, uriList, startUpId, options, done)
+	--: is(object, services.Object)
+	--: is(uriList, List(String))
+	--: is(startUpId, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "ShowItemProperties", signature = "ass", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.as(to, uriList)
+		to:s(startUpId)
+	end }, "", calls.nothing, done)
+end
+
+function call.SortOrderForUrl(object, url, options, done)
+	--: is(object, services.Object)
+	--: is(url, String)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(SortOrderForUrlAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SortOrderForUrl", signature = "s", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(url)
+	end }, "ss", function(from)
+		--: is(from, wire.Reader)
+		local all = { role = from:s(), order = from:s() }
+		--: is(all, SortOrderForUrlAnswer)
+		return all
+	end, done)
+end
+
+return { call = call, NAME = NAME }

@@ -1,0 +1,22 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.Vxlan">
+  <property name="Parent" type="o" access="read"/>
+  <property name="HwAddress" type="s" access="read"/>
+  <property name="Id" type="u" access="read"/>
+  <property name="Group" type="s" access="read"/>
+  <property name="Local" type="s" access="read"/>
+  <property name="Tos" type="y" access="read"/>
+  <property name="Ttl" type="y" access="read"/>
+  <property name="Learning" type="b" access="read"/>
+  <property name="Ageing" type="u" access="read"/>
+  <property name="Limit" type="u" access="read"/>
+  <property name="DstPort" type="q" access="read"/>
+  <property name="SrcPortMin" type="q" access="read"/>
+  <property name="SrcPortMax" type="q" access="read"/>
+  <property name="Proxy" type="b" access="read"/>
+  <property name="Rsc" type="b" access="read"/>
+  <property name="L2miss" type="b" access="read"/>
+  <property name="L3miss" type="b" access="read"/>
+ </interface>
+</node>

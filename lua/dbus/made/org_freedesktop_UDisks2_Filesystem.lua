@@ -1,0 +1,212 @@
+-- org.freedesktop.UDisks2.Filesystem, made by tools/dbus/write.lua from data/dbus/org.freedesktop.UDisks2.Filesystem.xml. Changes belong there.
+-- lua/dbus/calls.lua says how it is used.
+local calls = require("dbus.calls")
+local live = require("dbus.live")
+local problems = require("dbus.problems")
+local services = require("dbus.service")
+local values = require("dbus.values")
+local wire = require("dbus.wire")
+
+local NAME = "org.freedesktop.UDisks2.Filesystem"
+
+--: MountAnswer = { mount_path = String }
+--: CheckAnswer = { consistent = Boolean }
+--: RepairAnswer = { repaired = Boolean }
+-- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
+--: Properties = { MountPoints = Optional(List(String)),
+--:     Size = Optional(wire.Whole) }
+--: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
+
+local call = {}
+local read = {}
+local reading = {}
+local writing = {}
+
+function reading.aay(from)
+	--: is(from, wire.Reader)
+	local list = wire.items(from, 4, calls.reading.ay)
+	--: is(list, List(String))
+	return list
+end
+--: is_function(reading.aay, { wire.Reader }, { List(String) })
+
+function writing.aDsvE(to, value)
+	--: is(to, wire.Writer)
+	--: is(value, Map(String, values.Variant))
+	wire.write_map(to, value, calls.writing.s, values.write_variant)
+end
+
+function call.SetLabel(object, label, options_, options, done)
+	--: is(object, services.Object)
+	--: is(label, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetLabel", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(label)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.SetUUID(object, uuid, options_, options, done)
+	--: is(object, services.Object)
+	--: is(uuid, String)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "SetUUID", signature = "sa{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:s(uuid)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.Mount(object, options_, options, done)
+	--: is(object, services.Object)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(MountAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Mount", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, options_)
+	end }, "s", function(from)
+		--: is(from, wire.Reader)
+		local all = { mount_path = from:s() }
+		--: is(all, MountAnswer)
+		return all
+	end, done)
+end
+
+function call.Unmount(object, options_, options, done)
+	--: is(object, services.Object)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Unmount", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.Resize(object, size, options_, options, done)
+	--: is(object, services.Object)
+	--: is(size, wire.Whole)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Resize", signature = "ta{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		to:t(size)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function call.Check(object, options_, options, done)
+	--: is(object, services.Object)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(CheckAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Check", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, options_)
+	end }, "b", function(from)
+		--: is(from, wire.Reader)
+		local all = { consistent = from:b() }
+		--: is(all, CheckAnswer)
+		return all
+	end, done)
+end
+
+function call.Repair(object, options_, options, done)
+	--: is(object, services.Object)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(RepairAnswer), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "Repair", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, options_)
+	end }, "b", function(from)
+		--: is(from, wire.Reader)
+		local all = { repaired = from:b() }
+		--: is(all, RepairAnswer)
+		return all
+	end, done)
+end
+
+function call.TakeOwnership(object, options_, options, done)
+	--: is(object, services.Object)
+	--: is(options_, Map(String, values.Variant))
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	return calls.call(object, { interface = NAME, member = "TakeOwnership", signature = "a{sv}", within = options.within, no_start = options.no_start,
+		may_ask = options.may_ask, write = function(to)
+		--: is(to, wire.Writer)
+		writing.aDsvE(to, options_)
+	end }, "", calls.nothing, done)
+end
+
+function read.MountPoints(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "MountPoints", "aay", reading.aay, options, done)
+end
+
+function read.Size(object, options, done)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	return calls.read(object, NAME, "Size", "t", calls.reading.t, options, done)
+end
+
+local ROWS = {
+	["MountPoints"] = { signature = "aay", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.MountPoints = reading.aay(from)
+	end },
+	["Size"] = { signature = "t", read = function(from, all)
+		--: is(from, wire.Reader)
+		--: is(all, Properties)
+		all.Size = from:t()
+	end },
+}
+--: is(ROWS, Map(String, Row))
+
+local function read_onto(old, from)
+	--: is(old, Properties)
+	--: is(from, wire.Reader)
+	local all = {}
+	--: is(all, Properties)
+	calls.each_property(from, function(name, signature)
+		local row = ROWS[name]
+		if not row or row.signature ~= signature then return false end
+		row.read(from, all)
+		return true
+	end)
+	return {
+		MountPoints = calls.newer(all.MountPoints, old.MountPoints),
+		Size = calls.newer(all.Size, old.Size)
+	}
+end
+--: is_function(read_onto, { Properties, wire.Reader }, { Properties })
+
+-- All of its properties, now and whenever some change (dbus.live).
+local function follow(object, options, tell)
+	--: is(object, services.Object)
+	--: is(options, services.Options)
+	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
+	local none = {}
+	--: is(none, Properties)
+	return live.kept(object, NAME, options, none, read_onto, tell)
+end
+
+return { call = call, read = read, NAME = NAME, follow = follow }

@@ -1,0 +1,120 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager">
+  <method name="Reload">
+   <arg name="flags" type="u" direction="in"/>
+  </method>
+  <method name="GetDevices">
+   <arg name="devices" type="ao" direction="out"/>
+  </method>
+  <method name="GetAllDevices">
+   <arg name="devices" type="ao" direction="out"/>
+   <annotation name="org.freedesktop.DBus.GLib.CSymbol" value="impl_manager_get_all_devices"/>
+  </method>
+  <method name="GetDeviceByIpIface">
+   <arg name="iface" type="s" direction="in"/>
+   <arg name="device" type="o" direction="out"/>
+  </method>
+  <method name="ActivateConnection">
+   <arg name="connection" type="o" direction="in"/>
+   <arg name="device" type="o" direction="in"/>
+   <arg name="specific_object" type="o" direction="in"/>
+   <arg name="active_connection" type="o" direction="out"/>
+  </method>
+  <method name="AddAndActivateConnection">
+   <arg name="connection" type="a{sa{sv}}" direction="in"/>
+   <arg name="device" type="o" direction="in"/>
+   <arg name="specific_object" type="o" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+   <arg name="active_connection" type="o" direction="out"/>
+  </method>
+  <method name="AddAndActivateConnection2">
+   <arg name="connection" type="a{sa{sv}}" direction="in"/>
+   <arg name="device" type="o" direction="in"/>
+   <arg name="specific_object" type="o" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+   <arg name="path" type="o" direction="out"/>
+   <arg name="active_connection" type="o" direction="out"/>
+   <arg name="result" type="a{sv}" direction="out"/>
+  </method>
+  <method name="DeactivateConnection">
+   <arg name="active_connection" type="o" direction="in"/>
+  </method>
+  <method name="Sleep">
+   <arg name="sleep" type="b" direction="in"/>
+  </method>
+  <method name="Enable">
+   <arg name="enable" type="b" direction="in"/>
+  </method>
+  <method name="GetPermissions">
+   <arg name="permissions" type="a{ss}" direction="out"/>
+  </method>
+  <method name="SetLogging">
+   <arg name="level" type="s" direction="in"/>
+   <arg name="domains" type="s" direction="in"/>
+  </method>
+  <method name="GetLogging">
+   <arg name="level" type="s" direction="out"/>
+   <arg name="domains" type="s" direction="out"/>
+  </method>
+  <method name="CheckConnectivity">
+   <arg name="connectivity" type="u" direction="out"/>
+  </method>
+  <method name="state">
+   <arg name="state" type="u" direction="out"/>
+  </method>
+  <method name="CheckpointCreate">
+   <arg name="devices" type="ao" direction="in"/>
+   <arg name="rollback_timeout" type="u" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg name="checkpoint" type="o" direction="out"/>
+  </method>
+  <method name="CheckpointDestroy">
+   <arg name="checkpoint" type="o" direction="in"/>
+  </method>
+  <method name="CheckpointRollback">
+   <arg name="checkpoint" type="o" direction="in"/>
+   <arg name="result" type="a{su}" direction="out"/>
+  </method>
+  <method name="CheckpointAdjustRollbackTimeout">
+   <arg name="checkpoint" type="o" direction="in"/>
+   <arg name="add_timeout" type="u" direction="in"/>
+  </method>
+  <signal name="CheckPermissions"/>
+  <signal name="StateChanged">
+   <arg name="state" type="u"/>
+  </signal>
+  <signal name="DeviceAdded">
+   <arg name="device_path" type="o"/>
+  </signal>
+  <signal name="DeviceRemoved">
+   <arg name="device_path" type="o"/>
+  </signal>
+  <property name="Devices" type="ao" access="read"/>
+  <property name="AllDevices" type="ao" access="read"/>
+  <property name="Checkpoints" type="ao" access="read"/>
+  <property name="NetworkingEnabled" type="b" access="read"/>
+  <property name="WirelessEnabled" type="b" access="readwrite"/>
+  <property name="WirelessHardwareEnabled" type="b" access="read"/>
+  <property name="WwanEnabled" type="b" access="readwrite"/>
+  <property name="WwanHardwareEnabled" type="b" access="read"/>
+  <property name="WimaxEnabled" type="b" access="readwrite"/>
+  <property name="WimaxHardwareEnabled" type="b" access="read"/>
+  <property name="RadioFlags" type="u" access="read"/>
+  <property name="ActiveConnections" type="ao" access="read"/>
+  <property name="PrimaryConnection" type="o" access="read"/>
+  <property name="PrimaryConnectionType" type="s" access="read"/>
+  <property name="Metered" type="u" access="read"/>
+  <property name="ActivatingConnection" type="o" access="read"/>
+  <property name="Startup" type="b" access="read"/>
+  <property name="Version" type="s" access="read"/>
+  <property name="VersionInfo" type="au" access="read"/>
+  <property name="Capabilities" type="au" access="read"/>
+  <property name="State" type="u" access="read"/>
+  <property name="Connectivity" type="u" access="read"/>
+  <property name="ConnectivityCheckAvailable" type="b" access="read"/>
+  <property name="ConnectivityCheckEnabled" type="b" access="readwrite"/>
+  <property name="ConnectivityCheckUri" type="s" access="read"/>
+  <property name="GlobalDnsConfiguration" type="a{sv}" access="readwrite"/>
+ </interface>
+</node>

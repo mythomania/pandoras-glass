@@ -1,0 +1,26 @@
+<node>
+ <!-- flatpak 1.18.4 -->
+ <interface name="org.freedesktop.Flatpak.AuthenticatorRequest">
+  <method name="Close"/>
+  <method name="BasicAuthReply">
+   <arg name="user" type="s" direction="in"/>
+   <arg name="password" type="s" direction="in"/>
+   <arg name="options" type="a{sv}" direction="in"/>
+  </method>
+  <signal name="Webflow">
+   <arg name="uri" type="s"/>
+   <arg name="options" type="a{sv}"/>
+  </signal>
+  <signal name="WebflowDone">
+   <arg name="options" type="a{sv}"/>
+  </signal>
+  <signal name="BasicAuth">
+   <arg name="realm" type="s"/>
+   <arg name="options" type="a{sv}"/>
+  </signal>
+  <signal name="Response">
+   <arg name="response" type="u"/>
+   <arg name="results" type="a{sv}"/>
+  </signal>
+ </interface>
+</node>

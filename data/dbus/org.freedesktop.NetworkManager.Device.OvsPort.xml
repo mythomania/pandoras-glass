@@ -1,0 +1,6 @@
+<node>
+ <!-- networkmanager 1.58.1 -->
+ <interface name="org.freedesktop.NetworkManager.Device.OvsPort">
+  <property name="Slaves" type="ao" access="read"/>
+ </interface>
+</node>

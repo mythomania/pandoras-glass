@@ -1,0 +1,126 @@
+<node>
+ <!-- kglobalaccel 6.32.0 -->
+ <interface name="org.kde.KGlobalAccel">
+  <method name="allComponents">
+   <arg type="ao" direction="out"/>
+  </method>
+  <method name="allMainComponents">
+   <arg type="aas" direction="out"/>
+  </method>
+  <method name="allActionsForComponent">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg type="aas" direction="out"/>
+  </method>
+  <method name="action">
+   <arg name="key" type="i" direction="in"/>
+   <arg type="as" direction="out"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="getComponent">
+   <arg name="componentUnique" type="s" direction="in"/>
+   <arg type="o" direction="out"/>
+  </method>
+  <method name="shortcut">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg type="ai" direction="out"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="defaultShortcut">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg type="ai" direction="out"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="setShortcut">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg name="keys" type="ai" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg type="ai" direction="out"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="setForeignShortcut">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg name="keys" type="ai" direction="in"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="setInactive">
+   <arg name="actionId" type="as" direction="in"/>
+  </method>
+  <method name="doRegister">
+   <arg name="actionId" type="as" direction="in"/>
+  </method>
+  <method name="unRegister">
+   <arg name="actionId" type="as" direction="in"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="activateGlobalShortcutContext">
+   <arg name="component" type="s" direction="in"/>
+   <arg name="context" type="s" direction="in"/>
+  </method>
+  <method name="getGlobalShortcutsByKey">
+   <arg name="key" type="i" direction="in"/>
+   <arg type="a(ssssssaiai)" direction="out"/>
+  </method>
+  <method name="isGlobalShortcutAvailable">
+   <arg name="key" type="i" direction="in"/>
+   <arg name="component" type="s" direction="in"/>
+   <arg type="b" direction="out"/>
+  </method>
+  <method name="unregister">
+   <arg name="componentUnique" type="s" direction="in"/>
+   <arg name="shortcutUnique" type="s" direction="in"/>
+   <arg type="b" direction="out"/>
+  </method>
+  <method name="blockGlobalShortcuts">
+   <arg type="b" direction="in"/>
+  </method>
+  <method name="shortcutKeys">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg type="a(ai)" direction="out"/>
+  </method>
+  <method name="defaultShortcutKeys">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg type="a(ai)" direction="out"/>
+  </method>
+  <method name="actionList">
+   <arg name="key" type="(ai)" direction="in"/>
+   <arg type="as" direction="out"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="setShortcutKeys">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg name="keys" type="a(ai)" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg type="a(ai)" direction="out"/>
+  </method>
+  <method name="setForeignShortcutKeys">
+   <arg name="actionId" type="as" direction="in"/>
+   <arg name="keys" type="a(ai)" direction="in"/>
+  </method>
+  <method name="globalShortcutsByKey">
+   <arg name="key" type="(ai)" direction="in"/>
+   <arg name="matchType" type="(i)" direction="in"/>
+   <arg type="a(ssssssaiai)" direction="out"/>
+  </method>
+  <method name="globalShortcutAvailable">
+   <arg name="key" type="(ai)" direction="in"/>
+   <arg name="component" type="s" direction="in"/>
+   <arg type="b" direction="out"/>
+  </method>
+  <method name="setInverseShortcutActions">
+   <arg name="componentUnique" type="s" direction="in"/>
+   <arg name="forwardActionUnique" type="s" direction="in"/>
+   <arg name="backwardActionUnique" type="s" direction="in"/>
+   <arg name="flags" type="u" direction="in"/>
+   <arg type="b" direction="out"/>
+  </method>
+  <signal name="yourShortcutGotChanged">
+   <arg name="actionId" type="as"/>
+   <arg name="newKeys" type="ai"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </signal>
+  <signal name="yourShortcutsChanged">
+   <arg name="actionId" type="as"/>
+   <arg name="newKeys" type="a(ai)"/>
+  </signal>
+ </interface>
+</node>
