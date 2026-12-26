@@ -1,6 +1,6 @@
 -- Documents that are a ZIP archive with files in it, as docx and epub are, in memory.
 --
---   archive.open(tools, content, told): tells an Archive. tools: those of files.formats.zip
+--   archive.open(tools, content, told): tells an Archive. tools: those of files.formats.zip. archive.open_file(tools, file, told): that of a file, of which only those parts are read that somebody asks for
 --   Archive: files: by their path. read(path, told). write(files, told): the content of the archive with these instead of what was called that, or besides; all others stay as
 --     they are, byte by byte. The Archive itself doesn't change
 local files = require("files.file")
@@ -26,19 +26,19 @@ local function held(tools, holder)
 end
 --: is_function(held, { zips.Tools, Holder }, { files.File })
 
-local function open_folder(tools, holder, told)
-	--: is(tools, zips.Tools); is(holder, Holder); is(told, results.Told(folders.Folder))
-	return zips(tools).look_inside(held(tools, holder), function(looked)
+local function open_folder(tools, file, told)
+	--: is(tools, zips.Tools); is(file, files.File); is(told, results.Told(folders.Folder))
+	return zips(tools).look_inside(file, function(looked)
 		if looked.is ~= "done" then return told(looked) end
 		local inside = looked.value
 		if inside.is ~= "folder" then return told(results.failed("there is no folder in it")) end
 		told(results.done(inside.folder))
 	end)
 end
---: is_function(open_folder, { zips.Tools, Holder, results.Told(folders.Folder) }, { results.Running })
+--: is_function(open_folder, { zips.Tools, files.File, results.Told(folders.Folder) }, { results.Running })
 
-function M.open(tools, content, told)
-	--: is(tools, zips.Tools); is(content, String); is(told, results.Told(Archive))
+function M.open_file(tools, original, told)
+	--: is(tools, zips.Tools); is(original, files.File); is(told, results.Told(Archive))
 	local steps, found = results.steps(), {}
 	--: is(found, Map(String, files.File))
 	local function look(folder, before, next_)
@@ -60,7 +60,7 @@ function M.open(tools, content, told)
 		end))
 	end
 	--: is_function(look, { folders.Folder, String, Function({}, {}) }, {})
-	steps.now(open_folder(tools, { content = content }, function(opened)
+	steps.now(open_folder(tools, original, function(opened)
 	if opened.is ~= "done" then return told(opened) end
 	look(opened.value, "", function()
 		local archive = { files = found, read = function(path, heard)
@@ -69,7 +69,7 @@ function M.open(tools, content, told)
 			return file.read(heard)
 		end, write = function(new, heard)
 			--: is(new, Map(String, String))
-			local holder, left = { content = content }, {}
+			local holder, left = { content = "" }, {}
 			--: is(holder, Holder); is(left, List(String))
 			for path in pairs(new) do left[#left + 1] = path end
 			table.sort(left)
@@ -123,12 +123,15 @@ function M.open(tools, content, told)
 				for name in path:gmatch("[^/]+") do names[#names + 1] = name end
 				if own then put(own, names, new[path] or "") end
 			end
-			if #left == 0 then return results.later(tools, heard, results.done(content)) end
-			writing.now(open_folder(tools, holder, function(again)
-				if again.is ~= "done" then return heard(again) end
-				own = again.value
-				local go = go_on
-				if go then go() end
+			writing.now(original.read(function(whole)
+				if whole.is ~= "done" or #left == 0 then return heard(whole) end
+				holder.content = whole.value
+				writing.now(open_folder(tools, held(tools, holder), function(again)
+					if again.is ~= "done" then return heard(again) end
+					own = again.value
+					local go = go_on
+					if go then go() end
+				end))
 			end))
 			return writing.running
 		end } --: is(archive, Archive)
@@ -137,6 +140,8 @@ function M.open(tools, content, told)
 	end))
 	return steps.running
 end
+--: is_function(M.open_file, { zips.Tools, files.File, results.Told(Archive) }, { results.Running })
+function M.open(tools, content, told) return M.open_file(tools, held(tools, { content = content }), told) end
 --: is_function(M.open, { zips.Tools, String, results.Told(Archive) }, { results.Running })
 
 return M
