@@ -63,7 +63,9 @@ function M.answer(status, headers, body, without_body)
 		if header[2]:find("[%z\1-\31\127]") then error("not a header's value", 0) end
 		out[#out + 1] = header[1] .. ": " .. header[2] .. "\r\n"
 	end
-	if status ~= 101 then out[#out + 1] = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body) end
+	-- "No Content" doesn't say how long it is (RFC 9110, 8.6).
+	if status == 204 then out[#out + 1] = "Connection: close\r\n"
+	elseif status ~= 101 then out[#out + 1] = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body) end
 	return table.concat(out) .. "\r\n" .. (without_body and "" or body)
 end
 

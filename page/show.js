@@ -63,17 +63,17 @@ function is_typing(key, has_lines) {
  */
 
 /**
- * pictures: as for ui/markup.js. styles: the style sheet of each look. noted: called when something may have changed that is
+ * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. styles: the style sheet of each look. noted: called when something may have changed that is
  * worth keeping. What is given back puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
  * what is selected in fields. What was kept before is there again at the start.
- * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"], noted?: () => void }} options
+ * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], noted?: () => void }} options
  * @returns {() => void}
  */
-export function show({ kept, page, styles, pictures, noted = () => {} }) {
+export function show({ kept, page, styles, pictures, documents, noted = () => {} }) {
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
-	const options = { pictures, rows: () => [1, 0] };
+	const options = { pictures, documents, rows: () => [1, 0] };
 	/** @type {Map<string, Shown>} */
 	const tables = new Map();
 	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */
@@ -111,6 +111,7 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 			give_focus(node);
 		}
 		focus_again();
+		for (const node of document.querySelectorAll("iframe")) fit(node);
 		for (const node of document.querySelectorAll("dialog")) {
 			const from = origin(node)?.from;
 			if (from?.is !== "dialog" || from.dialog.open === node.open) continue;
@@ -792,6 +793,28 @@ export function show({ kept, page, styles, pictures, noted = () => {} }) {
 	document.addEventListener("selectionchange", noted);
 	for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => wanted = undefined, { capture: true });
 	return keep;
+}
+
+/** Which frames are looked after already. @type {WeakSet<HTMLIFrameElement>} */
+const fitted = new WeakSet();
+/**
+ * Has a frame that doesn't fill the page be as high as the document in it, as far as the style sheet lets it.
+ * @param {HTMLIFrameElement} frame
+ */
+function fit(frame) {
+	if (fitted.has(frame) || frame.matches("main > iframe")) return;
+	fitted.add(frame);
+	const watcher = new ResizeObserver(([entry]) => {
+		const height = entry?.target.getBoundingClientRect().height;
+		if (height) frame.style.height = `${Math.ceil(height)}px`;
+	});
+	const watch = () => {
+		watcher.disconnect();
+		const root = frame.contentDocument?.documentElement;
+		if (root) watcher.observe(root);
+	};
+	frame.addEventListener("load", watch);
+	watch();
 }
 
 /**

@@ -22,6 +22,8 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 
 --: Layout = { size = Number, lines = List(layouts.Line), ink = Method({}, { fonts.Box }) }
+--: Sized = { size = Number }
+--: extends(layouts.Layout, Sized)
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Over = { color = Number, rects = List(Rect) }
 --: local Glyphs = images.M
@@ -31,7 +33,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Stroke = { kind = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
 --: Text = { kind = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, over = Optional(Over) }
 -- size: its layout's.
---: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Line, x = Number, y = Number, color = Number, over = Optional(Over) }
+--: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over) }
 --: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number }
 --: local Affine = harfbuzz.Affine
 --: Paint = OneOf(Number, paints.Paint)
@@ -136,8 +138,8 @@ end
 -- One line of a text layout with its origin (line.x, line.top in the
 -- layout) at (x, y); over as for text, its rectangles relative to (x, y).
 function DisplayList:text_line(layout, line, x, y, color, over)
-	--: is(layout, Layout)
-	--: is(line, layouts.Line)
+	--: is(layout, Sized)
+	--: is(line, layouts.Drawn)
 	--: is(over, Optional(Over))
 	local ink = layouts.line_ink(line, layout.size)
 	if ink.x0 > ink.x1 then return end
@@ -231,7 +233,7 @@ end
 local function draw_line(s, glyphs, line, px, x, y, scale, color)
 	--: is(s, raster.Surface)
 	--: is(glyphs, Glyphs)
-	--: is(line, layouts.Line)
+	--: is(line, layouts.Drawn)
 	local ink = layouts.line_ink(line, px / scale)
 	if (y + ink.y0) * scale - 1 >= s.y1 or (y + ink.y1) * scale + 1 <= s.y0 then return end
 	local by = round((y + line.ascent) * scale)
@@ -299,7 +301,7 @@ end
 local function draw_bent_line(s, glyphs, line, size, x, y, place, color)
 	--: is(s, raster.Surface)
 	--: is(glyphs, Glyphs)
-	--: is(line, layouts.Line)
+	--: is(line, layouts.Drawn)
 	--: is(place, shapes.Place)
 	local by = place.by
 	local k, base = sqrt(abs(by.a * by.d - by.b * by.c)), y + line.ascent
