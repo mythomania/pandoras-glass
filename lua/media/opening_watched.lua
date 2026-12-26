@@ -21,8 +21,8 @@ local films_watched = require("media.films_watched")
 local playing = require("media.playing")
 local playing_watched = require("media.playing_watched")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
---: OpenedPicture = { picture = pictures_watched.Picture, icc_profile = Optional(watching.Content), about = Optional(films_watched.About), close = Function({  }, {  }) }
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "OpenedPicture.exif", "OpenedPicture.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
+--: OpenedPicture = { picture = pictures_watched.Picture, icc_profile = Optional(watching.Content), exif = Optional(watching.Content), about = Optional(films_watched.About), close = Function({  }, {  }) }
 --: OpenedFilm = { film = films_watched.Film, list_problems = Function({ results.Told(results.Part(opening.Problem)) }, { results.Running }), start_player = Optional(Function({  }, { playing.Player })), close = Function({  }, {  }) }
 --: OpenedPicture_close = { does = "opening.OpenedPicture.close", on = OpenedPicture }
 --: PictureOpener_open = { does = "opening.PictureOpener.open", on = opening.PictureOpener, given = file.File, result = Optional(results.Result(watching.SeenWithLosses(OpenedPicture))) }
@@ -173,8 +173,8 @@ function kinds.OpenedPicture(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, opening.OpenedPicture)
-		local own = { picture = kind_pictures_Picture(watcher).note(value.picture), icc_profile = watching.optional(watching.content(keeps(watcher, "OpenedPicture.icc_profile"))).note(value.icc_profile), about = watching.optional(kind_films_About(watcher)).note(value.about), close = value.close } --: is(own, OpenedPicture)
-		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "OpenedPicture.icc_profile") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedPicture_whole[own] = value end
+		local own = { picture = kind_pictures_Picture(watcher).note(value.picture), icc_profile = watching.optional(watching.content(keeps(watcher, "OpenedPicture.icc_profile"))).note(value.icc_profile), exif = watching.optional(watching.content(keeps(watcher, "OpenedPicture.exif"))).note(value.exif), about = watching.optional(kind_films_About(watcher)).note(value.about), close = value.close } --: is(own, OpenedPicture)
+		if keeps(watcher, "About") and keeps(watcher, "Font.content") and keeps(watcher, "OpenedPicture.exif") and keeps(watcher, "OpenedPicture.icc_profile") and keeps(watcher, "Svg.content") and keeps(watcher, "Text.text") then OpenedPicture_whole[own] = value end
 		return own
 	end
 	--: is_function(note, { opening.OpenedPicture }, { OpenedPicture })
@@ -191,6 +191,7 @@ function kinds.OpenedPicture(watcher)
 		local wrapped = {
 			picture = kind_pictures_Picture(watcher).wrap(value.picture),
 			icc_profile = value.icc_profile,
+			exif = value.exif,
 			about = value.about,
 			close = function()
 			local call = { does = "opening.OpenedPicture.close", on = on() } --: is(call, OpenedPicture_close)
@@ -208,7 +209,7 @@ end
 --: is_function(kinds.OpenedPicture, { Watcher }, { watching.Kind(opening.OpenedPicture, OpenedPicture) })
 function texts.OpenedPicture(value)
 	--: is(value, OpenedPicture)
-	return watching.fields("OpenedPicture", watching.field("picture", pictures_watched.texts.Picture(value.picture)) .. watching.field("icc_profile", watching.optional_text(watching.content_text)(value.icc_profile)) .. watching.field("about", watching.optional_text(films_watched.texts.About)(value.about)))
+	return watching.fields("OpenedPicture", watching.field("picture", pictures_watched.texts.Picture(value.picture)) .. watching.field("icc_profile", watching.optional_text(watching.content_text)(value.icc_profile)) .. watching.field("exif", watching.optional_text(watching.content_text)(value.exif)) .. watching.field("about", watching.optional_text(films_watched.texts.About)(value.about)))
 end
 function walks.OpenedPicture(value, visitor)
 	--: is(value, OpenedPicture)

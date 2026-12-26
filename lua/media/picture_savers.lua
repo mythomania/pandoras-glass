@@ -7,6 +7,7 @@ local finding = require("media.finding")
 local images = require("media.images")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
+local profiles = require("media.profiles")
 local results = require("results")
 local saving = require("media.saving")
 local workshops = require("media.workshop")
@@ -38,6 +39,8 @@ local function saver(tools, memory, finder, program)
 		for _, one in ipairs(program.formats) do if one.name == format.name then is_known = true end end
 		if not is_known then return results.later(tools, told, results.failed(program.name .. " doesn't write " .. format.name .. " here")) end
 		if quality.is == "exact" and not format.can_be_exact then return results.later(tools, told, results.failed(format.name .. " can't be exact")) end
+		local profile = how.icc_profile
+		if profile and not profiles.is_usable(profile) then return results.later(tools, told, results.failed("this is no ICC profile of a picture")) end
 		if image.frame.width_px < 1 or image.frame.height_px < 1 then return results.later(tools, told, results.failed("there's nothing to save")) end
 		local losses = saving.losses_of(how, program.kept(format))
 		local shown = format.has_opacity and image or images.on_black(memory, image)
@@ -88,11 +91,28 @@ function M.with_imagemagick(workshop, memory, finder)
 	local program = { name = "ImageMagick", formats = { PNG, WEBP, JPEG, AVIF, TIFF }, kept = function(format)
 		local kept = {} --: is(kept, Set(String))
 		if format.name == "PNG" then for name in pairs(KEYWORDS) do kept[name] = true end elseif format.name == "JPEG" then kept.comment = true end
+		kept["ICC profile"] = true
+		if format.name ~= "TIFF" then kept["EXIF"] = true end
 		return kept
 	end, encode = function(image, how, percent, told)
-		return workshops.work(workshop, { { ending = "rgba", content = written(memory, image, how.format) } }, function(bench)
+		-- What has to be changed needs all bits that there are.
+		local profile, exif, inputs, bits = how.icc_profile, how.exif, {}, how.icc_profile and 16 or how.format.bits
+		--: is(inputs, List(workshops.Input))
+		inputs[1] = { ending = "rgba", content = bits == 8 and images.text_of_8_bits(memory, image) or images.text(image) }
+		inputs[2] = { ending = "exif", content = "Exif\0\0" .. (exif or "") }
+		inputs[3] = { ending = "icc", content = profiles.srgb() }
+		inputs[4] = { ending = "icc", content = profile or "" }
+		return workshops.work(workshop, inputs, function(bench)
 			local format, name = how.format, bench.name(how.format.ending)
-			local list = { command.size(("%dx%d"):format(image.frame.width_px, image.frame.height_px)), command.depth(("%d"):format(how.format.bits)), command.endian("LSB"), command.raw("rgba:" .. (bench.names[1] or "")), command.set("colorspace", "sRGB") } --: is(list, Arguments)
+			local list = { command.size(("%dx%d"):format(image.frame.width_px, image.frame.height_px)), command.depth(("%d"):format(bits)), command.endian("LSB"), command.raw("rgba:" .. (bench.names[1] or "")), command.set("colorspace", "sRGB") } --: is(list, Arguments)
+			local function add_profile(from) for _, one in ipairs({ command.raw("-profile"), command.raw(from) }) do list[#list + 1] = one end end
+			--: is_function(add_profile, { String }, {})
+			if profile then
+				add_profile(bench.names[3] or "")
+				add_profile(bench.names[4] or "")
+				list[#list + 1] = command.depth(("%d"):format(format.bits))
+			end
+			if exif then add_profile("app1:" .. (bench.names[2] or "")) end
 			for one, value in pairs(how.about) do
 				local keyword = format.name == "PNG" and KEYWORDS[one] or format.name == "JPEG" and one == "comment" and "comment" or nil
 				-- A % would be something to fill in.
@@ -106,8 +126,9 @@ function M.with_imagemagick(workshop, memory, finder)
 			bench.run(command.call(list), nil, function() bench.find(name, function(file) bench.steps.now(file.read(bench.tell)) end) end)
 		end, told)
 	end, decode = function(content, format, like, told)
-		return workshops.work(workshop, { { ending = format.ending, content = content } }, function(bench)
-			bench.run(command.call({ command.raw(bench.names[1] or ""), command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") }), nil, function(output)
+		return workshops.work(workshop, { { ending = format.ending, content = content }, { ending = "icc", content = profiles.srgb() } }, function(bench)
+			-- One without a profile just gets this one.
+			bench.run(command.call({ command.raw(bench.names[1] or ""), command.raw("-profile"), command.raw(bench.names[2] or ""), command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") }), nil, function(output)
 				local image = images.of_text(memory, like.frame, output)
 				bench.tell(image and results.done(image) or results.failed("ImageMagick saved another size"))
 			end)

@@ -114,6 +114,23 @@ function OF_PICTURES.turned_and_what_it_says(world, opener)
 	if opened.about then eq(opened.about.model, "Pinhole") end
 	opened.close()
 end
+-- Saved by ImageMagick with what LCMS makes of it, and read by each in its own way.
+function OF_PICTURES.colors_of_a_profile(world, opener)
+	local own, profile = world.directory(), require("p3")
+	local saver = require("media.picture_savers").with_imagemagick(workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(world.need("magick", "MAGICK"))), place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} }), memory, require("media.own_finder")(world.tools, memory).pictures)
+	local image = images.new(memory, { left_px = 0, top_px = 0, width_px = 16, height_px = 16 })
+	for i = 0, 255 do for channel, value in ipairs({ 200 * 257, i * 257, 40 * 257, 65535 }) do image.values:set(i * 4 + channel - 1, value) end end
+	local function saved(with)
+		local both = world.value(function(told) return saver.save({ image = image, format = saver.formats[1], quality = { is = "exact" }, about = {}, icc_profile = with }, told) end)
+		own.write("saved.png", both.value)
+		local opened = open(world, opener, own.path .. "/saved.png").value
+		eq(opened.icc_profile, with)
+		return paint(world, opened.picture)
+	end
+	assert(images.difference(saved(nil), image).largest < 0.002)
+	-- Two steps of 8 bits, which the library has.
+	assert(images.difference(saved(profile), image).largest <= 2.01 / 255)
+end
 function OF_PICTURES.broken_ones(world, opener)
 	local own = world.directory()
 	own.write("no.png", "this is no picture")

@@ -19,8 +19,8 @@ local sounds_watched = require("media.sounds_watched")
 local films = require("media.films")
 local films_watched = require("media.films_watched")
 
---: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "Samples.values", "Svg.content", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
---: PictureToSave = { image = images_watched.Image, format = saving.PictureFormat, quality = saving.Quality, about = films_watched.About }
+--: Place = OneOf("About", "File.read", "File.read_part", "File.replace", "Font.content", "Image.values", "Line.text", "PictureSaver.save", "PictureToSave.exif", "PictureToSave.icc_profile", "Samples.values", "Svg.content", "Text.text", "TextHasWords.words", "TextIs.text", "Wanted.words", "Writing.write")
+--: PictureToSave = { image = images_watched.Image, format = saving.PictureFormat, quality = saving.Quality, about = films_watched.About, exif = Optional(watching.Content), icc_profile = Optional(watching.Content) }
 --: FilmToSave = { film = films_watched.Film, to = saving.NewFile, format = saving.FilmFormat, quality = saving.FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
 --: PictureSaver_save = { does = "saving.PictureSaver.save", on = saving.PictureSaver, given = PictureToSave, result = Optional(results.Result(watching.SeenWithLosses(watching.Content))) }
 --: NewFile_begin_writing = { does = "saving.NewFile.begin_writing", on = saving.NewFile, given = file.Coming, result = Optional(results.Result(file.Writing)) }
@@ -203,7 +203,7 @@ function kinds.PictureToSave(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, saving.PictureToSave)
-		local own = { image = kind_images_Image(watcher).note(value.image), format = value.format, quality = value.quality, about = kind_films_About(watcher).note(value.about) } --: is(own, PictureToSave)
+		local own = { image = kind_images_Image(watcher).note(value.image), format = value.format, quality = value.quality, about = kind_films_About(watcher).note(value.about), exif = watching.optional(watching.content(keeps(watcher, "PictureToSave.exif"))).note(value.exif), icc_profile = watching.optional(watching.content(keeps(watcher, "PictureToSave.icc_profile"))).note(value.icc_profile) } --: is(own, PictureToSave)
 		return own
 	end
 	--: is_function(note, { saving.PictureToSave }, { PictureToSave })
@@ -212,7 +212,7 @@ end
 --: is_function(kinds.PictureToSave, { Watcher }, { watching.Kind(saving.PictureToSave, PictureToSave) })
 function texts.PictureToSave(value)
 	--: is(value, PictureToSave)
-	return watching.fields("PictureToSave", watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("format", texts.PictureFormat(value.format)) .. watching.field("quality", texts.Quality(value.quality)) .. watching.field("about", films_watched.texts.About(value.about)))
+	return watching.fields("PictureToSave", watching.field("image", images_watched.texts.Image(value.image)) .. watching.field("format", texts.PictureFormat(value.format)) .. watching.field("quality", texts.Quality(value.quality)) .. watching.field("about", films_watched.texts.About(value.about)) .. watching.field("exif", watching.optional_text(watching.content_text)(value.exif)) .. watching.field("icc_profile", watching.optional_text(watching.content_text)(value.icc_profile)))
 end
 
 function kinds.PictureSaver(watcher)

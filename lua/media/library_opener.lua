@@ -95,7 +95,7 @@ return function(options)
 				local own, losses = result.value, {}
 				--: is(losses, List(results.Loss))
 				if own.problem then losses[#losses + 1] = { what = "a part of the picture, or of its colors", why = own.problem } end
-				local opened = { picture = given_picture(own), icc_profile = own.profile, about = nil, close = function() own:close() end } --: is(opened, opening.OpenedPicture)
+				local opened = { picture = given_picture(own), icc_profile = own.profile, exif = nil, about = nil, close = function() own:close() end } --: is(opened, opening.OpenedPicture)
 				told(results.with_losses(opened, losses))
 			end, function(answer)
 				local is_stopped = false

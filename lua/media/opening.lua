@@ -3,6 +3,7 @@
 --   PictureOpener: open(file, told): an OpenedPicture. What the file has and this doesn't show is a loss: colors that sRGB doesn't have, or what couldn't be read
 --     picture: something given, or an "SVG", which stays sharp. One that moves goes on again from its beginning only where the caller says so
 --     icc_profile: what the colors in the file meant, or nil. The picture has them as sRGB already
+--     exif: the bytes of its EXIF, a TIFF structure, for saving it again. It says that the picture is to be seen as it is, as it was turned already. nil: it has none, or this opener doesn't know
 --     about: what the file says of itself, such as EXIF, by the names that the file has, in lower case; nil: this opener doesn't know
 --   FilmOpener: open(file, told): an OpenedFilm. Also for files with sound alone
 --     list_problems(told): what couldn't be read so far, since a broken place is found only once it's read
@@ -17,7 +18,7 @@ local results = require("results")
 
 local M = {}
 
---: OpenedPicture = { picture = pictures.Picture, icc_profile = Optional(results.Content(String)), about = Optional(films.About), close = Function({}, {}) }
+--: OpenedPicture = { picture = pictures.Picture, icc_profile = Optional(results.Content(String)), exif = Optional(results.Content(String)), about = Optional(films.About), close = Function({}, {}) }
 --: PictureOpener = { open = Function({ files.File, results.Told(results.WithLosses(OpenedPicture)) }, { results.Running }) }
 -- at_seconds: nil if it's about the whole
 --: Problem = { at_seconds = Optional(Number), why = String }

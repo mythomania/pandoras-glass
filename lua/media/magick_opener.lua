@@ -9,6 +9,7 @@ local magick = require("commands.made.magick")
 local memories = require("bind.memory")
 local opening = require("media.opening")
 local pictures = require("media.pictures")
+local profiles = require("media.profiles")
 local recognizing = require("media.recognizing")
 local results = require("results")
 local workshops = require("media.workshop")
@@ -48,13 +49,17 @@ return function(workshop, memory)
 	--: is(workshop, workshops.Workshop)
 	--: is(memory, memories.Memory)
 
-	local function given(kind, content, all, width, height)
+	-- changes_colors: from what its profile says to sRGB
+	local function given(kind, content, all, width, height, changes_colors)
 		--: is(kind, String)
 		--: is(content, String)
 		--: is(all, List(Shown))
 		--: is(width, Number)
 		--: is(height, Number)
-		local sum = 0
+		--: is(changes_colors, Boolean)
+		local inputs, sum = { { ending = "picture", content = content } }, 0
+		--: is(inputs, List(workshops.Input))
+		if changes_colors then inputs[2] = { ending = "icc", content = profiles.srgb() } end
 		for _, one in ipairs(all) do sum = sum + one.seconds end
 		return { is = "given", source = { width_px = width, height_px = height, seconds = #all > 1 and sum or nil, read = function(at, told)
 			local number, start = 0, 0
@@ -62,10 +67,11 @@ return function(workshop, memory)
 				if at >= start then number = i - 1 end
 				start = start + one.seconds
 			end
-			return workshops.work(workshop, { { ending = "picture", content = content } }, function(bench)
+			return workshops.work(workshop, inputs, function(bench)
 				local list = { command.raw(kind .. ":" .. (bench.names[1] or "")) } --: is(list, Arguments)
 				-- Those of an animation can be only what changed since the one before.
 				if #all > 1 then for _, one in ipairs({ command.coalesce(), command.raw("("), command.clone(("%d"):format(number)), command.raw(")"), command.delete(("0-%d"):format(#all - 1)) }) do list[#list + 1] = one end end
+				if changes_colors then list[#list + 1] = command.raw("-profile") list[#list + 1] = command.raw(bench.names[2] or "") end
 				for _, one in ipairs({ command.auto_orient(), command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") }) do list[#list + 1] = one end
 				bench.run(command.call(list), nil, function(output)
 					local image = images.of_text(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height }, output)
@@ -74,7 +80,7 @@ return function(workshop, memory)
 			end, told)
 		end } }
 	end
-	--: is_function(given, { String, String, List(Shown), Number, Number }, { pictures.Picture })
+	--: is_function(given, { String, String, List(Shown), Number, Number, Boolean }, { pictures.Picture })
 
 	return { open = function(file, told)
 		--: is(file, files.File)
@@ -101,19 +107,26 @@ return function(workshop, memory)
 						local described, rest = said:match("^([^\n]*)\n(.*)$")
 						local losses, about = {}, about_of(rest or "")
 						--: is(losses, List(results.Loss))
-						if described and described ~= "" and not described:find("sRGB", 1, true) then losses[1] = { what = "what its colors mean", why = "ImageMagick has none to turn " .. described .. " into sRGB: they are taken for it" }
-						elseif first.format == "AVIF" or first.format == "HEIC" then losses[1] = { what = "what its colors mean, if it says so without a profile", why = "ImageMagick doesn't tell, and takes them for sRGB" } end
+						if (not described or described == "") and (first.format == "AVIF" or first.format == "HEIC") then losses[1] = { what = "what its colors mean, if it says so without a profile", why = "ImageMagick doesn't tell, and takes them for sRGB" } end
 						local width, height = first.width, first.height
 						if TURNED[first.orientation] then width, height = height, width end
-						local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height) --: is(picture, pictures.Picture)
-						local function tell(profile)
+						local function look_for_exif(profile)
 							--: is(profile, Optional(String))
-							local opened = { picture = picture, icc_profile = profile, about = about, close = function() end } --: is(opened, opening.OpenedPicture)
-							bench.tell(results.with_losses(opened, losses))
+							local is_usable = profile ~= nil and profiles.is_usable(profile)
+							if profile and not is_usable then losses[#losses + 1] = { what = "what its colors mean", why = "its profile isn't one that is known here. They are taken for sRGB" } end
+							local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height, is_usable) --: is(picture, pictures.Picture)
+							local function tell(exif)
+								--: is(exif, Optional(String))
+								local opened = { picture = picture, icc_profile = profile, exif = exif, about = about, close = function() end } --: is(opened, opening.OpenedPicture)
+								bench.tell(results.with_losses(opened, losses))
+							end
+							--: is_function(tell, { Optional(String) }, {})
+							if not ("\n" .. (rest or "")):find("\nexif:") then return tell(nil) end
+							bench.run(command.call({ command.raw(name .. "[0]"), command.raw("exif:-") }), nil, function(exif) tell(profiles.turned_right((exif:gsub("^Exif%z%z", "")))) end)
 						end
-						--: is_function(tell, { Optional(String) }, {})
-						if not described or described == "" then return tell(nil) end
-						bench.run(command.call({ command.raw(name .. "[0]"), command.raw("icc:-") }), nil, tell)
+						--: is_function(look_for_exif, { Optional(String) }, {})
+						if not described or described == "" then return look_for_exif(nil) end
+						bench.run(command.call({ command.raw(name .. "[0]"), command.raw("icc:-") }), nil, function(profile) look_for_exif(profile) end)
 					end)
 				end)
 			end, told))

@@ -97,4 +97,23 @@ function CHECKS.what_is_lost(world, saver)
 		world.tools.wake(running.stop, world.tools.now_ms() + 60)
 	end).is, "stopped")
 end
+local p3 = require("p3")
+-- One entry of EXIF: a Model.
+local EXIF = "MM\0*\0\0\0\8\0\1\1\16\0\2\0\0\0\8\0\0\0\26\0\0\0\0Pinhole\0"
+function CHECKS.what_files_say_of_themselves(world, saver)
+	local image, profile = photo(257), p3
+	for _, format in ipairs(saver.formats) do
+		local quality = format.can_be_exact and { is = "exact" } or { is = "alike", similarity = format.name == "AVIF" and 0.9 or 0.97 }
+		local both = world.value(function(told) return saver.save({ image = image, format = format, quality = quality, about = {}, exif = EXIF, icc_profile = profile }, told) end)
+		local lost = {}
+		for _, one in ipairs(both.losses) do lost[one.what] = true end
+		local got, opened = read(world, both.value, format.ending)
+		eq(opened.exif, not lost["its EXIF"] and EXIF or nil, format.name)
+		if not lost["its EXIF"] then eq(opened.about.model, "Pinhole") end
+		eq(opened.icc_profile, not lost["its ICC profile"] and profile or nil, format.name)
+		local most = format.can_be_exact and 1.5 / 255 or 0.03
+		assert(images.difference(got, image).mean <= most, ("%s, %s: %g"):format(saver.name, format.name, images.difference(got, image).mean))
+	end
+	eq(world.ask(function(told) return saver.save({ image = image, format = format_of(saver, "PNG"), quality = { is = "exact" }, about = {}, icc_profile = "no" }, told) end).is, "failed")
+end
 return neighbors.each(support, neighbors.watched(IMPLS, require("media.saving_watched").PictureSaver), CHECKS)

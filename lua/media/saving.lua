@@ -5,6 +5,8 @@
 --       quality: "exact": every pixel as it is; only if the format can. "at most": the best that has no more bytes; fails if there's none. "alike": the smallest whose
 --         similarity (media.finding) is at least this. Encoders call something quality, too, but a number means something else in each
 --       about: by names such as "title". What isn't kept is a loss
+--       exif: as media.opening's OpenedPicture has it, to be kept. nil: none
+--       icc_profile: what the numbers in the file are to mean, such as that of the file which the picture is from. The colors stay what they are, as far as it has them. nil: sRGB
 --   FilmSaver: formats: likewise
 --     save({ film, to, format, quality, … }, told): the File that `to` made of it. Its Running has progress in pictures, or seconds if there is no picture. Everything is painted and mixed with what the saver was given
 --       quality: "exact": pictures with 16 bits and samples as floats; "at most": no more bytes than this, and as good as can be expected then; "bits per second": about as many as that on
@@ -33,7 +35,7 @@ local M = {}
 --: AtMost = { is = "at most", bytes = Number }
 --: Alike = { is = "alike", similarity = Number }
 --: Quality = OneOf(Exact, AtMost, Alike)
---: PictureToSave = { image = images.Image, format = PictureFormat, quality = Quality, about = films.About }
+--: PictureToSave = { image = images.Image, format = PictureFormat, quality = Quality, about = films.About, exif = Optional(results.Content(String)), icc_profile = Optional(results.Content(String)) }
 --: PictureSaver = { name = String, formats = List(PictureFormat), save = Function({ PictureToSave, results.Told(results.WithLosses(results.Content(String))) }, { results.Running }) }
 --: NewFile = { begin_writing = Function({ files.Coming, results.Told(files.Writing) }, { results.Running }) }
 
@@ -48,7 +50,7 @@ local M = {}
 --: FilesToJoin = { files = List(files.File), to = NewFile }
 --: FilmCutter = { name = String, formats = List(String), cut = Function({ FileToCut, results.Told(results.WithLosses(Cut)) }, { results.Running }), join = Function({ FilesToJoin, results.Told(results.WithLosses(files.File)) }, { results.Running }) }
 
--- For impls: what the format can't keep of an image.
+-- For impls: what the format can't keep of an image. kept: names in `about`, and "EXIF" and "ICC profile" for these.
 function M.losses_of(how, kept)
 	--: is(how, PictureToSave)
 	--: is(kept, Set(String))
@@ -62,6 +64,8 @@ function M.losses_of(how, kept)
 	end
 	if is_clear and not how.format.has_opacity then losses[#losses + 1] = { what = "what could be seen through it", why = how.format.name .. " has no opacity. There's black behind it now" } end
 	if is_fine and how.quality.is == "exact" and how.format.bits < 16 then losses[#losses + 1] = { what = "steps of its colors that are finer than " .. how.format.bits .. " bits", why = how.format.name .. " has no more" } end
+	if how.exif and not kept["EXIF"] then losses[#losses + 1] = { what = "its EXIF", why = "it can't be written into " .. how.format.name .. " here" } end
+	if how.icc_profile and not kept["ICC profile"] then losses[#losses + 1] = { what = "its ICC profile", why = "it can't be written into " .. how.format.name .. " here. The colors are what they were, as numbers of sRGB" } end
 	for name in pairs(how.about) do if not kept[name] then losses[#losses + 1] = { what = name, why = "it can't be written into " .. how.format.name } end end
 	return losses
 end

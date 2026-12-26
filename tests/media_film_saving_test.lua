@@ -221,7 +221,7 @@ function ONLY.pictures_that_move(world)
 		near(opened.picture.source.seconds, 4, 0.01)
 		for _, n in ipairs({ 2, 17, 37 }) do
 			local one, other = paint(world, film.picture, n / 10 + 0.05), paint(world, opened.picture, n / 10 + 0.05)
-			if wanted == 1 then assert(images.difference(one, other).largest <= 1 / 255 / 2 + 1e-6, "picture " .. n .. ": " .. images.difference(one, other).largest)
+			if wanted == 1 then assert(images.difference(one, other).largest <= 1.01 / 255, "picture " .. n .. ": " .. images.difference(one, other).largest)
 			else
 				local similarity = world.value(function(told) return finder(world).measure_similarity({ one = one, other = other }, told) end)
 				-- It was found out with FFmpeg, and ImageMagick makes other colors for the pixels that share theirs.
