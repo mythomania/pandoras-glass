@@ -16,7 +16,7 @@ local FRESH_MS = 5 * 60 * 1000
 
 return function(o)
 	--: is(o, Options)
-	local all, index, read_at, reading, waiting = nil, nil, 0, false, {}
+	local all, index, read_at, reading, waiting, trouble = nil, nil, 0, false, {}, nil --: is(trouble, Optional(String))
 	--: is(all, Optional(applications.Applications)); is(index, Optional(by_pieces.Pieces(applications.Application))); is(waiting, List(Function({}, {})))
 	local function read_again()
 		local own = all
@@ -25,7 +25,8 @@ return function(o)
 		own.list(function(listed)
 			reading = false
 			-- If the list can't be read, the one from before stays.
-			local found = listed.is == "done" and listed.value.value or nil
+			local found = nil --: is(found, Optional(List(applications.Application)))
+			if listed.is == "done" then found, trouble = listed.value.value, nil else trouble = "the desktop's menu can't be read: " .. results.why(listed) end
 			if found then
 				local new = by_pieces.new() --: is(new, by_pieces.Pieces(applications.Application))
 				for _, one in ipairs(found) do
@@ -44,7 +45,7 @@ return function(o)
 	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
 		all = all or o.load()
 		return { ask = function(words, add, ended)
-			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({}, {}))
+			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 			local parts = {} --: is(parts, List(String))
 			for word in words:gmatch("%S+") do parts[#parts + 1] = word end
 			if #parts == 0 then
@@ -65,7 +66,7 @@ return function(o)
 					out[i] = { item = item, fit = nil }
 				end
 				add(out)
-				ended()
+				ended(not own and trouble or nil)
 			end
 			if index then
 				if o.tools.now_ms() - read_at > FRESH_MS then read_again() end

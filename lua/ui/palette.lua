@@ -24,8 +24,8 @@ local M = {}
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
 --: Item = { is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 --: Ask = Function({ String, Function({ List(Item) }, {}) }, { Optional(results.Running) })
---: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
---: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), stop = Function({}, {}) }
+--: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
+--: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
 
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
@@ -149,13 +149,16 @@ function M.new(o)
 	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)
 		field.on:set_text(text)
 		field:touched()
-	end, again = function() ask(field:text()) end, page = function()
+	end, again = function() ask(field:text()) end, changed = function() noted:wrote("all") end, page = function()
 		noted:read("all")
 		local look = o.look()
 		local main = { kind = "table", key = "all", look = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.Thing)
 		if #order == 0 then main = { kind = "text", key = "nothing", look = look.nothing, text = o.nothing(field:text()), live = "status" } end
 		local top = { { kind = "field", key = "words", look = look.words, label = o.label, field = field } } --: is(top, List(things.Thing))
 		if field:text() == "" then top[2] = { kind = "text", key = "help", look = look.help, text = o.help } end
+		-- Under the field while there are items: without any, `nothing` has the place for it.
+		local status = #order > 0 and o.status and o.status() or nil
+		if status then top[#top + 1] = { kind = "text", key = "status", look = look.help, text = status, live = "status" } end
 		return { title = o.label, look = look, top = top, main = main }
 	end, pictures = function(name)
 		local small = small_of(name)

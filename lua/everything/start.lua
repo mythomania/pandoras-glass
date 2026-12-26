@@ -675,7 +675,10 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
 		local command = sys.files.realpath(root .. "/bin/everything") or root .. "/bin/everything"
 		local hint = "To open search from anywhere, set a key for this command in your desktop's keyboard settings: " .. command
-		if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") then hint = "To open search from anywhere, add a line such as this to your Hyprland configuration: bind = SUPER, space, exec, " .. command end
+		-- Hyprland reads hyprland.lua from 0.55, and hyprland.conf no more from 0.57 (hypr.land/news/update55, update57).
+		if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") then
+			hint = "To open search from anywhere, add a line such as this to your Hyprland configuration.\nIn hyprland.lua (Hyprland 0.55 and later): hl.bind(\"SUPER + space\", hl.dsp.exec_cmd(\"" .. command .. "\"))\nIn hyprland.conf (before 0.57): bind = SUPER, space, exec, " .. command
+		end
 		return { keys = sys.keys, hint = hint }
 	end)(),
 	sources = (function()

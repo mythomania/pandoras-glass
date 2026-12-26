@@ -6,7 +6,7 @@
 --     open(tools) -> an Asked, or nil and why it can't be had on this computer. Called once, when it's first asked: until then a source costs nothing
 --       tools: copy(text): to the clipboard
 --   Asked: ask(words, add, ended, again) -> a Running, or nil if it's done at once
---     add(entries): any number of times, now or later. ended(): nothing more comes. again(): asks all sources once more, for an entry that changes what is searched
+--     add(entries): any number of times, now or later. ended(why): nothing more comes; why: nil, or why it couldn't look, which the window says. again(): asks all sources once more, for an entry that changes what is searched
 --     A source decides what fits. For an empty text it gives what it wants to be shown before anything is typed, or nothing
 --   Entry: item: as in ui.palette. Its rank is set by the search window, unless it has is_first or is_offer. fit: how well the text fits, if the name alone doesn't say it:
 --     4: only with what it's in, such as its folder. 5: only by something else, such as its content. nil: by its label
@@ -26,7 +26,7 @@ local texts = require("unicode.texts")
 local M = {}
 
 --: Entry = { item = palettes.Item, fit = Optional(Number) }
---: Ask = Function({ String, Function({ List(Entry) }, {}), Function({}, {}), Function({}, {}) }, { Optional(results.Running) })
+--: Ask = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Running) })
 --: Asked = { ask = Ask }
 --: Tools = { copy = Function({ String }, {}) }
 --: Source = { id = String, label = String, scope = List(String), asked = OneOf("always", "when named"), open = Function({ Tools }, { Optional(Asked), Optional(String) }) }
