@@ -248,7 +248,8 @@ function Menu:release(x, y)
 		self:move(x, y)
 		local dx, dy = x - shown.x, y - shown.y
 		if slot or sqrt(dx * dx + dy * dy) >= DEAD then return run(self, slot or slot_toward(dx, dy)) end
-		return show(self)
+		show(self)
+		return
 	end
 	if not from then return end
 	shown.from = nil

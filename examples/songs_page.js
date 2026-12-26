@@ -94,7 +94,7 @@ function run(view, kept) {
 		saved = text;
 		handed.kept.save(name, form, out);
 	}
-	const keep = show({
+	const { keep } = show({
 		kept,
 		page: () => page(view.form() === "tiles" ? looks.tiles : looks.list),
 		wear: linked(new Map([[page(looks.list).look, sheet("list")], [page(looks.tiles).look, sheet("tiles")]])),
