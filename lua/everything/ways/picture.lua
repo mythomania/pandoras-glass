@@ -15,6 +15,7 @@ local recognizing = require("media.recognizing")
 local results = require("results")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
+local solids = require("picture.solid")
 local sources = require("film.source")
 local values = require("web.values")
 local way = require("everything.way")
@@ -28,6 +29,8 @@ local way = require("everything.way")
 -- How small a window of one can be, so that it can still be had with the pointer, and how large it is at most where nobody says how large the screen is (logical pixels). INSET: which part of each
 -- side is off when somebody begins to crop, so that all edges can be had.
 local LEAST, USUAL_W, USUAL_H, INSET = 24, 1200, 800, 1 / 8
+-- How near to something in a picture a press is one on it (logical pixels).
+local NEAR = 4
 
 -- What a PNG file (PNG, third edition, 5) can have in it so that draw.png_file writes the same again; anything else would be lost.
 local KEPT = { IHDR = true, PLTE = true, tRNS = true, IDAT = true, IEND = true, sRGB = true } --: is(KEPT, Set(String))
@@ -112,6 +115,7 @@ return function(o)
 				--: is_function(step_of, { Optional(Json) }, { Optional(Json) })
 				local part, large, is_cropping = part_of(step_of(around.saved)), nil, false
 				--: is(part, pictures.Part); is(large, Optional(larges.Large)); is(is_cropping, Boolean)
+				local solid, solid_number = nil, 0 --: is(solid, Optional(solids.Solid))
 				local plane = kept:plane("picture")
 				if plane.fits == "whole" then plane:fit("all") end
 				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
@@ -120,7 +124,12 @@ return function(o)
 					--: is(new, pictures.Part)
 					local before = large
 					part = new
-					large = is_cropped() and larges.new(croppeds.new(picture, part), kept:timers()) or larges.new(picture, kept:timers())
+					local source = is_cropped() and croppeds.new(picture, part) or picture --: is(source, larges.Source)
+					large = larges.new(source, kept:timers())
+					local old = solid
+					if old then old:stop() end
+					solid, solid_number = nil, solid_number + 1
+					if picture.has_alpha then solid = solids.new(source, function() noted:wrote("") end) end
 					if before then before:stop() end
 					noted:wrote("")
 				end
@@ -284,6 +293,7 @@ return function(o)
 						token = token + 1
 						local last = large
 						if last then last:stop() end
+						if solid then solid:stop() end
 						picture:close()
 						done()
 					end, says = function()
@@ -315,6 +325,12 @@ return function(o)
 						-- Many have it said that they could, and are seen everywhere all the same.
 						local small = around.small(around.thing)
 						return not small or small.is_shaped ~= false
+					end, takes = function(w, h)
+						noted:read("")
+						local all = solid
+						if is_cropping or not all or behind() ~= "nothing" then return nil end
+						local x, y, scale = plane.left, plane.top, plane:shows()
+						return { says = ("%d %s %g %g %g %g %g"):format(solid_number, tostring(all.is_known), x, y, scale, w, h), rects = function() return all:rects(x, y, scale, NEAR, w, h) end }
 					end,
 					actions = function()
 						if not is_cropped() then return {} end

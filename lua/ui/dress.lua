@@ -9,7 +9,7 @@
 --   dresser.met(worn, near) -> mask, may; dresser.rule(worn, mask) -> the rule at the moment
 --   dresser.box(worn, mask, may, ink, dressed) -> element: children in a box with all that the rule says
 --   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
---   dresser.ink(size, color, weight, align), dresser.inked(ink, rule), dresser.style(ink): what is passed on to texts inside
+--   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
 local bars = require("ui.bar")
 local display = require("draw.list")
@@ -31,7 +31,7 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --: Options = { person = elements.Person, state = states.State, pictures = Optional(Function({ String }, { Optional(paints.Image) })) }
 
 -- What is passed on to what is inside.
---: Ink = { size = Number, color = looks.Color, weight = Number, align = String }
+--: Ink = { size = Number, color = looks.Color, weight = Number, align = String, halo = Optional(display.Halo) }
 -- What conditions ask about a thing, and about those around it. name: of the rule that it names itself. path: its name for
 -- ui.state.
 --: Near = { kind = String, name = Optional(String), path = String, chosen = Boolean, open = Boolean, off = Boolean, states = Optional(List(String)), above = Optional(Near) }
@@ -102,6 +102,16 @@ function M.thin(value, part)
 end
 --: is_function(M.thin, { Number, Number }, { Number })
 
+-- What is behind letters of that color that are selected. halo: what is around them, whose color is then in it, so that it's seen over anything, too.
+function M.selected(ink, halo)
+	--: is(ink, Number); is(halo, Optional(display.Halo))
+	if not halo then return M.thin(ink, 0.25) end
+	local out = 0
+	for _, place in ipairs({ 2 ^ 16, 2 ^ 8, 1 }) do out = out + floor(floor(ink / place) % 256 * 0.3 + floor(halo.color / place) % 256 * 0.7 + 0.5) * place end
+	return M.thin(out, 0.75)
+end
+--: is_function(M.selected, { Number, Optional(display.Halo) }, { Number })
+
 -- Whether it is drawn as one picture.
 local function is_whole(w)
 	--: is(w, looks.When)
@@ -113,7 +123,7 @@ local function moves(w, rule)
 	--: is(w, looks.When)
 	--: is(rule, looks.Rule)
 	return (w.lay or w.across or w.down or w.before or w.after or w.top or w.bottom or w.least_w or w.most_w or w.least_h or w.most_h or w.size
-		or w.weight or w.color or w.align) ~= nil or is_whole(w)
+		or w.weight or w.color or w.halo or w.align) ~= nil or is_whole(w)
 		-- A border takes up room, but another color of it doesn't.
 		or w.line ~= nil and rule.line == nil
 end
@@ -689,31 +699,45 @@ function M.new(o)
 	local person, state, rtl, pictures = o.person, o.state, o.person.rtl, o.pictures or no_pictures
 	-- Lengths of looks are in heights of the person's text.
 	local em = person.style(16).size
-	local dresses, inks, styles = {}, {}, {}
+	local dresses, inks, styles, halos = {}, {}, {}, {}
+	--: is(halos, Map(String, display.Halo))
 	--: is(dresses, Map(looks.Sheet, Dress))
 	--: is(inks, Map(String, Ink))
 	--: is(styles, Map(String, layouts.Wanted))
 
 	-- The same one for the same values, as others tell by that whether it is another.
-	local function ink_of(size, color, weight, align)
+	local function halo_of(halo)
+		--: is(halo, looks.Halo)
+		if halo.wide <= 0 then return nil end
+		local name = halo.color.value .. " " .. halo.wide
+		local known = halos[name] or { color = halo.color.value, wide = halo.wide }
+		--: is(known, display.Halo)
+		halos[name] = known
+		return known
+	end
+	--: is_function(halo_of, { looks.Halo }, { Optional(display.Halo) })
+
+	local function ink_of(size, color, weight, align, halo)
+		--: is(halo, Optional(display.Halo))
 		--: is(size, Number)
 		--: is(color, looks.Color)
 		--: is(weight, Number)
 		--: is(align, String)
-		local name = size .. " " .. color.value .. " " .. weight .. " " .. align
-		local ink = inks[name] or { size = size, color = color, weight = weight, align = align }
+		local name = size .. " " .. color.value .. " " .. weight .. " " .. align .. (halo and " " .. halo.color .. " " .. halo.wide or "")
+		local ink = inks[name] or { size = size, color = color, weight = weight, align = align, halo = halo }
 		--: is(ink, Ink)
 		inks[name] = ink
 		return ink
 	end
-	--: is_function(ink_of, { Number, looks.Color, Number, String }, { Ink })
+	--: is_function(ink_of, { Number, looks.Color, Number, String, Optional(display.Halo) }, { Ink })
 
 	local function ink_in(ink, rule)
 		--: is(ink, Ink)
 		--: is(rule, looks.Rule)
-		if not rule.size and not rule.color and not rule.align and not rule.weight then return ink end
-		local color = rule.color
-		return ink_of(rule.size or ink.size, color and color ~= looks.INK and color or ink.color, rule.weight or ink.weight, rule.align or ink.align)
+		if not rule.size and not rule.color and not rule.align and not rule.weight and not rule.halo then return ink end
+		local color, halo = rule.color, ink.halo
+		if rule.halo then halo = halo_of(rule.halo) end
+		return ink_of(rule.size or ink.size, color and color ~= looks.INK and color or ink.color, rule.weight or ink.weight, rule.align or ink.align, halo)
 	end
 	--: is_function(ink_in, { Ink, looks.Rule }, { Ink })
 
@@ -1062,7 +1086,7 @@ function M.new(o)
 		--: is(ink, Ink)
 		--: is(key, Optional(String))
 		--: is(is, Optional(controls.Is))
-		return { kind = "text", key = key, is = is, text = words, style = style_of(ink), color = ink.color.value, wide = true }
+		return { kind = "text", key = key, is = is, text = words, style = style_of(ink), color = ink.color.value, halo = ink.halo, wide = true }
 	end
 	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is) }, { elements.Element })
 

@@ -81,6 +81,7 @@ local function draw_thumb(list, w, h, args, status)
 	local from, to = args[1] or 0, args[2] or 1
 	if to - from >= 1 then return end
 	local y, size = bars.thumb(from, to, h, THUMB)
+	if (args[4] or 0) > 0 then list:round_rect(2, y - 1, w - 4, size + 2, 5, dresses.thin(args[4] or 0, 0.5)) end
 	list:round_rect(3, y, w - 6, size, 4, dresses.thin(args[3] or 0, status.pressed and 0.6 or status.hovered and 0.45 or 0.3))
 end
 --: is(draw_thumb, elements.Draw)
@@ -88,6 +89,7 @@ local function draw_across(list, w, h, args, status)
 	local from, to = args[1] or 0, args[2] or 1
 	if to - from >= 1 then return end
 	local x, size = bars.thumb(from, to, w, THUMB)
+	if (args[4] or 0) > 0 then list:round_rect(x - 1, 2, size + 2, h - 4, 5, dresses.thin(args[4] or 0, 0.5)) end
 	list:round_rect(x, 3, size, h - 6, 4, dresses.thin(args[3] or 0, status.pressed and 0.6 or status.hovered and 0.45 or 0.3))
 end
 --: is(draw_across, elements.Draw)
@@ -413,12 +415,12 @@ function M.new(o)
 		--: is(bar, bars.Bar)
 		--: is(ink, Ink)
 		--: is(path, String)
-		local sort = path .. "\n" .. name .. "\n" .. ink.color.value .. (across and " across" or "")
+		local sort = path .. "\n" .. name .. "\n" .. ink.color.value .. (across and " across " or " ") .. (ink.halo and ink.halo.color or 0)
 		local known = thumbs[sort]
 		if known then return elements.part(across and "across" or "bar", known) end
 		local function make()
 			local from, to = bar:shows()
-			return { kind = "drawing", draw = across and draw_across or draw_thumb, args = { from, to, ink.color.value }, w = across and 0 or BAR, h = across and BAR or 0,
+			return { kind = "drawing", draw = across and draw_across or draw_thumb, args = { from, to, ink.color.value, ink.halo and ink.halo.color or 0 }, w = across and 0 or BAR, h = across and BAR or 0,
 				is = behaviors.scroll_bar({ across = across, name = name, bar = bar, least = THUMB, track = function(at)
 					bar:go(at)
 					return true
@@ -564,8 +566,8 @@ function M.new(o)
 		local ink = inked(around.ink, rule)
 		local style = dresser.style(ink)
 		local ed = typing.wear(field, style)
-		local text = { kind = "text", key = "field", text = field.on.text, style = style, color = ink.color.value, editor = ed,
-			stamp = field:shown(), selection = dresses.thin(ink.color.value, 0.25), caret = ink.color.value,
+		local text = { kind = "text", key = "field", text = field.on.text, style = style, color = ink.color.value, halo = ink.halo, editor = ed,
+			stamp = field:shown(), selection = dresses.selected(ink.color.value, ink.halo), caret = ink.color.value,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -691,7 +693,7 @@ function M.new(o)
 			return box(worn, mask, may, inside.ink, { key = el.key, is = kept.radios:is(o), names = names, start = true, children = children })
 		end
 		local ink, select = inside.ink, kept.select
-		local shows = { kind = "text", text = el.value and source.name(el.value) or "", style = dresser.style(ink), color = ink.color.value, wide = true, whole = true }
+		local shows = { kind = "text", text = el.value and source.name(el.value) or "", style = dresser.style(ink), color = ink.color.value, halo = ink.halo, wide = true, whole = true }
 		--: is(shows, elements.Element)
 		local children = { { kind = "group", arrange = shut_of(ink.size * em), children = { shows, mark_in("down", ink) } } }
 		--: is(children, List(elements.Element))

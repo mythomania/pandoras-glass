@@ -2,15 +2,16 @@
 -- position while they are in use: coverage masks (text.outline) for
 -- outline glyphs, premultiplied pixels (text.paint) for color ones.
 --
---   glyphs(outline, paint, budget) -> { get }; budget: about how many bytes
+--   glyphs(outline, paint, budget, memory) -> { get, around }; budget: about how many bytes
 --     of images to keep. Images are kept in two halves: when the newer is
 --     full, the older is dropped, but for what was used since it was the
 --     newer.
+local memories = require("bind.memory")
 local fonts = require("text.fonts")
 local outlines = require("text.outline")
 local paints = require("text.paint")
 
-local floor = math.floor
+local ceil, floor, max, min, sqrt = math.ceil, math.floor, math.max, math.min, math.sqrt
 
 --: local Face = fonts.Face
 --: local Image = outlines.Image
@@ -28,7 +29,11 @@ local function size_of(image)
 	return OVERHEAD + image.w * image.h * (image.px and 4 or 1)
 end
 
-return function(outline, paint, budget)
+-- The farthest that the edge around a letter goes, in device pixels: it's made anew for each pixel of the image.
+local FARTHEST = 4
+
+return function(outline, paint, budget, memory)
+	--: is(memory, memories.Memory)
 	--: is(outline, outlines.M)
 	--: is(paint, paints.M)
 	local M = {}
@@ -104,6 +109,47 @@ return function(outline, paint, budget)
 			count(bytes)
 		end
 		return image, whole
+	end
+
+	-- What is around the letters of an image that M.get gave, by how far it goes. They go when that image does.
+	local edges = weak_map() --: is(edges, Map(Image, Map(Number, Image)))
+
+	-- A coverage mask that goes about `far` device pixels beyond the image, softly, and covers the image itself.
+	function M.around(image, far)
+		--: is(image, Image); is(far, Number)
+		far = max(0.75, min(FARTHEST, floor(far * 4 + 0.5) / 4))
+		local known = edges[image] or {}
+		edges[image] = known
+		local before = known[far]
+		if before then return before end
+		local more, w, h = ceil(far * 1.5), image.w, image.h
+		local alpha, px = image.alpha, image.px
+		local wide, high = w + 2 * more, h + 2 * more
+		local out = memory.Bytes(max(1, wide * high))
+		if w > 0 and h > 0 then
+			local dx, dy, part, count = {}, {}, {}, 0 --: is(dx, List(Number)); is(dy, List(Number)); is(part, List(Number))
+			for y = -more, more do for x = -more, more do
+				local covers = min(1, 1.5 - sqrt(x * x + y * y) / far)
+				if covers > 0 then
+					count = count + 1
+					dx[count], dy[count], part[count] = x, y, covers
+				end
+			end end
+			for y = 0, h - 1 do for x = 0, w - 1 do
+				local a = alpha and alpha:get(y * w + x) or px and floor(px:get(y * w + x) / 2 ^ 24) or 0
+				if a > 0 then
+					local at = (y + more) * wide + x + more
+					for i = 1, count do
+						local to = at + (dy[i] or 0) * wide + (dx[i] or 0)
+						local covers = floor(a * (part[i] or 0))
+						if covers > out:get(to) then out:set(to, covers) end
+					end
+				end
+			end end
+		end
+		local new = { w = wide, h = high, left = image.left - more, top = image.top + more, alpha = out } --: is(new, Image)
+		known[far] = new
+		return new
 	end
 
 	return M

@@ -37,6 +37,7 @@ M.people = {
 	take_theirs = { label = "Show what the file has" },
 	reload = { label = "Reload", is_here = true },
 	more_clear = { label = "More see-through", is_here = true },
+	all_clear = { label = "Fully see-through", is_here = true },
 	less_clear = { label = "Less see-through", is_here = true },
 	look_dark = { label = "Dark colors", is_here = true },
 	look_light = { label = "Light colors", is_here = true },
@@ -120,8 +121,8 @@ all.opacity = { window = 0.75, finder = 0.8, menu = 0.9 }
 all.contrast = { plain = 4.5, blurred = 3 }
 all.sizes = { letters = 1, round = 1, space = 1 }
 all.behind = "color"
-light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff626a78, line = 0xffc3c9d4, accent = 0xff2f6fde }
-dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xff9aa3b2, line = 0xff3a404b, accent = 0xff5b93f5 }
+light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
+dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
 picture.behind = "nothing"
 M.look = { as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)

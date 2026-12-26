@@ -86,6 +86,7 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - "what if i want to quit the app and have it bring back all the windows next time".
 - "why click away from selection (but still in window) no unselect?", "why right click cant close !!". After that: "clicking away unselects but still have blue border". "'new folder' didnt select the folder once it was done".
 - "also i prefer transparent background, i guess we should be able to do theming", "transparent bg for transparent images when", "also why previews not rounded corner".
+  "well my standard setup is fully transparent". "hmm transparent image no have clickthrough". "what about transparency and clickthrough e.g. for art references".
 
 ## Where it runs
 
