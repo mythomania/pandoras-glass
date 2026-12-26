@@ -1300,21 +1300,48 @@ local function show(node, y, h)
 	end
 end
 
+-- How wide the lines of a text are that are laid out, and the room for them.
+local function wide_of(node, on)
+	--: is(node, Node); is(on, editor.Editor)
+	local typing, widest = typing_of(node), 0 --: is(widest, Number)
+	for _, line in ipairs(on.layout.lines) do widest = max(widest, line.x + line.width) end
+	return widest + CARET, max(1, node.w - ((typing.across or 0) - typing.slide))
+end
+--: is_function(wide_of, { Node, editor.Editor }, { Number, Number })
+
 -- Scrolls a text whose lines aren't wrapped sideways. How far is known from the lines that are laid out. Returns whether it moved.
 local function slide_to(node, on, across)
 	--: is(node, Node); is(on, editor.Editor); is(across, Number)
-	local typing, widest = typing_of(node), 0 --: is(widest, Number)
+	local typing = typing_of(node)
 	local before = typing.across
 	if not before then return false end
-	local gutter = before - typing.slide
-	for _, line in ipairs(on.layout.lines) do widest = max(widest, line.x + line.width) end
-	across = max(0, min(across, widest + CARET - (node.w - gutter)))
+	local gutter, wide, room = before - typing.slide, wide_of(node, on)
+	across = max(0, min(across, wide - room))
 	if across == before then return false end
 	typing.across, typing.slide, node.list = across, across - gutter, nil
 	node.hub.stale = true
 	return true
 end
 --: is_function(slide_to, { Node, editor.Editor, Number }, { Boolean })
+-- Does what the bar for scrolling sideways asks for, and tells it which part is visible.
+local function follow_across(node, on)
+	--: is(node, Node); is(on, editor.Editor)
+	local bar = node.el.kind == "text" and node.el.across
+	if not bar then return end
+	local wide, room = wide_of(node, on)
+	local wanted, across = bar.wanted, typing_of(node).across
+	bar.wanted = nil
+	if not across then return bar:set(node.path, 0, 1) end
+	-- Lines that were wider can be gone.
+	wide = max(wide, across + room)
+	if wanted then
+		slide_to(node, on, wanted * wide)
+		across = typing_of(node).across or 0
+	end
+	bar:set(node.path, across / wide, (across + room) / wide)
+end
+--: is_function(follow_across, { Node, editor.Editor }, {})
+
 -- So that the caret is visible, with some letters beside it.
 local function show_across(node, on)
 	--: is(node, Node); is(on, editor.Editor)
@@ -1400,6 +1427,7 @@ local function show_longs(hub)
 		elseif top and bottom then
 			local before = on:height()
 			local by = on:show(top, bottom)
+			follow_across(node, on)
 			if by ~= 0 or on:height() ~= before then
 				is_other, node.list = true, nil
 				unfit(node)
