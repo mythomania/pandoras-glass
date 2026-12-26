@@ -396,7 +396,7 @@ local function open(around, coloring, join, told, given_encoding)
 			end
 			if is_comparing then add("hide_changes", function() compare(false) end)
 			elseif is_unsaved then add("show_changes", function() compare(true) end) end
-			if not applied then encoding.actions(add) end
+			if not applied and not around.is_derived then encoding.actions(add) end
 			if not other and encoding.is_other() and around.part.can.replace then add("save_as_utf8", function()
 				encoding.to_utf8()
 				write(false)

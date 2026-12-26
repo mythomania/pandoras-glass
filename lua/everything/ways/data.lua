@@ -31,6 +31,7 @@ local structures = require("data.structure")
 local text_help = require("everything.text_help")
 local text_place = require("everything.text_place")
 local things = require("ui.things")
+local typing = require("ui.typing")
 local values = require("web.values")
 local way = require("everything.way")
 
@@ -621,7 +622,9 @@ return function(tools, coloring, view_of, schemas_)
 				if shows_unset then fields_.unset = true end
 				return text.out(fields_)
 			end, actions = function()
-				local out = text.actions()
+				local out, of_text = {}, {} --: is(out, List(invoking.Action)); is(of_text, Set(String))
+				if not is_text then for _, one in ipairs(typing.actions(text.field)) do of_text[one.id] = true end end
+				for _, one in ipairs(text.actions()) do if not of_text[one.id] then out[#out + 1] = one end end
 				local function add(id, run)
 					--: is(id, String); is(run, Function({}, {}))
 					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
