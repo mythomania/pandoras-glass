@@ -510,7 +510,7 @@ choice("unicode-bidi", PASSED, "normal isolate plaintext", function(to, from) to
 
 -- Lists and tables ---------------------------------------------------------------------------------------------------------
 
-local BULLETS = set_of("none disc circle square decimal decimal-leading-zero lower-alpha lower-latin upper-alpha upper-latin lower-roman upper-roman lower-greek")
+local BULLETS = set_of("none disclosure-open disclosure-closed disc circle square decimal decimal-leading-zero lower-alpha lower-latin upper-alpha upper-latin lower-roman upper-roman lower-greek")
 define("list-style-type", INHERITED, function(to, from) to.bullet, to.bullet_text = from.bullet, from.bullet_text end, function(words)
 	local first = words[1]
 	if first and #words == 1 and first.kind == "string" then return function(on) on.style.bullet, on.style.bullet_text = "text", first.text end end
