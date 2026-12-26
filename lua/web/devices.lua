@@ -8,6 +8,8 @@
 --   devices:enter(word, says) -> a path and a key, or nil: 32 and 64 hex digits. says: what the device tells of itself
 --   devices:of(path, key) -> the device's id, or nil
 --   devices:list() -> { id, since (seconds since 1970), says }, the first first
+--   devices:keeps_content(id), devices:set_keeps_content(id, does): whether its browser may keep what results.Content marks, such as the text of a mail.
+--     What results.Password marks is never kept, and everything else is
 --   devices:finish(id): its key counts no more
 --   devices:close(): no word that was given out works any more
 --   devices.changes: "list" is written when one comes or goes
@@ -20,8 +22,10 @@ local M = {}
 local MINUTES = 5 * 60 * 1000
 -- What a device says of itself is only for a person to recognize it by.
 local SAYS = 400
+-- For a device of which nobody said it. TODO: the user hasn't decided yet what a page may keep.
+local KEEPS_CONTENT = false
 
---: Device = { id = String, since = Number, says = String, hash = String }
+--: Device = { id = String, since = Number, says = String, hash = String, keeps_content = Optional(Boolean) }
 --: Saved = List(Device)
 --: Options = { random = Function({ Number }, { String }), now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), saved = Optional(Saved), keep = Optional(Function({ Saved }, {})) }
 
@@ -36,7 +40,7 @@ function M.new(o)
 	local all, words = {}, {}
 	--: is(all, List(Device))
 	--: is(words, Map(String, Number))
-	for i, one in ipairs(o.saved or {}) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash } end
+	for i, one in ipairs(o.saved or {}) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash, keeps_content = one.keeps_content } end
 	-- words: until when each works, by its hash.
 	return setmetatable({ all = all, words = words, keep = o.keep, random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, changes = changes.new() }, Devices)
 end
@@ -45,7 +49,7 @@ local function kept(self)
 	--: is(self, Devices)
 	local all = {}
 	--: is(all, Saved)
-	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash } end
+	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says, hash = one.hash, keeps_content = one.keeps_content } end
 	if self.keep then self.keep(all) end
 	self.changes:wrote("list")
 end
@@ -106,6 +110,26 @@ function Devices:list()
 	--: is(all, List(Listed))
 	for i, one in ipairs(self.all) do all[i] = { id = one.id, since = one.since, says = one.says } end
 	return all
+end
+
+function Devices:keeps_content(id)
+	--: is(id, String)
+	for _, one in ipairs(self.all) do
+		if one.id == id and one.keeps_content ~= nil then return one.keeps_content == true end
+	end
+	return KEEPS_CONTENT
+end
+--: is_function(Devices.keeps_content, { Devices, String }, { Boolean })
+
+function Devices:set_keeps_content(id, does)
+	--: is(id, String)
+	--: is(does, Boolean)
+	for _, one in ipairs(self.all) do
+		if one.id == id then
+			one.keeps_content = does
+			return kept(self)
+		end
+	end
 end
 
 function Devices:finish(id)

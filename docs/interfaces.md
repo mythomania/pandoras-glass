@@ -184,6 +184,120 @@ isn't known fails: whether to trust it isn't asked yet.
 cancels the job. That can take long, so `list_problems` says what somebody has to see to. Copies, sides, paper, trays and pages are values to
 choose from, as far as the printer says that it has them.
 
+## From elsewhere: HTTP, a command line, MCP
+
+*Built: all that only reads, over HTTP and in a page. Not yet: changes, followers, progress, and answers that take long; a page is told so by a `failed`, and `can` leaves the changes out.* An interface is written once, and each way to reach it is made from its annotations. The basis is [server-less](https://github.com/rhi-zone/server-less) and [fractal](https://docs.rhi.zone/fractal/), which do this for functions in Rust and
+TypeScript. The page is a client of the HTTP one like any other.
+
+**One rule: values are copied, and a function becomes something one can call.** Over HTTP that is an address. A function that is missing has none.
+
+| the interface | HTTP | as in fractal and server-less? |
+|---|---|---|
+| a function | `POST {thing}/{function}`, what it takes as JSON in the body | yes: POST is a call |
+| one that only reads | `GET`, what it takes in the query. Above 8 KB: `POST` | yes |
+| what it tells | the answer: the Result as JSON. `done` is 200, `failed` 422, `stopped` 409, `not now` 503 with `Retry-After`, `unclear` 502. A page reads only the Result | yes: errors have a kind, the status follows from it |
+| a text that is all of the answer | the bytes as they are | |
+| a thing in an answer | its values, `at`: its address, `can`: the functions it has | **new,** below |
+| a thing that is given back, as in `move_to` | its `at` | **new** |
+| `list_more` | the address of the next part | their `cursor`, but whole |
+| a follower | `follow` and `leave` over the page's one WebSocket. For others the same address as server-sent events | theirs is one stream for each call; `web.md`, section 5, has why a page can't: six connections |
+| `follow_progress` | over the same WebSocket | theirs is in the answer |
+| `stop` | a GET is hung up. Else `POST calls/{key}/stop`, as a phone that loses its network doesn't mean "stop" | theirs always hangs up |
+
+Only `Told`, `Follower` and `Running` get a treatment of their own, since HTTP has no way to call back. They are in `lua/results.lua`, once, and today no function of an interface takes any other function. One that does is refused when it's made.
+
+### What a function does
+
+Fractal's words for it, in `lua/results.lua` and written like `results.Content`: `ReadOnly(F)`, `Idempotent(F)` and `Destructive(F)` are F for the checker, and say something to whoever reads the annotation.
+
+```lua
+--: Folder = { list = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), … }
+```
+
+As there: `ReadOnly` includes `Idempotent` and excludes `Destructive`, and **what isn't said is unknown,** so it's a POST and never kept. Guessing from the name is what server-less did, and its notes list where that went wrong. The log and undo can read the same.
+
+### Where it is
+
+| | |
+|---|---|
+| `tools/carried/write.lua folders.folder` | writes `lua/folders/folder_carried.lua` from the annotations. Our checker checks it, and both sides use it, the page as JavaScript. So an interface that's written tomorrow needs this one command |
+| `lua/web/carried.lua` | what those modules are made of |
+| `lua/web/reaching.lua` | the computer's side: addresses, and going the way again |
+| `lua/web/server.lua`, `reached` | what a device begins at, and the answers with their `ETag` |
+| `page/web/asking.js` | the page's side |
+| `lua/web/kept.lua`, `page/web/kept.js` | `both`: the old answer, then the new one; in a window only the new one |
+| `lua/picture/small.lua` | pictures in the size that they're shown in |
+
+### Things that give out things
+
+Neither project has this: their functions are fixed, and a thing is an id among what a function takes. The nearest is a mount in server-less, `app user 42 edit`: the way to a thing, and then its function. That is what we take, made from what was given out instead of written by hand.
+
+**The address of a thing is the way to it:** `home/list/Pictures/list/sea.jpg/file`. In a URL it's one part, percent-encoded, so that OpenAPI can describe `/{at}/list`.
+
+- **Which one in a list** says a field that the interface marks: `name = results.Key(String)` in a folder, an `id` for a mail, a message and a version, which they don't have yet. Without such a field a thing can be reached as long as the computer keeps the answer that it came in.
+- **The computer keeps the things that it gave lately, and may forget any of them.** Then it goes the way again. So nobody has to say when the page is done with a thing, and an address is still good after the program was started again.
+- **Nothing is overwritten that nobody has seen.** `at` ends in a short hash of the values that the thing was told with. If the way leads to one with other values, the call fails: "it was changed since". A list has no such values, so it's always as it is now.
+- **What a change gives** can't be reached a second time by doing it again. Its address begins with the call's, `calls/{key}/…`, and it's kept until the page has been gone for an hour. A Writing that isn't finished by then is given up. After a restart of the program: "look again".
+
+**An address alone gives no right.** It begins at what this device was handed, and counts only with the device's own path and key (`web.md`, section 7). So nobody can guess themselves to more than they were given, and what usually gives such addresses away, a history, a referrer, a log or a
+copied link, gives nothing away. *Not chosen:* a random address for each thing. It would be another one after each start, so nothing kept could be used again, and the computer would have to remember all of them. To show somebody a single folder, it's handed out as a new beginning of its own, with a path of its own.
+
+### When the line breaks
+
+Each call that isn't a GET has an `Idempotency-Key`, made by the page. The computer notes the key before it begins and the result after it, as the line does now with its numbers. A call that comes again gets the result that is there.
+
+| | |
+|---|---|
+| no connection to begin with | `not now` |
+| a GET breaks | asked again, then `not now` |
+| a change breaks | the page asks `GET calls/{key}`. The result, if there is one. `not now`, if the key never came. `unclear`, if it was begun and the program ended in between, or if nobody answers for a minute |
+| it takes longer than 5 s | 202, and the result comes over the WebSocket, so that long ones don't use up the six connections |
+| a follower | `interrupted`; then the page follows again by itself: `started`, with `can_have_missed_some` |
+
+Requests have no order among each other. The interfaces don't need one, as the next step begins when the last has told.
+
+### What a page keeps
+
+**The browser does it.** Each GET has an `ETag` and `Cache-Control: private, no-cache`: kept, and asked again each time. *Tried in Chromium and Firefox, without HTTPS, with the browser started again in between* [T]: `fetch` with `only-if-cached` gives the old answer without asking anybody, a list and a picture of 3 MB;
+asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safari: *not tried.*
+
+- **So a page shows the old answer at once, marked as old, and then the new one.** That is one function for the UI, which hears both. In a window it hears only the new one.
+- **What changed** is only the computer's business: it makes the answer anew and compares. No interface needs times, `MODSEQ` or sync tokens for that; those save something between the computer and a server.
+- **Pictures come in the size they're shown** from a function that takes a File and a size, read only, on the computer. So the page gives back an address and gets a small picture, which is kept like all else.
+- **Another version of our types** has another address, by a hash of the answer's type in the query, so nothing old is read wrongly. Bytes have none and stay.
+- **What is kept is what somebody looked at.** It lies in the browser's cache, no better protected than the device. What has a `results.Password` in it is `no-store`. **Whether what `results.Content` marks is kept** is one choice for each device, `devices:set_keeps_content`, and *the user hasn't decided yet what holds
+  without it:* until then it's `no-store`, and so are pictures, also the small ones. What counts is what is in the answer, not what its type could have.
+- **If the browser throws it away,** which it may do at any time, it's fetched again.
+- **A device that isn't let in any more** gets `Clear-Site-Data` with the refusal. That doesn't help if it never connects again.
+- **Without any connection** the page itself has to come from somewhere: a service worker with the page and its program, and nothing else. It needs HTTPS or `localhost`. At home without a certificate, a page that is open goes on showing what it has, but can't be opened.
+
+**What it costs,** measured in Chromium with 200 requests, beside the content itself [T]:
+
+| bytes up and down, for each | HTTP/2, as over `tailscale serve` | HTTP/1.1 |
+|---|---|---|
+| a GET, the first time | 97 + 50 | 609 + 185 |
+| asked again, nothing changed | 110 + 44 | 641 + 174 |
+| a change | 154 + 97 | 724 + 148 |
+
+*One folder with 12 pictures of 350 KB each, shown at 320 by 240, in Chromium* [T], if content may be kept: 87.5 KB when it's first opened, with all pictures; 2.7 KB after a reload, all of it there at once from the cache; 11.5 KB after one picture changed. If it may not, the pictures come again each time. Each time the computer reads and makes the small
+pictures anew, only to find that they are the same.
+
+A folder with 200 photos (made-up names, sizes and times) is 4.9 KB packed. Opened again: 0.2 KB. After one file changed: 4.9 KB again, as the list is another one; while it's open, `follow_changes` says the name, and that entry alone is about 0.4 KB. With 1,000 in one part it would be 23 KB, so a part has 200. A line of our own would save less than 0.2 KB for each call, and we'd have to build the cache, the comparing, resuming and the bytes beside it. That's why there is none.
+
+### The others, from the same description
+
+- **OpenAPI:** a path for each function of each type, `/{at}/list`. What it can't say is which `at` belongs to which type, other than in words.
+- **A command line:** the way is the words, `everything home list Pictures list`, as with server-less's mounts. `Destructive` asks first. Missing is only reading and printing the values.
+- **MCP:** a tool for each function of each type, which takes `at`. `readOnlyHint`, `idempotentHint` and `destructiveHint` are the three words above.
+
+Only HTTP is built now, as only the page needs it.
+
+### What is hard because of the interfaces
+
+- **`is_same_as` and `is_same_place` answer at once,** and from afar nothing can. With a `Key`, comparing is `==`, and lists in the UI, addresses and the log use the same. `is_same_place` is used by tests only.
+- **`Mail.read` gives all attachments with their content,** so a phone would get 20 MB to show a text. They need a `read` of their own, as a file in a chat has.
+- **`follow_progress` can be missing on a Running,** which a page can't know when it calls. It should always be there, and say nothing where nothing can be said.
+
 **Game** (`lua/games/game.lua`: Steam, run-game, itch through its butler, desktop entries, and games of this program such as minesweeper). `game.launch()` starts
 it, and all that takes, such as Steam's number, a path or nothing at all, is in the function. Nothing is there that games are handed to. What is known about a game (`About`)
 is something else than the game: one can know a cover and a playtime without having it, so `entry.game` is nil until it's installed. `launch` is `unclear` where nobody can see

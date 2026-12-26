@@ -2,8 +2,9 @@
 -- connection, no bodies in chunks. What could be understood in two ways is refused, as something else may stand in front.
 --
 --   http.read(text) -> request, or nil: more has to come. An error: this isn't one, or it's too long. rest: what came after it.
---     request: { method, path (without what is after "?"), headers (names in small letters), body, rest }
+--     request: { method, path (without what is after "?"), query (that), headers (names in small letters), body, rest }
 --   http.answer(status, headers, body, without_body) -> text; headers: a list of { name, value }
+--   http.decoded(text) -> a part of an address, without its percent signs
 --   http.takes(request, encoding) -> whether the answer may be packed that way
 --   http.cookies(request, name) -> all values of that name, as a stranger can add some
 local M = {}
@@ -13,10 +14,10 @@ local MOST = 16384
 M.MOST = MOST
 
 --: Header = { String, String }
---: Request = { method = String, path = String, headers = Map(String, String), body = String, rest = String }
+--: Request = { method = String, path = String, query = String, headers = Map(String, String), body = String, rest = String }
 
-local WORDS = { [101] = "Switching Protocols", [200] = "OK", [204] = "No Content", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
-	[405] = "Method Not Allowed", [421] = "Misdirected Request" }
+local WORDS = { [101] = "Switching Protocols", [200] = "OK", [204] = "No Content", [304] = "Not Modified", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
+	[405] = "Method Not Allowed", [409] = "Conflict", [421] = "Misdirected Request", [422] = "Unprocessable Content", [502] = "Bad Gateway", [503] = "Service Unavailable" }
 --: is(WORDS, Map(Number, String))
 
 function M.read(text)
@@ -47,7 +48,7 @@ function M.read(text)
 	if said then length = said:find("^%d%d?%d?%d?%d?$") and tonumber(said) or error("not a length", 0) end
 	if stop + 3 + length > MOST then error("a request that is too long", 0) end
 	if #text < stop + 3 + length then return nil end
-	return { method = method, path = target:match("^[^?]*") or "/", headers = headers, body = text:sub(stop + 4, stop + 3 + length),
+	return { method = method, path = target:match("^[^?]*") or "/", query = target:match("%?(.*)$") or "", headers = headers, body = text:sub(stop + 4, stop + 3 + length),
 		rest = text:sub(stop + 4 + length) }
 end
 --: is_function(M.read, { String }, { Optional(Request) })
@@ -63,10 +64,18 @@ function M.answer(status, headers, body, without_body)
 		if header[2]:find("[%z\1-\31\127]") then error("not a header's value", 0) end
 		out[#out + 1] = header[1] .. ": " .. header[2] .. "\r\n"
 	end
-	-- "No Content" doesn't say how long it is (RFC 9110, 8.6).
-	if status == 204 then out[#out + 1] = "Connection: close\r\n"
+	-- "No Content" doesn't say how long it is, and a 304 only of what the browser has already (RFC 9110, section 8.6).
+	if status == 204 or status == 304 then out[#out + 1] = "Connection: close\r\n"
 	elseif status ~= 101 then out[#out + 1] = ("Content-Length: %d\r\nConnection: close\r\n"):format(#body) end
 	return table.concat(out) .. "\r\n" .. (without_body and "" or body)
+end
+
+function M.decoded(text)
+	--: is(text, String)
+	return (text:gsub("%%(%x%x)", function(digits)
+		--: is(digits, String)
+		return string.char(tonumber(digits, 16) or 0)
+	end))
 end
 
 function M.takes(request, encoding)

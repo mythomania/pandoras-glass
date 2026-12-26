@@ -18,7 +18,7 @@ local M = {}
 --: Node = { what = What, called = String, from_byte = Number, to_byte = Number, name = Optional(results.Content(String)), is_wrong = Boolean, nodes = List(Node) }
 --: Problem = { from_byte = Number, to_byte = Number, message = results.Content(String) }
 --: Syntax = { tree = Node, problems = List(Problem) }
---: SyntaxReader = { language_name = String, read = Function({ results.Content(String), results.Told(Syntax) }, { results.Running }) }
+--: SyntaxReader = { language_name = String, read = results.ReadOnly(Function({ results.Content(String), results.Told(Syntax) }, { results.Running })) }
 
 function M.at(node, byte)
 	--: is(node, Node); is(byte, Number)

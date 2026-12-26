@@ -27,7 +27,7 @@ local M = {}
 --: FolderInside = { is = "folder", folder = folders.Folder, problems = List(String), loses_if_changed = List(results.Loss) }
 --: FilesInside = { is = "files", collection = collections.Collection, problems = List(String), loses_if_changed = List(results.Loss) }
 --: Inside = OneOf(OneContent, FolderInside, FilesInside)
---: Format = { name = String, recognize = Function({ files.File, results.Told(Boolean) }, { Running }), look_inside = Function({ files.File, results.Told(Inside) }, { Running }) }
+--: Format = { name = String, recognize = results.ReadOnly(Function({ files.File, results.Told(Boolean) }, { Running })), look_inside = results.ReadOnly(Function({ files.File, results.Told(Inside) }, { Running })) }
 
 function M.find_formats(formats, file, told)
 	--: is(formats, List(Format))

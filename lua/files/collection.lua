@@ -22,7 +22,7 @@ local M = {}
 
 --: local Running = results.Running
 --: NewFile = { content = results.Content(String), properties = List(property.Property) }
---: Collection = { find = Function({ List(property.Condition), results.Told(results.Part(files.File)) }, { Running }), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_property_names = Optional(Function({ results.Told(List(String)) }, { Running })) }
+--: Collection = { find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(files.File)) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_property_names = Optional(results.ReadOnly(Function({ results.Told(List(String)) }, { Running }))) }
 --: extends(Collection, finding.Findable(files.File))
 
 local function ask_for(steps, file, fail, next_)

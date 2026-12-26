@@ -24,6 +24,24 @@ end
 -- A type with a parameter that is written out, as each use of it is a thing of its own.
 local WRITING = "{ write = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), finish = Function({ results.Told(T) }, { results.Running }), give_up = Function({ results.Told(results.Nothing) }, { results.Running }) }"
 
+local MARKS = { ReadOnly = true, Idempotent = true, Destructive = true, Key = true }
+-- The same type without what results.ReadOnly and the others say, which is in `marks` of what they were around: { ReadOnly = true }
+local function unmarked(node)
+	if node.type == "Table" then for _, item in ipairs(node.items) do item.value = unmarked(item.value) end
+	elseif node.type == "Call" then
+		for i, one in ipairs(node.args) do node.args[i] = unmarked(one) end
+		local callee = node.callee
+		if callee.type == "Index" and callee.object.name == "results" and MARKS[callee.key.value] then
+			local inner = node.args[1]
+			inner.marks = inner.marks or {}
+			inner.marks[callee.key.value] = true
+			if inner.marks.ReadOnly and inner.marks.Destructive then error("both ReadOnly and Destructive", 0) end
+			return inner
+		end
+	end
+	return node
+end
+
 -- What marks.Shelf(Thing) is, written out: the text that the other module has for Shelf(T), with Thing for T. What that calls Mark(T) has to have a name here, too.
 local function written_out(parse, source, value, names, other_source, others)
 	local module, wanted, its = value.callee.object.name, value.callee.key.value, source:sub(value.args[1].from, value.args[1].to)
@@ -82,7 +100,7 @@ local function declared(parse, name, read, seen)
 				if value.type == "Call" and value.callee.type == "Index" and names[source:sub(value.from, value.to)] then
 					value = assert(parse(written_out(parse, source, value, names, read(required[value.callee.object.name]), required))).body[1].statements[1].values[1]
 				end
-				types[one.targets[1].name] = value
+				types[one.targets[1].name] = unmarked(value)
 				order[#order + 1] = one.targets[1].name
 			elseif one.type == "CallStatement" and one.call.callee.name == "extends" and one.call.args[1].type == "Name" and one.call.args[2].type == "Name" then
 				local own = one.call.args[1].name
@@ -204,6 +222,7 @@ function analyzed(own_declared)
 
 	self.fail, self.other_of, self.has_functions, self.named, self.of_results, self.function_of, self.is_thing, self.places_in, self.has_content, self.unwatched = fail, other_of, has_functions, named, of_results, function_of, is_thing, places_in, has_content, unwatched
 	self.is_listener = is_listener
+	function self.call_of(node) return call_of(node, aliases) end
 	local order = own_declared.order
 	-- What a function is: { does, type, given = node, gives = node, way = "called", "listed", "followed", "answered", "begun" or "compared", takes = node }
 	local calls = {}
@@ -277,6 +296,9 @@ function analyzed(own_declared)
 	self.calls, self.by_field, self.all_places = calls, by_field, all_places
 	return self
 end
+
+-- For other modules that are made of an interface, such as those of tools/carried.
+function M.analyze(parse, name, read) return analyzed(declared(parse, name, read, {})) end
 
 function M.write(parse, name, read)
 	local all_of_it = declared(parse, name, read, {})

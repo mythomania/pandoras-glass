@@ -16,6 +16,7 @@
 --       headers: instead of ours of the same name, for what a frame in the page shows (pages.framed); such a page can only be in a frame if they say so.
 --       status: 200 if it isn't said; 204 for an address that only tells us something, and leaves the browser where it is.
 --       A body can't contain scripts that a browser would run: only files are allowed as such.
+--     reached(device) -> what the device begins at, for web.reaching; or nil: it reaches nothing. All that they give out can be reached from there, at "to/…"
 --     things(device), stamp, records, is_going(): web.line's. devices, keep(list): what web.devices has as `saved` and `keep`
 --   server.origin(text) -> an address as a browser writes it, small and without the usual port, or nil if it isn't one of a whole name
 --   handing:invite() -> a link that lets one device in, once and for five minutes
@@ -25,11 +26,14 @@
 --   handing:stop(): ends all, and listens no more. Devices stay let in, for the next time
 local deflate = require("deflate")
 local devices_of = require("web.devices")
+local digests = require("things.digest")
 local frames = require("web.frames")
 local hash = require("web.hash")
 local http = require("web.http")
 local lines = require("web.line")
 local memories = require("bind.memory")
+local reaching = require("web.reaching")
+local results = require("results")
 
 local M = {}
 
@@ -43,12 +47,16 @@ local READ = 65536
 local MOST_CONNECTIONS = 128
 -- How long a request may take to come, an answer without any progress, and the other side to close (ms).
 local REQUEST_MS, STUCK_MS, CLOSE_MS = 10000, 30000, 2000
+-- How long something may take that was asked for, such as a folder of a far machine (ms).
+local ASKED_MS = 10 * 60 * 1000
 -- RFC 6455, section 1.3
 local HANDSHAKE = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 -- As long as browsers allow (seconds).
 local COOKIE_AGE = 400 * 24 * 3600
 -- What is shorter fits into a packet as it is (bytes).
 local PACKED_FROM = 1000
+-- A browser keeps it, and asks each time whether it's still the same.
+local KEPT = "private, no-cache"
 
 --: local Header = http.Header
 --: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
@@ -56,14 +64,18 @@ local PACKED_FROM = 1000
 --: Content = { type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
 --: First = Function({ List(String) }, { String })
 --: Options = { listen = Function({ Number, Function({ Connection }, {}) }, { Optional(Listener), Optional(String) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), random = Function({ Number }, { String }), log = Function({ String }, {}) }
---: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
+--: What = { name = String, port = Number, origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
-	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
+	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
 	{ "X-Content-Type-Options", "nosniff" }, { "Referrer-Policy", "no-referrer" }, { "Cross-Origin-Resource-Policy", "same-origin" },
 	{ "Cross-Origin-Opener-Policy", "same-origin" },
 }
 --: is(SAFE, List(Header))
+
+-- For what only the page's own program reads, and nobody opens. It's paid for with each of them.
+local SAFE_DATA = { { "X-Content-Type-Options", "nosniff" }, { "Cross-Origin-Resource-Policy", "same-origin" } }
+--: is(SAFE_DATA, List(Header))
 
 -- What a device gets that isn't let in. The word of a link stands after "#", which a browser sends to nobody, so it takes a script.
 local ENTRY = [[<!DOCTYPE html>
@@ -99,7 +111,7 @@ else if (kept && here.startsWith(kept)) keep(null);
 local Handing = {}
 Handing.__index = Handing
 
--- One connection. As a request comes; as "line", a WebSocket; or "ending": what is still to be sent goes out, and then
+-- One connection. As a request comes; "asked", while what it asked for is on its way; as "line", a WebSocket; or "ending": what is still to be sent goes out, and then
 -- the other side closes.
 local Visitor = {}
 Visitor.__index = Visitor
@@ -113,9 +125,13 @@ end
 
 local function close(self)
 	--: is(self, Visitor)
-	local line = self.line
+	local line, asked = self.line, self.asked
 	self.out, self.unsent = {}, 0
 	self.state = "over"
+	if asked then
+		self.asked = nil
+		asked.stop()
+	end
 	if line then
 		self.line = nil
 		line:gone()
@@ -186,19 +202,19 @@ local function hang_up(self, code)
 	finish(self)
 end
 
--- keep: whether a browser may.
-local function answer(self, status, more, body, without_body, keep, own)
+-- own: instead of ours of the same name. keep: whether a browser may for a year, without asking whether it's still the same; or how it may. Only the browser, not what stands between.
+local function answer(self, status, more, body, without_body, keep, own, safe)
 	--: is(self, Visitor)
 	--: is(status, Number)
 	--: is(more, List(Header))
 	--: is(body, String)
 	--: is(without_body, Optional(Boolean))
-	--: is(keep, Optional(Boolean))
+	--: is(keep, Optional(OneOf(Boolean, String)))
 	--: is(own, Optional(Map(String, String)))
-	-- For a year, without asking whether it's still the same; and only the browser, not what stands between.
-	local headers = { { "Cache-Control", keep and "private, max-age=31536000, immutable" or "no-store" } }
+	--: is(safe, Optional(List(Header)))
+	local headers = { { "Cache-Control", type(keep) == "string" and keep or keep and "private, max-age=31536000, immutable" or "no-store" } }
 	--: is(headers, List(Header))
-	for _, header in ipairs(SAFE) do headers[#headers + 1] = { header[1], own and own[header[1]] or header[2] } end
+	for _, header in ipairs(safe or SAFE) do headers[#headers + 1] = { header[1], own and own[header[1]] or header[2] } end
 	for _, header in ipairs(more) do headers[#headers + 1] = header end
 	self.state = "ending"
 	send(self, http.answer(status, headers, body, without_body))
@@ -302,6 +318,62 @@ local function has(list, text)
 	return false
 end
 
+-- What was asked for at "to/…", when it's there.
+local function give_reached(self, request, heard, may_keep)
+	--: is(self, Visitor)
+	--: is(request, http.Request)
+	--: is(heard, reaching.Answer)
+	--: is(may_keep, Boolean)
+	local headers, body = { { "Content-Type", heard.type } }, heard.body
+	--: is(headers, List(Header))
+	if heard.again_in_seconds then headers[2] = { "Retry-After", ("%d"):format(heard.again_in_seconds) } end
+	if not may_keep then
+		if #body >= PACKED_FROM and heard.type == "application/json" and http.takes(request, "gzip") then
+			headers[#headers + 1] = { "Content-Encoding", "gzip" }
+			body = self.handing.gzip(body)
+		end
+		return answer(self, heard.status, headers, body, nil, nil, nil, SAFE_DATA)
+	end
+	-- Of what is in it, however it's packed.
+	local tag = 'W/"' .. hash.hex(self.handing.digest(body)):sub(1, 32) .. '"'
+	headers[#headers + 1] = { "ETag", tag }
+	-- What a 304 leaves out stays as it was (RFC 9111, section 3.2).
+	if request.headers["if-none-match"] == tag then return answer(self, 304, headers, "", nil, KEPT, nil, {}) end
+	headers[#headers + 1] = { "Vary", "Accept-Encoding" }
+	if #body >= PACKED_FROM and heard.type == "application/json" and http.takes(request, "gzip") then
+		headers[#headers + 1] = { "Content-Encoding", "gzip" }
+		body = self.handing.gzip(body)
+	end
+	answer(self, heard.status, headers, body, nil, KEPT, nil, SAFE_DATA)
+end
+
+local function reach(self, request, device, at, name)
+	--: is(self, Visitor)
+	--: is(request, http.Request)
+	--: is(device, String)
+	--: is(at, String)
+	--: is(name, String)
+	local handing = self.handing
+	local beginnings, reached = handing.beginnings, handing.reached[device]
+	if not reached then
+		local begins = beginnings and beginnings(device)
+		if not begins then return plain(self, 404, "There is nothing here.") end
+		reached = reaching.new({ begins = begins, log = self.log })
+		handing.reached[device] = reached
+	end
+	self.state, self.ends = "asked", self.now_ms() + ASKED_MS
+	local asked = reached:get(at, name, request.query, function(heard)
+		self.asked = nil
+		if self.state ~= "asked" then return end
+		local may_keep = heard.status == 200 and (heard.holds == "nothing private" or heard.holds == "content" and handing.devices:keeps_content(device))
+		give_reached(self, request, heard, may_keep)
+	end)
+	if self.state == "asked" then
+		self.asked = asked
+		handing:soon()
+	end
+end
+
 local function respond(self, request)
 	--: is(self, Visitor)
 	--: is(request, http.Request)
@@ -359,7 +431,16 @@ local function respond(self, request)
 	if request.path == "/enter.js" then return give(200, "text/javascript; charset=utf-8", ENTER) end
 	if request.path == "/" then return give(200, "text/html; charset=utf-8", ENTRY) end
 	-- The same for a path that a device has and for one that nobody has.
-	if not device then return give(403, "text/html; charset=utf-8", ENTRY) end
+	if not device then
+		-- What it has kept from before it was ended goes.
+		if own ~= "" then return answer(self, 403, { { "Content-Type", "text/html; charset=utf-8" }, { "Clear-Site-Data", '"cache"' } }, ENTRY, without_body) end
+		return give(403, "text/html; charset=utf-8", ENTRY)
+	end
+	local at, name = path:match("^/to/([^/]+)/?([%w_]*)$")
+	if at and name then
+		if without_body then return plain(self, 405, "This can only be asked for.") end
+		return reach(self, request, device, http.decoded(at), name)
+	end
 	local id = device
 	local content = handing.content(path, id, function(asked) return handing.line:first(id, asked) end)
 	-- What gave it may have ended the device.
@@ -378,6 +459,8 @@ function Visitor:ready()
 	-- Closed, or lost on the way, as happens with each phone. Its page tries again.
 	if not got then return close(self) end
 	if got == "" then return end
+	-- One request for each connection, so what comes after it isn't one.
+	if self.state == "asked" then return end
 	if self.state == "line" then
 		self.reader:add(got)
 		-- Nothing more is read until the line has taken what is here.
@@ -423,10 +506,11 @@ local function accept(self, connection)
 	if #self.visitors >= MOST_CONNECTIONS then return connection:close() end
 	local now, out = self.now_ms(), {}
 	--: is(out, List(String))
-	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil,
+	local one = setmetatable({ handing = self, connection = connection, state = "request", text = "", reader = frames.new(self.memory, MOST), line = nil, asked = nil,
 		device = nil, out = out, at = 0, unsent = 0, moved = now, is_line = false, is_full = false, ends = now + REQUEST_MS, mode = nil,
 		now_ms = self.now_ms, log = self.log }, Visitor)
 	--: is(one.line, Optional(lines.Connection))
+	--: is(one.asked, Optional(results.Running))
 	--: is(one.device, Optional(String))
 	--: is(one.mode, Optional(String))
 	self.visitors[#self.visitors + 1] = one
@@ -498,12 +582,22 @@ function Server:hand_out(what)
 	local devices = devices_of.new({ random = o.random, now_ms = o.now_ms, unix_time = o.unix_time, saved = what.devices, keep = what.keep })
 	local packed = {}
 	--: is(packed, Map(String, String))
+	local reached = {}
+	--: is(reached, Map(String, reaching.Reached))
+	local function digest(text)
+		--: is(text, String)
+		local bytes, sum = o.memory.Bytes(max(1, #text)), digests(o.memory)
+		bytes:put(0, text)
+		sum.add(bytes, #text)
+		return sum.finish()
+	end
+	--: is_function(digest, { String }, { String })
 	local run, soon = function() end, function() end
 	--: is(run, Function({}, {}))
 	--: is(soon, Function({}, {}))
 	local function on_time() run() end
 	local line = lines.new({ things = what.things, stamp = what.stamp, now_ms = o.now_ms, log = o.log, soon = function() soon() end, records = what.records, is_going = what.is_going })
-	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, packed = packed,
+	local one = setmetatable({ listener = listener, origins = origins, hosts = hosts, visitors = visitors, devices = devices, line = line, content = what.content, gzip = deflate(o.memory).gzip, digest = digest, beginnings = what.reached, reached = reached, packed = packed,
 		cookie = "key-" .. what.name, port = listener.port, is_over = false, is_soon = false, turn = on_time, wake = o.wake, memory = o.memory, now_ms = o.now_ms,
 		log = o.log }, Handing)
 	run, soon = function() turn(one) end, function() one:soon() end
@@ -529,6 +623,7 @@ function Handing:finish(id)
 	--: is(id, String)
 	self.devices:finish(id)
 	self.line:forget(id)
+	self.reached[id] = nil
 	-- Also a page or a file that is on its way.
 	for _, one in ipairs(visitors_of(self)) do
 		if one.device == id and not one.is_line then close(one) end

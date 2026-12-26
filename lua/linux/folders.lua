@@ -23,8 +23,9 @@ local named_texts = require("files.named_texts")
 local property = require("finding.property")
 local results = require("results")
 local sockets = require("linux.sockets")
+local watching = require("linux.watching")
 
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), watch = Optional(Function({ String, Function({ String, String }, {}) }, { Optional(Function({}, {})), Optional(String) })) }
+--: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), watch = Optional(Function({ String, watching.Heard }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value

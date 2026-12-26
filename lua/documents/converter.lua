@@ -28,7 +28,7 @@ local M = {}
 --: Citing = { entries = results.Content(String), style = Optional(String) }
 --: Order = { original = documents.Original, target = Target, title = Optional(results.Content(String)), look = Optional(documents.Original), has_contents = Boolean, has_numbered_headings = Boolean, citing = Optional(Citing), pictures = Optional(folders.Folder) }
 --: Converted = { content = results.Content(String), format = documents.Format, is_checked = Boolean }
---: Converter = { sources = List(documents.Format), targets = List(Target), convert = Function({ Order, results.Told(results.WithLosses(Converted)) }, { results.Running }) }
+--: Converter = { sources = List(documents.Format), targets = List(Target), convert = results.ReadOnly(Function({ Order, results.Told(results.WithLosses(Converted)) }, { results.Running })) }
 
 function M.target(converter, format)
 	--: is(converter, Converter); is(format, documents.Format)
