@@ -17,6 +17,7 @@ local json = require("web.json")
 local languages = require("writing.languages")
 local looks = require("ui.looks")
 local results = require("results")
+local pieces = require("text.pieces")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
 local typing = require("ui.typing")
@@ -59,16 +60,16 @@ local function open(around, coloring, join, told)
 		-- given in pieces, which it shares with what is typed as far as possible, so that comparing the two is cheap.
 		local in_file, is_comparing = fields.version(given), false --: is(is_comparing, Boolean)
 		-- The colors of an earlier version of the text; nil: it has none.
-		local colors_of = nil --: is(colors_of, Optional(Function({ String }, { colorers.Colored })))
+		local colors_of = nil --: is(colors_of, Optional(Function({ String }, { Optional(colorers.Colored) })))
 		local function show_difference()
 			if field then field:compare(in_file, nil, colors_of and colors_of(given) or nil) end
 		end
 		local function now_given(text, content)
-			--: is(text, String); is(content, Optional(fields.Version))
+			--: is(text, String); is(content, Optional(pieces.Pieces))
 			given, in_file = text, content or fields.version(text)
 			if is_comparing then show_difference() end
 		end
-		--: is_function(now_given, { String, Optional(fields.Version) }, {})
+		--: is_function(now_given, { String, Optional(pieces.Pieces) }, {})
 		local function is_changed() return field ~= nil and not field:is_at(in_file) end
 		--: is_function(is_changed, {}, { Boolean })
 		local function wrong(why)
