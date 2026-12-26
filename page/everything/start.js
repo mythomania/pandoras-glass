@@ -93,7 +93,8 @@ const blank = { address: address_of('<svg xmlns="http://www.w3.org/2000/svg" wid
 /** @type {Map<string, Picture>} */
 const checkers = new Map();
 
-const person = { rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size }) };
+/** Texts are as large as the fonts of the settings make them; the browser has the rest. @param {() => Seen} seen */
+const person_of = (seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) });
 
 const carrying = side();
 /** @param {Thing} part */
@@ -318,7 +319,7 @@ const program = {
 	},
 	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { most: shipped.most_buttons, changes: shipped.changes, groups: shipped.groups }, first_slots: shipped.slots, layout: arounds.nothing,
 	doing,
-	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
+	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
 	open: ({ at }) => go(at), find: (from) => find(from),
 	go_to_symbol(from) {
 		const field = from.text(), list = field && symbols.listed(field, (place) => field.show_place(place));

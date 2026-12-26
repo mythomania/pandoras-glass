@@ -1,5 +1,6 @@
 -- What a font face says of itself: its families, style and languages.
 local lang = require("text.language")
+local memories = require("bind.memory")
 
 --: Name = { id = Number, language = String, text = String }
 --: Face = { names = Method({}, { List(Name) }), meta = Method({ String }, { Optional(String) }) }
@@ -31,6 +32,15 @@ local CODEPAGES = {
 	[0] = "Latn", [1] = "Latn", [2] = "Cyrl", [3] = "Grek", [4] = "Latn", [5] = "Hebr", [6] = "Arab", [7] = "Latn",
 	[8] = "vi", [16] = "th", [17] = "ja", [18] = "zh-Hans", [19] = "ko", [20] = "zh-Hant", [21] = "ko",
 }
+
+-- Whether all letters of a face are as wide as each other, by what it says of itself. os2: as for M.names. pitch: isFixedPitch of its post table, or nil.
+function M.is_fixed(os2, pitch)
+	--: is(os2, Optional(String)); is(pitch, Optional(memories.View))
+	if pitch then for i = 0, pitch:size() - 1 do if pitch:get(i) ~= 0 then return true end end end
+	-- PANOSE: Latin text, monospaced.
+	return os2 ~= nil and os2:byte(33) == 2 and os2:byte(36) == 9
+end
+--: is_function(M.is_fixed, { Optional(String), Optional(memories.View) }, { Boolean })
 
 -- A face's families (English first), English style name and declared
 -- languages ({ [tag] = strength: 3 meta design language, 2 localized

@@ -247,7 +247,7 @@ function Pool:draw(list, changed, w, h, scale, done)
 	--: is(changed, List(region.Rect))
 	--: is(done, pictures.Done)
 	local card, dmabuf = self.card, self.dmabuf
-	if card and dmabuf then dmabuf:prepare(card) end
+	if card and dmabuf then dmabuf:prepare(card) elseif card then card:prefer(nil, nil) end
 	local writer = card and card:writer()
 	local stays = card and dmabuf and writer and dmabuf:works(card, w, h)
 	local b = self:take(w, h, stays and writer or nil)

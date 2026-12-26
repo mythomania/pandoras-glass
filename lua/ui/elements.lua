@@ -13,8 +13,9 @@ local M = {}
 -- The user's preferences.
 --   style(size, weight): a text style, scaled by the user's text size. weight: 400 if nil; any other is an error unless has_weights is true.
 --   lettered(size, letters): the same in another font: "fixed" for monospace, or a family name. nil if unavailable.
+--   em: the length that looks are measured in: the height of normal text without the factor of the user's fonts. nil: that of style(16).
 --   rtl: right-to-left. dark: prefers dark colors. still: prefers reduced motion. no_hover: no pointer that can hover. Nothing detects these last three yet.
---: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), lettered = Optional(Function({ Number, String }, { Optional(layouts.Wanted) })), has_weights = Optional(Boolean), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
+--: Person = { em = Optional(Number), style = Function({ Number, Optional(Number) }, { layouts.Wanted }), lettered = Optional(Function({ Number, String }, { Optional(layouts.Wanted) })), has_weights = Optional(Boolean), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
 
 -- An arrangement asks children for their widths, measures them in the available room and places them.
 -- over, under: how far a view can scroll beyond its first and last item. x: the horizontal position (place.At); horizontally scrolling arrangements store it there, others get nil.
@@ -52,9 +53,10 @@ local M = {}
 --: Shows = { wraps = Boolean, guides = Boolean, spaces = Boolean, same = Boolean, place = Boolean, place_stays = Boolean }
 --: Text = { kind = "text", shows = Optional(Shows), key = Optional(String), is = Optional(controls.Is), text = String, marks = Optional(List(colorer.Mark)), style = layouts.Wanted, color = Number, editor = Optional(editor.Editor), stamp = Optional(Number), colors = Optional(Map(String, Number)), colored = Optional(Number), numbers = Optional(Number), selection = Optional(Number), selection_line = Optional(Number), caret = Optional(Number), across = Optional(bars.Bar), wide = Optional(Boolean), whole = Optional(Boolean), halo = Optional(display.Halo) }
 -- draw(list, w, h, args, status): called again only if draw, args, the size or the status changed, so draw must not be a function created in the part. w, h: 0 for all available space.
+-- ground: it's the background of what stands on it, a rectangle with corners of that radius. In a popup, what lies behind it is changed as the look says (backdrop.behind).
 -- parted: it gets the visible area and is called again when that changes.
 --: Draw = Function({ display.DisplayList, Number, Number, List(Number), Status }, {})
---: Drawing = { kind = "drawing", key = Optional(String), is = Optional(controls.Is), draw = Draw, args = List(Number), w = Number, h = Number, parted = Optional(Boolean) }
+--: Drawing = { kind = "drawing", key = Optional(String), is = Optional(controls.Is), draw = Draw, args = List(Number), w = Number, h = Number, parted = Optional(Boolean), ground = Optional(Number) }
 -- one: treated as the same as the element inside that has `is`: presses anywhere in the group reach it, and drawings in the group get its status. felt: ui.state tracks whether the
 -- pointer is over it, although it has no `is`.
 -- clip: cuts off content at the group's box, minus a border on all sides and with rounded corners. Drawings that are direct children aren't clipped.

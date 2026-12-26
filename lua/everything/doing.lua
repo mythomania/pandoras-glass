@@ -617,7 +617,8 @@ function M.new(o)
 	local function again(data)
 		--: is(data, Json)
 		local f = values.fields(data)
-		local kind = values.text(f.is)
+		-- A View's own changes don't have it.
+		local kind = f.is
 		-- Earlier versions of the program didn't store it.
 		local function told_by(value) return type(value) == "string" and value ~= "" and value or nil end
 		--: is_function(told_by, { Optional(Json) }, { Optional(String) })

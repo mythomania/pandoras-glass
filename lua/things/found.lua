@@ -32,7 +32,7 @@ local M = {}
 
 -- is_done: whether it's all of it. A reader is told when that changes, or when there is more. ids(): all that count() has now, in their order,
 -- for who wants every one of them: far faster than key_at for each, but with very many it takes a while
---: Result = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), is_done = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_far = Optional(Boolean), stays = Optional(Function({ String }, { Optional(String), Boolean })) }
+--: Result = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), letters = Optional(Function({ String }, { Optional(String) })), is_done = Function({}, { Boolean }), ids = Function({}, { List(String) }), is_far = Optional(Boolean), stays = Optional(Function({ String }, { Optional(String), Boolean })) }
 --: extends(Result, controls.Source)
 --: Try = Function({ Number }, { Optional(Boolean) })
 --: Link = { field = String, id = String }

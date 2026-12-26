@@ -892,8 +892,8 @@ What no rule is about: how long drawing takes, and mistakes in the driver.
 
 ### What is built
 
-**Windows and popups can be drawn by a driver in software, and nothing has run on a real card yet.** `draws_on` of `linux.system` says who draws: "card", "software" or, as it is without it, the processor. The processor draws until the card's process is ready, and
-takes over again when that ends; then it's started anew, up to five times.
+**Windows and popups can be drawn by a graphics card.** It has only run on the built-in graphics of a Ryzen 9 9900X (Mesa's RADV) and on software drivers. The processor draws until the card's process is ready, and
+takes over again when that ends. Then it's started again after 1 s, and after four times as long each time, up to five times. A process that worked for ten minutes starts this count anew.
 
 Of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
 
@@ -921,7 +921,29 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 | `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
 | `lua/gpu/card.lua` | calls Vulkan |
 
-**Turning it on:** `DRAWS_ON=card` in the environment of any program here, or `DRAWS_ON=software` for a software Vulkan driver. Without it, the processor draws.
+**Which card draws** is `graphics_card` in `look.json`, and applies at once:
+
+| | |
+|---|---|
+| `"none"` | the processor draws. The default |
+| `"auto"` | the card that the compositor uses, which it names with `zwp_linux_dmabuf_v1`, version 4. Otherwise the first one with a connected screen |
+| `"1002:13c0"` | the card with this PCI ID |
+
+- **No other card is ever used instead.** If the chosen one is missing or fails, the window says so and the processor draws.
+- **Cards are listed from `/sys/class/drm`** (`lua/gpu/cards.lua`), as drivers open every card they know to list them. The process of the card can only open the files of the chosen one in `/dev/dri`, and only loads Vulkan drivers that fit the kernel's.
+- **`DRAWS_ON` in the environment** overrides the setting, with the same values. `DRAWS_ON=software` uses a Vulkan driver that calculates on the processor.
+
+**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all. Pixels that are written again, such as those of a film, are noted in `draw/rewritten.lua`, so that the card gets them again.
+
+Measured on the built-in graphics, in a private sway on the same card, 1920×1080, with 4 cores while other programs used the computer (2026-12):
+
+| | graphics card | processor |
+|---|---|---|
+| zooming into a JPEG of 11 megapixels: from the input to the first new picture, median and 90 % | 9 ms, 15 ms | 81 ms, 106 ms |
+| scrolling a long text, the same | 12 ms, 21 ms | 9 ms, 17 ms |
+| a film of 3840×2160 at 60 per second, shown at 1728×972: pictures per second, with those of the controls | 58 | 63 |
+
+For scrolling and films, the card adds a wait of 3 to 5 ms per picture until it's done. Longer pauses came from the program itself: collecting garbage took 0.1 s during scrolling and films, and now waits for a pause of 0.4 s, or at most 10 s (`lua/ui/window.lua`).
 
 **Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
 
@@ -929,7 +951,8 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 
 **Not tested yet:**
 
-- any real graphics card, and with that tiled buffers (format modifiers other than linear) and version 4 of `zwp_linux_dmabuf_v1`, which names the compositor's card
+- cards other than the built-in one of the 9900X
+- a card that hangs. Ending its process while a text was scrolled went well: the processor drew the next picture, and a new process took over a second later
 
 Simpler than designed above, for now:
 

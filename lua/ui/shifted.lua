@@ -82,6 +82,10 @@ local function shift(into, ops, x, y)
 				local u, v = at(px - x, py - y)
 				return u + x, v + y
 			end, op.is_moving)
+		elseif op.kind == "filtered" then
+			local list, edge = display.new(), op.edge
+			shift(list, op.own.ops, x, y)
+			into:filter(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, op.how, { x = edge.x + x, y = edge.y + y, w = edge.w, h = edge.h })
 		else
 			local map, cut, list = op.map, op.cut, display.new()
 			-- If the group has a map, only the map is changed.

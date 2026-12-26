@@ -307,8 +307,10 @@ return function(hb, memory)
 
 	-- A face at a scale (see Units), optionally at variation axis values in
 	-- design-space coordinates, e.g. { wght = 700, wdth = 87.5 }.
-	function M.font(face, scale, variations, synthetic)
+	-- features: OpenType features by their four letters, on (1), off (0) or a number that chooses among several, for all text that is shaped with it.
+	function M.font(face, scale, variations, synthetic, features)
 		--: is(face, Face)
+		--: is(features, Optional(Map(String, Number)))
 		--: is(synthetic, Optional(Synthetic))
 		--: is(variations, Optional(Variations))
 		local tags = {}
@@ -318,8 +320,21 @@ return function(hb, memory)
 			list:set_tag(i - 1, tag(t))
 			list:set_value(i - 1, variations and variations[t] or 0)
 		end
+		local names, wanted = {}, nil --: is(names, List(String)); is(wanted, Optional(c.hb_feature_t))
+		for t in pairs(features or {}) do names[#names + 1] = t end
+		if #names > 0 then
+			table.sort(names)
+			local all = new.hb_feature_t(#names)
+			for i, t in ipairs(names) do
+				all:set_tag(i - 1, tag(t))
+				all:set_value(i - 1, features and features[t] or 0)
+				all:set_start(i - 1, hb.HB_FEATURE_GLOBAL_START)
+				all:set_end(i - 1, hb.HB_FEATURE_GLOBAL_END)
+			end
+			wanted = all
+		end
 		local font = make_font(face.hb, scale, list, synthetic)
-		return setmetatable({ hb = font, face = face, of = face.hb, scale = scale, variations = list, synthetic = synthetic, by_glyph = {}, kept = 0 }, Font)
+		return setmetatable({ hb = font, face = face, of = face.hb, scale = scale, variations = list, synthetic = synthetic, features = wanted, by_glyph = {}, kept = 0 }, Font)
 	end
 
 	-- What draws a glyph: a font, and the glyph's number in it. Those of a face that is split have only that one.
@@ -447,7 +462,7 @@ return function(hb, memory)
 		end
 		hb.hb_buffer_set_cluster_level(buffer, hb.HB_BUFFER_CLUSTER_LEVEL_MONOTONE_GRAPHEMES)
 		hb.hb_buffer_guess_segment_properties(buffer)
-		hb.hb_shape(font, buffer, nil)
+		hb.hb_shape(font, buffer, self.features)
 		if not hb.hb_buffer_allocation_successful(buffer) then error("harfbuzz: out of memory") end
 		local infos, positions = hb.hb_buffer_get_glyph_infos(buffer), hb.hb_buffer_get_glyph_positions(buffer)
 		if not infos or not positions then return end

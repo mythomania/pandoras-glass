@@ -48,7 +48,14 @@ M.BASE = [[
 		text-align: inherit;
 	}
 	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
-	pre, textarea[data-letters="fixed"] { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
+	/* The variables are the fonts of the settings, if the page has any. */
+	pre, textarea[data-letters="fixed"] {
+		--font-size: var(--code-size, 1);
+		font: var(--code-weight, 400) calc(1em * var(--code-ratio, 1)) var(--code-font, ui-monospace, monospace);
+		font-feature-settings: var(--code-features, normal);
+		font-variation-settings: var(--code-axes, normal);
+		tab-size: 4;
+	}
 	/* An outline isn't possible here, so there are only lines above and below. */
 	::selection { background: var(--chosen-text, color-mix(in srgb, currentcolor 25%, transparent)); text-decoration: underline overline 1px var(--chosen-text-line, transparent); }
 
@@ -777,7 +784,7 @@ local function said(on, w, name, kind, first)
 			if SCROLLS[kind] then out[#out + 1] = "align-content: start" end
 		end
 	end
-	if w.size then out[#out + 1] = "font-size: " .. rem(w.size) end
+	if w.size then out[#out + 1] = "font-size: calc(var(--font-size, 1) * " .. rem(w.size) .. ")" end
 	if w.weight then out[#out + 1] = ("font-weight: %d"):format(w.weight) end
 	if w.color then out[#out + 1] = "color: " .. color(on, w.color) end
 	local halo = w.halo

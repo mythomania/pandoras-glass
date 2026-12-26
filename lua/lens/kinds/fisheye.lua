@@ -4,11 +4,14 @@ local lenses = require("lens.lens")
 
 local sqrt = math.sqrt
 
-local M = { id = "fisheye", label = "Fisheye", words = "lens distort zoom", clicks = "through", amount = { first = 3, least = 1.25, most = 8 }, at = function(x, y, r, amount)
+local kind = { id = "fisheye", label = "Fisheye", words = "lens distort zoom", clicks = "through", amount = { first = 3, least = 1.25, most = 8 }, at = function(x, y, r, amount)
 	local far = sqrt(x * x + y * y) / r
 	local by = far < 1 and 1 / (1 + (amount - 1) * (1 - far)) or 1
 	return x * by, y * by
 end }
---: is(M, lenses.Kind)
+--: is(kind, lenses.Kind)
+
+local M = {}
+M.kind = kind
 
 return M

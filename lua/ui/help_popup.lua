@@ -12,6 +12,7 @@ local field_help = require("ui.field_help")
 local fields = require("ui.field")
 local marked_up = require("ui.marked_up")
 local markings = require("ui.marking")
+local behinds = require("backdrop.behind")
 local nears = require("ui.near")
 local typing = require("ui.typing")
 local windows = require("window.window")
@@ -118,7 +119,7 @@ local function described(o, help, popup, read)
 	end
 	-- Fixes stand next to what they fix, however long the explanation is.
 	for _, one in ipairs(explaining) do children[#children + 1] = one end
-	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round } }, { kind = "group", arrange = PARTS, children = children } } }
+	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = PARTS, children = children } } }
 end
 --: is_function(described, { Options, field_help.Help, field_help.Popup, Read }, { elements.Element })
 
@@ -182,6 +183,12 @@ function Popup:event(e)
 	return near ~= nil and near:event(e)
 end
 --: is_function(Popup.event, { Popup, windows.Event }, { Boolean })
+
+function Popup:backs(out)
+	--: is(out, List(behinds.Back))
+	local near = self.near
+	if near then near:backs(out) end
+end
 
 function Popup:is_drawn()
 	local near = self.near
