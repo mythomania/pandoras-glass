@@ -53,12 +53,17 @@ local function plain(memory, image)
 end
 --: is_function(plain, { memories.Memory, raster.Image }, { raster.Image })
 
--- The angle from the bottom to the top of what a camera of the file sees, or nil for one that can't be stood at.
+-- The angle from the bottom to the top of what a camera of the file sees, and half of the height that an orthographic
+-- one shows (0 for one with perspective, which gets the free camera's angle for when it's let go of). nil for one that
+-- can't be stood at.
 local function field_of(camera)
 	--: is(camera, scenes.Camera)
-	if camera.kind == "perspective" then return camera.vertical_field_of_view else return nil end
+	if camera.kind == "perspective" then return camera.vertical_field_of_view, 0 end
+	local half = camera.half_height
+	if half > 0 and half < math.huge then return cameras.FIELD, half end
+	return nil, 0
 end
---: is_function(field_of, { scenes.Camera }, { Optional(Number) })
+--: is_function(field_of, { scenes.Camera }, { Optional(Number), Number })
 
 local function cameras_of(scene)
 	--: is(scene, scenes.Scene)
@@ -66,10 +71,10 @@ local function cameras_of(scene)
 	if #scene.cameras == 0 then return out end
 	local matrices = scenes.calculate_world_matrices(scene)
 	for index, camera in ipairs(scene.cameras) do
-		local field = field_of(camera)
+		local field, half = field_of(camera)
 		for at, node in ipairs(scene.nodes) do
 			if field and node.camera == index then
-				out[#out + 1] = { name = camera.name ~= "" and camera.name or "Camera " .. index, field = field, pose = matrices[at] or node.matrix }
+				out[#out + 1] = { name = camera.name ~= "" and camera.name or "Camera " .. index, field = field, pose = matrices[at] or node.matrix, half = half }
 				break
 			end
 		end

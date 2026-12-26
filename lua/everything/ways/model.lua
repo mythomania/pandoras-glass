@@ -55,9 +55,25 @@ end
 local function view_json(view)
 	--: is(view, cameras.View)
 	return { is = "object", fields = { x = view.target[1] or 0, y = view.target[2] or 0, z = view.target[3] or 0, yaw = view.yaw, pitch = view.pitch, distance = view.distance,
-		field = view.field } }
+		field = view.field, half = view.half or 0 } }
 end
 --: is_function(view_json, { cameras.View }, { Json })
+
+-- How near and how far a view can be, in diagonals of the box around the scene. Zooming in stops at the nearest.
+local NEAREST, FARTHEST = 1e-6, 1e6
+-- Zooming out stops where the picture is this many diagonals high, so that the scene is still a point of a few pixels.
+local WIDEST = 200
+
+-- What look.json says of the light ("model"), as a Projection has it. The usual one comes from behind the left
+-- shoulder of someone who looks at the front of the scene, 48 degrees above the ground.
+local LIGHT_SIDE, LIGHT_HEIGHT, LIGHT, ABOVE, BELOW = -33.7, 48, 0.8, 0.35, 0.15
+local function light_of(set)
+	--: is(set, Map(String, Number))
+	local side, height = (set.light_side or LIGHT_SIDE) * pi / 180, (set.light_height or LIGHT_HEIGHT) * pi / 180
+	local around = set.around or 1
+	return { math.sin(side) * math.cos(height), math.sin(height), math.cos(side) * math.cos(height), LIGHT * (set.light or 1), ABOVE * around, BELOW * around }
+end
+--: is_function(light_of, { Map(String, Number) }, { List(Number) })
 
 -- The view that was stored, if it is one for a box with this diagonal.
 local function view_of(saved, size)
@@ -68,8 +84,11 @@ local function view_of(saved, size)
 		local yaw, pitch, distance, field = values.number(f.yaw), values.number(f.pitch), values.number(f.distance), values.number(f.field)
 		-- NaN isn't as large as itself.
 		for _, one in ipairs({ target[1] or 0, target[2] or 0, target[3] or 0, yaw }) do if one ~= one or math.abs(one) == math.huge then return nil end end
-		if not (distance > size * 1e-6 and distance < size * 1e6 and field > 0.01 and field < pi - 0.01 and math.abs(pitch) < pi / 2) then return nil end
-		local view = { target = target, yaw = yaw, pitch = pitch, distance = distance, field = field, pose = nil }
+		if not (distance > size * NEAREST and distance < size * FARTHEST and field > 0.01 and field < pi - 0.01 and math.abs(pitch) < pi / 2) then return nil end
+		-- A view stored before there were orthographic ones has none.
+		local half = f.half and values.number(f.half) or 0
+		if not (half >= 0 and half < size * FARTHEST) or half > 0 and not (half > size * NEAREST) then return nil end
+		local view = { target = target, yaw = yaw, pitch = pitch, distance = distance, field = field, pose = nil, half = half > 0 and half or nil }
 		--: is(view, cameras.View)
 		return view
 	end)
@@ -97,6 +116,8 @@ function M.new(o)
 			-- wanted: the size in device pixels that the element has. took_ms: the last frame at full size.
 			local wanted_w, wanted_h, is_drawing, is_stale, is_moving, took_ms = 0, 0, false, false, false, 0
 
+			-- The light of the last picture that was asked for.
+			local lit = {} --: is(lit, List(Number))
 			local function request()
 				local now, seen = showing, view
 				if not now or not seen or is_closed or wanted_w < 1 or wanted_h < 1 then return end
@@ -109,7 +130,10 @@ function M.new(o)
 				local w, h = max(1, floor(wanted_w / by)), max(1, floor(wanted_h / by))
 				is_drawing, is_stale = true, false
 				local began = o.now_ms()
-				now.draw(cameras.project(seen, w, h, now.least, now.most), w, h, function(is_new, stops)
+				local projection = cameras.project(seen, w, h, now.least, now.most)
+				lit = light_of(around.seen("model", around.thing).model)
+				projection.light = lit
+				now.draw(projection, w, h, function(is_new, stops)
 					is_drawing = false
 					if is_closed then return end
 					if is_new then
@@ -177,10 +201,14 @@ function M.new(o)
 			local size_w, size_h = 1, 1
 			local function zoom_at(by, x, y)
 				--: is(by, Number); is(x, Number); is(y, Number)
-				local seen = view
-				if not seen then return end
+				local seen, now = view, showing
+				if not seen or not now then return end
+				local new = cameras.zoom(seen, by, (2 * x - size_w) / size_h, (2 * y - size_h) / size_h)
+				local away, size = new.half or new.distance, cameras.measure(now.least, now.most)
+				local shown = 2 * (new.half or new.distance * math.tan(new.field / 2))
+				if not (away > size * NEAREST) or by < 1 and not (shown < size * WIDEST) then return end
 				moved()
-				look(cameras.zoom(seen, by, (2 * x - size_w) / size_h, (2 * y - size_h) / size_h))
+				look(new)
 			end
 			--: is_function(zoom_at, { Number, Number, Number }, {})
 			local is = { role = "img", name = around.thing.name, focusable = true, asks = true, point = function(p)
@@ -202,7 +230,7 @@ function M.new(o)
 				if not now or not camera then return end
 				standing = index
 				noted:wrote("camera")
-				look(cameras.stand(camera.pose, camera.field, now.least, now.most))
+				look(cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil))
 			end
 			--: is_function(stand, { Number }, {})
 			local function reset()
@@ -259,8 +287,14 @@ function M.new(o)
 					return noted:wrote("says")
 				end
 				showing = now
-				local first = cameras.frame(now.least, now.most)
-				opening, view = first, view_of(around.saved, cameras.measure(now.least, now.most)) or first
+				local set = around.seen("model", around.thing).model
+				local angle = set.field
+				local first, camera = cameras.frame(now.least, now.most, angle and angle * pi / 180), opened.cameras[1]
+				local stored = view_of(around.saved, cameras.measure(now.least, now.most))
+				opening, view = first, stored or first
+				if camera and not stored and set.file_camera ~= 0 then
+					standing, view = 1, cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil)
+				end
 				now.changed(function()
 					noted:wrote("says")
 					request()
@@ -271,6 +305,14 @@ function M.new(o)
 
 			told({ page = function()
 				local name = around.thing.name
+				-- look.json may have changed the light.
+				local light = light_of(around.seen("model", around.thing).model)
+				for i = 1, 6 do
+					if light[i] ~= lit[i] and #lit > 0 then
+						request()
+						break
+					end
+				end
 				return { title = name, look = around.seen("model", around.thing).picture(behind()), top = {}, main = { kind = "document", key = "model", document = "model", label = name } }
 			end, documents = function() return document end, size = function(w, h)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)

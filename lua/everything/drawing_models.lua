@@ -114,7 +114,7 @@ function M.new(o)
 			kept.list[#kept.list + 1] = one
 			watch()
 			local all = {} --: is(all, List(views.Camera))
-			for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose } end
+			for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
 			local read = { id = id, cameras = all, lacks = lacks_of(opened.lacks) } --: is(read, views.Read)
 			told(results.done(read))
 		end)
@@ -147,10 +147,10 @@ function M.new(o)
 		local now = one and one.shown
 		if not one or not now then return results.later(tools, told, GONE) end
 		-- It comes from another device.
-		local w, h, screen, eye = wanted.width, wanted.height, wanted.to_screen, wanted.eye
-		local is_good = w >= 1 and h >= 1 and w <= LARGEST and h <= LARGEST and w % 1 == 0 and h % 1 == 0 and w * h <= MOST_PIXELS and #screen == 16 and #eye == 3 and scenes.is_finite(screen, 16) and scenes.is_finite(eye, 3)
+		local w, h, screen, eye, light = wanted.width, wanted.height, wanted.to_screen, wanted.eye, wanted.light
+		local is_good = w >= 1 and h >= 1 and w <= LARGEST and h <= LARGEST and w % 1 == 0 and h % 1 == 0 and w * h <= MOST_PIXELS and #screen == 16 and #eye == 3 and scenes.is_finite(screen, 16) and scenes.is_finite(eye, 3) and (#light == 0 or scenes.is_finite(light, 6))
 		if not is_good then return results.later(tools, told, results.failed("This view can't be drawn.")) end
-		local projection = { to_screen = screen, eye = eye } --: is(projection, cameras.Projection)
+		local projection = { to_screen = screen, eye = eye, light = #light == 6 and light or nil } --: is(projection, cameras.Projection)
 		local steps = results.steps()
 		local function run()
 			one.is_drawing = true

@@ -74,8 +74,8 @@ export default function opening_models({ models, file_of }) {
 				own.show(id, (shown) => then(shown.is === "done" ? undefined : why_of(shown)));
 			});
 			/** @type {Shown["draw"]} */
-			function draw({ to_screen, eye }, width, height, done, is_again = false) {
-				const mine = ++number, wanted = { id, to_screen, eye, width, height };
+			function draw({ to_screen, eye, light }, width, height, done, is_again = false) {
+				const mine = ++number, wanted = { id, to_screen, eye, light: light ?? [], width, height };
 				clearTimeout(rests);
 				own.draw({ ...wanted, is_exact: false }, async (frame) => {
 					if (is_closed) return;
