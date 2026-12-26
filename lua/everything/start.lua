@@ -1,6 +1,7 @@
 -- Starts the program, and hands it what it uses of the computer. This is the only file of it that has the computer, and that knows which impls there are.
 --
---   bin/everything           finds, if it runs already: something for a key of the desktop
+--   bin/everything           opens finding, if it runs already: something for a key of the desktop
+--   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
@@ -15,17 +16,47 @@ end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
 local home = sys.home
 local state
-for _, one in ipairs(arg) do state = one:match("^state=(.+)$") or state end
+local named, is_path = {}, false
+for _, one in ipairs(arg) do
+	local where = not is_path and one:match("^state=(.+)$")
+	if where then state = where
+	elseif one == "--" and not is_path then is_path = true
+	elseif one:sub(1, 1) == "-" and not is_path then
+		log("There is no option " .. one .. ". Usage: everything [state=DIR] [--] [PATH...]")
+		os.exit(1)
+	else named[#named + 1] = one end
+end
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
 	assert(sys.files.make_private(state))
 else state = assert(sys.own_directory("state")) end
 
+local asks = require("everything.asked")
+local asked = asks.new({ files = sys.files, directory = state .. "/asked", unix_time = sys.unix_time, random = sys.random })
+local wanted, not_there = asks.files_in(named, sys.files)
+for _, one in ipairs(not_there) do log(one) end
+if #named > 0 and #wanted == 0 then os.exit(1) end
+-- Before it's known which instance opens them, so that none is lost when several are started at once.
+local token = sys.launch_token()
+if #wanted > 0 or token then
+	local ok, trouble = asked.put(wanted, token)
+	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
+end
+
 local program
-local free, why = sys.only_one("everything " .. state, function() if program then program.find() end end)
+local function hear_asked(is_start)
+	local paths, by = {}, nil
+	for _, one in ipairs(asked.take()) do
+		for _, path in ipairs(one.paths) do paths[#paths + 1] = path end
+		by = one.token or by
+	end
+	if #paths > 0 or not is_start then program.asked(paths, by) end
+end
+-- Until the program is there, what is asked for waits in its folder.
+local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false) end end)
 if not free then
 	if why ~= "it runs already" then log(why) end
-	os.exit(why == "it runs already" and 0 or 1)
+	os.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
 end
 
 local described, hash = require("web.described"), require("web.hash")
@@ -223,6 +254,7 @@ repeat
 		if not is_started then
 			is_started = true
 			program.start()
+			hear_asked(true)
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat

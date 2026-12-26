@@ -9,7 +9,7 @@
 --     is_file(path), read_file(path): of the disk, for what other programs hand over by its path
 --     find: makes an everything.looking for some roots. folder(path): the folder there
 --     picture_of(list, w, h, scale): a display list drawn by the processor, w by h device pixels. journal: what is to be there again. unix_time, now_ms, wake: as linux.system has them. log(message)
---   Program_: start(): what was left comes back; the finder, if there is nothing. find(): the finder, as somebody has started the program again. is_opening(): a window is about to come, or something is still being written
+--   Program_: start(): what was left comes back; the finder, if there is nothing. asked(paths, token): somebody has started the program again, or for the first time, with these files and folders to be opened; without any, the finder comes. token: as ui.window's in_name_of, or nil. is_opening(): a window is about to come, or something is still being written
 --     say(text): beside the window in front. quit(): ends it with all windows as they are. finish(): keeps what isn't kept yet
 --
 -- What a person closes is put away. What was open when the program ended, by "Quit", by itself or with the computer, is there again at the next start.
@@ -58,7 +58,7 @@ local M = {}
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 --: Options = { tools = List(thing_windows.Tool), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
---: Program = { start = Function({}, {}), say = Function({ String }, {}), find = Function({}, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
+--: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
@@ -308,7 +308,7 @@ function M.new(o)
 		for _, one in ipairs(all) do
 			if path and disk.path_of(one.thing.at) == path then
 				one.come_forward()
-				one.say("It's already in this folder.")
+				one.say("It's already open.")
 				return told(one, "")
 			end
 		end
@@ -704,8 +704,30 @@ function M.new(o)
 			save()
 		end }
 
+	-- What was asked for while the windows of last time come back, which would lie over it.
+	local to_open, by_token = {}, nil --: is(to_open, List(String)); is(by_token, Optional(String))
+	local function look_for_one() if not is_starting and opening == 0 and #all == 0 and #to_open == 0 and not finder and not finding then find(nil) end end
+	local function open_asked()
+		local paths, token = to_open, by_token
+		to_open, by_token = {}, nil
+		for i, path in ipairs(paths) do
+			open_at(disk.at_of(reach, path), name_of(path), nil, function(own, trouble)
+				if own then
+					-- A token counts once.
+					if token and i == #paths then
+						o.windows:in_name_of(token)
+						own.come_forward()
+					end
+					return
+				end
+				local front = all[#all]
+				if front then front.say(trouble) end
+				look_for_one()
+			end)
+		end
+	end
+	--: is_function(open_asked, {}, {})
 	return { start = function()
-		local function look_for_one() if not is_starting and opening == 0 and #all == 0 and not finder and not finding then find(nil) end end
 		for i, one in ipairs(left) do waiting[i] = one end
 		-- The last one that somebody was at comes last, so that it's in front again. What takes longer, such as a file far away, isn't waited for.
 		local function go_on(i)
@@ -713,6 +735,7 @@ function M.new(o)
 			local one, is_on = left[i], false
 			if not one then
 				is_starting = false
+				open_asked()
 				look_for_one()
 				tell_hidden()
 				return
@@ -751,7 +774,12 @@ function M.new(o)
 	end, quit = quit, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) end
-	end, find = function() find(nil) end, is_opening = function() return opening > 0 end, finish = function()
+	end, asked = function(paths, token)
+		if #paths == 0 then return find(nil) end
+		by_token = token or by_token
+		for _, path in ipairs(paths) do to_open[#to_open + 1] = path end
+		if not is_starting then open_asked() end
+	end, is_opening = function() return opening > 0 end, finish = function()
 		done_in.settle()
 		keep()
 	end }
