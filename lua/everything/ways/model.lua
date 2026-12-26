@@ -59,8 +59,10 @@ local function view_json(view)
 end
 --: is_function(view_json, { cameras.View }, { Json })
 
--- How near and how far a view can be, in diagonals of the box around the scene: zooming stops there.
+-- How near and how far a view can be, in diagonals of the box around the scene. Zooming in stops at the nearest.
 local NEAREST, FARTHEST = 1e-6, 1e6
+-- Zooming out stops where the picture is this many diagonals high, so that the scene is still a point of a few pixels.
+local WIDEST = 200
 
 -- The view that was stored, if it is one for a box with this diagonal.
 local function view_of(saved, size)
@@ -187,7 +189,8 @@ function M.new(o)
 				if not seen or not now then return end
 				local new = cameras.zoom(seen, by, (2 * x - size_w) / size_h, (2 * y - size_h) / size_h)
 				local away, size = new.half or new.distance, cameras.measure(now.least, now.most)
-				if not (away > size * NEAREST and away < size * FARTHEST) then return end
+				local shown = 2 * (new.half or new.distance * math.tan(new.field / 2))
+				if not (away > size * NEAREST) or by < 1 and not (shown < size * WIDEST) then return end
 				moved()
 				look(new)
 			end
