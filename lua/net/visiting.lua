@@ -152,9 +152,9 @@ return function(options)
 		--: is_function(go, { String, Address, String, Number }, {})
 		go(request.method, request.address, request.body, 1)
 		return { stop = function()
-			is_over = true
 			local own = stop
 			if own then own() end
+			tools.wake(function() finish({ is = "stopped" }) end, tools.now_ms())
 		end }
 	end
 	--: is_function(ask, { Request, Hearing }, { results.Running })
@@ -173,10 +173,9 @@ return function(options)
 			if not problem and count > most_bytes then
 				problem = results.failed(("it's more than %d bytes"):format(most_bytes))
 				if running then running.stop() end
-				tools.wake(function() told(results.failed(("it's more than %d bytes"):format(most_bytes))) end, tools.now_ms())
 			end
 		end, ended = function(trouble)
-			local wrong = trouble or problem
+			local wrong = problem or trouble
 			if wrong then return told(wrong) end
 			told(results.done({ address = from, content_type = kind, content = table.concat(pieces) }))
 		end })

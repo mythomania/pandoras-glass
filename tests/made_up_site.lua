@@ -18,14 +18,15 @@ return function(world, answer)
 				if sent >= last then return finish() end
 				local upto = last
 				if rate then upto = math.min(last, math.floor((world.tools.now_ms() - from) * rate) + 200) end
-				if upto <= sent then
-					stream:watch(nil)
-					return world.tools.wake(write, world.tools.now_ms() + 5)
-				end
 				local count = stream:write(out:sub(sent + 1, math.min(upto, sent + 65536)))
 				if not count then return finish() end
 				if count == 0 then return stream:watch(write, "write") end
 				sent = sent + count
+				-- Others get their turn.
+				if rate then
+					stream:watch(nil)
+					return world.tools.wake(write, world.tools.now_ms() + 5)
+				end
 			end
 		end
 		local function read()

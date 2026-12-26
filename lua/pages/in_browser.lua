@@ -62,30 +62,27 @@ return function(options)
 	local function in_turn(told, start)
 		--: is(told, Told)
 		--: is(start, Function({ results.Steps, Told }, {}))
-		local steps, is_over = results.steps(), false
+		local steps, is_over, is_started = results.steps(), false, false
 		local function finish(result)
 			--: is(result, results.Result(pages.Page))
 			if is_over then return end
 			is_over = true
-			if not steps.is_stopped() then told(result) end
+			told(result)
 			next_one()
 		end
 		--: is(finish, Told)
 		waiting[#waiting + 1] = function()
-			if steps.is_stopped() then return next_one() end
+			is_started = true
+			if steps.is_stopped() then return finish({ is = "stopped" }) end
 			start(steps, finish)
 		end
 		if not is_busy then
 			is_busy = true
 			tools.wake(next_one, tools.now_ms())
 		end
-		local running = steps.running
 		return { stop = function()
-			running.stop()
-			if not is_over and is_busy then tools.wake(function() if not is_over then
-				is_over = true
-				next_one()
-			end end, tools.now_ms()) end
+			steps.running.stop()
+			tools.wake(function() if is_started then finish({ is = "stopped" }) end end, tools.now_ms())
 		end }
 	end
 	--: is_function(in_turn, { Told, Function({ results.Steps, Told }, {}) }, { Running })

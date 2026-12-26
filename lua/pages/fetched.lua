@@ -63,33 +63,28 @@ return function(options)
 	ask = function(request, told)
 		--: is(request, visiting.Request)
 		--: is(told, Told)
-		local pieces, count, from, kind, status, reason, is_over = {}, 0, request.address, "", 0, "", false
+		local pieces, count, from, kind, status, reason, is_too_much = {}, 0, request.address, "", 0, "", false
 		--: is(pieces, List(String))
 		local running = nil
 		--: is(running, Optional(Running))
-		local function finish(result)
-			--: is(result, results.Result(pages.Page))
-			if is_over then return end
-			is_over = true
-			told(result)
-		end
-		--: is_function(finish, { results.Result(pages.Page) }, {})
 		local own = visitor.ask(request, { head = function(address, head)
 			from, kind, status, reason = address, head.headers["content-type"] or "text/html", head.status, head.reason
 		end, body = function(bytes)
 			count = count + #bytes
+			if is_too_much then return end
 			pieces[#pieces + 1] = bytes
-			if count > options.most_bytes and not is_over then
+			if count > options.most_bytes then
+				is_too_much = true
 				if running then running.stop() end
-				tools.wake(function() finish(results.failed("it's too much for a page")) end, tools.now_ms())
 			end
 		end, ended = function(trouble)
-			if trouble then return finish(trouble) end
-			if status == 429 or status == 503 then return finish({ is = "not now", why = reason }) end
-			if status < 200 or status > 299 then return finish(results.failed(("%d %s"):format(status, reason))) end
+			if is_too_much then return told(results.failed("it's too much for a page")) end
+			if trouble then return told(trouble) end
+			if status == 429 or status == 503 then return told({ is = "not now", why = reason }) end
+			if status < 200 or status > 299 then return told(results.failed(("%d %s"):format(status, reason))) end
 			local small = kind:lower()
-			if not (small:find("html", 1, true) or small:find("^text/plain") or small:find("xml", 1, true)) then return finish(results.failed("it isn't a page, but " .. kind)) end
-			finish(results.done(page_of(table.concat(pieces), kind, from)))
+			if not (small:find("html", 1, true) or small:find("^text/plain") or small:find("xml", 1, true)) then return told(results.failed("it isn't a page, but " .. kind)) end
+			told(results.done(page_of(table.concat(pieces), kind, from)))
 		end })
 		running = own
 		return own

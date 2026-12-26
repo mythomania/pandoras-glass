@@ -129,6 +129,12 @@ function CHECKS.what_does_not_come(world, own)
 	eq(open(world, own, "/western").title, "ä")
 	eq(open(world, own, "/scripted").text, own.runs_scripts and "by a script" or "without")
 	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.open(text, told) end).is, "failed", text) end
+	local result = nil
+	local running = own.web.open("http://127.0.0.1:" .. own.site.port .. "/a/front", function(one) result = one end)
+	running.stop()
+	world.run(function() return result end)
+	eq(result.is, "stopped")
+	eq(open(world, own, "/a/front").title, "News & more")
 	own.site.close()
 	local result = why(world, own, "/a/front")
 	assert(result == "not now" or own.runs_scripts, result)

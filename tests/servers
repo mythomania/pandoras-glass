@@ -35,6 +35,9 @@ pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
 chromedriver CHROMEDRIVER=bin/chromedriver
 ungoogled-chromium CHROMIUM=bin/chromium
+aria2^bin ARIA2=bin/aria2c
+transmission_4 TRANSMISSION=bin/transmission-daemon
+yt-dlp YT_DLP=bin/yt-dlp
 butler BUTLER=bin/butler
 radicale RADICALE=bin/radicale
 sqlite^bin SQLITE=bin/sqlite3
