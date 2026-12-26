@@ -6,6 +6,8 @@
 --     through it, and keys that would change it are left to whoever is around it
 --   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
 --   field:colored() -> a number that is another after each change of its colors alone
+--   field:compare(base, how): shows what differs from another version of its text (text.pieces), and goes on doing so while it is edited. how: text.difference's, exact if nothing is said. nil: ends that.
+--     field.comparison: the text.comparison, or nil
 --   field:write_as(code): it is code, with what that brings: Tab indents, a new line is indented like the one before, brackets that belong together are shown, and lines can be made comments. nil: it isn't.
 --     field.code: what was said last
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
@@ -14,6 +16,8 @@
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
+local comparisons = require("text.comparison")
+local difference = require("text.difference")
 local edits = require("text.edit")
 local pieces = require("text.pieces")
 
@@ -43,9 +47,11 @@ function M.new(o, saved)
 	--: is(coloring, Optional(colorings.Coloring))
 	local code = nil
 	--: is(code, Optional(Code))
+	local comparison = nil
+	--: is(comparison, Optional(comparisons.Comparison))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	return setmetatable({ on = on, comparison = comparison, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
@@ -74,6 +80,14 @@ function Field:let_change(so)
 	--: is(so, Boolean)
 	if self.on.can_change == so then return end
 	self.on:let_change(so)
+	self:touched()
+end
+
+function Field:compare(base, how)
+	--: is(base, Optional(pieces.Pieces)); is(how, Optional(difference.How))
+	local before = self.comparison
+	if before then before:close() end
+	self.comparison = base and comparisons.new(self.on, base, how or { ignores_space = false }, function() self:touched() end) or nil
 	self:touched()
 end
 

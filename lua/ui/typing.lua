@@ -35,6 +35,7 @@ function M.wear(one, style)
 	local known = worn[one]
 	if not known then
 		local ed = editor.new(one.on, style)
+		ed:compare(one.comparison)
 		ed.coloring, ed.emphasis, ed.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 		worn[one] = { style = style, editor = ed }
 		return ed
@@ -43,6 +44,7 @@ function M.wear(one, style)
 		known.editor:restyle(style)
 		one:touched()
 	end
+	known.editor:compare(one.comparison)
 	known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 	return known.editor
 end
@@ -70,7 +72,7 @@ end
 local function applies(command, of)
 	--: is(command, text_commands.Command); is(of, field.Field)
 	local on = of.on
-	return (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil)
+	return (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
 end
 --: is_function(applies, { text_commands.Command, field.Field }, { Boolean })
 

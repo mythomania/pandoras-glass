@@ -16,6 +16,7 @@
 local changes = require("things.changes")
 local display = require("draw.list")
 local editor = require("text.editor")
+local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local harfbuzz = require("text.harfbuzz")
@@ -631,7 +632,7 @@ end
 local function gutter_of(el, on)
 	--: is(el, elements.Text)
 	--: is(on, editor.Editor)
-	if not el.numbers then return 0 end
+	if not el.numbers then return on.comparison and gap_of(el.style) or 0 end
 	local lines = (pieces.measured(on.on.content, pieces.lines)[1] or 0) + 1
 	-- In a font whose digits differ in width, 8 is a wide one. At least three, so that a short text doesn't move with every tenth line.
 	return ceil(number_layout(el.style, tonumber(("8"):rep(max(3, #("%d"):format(lines)))) or 0).width) + gap_of(el.style)
@@ -1501,6 +1502,50 @@ local function draw_caret(list, el, x, y, h, color)
 end
 --: is_function(draw_caret, { display.DisplayList, elements.Text, Number, Number, Number, Number }, {})
 
+-- What stands for a line as a whole: the signs of added and removed ones, and how many are folded.
+local signs = weak_map()
+--: is(signs, Map(layouts.Wanted, Map(String, layouts.Layout)))
+local function sign_layout(style, text)
+	--: is(style, layouts.Wanted); is(text, String)
+	local known = signs[style] or {} --: is(known, Map(String, layouts.Layout))
+	signs[style] = known
+	local layout = known[text] or layouts.new(text, { fonts = style.fonts, size = style.size })
+	known[text] = layout
+	return layout
+end
+--: is_function(sign_layout, { layouts.Wanted, String }, { layouts.Layout })
+
+-- In the middle of the gap beside the text.
+local function sign_x(el, sign, left)
+	--: is(el, elements.Text); is(sign, layouts.Layout); is(left, Number)
+	return left - (gap_of(el.style) + sign.width) / 2
+end
+--: is_function(sign_x, { elements.Text, layouts.Layout, Number }, { Number })
+
+local function draw_row(list, node, el, row, left, mild)
+	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(row, editor.ShownRow); is(left, Number); is(mild, code_colors.Changed)
+	if row.is == "fold" then
+		local label = layouts.new(row.lines == 1 and "1 unchanged line" or ("%d unchanged lines"):format(row.lines), { fonts = el.style.fonts, size = el.style.size })
+		local color = el.numbers or el.color
+		local y = row.y + row.h / 2
+		list:fill(0, y, max(0, left - 4), 1, color)
+		list:fill(left + label.width + 4, y, max(0, node.w - left - label.width - 4), 1, color)
+		list:text(label, left, row.y + (row.h - label.height) / 2, color, nil, el.halo)
+		return
+	end
+	list:fill(0, row.y, node.w, row.h, mild.removed)
+	for _, r in ipairs(row.words) do list:fill(r.x + left, row.y + r.y, r.w, r.h, mild.removed_words) end
+	local minus, seen = sign_layout(el.style, "−"), row.sub.seen
+	for i = row.first, row.last do
+		local line = seen.lines[i]
+		if line then
+			list:text_line(seen, line, line.x + left, row.y + line.top, el.color, nil, nil, el.halo)
+			list:text(minus, sign_x(el, minus, left), row.y + line.top, el.color, nil, el.halo)
+		end
+	end
+end
+--: is_function(draw_row, { display.DisplayList, Node, elements.Text, editor.ShownRow, Number, code_colors.Changed }, {})
+
 -- Only the lines from node.top to node.bottom, as a text can be as long as it likes.
 local function draw_lines(list, node, el, on)
 	--: is(list, display.DisplayList)
@@ -1510,6 +1555,13 @@ local function draw_lines(list, node, el, on)
 	local layout, typing = on.layout, typing_of(node)
 	local shown = on:visible(max(0, typing.top), max(0, typing.bottom))
 	local left = -typing.slide
+	local changes = shown.changes
+	if changes then
+		local mild = code_colors.changed(el.color)
+		for _, r in ipairs(changes.added) do list:fill(0, r.y, node.w, r.h, mild.added) end
+		for _, r in ipairs(changes.words) do list:fill(r.x + left, r.y, r.w, r.h, mild.added_words) end
+		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left, mild) end
+	end
 	for _, r in ipairs(shown.pair) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
 	for _, r in ipairs(shown.selection) do list:fill(r.x + left, r.y, r.w, r.h, el.selection or el.color) end
 	local wanted = el.colors
@@ -1524,6 +1576,10 @@ local function draw_lines(list, node, el, on)
 	if color and node.hub.active and node.hub.focus == node.path then
 		for _, one in ipairs(on:carets()) do draw_caret(list, el, one.x + left, one.y, one.h, color) end
 	end
+	if changes then
+		local plus = sign_layout(el.style, "+")
+		for _, r in ipairs(changes.added) do list:text(plus, sign_x(el, plus, left), r.y, el.color, nil, el.halo) end
+	end
 	local quiet, parts = el.numbers, on.parts
 	if not quiet or not parts then return end
 	local first, own = layout.lines[shown.first], parts:line_number(on.on.caret)
@@ -1537,7 +1593,7 @@ local function draw_lines(list, node, el, on)
 			list:text(digits, left - gap_of(el.style) - digits.width, line.top + line.ascent - (there and there.ascent or 0), is_own and el.color or quiet, nil, el.halo)
 		end
 		local below = layout.lines[i + 1]
-		if below and not below.par.is_continued and line and below.par ~= line.par then number = number + 1 end
+		if below and not below.par.is_continued and line and below.par ~= line.par then number = below.par.skipped > 0 and parts:line_number(below.start) or number + 1 end
 	end
 end
 
