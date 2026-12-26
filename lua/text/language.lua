@@ -25,6 +25,8 @@
 --   what tag maximizes to (UTS #35 "Remove Likely Subtags"), with tag's
 --   variants and extensions.
 -- lang.format(t) -> string: a parsed tag written out.
+-- lang.name(tag) -> the English name of the language ("eng" -> "English", "pt-BR" -> "Brazilian Portuguese"), or nil if CLDR has
+--   none or the tag says that it's unknown ("und").
 -- lang.script(tag) -> ISO 15924 tag of the script tag's text is written in,
 --   or nil.
 -- lang.covers(script, s) -> whether text of script s (as unicode.script
@@ -60,7 +62,7 @@ end
 
 -- Unpacked data ---------------------------------------------------------------
 
-local likely_table, alias_table, script_by_name = nil, nil, nil
+local likely_table, alias_table, script_by_name, name_table = nil, nil, nil, nil
 
 local function likely()
 	if likely_table then return likely_table end
@@ -87,6 +89,14 @@ local function scripts_by_name()
 	local t = {}
 	for code, name in data.scripts:gmatch("([^=|]+)=([^|]+)") do t[name:lower()] = code end
 	script_by_name = t
+	return t
+end
+
+local function names()
+	if name_table then return name_table end
+	local t = {}
+	for code, name in data.names:gmatch("([^=|]+)=([^|]+)") do t[code] = name end
+	name_table = t
 	return t
 end
 
@@ -215,6 +225,14 @@ function M.canonical(tag)
 	end
 	return M.minimize(tag)
 end
+
+function M.name(tag)
+	--: is(tag, String)
+	local c, known = canonical(tag), names()
+	if not c or c.language == "und" then return nil end
+	return c.region and known[c.language .. "-" .. c.region] or c.script and known[c.language .. "-" .. c.script] or known[c.language]
+end
+--: is_function(M.name, { String }, { Optional(String) })
 
 function M.script(tag)
 	local m = M.maximize(tag)

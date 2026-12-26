@@ -12,12 +12,16 @@ local root, directory, module, parent, most_memory, most_file = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local sys = dofile(root .. "/lua/" .. (jit.os == "Windows" and "windows" or "linux") .. ".lua")({ root = root, libraries = { select(7, ...) }, only_c = true })
+local open = dofile(root .. "/lua/" .. (jit.os == "Windows" and "windows" or "linux") .. ".lua")
+local is_open, sys = pcall(open, { root = root, libraries = { select(7, ...) }, only_c = true })
+-- Without them, the process can only say why it doesn't start, such as "libffmpeg.so: it's incomplete".
+local trouble
+if not is_open then trouble, sys = tostring(sys):gsub("^[^:]*[/\\]", ""), open({ root = root, libraries = {}, only_c = true }) end
 -- Compiled code needs memory that can be executed, which the lock refuses. Until
 -- here it saves most of the time, as every byte of a library is looked at.
 jit.off()
 jit.flush()
-local work = modules.load(directory .. module .. ".lua")()
+local work = trouble and function() return function() error(trouble, 0) end end or modules.load(directory .. module .. ".lua")()
 local limits = { memory = tonumber(most_memory), file = tonumber(most_file) }
 local inside
 if jit.os == "Windows" then inside = require("windows.locked_inside")(sys)

@@ -41,6 +41,7 @@ local seens = require("everything.seen")
 local slots = require("actions.slots")
 local texts = require("unicode.texts")
 local thing = require("everything.thing")
+local pressing = require("ui.control")
 local timers = require("ui.timer")
 local usages = require("actions.usage")
 local values = require("web.values")
@@ -70,6 +71,8 @@ local M = {}
 
 -- How long something said stays (ms).
 local SAID_MS = 5000
+-- As long as a second press counts as part of a double click (ms), as in ui.input.
+local DOUBLE_MS = 400
 -- So many characters of a path are seen beside a thing; of a longer one it's the end.
 local PATH = 80
 -- How long a control beside the window shows that it has copied something (ms).
@@ -1036,7 +1039,28 @@ function M.open(program, first, saved, told, as)
 			if why ~= "" then say(why) end
 		end
 		--: is_function(change_look, { Function({ arranging.Arranged }, {}) }, {})
-		by.open({ timers = kept:timers(), files = program.files_at(mine.at), change_look = change_look, look_for_folders = function(what)
+		-- A click waits to see whether it becomes a double click, but only if that does something else.
+		local click_timer = nil --: is(click_timer, Optional(timers.Timer))
+		local function click(p)
+			--: is(p, pressing.Press)
+			local all, waiting = kept:timers(), click_timer
+			if waiting then all:stop(waiting) end
+			click_timer = nil
+			local event = { x = nil, y = nil, is_held = false, on = nil } --: is(event, bindings.Event)
+			if p.count == 2 and press("content:double", false, event) then return end
+			local by_press = program.bindings.by_press
+			if not by_press["thing content:click"] then return end
+			if not by_press["thing content:double"] then
+				press("content:click", false, event)
+			elseif p.count == 1 then
+				click_timer = all:after(DOUBLE_MS, function()
+					click_timer = nil
+					press("content:click", false, event)
+				end)
+			end
+		end
+		--: is_function(click, { pressing.Press }, {})
+		by.open({ timers = kept:timers(), click = click, files = program.files_at(mine.at), change_look = change_look, look_for_folders = function(what)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, clock = program.clock, is_cut = function(one) return program.cut.has(one.at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,

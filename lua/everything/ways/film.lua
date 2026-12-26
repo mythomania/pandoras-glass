@@ -10,6 +10,7 @@ local display_list = require("draw.list")
 local films = require("film.film")
 local invoking = require("actions.invoking")
 local json = require("web.json")
+local languages = require("text.language")
 local lines_drawn = require("film.lines_drawn")
 local memories = require("bind.memory")
 local on_plane = require("everything.on_plane")
@@ -28,7 +29,8 @@ local way = require("everything.way")
 --: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), memory = memories.Memory }
 --: Named = { title = String, language = String }
 --: extends(films.Sound, Named); extends(films.Text, Named)
---: Beside = { path = String, name = String }
+-- tag: what its name has between that of the film and the ending, such as "en".
+--: Beside = { path = String, name = String, tag = String }
 -- id: "own 2" for the second one in the film, or "file NAME" for one beside it.
 --: Text = { id = String, label = String, n = Number, path = Optional(String) }
 -- What is kept after a restart. sound: 0 for the first one. text: "" for none; nil: nobody has chosen one
@@ -70,7 +72,9 @@ local function percent(part) return floor(part * 100 + 0.5) .. " %" end
 -- Of a track with sound or subtitles; nil: the file doesn't say.
 local function name_of(one)
 	--: is(one, Named)
-	return one.title ~= "" and one.title or one.language ~= "" and one.language or nil
+	local language, title = languages.name(one.language), one.title
+	if not language or title:lower():find(language:lower(), 1, true) then return title ~= "" and title or language end
+	return title ~= "" and language .. " – " .. title or language
 end
 --: is_function(name_of, { Named }, { Optional(String) })
 
@@ -555,7 +559,8 @@ return function(o)
 						end
 						local path = o.path_of(around.at())
 						for _, one in ipairs(path and o.beside(path) or {}) do
-							local text = { id = "file " .. one.name, label = one.name, n = 1, path = one.path } --: is(text, Text)
+							local language = languages.name(one.tag)
+							local text = { id = "file " .. one.name, label = language and language .. " (separate file)" or one.name, n = 1, path = one.path } --: is(text, Text)
 							texts[#texts + 1] = text
 							if state.text == nil then state.text = "file " .. one.name end
 						end

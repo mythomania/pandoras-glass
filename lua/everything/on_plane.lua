@@ -29,7 +29,7 @@ function M.new(around, id)
 		return math.max(LEAST, math.floor(w * scale + 0.5)), math.max(LEAST, math.floor(h * scale + 0.5))
 	end, page = function(w, h, behind)
 		local name = around.thing.name
-		return { title = name, look = around.seen(id, around.thing).picture(behind), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = "picture", plane = plane } }
+		return { title = name, look = around.seen(id, around.thing).picture(behind), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = "picture", plane = plane, press = around.click } }
 	end }
 end
 --: is_function(M.new, { way.Around, String }, { OnPlane })
