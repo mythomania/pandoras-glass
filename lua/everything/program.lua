@@ -605,7 +605,7 @@ function M.new(o)
 		end }
 
 	return { start = function()
-		local function look_for_one() if not is_starting and opening == 0 and #all == 0 then find(nil) end end
+		local function look_for_one() if not is_starting and opening == 0 and #all == 0 and not finder and not finding then find(nil) end end
 		for i, one in ipairs(left) do waiting[i] = one end
 		-- The last one that somebody was at comes last, so that it's in front again. What takes longer, such as a file far away, isn't waited for.
 		local function go_on(i)
