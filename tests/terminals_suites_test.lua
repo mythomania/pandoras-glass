@@ -62,4 +62,79 @@ function T.esctest()
 	assert(tonumber(passed) >= 500 or support.program("ESCTEST_ONLY"), "only " .. passed .. " passed")
 end
 
+
+-- The same random output, in a real xterm on a display that nobody sees and here: xterm "prints" what it shows then to a file. An @ shows where the cursor was.
+function T.random_output_looks_the_same_as_in_xterm()
+	local world = neighbors.new(support)
+	local xterm, server = world.need("xterm", "XTERM"), world.need("Xvfb", "XVFB")
+	local seed = support.setting("SEED", 4711)
+	local function pick(n)
+		seed = (seed * 1103515245 + 12345) % 2147483648
+		return math.floor(seed / 65536) % n + 1
+	end
+	-- CASE: only this output, with ^ for ESC.
+	local given = support.program("CASE")
+	local columns, rows, count = 30, 10, given and 1 or support.setting("CASES", 300)
+	local function piece()
+		local kind = pick(40)
+		local function n(most) return pick(3) == 1 and "" or tostring(pick(most)) end
+		if kind <= 12 then return ({ "abc", "xyzuvw", "0123456789", "hello world ", "a", "q", ("m"):rep(35), "漢字", "b漢c" })[pick(9)] end
+		if kind <= 16 then return "\27[" .. n(rows + 1) .. ";" .. n(columns + 2) .. "H" end
+		if kind <= 24 then
+			local finals = "ABCDEFGIJKLMPSTXZ@ade`"
+			local at = pick(#finals)
+			local final = finals:sub(at, at)
+			return "\27[" .. ((final == "J" or final == "K") and tostring(pick(3) - 1) or n(6)) .. final
+		end
+		if kind <= 28 then return ({ "\r\n", "\n", "\r", "\8", "\t", "\27M", "\27D", "\27E" })[pick(8)] end
+		if kind == 29 then return "\27[" .. pick(4) .. ";" .. 3 + pick(rows - 3) .. "r" end
+		if kind == 30 then return "\27[?69h\27[" .. pick(8) .. ";" .. 9 + pick(columns - 9) .. "s" end
+		if kind == 31 then return ({ "\27[?69l", "\27[r", "\27[?6h", "\27[?6l", "\27[?7l", "\27[?7h", "\27[4hxy\27[4l", "\27[4l" })[pick(8)] end
+		if kind == 32 then return ({ "\0277", "\0278", "\27[s", "\27[u", "\27H", "\27[g" })[pick(6)] end
+		if kind == 33 then return ({ "\27[?1049h", "\27[?1049l", "\27[?47h", "\27[?47l", "\27[!p", "\27#8" })[pick(6)] end
+		if kind == 34 then return "\27[" .. n(5) .. "b" end
+		if kind == 35 then return "\27[" .. n(4) .. ({ "'}", "'~", " @", " A" })[pick(4)] end
+		if kind == 36 then return "\27[" .. pick(5) .. ";" .. pick(10) .. ";" .. 4 + pick(5) .. ";" .. 9 + pick(15) .. ({ "$z", "${" })[pick(2)] end
+		if kind == 37 then return "\27[37;" .. pick(5) .. ";" .. pick(10) .. ";" .. 4 + pick(5) .. ";" .. 9 + pick(15) .. "$x" end
+		if kind == 38 then return "\27[" .. pick(5) .. ";" .. pick(10) .. ";" .. 4 + pick(5) .. ";" .. 9 + pick(15) .. ";1;" .. pick(8) .. ";" .. pick(20) .. ";1$v" end
+		if kind == 39 then return ({ "\27(0lqk\27(B", "\27)0\14lqk\15", "\27[1\"qkeep\27[0\"q", "\27[?0J", "\27[?1K" })[pick(5)] end
+		return "\27[1;3" .. pick(7) .. "mc\27[m"
+	end
+	local own = world.directory()
+	-- xterm keeps where the cursor of the other screen was, also after a reset, so each case begins with that.
+	local cases, script = {}, { "exec 2>/dev/null\nstty raw -echo\n" }
+	-- Leaves all modes, writes where the cursor is, and has the whole page printed.
+	local LEAVE = "\27[?7l@\27[4l\27[?6l\27[?69l\27[r\27[i\27[5i\27[4i"
+	for i = 1, count do
+		local parts = {}
+		for j = 1, 3 + pick(25) do parts[j] = piece() end
+		cases[i] = table.concat(parts)
+		if given then cases[i] = given:gsub("%^", "\27") end
+		-- A tab after the right margin goes back to it in xterm.
+		if cases[i]:find("?69h", 1, true) then cases[i] = cases[i]:gsub("\t", ""):gsub("\27%[%d*I", "") end
+		own.write("case" .. i, cases[i] .. LEAVE)
+		script[#script + 1] = "echo " .. i .. " > '" .. own.path .. "/number_of_case'; printf '\\033c\\033[?47h\\033[2J\\0337\\033[?47l\\0337'; cat '" .. own.path .. "/case" .. i .. "'; read done < '" .. own.path .. "/is_printed'\n"
+	end
+	own.write("script", table.concat(script))
+	own.write("print", "cat > '" .. own.path .. "/page'; read case < '" .. own.path .. "/number_of_case'; mv '" .. own.path .. "/page' \"" .. own.path .. "/printed$case\"; echo > '" .. own.path .. "/is_printed'\n")
+	own.write("run", "#!/bin/sh\nmkfifo '" .. own.path .. "/number' '" .. own.path .. "/is_printed'\n" .. server .. " -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3> '" .. own.path .. "/number' > /dev/null 2>&1 &\nserver=$!\nread number < '" .. own.path .. "/number'\n"
+		.. "DISPLAY=:$number " .. xterm .. " -fn fixed -geometry " .. columns .. "x" .. rows .. " -xrm '*printerCommand: sh " .. own.path .. "/print' -xrm '*printerAutoClose: true' -xrm '*printAttributes: 0' -xrm '*eightBitInput: false' -u8 -e /bin/sh '" .. own.path .. "/script'\nkill $server\n")
+	assert(support.run(120, "sh", own.path .. "/run"))
+	local different = {}
+	for i = 1, count do
+		local theirs = own.read("printed" .. i):gsub("[ \r]+\n", "\n"):gsub("%s+$", "")
+		local screen = screens.new({ columns = columns, rows = rows, history_bytes = 1000, answer = function() end, tell = function() end })
+		screen:write(cases[i] .. LEAVE)
+		local list = {}
+		for y, row in ipairs(screen:rows()) do list[y] = table.concat(row.text) end
+		local ours = (table.concat(list, "\n") .. "\n"):gsub(" +\n", "\n"):gsub("%s+$", "")
+		if ours ~= theirs then different[#different + 1] = "case " .. i .. ": " .. cases[i]:gsub("\27", "^"):gsub("%c", function(c) return "\\" .. c:byte() end) .. "\n--- xterm\n" .. theirs .. "\n--- ours\n" .. ours end
+	end
+	world.close()
+	assert(#different == 0 or not given, different[1])
+	-- What is left was looked at, and xterm is the odd one: inserting into the first row does nothing just after scrolling down; deleting cells before a wide letter loses the last one of
+	-- the row; and a copied rectangle that ends in the middle of a wide letter has all of it.
+	assert(#different <= count / 50, #different .. " of " .. count .. " differ\n" .. (different[1] or "") .. "\n" .. table.concat(different, "\n", 2, math.min(#different, 12)))
+end
+
 return T

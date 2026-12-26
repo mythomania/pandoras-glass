@@ -16,7 +16,8 @@ local M = {}
 --: Color = OneOf({ is = "numbered", number = Number }, { is = "exact", red = Number, green = Number, blue = Number })
 --: Underline = OneOf("none", "single", "double", "curly", "dotted", "dashed")
 --: Look = { is_bold = Boolean, is_faint = Boolean, is_italic = Boolean, underline = Underline, is_blinking = Boolean, is_inverse = Boolean, is_hidden = Boolean, is_struck = Boolean, is_overlined = Boolean, text_color = Optional(Color), back_color = Optional(Color), underline_color = Optional(Color), link = Optional(String) }
---: Style = { look = Look, may_stay = Boolean, key = String }
+-- turned: what became of it by the numbers of a sequence, as they were written: the same ones come again and again
+--: Style = { look = Look, may_stay = Boolean, key = String, turned = Map(String, Style) }
 -- One number and those that belong to it, which stand after colons.
 --: Numbers = List(List(Number))
 
@@ -40,7 +41,7 @@ local function style_of(key, look, may_stay)
 	if count >= MOST_KNOWN then
 		known, count = {}, 0
 	end
-	local style = { key = key, look = look, may_stay = may_stay }
+	local style = { key = key, look = look, may_stay = may_stay, turned = {} }
 	--: is(style, Style)
 	known[key] = style
 	count = count + 1
@@ -148,9 +149,9 @@ end
 --: is_function(copied, { Look }, { Look })
 
 function M.pen()
-	local self = setmetatable({ look = copied(M.PLAIN), may_stay = false, made = nil, bare = nil }, Pen)
+	local self = setmetatable({ look = copied(M.PLAIN), is_shared = false, may_stay = false, made = nil, bare = nil }, Pen)
 	--: is(self.look, Look)
-	--: is(self.may_stay, Boolean)
+	--: is(self.may_stay, Boolean); is(self.is_shared, Boolean)
 	--: is(self.made, Optional(Style))
 	--: is(self.bare, Optional(Style))
 	return self
@@ -165,11 +166,14 @@ end
 function Pen:style()
 	local made = self.made
 	if made then return made end
-	-- A Style's Look never changes, so it's handed over and the pen goes on with another one.
 	local style = style_of(key_of(self.look, self.may_stay), self.look, self.may_stay)
-	self.look = copied(self.look)
-	self.made = style
+	self.made, self.is_shared = style, true
 	return style
+end
+
+-- The look of a Style never changes, so the pen goes on with another one.
+function Pen:own()
+	if self.is_shared then self.look, self.is_shared = copied(self.look), false end
 end
 
 function Pen:erased()
@@ -194,6 +198,7 @@ end
 
 function Pen:set_link(link)
 	--: is(link, Optional(String))
+	self:own()
 	self.look.link = link
 	self:changed()
 end
@@ -207,12 +212,13 @@ end
 
 function Pen:reset()
 	local link = self.look.link
-	self.look = copied(M.PLAIN)
+	self.look, self.is_shared = copied(M.PLAIN), false
 	self.look.link = link
 end
 
 function Pen:set(all)
 	--: is(all, Numbers)
+	self:own()
 	local at = 1
 	while at <= #all do
 		local own = all[at] or {}
@@ -251,6 +257,20 @@ function Pen:set(all)
 		at = after
 	end
 	self:changed()
+end
+
+-- The same, for numbers that were written like this.
+function Pen:set_written(text, all)
+	--: is(text, String)
+	--: is(all, Numbers)
+	local from = self:style()
+	local to = from.turned[text]
+	if to then
+		self.look, self.is_shared, self.made, self.bare = to.look, true, to, nil
+	else
+		self:set(all)
+		from.turned[text] = self:style()
+	end
 end
 
 -- The looks that DECCARA sets in what is there already, and DECRARA turns around: `turns` says which.

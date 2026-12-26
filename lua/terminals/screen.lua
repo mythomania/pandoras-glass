@@ -43,7 +43,6 @@ local byte, char, floor, max, min = string.byte, string.char, math.floor, math.m
 --: Saved = { x = Number, y = Number, pen = looks.Pen, is_origin = Boolean, sets = List(String), left_set = Number, is_past = Boolean }
 -- One of the two screens: what is on it, and what Kitty's keyboard protocol keeps for each of them.
 --: Side = { rows = List(Row), saved = Optional(Saved), keyboard = List(Number) }
---: Last = { row = Row, column = Number, cells = Number, points = List(Number) }
 
 local CHARS = {}
 --: is(CHARS, Map(Number, String))
@@ -125,10 +124,10 @@ function M.new(options)
 	local self = setmetatable({ options = options, columns = columns, count = count, cell_width = 0, cell_height = 0, main = main, other = nil, shown = main,
 		history = histories.new(options.history_bytes), pictures = pictures.new({ decompress = options.decompress or function() return nil end, most_bytes = 32 * 1048576 }),
 		x = 1, y = 1, is_past = false, top = 1, bottom = count, left = 1, right = columns, pen = looks.pen(), sets = { "B", "B", "B", "B" }, left_set = 1, single_set = nil,
-		dec = modes(DEC_MODES), ansi = modes(ANSI_MODES), kept_modes = {}, tabs = {}, last = nil, version = 0, title = "", titles = {}, directory = "", shape = "block",
+		dec = modes(DEC_MODES), ansi = modes(ANSI_MODES), kept_modes = {}, tabs = {}, version = 0, title = "", titles = {}, directory = "", shape = "block",
 		blinks = true, shape_number = 1, own_colors = colors, changed_colors = {}, level = 64, stays_by_iso = false, is_rectangle = false, has_keypad = false, other_keys = 0, repeated = nil, read = nil }, Screen)
 	--: is(self.other, Optional(Side)); is(self.shown, Side); is(self.sets, List(String)); is(self.single_set, Optional(Number)); is(self.kept_modes, Map(Number, Boolean))
-	--: is(self.tabs, Map(Number, Boolean)); is(self.last, Optional(Last)); is(self.titles, List(String)); is(self.shape, CursorShape); is(self.changed_colors, Map(Number, Number))
+	--: is(self.tabs, Map(Number, Boolean)); is(self.titles, List(String)); is(self.shape, CursorShape); is(self.changed_colors, Map(Number, Number))
 	--: is(self.repeated, Optional(String)); is(self.read, Optional(Function({ String }, {}))); is(self.is_past, Boolean); is(self.stays_by_iso, Boolean); is(self.is_rectangle, Boolean)
 	--: is(self.blinks, Boolean); is(self.has_keypad, Boolean)
 	for column = 9, 1000, 8 do self.tabs[column] = true end
@@ -201,8 +200,17 @@ end
 -- The first row of the main screen goes to the history.
 function Screen:keep(row)
 	--: is(row, Row)
-	self.history:add(rows_of.line_of({ row }, 0), row.goes_on)
+	self.history:add_row(row)
 end
+
+function Screen:cleared(row, style)
+	--: is(row, Optional(Row))
+	--: is(style, Style)
+	if not row then return rows_of.blank(self.columns, style) end
+	rows_of.reuse(row, style)
+	return row
+end
+--: is_function(Screen.cleared, { Screen, Optional(Row), Style }, { Row })
 
 -- Moves what is between the margins up by n rows.
 function Screen:scroll_up(top, bottom, n)
@@ -217,7 +225,7 @@ function Screen:scroll_up(top, bottom, n)
 		for _ = 1, n do
 			local row = table.remove(list, top)
 			if row and is_kept then self:keep(row) end
-			table.insert(list, bottom, rows_of.blank(self.columns, style))
+			table.insert(list, bottom, self:cleared(row, style))
 		end
 	else
 		for y = top, bottom - n do self:copy_cells(self:row(y + n), self:row(y), self.left, self.right, self.left) end
@@ -235,8 +243,8 @@ function Screen:scroll_down(top, bottom, n)
 	local list, style = self.shown.rows, self.pen:erased()
 	if self.left == 1 and self.right == self.columns then
 		for _ = 1, n do
-			table.remove(list, bottom)
-			table.insert(list, top, rows_of.blank(self.columns, style))
+			local row = table.remove(list, bottom)
+			table.insert(list, top, self:cleared(row, style))
 		end
 	else
 		for y = bottom, top + n, -1 do self:copy_cells(self:row(y - n), self:row(y), self.left, self.right, self.left) end
@@ -269,6 +277,7 @@ function Screen:copy_cells(source, target, from, to, at)
 	end
 	local used = min(source.used, to)
 	if used >= from then target.used = max(target.used, at + used - from) end
+	if source.is_filled then target.is_filled = true end
 	target.version = target.version + 1
 end
 
@@ -285,7 +294,7 @@ end
 function Screen:wrap()
 	self:row(self.y).goes_on = true
 	self.is_past = false
-	self.x = self.x <= self.right and self.left or 1
+	self.x = self.left
 	self:index()
 end
 
@@ -305,11 +314,11 @@ function Screen:put(text, cells)
 			self:wrap()
 			limit = self.x <= self.right and self.right or self.columns
 		else
-			self.x = limit - 1
+			text, cells = " ", 1
 		end
 	end
 	local row, x, style = self:row(self.y), self.x, self.pen:style()
-	if self.ansi[4] and x + cells <= limit then self:copy_cells(row, row, x, limit - cells, x + cells) end
+	if self.ansi[4] and x >= self.left and x <= self.right and x + cells <= limit then self:copy_cells(row, row, x, limit - cells, x + cells) end
 	rows_of.part(row, x, x + cells - 1)
 	row.text[x], row.styles[x] = text, style
 	if cells == 2 then row.text[x + 1], row.styles[x + 1] = "", style end
@@ -367,69 +376,56 @@ function Screen:text(bytes, from, to)
 				end
 				if x > first then self.repeated = text[x - 1] end
 			end
-			self.last = nil
 		else
 			-- The letters before the next ASCII, decoded together.
 			local last = at
 			while last < to and (byte(bytes, last + 1) or 0) >= 128 do last = last + 1 end
-			for _, cp in ipairs(utf8.decode(bytes:sub(at, last))) do self:point(cp) end
+			local points, starts = utf8.decode(bytes:sub(at, last))
+			for i, cp in ipairs(points) do self:point(cp, cp == 0xFFFD and "\239\191\189" or bytes:sub(at + (starts[i] or 0), at + (starts[i + 1] or 0) - 1)) end
 			at = last + 1
 		end
 	end
 end
 
-function Screen:point(cp)
+function Screen:point(cp, text)
 	--: is(cp, Number)
+	--: is(text, String)
 	if cp < 160 then return end
 	local cells, can_join = widths.of(cp)
-	local last = self.last
-	if can_join or cells == 0 then
-		if not last then
-			-- What is there was written as ASCII, or before the cursor moved here.
-			local column = self.is_past and self.x or self.x - 1
-			local row = self:row(self.y)
-			if column >= 1 and row.text[column] == "" then column = column - 1 end
-			local text = row.text[column]
-			if text and (text ~= " " or cells == 0) and column >= 1 then
-				local there = { row = row, column = column, cells = row.text[column + 1] == "" and 2 or 1, points = utf8.decode(text) } --: is(there, Last)
-				last = there
-			end
-		end
-		local joins = false
-		if last and #last.points < MOST_POINTS then
-			if self.dec[2027] then
-				local all = {}
-				--: is(all, List(Number))
-				for _, one in ipairs(last.points) do all[#all + 1] = one end
-				all[#all + 1] = cp
-				joins = not segment.grapheme_breaks(all)[#last.points]
-			else
-				joins = cells == 0
-			end
-		end
-		if last and joins then
-			local row, points = last.row, last.points
-			points[#points + 1] = cp
-			row.text[last.column] = (row.text[last.column] or "") .. utf8.char(cp)
-			row.version = row.version + 1
-			-- An emoji that would be shown as text otherwise takes two cells as an emoji.
-			if cp == 0xFE0F and last.cells == 1 and self.dec[2027] and not self.is_past and self.x == last.column + 1 and self.x <= self.right and (points[1] or 0) > 0xA8 then
-				rows_of.part(row, self.x, self.x)
-				row.text[self.x], row.styles[self.x] = "", row.styles[last.column] or looks.plain()
-				row.used = max(row.used, self.x)
-				last.cells = 2
-				if self.x == self.right then self.is_past = true else self.x = self.x + 1 end
-			end
-			self.last = last
-			return
-		end
-	end
-	if cells == 0 then return end
-	self:put(utf8.char(cp), cells)
+	if (can_join or cells == 0) and self:join(cp, text, cells) or cells == 0 then return end
+	self:put(text, cells)
 	self.single_set = nil
-	local written = { row = self:row(self.y), column = (self.is_past and self.x + 1 or self.x) - cells, cells = cells, points = { cp } }
-	--: is(written, Last)
-	self.last = written
+end
+
+-- Whether it belongs to the character before the cursor, and is there now.
+function Screen:join(cp, text, cells)
+	--: is(cp, Number)
+	--: is(text, String)
+	--: is(cells, Number)
+	local column, row = self.is_past and self.x or self.x - 1, self:row(self.y)
+	if column > 1 and row.text[column] == "" then column = column - 1 end
+	local before = row.text[column]
+	if not before or before == " " and cells > 0 then return false end
+	local points = utf8.decode(before)
+	local count = #points
+	if count >= MOST_POINTS then return cells == 0 end
+	if self.dec[2027] then
+		points[count + 1] = cp
+		if segment.grapheme_breaks(points)[count] then return cells == 0 end
+	elseif cells > 0 then
+		return false
+	end
+	local was = row.text[column + 1] == "" and 2 or 1
+	row.text[column] = before .. text
+	row.used, row.version = max(row.used, column + was - 1), row.version + 1
+	-- An emoji that would be shown as text otherwise takes two cells as an emoji.
+	if cp == 0xFE0F and was == 1 and self.dec[2027] and not self.is_past and self.x == column + 1 and self.x <= self.right and (points[1] or 0) > 0xA8 then
+		rows_of.part(row, self.x, self.x)
+		row.text[self.x], row.styles[self.x] = "", row.styles[column] or looks.plain()
+		row.used = max(row.used, self.x)
+		if self.x == self.right then self.is_past = true else self.x = self.x + 1 end
+	end
+	return true
 end
 
 -- Moving ----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -437,7 +433,7 @@ end
 function Screen:go(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
-	self.x, self.y, self.is_past, self.last = max(1, min(self.columns, x)), max(1, min(self.count, y)), false, nil
+	self.x, self.y, self.is_past = max(1, min(self.columns, x)), max(1, min(self.count, y)), false
 end
 
 -- To a place as a program says it, which counts from the margins in origin mode.
@@ -510,12 +506,13 @@ end
 
 function Screen:line_feed()
 	self:index()
-	self.is_past, self.last = false, nil
+	self.is_past = false
 	if self.ansi[20] then self:go(self.x >= self.left and self.left or 1, self.y) end
 end
 
 function Screen:control(b)
 	--: is(b, Number)
+	self.repeated = nil
 	if b == 7 then self:tell({ is = "rang" })
 	elseif b == 8 then self:back(1)
 	elseif b == 9 then self:tab(1)
@@ -551,7 +548,7 @@ function Screen:erase_display(kind, is_selective)
 	--: is(kind, Number)
 	--: is(is_selective, Boolean)
 	self:touch()
-	self.is_past, self.last = false, nil
+	self.is_past = false
 	if kind == 3 then
 		self.history:clear()
 		return
@@ -577,7 +574,7 @@ function Screen:erase_line(kind, is_selective)
 	--: is(kind, Number)
 	--: is(is_selective, Boolean)
 	self:touch()
-	self.is_past, self.last = false, nil
+	self.is_past = false
 	if kind > 2 then return end
 	self:erase(self.y, kind == 0 and self.x or 1, kind == 1 and self.x or self.columns, is_selective)
 end
@@ -649,7 +646,7 @@ function Screen:alter(all, turns)
 			local own = row.styles[column]
 			if own then row.styles[column] = looks.altered(own, given, turns) end
 		end
-		row.version = row.version + 1
+		row.is_filled, row.version = true, row.version + 1
 	end
 	self:touch()
 end
@@ -707,7 +704,7 @@ function Screen:show_other(is_other)
 	self.other = self.other or side(self.columns, self.count, looks.plain())
 	local other = self.other
 	if other then self.shown = is_other and other or self.main end
-	self.last, self.is_past = nil, false
+	self.is_past = false
 	for _, row in ipairs(self.shown.rows) do row.version = row.version + 1 end
 	self:touch()
 end
@@ -791,13 +788,14 @@ end
 function Screen:escape(final)
 	--: is(final, String)
 	local between, last = final:sub(1, -2), final:sub(-1)
+	self.repeated = nil
 	self:touch()
 	if between == "" then
 		if last == "7" then self:save()
 		elseif last == "8" then self:restore()
 		elseif last == "D" then
 			self:index()
-			self.is_past, self.last = false, nil
+			self.is_past = false
 		elseif last == "E" then
 			self:index()
 			self:go(self.x >= self.left and self.left or 1, self.y)
@@ -805,7 +803,7 @@ function Screen:escape(final)
 		elseif last == "M" then
 			if self.y == self.top then
 				if self.x >= self.left and self.x <= self.right then self:scroll_down(self.top, self.bottom, 1) end
-				self.is_past, self.last = false, nil
+				self.is_past = false
 			else
 				self:go(self.x, self.y - 1)
 			end
@@ -1104,7 +1102,7 @@ function Screen:lay_again(columns, count, x, y)
 			local line = rows_of.line_of(list, 0)
 			if open then
 				if column then column = column + open.columns end
-				line, open = rows_of.join(open, line), nil
+				line, open = rows_of.join({ open, line }), nil
 			end
 			local laid, place = rows_of.rows_of(line, columns, plain)
 			if column then
@@ -1190,11 +1188,11 @@ end
 local SHAPES = { "block", "block", "underline", "underline", "bar", "bar" }
 --: is(SHAPES, List(CursorShape))
 
---: Act = Function({ Screen, Function({ Number, Number }, { Number }), looks.Numbers }, {})
+--: Act = Function({ Screen, Function({ Number, Number }, { Number }), looks.Numbers, String, Optional(String) }, {})
 local ACTS = {
 	["@"] = function(s, n)
 		if s.x >= s.left and s.x <= s.right then s:insert_cells(s:row(s.y), s.x, n(1, 1)) end
-		s.is_past, s.last = false, nil
+		s.is_past = false
 	end,
 	A = function(s, n) s:up(n(1, 1)) end,
 	B = function(s, n) s:down(n(1, 1)) end,
@@ -1237,22 +1235,22 @@ local ACTS = {
 	end,
 	P = function(s, n)
 		if s.x >= s.left and s.x <= s.right then s:delete_cells(s:row(s.y), s.x, n(1, 1)) end
-		s.is_past, s.last = false, nil
+		s.is_past = false
 	end,
 	S = function(s, n) s:scroll_up(s.top, s.bottom, n(1, 1)) end,
 	T = function(s, n, all) if #all < 2 then s:scroll_down(s.top, s.bottom, n(1, 1)) end end,
 	["^"] = function(s, n) s:scroll_down(s.top, s.bottom, n(1, 1)) end,
 	X = function(s, n)
 		s:erase(s.y, s.x, min(s.columns, s.x + n(1, 1) - 1), s.stays_by_iso)
-		s.is_past, s.last = false, nil
+		s.is_past = false
 	end,
 	Z = function(s, n) s:tab_back(n(1, 1)) end,
-	a = function(s, n) s:forward(n(1, 1)) end,
-	b = function(s, n)
-		local text = s.repeated
+	a = function(s, n) s:go(s.x + n(1, 1), s.y) end,
+	b = function(s, n, _, _, text)
 		if not text then return end
 		local cells = widths.of(utf8.decode(text)[1] or 32)
 		for _ = 1, min(n(1, 1), s.columns * s.count) do s:put(text, max(1, cells)) end
+		s.repeated = nil
 	end,
 	c = function(s, n) if n(1, 0) == 0 then s:answer("\27[?64;6;21;22;28c") end end,
 	[">c"] = function(s, n) if n(1, 0) == 0 then s:answer("\27[>41;400;0c") end end,
@@ -1291,7 +1289,7 @@ local ACTS = {
 		if n(1, 0) == 47 or n(1, 0) == 1047 or n(1, 0) == 1049 then is_on = s:is_alternate() end
 		s:answer(("\27[?%d;%d$y"):format(n(1, 0), is_on == nil and (NEVER[n(1, 0)] and 4 or 0) or is_on and 1 or 2))
 	end,
-	m = function(s, _, all) s.pen:set(all) end,
+	m = function(s, _, all, text) s.pen:set_written(text, all) end,
 	[">m"] = function(s, n) if n(1, 0) == 4 or n(1, 0) == 0 then s.other_keys = min(2, n(2, 0)) end end,
 	[">n"] = function(s, n) if n(1, 0) == 4 then s.other_keys = 0 end end,
 	["?m"] = function(s, n) if n(1, 0) == 4 then s:answer(("\27[>4;%dm"):format(s.other_keys)) end end,
@@ -1398,7 +1396,7 @@ local ACTS = {
 		local area = s:rectangle(all, 1)
 		if not area then return end
 		local dx, dy = s.dec[6] and s.left - 1 or 0, s.dec[6] and s.top - 1 or 0
-		local top, left = n(6, 1) + dy, n(7, 1) + dx
+		local top, left = min(n(6, 1), s.dec[6] and s.bottom - dy or s.count) + dy, min(n(7, 1), s.dec[6] and s.right - dx or s.columns) + dx
 		local height, right = area.bottom - area.top, min(area.right, area.left + s.columns - left)
 		local from, to, step = 0, height, 1
 		-- So that nothing is overwritten before it's copied.
@@ -1448,18 +1446,35 @@ local ACTS = {
 --: is(ACTS, Map(String, Act))
 ACTS.f = ACTS.H
 
+-- The numbers of sequences are the same again and again.
+--: Known = { all = looks.Numbers, number = Function({ Number, Number }, { Number }) }
+local MOST_KNOWN = 2000
+local known, known_count = {}, 0
+--: is(known, Map(String, Known))
+
 function Screen:sequence(kind, text)
 	--: is(kind, String)
 	--: is(text, String)
 	local act = ACTS[kind]
 	if not act then return end
-	local all = looks.numbers(text)
+	local one = known[text]
+	if not one then
+		local all = looks.numbers(text)
+		local new = { all = all, number = function(i, usual)
+			local own = all[i]
+			local n = own and own[1] or -1
+			return n > 0 and n or usual
+		end }
+		--: is(new, Known)
+		if known_count >= MOST_KNOWN then known, known_count = {}, 0 end
+		known[text], known_count = new, known_count + 1
+		one = new
+	end
 	self.version = self.version + 1
-	act(self, function(i, usual)
-		local own = all[i]
-		local n = own and own[1] or -1
-		return n > 0 and n or usual
-	end, all)
+	-- Only what was written just before can be repeated.
+	local repeated = self.repeated
+	self.repeated = nil
+	act(self, one.number, one.all, text, repeated)
 end
 
 return M

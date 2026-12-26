@@ -2,13 +2,16 @@
 -- written, however wide the terminal was.
 --
 --   rows.blank(width, style) -> a Row of which nothing is used; style: a looks.Style
+--   rows.reuse(row, style): makes a blank one of one that isn't used any more
 --   rows.erase(row, from, to, style): columns from 1, both included. rows.fit(row, width): cut, or longer
 --   rows.stretches(row) -> what is seen of it. Asked again without a change, it's the same table
 --   rows.line_of(list, number) -> the Line that these rows are, each of which goes on in the next
 --   rows.rows_of(line, width, style) -> the rows that it takes at this width
---   rows.join(line, more) -> one Line of both
+--   rows.join(list) -> many Lines as one
+--   rows.columns_of(row) -> how many of them are a part of its line. rows.packer(): pack(row, columns) -> a string, or nil: only as a Line; line(packed, number) -> its Line
 --   Row: text: what each cell shows: "" for the right half of a wide character, " " for none. used: the last column where something was written; what is
 --       blank after it isn't copied. goes_on: it was full, and the next row is still the same line. version: another number after each change
+--       is_filled: whether anything may be seen after `used`, such as a color behind it
 --   Stretch: text whose characters take cells_per_character each. is_one_character: all of it is a single one of several code points (UAX #29), which are
 --       always a stretch of their own. In all others each code point is a character. column: from 1; in a Line it goes on where a row ended
 --   Mark: what a shell said of this place: its prompt begins, what is typed begins, what the command writes begins, or the command has ended
@@ -22,12 +25,18 @@ local M = {}
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Placed = { picture = Number, column = Number, columns = Number, rows = Number, part = Part, shift_x = Number, shift_y = Number, order = Number, name = Number }
 --: Stretch = { text = String, column = Number, cells_per_character = Number, is_one_character = Boolean, look = looks.Look }
---: Row = { text = List(String), styles = List(Style), used = Number, goes_on = Boolean, version = Number, marks = List(Mark), pictures = List(Placed), seen = Optional(List(Stretch)), seen_version = Number, number = Number }
+--: Row = { text = List(String), styles = List(Style), used = Number, goes_on = Boolean, version = Number, marks = List(Mark), pictures = List(Placed), seen = Optional(List(Stretch)), seen_version = Number, number = Number, is_filled = Boolean }
 --: Line = { number = Number, stretches = List(Stretch), columns = Number, marks = List(Mark), pictures = List(Placed) }
 
 local byte, concat, max, min = string.byte, table.concat, math.max, math.min
 
 local last_number = 0
+
+-- Whether something is seen where nothing is written.
+local function shows_blank(style)
+	--: is(style, Style)
+	return style.look.back_color ~= nil or style.look.is_inverse
+end
 
 function M.blank(width, style)
 	--: is(width, Number)
@@ -40,7 +49,7 @@ function M.blank(width, style)
 		styles[column] = style
 	end
 	last_number = last_number + 1
-	local row = { text = text, styles = styles, used = 0, goes_on = false, version = 0, marks = {}, pictures = {}, seen = nil, seen_version = -1, number = last_number }
+	local row = { text = text, styles = styles, used = 0, goes_on = false, version = 0, marks = {}, pictures = {}, seen = nil, seen_version = -1, number = last_number, is_filled = shows_blank(style) }
 	--: is(row, Row)
 	return row
 end
@@ -77,6 +86,7 @@ function M.erase(row, from, to, style)
 		styles[column] = style
 	end
 	if row.used <= to and row.used >= from then row.used = from - 1 end
+	if shows_blank(style) then row.is_filled = true end
 	row.version = row.version + 1
 end
 
@@ -127,17 +137,32 @@ end
 -- The last column where there's anything to see.
 local function end_of(row)
 	--: is(row, Row)
-	local plain, last = looks.plain(), #row.styles
-	while last > row.used and row.styles[last] == plain do last = last - 1 end
-	-- Styles are forgotten and made again when there are many, so there can be another plain one.
+	if not row.is_filled then return row.used end
+	local last = #row.styles
 	while last > row.used do
 		local style = row.styles[last]
-		if not style or style.look.back_color or style.look.is_inverse then break end
+		if style and shows_blank(style) then return last end
 		last = last - 1
 	end
-	return max(last, row.used)
+	return last
 end
 --: is_function(end_of, { Row }, { Number })
+
+-- Makes a row that nobody uses any more a blank one, which is a lot faster than a new one.
+function M.reuse(row, style)
+	--: is(row, Row)
+	--: is(style, Style)
+	local text, styles = row.text, row.styles
+	local is_filled = shows_blank(style)
+	for column = 1, (is_filled or row.is_filled) and #text or row.used do
+		text[column] = " "
+		styles[column] = style
+	end
+	last_number = last_number + 1
+	row.used, row.goes_on, row.version, row.number, row.is_filled, row.seen = 0, false, 0, last_number, is_filled, nil
+	if #row.marks > 0 then row.marks = {} end
+	if #row.pictures > 0 then row.pictures = {} end
+end
 
 function M.stretches(row)
 	--: is(row, Row)
@@ -164,17 +189,31 @@ local function moved_picture(one, by)
 end
 --: is_function(moved_picture, { Placed, Number }, { Placed })
 
--- Two that touch and look the same are one again.
-local function add(out, stretch)
+-- Many Stretches as few: two that touch and look the same are one again. Each text is put together once, so that a line of any length takes no longer than what is in it.
+local function gathered(list)
+	--: is(list, List(Stretch))
+	local out, at = {}, 1
 	--: is(out, List(Stretch))
-	--: is(stretch, Stretch)
-	local last = out[#out]
-	if last and last.look == stretch.look and last.cells_per_character == stretch.cells_per_character and not last.is_one_character and not stretch.is_one_character then
-		out[#out] = { text = last.text .. stretch.text, column = last.column, cells_per_character = last.cells_per_character, is_one_character = false, look = last.look }
-	else
-		out[#out + 1] = stretch
+	while true do
+		local first = list[at]
+		if not first then return out end
+		at = at + 1
+		local next_one = list[at]
+		if first.is_one_character or not next_one or next_one.look ~= first.look then
+			out[#out + 1] = first
+		else
+			local parts = { first.text }
+			while next_one and next_one.look == first.look and next_one.cells_per_character == first.cells_per_character and not next_one.is_one_character do
+				parts[#parts + 1] = next_one.text
+				at = at + 1
+				next_one = list[at]
+			end
+			out[#out + 1] = #parts == 1 and first or { text = concat(parts), column = first.column, cells_per_character = first.cells_per_character, is_one_character = false, look = first.look }
+		end
 	end
 end
+--: is_function(gathered, { List(Stretch) }, { List(Stretch) })
+
 
 function M.line_of(list, number)
 	--: is(list, List(Row))
@@ -184,34 +223,105 @@ function M.line_of(list, number)
 	for i, row in ipairs(list) do
 		-- A wide character that didn't fit has left the last cell empty, which isn't a part of the line.
 		local last = i < #list and max(row.used, 1) or end_of(row)
-		local own = {}
-		--: is(own, List(Stretch))
-		add_stretches(own, row, last, shift)
-		for _, one in ipairs(own) do add(out, one) end
+		add_stretches(out, row, last, shift)
 		for _, mark in ipairs(row.marks) do marks[#marks + 1] = moved(mark, shift) end
 		for _, one in ipairs(row.pictures) do pictures[#pictures + 1] = moved_picture(one, shift) end
 		shift = shift + last
 	end
-	return { number = number, stretches = out, columns = shift, marks = marks, pictures = pictures }
+	return { number = number, stretches = gathered(out), columns = shift, marks = marks, pictures = pictures }
 end
 --: is_function(M.line_of, { List(Row), Number }, { Line })
 
-function M.join(line, more)
-	--: is(line, Line)
-	--: is(more, Line)
-	local out, marks, pictures = {}, {}, {}
+-- The Lines of a list, which has one at least, as one that has the number of the first.
+function M.join(list)
+	--: is(list, List(Line))
+	local out, marks, pictures, shift = {}, {}, {}, 0
 	--: is(out, List(Stretch)); is(marks, List(Mark)); is(pictures, List(Placed))
-	for _, one in ipairs(line.stretches) do out[#out + 1] = one end
-	for _, one in ipairs(line.marks) do marks[#marks + 1] = one end
-	for _, one in ipairs(line.pictures) do pictures[#pictures + 1] = one end
-	for _, one in ipairs(more.stretches) do
-		add(out, { text = one.text, column = one.column + line.columns, cells_per_character = one.cells_per_character, is_one_character = one.is_one_character, look = one.look })
+	for _, line in ipairs(list) do
+		for _, one in ipairs(line.stretches) do
+			out[#out + 1] = shift == 0 and one or { text = one.text, column = one.column + shift, cells_per_character = one.cells_per_character, is_one_character = one.is_one_character, look = one.look }
+		end
+		for _, one in ipairs(line.marks) do marks[#marks + 1] = moved(one, shift) end
+		for _, one in ipairs(line.pictures) do pictures[#pictures + 1] = moved_picture(one, shift) end
+		shift = shift + line.columns
 	end
-	for _, one in ipairs(more.marks) do marks[#marks + 1] = moved(one, line.columns) end
-	for _, one in ipairs(more.pictures) do pictures[#pictures + 1] = moved_picture(one, line.columns) end
-	return { number = line.number, stretches = out, columns = line.columns + more.columns, marks = marks, pictures = pictures }
+	local first = list[1]
+	return { number = first and first.number or 0, stretches = gathered(out), columns = shift, marks = marks, pictures = pictures }
 end
---: is_function(M.join, { Line, Line }, { Line })
+--: is_function(M.join, { List(Line) }, { Line })
+
+-- Rows as one string each: how it looks, a line feed, and the text. Tables would take four times as long, nearly all of it for collecting them again.
+local Packer = {}
+Packer.__index = Packer
+
+-- So many looks have a number. A row with others isn't packed.
+local MOST_LOOKS = 20000
+
+function M.packer()
+	local self = setmetatable({ numbers = {}, looks = {}, buffer = {} }, Packer)
+	--: is(self.numbers, Map(looks.Look, Number)); is(self.looks, List(looks.Look)); is(self.buffer, List(Number))
+	return self
+end
+
+function Packer:number_of(look)
+	--: is(look, looks.Look)
+	local number = self.numbers[look]
+	if not number and #self.looks < MOST_LOOKS then
+		number = #self.looks + 1
+		self.looks[number], self.numbers[look] = look, number
+	end
+	return number
+end
+
+-- Or nil: it has marks, pictures, or something else that needs a Line.
+function Packer:pack(row, last)
+	--: is(row, Row)
+	--: is(last, Number)
+	if #row.marks > 0 or #row.pictures > 0 then return nil end
+	local text, styles, buffer, count, column = row.text, row.styles, self.buffer, 0, 1
+	while column <= last do
+		local own, style = text[column] or " ", styles[column]
+		local number = style and self:number_of(style.look)
+		if not number then return nil end
+		local cells = text[column + 1] == "" and 2 or 1
+		local bytes, from, kind = #own, column, cells
+		column = column + cells
+		if not is_simple(own) then
+			kind = cells + 2
+		else
+			while column <= last do
+				local next_one = text[column] or " "
+				if not (styles[column] == style and is_simple(next_one) and (text[column + 1] == "") == (cells == 2)) then break end
+				bytes = bytes + #next_one
+				column = column + cells
+			end
+		end
+		buffer[count + 1], buffer[count + 2], buffer[count + 3], buffer[count + 4] = kind, number, column - from, bytes
+		count = count + 4
+	end
+	return concat(buffer, " ", 1, count) .. "\n" .. concat(text, "", 1, last)
+end
+--: is_function(Packer.pack, { Packer, Row, Number }, { Optional(String) })
+
+function Packer:line(packed, number)
+	--: is(packed, String)
+	--: is(number, Number)
+	local out, column, at = {}, 1, (packed:find("\n", 1, true) or 0) + 1
+	--: is(out, List(Stretch))
+	for kind, look, cells, bytes in packed:sub(1, at - 2):gmatch("(%d+) (%d+) (%d+) (%d+)") do
+		local size, how = tonumber(bytes) or 0, tonumber(kind) or 1
+		out[#out + 1] = { text = packed:sub(at, at + size - 1), column = column, cells_per_character = (how - 1) % 2 + 1, is_one_character = how > 2, look = self.looks[tonumber(look) or 0] or looks.PLAIN }
+		at, column = at + size, column + (tonumber(cells) or 0)
+	end
+	return { number = number, stretches = out, columns = column - 1, marks = {}, pictures = {} }
+end
+--: is_function(Packer.line, { Packer, String, Number }, { Line })
+
+-- How many columns of a row are a part of its line.
+function M.columns_of(row)
+	--: is(row, Row)
+	return row.goes_on and max(row.used, 1) or end_of(row)
+end
 
 -- What is in the cells of a Stretch, without the empty right halves.
 function M.characters(stretch)
