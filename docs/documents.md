@@ -10,6 +10,9 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell |
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
+Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.searching` (many files), `writing.in_documents` (mistakes in a document),
+`tables.find_rows`, `tables.group` and `tables.sort`.
+
 ## Documents
 
 **A Document is a value.** It is what was read from some bytes, and `content` has these bytes. `document.change` tells another Document and touches no
@@ -33,23 +36,33 @@ the new text would be a list in Markdown, the change fails and says so. This is 
 What's left is making a new one: `writer.write`. Its name says that nothing of the old file comes along that isn't in the blocks. Nothing falls back from
 the one to the other.
 
+**Tracked changes.** `document.suggest` puts new texts beside the old ones, by somebody. They are the marks "insertion" and "deletion", and accepting or rejecting one is a
+change like any other. `comparing.new_texts` makes suggestions of what is different between two versions.
+
 **Losses are found by looking.** Programs that convert say little of what they leave out: pandoc turns a citation into plain text on the way to docx, without
-a word. So what was written is read again and compared: `converting.checked` counts what was in it before and after. What can't be read again, such as a PDF by a
-program that only makes them, has `is_checked = false`: nobody knows.
+a word. So what was written is read again and compared: `comparing.lost` counts what was in it before and after. What can't be read again has
+`is_checked = false`: nobody knows. `target` says beforehand what an impl can do for a format: contents, numbered headings, another document whose look it takes.
 
 **A parser is made of functions.** `documents/markdown.lua` takes a list of functions for blocks and one for what's in a text. Each gets the source and a place, and
-says what is there or nothing. The first that does wins, and since it's a list, the order is there to be read. Without a list it takes `markdown.usual`. There is no
+says what is there or nothing. The first that does wins, and since it's a list, the order is there to be read. There is no
 registry, and no function gets the parser: what it needs of it, such as reading what is inside, it's handed.
+
+**Our Markdown** agrees with 596 of the 652 examples of CommonMark 0.31. What it reads in another way than the others: code with tabs right after the sign of a list
+or a quote, rare names of signs in HTML, titles of links over several lines, HTML that is interrupted by empty lines.
 
 ## Tables
 
 A database isn't a value: it's too large, and others write to it. So a Row has `change` and `remove` itself, like a File. Rows come in parts. A row that somebody else has
-changed since isn't changed.
+changed since isn't changed. Only the fields that are others are written: a CSV file keeps how it's quoted, a spreadsheet its looks.
 
 `table.find_rows` is there where the program behind it can look for rows itself. `tables.find_rows` works for every table, uses that, and otherwise looks at all rows. That both mean the
-same is why the interface says how values are ordered: nothing, then numbers, then texts by their bytes, then bytes.
+same is why the interface says how values are ordered: nothing, false, true, numbers, moments, texts by their bytes, bytes.
 
-What a column holds is told, not hidden: CSV has only texts, SQLite has numbers of 64 bits that a Number can't hold. A value that a table can't hold fails.
+What a table can hold is told in `kinds`: CSV has only texts, SQLite has numbers of 64 bits that a Number can't hold, a spreadsheet has moments and formulas. A value that a table can't
+hold fails, also where a column of SQLite would silently make another one of it. Nothing here calculates: when a cell of a spreadsheet changes, the results of
+all formulas are gone until a program has calculated them again.
+
+A row of a spreadsheet can't be removed: whatever speaks of the rows below it would have to change with it.
 
 ## Help while writing
 
@@ -58,7 +71,21 @@ definitions. Places are bytes everywhere; that language servers count in halves 
 
 A Helper is told the text, as it need not be in a file yet. What it finds in other files it names as they are called in the folder that it was handed.
 
+A language server says by itself when it has looked, and some, such as that of Lua, say nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
+
+## What programs can do besides
+
+LibreOffice reads files that a document names, and a language server can do all that whoever starts it can: both have to be shut in by whoever hands them out. pandoc is always run with
+`--sandbox`, sqlite3 with `-safe`.
+
 ## Not built
 
-Named at the end of each file, and here: changing PDF, odt, pptx and rtf in place; translation; an index for searching in many documents; joining tables; editing one
-document by several people at once.
+- Changing PDF, odt, pptx and rtf in place. A PDF is read as far as pdftotext knows it: its lines and where they are, not its headings or tables. Changing ods.
+- Translation. Handwriting, and more languages for text in pictures than the program has.
+- An index for searching in many documents: each search reads all of them.
+- Replacing in many files with one call; joining tables; changing the columns of a table; removing a table.
+- The table of contents of an epub isn't changed with its headings.
+- What a document looks like in full: fonts, sizes, pages. How two documents differ in anything but their texts.
+- Editing one document by several people at once.
+- Formatting code, and what a language server suggests besides fixes.
+- Logs of the converter and of tables: `tools/watched` knows neither types from other files nor a value that is either a plain text or a table.
