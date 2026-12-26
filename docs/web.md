@@ -90,7 +90,9 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
-What works so far: folders, pictures and texts, in windows of their own, read-only, on this computer. Not yet in the page: search, editing, dragging things and pasting. Everything a page gets is read-only so far.
+What works so far: folders, pictures and texts, in windows of their own, read-only, on this computer. Not yet in the page: editing, dragging things and pasting. Everything a page gets is read-only so far.
+
+**Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
 
 ```sh
 bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer

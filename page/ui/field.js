@@ -25,7 +25,7 @@ export const version = (text) => text;
  * @property {string | undefined} [text]
  * @property {boolean} [multiline]
  * @property {boolean} [can_change]
- * @property {((text: string) => void) | undefined} [changed] told of another text, but not of the one that it begins with
+ * @property {((text: () => string) => void) | undefined} [changed] told of another text, but not of the one that it begins with
  */
 
 export class Field {
@@ -176,7 +176,7 @@ export class Field {
 		const { text } = this.on;
 		if (text === this.before) return;
 		this.before = text;
-		this.#changed?.(text);
+		this.#changed?.(() => text);
 	}
 
 	ask() {

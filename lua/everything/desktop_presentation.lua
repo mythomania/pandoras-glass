@@ -9,6 +9,7 @@ local besides = require("ui.beside")
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
+local desktop_palette = require("everything.desktop_palette")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
 local filled = require("draw.filled")
@@ -447,5 +448,5 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return { REMEMBERED = { "session", "place" }, open = function(options) return open_window(o, options) end }
+	return { REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
 end
