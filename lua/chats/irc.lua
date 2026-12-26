@@ -117,7 +117,9 @@ return function(options)
 			local steps = results.steps()
 			join(steps, told, function()
 				local around = #(":" .. prefix .. " PRIVMSG " .. channel .. " :\r\n")
-				if around + #text > LONGEST then return told(results.failed(("%d bytes are too long: a message has at most %d here"):format(#text, LONGEST - around))) end
+				if around + #text > LONGEST then
+					return steps.now(results.later(tools, told, results.failed(("%d bytes are too long: a message has at most %d here"):format(#text, LONGEST - around))))
+				end
 				steps.now(irc.PRIVMSG(connection, { msgtarget = channel, ["text to be sent"] = text }, outcomes.expect(true, told, function()
 					local message = { sender_name = nick, text = text, said_at_unix_seconds = tools.unix_time(), is_mine = true }
 					--: is(message, Message)

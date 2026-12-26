@@ -28,19 +28,34 @@ return function(options)
 	local tools, connection, room, user = options.tools, options.connection, options.room, options.user
 	local is_open = false
 
-	local ENCRYPTED = results.failed("the room is encrypted, which this can't do")
+	-- What sync is to tell: of this room only what was said, and of its state only these.
+	local function filter(state, most)
+		--: is(state, String)
+		--: is(most, Number)
+		return ('{"presence":{"types":[]},"account_data":{"types":[]},"room":{"rooms":[%s],"account_data":{"types":[]},"ephemeral":{"types":[]},"state":{"types":[%s]},"timeline":{"limit":%d}}}'):format(json.text(room), state, most)
+	end
+	--: is_function(filter, { String, Number }, { String })
+	local FILTER, ENCRYPTION = filter("", PART), filter('"m.room.encryption"', 1)
+
 	-- next_ only if the room isn't encrypted. Once it is, it stays so.
 	local function check(steps, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
 		if is_open then return next_() end
-		steps.now(matrix.getRoomStateWithKey(connection, { roomId = room, eventType = "m.room.encryption", stateKey = "" }, function(answer, outcome)
-			if answer then return fail(ENCRYPTED) end
-			if outcome.is ~= "refused" or outcome.code ~= "404" then return fail(outcomes.trouble(outcome, false)) end
+		steps.now(matrix.sync(connection, { since = nil, filter = ENCRYPTION, timeout = 0, full_state = nil, set_presence = "offline" }, outcomes.expect(false, fail, function(answer)
+			--: is(answer, matrix.Sync_gives)
+			local own = answer.rooms and answer.rooms.join and answer.rooms.join[room]
+			if not own then return fail(results.failed(user .. " isn't in this room")) end
+			for _, one in ipairs(own.state and own.state.events or {}) do
+				if one.type == "m.room.encryption" then return fail(results.failed("the room is encrypted, which this can't do")) end
+			end
+			for _, one in ipairs(own.timeline and own.timeline.events or {}) do
+				if one.type == "m.room.encryption" then return fail(results.failed("the room is encrypted, which this can't do")) end
+			end
 			is_open = true
 			next_()
-		end))
+		end)))
 	end
 
 	-- nil: it isn't something that somebody said.
@@ -73,7 +88,6 @@ return function(options)
 		end)))
 	end
 
-	local FILTER = json.write(assert(json.read(('{"presence":{"types":[]},"account_data":{"types":[]},"room":{"rooms":[%s],"account_data":{"types":[]},"ephemeral":{"types":[]},"state":{"types":[]},"timeline":{"limit":%d}}}'):format(json.text(room), PART))))
 
 	local chat = {
 		send_text = function(text, told)

@@ -2,6 +2,7 @@
 --
 --   new(support) -> a world:
 --     tools: as linux.network has them. to(port) -> a Reach on this machine. program(path, arguments, environment): a Reach that starts it
+--     breakable(reach) -> a Reach, a function that breaks it and one that mends it
 --     commands: linux.commands', whose programs get no more of the environment than HOME, a directory of the world, and what is said there
 --     directory(): a new one: support.directory's
 --     folder(path) -> a folder.Folder
@@ -31,6 +32,37 @@ function M.new(support)
 	local world = { tools = tools, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
 	function world.to(port) return dial("127.0.0.1", port) end
+	-- The same way as a Reach, a function that ends all that go it and lets nobody through, and one that lets them again.
+	function world.breakable(reach)
+		local is_broken, open = false, {}
+		return { name = reach.name, open = function(done)
+			if is_broken then
+				local is_wanted = true
+				sockets.wake(function() if is_wanted then done(nil, "it's broken") end end, processes.now_ms())
+				return function() is_wanted = false end
+			end
+			return reach.open(function(stream, why)
+				if not stream then return done(nil, why) end
+				if is_broken then
+					stream:close()
+					return done(nil, "it's broken")
+				end
+				local own = { handler = nil, is_cut = false }
+				open[own] = true
+				done({ read = function(_, count) if own.is_cut then return nil, "it's broken" end return stream:read(count) end,
+					write = function(_, text) if own.is_cut then return nil, "it's broken" end return stream:write(text) end,
+					watch = function(_, handler, what) own.handler = handler return stream:watch(handler, what) end,
+					close = function() open[own] = nil return stream:close() end })
+			end)
+		end }, function()
+			is_broken = true
+			for own in pairs(open) do
+				own.is_cut = true
+				if own.handler then own.handler() end
+			end
+			open = {}
+		end, function() is_broken = false end
+	end
 	function world.directory()
 		local own = support.directory()
 		closing[#closing + 1] = own.remove

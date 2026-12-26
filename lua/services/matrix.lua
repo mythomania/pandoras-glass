@@ -7,8 +7,6 @@ local M = {}
 
 --: local Json = json.Json
 --: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
---: GetTokenOwner_takes = {  }
---: GetTokenOwner_gives = { device_id = Optional(String), is_guest = Optional(Boolean), user_id = String }
 --: GetRoomEvents_takes = { roomId = String, from = Optional(String), to = Optional(String), dir = OneOf("b", "f"), limit = Optional(Number), filter = Optional(String) }
 --: GetRoomEvents_gives_chunk_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
 --: GetRoomEvents_gives_chunk_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetRoomEvents_gives_chunk_item_unsigned), room_id = String }
@@ -17,7 +15,6 @@ local M = {}
 --: GetRoomEvents_gives = { chunk = List(GetRoomEvents_gives_chunk_item), ["end"] = Optional(String), start = String, state = Optional(List(GetRoomEvents_gives_state_item)) }
 --: SendMessage_takes = { roomId = String, eventType = String, txnId = String, body = Map(String, Json) }
 --: SendMessage_gives = { event_id = String }
---: GetRoomStateWithKey_takes = { roomId = String, eventType = String, stateKey = String }
 --: Sync_takes = { filter = Optional(String), since = Optional(String), full_state = Optional(Boolean), set_presence = Optional(OneOf("offline", "online", "unavailable")), timeout = Optional(Number) }
 --: Sync_gives_account_data_events_item = { content = Map(String, Json), type = String }
 --: Sync_gives_account_data = { events = Optional(List(Sync_gives_account_data_events_item)) }
@@ -92,32 +89,6 @@ function M.read_boolean(value)
 	return nil
 end
 --: is_function(M.read_boolean, { Optional(Json) }, { Optional(Boolean) })
-
-function M.write_GetTokenOwner_gives(value)
-	--: is(value, GetTokenOwner_gives)
-	local fields = {}
-	--: is(fields, schema.Fields)
-	local v1 = value.device_id
-	if v1 ~= nil then fields.device_id = M.write_text(v1) end
-	local v2 = value.is_guest
-	if v2 ~= nil then fields.is_guest = M.write_boolean(v2) end
-	fields.user_id = M.write_text(value.user_id)
-	return { is = "object", fields = fields }
-end
---: is_function(M.write_GetTokenOwner_gives, { GetTokenOwner_gives }, { Json })
-function M.read_GetTokenOwner_gives(value)
-	--: is(value, Optional(Json))
-	local fields = schema.fields(value)
-	if not fields then return nil end
-	local v1 = M.read_text(fields.device_id)
-	if v1 == nil and M.is_something(fields.device_id) then return nil end
-	local v2 = M.read_boolean(fields.is_guest)
-	if v2 == nil and M.is_something(fields.is_guest) then return nil end
-	local v3 = M.read_text(fields.user_id)
-	if v3 == nil then return nil end
-	return { device_id = v1, is_guest = v2, user_id = v3 }
-end
---: is_function(M.read_GetTokenOwner_gives, { Optional(Json) }, { Optional(GetTokenOwner_gives) })
 
 function M.write_Map_of_any(value)
 	--: is(value, Map(String, Json))
@@ -1708,19 +1679,6 @@ function M.read_Sync_gives(value)
 end
 --: is_function(M.read_Sync_gives, { Optional(Json) }, { Optional(Sync_gives) })
 
-function M.getTokenOwner(connection, arguments, done, hearing)
-	--: is(connection, services.Connection)
-	--: is(arguments, GetTokenOwner_takes)
-	--: is(done, Function({ Optional(GetTokenOwner_gives), services.Outcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	local own = {}
-	--: is(own, services.Arguments)
-	return connection.call("getTokenOwner", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetTokenOwner_gives(outcome.value), outcome) else done(nil, outcome) end
-	end })
-end
---: is_function(M.getTokenOwner, { services.Connection, GetTokenOwner_takes, Function({ Optional(GetTokenOwner_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
-
 function M.getRoomEvents(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetRoomEvents_takes)
@@ -1760,22 +1718,6 @@ function M.sendMessage(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.sendMessage, { services.Connection, SendMessage_takes, Function({ Optional(SendMessage_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
-
-function M.getRoomStateWithKey(connection, arguments, done, hearing)
-	--: is(connection, services.Connection)
-	--: is(arguments, GetRoomStateWithKey_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
-	--: is(hearing, Optional(Hearing))
-	local own = {}
-	--: is(own, services.Arguments)
-	own.roomId = M.write_text(arguments.roomId)
-	own.eventType = M.write_text(arguments.eventType)
-	own.stateKey = M.write_text(arguments.stateKey)
-	return connection.call("getRoomStateWithKey", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
-	end })
-end
---: is_function(M.getRoomStateWithKey, { services.Connection, GetRoomStateWithKey_takes, Function({ Optional(Map(String, Json)), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.sync(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

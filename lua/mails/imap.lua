@@ -167,7 +167,7 @@ return function(options)
 		--: is(fail, Fail)
 		--: is(next_, Function({}, {}))
 		open(steps, fail, function(now)
-			if now ~= before then return fail(results.failed("the server has forgotten which mail this was")) end
+			if now ~= before then return tools.wake(function() fail(results.failed("the server has forgotten which mail this was")) end, tools.now_ms()) end
 			next_()
 		end)
 	end
