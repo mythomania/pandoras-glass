@@ -1,5 +1,5 @@
 -- This computer's side of the line between a page and the things it was handed: who reads what, what was asked and what
--- was changed, for any number of devices and pages. The messages are those of docs/javascript.md, section 4. It knows of
+-- was changed, for any number of devices and pages. The messages are those of docs/javascript.md, "Messages". It knows of
 -- no sockets; web.server has those.
 --
 --   line.new({ things, stamp, now_ms(), log(message), soon(), records }) -> line
