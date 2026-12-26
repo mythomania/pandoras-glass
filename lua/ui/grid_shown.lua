@@ -33,7 +33,8 @@ local abs = math.abs
 --: Region = { what = String, x = Number, y = Number, w = Number, h = Number, columns = List(grids.SeenColumn), rows = List(grids.SeenRow), dx = Number, dy = Number }
 --: extends(layouts.Layout, display.Layout)
 -- letter: how wide a digit is, line: how high a row, head: how high the names are, base: how far below the middle of it what letters stand on is
---: Measures = { style = layouts.Wanted, bold = layouts.Wanted, letter = Number, base = Number, line = Number, head = Number, gap = Number }
+-- again: so far beside it a bold text is drawn a second time, where there are no fonts for that
+--: Measures = { style = layouts.Wanted, bold = layouts.Wanted, again = Number, letter = Number, base = Number, line = Number, head = Number, gap = Number }
 -- Letters that were set already, by how and what.
 --: Laid = { by = Map(String, layouts.Layout), count = Number }
 
@@ -117,10 +118,10 @@ end
 
 local function measures(person, size, is_small)
 	--: is(person, elements.Person); is(size, Number); is(is_small, Boolean)
-	local style, bold = person.style(size), person.style(size, 600)
+	local style, bold = person.style(size), person.style(size, person.has_weights and 600 or nil)
 	local zeros = layouts.new(("0"):rep(100), style)
 	local line = ceil(zeros.height * (is_small and 1.15 or 1.35))
-	return { style = style, bold = bold, letter = zeros.width / 100, base = base_of(zeros) - zeros.height / 2, line = line, head = line + 2, gap = floor(size * 0.4 + 0.5) }
+	return { style = style, bold = bold, again = person.has_weights and 0 or size / 22, letter = zeros.width / 100, base = base_of(zeros) - zeros.height / 2, line = line, head = line + 2, gap = floor(size * 0.4 + 0.5) }
 end
 --: is_function(measures, { elements.Person, Number, Boolean }, { Measures })
 
@@ -187,16 +188,16 @@ local function side_of(value, look, column)
 end
 --: is_function(side_of, { Optional(tables.Value), Optional(tables.Look), tables.Column }, { String })
 
-local function draw_text(list, layout, x, y, color, is_slanted)
-	--: is(list, display.DisplayList); is(layout, layouts.Layout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean)
+local function draw_text(list, layout, x, y, color, is_slanted, again)
+	--: is(list, display.DisplayList); is(layout, layouts.Layout); is(x, Number); is(y, Number); is(color, Number); is(is_slanted, Boolean); is(again, Number)
+	if again > 0 then draw_text(list, layout, x + again, y, color, is_slanted, 0) end
 	if not is_slanted then return list:text(layout, x, y, color) end
 	local own, base = display.new(), layout.height * 0.75
 	own:text(layout, 0, 0, color)
 	list:group(own, { map = { 1, 0, -0.2, 1, x + 0.2 * base, y } })
 end
---: is_function(draw_text, { display.DisplayList, layouts.Layout, Number, Number, Number, Boolean }, {})
+--: is_function(draw_text, { display.DisplayList, layouts.Layout, Number, Number, Number, Boolean, Number }, {})
 
--- What is in a cell of w by h.
 -- What stands for a number or a date that is wider than its cell, as in spreadsheets: fewer digits behind the point if the file doesn't say how it's written, or "####".
 local function fitted(known, m, value, look, text, is_bold, most)
 	--: is(known, Laid); is(m, Measures); is(value, Optional(tables.Value)); is(look, Optional(tables.Look)); is(text, String); is(is_bold, Boolean); is(most, Number)
@@ -216,6 +217,7 @@ local function fitted(known, m, value, look, text, is_bold, most)
 end
 --: is_function(fitted, { Laid, Measures, Optional(tables.Value), Optional(tables.Look), String, Boolean, Number }, { layouts.Layout })
 
+-- What is in a cell of w by h.
 local function draw_value(list, known, m, colors, value, look, column, text, x, y, w, h, room)
 	--: is(list, display.DisplayList); is(known, Laid); is(m, Measures); is(colors, Colors); is(value, Optional(tables.Value)); is(look, Optional(tables.Look)); is(column, tables.Column); is(text, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(room, Number)
 	local side, is_bold = side_of(value, look, column), look ~= nil and look.is_bold == true
@@ -229,7 +231,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 		-- Its source, as nobody knows what comes out.
 		if value.is == "formula" then if value.result == nil then color = thin(color, 0.55) end else at = at end
 	end
-	draw_text(list, layout, at, y + h / 2 + m.base - base_of(layout), color, look ~= nil and look.is_slanted == true)
+	draw_text(list, layout, at, y + h / 2 + m.base - base_of(layout), color, look ~= nil and look.is_slanted == true, is_bold and m.again or 0)
 end
 --: is_function(draw_value, { display.DisplayList, Laid, Measures, Colors, Optional(tables.Value), Optional(tables.Look), tables.Column, String, Number, Number, Number, Number, Number }, {})
 
@@ -280,7 +282,7 @@ local function draw_names(self, list, region)
 		end
 		if name ~= "" then
 			local layout = laid_in(self.laid, m, one_line(name), true, max(0, room))
-			list:text(layout, x + m.gap, h / 2 + m.base - base_of(layout), colors.ink)
+			draw_text(list, layout, x + m.gap, h / 2 + m.base - base_of(layout), colors.ink, false, m.again)
 			room = room - layout.width - m.gap
 		end
 		if letter and (name == "" or room > 2 * m.letter) then
