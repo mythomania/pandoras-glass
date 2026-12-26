@@ -90,7 +90,8 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
-What works: folders, pictures and texts, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", cropping pictures, saving them without their metadata, creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files. Not yet in the page: dragging files out to other programs.
+What works: folders, pictures, texts and 3D models (models.md), and downloading files, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", cropping pictures, saving them without their metadata, creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files.
+**To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time, of up to 256 MiB. Firefox and Safari have nothing like it, so there, and for several or larger files, "Download" saves them (`page/everything/downloading.js`).
 
 **Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
 
@@ -104,6 +105,7 @@ bin/everything change=~/Pictures           # the same, and the browser can chang
 - `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `page/everything/page_presentation.js` shows the windows. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
 - Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`, `unicode/encodings`, `unicode/encoding_guess`, `ui/field`, `window/transfer`. The views themselves are the same.
+- `page/drawn.js` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
 - `page/sheets.js` turns looks into style sheets in the page, so `look.json` and the size of things apply there, too.
 
 ### Where the two implementations meet
@@ -221,7 +223,7 @@ Off until the user turns it on. `everything/sharing.lua` keeps the configuration
 
 ### Limits
 
-Nothing can be shown outside the page, and files can't be dragged from it to other programs in every browser.
+Nothing can be shown outside the page, and files can only be dragged from it to other programs in browsers based on Chromium.
 
 ### Order
 

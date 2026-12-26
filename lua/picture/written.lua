@@ -3,7 +3,7 @@
 --
 --   written.new({ tools, write_jpeg, write_png }) -> Written. write_jpeg, write_png: as picture.jpeg_file and draw.png_file make them; only what is opaque gets to
 --     write_jpeg
---   write(image, told) -> a Running: told(bytes), later
+--   write(image, told, is_exact) -> a Running: told(bytes), later. is_exact: as a PNG, also if it's opaque
 --   find(file, what) -> the bytes that were kept as `what` of this file, or nil. keep(file, what, bytes)
 local files = require("files.file")
 local raster = require("draw.raster")
@@ -18,7 +18,7 @@ local SLICE = 4
 
 --: Write = Function({ raster.Image, Optional(Function({}, {})) }, { String })
 --: Options = { tools = results.Tools, write_jpeg = Write, write_png = Write }
---: Written = { write = Function({ raster.Image, results.Told(String) }, { results.Running }), find = Function({ files.File, String }, { Optional(String) }), keep = Function({ files.File, String, String }, {}) }
+--: Written = { write = Function({ raster.Image, results.Told(String), Optional(Boolean) }, { results.Running }), find = Function({ files.File, String }, { Optional(String) }), keep = Function({ files.File, String, String }, {}) }
 --: Kept = { file = files.File, bytes = String }
 
 function M.new(o)
@@ -60,12 +60,13 @@ function M.new(o)
 		local name = name_of(file, what)
 		if name then put(name, { file = file, bytes = bytes }) end
 	end
-	local function write(image, told)
+	local function write(image, told, is_exact)
+		--: is(is_exact, Optional(Boolean))
 		--: is(image, raster.Image)
 		--: is(told, results.Told(String))
 		local bytes, is_over = "", false
 		local go_on = in_pieces(function(pause)
-			local is_opaque = true
+			local is_opaque = not is_exact
 			for i = 0, image.w * image.h - 1 do is_opaque = is_opaque and image.px:get(i) % 2 ^ 32 >= 0xFF000000 end
 			bytes = (is_opaque and o.write_jpeg or o.write_png)(image, pause)
 		end)
@@ -85,7 +86,7 @@ function M.new(o)
 			o.tools.wake(function() told({ is = "stopped" }) end, 0)
 		end }
 	end
-	--: is_function(write, { raster.Image, results.Told(String) }, { results.Running })
+	--: is_function(write, { raster.Image, results.Told(String), Optional(Boolean) }, { results.Running })
 	return { write = write, find = find, keep = keep }
 end
 --: is_function(M.new, { Options }, { Written })

@@ -6,7 +6,7 @@
 --       only_saves: files can only be saved over, as when a single one is shared (folders.single)
 --       trash: files.trash'. at(path) -> a folder.Folder. copy(entry, place, told): of folders.on_disk
 --       keep(path, content, told): keeps the content that a file had before the device wrote to it; told(why): why it can't, or nil. nil: that isn't wanted
---   Shared: originals: replaces what its files have, and reads what was moved to the trash then (everything.editing_pictures); nil: the device can only read
+--   Shared: originals: replaces what its files have, and reads what was moved to the trash then (everything.editing_pictures); nil: the device can only read. path_of(file): where one of its files is, or nil
 --     folder. files: everything.remote_files', removed: the folder with what it has moved to the trash; both nil if files can only be saved
 --
 -- A device that can change things saves, adds, renames and moves files and folders, all of it within the shared folder, and moves them to the trash. It can't delete anything, make a file
@@ -28,7 +28,7 @@ local M = {}
 --: Copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(Running) })
 --: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
 --: Options = { folder = folders.Folder, path = String, history = History, tools = results.Tools, change = Optional(Change) }
---: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), originals = Optional(editing_pictures.Originals) }
+--: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), originals = Optional(editing_pictures.Originals), path_of = Function({ files.File }, { Optional(String) }) }
 --: Place = { folder = folders.Folder, path = String }
 -- Where something is again that was in the trash.
 --: Back = { path = String, name = String }
@@ -197,6 +197,8 @@ function M.new(o)
 		return { is = "other", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name }
 	end
 	local folder = folder_of(o.folder, o.path)
+	local function path_of(file) return paths[file] end
+	--: is_function(path_of, { files.File }, { Optional(String) })
 	local CHANGED = results.failed("The file has been changed since then.")
 	local function put_over(what, told)
 		--: is(what, editing_pictures.ToPut); is(told, results.Told(Optional(String)))
@@ -225,7 +227,7 @@ function M.new(o)
 		return steps.running
 	end
 	--: is_function(put_over, { editing_pictures.ToPut, results.Told(Optional(String)) }, { Running })
-	if not change then return { folder = folder, files = nil, removed = nil, originals = nil } end
+	if not change then return { folder = folder, files = nil, removed = nil, originals = nil, path_of = path_of } end
 	local originals = { put_over = put_over, read_trashed = function(path, told)
 		local gone, steps = results.failed("The original isn't in the trash anymore."), results.steps()
 		local place, name = path:match("^(.*)/([^/]+)$")
@@ -238,7 +240,7 @@ function M.new(o)
 		end))
 		return steps.running
 	end } --: is(originals, editing_pictures.Originals)
-	if not arranges then return { folder = folder, files = nil, removed = nil, originals = originals } end
+	if not arranges then return { folder = folder, files = nil, removed = nil, originals = originals, path_of = path_of } end
 
 	-- Something in the trash, by the name that `put_in_trash` gave for it.
 	local function find_thrown(id, told)
@@ -344,7 +346,7 @@ function M.new(o)
 			end)
 		end)
 		return { stop = function() end }
-	end }, originals = originals }
+	end }, originals = originals, path_of = path_of }
 end
 --: is_function(M.new, { Options }, { Shared })
 

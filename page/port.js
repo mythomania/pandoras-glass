@@ -133,7 +133,7 @@ export class Port {
 	hold_still(is_other) {
 		const main = this.#main, height = this.#header_height();
 		// What fills the page (lua/ui/styles.lua) scrolls by itself.
-		if (!main || main.querySelector(":scope > :is(textarea, figure, iframe)")) return () => {};
+		if (!main || main.querySelector(":scope > :is(textarea, figure, iframe, canvas)")) return () => {};
 		if (is_other) return () => this.#put(Math.min(0, this.#over - this.y), 0);
 		set_room(main, this.#over, this.#under + height);
 		return () => {

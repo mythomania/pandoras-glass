@@ -8,6 +8,7 @@ import * as bindings from "../ui/bindings.js";
 import * as effects from "../backdrop/effects.js";
 import * as looks from "../ui/looks.js";
 import { put_fonts } from "./fonts.js";
+import { DOWNLOAD } from "./handed.js";
 import * as selections from "../window/selections.js";
 import * as stacks from "../window/stack.js";
 import { FILES, given_files, given_of } from "../window/transfer.js";
@@ -36,7 +37,7 @@ article:focus { outline: none; }
 /* The text of the window itself: there, the caret says enough. */
 article > main > textarea:focus, article > section > textarea:focus { outline: none; }
 /* Beside ☰ and Close, with a line for each if it's long. */
-.bar > nav { flex: 1 1 0; min-width: 8rem; }
+.bar > nav, .bar > :is([id$="bar/said"], [id$="bar/lines"]) { flex: 1 1 0; min-width: 8rem; }
 .bar > .bar_buttons { flex: 1 0 100%; }
 .bar > [id$="bar/menu"] { display: contents; }
 .bar_above { text-decoration: underline color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: .2em; }
@@ -504,6 +505,7 @@ export function presentation(shared) {
 			},
 			pictures: (name) => view.large?.(name)?.picture ?? view.pictures?.(name),
 			stepped: (name) => view.large?.(name)?.stepped,
+			drawn: (name) => view.documents?.(name),
 			noted() {
 				fit();
 				timer ??= setTimeout(() => {
@@ -583,7 +585,7 @@ export function presentation(shared) {
 			if (!offered) return;
 			dataTransfer.effectAllowed = "all";
 			// Beside the address, which the browser gives other programs.
-			for (const type of offered.types) if (type.includes("/x-")) offered.write(type, (text) => { if (text !== undefined) dataTransfer.setData(type, text); });
+			for (const type of offered.types) if (type.includes("/x-") || type === DOWNLOAD) offered.write(type, (text) => { if (text !== undefined) dataTransfer.setData(type, text); });
 		}, { signal });
 		root.addEventListener("dragover", (e) => {
 			if (!e.dataTransfer) return;

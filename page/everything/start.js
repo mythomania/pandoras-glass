@@ -26,6 +26,7 @@ import * as slots from "../actions/slots.js";
 import * as thing_windows from "./thing_window.js";
 import * as usages from "../actions/usage.js";
 import * as thing from "./thing.js";
+import * as model_views_carried from "./model_views_carried.js";
 import * as picture_edits_carried from "./picture_edits_carried.js";
 import * as text_colors_carried from "./text_colors_carried.js";
 import * as text_helping_carried from "./text_helping_carried.js";
@@ -35,6 +36,8 @@ import * as outlines from "../writing/outlines.js";
 import * as symbols from "./symbols.js";
 import files_there from "./files_there.js";
 import folder from "./ways/folder.js";
+import * as model_way from "./ways/model.js";
+import opening_models from "./opening_models.js";
 import opening_pictures from "./opening_pictures.js";
 import picture from "./ways/picture.js";
 import smalls_of from "./smalls.js";
@@ -45,6 +48,7 @@ import { begin, side } from "../web/asking.js";
 import { presentation } from "./page_presentation.js";
 import { look_here } from "./look_here.js";
 import { unsaved } from "./unsaved.js";
+import { downloading, dragged } from "./downloading.js";
 import { uploading } from "./uploading.js";
 /** @import { Field } from "../ui/field.js" */
 /** @import { GivenFiles } from "../window/transfer.js" */
@@ -291,6 +295,7 @@ const pasted = pasting.new({
 	own_folder: (told) => told(SHARED, ""), open: (at, _, told) => open(at, told),
 });
 const uploads = uploading({ reach, doing, now_ms });
+const downloads = downloading({ types, file_of, now_ms });
 /**
  * @param {GivenFiles} given
  * @param {Thing | undefined} folder
@@ -316,7 +321,7 @@ function ask_first({ question, about, yes, run }) {
 const program = {
 	reach, types, ways, people, bindings: bound, follow, look: { ...look, ...here, again_from: () => undefined },
 	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: (at) => is_removed(at) ? "In the trash" : undefined, file_with: () => undefined, files_at: () => undefined, indexing_of: () => undefined, confirm: ask_first,
-	clock, written, cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || pasted.stop_copying(own),
+	clock, written, cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || downloads.stop(own) || pasted.stop_copying(own),
 	add: (name, content, folder_at, own, said) => pasted.add(name, content, folder_at, own, undefined, said, undefined), kept_at_once: keep,
 	edited(own, name, _how, _edit, field) {
 		const fields = typed.get(own) ?? new Map();
@@ -332,7 +337,8 @@ const program = {
 		const field = from.text(), list = field && symbols.listed(field, (place) => field.show_place(place));
 		return list && (() => find(from, undefined, list));
 	},
-	pick_folder: (from, got) => find(from, got), folders: () => [...windows.values()].filter((own) => own.folder()).length, asked: undefined, offer: handed.offer, take,
+	pick_folder: (from, got) => find(from, got), folders: () => [...windows.values()].filter((own) => own.folder()).length, asked: undefined, download: downloads.add, take,
+	offer: (things, verb) => handed.offer(things, verb, dragged(types, things)),
 	takes: ({ types }) => !first.can_arrange ? undefined : types.has(handed.OWN) ? handed.OWN : types.has(FILES) ? FILES : selections.text_type(types),
 	gone(own) {
 		keep(own);
@@ -406,7 +412,7 @@ function find(from, got, list) {
 	const [mine, why] = finders.open({
 		list, show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched,
 		open: go, picked: (at) => got?.(at), small: small_of,
-		seen: () => seen(undefined, undefined), blank, now_ms, takes: () => undefined, take() {}, closed: () => { if (finder === mine) finder = undefined; },
+		seen: () => seen(undefined, undefined), blank, now_ms, wake, takes: () => undefined, take() {}, closed: () => { if (finder === mine) finder = undefined; },
 	});
 	if (!mine) console.warn(why);
 	finder = mine;
@@ -541,7 +547,8 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ language: navigator.language, languages: known_languages, outliner, outlined: () => outlined, colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
+	}), ...first.has_models ? [model_way.new({ now_ms, opener: opening_models({ file_of, models: new Promise((resolve) => begin("models", model_views_carried.ModelViews(carrying), (found) => { if (found.is === "done") resolve(found.value); })) }) })] : [],
+	text({ language: navigator.language, languages: known_languages, outliner, outlined: () => outlined, colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */

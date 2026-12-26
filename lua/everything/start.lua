@@ -503,10 +503,11 @@ local function model_beside(path, names, into, done)
 	done(got ~= into:size() and "it's shorter than the model says" or nil)
 end
 local model_card, read_model = sys.model_card, sys.read_model
-local model_way = model_card and read_model and require("everything.ways.model")({ memory = sys.memory, now_ms = sys.now_ms, path_of = on_disk.path_of,
+local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done) sys.read_picture(from, {}, done) end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
+local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening }) })
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -530,7 +531,8 @@ if model_way then table.insert(ways, 4, model_way) end
 -- Off until the person turns it on.
 local tiles
 -- What each device has done, for as long as the program runs.
-local histories, made_pictures = {}, {}
+local histories, made_pictures, open_models = {}, {}, {}
+local model_writer = nil
 local function begin_shared(now, gives, device, is_private)
 	local shared_folder = require("everything.shared_folder")
 	histories[device] = histories[device] or shared_folder.history()
@@ -547,6 +549,13 @@ local function begin_shared(now, gives, device, is_private)
 		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], originals = originals,
 			without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
 	end
+	local function models_of(shared, is_alone)
+		if not model_opening then return nil end
+		local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
+		open_models[device] = open_models[device] or drawing_models.kept()
+		model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
+		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device] })
+	end
 	local function limited(folder, path, only_saves)
 		if change then change.only_saves = only_saves end
 		return shared_folder.new({ folder = folder, path = path, history = histories[device], tools = { now_ms = sys.now_ms, wake = sys.wake }, change = change })
@@ -556,12 +565,12 @@ local function begin_shared(now, gives, device, is_private)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
 	if kind == "dir" then
 		local own = limited(disk.at(path), path, false)
-		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own) }
+		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false) }
 	end
 	if kind == "file" and name then
 		place = place == "" and "/" or place
 		local own = limited(require("folders.single")(disk.at(place), name), place, true)
-		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
+		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
