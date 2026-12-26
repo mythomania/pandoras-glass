@@ -1,0 +1,231 @@
+-- Texts with and without structure: reading them, changing them, making new ones.
+--
+--   Reader: read(original, told): the Document, and what of the original isn't in it. "failed" if it isn't in this format. formats: those it knows
+--   Writer: write(new, told): the bytes of a new document. formats: those it can write. Losses: what this format has no place for
+--   Document: what was read from `content`. It stays as it is: a change tells another one, and nothing is written anywhere
+--     change(changes, told): all of them, in one step, or none. All that isn't changed stays as it is, byte by byte in a file that is text. Its losses are what
+--       was lost that nobody asked for, such as the look of a part of a word. nil: it can't be changed in place, only written anew by a Writer
+--     suggest(suggestion, told): the same, but as something that somebody can accept or reject. The old text stays, and the
+--       new one follows it. nil where the format has none of that
+--     read_picture(picture, told): its bytes, if they are in the document
+--     find_in_source(passage, told): where it is in `content`, from its first to its last byte. nil if `content` isn't a text
+--   A Block is one of these, by `is`:
+--     "paragraph", "heading" (level: 1 is the highest; name: what a link inside the document calls it), "code" (language: nil if nobody says so): a text with marks
+--     "list": items: each has blocks. is_checked: nil if it has no box to check
+--     "quote", "group": blocks. what: of a group, for people, such as "footer"
+--     "table": rows of cells, which have blocks. columns, rows: how many it covers
+--     "line": a line across
+--     "unknown": something is there that the reader doesn't know. what: for people
+--   A Mark is something about the bytes from from_byte (0 is the first) to before to_byte of a text. If they are the same, it's at that place, and nothing of it is in the text:
+--     "look": how it looks. "link": address, title. "code": of a single word or so
+--     "picture": address: how the source calls it; title. The text under it is what is said instead of it
+--     "formula": source: how it's written, in this notation. is_alone: on a line of its own
+--     "note": blocks. "citation": cited: what is cited, and what is said before and after it
+--     "insertion", "deletion": suggested, and neither accepted nor rejected. The text has both. by, at_unix_seconds: nil if nobody says so
+--     "comment": text
+--     "unknown": as with blocks
+--   A Change is one of these. All of them speak of the document as it is before any of them:
+--     "new text": instead of the bytes from from_byte to before to_byte of the block. It gets the look of the first letter that it replaces, or if it replaces none, of the
+--       one before it. What marks a place stays, such as a note
+--     "marking": the block gets this mark. "unmarking": it's gone, but not the text under it
+--     "removal": of a block. "addition": blocks after another one, or at the beginning
+--     "acceptance", "rejection": of an insertion or a deletion of that block
+--   What is given back has to be of this Document, and not of one before it.
+--
+-- For any document:
+--   document.texts(blocks) -> all blocks with a text, in their order, with those in lists, tables and notes
+--   document.plain(blocks) -> the text alone, a line for each
+--   document.find(blocks, wanted, ignores_case) -> all Passages with that text. ignores_case: also accents and wide letters, as in unicode/folding.lua
+--   document.accepted(block) -> its text as if all that is suggested were accepted
+-- For impls:
+--   document.problem_of_span(block, from_byte, to_byte) -> why that's no part of its text, or nil
+--   document.format(formats, name) -> the one with this name, or nil
+local fold = require("unicode.folding")
+local results = require("results")
+
+local M = {}
+
+-- name: for people and to tell them apart. file_extension: without the dot
+--: Format = { name = String, file_extension = String }
+--: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered")
+--: Notation = OneOf("TeX", "MathML", "Office")
+--: Look = { is = "look", from_byte = Number, to_byte = Number, look = LookOf }
+--: InlineCode = { is = "code", from_byte = Number, to_byte = Number }
+--: Link = { is = "link", from_byte = Number, to_byte = Number, address = String, title = Optional(String) }
+--: Picture = { is = "picture", from_byte = Number, to_byte = Number, address = String, title = Optional(String) }
+--: Formula = { is = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = String, is_alone = Boolean }
+--: Note = { is = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
+--: Cited = { key = String, before = String, after = String }
+--: Citation = { is = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
+--: Insertion = { is = "insertion", from_byte = Number, to_byte = Number, by = Optional(String), at_unix_seconds = Optional(Number) }
+--: Deletion = { is = "deletion", from_byte = Number, to_byte = Number, by = Optional(String), at_unix_seconds = Optional(Number) }
+--: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(String), text = String }
+--: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, what = String }
+--: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, UnknownMark)
+--: Paragraph = { is = "paragraph", text = String, marks = List(Mark) }
+--: Heading = { is = "heading", text = String, marks = List(Mark), level = Number, name = Optional(String) }
+--: Code = { is = "code", text = String, marks = List(Mark), language = Optional(String) }
+--: TextBlock = OneOf(Paragraph, Heading, Code)
+--: Item = { blocks = List(Block), is_checked = Optional(Boolean) }
+--: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
+--: Quote = { is = "quote", blocks = List(Block) }
+--: Group = { is = "group", what = String, blocks = List(Block) }
+--: Cell = { blocks = List(Block), is_heading = Boolean, columns = Number, rows = Number }
+--: TableBlock = { is = "table", rows = List(List(Cell)) }
+--: Line = { is = "line" }
+--: Unknown = { is = "unknown", what = String }
+--: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, Line, Unknown)
+--: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
+--: Span = { from_byte = Number, to_byte = Number }
+--: NewText = { is = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = String }
+--: Marking = { is = "marking", block = TextBlock, mark = Mark }
+--: Unmarking = { is = "unmarking", block = TextBlock, mark = Mark }
+--: Removal = { is = "removal", block = Block }
+--: Addition = { is = "addition", after = Optional(Block), blocks = List(Block) }
+--: Acceptance = { is = "acceptance", block = TextBlock, mark = Mark }
+--: Rejection = { is = "rejection", block = TextBlock, mark = Mark }
+--: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
+--: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
+--: Document = { format = Format, content = String, title = Optional(String), author_names = List(String), blocks = List(Block), change = Optional(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running })), suggest = Optional(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running })), read_picture = Optional(Function({ Picture, results.Told(String) }, { results.Running })), find_in_source = Optional(Function({ Passage, results.Told(Span) }, { results.Running })) }
+--: Original = { content = String, format = Format }
+--: Reader = { formats = List(Format), read = Function({ Original, results.Told(results.WithLosses(Document)) }, { results.Running }) }
+--: New = { format = Format, title = Optional(String), blocks = List(Block) }
+--: Writer = { formats = List(Format), write = Function({ New, results.Told(results.WithLosses(String)) }, { results.Running }) }
+
+function M.text_block(block)
+	--: is(block, Block)
+	if block.is == "paragraph" then return block elseif block.is == "heading" then return block elseif block.is == "code" then return block else return nil end
+end
+--: is_function(M.text_block, { Block }, { Optional(TextBlock) })
+
+-- The blocks right in it, without those in notes.
+function M.inner(block)
+	--: is(block, Block)
+	local all = {}
+	--: is(all, List(Block))
+	if block.is == "quote" then return block.blocks
+	elseif block.is == "group" then return block.blocks
+	elseif block.is == "list" then
+		for _, item in ipairs(block.items) do for _, one in ipairs(item.blocks) do all[#all + 1] = one end end
+	elseif block.is == "table" then
+		for _, row in ipairs(block.rows) do for _, cell in ipairs(row) do for _, one in ipairs(cell.blocks) do all[#all + 1] = one end end end
+	else return all end
+	return all
+end
+--: is_function(M.inner, { Block }, { List(Block) })
+
+function M.texts(blocks)
+	--: is(blocks, List(Block))
+	local all = {}
+	--: is(all, List(TextBlock))
+	local function add(list)
+		--: is(list, List(Block))
+		for _, block in ipairs(list) do
+			local own = M.text_block(block)
+			if own then
+				all[#all + 1] = own
+				for _, mark in ipairs(own.marks) do if mark.is == "note" then add(mark.blocks) else continue end end
+			else add(M.inner(block)) end
+		end
+	end
+	--: is_function(add, { List(Block) }, {})
+	add(blocks)
+	return all
+end
+--: is_function(M.texts, { List(Block) }, { List(TextBlock) })
+
+-- Those in a note; none for all other marks.
+function M.noted(mark)
+	--: is(mark, Mark)
+	if mark.is == "note" then return M.texts(mark.blocks) else return {} end
+end
+--: is_function(M.noted, { Mark }, { List(TextBlock) })
+
+function M.plain(blocks)
+	--: is(blocks, List(Block))
+	local lines = {}
+	--: is(lines, List(String))
+	for _, block in ipairs(M.texts(blocks)) do lines[#lines + 1] = block.text end
+	return table.concat(lines, "\n")
+end
+--: is_function(M.plain, { List(Block) }, { String })
+
+function M.accepted(block)
+	--: is(block, TextBlock)
+	local text, gone = block.text, {}
+	--: is(gone, List(Span))
+	for _, mark in ipairs(block.marks) do if mark.is == "deletion" then gone[#gone + 1] = { from_byte = mark.from_byte, to_byte = mark.to_byte } else continue end end
+	table.sort(gone, function(a, b) return a.from_byte > b.from_byte end)
+	for _, one in ipairs(gone) do text = text:sub(1, one.from_byte) .. text:sub(one.to_byte + 1) end
+	return text
+end
+--: is_function(M.accepted, { TextBlock }, { String })
+
+-- Where each letter begins, and past the last one.
+local function letters(text)
+	--: is(text, String)
+	local starts = {}
+	--: is(starts, List(Number))
+	for at in text:gmatch("()[^\128-\191]") do if type(at) == "number" then starts[#starts + 1] = at end end
+	starts[#starts + 1] = #text + 1
+	return starts
+end
+
+function M.find(blocks, wanted, ignores_case)
+	--: is(blocks, List(Block)); is(wanted, String); is(ignores_case, Boolean)
+	local found = {}
+	--: is(found, List(Passage))
+	if ignores_case then wanted = fold(wanted) end
+	if wanted == "" then return found end
+	for _, block in ipairs(M.texts(blocks)) do
+		local text = block.text
+		if not ignores_case then
+			local from, to = text:find(wanted, 1, true)
+			while from and to do
+				found[#found + 1] = { block = block, from_byte = from - 1, to_byte = to }
+				from, to = text:find(wanted, to + 1, true)
+			end
+		elseif fold(text):find(wanted, 1, true) then
+			-- Folding changes lengths, so each letter is folded by itself to know where it came from. One that is folded to nothing belongs to the one before.
+			local starts, folded, from_letter, length = letters(text), {}, {}, 0
+			--: is(folded, List(String)); is(from_letter, Map(Number, Number))
+			for i = 1, #starts - 1 do
+				local one = fold(text:sub(starts[i] or 1, (starts[i + 1] or 1) - 1))
+				folded[i] = one
+				for k = 1, #one do from_letter[length + k] = i end
+				length = length + #one
+			end
+			local whole = table.concat(folded)
+			local from, to = whole:find(wanted, 1, true)
+			while from and to do
+				local first, last = from_letter[from] or 1, (from_letter[to] or 1) + 1
+				while folded[last] == "" do last = last + 1 end
+				found[#found + 1] = { block = block, from_byte = (starts[first] or 1) - 1, to_byte = (starts[last] or 1) - 1 }
+				from, to = whole:find(wanted, to + 1, true)
+			end
+		end
+	end
+	return found
+end
+--: is_function(M.find, { List(Block), String, Boolean }, { List(Passage) })
+
+function M.problem_of_span(block, from_byte, to_byte)
+	--: is(block, TextBlock); is(from_byte, Number); is(to_byte, Number)
+	local text = block.text
+	if from_byte < 0 or to_byte < from_byte or to_byte > #text or from_byte % 1 ~= 0 or to_byte % 1 ~= 0 then return ("there is no part of this text from %s to %s"):format(from_byte, to_byte) end
+	for _, at in ipairs({ from_byte, to_byte }) do
+		local first = text:byte(at + 1) or 0
+		if first >= 128 and first < 192 then return ("byte %d is in the middle of a letter"):format(at) end
+	end
+	return nil
+end
+--: is_function(M.problem_of_span, { TextBlock, Number, Number }, { Optional(String) })
+
+function M.format(formats, name)
+	--: is(formats, List(Format)); is(name, String)
+	for _, one in ipairs(formats) do if one.name == name then return one end end
+	return nil
+end
+--: is_function(M.format, { List(Format), String }, { Optional(Format) })
+
+return M

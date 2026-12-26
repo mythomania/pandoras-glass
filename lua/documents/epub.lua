@@ -1,0 +1,129 @@
+-- Ebooks (EPUB 3 and 2), which are changed in place: each chapter is a file of XHTML, read and changed as documents.html does it.
+--
+--   epub.reader(tools) -> a Reader. tools: those of folders.zip. epub.FORMAT
+--
+-- Its blocks are those of all chapters, in the order in which they are read. The table of contents is a file of its own that nothing here changes: it goes on naming a heading as it was. New
+-- ebooks: another Writer, such as documents.pandoc. Chapters that are locked fail, as they aren't XHTML then.
+local archives = require("documents.archive")
+local documents = require("documents.document")
+local html = require("documents.html")
+local results = require("results")
+local source = require("documents.source")
+local tags = require("documents.tags")
+local zips = require("folders.zip")
+
+local M = {}
+
+M.FORMAT = { name = "EPUB", file_extension = "epub" } --: is(M.FORMAT, documents.Format)
+
+local child, children = tags.child, tags.children
+
+-- Where an address leads to, seen from a file in the archive.
+local function path_from(path, address)
+	--: is(path, String); is(address, String)
+	address = address:gsub("[?#].*$", ""):gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)
+	local names = {}
+	--: is(names, List(String))
+	for name in ((path:match("^(.*/)") or "") .. address):gmatch("[^/]+") do
+		if name == ".." then table.remove(names) elseif name ~= "." then names[#names + 1] = name end
+	end
+	return table.concat(names, "/")
+end
+--: is_function(path_from, { String, String }, { String })
+
+local function top_of(text)
+	--: is(text, String)
+	local tree = tags.read(text, false, false)
+	return tree and children(tree, nil)[1]
+end
+--: is_function(top_of, { String }, { Optional(tags.Element) })
+
+function M.reader(tools)
+	--: is(tools, zips.Tools)
+	return { formats = { M.FORMAT }, read = function(original, told)
+		--: is(original, documents.Original)
+		--: is(told, results.Told(results.WithLosses(documents.Document)))
+		local steps = results.steps()
+		steps.now(archives.open(tools, original.content, function(opened)
+			if opened.is ~= "done" then return told(opened) end
+			local archive = opened.value
+			local paths, parts, title, author_names = {}, {}, nil, {}
+			--: is(paths, List(String)); is(parts, List(String)); is(title, Optional(String)); is(author_names, List(String))
+			local function finish()
+				local function read(texts)
+					--: is(texts, List(String))
+					local reading = source.reading()
+					reading.title = title
+					for _, name in ipairs(author_names) do reading.author_names[#reading.author_names + 1] = name end
+					for number, text in ipairs(texts) do
+						local why = html.collect(reading, number, text, true)
+						if why then return nil, (paths[number] or "") .. ": " .. why end
+					end
+					return reading, nil
+				end
+				--: is_function(read, { List(String) }, { Optional(source.Reading), Optional(String) })
+				local language, none = html.language(read), {}
+				--: is(none, List(results.Loss))
+				local reading, why = language.read(parts)
+				if not reading then return told(results.failed(why or "")) end
+				told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = parts, reading = reading, is_text = false, pack = function(new, _, heard)
+					local files = {}
+					--: is(files, Map(String, String))
+					for number, text in ipairs(new) do if text ~= parts[number] then files[paths[number] or ""] = text end end
+					return archive.write(files, heard)
+				end, finish = function(document, its)
+					document.read_picture = function(picture, heard)
+						local at = its.marks[picture]
+						if not at then return results.later(tools, heard, results.failed("this picture isn't one of this document")) end
+						return archive.read(path_from(paths[at.part] or "", picture.address), heard)
+					end
+				end }), none))
+			end
+			local function read_next(number)
+				--: is(number, Number)
+				local path = paths[number]
+				if not path then return finish() end
+				steps.now(archive.read(path, function(text)
+					if text.is ~= "done" then return told(text) end
+					parts[number] = text.value
+					read_next(number + 1)
+				end))
+			end
+			--: is_function(read_next, { Number }, {})
+			steps.now(archive.read("META-INF/container.xml", function(container)
+				if container.is ~= "done" then return told(results.failed("this isn't an EPUB")) end
+				local top = top_of(container.value)
+				local roots = top and child(top, "rootfiles")
+				local root = roots and child(roots, "rootfile")
+				local package_path = root and tags.attribute(root, "full-path")
+				if not package_path then return told(results.failed("this isn't an EPUB")) end
+				steps.now(archive.read(package_path, function(package)
+					if package.is ~= "done" then return told(package) end
+					local all = top_of(package.value)
+					local manifest, spine, about = all and child(all, "manifest"), all and child(all, "spine"), all and child(all, "metadata")
+					if not manifest or not spine then return told(results.failed("this isn't an EPUB")) end
+					for _, one in ipairs(about and children(about, nil) or {}) do
+						local said = tags.plain(package.value, one, false):match("^%s*(.-)%s*$") or ""
+						if one.name == "title" and not title and said ~= "" then title = said end
+						if one.name == "creator" and said ~= "" then author_names[#author_names + 1] = said end
+					end
+					local hrefs = {}
+					--: is(hrefs, Map(String, String))
+					for _, one in ipairs(children(manifest, "item")) do
+						if (tags.attribute(one, "media-type") or "") == "application/xhtml+xml" and not (" " .. (tags.attribute(one, "properties") or "") .. " "):find(" nav ", 1, true) then hrefs[tags.attribute(one, "id") or ""] = tags.attribute(one, "href") end
+					end
+					for _, one in ipairs(children(spine, "itemref")) do
+						local href = hrefs[tags.attribute(one, "idref") or ""]
+						if href then paths[#paths + 1] = path_from(package_path, href) end
+					end
+					if #paths == 0 then return told(results.failed("no chapter of it is a text")) end
+					read_next(1)
+				end))
+			end))
+		end))
+		return steps.running
+	end }
+end
+--: is_function(M.reader, { zips.Tools }, { documents.Reader })
+
+return M
