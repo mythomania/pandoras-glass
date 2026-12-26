@@ -700,7 +700,7 @@ start	VkGraphicsPipelineCreateInfo-renderPass-07609
 constant	VkGraphicsPipelineCreateInfo-renderPass-07720
 start	VkGraphicsPipelineCreateInfo-renderPass-08710
 constant	VkGraphicsPipelineCreateInfo-renderPass-08744
-constant	VkGraphicsPipelineCreateInfo-renderPass-09028
+start	VkGraphicsPipelineCreateInfo-renderPass-09028
 start	VkGraphicsPipelineCreateInfo-renderPass-09030
 constant	VkGraphicsPipelineCreateInfo-renderPass-09033
 constant	VkGraphicsPipelineCreateInfo-renderPass-09035
@@ -1476,7 +1476,7 @@ registry	VkRenderPassBeginInfo-renderPass-parameter
 registry	VkRenderPassBeginInfo-sType-sType
 registry	VkRenderPassBeginInfo-sType-unique
 constant	VkRenderPassCreateInfo-None-10915
-constant	VkRenderPassCreateInfo-attachment-00834
+start	VkRenderPassCreateInfo-attachment-00834
 registry	VkRenderPassCreateInfo-flags-parameter
 constant	VkRenderPassCreateInfo-fragmentDensityMapAttachment-06471
 constant	VkRenderPassCreateInfo-fragmentDensityMapAttachment-10648
@@ -2083,7 +2083,7 @@ constant	vkCmdDraw-None-04914
 constant	vkCmdDraw-None-06479
 compared	vkCmdDraw-None-06537
 constant	vkCmdDraw-None-06666
-constant	vkCmdDraw-None-06886
+start	vkCmdDraw-None-06886
 constant	vkCmdDraw-None-06887
 read	vkCmdDraw-None-07288
 constant	vkCmdDraw-None-07469

@@ -352,6 +352,7 @@ return function(vk, memory, shaders)
 			local depth, why_not = self:picture("depth", w, h)
 			if not picture or not depth then
 				if picture then self:let_go(picture) end
+				if depth then self:let_go(depth) end
 				return nil, why or why_not
 			end
 			picture.depth = depth
