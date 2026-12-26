@@ -33,7 +33,7 @@ local watching = require("watching")
 --: StateChanged = { is = "state", state = State }
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(watching.Content), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
---: Session = { about = About, is_same_as = Function({ session.Session }, { Boolean }), list_entries = Function({ results.Told(results.Part(session.Entry)) }, { results.Running }), find_usage = Function({ results.Told(session.Usage) }, { results.Running }), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Running })), talk = Optional(session.Talk) }
+--: Session = { key = String, about = About, list_entries = Function({ results.Told(results.Part(session.Entry)) }, { results.Running }), find_usage = Function({ results.Told(session.Usage) }, { results.Running }), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Running })), talk = Optional(session.Talk) }
 --: Request = { does = Doing, why = Optional(watching.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), allow = Function({ results.Told(results.Nothing) }, { results.Running }), refuse = Function({ results.Content(String), results.Told(results.Nothing) }, { results.Running }), allow_alike = Optional(session.Alike) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
@@ -51,10 +51,11 @@ local watching = require("watching")
 --: Request_refuse = { does = "session.Request.refuse", on = Request, given = watching.Content, result = Optional(results.Result(results.Nothing)) }
 --: Permissions_follow_requests = { does = "session.Permissions.follow_requests", on = session.Permissions, heard = Optional(watching.Heard(Asking)) }
 --: SavedSessions_list_sessions = { does = "session.SavedSessions.list_sessions", on = session.SavedSessions, part = Number, result = Optional(results.Result(watching.SomeOf(Session))) }
+--: SavedSessions_find_one = { does = "session.SavedSessions.find_one", on = session.SavedSessions, given = String, result = Optional(results.Result(Optional(Session))) }
 --: Agent_start_session = { does = "session.Agent.start_session", on = session.Agent, result = Optional(results.Result(Started)) }
 --: Agent_go_on = { does = "session.Agent.go_on", on = session.Agent, given = Session, result = Optional(results.Result(Started)) }
 --: Agent_go_on_from = { does = "session.Agent.go_on_from", on = session.Agent, given = Entry, result = Optional(results.Result(Started)) }
---: Call = OneOf(WaitForAnswer_answer, Talk_send_text, Talk_stop_working, Talk_end_session, Session_list_entries, Session_find_usage, Session_follow, Alike_allow, Request_allow, Request_refuse, Permissions_follow_requests, SavedSessions_list_sessions, Agent_start_session, Agent_go_on, Agent_go_on_from)
+--: Call = OneOf(WaitForAnswer_answer, Talk_send_text, Talk_stop_working, Talk_end_session, Session_list_entries, Session_find_usage, Session_follow, Alike_allow, Request_allow, Request_refuse, Permissions_follow_requests, SavedSessions_list_sessions, SavedSessions_find_one, Agent_start_session, Agent_go_on, Agent_go_on_from)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { Text = Optional(Function({ Text }, {})), Thought = Optional(Function({ Thought }, {})), Action = Optional(Function({ Action }, {})), Notice = Optional(Function({ Notice }, {})), Unknown = Optional(Function({ Unknown }, {})), WaitForAnswer = Optional(Function({ WaitForAnswer }, {})), Talk = Optional(Function({ session.Talk }, {})), Session = Optional(Function({ Session }, {})), Alike = Optional(Function({ session.Alike }, {})), Request = Optional(Function({ Request }, {})), Permissions = Optional(Function({ session.Permissions }, {})), SavedSessions = Optional(Function({ session.SavedSessions }, {})), Agent = Optional(Function({ session.Agent }, {})) }
 
@@ -1096,7 +1097,7 @@ function kinds.Session(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, session.Session)
-		local own = { about = kinds.About(watcher).note(value.about), is_same_as = value.is_same_as, list_entries = value.list_entries, find_usage = value.find_usage, follow = value.follow, talk = value.talk } --: is(own, Session)
+		local own = { key = value.key, about = kinds.About(watcher).note(value.about), list_entries = value.list_entries, find_usage = value.find_usage, follow = value.follow, talk = value.talk } --: is(own, Session)
 		if keeps(watcher, "About.title") then Session_whole[own] = value end
 		return own
 	end
@@ -1114,8 +1115,8 @@ function kinds.Session(watcher)
 		local kept = {} --: is(kept, List(session.Session))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
+			key = value.key,
 			about = value.about,
-			is_same_as = watching.compared(value.is_same_as, kinds.Session(watcher)),
 			list_entries = watching.listed(own_list_entries, kinds.Entry(watcher), watcher.began, function(part, result)
 				local call = { does = "session.Session.list_entries", on = on(), part = part, result = result } --: is(call, Session_list_entries)
 				return call
@@ -1140,7 +1141,7 @@ end
 --: is_function(kinds.Session, { Watcher }, { watching.Kind(session.Session, Session) })
 function texts.Session(value)
 	--: is(value, Session)
-	return watching.fields("Session", watching.field("about", texts.About(value.about)) .. watching.field("talk", watching.optional_text(texts.Talk)(value.talk)))
+	return watching.fields("Session", watching.field("key", watching.quoted(value.key)) .. watching.field("about", texts.About(value.about)) .. watching.field("talk", watching.optional_text(texts.Talk)(value.talk)))
 end
 function walks.Session(value, visitor)
 	--: is(value, Session)
@@ -1394,6 +1395,7 @@ function kinds.SavedSessions(watcher)
 	local function wrap(value)
 		--: is(value, session.SavedSessions)
 		local own_list_sessions = value.list_sessions
+		local own_find_one = value.find_one
 		local kept = {} --: is(kept, List(session.SavedSessions))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -1401,6 +1403,13 @@ function kinds.SavedSessions(watcher)
 				local call = { does = "session.SavedSessions.list_sessions", on = on(), part = part, result = result } --: is(call, SavedSessions_list_sessions)
 				return call
 			end, 1),
+			find_one = function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Session(watcher)), watcher.began, function(result)
+				local call = { does = "session.SavedSessions.find_one", on = on(), given = given_noted, result = result } --: is(call, SavedSessions_find_one)
+				return call
+			end)(told)
+		end,
 		} --: is(wrapped, session.SavedSessions)
 		kept[1] = wrapped
 		SavedSessions_originals[wrapped] = value
@@ -1680,6 +1689,9 @@ function M.visit(call, visitor)
 	elseif call.does == "session.SavedSessions.list_sessions" then
 		walks.SavedSessions(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Session))(call.result, visitor)
+	elseif call.does == "session.SavedSessions.find_one" then
+		walks.SavedSessions(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Session))(call.result, visitor)
 	elseif call.does == "session.Agent.start_session" then
 		walks.Agent(call.on, visitor)
 		watching.walk_result(walks.Started)(call.result, visitor)
@@ -1720,6 +1732,8 @@ function M.to_text(call)
 		return texts.Permissions(call.on) .. ": follow_requests()" .. watching.heard_text(texts.Asking)(call.heard)
 	elseif call.does == "session.SavedSessions.list_sessions" then
 		return texts.SavedSessions(call.on) .. ": list_sessions(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Session))(call.result)
+	elseif call.does == "session.SavedSessions.find_one" then
+		return texts.SavedSessions(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Session))(call.result)
 	elseif call.does == "session.Agent.start_session" then
 		return texts.Agent(call.on) .. ": start_session()" .. watching.result_text(texts.Started)(call.result)
 	elseif call.does == "session.Agent.go_on" then

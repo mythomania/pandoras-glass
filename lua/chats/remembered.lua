@@ -16,10 +16,12 @@ return function(tools, chat, most)
 	--: is(most, Number)
 	local all, first = {}, 1
 	--: is(all, Map(Number, Message))
-	local last = 0
+	local last, by_key = 0, {}
+	--: is(by_key, Map(String, Number))
 	-- The number of the message in `all`, or nil if it isn't known any more.
 	local function find(message)
 		--: is(message, Message)
+		if message.key then return by_key[message.key] end
 		for i = last, first, -1 do
 			local one = all[i]
 			if one and one.is_same_as(message) then return i end
@@ -30,7 +32,10 @@ return function(tools, chat, most)
 		if happening.is == "said" then
 			last = last + 1
 			all[last] = happening.message
+			if happening.message.key then by_key[happening.message.key] = last end
 			if last - first >= most then
+				local oldest = all[first]
+				if oldest and oldest.key then by_key[oldest.key] = nil end
 				all[first] = nil
 				first = first + 1
 			end
@@ -40,6 +45,7 @@ return function(tools, chat, most)
 		elseif happening.is == "removed" then
 			local at = find(happening.message)
 			if at then all[at] = nil end
+			if happening.message.key then by_key[happening.message.key] = nil end
 		elseif happening.is == "reacted" then return
 		else return end
 	end })
@@ -57,7 +63,10 @@ return function(tools, chat, most)
 	end
 	--: is_function(list, { Number, results.Told(results.Part(Message)) }, { results.Running })
 	local own = { can_have_lines = chat.can_have_lines, send_text = chat.send_text, send_file = chat.send_file, list_people = chat.list_people, follow_messages = chat.follow_messages,
-		list_messages = function(told) return list(last, told) end }
+		list_messages = function(told) return list(last, told) end, find_one = function(key, told)
+			local at = by_key[key]
+			return results.later(tools, told, results.done(at and all[at]))
+		end }
 	--: is(own, chats.Chat)
 	return own, running
 end

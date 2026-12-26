@@ -16,7 +16,7 @@ local words = require("commands.words")
 --: local Json = json.Json
 --: local Running = results.Running
 --: Options = { tools = results.Tools, program = commands.Program, environment = List(String), place = places.Place, file_name = String }
---: Known = { name = String, bookings = List(accounts.Booking) }
+--: Known = { name = String, bookings = List(accounts.Said) }
 
 local function amounts_of(value)
 	--: is(value, Optional(Json))
@@ -77,7 +77,7 @@ return function(options)
 				if known == new then all[#all + 1], by_name[name] = new, new end
 				for _, amount in ipairs(amounts_of(posting.pamount)) do
 					local booking = { on = { year = tonumber(year) or 1970, month = tonumber(month) or 1, day = tonumber(day) or 1 }, amount = amount, with = with or "", text = text or schema.text(own.tdescription) or "",
-						is_pending = own.tstatus == "Pending" or posting.pstatus == "Pending", categories = categories } --: is(booking, accounts.Booking)
+						is_pending = own.tstatus == "Pending" or posting.pstatus == "Pending", categories = categories } --: is(booking, accounts.Said)
 					known.bookings[#known.bookings + 1] = booking
 				end
 			end
@@ -94,7 +94,7 @@ return function(options)
 			local all = {}
 			--: is(all, List(accounts.Account))
 			for i, one in ipairs(known) do
-				all[i] = { name = one.name, read_balances = function(told_it)
+				all[i] = accounts.account(options.tools, one.name, one.bookings, function(told_it)
 					local query = "acct:^" .. one.name:gsub("[%^%$%(%)%[%]%.%*%+%?%{%}|\\]", "\\%0") .. "$"
 					return run(hledger.balance.call({ hledger.balance.raw("--no-conf"), hledger.balance.file(options.file_name), hledger.balance.output_format("json"), hledger.balance.flat(), hledger.balance.no_total(), hledger.balance.text(query) }), function(found)
 						if found.is ~= "done" then return told_it(found) end
@@ -104,7 +104,7 @@ return function(options)
 						for k, amount in ipairs(amounts_of(row[4])) do balances[k] = { amount = amount, on = nil } end
 						told_it(results.done(balances))
 					end)
-				end, list_bookings = function(told_it) return results.later(options.tools, told_it, results.part(accounts.newest_first(one.bookings), nil)) end }
+				end)
 			end
 			told(results.with_losses(all, {}))
 		end)

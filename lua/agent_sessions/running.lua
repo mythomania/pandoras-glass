@@ -183,7 +183,7 @@ function M.new(options)
 	end
 	--: is_function(answered, { String, Told, Function({}, { Optional(String) }) }, { Running })
 
-	local session = { about = options.about, is_same_as = known.is_session(options.id), list_entries = function(told)
+	local session = { key = options.id, about = options.about, list_entries = function(told)
 		local all = {}
 		--: is(all, List(sessions.Entry))
 		for i, one in ipairs(entries) do all[i] = one end

@@ -2,6 +2,7 @@
 -- (docs/agent-sessions.md).
 --
 --   Session: one conversation
+--     key: which one of its program it is, also after a new start
 --     about: as it was when the Session was told. title: nil if it has none yet. directory: where the agent works. changed_at: when something was last said or done
 --     list_entries(told): what was said and done, the newest first. What somebody went back from isn't in it
 --     find_usage(told): what it took of the service until now, with all that it delegated. input_tokens: with the cached ones. estimated_us_dollars: what the program says about that, and no bill; nil if it says
@@ -31,17 +32,19 @@
 --     allow(told): this once. refuse(why, told): the agent is told why, and can go on. allow_alike: this and what is like it, as `covers` says, until the session ends; nil where
 --     that isn't possible. All fail if it isn't open any more
 --
---   SavedSessions: list_sessions(told): the last changed first. One that can't be read is a loss
+--   SavedSessions: list_sessions(told): the last changed first. One that can't be read is a loss. find_one(key, told): the Session with this key, or nil if there is none
 --   Agent: start_session(told), go_on(session, told), go_on_from(entry, told): a new session that knows all until then; the first stays as it is. go_on can fail for a session that
 --     is of another program, and that somebody else is talking to isn't always known: both would be told what the other says then
 --
 -- What is made of these:
 --   session.only_reading(session) -> the same without `talk` and answers
 --   session.describe(doing) -> a text for people, with all of what it does
+--   session.source(tools, saved) -> a finding.sources Source of the same, for finding.indexed
 --   session.properties_of(session), session.findable(saved) -> for finding (docs/finding.md). It finds by title and directory, not by what was said
 local finding = require("finding.finding")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
@@ -86,14 +89,14 @@ local M = {}
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
 --: Talk = { send_text = Function({ results.Content(String), results.Told(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Session = { about = About, is_same_as = Function({ Session }, { Boolean }), list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_usage = results.ReadOnly(Function({ results.Told(Usage) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
+--: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_usage = results.ReadOnly(Function({ results.Told(Usage) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
 --: Alike = { covers = String, allow = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 --: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), allow = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), refuse = results.Idempotent(Function({ results.Content(String), results.Told(Nothing) }, { Running })), allow_alike = Optional(Alike) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Permissions = { follow_requests = results.ReadOnly(Function({ results.Follower(Asking) }, { Running })) }
---: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.Told(results.Part(Session)) }, { Running })) }
+--: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.Told(results.Part(Session)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Session)) }, { Running })) }
 --: Started = { session = Session, permissions = Permissions }
 --: Agent = { start_session = Function({ results.Told(Started) }, { Running }), go_on = Function({ Session, results.Told(Started) }, { Running }), go_on_from = Function({ Entry, results.Told(Started) }, { Running }) }
 
@@ -112,7 +115,7 @@ end
 function M.only_reading(session)
 	--: is(session, Session)
 	local follow = session.follow
-	return { about = session.about, is_same_as = session.is_same_as, list_entries = session.list_entries, find_usage = session.find_usage, follow = follow and function(follower)
+	return { key = session.key, about = session.about, list_entries = session.list_entries, find_usage = session.find_usage, follow = follow and function(follower)
 		--: is(follower, results.Follower(Happening))
 		return follow({ started = follower.started, interrupted = follower.interrupted, heard = function(happening)
 			--: is(happening, Happening)
@@ -168,5 +171,11 @@ function M.findable(saved)
 	return finding.by_looking(saved.list_sessions, M.properties_of)
 end
 --: is_function(M.findable, { SavedSessions }, { finding.Findable(Session) })
+
+function M.source(tools, saved)
+	--: is(tools, results.Tools); is(saved, SavedSessions)
+	return sources.listed({ tools = tools, list = saved.list_sessions, key_of = function(session) return session.key end, find_one = saved.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+end
+--: is_function(M.source, { results.Tools, SavedSessions }, { sources.Source(Session) })
 
 return M

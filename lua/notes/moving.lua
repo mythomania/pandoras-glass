@@ -198,8 +198,9 @@ function M.plan(from, to, told)
 
 	-- Once each note is known to be possible there: what leads from one to the other.
 	local function link_all()
-		local notes = {}
-		--: is(notes, List(NewNote))
+		local notes, moving = {}, {}
+		--: is(notes, List(NewNote)); is(moving, Map(String, Moving))
+		for _, own in ipairs(all) do if not own.is_out then moving[own.page.note.key] = own end end
 		for _, own in ipairs(all) do
 			if own.is_out then continue end
 			notes[#notes + 1] = own.new
@@ -224,7 +225,7 @@ function M.plan(from, to, told)
 				elseif target.is == "note" then
 					local spot, goal = one.spot, nil
 					--: is(goal, Optional(Moving))
-					if spot then for _, other in ipairs(all) do if not other.is_out and other.page.note.title == spot.page.note.title and other.page.note.is_same_as(spot.page.note) then goal = other end end end
+					if spot then goal = moving[spot.page.note.key] end
 					if not spot or not goal then lose(title, "a link", "what it leads to isn't moved", name)
 					else
 						local at = spot.block and number_of(spot.page.document.blocks, spot.block)

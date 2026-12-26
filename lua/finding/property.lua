@@ -12,6 +12,7 @@
 --   Of a list of conditions, all have to hold. {}: everything fits
 --
 --   property.fits(properties, conditions, unread) -> whether they hold; or nil and the one of `unread`, UnreadTexts or nil, that has to be read to know. finding.finding reads it
+--   property.depends_on(condition, name) -> whether the property with this name, a text, can decide whether it holds
 --   property.typed(text) -> the conditions of somebody who typed this to look for something: each word is in some text
 --   property.tag(text), title(text), note(text), person(name): what many things have, by the names in property.names
 --   property.texts(properties, name) -> all of these
@@ -118,6 +119,19 @@ function M.fits(properties, conditions, unread)
 	return true, nil
 end
 --: is_function(M.fits, { List(Property), List(Condition), Optional(List(UnreadText)) }, { Optional(Boolean), Optional(UnreadText) })
+
+function M.depends_on(condition, name)
+	--: is(condition, Condition); is(name, String)
+	if condition.is == "not" then return M.depends_on(condition.condition, name) end
+	if condition.is == "any of" then
+		for _, one in ipairs(condition.conditions) do if M.depends_on(one, name) then return true end end
+		return false
+	end
+	if condition.is == "text has" then return condition.name == nil or condition.name == name end
+	if condition.is == "text is" then return condition.name == nil or condition.name == name end
+	return condition.name == name
+end
+--: is_function(M.depends_on, { Condition, String }, { Boolean })
 
 function M.texts(properties, name)
 	--: is(properties, List(Property))

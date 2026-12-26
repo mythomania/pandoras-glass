@@ -1,11 +1,13 @@
 -- Cards in one file, all together, as programs export them and as calendars are published on the web.
 --
---   in_file.of({ folder, name, kind }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
+--   in_file.of({ folder, name, kind, unix_time }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
 --   in_file.only_read(read, kind) -> card.Cards that can't be changed. read(told): the text of all
 --
 -- What is changed is the lines of that card alone: all others stay byte for byte. If the file isn't such a one, or ends too early, nothing in it is told or changed.
 local card = require("cards.card")
+local changes = require("finding.changes")
 local folders = require("folders.folder")
+local keys = require("finding.keys")
 local results = require("results")
 local text_file = require("kept.text_file")
 
@@ -14,7 +16,7 @@ local M = {}
 --: local Card = card.Card
 --: local Running = results.Running
 --: Kind = OneOf("calendar", "contacts")
---: Options = { folder = folders.Folder, name = String, kind = Kind }
+--: Options = { folder = folders.Folder, name = String, kind = Kind, unix_time = Function({}, { Number }) }
 -- before: the lines that are in no block, such as "VERSION:2.0" of a calendar, with what begins and ends it.
 --: Block = { name = String, uid = String, text = String }
 --: Whole = { head = String, blocks = List(Block), foot = String }
@@ -108,21 +110,51 @@ local function with(whole, uid, new, kind)
 end
 --: is_function(with, { Whole, String, Optional(String), Kind }, { String })
 
-function M.only_read(read, kind)
-	--: is(read, Function({ results.Told(String) }, { Running }))
-	--: is(kind, Kind)
-	return { list = function(_, told)
+-- list and find_one of what is in the text that read tells.
+local function reading(read, kind, make)
+	--: is(read, Function({ results.Told(String) }, { Running })); is(kind, Kind); is(make, Function({ String, String }, { Card }))
+	local function look(told, next_)
+		--: is(told, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, String), List(String) }, {}))
 		return read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local whole = split(result.value, kind)
 			if not whole then return told(results.failed(not_whole(kind))) end
-			local texts, order = cards_in(whole, kind)
+			next_(cards_in(whole, kind))
+		end)
+	end
+	--: is_function(look, { Function({ results.Trouble }, {}), Function({ Map(String, String), List(String) }, {}) }, { Running })
+	return { list = function(_, told)
+		return look(told, function(texts, order)
 			local all = {}
 			--: is(all, List(Card))
-			for i, uid in ipairs(order) do all[i] = { key = uid, text = texts[uid] or "" } end
+			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end
 			told(results.done(all))
 		end)
+	end, list_changes = function(known, told)
+		local steps = results.steps()
+		steps.now(look(told, function(texts, order)
+			local all = {}
+			--: is(all, List(changes.Changed(Card)))
+			for i, uid in ipairs(order) do
+				local text = texts[uid] or ""
+				all[i] = { key = uid, stamp = keys.of_content({ text }), thing = make(uid, text) }
+			end
+			steps.now(changes.of_all(all, known, told))
+		end))
+		return steps.running
+	end, find_one = function(key, told)
+		return look(told, function(texts)
+			local text = texts[key]
+			told(results.done(text and make(key, text)))
+		end)
 	end }
+end
+--: is_function(reading, { Function({ results.Told(String) }, { Running }), Kind, Function({ String, String }, { Card }) }, { card.Cards })
+
+function M.only_read(read, kind)
+	--: is(read, Function({ results.Told(String) }, { Running }))
+	--: is(kind, Kind)
+	return reading(read, kind, function(uid, text) return { key = uid, text = text } end)
 end
 --: is_function(M.only_read, { Function({ results.Told(String) }, { Running }), Kind }, { card.Cards })
 
@@ -164,18 +196,30 @@ function M.of(options)
 	end
 	--: is_function(make, { String, String }, { Card })
 
-	return { list = function(_, told)
-		return file.read(function(read)
-			if read.is ~= "done" then return told(read) end
-			local whole = split(read.value, kind)
-			if not whole then return told(results.failed(not_whole(kind))) end
-			local texts, order = cards_in(whole, kind)
-			local all = {}
-			--: is(all, List(Card))
-			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end
-			told(results.done(all))
-		end)
-	end, add = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, remove_all = file.remove }
+	local own = reading(file.read, kind, make)
+	local compare = own.list_changes
+	own.list_changes = function(known, told)
+		local steps = results.steps()
+		steps.now(options.folder.find_one(options.name, function(found)
+			if found.is ~= "done" then return told(found) end
+			local placed = found.value
+			local token = placed and placed.is == "file" and changes.stamp(placed.file, options.unix_time()) or ""
+			if token ~= "" and token == known.token then
+				local none = changes.none(false) --: is(none, changes.Changes(Card))
+				none.token = token
+				return told(results.done(none))
+			end
+			steps.now(compare(known, function(new)
+				-- What was written in between comes the next time.
+				if new.is ~= "done" then return told(new) end
+				new.value.token = token
+				told(new)
+			end))
+		end))
+		return steps.running
+	end
+	own.add, own.remove_all = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, file.remove
+	return own
 end
 --: is_function(M.of, { Options }, { card.Cards })
 

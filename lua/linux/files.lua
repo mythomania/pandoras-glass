@@ -15,7 +15,7 @@ local CHUNK = 65536
 --: local Stat = path.Stat
 --: local Entry = path.Entry
 --: Attribute = { name = String, text = String }
---: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number }
+--: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number, ctime = Number, ctime_ns = Number }
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -145,7 +145,7 @@ return function(c, memory)
 	--: is_function(M.stat, { String }, { Optional(Stat), Optional(String) })
 
 	-- Of p itself, even if it's a link. kind: "dir", "file", "link" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
-	-- file system, which is `device`, have the same at one time. places: how many names it has.
+	-- file system, which is `device`, have the same at one time. places: how many names it has. ctime: when anything about it was changed, which nobody can set.
 	function M.status(p)
 		--: is(p, String)
 		local st = c.new.stat(1)
@@ -154,9 +154,16 @@ return function(c, memory)
 		local mode = st:get_st_mode(0)
 		local kind = mode - mode % 4096
 		return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, number = st:get_st_ino(0), device = st:get_st_dev(0), places = st:get_st_nlink(0),
-			size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0) }
+			size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0), ctime = st:get_st_ctime(0), ctime_ns = st:get_st_ctim_tv_nsec(0) }
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
+
+	-- That nothing has this path: not that it can't be looked at.
+	function M.is_free(p)
+		--: is(p, String)
+		local ok, reason = c.lstat(named(p), c.new.stat(1))
+		return not ok and reason == c.ENOENT
+	end
 
 	-- "dir", "file" (anything else that exists) or nil, following links.
 	function M.kind(p)
