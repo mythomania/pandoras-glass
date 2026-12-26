@@ -15,6 +15,14 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
+-- A start without anything to open and without the right to come to the front only calls up finding. If the program runs already, that's done with
+-- the C library alone (linux.calling), about 10 ms instead of 70. The name is the one that only_one gets below, for the folder that the system has for the state.
+if #arg == 0 and jit.os == "Linux" and (os.getenv("XDG_ACTIVATION_TOKEN") or "") == "" then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local state_home = os.getenv("XDG_STATE_HOME") or ""
+	if state_home == "" then state_home = require("path").join(os.getenv("HOME") or "/", ".local/state") end
+	if require("linux.calling")(few.c, few.memory, "everything " .. require("path").join(state_home, "everything")) then os.exit(0) end
+end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
 local home = sys.home
 local state, on_web, on_web_changes
@@ -261,7 +269,7 @@ local function write_look(bytes)
 end
 local card_ids = {}
 for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
-look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
+look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "model", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
 end, usual_font = function(is_code)
@@ -481,6 +489,27 @@ local cropping = require("picture.crop_file").new({ memory = sys.memory, reading
 local function letters(size) return { fonts = person.style(16).fonts, size = size } end
 local function pixels_of(shapes, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, shapes, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
+-- A file that a model names: only below the folder of the model's file, also where links lead.
+local function model_path_beside(path, names)
+	local folder = path:match("^(.*)/[^/]*$") or ""
+	local real_folder, real = sys.files.realpath(folder == "" and "/" or folder), sys.files.realpath(folder .. "/" .. table.concat(names, "/"))
+	if not real_folder or not real or real:sub(1, #real_folder + 1) ~= (real_folder == "/" and "/" or real_folder .. "/") then return nil end
+	return real
+end
+local function model_beside(path, names, into, done)
+	local real = model_path_beside(path, names)
+	if not real then return done("it isn't in the model's folder") end
+	local file = sys.files.open(real)
+	if not file then return done("it can't be opened") end
+	local got = file:fill(into)
+	file:close()
+	done(got ~= into:size() and "it's shorter than the model says" or nil)
+end
+local model_card, read_model = sys.model_card, sys.read_model
+local model_way = model_card and read_model and require("everything.ways.model")({ memory = sys.memory, now_ms = sys.now_ms, path_of = on_disk.path_of,
+	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
+	picture = function(from, done) sys.read_picture(from, {}, done) end,
+	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -498,6 +527,8 @@ local ways = {
 	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
 	require("everything.ways.unknown")(),
 }
+-- Before the Way for tables and data, which would show a .gltf as JSON.
+if model_way then table.insert(ways, 4, model_way) end
 
 -- Sharing with other devices ---------------------------------------------------------------------------
 --
@@ -668,7 +699,33 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	anywhere = (function()
+		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
+		local command = sys.files.realpath(root .. "/bin/everything") or root .. "/bin/everything"
+		local hint = "To open search from anywhere, set a key for this command in your desktop's keyboard settings: " .. command
+		-- Hyprland reads hyprland.lua from 0.55, and hyprland.conf no more from 0.57 (hypr.land/news/update55, update57).
+		if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") then
+			hint = "To open search from anywhere, add a line such as this to your Hyprland configuration.\nIn hyprland.lua (Hyprland 0.55 and later): hl.bind(\"SUPER + space\", hl.dsp.exec_cmd(\"" .. command .. "\"))\nIn hyprland.conf (before 0.57): bind = SUPER, space, exec, " .. command
+		end
+		return { keys = sys.keys, hint = hint }
+	end)(),
+	sources = (function()
+		local searched = require("everything.sources")
+		local out = {} --: is(out, List(searched.Source))
+		-- Each is loaded when a text is first read by it.
+		for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
+			local said = shipped.sources[one.id]
+			if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
+		end
+		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
+		local apps = shipped.sources.applications
+		if apps and sys.applications then
+			local tools = { now_ms = sys.now_ms, wake = sys.wake }
+			out[#out + 1] = require("everything.application_source")({ id = "applications", label = apps.label, scope = apps.scope, tools = tools, say = function(text) program.say(text) end, load = function() return sys.applications(disk.at) end })
+		end
+		return out
+	end)(),
+	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 
@@ -701,8 +758,9 @@ repeat
 			windows:run()
 			if program.is_opening() then sys.wait(100)
 			-- Others can go on looking at what is shared.
-			elseif (sharing.handing() or sharing.is_preparing()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
-		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing()))
+			-- Nor does it end without a window if the person wants it to stay, to be called up again.
+			elseif (sharing.handing() or sharing.is_preparing() or program.stays()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing() or program.stays()))
 		return true
 	end, function(e)
 		e = tostring(e)

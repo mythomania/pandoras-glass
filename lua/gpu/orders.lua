@@ -18,6 +18,9 @@
 --       clip; then the bits of gpu.interface's reals
 --     read(out, from, x, y, w, h, at): answered with these pixels, which belong
 --       at that byte of the caller's memory
+--     solid(out, into, clear, draws): triangles into a picture of the kind "solid" (gpu.card). draws: { records, picture,
+--       blends, count, constants..., ... }: four numbers and then gpu.solid.CONSTANTS for each; records: which were kept
+--       under this number, never this order's; picture: 0 for none; blends: 1 or 0
 --   orders.run(card, memory, source, there) -> a Ticket and the Answers, or
 --     nil and why not. there: what stays from one order to the next: { pictures
 --     = {}, records = {}, before = {} } at first. The caller may add pictures
@@ -25,6 +28,7 @@
 --     which writes these bytes of the order at the start of `into`
 local gpu = require("gpu.card")
 local interface = require("gpu.interface")
+local solid = require("gpu.solid")
 local memories = require("bind.memory")
 
 --: local Bytes = memories.Bytes
@@ -38,8 +42,10 @@ local memories = require("bind.memory")
 --: Source = { size = Number, read = Function({ Bytes, Number, Number }, {}) }
 --: Answer = { room = Room, at = Number, size = Number }
 
-local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS = 1, 2, 3, 4, 5, 6, 7
-local KINDS = { "mask", "color" }
+local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS, SOLID = 1, 2, 3, 4, 5, 6, 7, 8
+local KINDS = { "mask", "color", "solid" }
+-- How many numbers a draw of a "solid" step has before its constants.
+local SOLID_FIELDS = 4
 local HEAD = 3 -- how many steps' numbers, words of data, a sign that it's an order
 local SIGN = 0x6f726431
 local FIELDS = 7
@@ -55,7 +61,7 @@ local function add(out, ...)
 end
 
 M.code = {
-	picture = function(out, id, kind, w, h) add(out, PICTURE, id, kind == "mask" and 1 or 2, w, h) end,
+	picture = function(out, id, kind, w, h) add(out, PICTURE, id, kind == "mask" and 1 or kind == "solid" and 3 or 2, w, h) end,
 	gone = function(out, id) add(out, GONE, id) end,
 	upload = function(out, into, at, x, y, w, h) add(out, UPLOAD, into, at, x, y, w, h) end,
 	copy = function(out, from, into, x, y, w, h, to_x, to_y) add(out, COPY, from, into, x, y, w, h, to_x, to_y) end,
@@ -69,6 +75,12 @@ M.code = {
 		for _, value in ipairs(draws) do out[#out + 1] = value end
 	end,
 	read = function(out, from, x, y, w, h, at) add(out, READ, from, x, y, w, h, at) end,
+	solid = function(out, into, clear, draws)
+		--: is(clear, Boolean)
+		--: is(draws, List(Number))
+		add(out, SOLID, into, clear and 1 or 0, #draws / (SOLID_FIELDS + solid.CONSTANTS))
+		for _, value in ipairs(draws) do out[#out + 1] = value end
+	end,
 }
 
 function M.pack(memory, words, count, steps, pictures)
@@ -174,6 +186,17 @@ function M.run(card, memory, source, there)
 				local draw = { first = first, count = items, masks = pictures[masks], picture = pictures[own], behind = pictures[behind], replaces = replaces == 1,
 					by = maps[number()] or error("there is no such map", 0) }
 				--: is(draw, Draw)
+				step.draws[index] = draw
+			end
+			steps[#steps + 1] = step
+		elseif kind == SOLID then
+			local step = { kind = "solid", into = picture(), clear = number() == 1, draws = {} }
+			--: is(step, gpu.Solid)
+			for index = 1, number() do
+				local id, own = number(), number()
+				local draw = { records = kept[id] or error("there are no records " .. id, 0), picture = pictures[own], blends = number() == 1, count = number(), constants = {} }
+				--: is(draw, gpu.SolidDraw)
+				for place = 1, solid.CONSTANTS do draw.constants[place] = number() end
 				step.draws[index] = draw
 			end
 			steps[#steps + 1] = step

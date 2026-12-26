@@ -934,7 +934,7 @@ return function(o)
 			end
 			--: is_function(actions, {}, { List(invoking.Action) })
 
-			local history = { text = "", can = function() return false end, step = function() end } --: is(history, way.History)
+			local history = { text = "", can = function() return false end, step = function() return false end } --: is(history, way.History)
 			history.can = function(is_forth)
 				noted:read("unsaved")
 				noted:read("page")
@@ -951,10 +951,11 @@ return function(o)
 			history.step = function(is_forth)
 				local one, own_text = current, text
 				if is_text and own_text then return own_text.history.step(is_forth) end
-				if not one then return end
+				if not one then return false end
 				one.grid:give_up()
 				local key, column = one.changed:step(is_forth)
 				if key then one.grid:go_to(key, column or 1) end
+				return true
 			end
 			local function out()
 				local tables_out, fields, now = {}, { scale = scale, choices = choices_to(choices) }, current

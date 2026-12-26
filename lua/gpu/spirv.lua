@@ -2,8 +2,13 @@
 -- card's process asks before it hands one to the driver, so that the two sides
 -- can't disagree.
 --
---   wrong(code, stage) -> nil, or what is wrong with it. code: SPIR-V as a
---     String; stage: "vertex" or "fragment"
+--   wrong(code, stage, like) -> nil, or what is wrong with it. code: SPIR-V as a
+--     String; stage: "vertex" or "fragment"; like: what it is compared with,
+--     gpu.interface if nil:
+--       bindings, constants, reals: as gpu.interface has them
+--       between: what goes from the vertex stage to the fragment stage, by
+--         location from 0: 0 for a whole number, or how many floats a vector has
+--       built_ins: those that the fragment stage may read besides gl_FragCoord
 --
 -- https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html, sections 2.3
 -- and 3
@@ -26,12 +31,17 @@ local BUILT_INS = { vertex = { [0] = true, [1] = true, [3] = true, [4] = true, [
 
 --: Variable = { id = Number, type = Number, storage = Number }
 --: Type = { op = Number, words = List(Number) }
+--: Like = { bindings = List(String), constants = List(String), reals = List(String), between = List(Number), built_ins = Set(Number) }
 
 local M = {}
 
-function M.wrong(code, stage)
+function M.wrong(code, stage, like)
 	--: is(code, String)
 	--: is(stage, String)
+	--: is(like, Optional(Like))
+	local bindings, whole, real = like and like.bindings or interface.bindings, #(like and like.constants or interface.constants), #(like and like.reals or interface.reals)
+	local between, built_ins = like and like.between or { 0 }, like and like.built_ins or {}
+	--: is(between, List(Number)); is(built_ins, Set(Number))
 	local function word(index)
 		local a, b, c, d = code:byte(4 * index + 1, 4 * index + 4)
 		return (a or 0) + (b or 0) * 256 + (c or 0) * 65536 + (d or 0) * 16777216
@@ -100,7 +110,7 @@ function M.wrong(code, stage)
 		local inner, own = types[id], members[id] or {}
 		if variable.storage == STORAGE or variable.storage == TEXTURE then
 			local binding = about[BINDING] or -1
-			if about[SET] ~= 0 or not interface.bindings[binding + 1] then return "it has a binding " .. binding .. " that isn't there" end
+			if about[SET] ~= 0 or not bindings[binding + 1] then return "it has a binding " .. binding .. " that isn't there" end
 			if (binding == 0) ~= (variable.storage == STORAGE) then return "its binding " .. binding .. " is something else" end
 			if binding == 0 then
 				if not (own[0] and own[0][NOT_WRITABLE] or about[NOT_WRITABLE]) then return "it could write to the records" end
@@ -108,22 +118,25 @@ function M.wrong(code, stage)
 				return "its binding " .. binding .. " is no texture with two dimensions"
 			end
 		elseif variable.storage == CONSTANT then
-			if not inner or inner.op ~= STRUCT or #inner.words ~= #interface.constants + #interface.reals then return "it has other push constants" end
+			if not inner or inner.op ~= STRUCT or #inner.words ~= whole + real then return "it has other push constants" end
 			for index, type in ipairs(inner.words) do
 				local one, where = types[type], own[index - 1]
-				if not one or one.op ~= (index <= #interface.constants and INT or FLOAT) or not where or where[OFFSET] ~= 4 * (index - 1) then return "its push constants lie elsewhere" end
+				if not one or one.op ~= (index <= whole and INT or FLOAT) or not where or where[OFFSET] ~= 4 * (index - 1) then return "its push constants lie elsewhere" end
 			end
 		elseif variable.storage == INPUT or variable.storage == OUTPUT then
 			local from_vertex = (variable.storage == OUTPUT) == (stage == "vertex")
 			local built_in = about[BUILT_IN]
 			if built_in then
-				if not (BUILT_INS[stage] or {})[built_in] then return "it uses the built-in " .. built_in end
+				if not (BUILT_INS[stage] or {})[built_in] and not (stage == "fragment" and built_ins[built_in]) then return "it uses the built-in " .. built_in end
 			elseif own[0] and own[0][BUILT_IN] then
 				-- The block with gl_Position, which may have more.
-			elseif stage == "vertex" and not from_vertex or about[LOCATION] ~= 0 then
+			elseif stage == "vertex" and not from_vertex or not about[LOCATION] or not (from_vertex and between[about[LOCATION] + 1] or about[LOCATION] == 0) then
 				return "it takes or gives something at another location"
-			elseif from_vertex and (not inner or inner.op ~= INT) then
-				return "what goes from one stage to the next is no whole number"
+			elseif from_vertex and not inner then
+				return "what goes from one stage to the next has no type"
+			elseif from_vertex and inner and (between[about[LOCATION] + 1] == 0 and inner.op ~= INT
+				or between[about[LOCATION] + 1] ~= 0 and (inner.op ~= VECTOR or inner.words[2] ~= between[about[LOCATION] + 1])) then
+				return "what goes from one stage to the next is of another type"
 			elseif not from_vertex and (not inner or inner.op ~= VECTOR or inner.words[2] ~= 4) then
 				return "what comes out is no color"
 			end
@@ -133,6 +146,6 @@ function M.wrong(code, stage)
 	end
 	return nil
 end
---: is_function(M.wrong, { String, String }, { Optional(String) })
+--: is_function(M.wrong, { String, String, Optional(Like) }, { Optional(String) })
 
 return M

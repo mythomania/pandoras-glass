@@ -20,7 +20,7 @@ export const sharing = (one, _other) => one;
 /**
  * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
  * @typedef {object} Saved
- * @property {string} text
+ * @property {string} content a Version
  * @property {number} anchor
  * @property {number} caret
  * @property {string} affinity
@@ -72,7 +72,7 @@ export class Field {
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
-			text: saved?.text ?? options.content ?? options.text ?? "",
+			text: saved?.content ?? options.content ?? options.text ?? "",
 			/** All of it is to be selected when it gets the focus. */
 			is_selected: false,
 			select_all() {
@@ -94,6 +94,8 @@ export class Field {
 				this.text = text;
 			},
 		};
+		/** @type {undefined} */
+		this.begins = undefined;
 		this.before = this.on.text;
 		/** What was selected when it was noted, as a window counts it. @type {[number, number] | undefined} */
 		this.kept = saved && [saved.anchor, saved.caret];
@@ -104,7 +106,7 @@ export class Field {
 	/** @returns {Saved} */
 	out() {
 		const [anchor, caret] = this.kept ?? [0, 0];
-		return { text: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
+		return { content: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
 	}
 
 	/**
@@ -161,13 +163,20 @@ export class Field {
 		this.replace_with(version);
 	}
 
+	/** Where it is scrolled to: the element keeps that itself. */
+	top() {
+		return undefined;
+	}
+
 	/** Undoing is the browser's. @param {boolean} _is_forth */
 	can_step(_is_forth) {
 		return false;
 	}
 
 	/** @param {boolean} _is_forth */
-	step(_is_forth) {}
+	step(_is_forth) {
+		return false;
+	}
 	/** Nothing before this can be taken back. */
 	start_over() {}
 

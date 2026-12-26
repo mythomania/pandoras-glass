@@ -39,6 +39,9 @@
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     model_card: where 3D models are drawn, for model.card_drawer: a process with a graphics card that is only for them
+--     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
+--       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
@@ -62,6 +65,9 @@
 --     home: the path of the person's own directory
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
+--     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
+--       Nothing else here runs a program that isn't shut in, and no command can be given: only what the menu's files name
+--     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
@@ -133,6 +139,8 @@ local endings = require("linux.ending")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
+local portal_keys = require("keys.portal_keys")
+local result_types = require("results")
 local desktop_stillness = require("ui.desktop_stillness")
 local folder = require("folders.folder")
 local places = require("window.places")
@@ -363,6 +371,7 @@ return function(opts)
 	end
 	--: is_function(card_of_all, {}, { cards.Card })
 
+
 	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
@@ -424,6 +433,11 @@ return function(opts)
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
 		opts.architecture, own_data and own_data .. "/libraries")
 
+	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
+		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
+		share = function(size) return descriptor.shared_memory("model", size) end, which = wanted or "none", files = on_disk,
+		reading = { start = start, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms } })
+
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
@@ -454,7 +468,10 @@ return function(opts)
 			choose = function(which, told)
 				--: is(which, String); is(told, Function({ String }, {}))
 				said = told
-				if not wanted then card_of_all():choose(which) end
+				if not wanted then
+					card_of_all():choose(which)
+					of_models.choose(which)
+				end
 			end,
 		},
 		staying = function(path)
@@ -469,6 +486,8 @@ return function(opts)
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
 		read_picture = media.read_picture,
+		read_model = of_models.read,
+		model_card = of_models.drawing,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
@@ -497,6 +516,12 @@ return function(opts)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
+		applications = function(folder_at)
+			--: is(folder_at, Function({ String }, { folder.Folder }))
+			local tools = { now_ms = process.now_ms, wake = socket.wake } --: is(tools, result_types.Tools)
+			return require("applications.on_linux")({ tools = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, kind = file.kind, read_file = file.read_file, folder_at = folder_at })
+		end,
+		keys = function() return portal_keys({ now_ms = process.now_ms, wake = socket.wake }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		hear_stillness = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)

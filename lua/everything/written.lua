@@ -203,7 +203,7 @@ function M.new(o)
 		adopt = function(key, name, saved)
 			local one = { key = key, name = name, number = nil, waiting = nil, since = 0 } --: is(one, Live)
 			live[key .. "\n" .. name] = one
-			begin(one, { content = pieces.of(saved.text), anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
+			begin(one, { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
 		end,
 		heard = function(key, name, how, edit, field)
 			local one = live[key .. "\n" .. name]

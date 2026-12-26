@@ -1,23 +1,23 @@
--- The command palette: searches the actions of the current thing, recently opened things, and the files in recently opened folders. It's shown above the windows, and closes when
--- something is picked.
+-- The command palette, which is the search window: asks each of its sources (everything.sources) for what fits the typed text, and orders what they give in one list: by how well the text fits
+-- the name, then by what was chosen before for this text, then by the order of the sources. It's shown above the windows, and closes when something is picked.
 --
 --   finder.open(options) -> Finder, or nil and why. options:
 --     show: everything.presentation's open_palette. words: the initial text. quit(): ends the program; nil: that can't be done here
 --     list: a Listed: shows this list instead, which does its own searching. nil: files and actions
---     wants: "all"; or "folder": only for choosing a folder. actions(): the actions of the thing it was opened from. recent(): recently opened things, the latest first
---     look: as in everything.looking. complete(path, told): the paths that begin with this one; nil: files have no paths here. home: the folder to begin with, such as the user's home folder
---     open(at, name). new_text(name): creates a text file; nil: that can't be done here. picked(at): only for "folder"; nil: canceled
+--     wants: "all"; or "folder": only for choosing a folder. sources: what is searched, the first first. chosen: counts what is picked, and orders by it; nil: nothing is counted
+--     complete(path, told): the paths that begin with this one; nil: files have no paths here
+--     open(at, name): for a path that was completed. picked(at): only for "folder"; nil: canceled
 --     take(given, is_read): something was pasted into this window. It closes once is_read is called. small(at): the preview of a thing. closed(lost)
 --   Finder: close(). copy(offered): to the clipboard; also works while one of its items runs
 local bindings = require("ui.bindings")
 local keeping = require("ui.kept")
-local looking = require("everything.looking")
 local seens = require("everything.seen")
 local paints = require("draw.paint")
 local presentations = require("everything.presentation")
 local palettes = require("ui.palette")
 local results = require("results")
 local selections = require("window.selections")
+local sources = require("everything.sources")
 local texts = require("unicode.texts")
 
 local M = {}
@@ -25,7 +25,7 @@ local M = {}
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
 --: Listed = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.Ask }
---: Options = { list = Optional(Listed), wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), home = Known, open = Function({ String, String }, {}), new_text = Optional(Function({ String }, {})), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--: Options = { list = Optional(Listed), wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
@@ -38,6 +38,7 @@ local function begins(text, words)
 	return true
 end
 --: is_function(begins, { String, String }, { Boolean })
+M.begins = begins
 local function matches(text, words)
 	--: is(text, String)
 	--: is(words, String)
@@ -48,12 +49,32 @@ end
 --: is_function(matches, { String, String }, { Boolean })
 M.matches = matches
 
+-- After so long, the window says which sources still look.
+local SLOW_MS = 700
+
 function M.open(o)
 	--: is(o, Options)
 	local kept, opened, is_over, wants_folder, is_searching = keeping.new(nil), nil, false, o.wants == "folder", false --: is(is_searching, Boolean)
 	--: is(opened, Optional(presentations.PaletteWindow))
-	-- Once the user has asked for contents, all searches until the palette closes include them.
-	local reads_all, again = false, nil --: is(reads_all, Boolean); is(again, Optional(Function({}, {})))
+	local again = nil --: is(again, Optional(Function({}, {})))
+	-- Each source is opened when it's first asked. One that can't be had is only in `whys`, with why.
+	local opened_by, whys, said = {}, {}, nil --: is(opened_by, Map(String, sources.Asked)); is(whys, Map(String, String)); is(said, Optional(String))
+	-- Of the text that was asked last: the labels of the sources that haven't ended, in their order, what those that failed said, and since when it's looked.
+	local looking, failed, asked_at, is_slow = {}, {}, 0, false --: is(looking, List(String)); is(failed, List(String))
+	local changed = nil --: is(changed, Optional(Function({}, {})))
+	local function status()
+		local parts = {} --: is(parts, List(String))
+		if is_slow and #looking > 0 then parts[1] = "Still searching: " .. table.concat(looking, ", ") end
+		for _, one in ipairs(failed) do parts[#parts + 1] = one end
+		return #parts > 0 and table.concat(parts, " · ") or nil
+	end
+	--: is_function(status, {}, { Optional(String) })
+	local function tell_slow()
+		if #looking == 0 or o.now_ms() - asked_at < SLOW_MS then return end
+		is_slow = true
+		if changed then changed() end
+	end
+	--: is_function(tell_slow, {}, {})
 	local function finish(at)
 		--: is(at, Optional(String))
 		if is_over then return end
@@ -72,7 +93,7 @@ function M.open(o)
 	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
 	local list = o.list
 	local title = list and list.title or wants_folder and "Choose a folder" or "Search files and actions"
-	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = title, help = list and list.help or (wants_folder and "Folder name" or o.complete and "File name, text, action, camera:, taken: or prompt:" or "File name, text or action") .. (o.complete and ", or a path such as ~/Documents" or ""), look = function() return o.seen().palette end, blank = o.blank, close = function()
+	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = title, help = list and list.help or (wants_folder and "Folder name" or o.complete and "Name, text, action, camera:, taken: or prompt:" or "Name, text or action") .. (o.complete and ", or a path such as ~/Documents" or ""), look = function() return o.seen().palette end, blank = o.blank, close = function()
 		-- `picked` or `open` has been called already.
 		is_over = true
 		local window = opened
@@ -80,7 +101,7 @@ function M.open(o)
 			window.pass_on()
 			window.close()
 		end
-	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or "No results for “" .. words .. "”" end, ask = function(words, add)
+	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or said or status() or "No results for “" .. words .. "”" end, status = function() return not list and status() or nil end, ask = function(words, add)
 		if list then return list.ask(words, add) end
 		local complete = o.complete
 		if complete and words:find("^[~/]") then
@@ -91,49 +112,77 @@ function M.open(o)
 			end)
 			return nil
 		end
-		local out = {} --: is(out, List(palettes.Item))
-		local last = {} --: is(last, List(palettes.Item))
-		if not wants_folder then for _, one in ipairs(o.actions()) do if begins(one.label .. " " .. (one.words or ""), words) then
-			if one.is_last and words == "" then last[#last + 1] = one
-			else
-				one.is_first = true
-				out[#out + 1] = one
+		local asked, rest, is_named = sources.addressed(o.sources, words)
+		local folded, ready, stops = {}, {}, {} --: is(folded, List(String)); is(ready, List({ source = sources.Source, asked = sources.Asked, place = Number })); is(stops, List(results.Running))
+		for word in texts.fold(rest):gmatch("%S+") do folded[#folded + 1] = word end
+		local place_of = {} --: is(place_of, Map(String, Number))
+		for place, source in ipairs(o.sources) do place_of[source.id] = place end
+		said, looking, failed, asked_at, is_slow = nil, {}, {}, o.now_ms(), false
+		for _, source in ipairs(asked) do
+			local now = opened_by[source.id]
+			if not now and not whys[source.id] then
+				local new, why = source.open({ copy = function(text)
+					local window = opened
+					if window then window.copy(selections.text(text)) end
+				end })
+				now = new
+				if new then opened_by[source.id] = new else whys[source.id] = why or "It isn't available." end
 			end
-		end end end
-		for _, one in ipairs(o.recent()) do if matches(one.name, words) and (one.is_folder or not wants_folder) then out[#out + 1] = item_of(one, true) end end
-		if begins(o.home.name, words) then out[#out + 1] = item_of(o.home, true) end
-		for _, one in ipairs(last) do out[#out + 1] = one end
-		is_searching = words:find("%S") ~= nil
-		if #out > 0 or not is_searching then add(out) end
-		if not is_searching then return nil end
-		local running = nil --: is(running, Optional(results.Running))
-		running = o.look(words, function(found)
-			local more = {} --: is(more, List(palettes.Item))
-			for _, one in ipairs(found) do
-				local is_folder = one.thing.type == "folders.folder.Subfolder"
-				if is_folder or not wants_folder then
-					local item = item_of({ at = one.thing.at, name = one.thing.name, is_folder = is_folder, note = one.line or table.concat(one.places, " / ") }, false)
-					item.rank = one.rank
-					more[#more + 1] = item
+			if now then ready[#ready + 1] = { source = source, asked = now, place = place_of[source.id] or 0 }
+			elseif is_named then said = (said and said .. " " or "") .. source.label .. ": " .. (whys[source.id] or "") end
+		end
+		-- An address that no source has is said, instead of nothing being found.
+		if is_named and #asked == 0 then said = "No source is called that." end
+		local left, is_any, chosen = #ready, false, o.chosen
+		is_searching = left > 0
+		if left == 0 then add({}) end
+		-- Whoever asks again stops these; what comes from them afterwards is no more about what is shown.
+		local mine, is_stopped = looking, false
+		for i, one in ipairs(ready) do mine[i] = one.source.label end
+		for _, one in ipairs(ready) do
+			local id, label, is_ended = one.source.id, one.source.label, false
+			local function ended(why)
+				--: is(why, Optional(String))
+				if is_ended or is_stopped then return end
+				is_ended = true
+				for i, name in ipairs(mine) do if name == label then
+					table.remove(mine, i)
+					break
+				end end
+				if why then failed[#failed + 1] = label .. ": " .. why end
+				left = left - 1
+				if left == 0 then is_searching = false end
+				if left == 0 and not is_any then add({}) elseif (why or is_slow) and changed then changed() end
+			end
+			local running = one.asked.ask(rest, function(entries)
+				local items = {} --: is(items, List(palettes.Item))
+				for i, entry in ipairs(entries) do
+					local item = entry.item
+					local own = id .. " " .. item.key
+					if not item.is_first and not item.is_offer and #folded > 0 then item.rank = sources.rank(entry.fit or sources.fit(item.label, folded) or 5, chosen and chosen.score(rest, own) or 0, one.place, #o.sources) end
+					if chosen and not item.is_offer then
+						local run = item.run
+						item.run = function()
+							chosen.choose(rest, own)
+							run()
+						end
+					end
+					items[i] = item
 				end
-			end
-			if #more > 0 or #found == 0 then add(more) end
-		end, function(is_left_out)
-			local new_text, name = o.new_text, words:match("^%s*(.-)%s*$") or words
-			is_searching = false
-			if wants_folder then return add({}) end
-			if is_left_out then
-				add({ { is_offer = true, stays = true, key = "contents", label = "Search file contents for “" .. name .. "”", note = "", hint = nil, small = nil, run = function()
-					reads_all = true
-					if again then again() end
-				end } })
-			end
-			if not new_text then return add({}) end
-			add({ { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() new_text(name) end } })
-		end, wants_folder and "names" or reads_all and "all" or "indexed")
-		return running
+				if #items == 0 then return end
+				is_any = true
+				add(items)
+			end, ended, function() if again then again() end end)
+			if running then stops[#stops + 1] = running end
+		end
+		local wake = o.wake
+		if wake and #mine > 0 then wake(tell_slow, asked_at + SLOW_MS) end
+		return { stop = function()
+			is_stopped = true
+			for _, one in ipairs(stops) do one.stop() end
+		end }
 	end })
-	again = palette.again
+	again, changed = palette.again, palette.changed
 	if o.words ~= "" then palette.set_text(o.words) end
 	local commands = palette.commands()
 	local quit = o.quit

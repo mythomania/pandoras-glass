@@ -90,6 +90,8 @@ local DOUBLE_MS = 400
 local PATH = 80
 -- How long a control beside the window shows that it has copied something (ms).
 local COPIED_MS = 1500
+-- After this time, saving is said to be going on.
+local SAVING_MS = 500
 -- So many steps can be taken back after a new start.
 local MOST_KEPT = 100
 -- How much more is seen through at a time, of 1.
@@ -156,6 +158,8 @@ function M.open(program, first, saved, told, as)
 	local done, undone = {}, {}
 	--: is(done, List(Change)); is(undone, List(Change))
 	local said, said_timer = "", nil --: is(said_timer, Optional(timers.Timer))
+	-- Why a Way that is for this kind of thing can't show it, while another one does.
+	local refused = nil --: is(refused, Optional(String))
 	local function say(text)
 		--: is(text, String)
 		said = text
@@ -167,6 +171,7 @@ function M.open(program, first, saved, told, as)
 			noted:wrote("said")
 		end)
 	end
+	local is_saving = false
 	local is_copied, copied_timer = false, nil --: is(copied_timer, Optional(timers.Timer))
 	local function show_copied()
 		is_copied = true
@@ -264,8 +269,8 @@ function M.open(program, first, saved, told, as)
 		local list = is_forth and undone or done
 		local history, last = view and view.history, list[#list]
 		if history and history.can(is_forth) then return history.text, function()
-			history.step(is_forth)
-			say((is_forth and "Redone: " or "Undone: ") .. history.text)
+			-- What stood in the way has been said there.
+			if history.step(is_forth) then say((is_forth and "Redone: " or "Undone: ") .. history.text) end
 		end end
 		if not last then return nil end
 		return last.text, function() step(is_forth) end
@@ -778,6 +783,11 @@ function M.open(program, first, saved, told, as)
 	end
 	--: is_function(offered_now, {}, { List(Offered) })
 
+	local function key_of(id)
+		--: is(id, String)
+		return bindings.shown(program.bindings, id, view ~= nil and view.text ~= nil and view.text() ~= nil)
+	end
+	--: is_function(key_of, { String }, { Optional(String) })
 	local function open_menu(event)
 		--: is(event, bindings.Event)
 		local window = opened
@@ -787,11 +797,11 @@ function M.open(program, first, saved, told, as)
 		local actions, order = actions_for(what)
 		local contexts, items = contexts_of(what), {} --: is(items, Map(Number, markings.Item))
 		local arranged = in_slots(what, order)
-		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), hint = bindings.shown(program.bindings, one) } end end
+		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), hint = key_of(one) } end end
 		local others = {} --: is(others, List(markings.Item))
 		local is_in_slot = {} --: is(is_in_slot, Set(String))
 		for _, one in pairs(items) do is_in_slot[one.id] = true end
-		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), hint = bindings.shown(program.bindings, one) } end end
+		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), hint = key_of(one) } end end
 		local w, h = window.size()
 		local x, y = event.x or w / 2, event.y or h / 2
 		window.open_menu(x, y, event.is_held, items, others, function(how, chosen_id, slot)
@@ -866,11 +876,14 @@ function M.open(program, first, saved, told, as)
 
 	local function says_now()
 		noted:read("editing")
+		noted:read("refused")
 		if editing then return editing.says end
+		noted:read("saving")
 		local now = view
-		if not now then return nil end
+		if not now then return refused end
+		if is_saving then return "Saving…" end
 		local says, unsaved = now.says, now.unsaved
-		return says and says() or unsaved and unsaved() and "Unsaved changes" or nil
+		return says and says() or refused or unsaved and unsaved() and "Unsaved changes" or nil
 	end
 	--: is_function(says_now, {}, { Optional(String) })
 	-- For example "6000 × 4000 · 7.3 MB".
@@ -891,7 +904,7 @@ function M.open(program, first, saved, told, as)
 		--: is(out, List(presentations.Control))
 		local function button(id, is_on)
 			--: is(id, String); is(is_on, Optional(Boolean))
-			return { id = id, label = label_of(id), hint = bindings.shown(program.bindings, id), is_on = is_on }
+			return { id = id, label = label_of(id), hint = key_of(id), is_on = is_on }
 		end
 		--: is_function(button, { String, Optional(Boolean) }, { rows.Button })
 		local function press_one(id)
@@ -951,7 +964,7 @@ function M.open(program, first, saved, told, as)
 		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_brief = true, says = function() return nil end, is_kept = function() return false end, groups = function()
 			local ids = {} --: is(ids, List(String))
 			for i, one in ipairs(offered_now()) do ids[i] = one.id end
-			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), note = bindings.shown(program.bindings, id), is_on = false } end)
+			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), note = key_of(id), is_on = false } end)
 		end, pick = press_one } --: is(everything, choosers.Chooser)
 		out[#out + 1] = { id = "more", label = everything.label, lines = {}, is_kept = false, chooser = everything }
 	end
@@ -1012,6 +1025,25 @@ function M.open(program, first, saved, told, as)
 
 	-- Which one is seen here: asked for again whenever something else is shown, as whatever is done is done to that one.
 	local reads = false
+	-- hear: gets the result of writing the file -> what is to be told instead. Until then it says that it's being saved, if that takes longer.
+	local function told_saving(hear)
+		--: is(hear, results.Told(Boolean))
+		local is_ended = false
+		kept:timers():after(SAVING_MS, function()
+			if is_ended then return end
+			is_saving = true
+			noted:wrote("saving")
+		end)
+		return function(result)
+			is_ended = true
+			if is_saving then
+				is_saving = false
+				noted:wrote("saving")
+			end
+			hear(result)
+		end
+	end
+	--: is_function(told_saving, { results.Told(Boolean) }, { results.Told(Boolean) })
 	local function see_again()
 		local own_thing = mine
 		reach.find(own_thing.at, function(found)
@@ -1055,7 +1087,7 @@ function M.open(program, first, saved, told, as)
 				local id, what = each.id, each.what
 				if id == "find" then continue end
 				local one = what[1]
-				out[#out + 1] = { key = "do " .. id, is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = one and (#what > 1 and #what .. " items" or one.name) or "", hint = bindings.shown(program.bindings, id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
+				out[#out + 1] = { key = "do " .. id, is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = one and (#what > 1 and #what .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
 			end
 			local places = view and view.places
 			for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, words = one.words, note = one.note, run = one.go } end
@@ -1198,6 +1230,13 @@ function M.open(program, first, saved, told, as)
 		local exact_at = nil --: is(exact_at, Optional(String))
 		reads = false
 		-- hear(at, found, one): the address of the file as it is now, which changes with its content; nil: there is none.
+		-- What a call that wrote the file has given is at another address than the file, but the hash at its end is the same as long as the file is (web.reaching).
+		local function mark_of(at)
+			--: is(at, String)
+			local mark = at:match("#(%x+)$")
+			return mark
+		end
+		--: is_function(mark_of, { String }, { Optional(String) })
 		local function find_now(hear)
 			--: is(hear, Function({ Optional(String), results.Result(reaching.Found), Optional(Thing) }, {}))
 			reach.find(mine.at, function(found)
@@ -1268,6 +1307,7 @@ function M.open(program, first, saved, told, as)
 			--: is(next_bytes, Function({}, { Optional(String), Optional(String) })); is(hear, results.Told(Boolean))
 			local at = exact_at
 			if not at then return hear(results.failed("The file hasn't been loaded.")) end
+			hear = told_saving(hear)
 			reach.call(at, "replace_in_pieces", { is = "object", fields = {} }, function(begun)
 				if begun.is ~= "done" then return hear(begun) end
 				local value = begun.value.value
@@ -1371,17 +1411,25 @@ function M.open(program, first, saved, told, as)
 			end
 		end
 		--: is_function(click, { pressing.Press }, {})
-		by.open({ ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, files = program.files_at(mine.at, say), change_look = change_look, look_for_folders = function(what)
+		by.open({ ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, refuse = function(why)
+			refused = why
+			noted:wrote("refused")
+		end, drag_of = function(input)
+			local bound = program.bindings.by_press["thing " .. input]
+			local first = bound and bound[1]
+			return first and first.id or nil
+		end, files = program.files_at(mine.at, say), change_look = change_look, look_for_folders = function(what)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, confirm = program.confirm, clock = program.clock, written = program.written, is_cut = function(one) return program.cut.has(one.at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
-			read_again = read_again, version = function() return exact_at end, is_still = function(version, hear) find_now(function(at) hear(at == version) end) end, replace = function(bytes, hear)
+			read_again = read_again, version = function() return exact_at end, is_still = function(version, hear) find_now(function(at) hear(at ~= nil and (at == version or mark_of(at) ~= nil and mark_of(at) == mark_of(version))) end) end, replace = function(bytes, hear)
 				local at = exact_at
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end
+				local tell = told_saving(hear)
 				reach.call(at, "replace", bytes, function(got)
-					if got.is ~= "done" then return hear(got) end
+					if got.is ~= "done" then return tell(got) end
 					has_become(got.value.value)
-					hear(results.done(true))
+					tell(results.done(true))
 				end)
 			end, read_parts = function(is_again, take, hear)
 				if is_again or is_long then return read_parts(take, hear) end
