@@ -169,7 +169,7 @@ file untouched. Also not there: adding, removing and moving columns, joining tab
 
 ### Small, in a folder
 
-The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first 4 KB. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
+The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first MB, by which it is also guessed what the columns read as. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
 much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
 
 ### In which order
