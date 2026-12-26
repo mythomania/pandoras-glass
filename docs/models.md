@@ -196,7 +196,7 @@ design, and vendoring one is asked first.
   the windows' painter down, and the other way round. It's a second instance of `lua/linux/card.lua`, reached through one new function of
   `linux.system`. On Windows the same interface applies and nothing is built.
 - **Which card:** the user allowed models on their card, and wants the app not to end if it fails. Which card the app uses is one setting for windows
-  and models, which the card agent is building; this design only asks for "the card's process for models". Until that is there, the software driver is
+  and models, which the card agent is building; this design only asks for "the card's process for models". If that says none, the software driver is
   taken, by Vulkan's device type (`VK_PHYSICAL_DEVICE_TYPE_CPU`), which `gpu/start.lua` checks when `is_software` is set [R].
 
 ### What changes in the card's files
@@ -264,8 +264,11 @@ a setting (1, 2 or 3).
 - **Small previews** (`Way.small`): the same drawer at the side asked for, with the opening view, from files up to 64 MiB. The card's memory for it
   is given back at once. Previews are only kept in memory today [R], so a model is drawn again after each start; keeping them on disk is open for
   pictures as well (media.md, "Thumbnails").
-- **A page in a browser** has its own list of Ways [R] and doesn't get this one in step 1. It could show the frames as pictures; the user asked for
-  the page to run its UI itself, which for models means WebGL and is a drawer of its own.
+- **A page in a browser** has the same Way. `model/opening.lua` opens a model by its path, and an Opener gives the Way its frames:
+  `everything/opening_models.lua` in windows, `page/everything/opening_models.js` in a page. The page has the camera and asks the computer for a
+  picture of each view (`everything/model_views.lua`), one at a time. A picture is a JPEG with the alpha as gray below the colors, and once the view rests, an
+  exact PNG. A device can have 3 models open at once; one that nobody has looked at for 5 minutes is closed, and opened again by the next view. If
+  only the model's file is shared, the files that it names aren't read. A WebGL drawer could take the place of the pictures behind the same Opener.
 
 ### Settings
 
@@ -366,17 +369,36 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    **A frame is drawn in several orders** (`lua/model/card_drawer.lua`), so that none stays on a card for long: an order that runs into
    the kernel's timeout resets the card for every program on it, and ending the process doesn't take the order back. The first order
    empties the picture, the depth stays with the picture between them, and the last one reads it back. A large draw is made in parts (the
-   constant `first` of `gpu.solid`). An order has 3,000 vertices at first; after each, the number follows how long it took, toward 50 ms,
-   at most doubled. A draw counts as 300 vertices more, so many small ones are limited too. A frame that isn't done after 10 s is given
-   up, and the window says that the model takes too long to draw. That isn't a strict bound: a small order can be followed by one with
-   far more pixels drawn over each other; then the 4 s after which the card's process gives up on an order is what's left. Because of
-   that, models are still drawn by the software driver whatever card draws windows (`lua/linux/models.lua`; `MODELS_ON` in the
-   environment names a card for trials). A strict limit, as discussed with the card agent: each draw gets a scissor, the box on the
-   screen of a cluster of its triangles, and an order is filled until the sum of triangles times pixels of their scissors reaches a
-   number measured once for the card. The scissor is the bound and the box only a hint, so a wrong box cuts the picture and never makes
-   an order long. Not built.
+   constant `first` of `gpu.solid`).
 
-   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
+   **An order has a strict limit of 50 ms** (2 s on the software driver, which no kernel resets)**.** What a triangle costs depends on how many pixels it covers, and nothing in a file can be trusted to say
+   that. So each draw gets a scissor rectangle, and is counted as if each of its triangles covered all of it, at the highest cost of a fragment and
+   of a vertex (`gpu.solid`'s `cost`). Those costs are measured on the card when the process for models starts (`lua/gpu/solid_costs.lua`): each fragment
+   is lit, blended and reads four texels that aren't in a cache, each vertex reads all its attributes from elsewhere in 32 MB, and each triangle covers a pixel or two. This took under
+   200 ms with everything else that the start does. `lua/model/pieces.lua` fills an order until the sum reaches the limit; `lua/gpu/card.lua` calculates the sum again and refuses an order
+   above it. The rectangle comes from a box around every 128 triangles, which is only a hint: a wrong box cuts the picture and never makes an order
+   long. A triangle that alone is above the limit is drawn once for each part of its rectangle. What isn't in the sum is emptying and
+   reading the picture, which depends on its size alone, and what other programs do on the card. A frame that isn't done after 10 s is given up, and
+   the window says that the model takes too long to draw.
+
+   On the built-in graphics of the 9900X (3.1 ns for a fragment, 12.5 ns for a vertex, at worst), a scene with 20 draws took 8 orders since its window opened,
+   the longest 0.8 ms; a torus with a million triangles 45, the longest 8 ms. Models are drawn on the card that draws windows, and by the software driver if
+   none does; `MODELS_ON` in the environment names another for trials.
+
+   **"Strict" means 50 ms times the error of the estimate,** which a review put at 10 to 20, so about 1 s at worst against the 10 s after
+   which the kernel resets a card. What the estimate measures too low: the vertices of the measurement make triangles without area, which a card
+   throws away before it sets them up and rasterizes them, so a small triangle that is really drawn costs more than its vertices; the
+   measured vertices are scattered over 8 MB, and a file's can be scattered over 256 MiB; and the card is measured once, and may be clocked
+   down or hot later. Measuring small triangles that are drawn, and vertices over as much memory as a model may have, would tighten it.
+   Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
+   (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
+
+   **The count is far above the real cost:** every triangle counts as covering the whole rectangle of its run. On the built-in graphics that
+   doesn't matter. On the software driver a fragment costs 0.8 µs at worst, and one picture of 800 x 600 took 787 orders and 176 ms for the
+   small sample and 8,782 orders and 2.5 s for a million triangles, where it was about 10 ms and 200 ms before. The software driver has no
+   kernel that resets anything, so its limit is to come from the card's process and be far higher there.
+
+   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

@@ -2,10 +2,9 @@
 -- they are in the file, and after them a table for each thing to draw and a matrix for each node that has a mesh.
 --
 --   on_card.lay(scene) -> a Layout, or nil and why: where everything goes, before memory is taken for it
---   on_card.write(scene, layout, words, has, pictures) -> the Draws. words: the layout's records, in which the
+--   on_card.write(scene, layout, words, has) -> the Draws. words: the layout's records, in which the
 --     buffers' bytes already are. has(mesh, primitive) -> whether the bytes of this primitive were found sound
---     (scene.check_primitive); the others are left out. pictures(image) -> its picture on the card and its size, or
---     nil while there is none
+--     (scene.check_primitive); the others are left out
 --   on_card.bound(scene, has) -> the corners of the box around all that is drawn, or nil if nothing is
 --
 -- A buffer's bytes begin at a multiple of 4, so floats that the file aligned to their buffer are aligned in the records.
@@ -102,11 +101,10 @@ local function mirrors(m)
 end
 --: is_function(mirrors, { List(Number) }, { Boolean })
 
-function M.write(scene, layout, words, has, pictures)
+function M.write(scene, layout, words, has)
 	--: is(scene, scenes.Scene); is(layout, Layout)
 	--: is(words, memories.UInt32s)
 	--: is(has, Has)
-	--: is(pictures, Function({ Number }, { Optional(Pictured) }))
 	local floats, world = words:floats(), scenes.calculate_world_matrices(scene)
 	local places = layout.places
 	local opaque, blended = {}, {}
@@ -159,12 +157,9 @@ function M.write(scene, layout, words, has, pictures)
 					words:set(at + named("unlit"), material and material.is_unlit and 1 or 0)
 					local texture = material and material.base_color_texture
 					local image = nil --: is(image, Optional(Number))
-					local pictured = texture and pictures(texture.image)
-					if texture and pictured and put(at, "uv", attributes["texcoord_" .. texture.set]) then
+					if texture and put(at, "uv", attributes["texcoord_" .. texture.set]) then
 						image = texture.image
 						words:set(at + named("texture"), 1)
-						words:set(at + named("texture_w"), pictured.w)
-						words:set(at + named("texture_h"), pictured.h)
 						words:set(at + named("wrap_across"), WRAPS[texture.wrap_u] or solid.wraps["repeat"])
 						words:set(at + named("wrap_down"), WRAPS[texture.wrap_v] or solid.wraps["repeat"])
 						-- KHR_texture_transform: scaled, turned counter-clockwise, moved.
@@ -185,7 +180,7 @@ function M.write(scene, layout, words, has, pictures)
 	for _, draw in ipairs(blended) do opaque[#opaque + 1] = draw end
 	return opaque
 end
---: is_function(M.write, { scenes.Scene, Layout, memories.UInt32s, Has, Function({ Number }, { Optional(Pictured) }) }, { List(Draw) })
+--: is_function(M.write, { scenes.Scene, Layout, memories.UInt32s, Has }, { List(Draw) })
 
 function M.bound(scene, has)
 	--: is(scene, scenes.Scene)

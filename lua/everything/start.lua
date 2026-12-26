@@ -15,16 +15,6 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
--- A start without anything to open and without the right to come to the front only calls up finding. If the program runs already, that's done with
--- the C library alone (linux.calling), about 10 ms instead of 70. The name is the one that only_one gets below, for the folder that the system has for the state.
-if #arg == 0 and jit.os == "Linux" and (os.getenv("XDG_ACTIVATION_TOKEN") or "") == "" then
-	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
-	local state_home = os.getenv("XDG_STATE_HOME") or ""
-	if state_home == "" then state_home = require("path").join(os.getenv("HOME") or "/", ".local/state") end
-	if require("linux.calling")(few.c, few.memory, "everything " .. require("path").join(state_home, "everything")) then os.exit(0) end
-end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
-local home = sys.home
 local state, on_web, on_web_changes
 local named, is_path = {}, false
 for _, one in ipairs(arg) do
@@ -39,6 +29,31 @@ for _, one in ipairs(arg) do
 		os.exit(1)
 	else named[#named + 1] = one end
 end
+-- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
+-- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
+local is_passed = false
+if jit.os == "Linux" and not state and not on_web then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local files = require("linux.files")(few.c, few.memory)
+	local on_disk, join = files.on_disk(), require("path").join
+	local state_home, token = os.getenv("XDG_STATE_HOME") or "", os.getenv("XDG_ACTIVATION_TOKEN")
+	if state_home == "" then state_home = join(os.getenv("HOME") or "/", ".local/state") end
+	if token == "" then token = nil end
+	local directory = join(state_home, "everything")
+	local asks = require("everything.asked")
+	local wanted, not_there = asks.files_in(named, on_disk)
+	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
+		if #wanted > 0 or token then
+			is_passed = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put(wanted, token) == true
+		end
+		if (is_passed or #wanted == 0 and not token) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+			for _, one in ipairs(not_there) do log(one) end
+			os.exit(#not_there == 0 and 0 or 1)
+		end
+	end
+end
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
+local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
 	assert(sys.files.make_private(state))
@@ -51,7 +66,7 @@ for _, one in ipairs(not_there) do log(one) end
 if #named > 0 and #wanted == 0 then os.exit(1) end
 -- Before it's known which instance opens them, so that none is lost when several are started at once.
 local token = sys.launch_token()
-if #wanted > 0 or token then
+if (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
@@ -507,20 +522,33 @@ local function model_path_beside(path, names)
 	if not real_folder or not real or real:sub(1, #real_folder + 1) ~= (real_folder == "/" and "/" or real_folder .. "/") then return nil end
 	return real
 end
+-- How many bytes of a file beside a model are read at once.
+local MODEL_PIECE = 4 * 2 ^ 20
 local function model_beside(path, names, into, done)
 	local real = model_path_beside(path, names)
 	if not real then return done("it isn't in the model's folder") end
 	local file = sys.files.open(real)
 	if not file then return done("it can't be opened") end
-	local got = file:fill(into)
-	file:close()
-	done(got ~= into:size() and "it's shorter than the model says" or nil)
+	-- In pieces, between which everything else gets its turn: the file can be large and on a slow disk.
+	local at, size = 0, into:size()
+	local function go_on()
+		local count = math.min(MODEL_PIECE, size - at)
+		local got = count > 0 and file:fill(into:part(at, count)) or 0
+		at = at + count
+		if got ~= count or at >= size then
+			file:close()
+			return done(got ~= count and "it's shorter than the model says" or nil)
+		end
+		sys.wake(go_on, 0)
+	end
+	go_on()
 end
 local model_card, read_model = sys.model_card, sys.read_model
-local model_way = model_card and read_model and require("everything.ways.model")({ memory = sys.memory, now_ms = sys.now_ms, path_of = on_disk.path_of,
+local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 	picture = function(from, done) sys.read_picture(from, {}, done) end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
+local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening }) })
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -546,13 +574,30 @@ if model_way then table.insert(ways, 4, model_way) end
 -- Off until the person turns it on.
 local tiles
 -- What each device has done, for as long as the program runs.
-local histories = {}
+local histories, made_pictures, open_models = {}, {}, {}
+local model_writer = nil
 local function begin_shared(now, gives, device, is_private)
 	local shared_folder = require("everything.shared_folder")
 	histories[device] = histories[device] or shared_folder.history()
 	local change = nil
 	if sharings.may_change(now, gives, is_private) then
-		change = { only_saves = false, trash = trash, at = disk.at, copy = disk.copy, keep = now.keeps_versions and trash.add or nil }
+		change = { only_saves = false, trash = trash, at = disk.at, copy = disk.copy, keep = now.keeps_versions and function(path, content, told)
+			trash.add(path, content, function(new_path, why) told(not new_path and why or nil) end)
+		end or nil }
+	end
+	local editing = require("everything.editing_pictures")
+	made_pictures[device] = made_pictures[device] or editing.made()
+	local function edits_of(shared)
+		local originals = shared.originals
+		return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], originals = originals,
+			without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
+	end
+	local function models_of(shared, is_alone)
+		if not model_opening then return nil end
+		local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
+		open_models[device] = open_models[device] or drawing_models.kept()
+		model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
+		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device] })
 	end
 	local function limited(folder, path, only_saves)
 		if change then change.only_saves = only_saves end
@@ -563,12 +608,12 @@ local function begin_shared(now, gives, device, is_private)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
 	if kind == "dir" then
 		local own = limited(disk.at(path), path, false)
-		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed }
+		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false) }
 	end
 	if kind == "file" and name then
 		place = place == "" and "/" or place
 		local own = limited(require("folders.single")(disk.at(place), name), place, true)
-		return { folder = own.folder, can_change = change ~= nil, name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
+		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
@@ -596,7 +641,9 @@ local function serve(now, bases, devices, keep)
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end
--- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes" } ] }. Nothing looks for notebooks by itself.
+-- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes", "kind": "obsidian" } ] }. Nothing looks for notebooks by itself.
+-- kind: "obsidian" for Markdown files, which is what one without a kind is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
+local NOTEBOOK_KINDS = { obsidian = true, logseq = true, org = true }
 local notebooks_path = settings .. "/notebooks.json"
 local function notebook_folders()
 	local json = require("web.json")
@@ -605,17 +652,28 @@ local function notebook_folders()
 	local out = {}
 	for _, one in ipairs(type(list) == "table" and list.is == "list" and list.items or {}) do
 		local path = type(one) == "table" and one.is == "object" and one.fields.path
-		if type(path) == "string" then out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path } end
+		local kind = type(one) == "table" and one.is == "object" and one.fields.kind
+		if type(path) == "string" then out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path, kind = NOTEBOOK_KINDS[kind] and kind or "obsidian" } end
 	end
 	return out
+end
+-- A graph of Logseq has its settings in "logseq"; files of Org are told by their names, if no Markdown is beside them.
+local function notebook_kind(path)
+	if sys.files.kind(path .. "/logseq/config.edn") or sys.files.kind(path .. "/logseq/pages-metadata.edn") then return "logseq" end
+	local has_org, has_markdown = false, false
+	for _, one in ipairs(sys.files.list(path) or {}) do
+		local name = one.name
+		if name:lower():match("%.org$") then has_org = true elseif name:lower():match("%.md$") then has_markdown = true end
+	end
+	return has_org and not has_markdown and "org" or "obsidian"
 end
 local notebooks = { has = function(path)
 	for _, one in ipairs(notebook_folders()) do if one.path == path then return true end end
 	return false
 end, set = function(path, is_one)
 	local folders = {}
-	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path } } end end
-	if is_one then folders[#folders + 1] = { is = "object", fields = { path = path } } end
+	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path, kind = one.kind } } end end
+	if is_one then folders[#folders + 1] = { is = "object", fields = { path = path, kind = notebook_kind(path) } } end
 	local there, why = sys.files.make_private(settings)
 	if not there then return "Can't create " .. settings .. ": " .. tostring(why) end
 	local ok, trouble = sys.replace_file(sys.files.realpath(notebooks_path) or notebooks_path, require("web.json").write_any({ is = "object", fields = { folders = { is = "list", items = folders } } }) .. "\n")
@@ -756,11 +814,19 @@ program = require("everything.program").new({ target_of = target_of, pick_color 
 		end
 		local notes = shipped.sources.notes
 		if notes then
-			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, open = function(path, title) program.open(on_disk.at_of(reach, path), title) end, at_of = function(path) return on_disk.at_of(reach, path) end,
-				open_notebook = function(path, name, told)
-					local tools = { now_ms = sys.now_ms, wake = sys.wake }
-					return require("notes.obsidian").open({ tools = tools, clock = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
-				end })
+			local kept = require("everything.kept_notebooks")(function(path, name, told)
+				local tools = { now_ms = sys.now_ms, wake = sys.wake }
+				local clock, kind = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), "obsidian"
+				for _, one in ipairs(notebook_folders()) do if one.path == path then kind = one.kind end end
+				if kind == "logseq" then return require("notes.logseq").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil }, told) end
+				if kind == "org" then return require("notes.org").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil, habits = nil }, told) end
+				return require("notes.obsidian").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
+			end)
+			local function open(path, title) program.open(on_disk.at_of(reach, path), title) end
+			local function at_of(path) return on_disk.at_of(reach, path) end
+			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of })
+			local tasks = shipped.sources.tasks
+			if tasks then out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of }) end
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications

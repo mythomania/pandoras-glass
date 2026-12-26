@@ -8,6 +8,7 @@ import { ColoredTexts } from "./colored.js";
 import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
 import { leave, match, match_all, origin } from "./match.js";
+import { Drawn } from "./drawn.js";
 import { Planes, has_way, key_on, listen_to_planes, plane_at, press_on } from "./planes.js";
 import { Rows } from "./rows.js";
 import { look_after_place } from "./seen.js";
@@ -69,21 +70,21 @@ function is_typing(key, has_lines, can_change) {
  */
 
 /**
- * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. stepped, share: as Pictures in planes.js. wear: puts the style sheet of its look in place, as in sheets.js. noted: called when something may have changed that is
+ * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. drawn: as in drawn.js. stepped, share: as Pictures in planes.js. wear: puts the style sheet of its look in place, as in sheets.js. noted: called when something may have changed that is
  * worth keeping. keep() puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
  * what is selected in fields. What was kept before is there again at the start.
  * root: the element that has the page in it; prefix: what all ids in that begin with, if it isn't the only page in the document; signal: aborted when it's gone.
- * @param {{ root?: HTMLElement, prefix?: string, signal?: AbortSignal, kept: Kept, page: () => Page, wear: (page: Page) => boolean, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void, menu?: (x: number, y: number) => void }} options
+ * @param {{ root?: HTMLElement, prefix?: string, signal?: AbortSignal, kept: Kept, page: () => Page, wear: (page: Page) => boolean, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], drawn?: import("./drawn.js").Find, stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void, menu?: (x: number, y: number) => void }} options
  * menu(x, y): opens another menu where what is there has none of its own; not on fields, links and selected text, whose menus are the browser's.
  * open_menu(id, x, y): the menu of the thing with that id, there in the browser's window.
  * @returns {{ keep: () => void, open_menu: (id: string, x: number, y: number) => void }}
  */
-export function show({ root = document.body, prefix = "", signal, kept, page, wear, pictures, documents, stepped, share = () => 1, noted = () => {}, menu: other_menu }) {
+export function show({ root = document.body, prefix = "", signal, kept, page, wear, pictures, documents, drawn, stepped, share = () => 1, noted = () => {}, menu: other_menu }) {
 	const port = new Port(root, signal);
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
-	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, rows: () => [1, 0] };
+	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, is_drawn: (name) => drawn?.(name) !== undefined, rows: () => [1, 0] };
 	/** @type {Map<string, Shown>} */
 	const tables = new Map();
 	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */
@@ -102,6 +103,8 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	const reader = changes.reader(soon);
 	const planes = new Planes(root, prefix, signal, kept, soon, { stepped, share });
 
+	const drawings = drawn && new Drawn(root, drawn, settle, signal);
+
 	/** What had the focus before a field asked for it. @type {Element | null} */
 	let before_field = null;
 
@@ -119,6 +122,7 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		const list_with_focus = list_around(focused);
 		if (!now || reader.changed) describe();
 		planes.update();
+		drawings?.update();
 		for (const table of tables.values()) table.rows.refresh(table.active);
 		for (const [id, table] of tables) {
 			const { list } = table.el;

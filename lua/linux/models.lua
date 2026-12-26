@@ -8,7 +8,7 @@
 --     card: linux.card's options, without new_writer. share(size): linux.descriptors' shared_memory
 --     preferred(): which file in /dev/dri "auto" means, as linux.card's preferred()
 --     which, choose(which): the card that draws windows, as linux.card's choose has it. Models are
---       to be drawn on the same one; for now the software driver draws them (see `on`)
+--       drawn on the same one
 --     drawing: model.card_drawer's Card
 local cards = require("linux.card")
 local card_drawers = require("model.card_drawer")
@@ -17,6 +17,7 @@ local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local readings = require("model.reading")
+local solid = require("gpu.solid")
 local sources = require("film.source")
 
 local M = {}
@@ -31,12 +32,12 @@ function M.new(o)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
-	-- Always the software driver: how long an order for a model takes has no strict bound yet, and one that takes too long makes
-	-- the kernel reset the card for all programs. Once there is such a bound, this is the card that draws windows (`chosen`),
-	-- and the software driver if that is "none". MODELS_ON in the environment names another, as linux.card's choose has it,
-	-- for trials.
-	local function on(chosen)
-		--: is(chosen, String)
+	-- TODO: the card that draws windows (`chosen`), and the software driver if none does. Orders for a model have a
+	-- limit on a card now (gpu.solid), but with it a model of a million triangles is slower on the built-in graphics
+	-- that was tried than on the software driver (docs/models.md). Until that is repaired, always the software driver.
+	-- MODELS_ON in the environment names another, as linux.card's choose has it, for trials.
+	local function on(_)
+		--: is(_, String)
 		return o.card.getenv("MODELS_ON") or "software"
 	end
 	--: is_function(on, { String }, { String })
@@ -44,8 +45,9 @@ function M.new(o)
 		local before = card
 		if before then return before end
 		local opts = o.card
-		opts.new_writer = function()
-			local new = card_writers.new(memory)
+		opts.new_writer = function(costs)
+			--: is(costs, solid.Costs)
+			local new = card_writers.new(memory, costs)
 			writer = new
 			return new
 		end

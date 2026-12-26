@@ -1,6 +1,7 @@
 // Pictures of files far away (lua/picture/tiles.lua) for a page: a small look for a list, and all of one for a plane, as the file itself or in tiles.
 import * as steps from "../picture/steps.js";
 import * as stepped from "../picture/stepped.js";
+import { Changes } from "../things/changes.js";
 import { bytes_of } from "./bytes.js";
 import { only_old } from "./kept.js";
 /** @typedef {Parameters<Tiles["look"]>[0]} File */
@@ -47,6 +48,18 @@ function patiently(call, told) {
 		clearTimeout(timer);
 		running?.stop();
 	};
+}
+
+/**
+ * The same, but only this part of it is seen (page/tiles.js).
+ * @param {Opened} opened
+ * @param {{ x: number, y: number, width: number, height: number }} part
+ * @returns {Opened}
+ */
+export function part_of({ width, height, count, has_alpha, picture, stepped: of }, part) {
+	/** @type {any} */
+	const seen = of ? Object.create(of, { part: { value: part } }) : { width, height, part, address: picture?.address, changes: new Changes() };
+	return { width: part.width, height: part.height, count, has_alpha, picture: undefined, stepped: seen, close() {} };
 }
 
 /** @param {Tiles} tiles */

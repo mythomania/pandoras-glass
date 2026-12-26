@@ -5,6 +5,36 @@ import { viewer } from "./picture/stepped.js";
 /** @import { Stepped } from "./picture/stepped.js" */
 /** @import { Tile } from "./picture/steps.js" */
 
+/** What of the original is seen: all of it, or only a part (web/pictures.js). @param {any} of @returns {{ x: number, y: number, width: number, height: number }} */
+const seen_of = (of) => of.part ?? { x: 0, y: 0, width: of.width, height: of.height };
+
+/** A part of a picture that the browser has as one file. The same as Tiles for planes.js. */
+export class Part {
+	of;
+	#img = new Image();
+
+	/** @param {any} of address: of all of it. part: what is seen of it */
+	constructor(of) {
+		this.of = of;
+		this.#img.alt = "";
+		this.#img.src = of.address;
+	}
+
+	/** @param {HTMLElement} node the figure */
+	draw(node) {
+		const inside = node.firstElementChild?.firstElementChild;
+		if (inside?.localName !== "picture") return;
+		if (this.#img.parentElement !== inside) inside.append(this.#img);
+		const { width: w, height: h } = this.of, { x, y, width, height } = seen_of(this.of), by = inside.getBoundingClientRect().width / width;
+		if (inside instanceof HTMLElement) inside.style.overflow = "clip";
+		this.#img.style.cssText = `margin-left: ${-x * by}px; margin-top: ${-y * by}px; width: ${w * by}px; height: ${h * by}px`;
+	}
+
+	stop() {
+		this.#img.remove();
+	}
+}
+
 /** For so long nobody has zoomed when it's fetched what is needed then (ms). What is in between would be paid for, too. */
 const RESTS_MS = 100;
 /** More pixels for one of a page aren't worth what they cost over a line. */
@@ -33,9 +63,9 @@ export class Tiles {
 		if (inside?.localName !== "picture") return;
 		const { of } = this, all = inside.getBoundingClientRect(), around = node.getBoundingClientRect();
 		if (!all.width || !node.clientWidth) return;
-		const by = all.width / of.width, left = around.left + node.clientLeft - all.left, top = around.top + node.clientTop - all.top;
+		const part = seen_of(of), by = all.width / part.width, left = around.left + node.clientLeft - all.left, top = around.top + node.clientTop - all.top;
 		const x = Math.max(0, left), y = Math.max(0, top);
-		const seen = { x: x / by, y: y / by, w: (Math.min(all.width, left + node.clientWidth) - x) / by, h: (Math.min(all.height, top + node.clientHeight) - y) / by };
+		const seen = { x: part.x + x / by, y: part.y + y / by, w: (Math.min(all.width, left + node.clientWidth) - x) / by, h: (Math.min(all.height, top + node.clientHeight) - y) / by };
 		if (seen.w <= 0 || seen.h <= 0) return;
 		const scale = by * Math.min(DENSEST, devicePixelRatio);
 		if (this.#scale && Math.abs(scale / this.#scale - 1) > 0.001) {
@@ -54,10 +84,11 @@ export class Tiles {
 		// At whole pixels of the screen, so that two beside each other leave no line between them.
 		const edge = (/** @type {number} */ from, /** @type {number} */ v) => Math.round((from + v * by) * devicePixelRatio) / devicePixelRatio - from;
 		for (const { img, tile } of this.#all.values()) {
-			const at = steps.place(of.width, of.height, tile), x0 = edge(all.left, at.x), y0 = edge(all.top, at.y);
+			const place = steps.place(of.width, of.height, tile), at = { ...place, x: place.x - part.x, y: place.y - part.y }, x0 = edge(all.left, at.x), y0 = edge(all.top, at.y);
 			img.style.cssText = `margin-left: ${x0}px; margin-top: ${y0}px; width: ${edge(all.left, at.x + at.w) - x0}px; height: ${edge(all.top, at.y + at.h) - y0}px`;
 		}
 		if (names.size) this.#clear(names);
+		if (inside instanceof HTMLElement) inside.style.overflow = part.width < of.width || part.height < of.height ? "clip" : "";
 	}
 
 	/**

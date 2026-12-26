@@ -5,38 +5,12 @@
 -- As in Firefox (https://hsivonen.fi/chardetng/), but with lists of letters instead of tables of pairs: what doesn't fit rules out an encoding with two bytes a letter; then the one wins under which the bytes are the
 -- usual letters of some language, in words that can be. That takes a few words. With less, and where several languages would do, it's what Windows uses for the person's language, else for Western Europe.
 local json = require("web.json")
+local lists = require("unicode.encoding_lists")
 
 -- How much of the lines that have more than ASCII is looked at.
 local MOST = 16384
--- Two languages can share an encoding, and a language can have several; the first of those with the same score wins. often: the most frequent letters of a script that has no others, to tell its encodings apart.
---: Language = { encodings = List(String), small = String, large = String, often = Optional(String) }
-local RUSSIAN, RUSSIAN_LARGE = "абвгдежзийклмнопрстуфхцчшщъыьэюяё", "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁ"
-local CYRILLIC = { "windows-1251", "koi8-r", "ibm866", "iso-8859-5", "x-mac-cyrillic" } --: is(CYRILLIC, List(String))
-local WESTERN, CENTRAL = { "windows-1252", "macintosh" }, { "windows-1250", "iso-8859-2" } --: is(WESTERN, List(String)); is(CENTRAL, List(String))
-local LANGUAGES = {
-	{ encodings = WESTERN, small = "äöüßé", large = "ÄÖÜ" }, { encodings = WESTERN, small = "éèàùâêîôûëïçœæ", large = "ÉÈÀÙÂÊÎÔÛËÏÇŒ" },
-	{ encodings = WESTERN, small = "áéíóúñüç", large = "ÁÉÍÓÚÑ" }, { encodings = WESTERN, small = "ãõáéíóúâêôàç", large = "ÃÕÁÉÍÓÚÂÊÔÀÇ" },
-	{ encodings = WESTERN, small = "åäöæøé", large = "ÅÄÖÆØ" }, { encodings = WESTERN, small = "àèéìòù", large = "ÀÈÉÌÒÙ" }, { encodings = WESTERN, small = "áéíóúýðþæö", large = "ÁÉÍÓÚÝÐÞÆÖ" },
-	{ encodings = CENTRAL, small = "ąćęłńóśźż", large = "ĄĆĘŁŃÓŚŹŻ" }, { encodings = CENTRAL, small = "áčďéěíňóřšťúůýžľĺŕôä", large = "ÁČĎÉĚÍŇÓŘŠŤÚŮÝŽĽĹŔÔÄ" },
-	{ encodings = CENTRAL, small = "áéíóöőúüű", large = "ÁÉÍÓÖŐÚÜŰ" }, { encodings = CENTRAL, small = "čćžšđ", large = "ČĆŽŠĐ" }, { encodings = { "windows-1250", "iso-8859-2" }, small = "ăâîşţ", large = "ĂÂÎŞŢ" },
-	{ encodings = { "iso-8859-16" }, small = "ăâîșț", large = "ĂÂÎȘȚ" },
-	{ encodings = { "windows-1254" }, small = "ğışçöüâî", large = "ĞİŞÇÖÜ" }, { encodings = { "windows-1257", "iso-8859-13" }, small = "āčēģīķļņšūž", large = "ĀČĒĢĪĶĻŅŠŪŽ" },
-	{ encodings = { "windows-1257", "iso-8859-13" }, small = "ąčęėįšųūž", large = "ĄČĘĖĮŠŲŪŽ" }, { encodings = { "windows-1257" }, small = "äöüõšž", large = "ÄÖÜÕŠŽ" },
-	{ encodings = CYRILLIC, small = RUSSIAN, large = RUSSIAN_LARGE, often = "оеаинтсрвл" }, { encodings = { "windows-1251", "koi8-u", "iso-8859-5", "x-mac-cyrillic" }, small = RUSSIAN .. "іїєґ", large = RUSSIAN_LARGE .. "ІЇЄҐ", often = "оанівитері" },
-	{ encodings = CYRILLIC, small = "абвгдђежзијклљмнњопрстћуфхцчџшќѓѕ", large = "АБВГДЂЕЖЗИЈКЛЉМНЊОПРСТЋУФХЦЧЏШЌЃЅ", often = "аиоенсрјту" },
-	{ encodings = { "windows-1253", "iso-8859-7" }, small = "αβγδεζηθικλμνξοπρστυφχψωςάέήίόύώϊϋΐΰ", large = "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩΣΆΈΉΊΌΎΏΪΫ", often = "αοιετσνηυρ" },
-	{ encodings = { "windows-1255" }, small = "אבגדהוזחטיךכלםמןנסעףפץצקרשתְִֵֶַָֹּ", large = "", often = "יוהלאמרתבש" },
-	{ encodings = { "windows-1256", "iso-8859-6" }, small = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىيپچژگکیًَُِّْـ،؟", large = "", often = "اليمنوربتةه" },
-	{ encodings = { "windows-1258" }, small = "ăâđêôơưàảãáạèéìíòóùúýñç̣̀̉́̃", large = "ĂÂĐÊÔƠƯÀÁÈÉÌÍÒÓÙÚÝ" },
-	{ encodings = { "windows-874" }, small = "กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรฤลฦวศษสหฬอฮฯะัาำิีึืฺุูเแโใไๅๆ็่้๊๋์ํ๐๑๒๓๔๕๖๗๘๙", large = "", often = "านรอกเงมยล่ว" },
-} --: is(LANGUAGES, List(Language))
--- They're used with all languages, so they say nothing.
-local SIGNS = "“”„‘’‚–—…•€°§«»£©®™·´½¼¾²³¿¡№‹›†‡×±\194\160\194\173"
--- https://learn.microsoft.com/en-us/windows/win32/intl/code-page-identifiers
-local OF_LANGUAGE = { ja = "shift_jis", ko = "euc-kr", zh = "gb18030", ["zh-TW"] = "big5", ["zh-HK"] = "big5", pl = "windows-1250", cs = "windows-1250", sk = "windows-1250", hu = "windows-1250", ro = "windows-1250",
-	hr = "windows-1250", sl = "windows-1250", bs = "windows-1250", sq = "windows-1250", ru = "windows-1251", uk = "windows-1251", be = "windows-1251", bg = "windows-1251", sr = "windows-1251", mk = "windows-1251",
-	el = "windows-1253", tr = "windows-1254", az = "windows-1254", he = "windows-1255", ar = "windows-1256", fa = "windows-1256", ur = "windows-1256", lt = "windows-1257", lv = "windows-1257", et = "windows-1257",
-	vi = "windows-1258", th = "windows-874" } --: is(OF_LANGUAGE, Map(String, String))
+--: local Language = lists.Language
+local LANGUAGES, SIGNS, OF_LANGUAGE = lists.languages, lists.signs, lists.of_language
 local WESTERN_ONE = "windows-1252"
 -- The score that the encoding of the person's language gets on top, and what one with two bytes a letter has to reach.
 local BONUS, LEAST_DOUBLE = 0.05, 0.6
