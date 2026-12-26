@@ -146,6 +146,8 @@ local function open_one(system, o, where)
 	local first_w, first_h = 720, 640
 	--: is(first_w, Number)
 	--: is(first_h, Number)
+	-- What size() was last told that there's room for.
+	local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
 	local size = o.size
 	-- The side that is pulled here, "" for a corner and for what the desktop does by itself.
 	local pulled = ""
@@ -161,6 +163,7 @@ local function open_one(system, o, where)
 	local opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
 		size = size and function(w, h)
 			first_w, first_h = size(w, h)
+			room_w, room_h = w, h
 			local first = o.first
 			if first then return first.w, first.h end
 			return first_w, first_h
@@ -239,8 +242,11 @@ local function open_one(system, o, where)
 	local wanted_w, wanted_h = first_w, first_h
 	local function resize()
 		if not size then return end
-		local w, h = size(win:room())
+		-- Only what is in it changes the size, not that it's on another screen.
+		local w, h = size(room_w, room_h)
 		if w == wanted_w and h == wanted_h then return end
+		room_w, room_h = win:room()
+		w, h = size(room_w, room_h)
 		-- Tiled, it stays as it is.
 		if win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
 		wanted_w, wanted_h = w, h

@@ -343,6 +343,8 @@ function Window:hear_surface()
 			self.cursor:set_scale(surface.scale)
 		elseif what == "frame" then
 			push(self.queue, { type = "frame" })
+		elseif what == "moved" then
+			self:may_have_moved()
 		elseif what == "showing" then
 			-- Nothing goes along with it.
 		elseif what == "shown" then
@@ -524,7 +526,7 @@ function Window:be_toplevel(where)
 			self.to_place = true
 			own.prepare(placed.on_desktop(place, hyprland.NAME))
 		end
-	elseif other and not where then
+	elseif other and not where and self.opts.session then
 		local place, mark = self.place, self.mark
 		if not mark then
 			count = count + 1
@@ -725,8 +727,7 @@ function Window:configure(m)
 	end
 	local fit = self.opts.fit
 	if p and p.w > 0 and p.h > 0 then
-		if fit and not p.constrained then return self:shown_as(fit(p.w, p.h)) end
-		self:shown_as(p.w, p.h)
+		if fit and not p.constrained then self:shown_as(fit(p.w, p.h)) else self:shown_as(p.w, p.h) end
 	else self:shown_as(nil, nil) end
 	self:may_have_moved()
 end

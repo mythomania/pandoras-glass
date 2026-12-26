@@ -48,16 +48,20 @@ function M.new(o)
 	end
 	--: is_function(read, { Number, String, Function({ Optional(Json) }, {}) }, {})
 
+	-- As of the last look. focus: the id of what has it, in_use: the workspace of that. shown: the workspace that is visible on each output.
+	local focus, in_use, shown = nil, nil, {} --: is(focus, Optional(Number)); is(in_use, Optional(String)); is(shown, Map(String, String))
+
 	-- Hands over each window of this program below a node.
 	local function gather(value, output, workspace, into)
 		--: is(value, Json); is(output, String); is(workspace, Optional(String)); is(into, List(Shown))
 		local f = values.fields(value)
+		if f.focused == true then focus = values.number(f.id) end
 		local kind = values.text(f.type)
 		if kind == "output" then output = values.text(f.name) elseif kind == "workspace" then workspace = values.text(f.name) end
 		if f.pid == o.pid and (kind == "con" or kind == "floating_con") then
 			-- Its rect has the border around it.
 			local outer, inner = box_of(f.rect), box_of(f.window_rect)
-			local new = { id = ("%d"):format(values.number(f.id)), title = type(f.name) == "string" and f.name or "", x = outer.x + inner.x, y = outer.y + inner.y, w = inner.w, h = inner.h, at = output, workspace = workspace,
+			local new = { id = ("%d"):format(values.number(f.id)), title = type(f.name) == "string" and f.name or "", x = outer.x + inner.x, y = outer.y + inner.y, w = inner.w, h = inner.h, at = workspace ~= SCRATCH and output or nil, workspace = workspace,
 				floats = kind == "floating_con", is_sticky = f.sticky == true, is_full = f.fullscreen_mode ~= 0 } --: is(new, Shown)
 			into[#into + 1] = new
 		end
@@ -70,15 +74,19 @@ function M.new(o)
 		read(OUTPUTS, "", function(outputs) read(WORKSPACES, "", function(workspaces) read(TREE, "", function(tree)
 			--: is(outputs, Optional(Json)); is(workspaces, Optional(Json)); is(tree, Optional(Json))
 			local seen = outputs ~= nil and workspaces ~= nil and tree ~= nil and attempt(function()
+				focus, in_use, shown = nil, nil, {}
 				local on, now = {}, { screens = {}, on = {}, visible = {}, windows = {} } --: is(on, Map(String, String)); is(now, Seen)
 				local work = {} --: is(work, Map(String, placed.Box))
 				for _, each in ipairs(values.items(workspaces)) do
 					local f = values.fields(each)
 					local name, output = values.text(f.name), values.text(f.output)
 					on[name] = output
+					if f.visible == true then shown[output] = name end
+					if f.focused == true then in_use = name end
 					if f.visible == true then now.visible[name], work[output] = true, box_of(f.rect) end
 				end
-				now.on = on
+				-- Whoever puts something into the scratchpad knows where it is.
+				now.on, now.visible[SCRATCH] = on, true
 				for _, each in ipairs(values.items(outputs)) do
 					local f = values.fields(each)
 					if f.active == true then
@@ -98,24 +106,33 @@ function M.new(o)
 
 	local function put(own, to, done)
 		--: is(own, Shown); is(to, placing.To); is(done, Function({}, {}))
-		local own_words, workspace, box, screen = {}, to.workspace, to.box, to.on --: is(own_words, List(String))
+		-- after: what isn't about this window.
+		local own_words, after, workspace, box, screen = {}, {}, to.workspace, to.box, to.on --: is(own_words, List(String)); is(after, List(String))
 		local function add(text)
 			--: is(text, String)
 			own_words[#own_words + 1] = text
 		end
 		--: is_function(add, { String }, {})
 		if to.floats ~= nil and to.floats ~= own.floats then add("floating " .. (to.floats and "enable" or "disable")) end
+		-- Before the workspace: a floating window that is moved goes to the workspace that is visible there.
+		if box then add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.w, box.h, box.x, box.y)) end
 		if workspace == SCRATCH then add("move scratchpad")
 		elseif workspace and not workspace:find('["\\%c]') then
 			add('move --no-auto-back-and-forth container to workspace "' .. workspace .. '"')
-			-- Nothing but this window is on a new one, and sway made it on the output in use.
-			if to.is_new and screen then add('move workspace to output "' .. screen.name .. '"') end
+			-- Nothing but this window is on a new one, and sway made it on the output in use. Moving that makes it visible and gives it the focus, which is taken back.
+			if to.is_new and screen and not screen.is_active then
+				add('move workspace to output "' .. screen.name .. '"')
+				-- One that is empty goes when it isn't visible any more. It's made again where the focus is, so on the same output.
+				for _, name in ipairs({ shown[screen.name] or false, in_use or false }) do
+					if name and not name:find('["\\%c]') then after[#after + 1] = 'workspace --no-auto-back-and-forth "' .. name .. '"' end
+				end
+				local focused = focus and ("%d"):format(focus) or own.id
+				if focused ~= own.id then after[#after + 1] = "[con_id=" .. focused .. "] focus" end
+			end
 		end
-		-- sway counts the border.
-		if box then add(("resize set width %d px height %d px, move absolute position %d px %d px"):format(box.w, box.h, box.x, box.y)) end
 		if to.is_sticky and not own.is_sticky then add("sticky enable") end
 		if #own_words == 0 then return done() end
-		read(RUN, "[con_id=" .. own.id .. "] " .. table.concat(own_words, ", "), function(answers)
+		read(RUN, "[con_id=" .. own.id .. "] " .. table.concat(own_words, ", ") .. (#after > 0 and "; " .. table.concat(after, "; ") or ""), function(answers)
 			--: is(answers, Optional(Json))
 			local is_done = answers ~= nil and attempt(function()
 				for _, one in ipairs(values.items(answers)) do

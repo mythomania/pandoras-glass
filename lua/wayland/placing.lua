@@ -19,8 +19,8 @@ local M = {}
 --: local Place = placed.Place
 --: local Screen = placed.Screen
 --: local Box = placed.Box
--- One window. id: the desktop's own. at: the name of its screen. is_full: it fills the screen, so its box isn't its own.
---: Shown = { id = String, title = String, x = Number, y = Number, w = Number, h = Number, at = String, workspace = Optional(String), floats = Boolean, is_sticky = Boolean, is_full = Boolean }
+-- One window. id: the desktop's own. at: the name of its screen; nil: the desktop doesn't say it. is_full: it fills the screen, so its box isn't its own.
+--: Shown = { id = String, title = String, x = Number, y = Number, w = Number, h = Number, at = Optional(String), workspace = Optional(String), floats = Boolean, is_sticky = Boolean, is_full = Boolean }
 --: extends(Shown, placed.Box)
 -- on: the name of the screen for each workspace there is; nil: they are on all of them. visible: the workspaces that are shown. windows: those of this program.
 --: Seen = { screens = List(Screen), on = Optional(Map(String, String)), visible = Set(String), windows = List(Shown) }
@@ -51,6 +51,14 @@ local function rounded(box)
 	return { x = math.floor(box.x + 0.5), y = math.floor(box.y + 0.5), w = math.floor(box.w + 0.5), h = math.floor(box.h + 0.5) }
 end
 --: is_function(rounded, { Box }, { Box })
+
+local function is_on(own, s)
+	--: is(own, Shown); is(s, Screen)
+	if own.at then return own.at == s.name end
+	local x, y = own.x + own.w / 2, own.y + own.h / 2
+	return x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h
+end
+--: is_function(is_on, { Shown, Screen }, { Boolean })
 
 function M.window(desktop, mark, found)
 	--: is(desktop, Desktop); is(mark, String); is(found, Function({}, {}))
@@ -104,7 +112,7 @@ function M.window(desktop, mark, found)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or own.is_full then return told(nil) end
 			for _, s in ipairs(seen.screens) do
-				if s.name == own.at then return told(placed.of(own, seen.screens, s, { desktop = desktop.name, workspace = own.workspace, floats = own.floats, is_sticky = own.is_sticky })) end
+				if is_on(own, s) then return told(placed.of(own, seen.screens, s, { desktop = desktop.name, workspace = own.workspace, floats = own.floats, is_sticky = own.is_sticky })) end
 			end
 			told(nil)
 		end)
@@ -113,7 +121,7 @@ function M.window(desktop, mark, found)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen or not own.floats or own.is_full then return cannot() end
 			for _, s in ipairs(seen.screens) do
-				if s.name == own.at then
+				if is_on(own, s) then
 					local work = s.work
 					local box = within({ x = work.x - own.x, y = work.y - own.y, w = work.w, h = work.h })
 					if not box then return end

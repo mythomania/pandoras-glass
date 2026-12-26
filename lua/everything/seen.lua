@@ -119,6 +119,12 @@ function M.new(look, is_blurred)
 	end
 	--: is_function(marks_at, { Number }, { looks.Color, looks.Color, Optional(List(looks.Shadow)) })
 	local window_halo, finder_halo, menu_halo = halo_at(min(window, small), true), halo_at(finder, true), halo_at(menu, false)
+	-- Behind selected text: a color of its own rather than lighter or darker than the letters, as nobody knows how light it is behind a window that's seen through.
+	local function selected_at(halo)
+		--: is(halo, Number)
+		return color("selected", thin(accent, halo > 0 and 0.5 or 0.35))
+	end
+	--: is_function(selected_at, { Number }, { looks.Color })
 	local function halo_of(wide) return { color = color("halo", paper), wide = HALO * wide } end
 	--: is_function(halo_of, { Number }, { looks.Halo })
 	local window_edge, finder_edge = halo_of(window_halo), halo_of(finder_halo)
@@ -137,7 +143,7 @@ function M.new(look, is_blurred)
 	local function text(size)
 		--: is(size, Number)
 		local known = texts[size] or looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = space }, trouble = { size = 0.875 },
-			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } }, field = { size = size, when = { { active = true, ring = looks.NONE } } } })
+			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } }, field = { selected = selected_at(window_halo), size = size, when = { { active = true, ring = looks.NONE } } } })
 		texts[size] = known
 		return known
 	end
@@ -148,7 +154,7 @@ function M.new(look, is_blurred)
 		local known = datas[size] or looks.sheet({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.5 * space, down = 0.5 * space },
 			top = { across = 0.5, bottom = 0.375 },
-			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, field = { across = 0.25 },
+			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, field = { selected = selected_at(window_halo), across = 0.25 },
 			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
 			table = { when = { { active = true, ring = looks.NONE } } },
 			row = { lay = { kind = "places", columns = { { kind = "share", of = 2 }, { kind = "share", of = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, across = 0.5, down = 0.1875, round = 0.375 * round,
@@ -212,7 +218,7 @@ function M.new(look, is_blurred)
 		palette = looks.sheet({
 			page = { fill = color("ground", thin(paper, finder)), color = inked, halo = finder_edge, size = letters },
 			top = { across = 0.75, down = 0.75 },
-			words = { size = 1.25, across = 0.25, down = 0.25, when = { { active = true, ring = looks.NONE } } },
+			words = { selected = selected_at(finder_halo), size = 1.25, across = 0.25, down = 0.25, when = { { active = true, ring = looks.NONE } } },
 			table = { across = 0.5, bottom = 0.5, when = { { active = true, ring = looks.NONE } } },
 			row = { lay = { kind = "places", gap = 0.75, columns = { { kind = "fixed", size = 2.25 }, { kind = "fit" }, { kind = "share", of = 1 }, { kind = "fit" } }, lines = { { "small", "label", "note", "hint" } } }, across = 0.5, down = 0.25, round = 0.375 * round,
 				when = { { hovered = true, fill = found_over }, { chosen = true, fill = found_soft, shadows = found_around } } },
