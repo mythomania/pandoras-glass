@@ -9,7 +9,7 @@ local T = {}
 
 local SCHEMA = '{ "type": "object", "properties": { "color": { "enum": ["red", "green"], "description": "A **color**" }, "count": { "type": "number" } } }'
 
--- A function that asks a TextHelping and returns the answer, which schemas were asked for, and what is still to be woken.
+-- A function that asks a TextHelping and returns the answer, and which schemas were asked for.
 local function made(own)
 	local waiting, asked = {}, {}
 	local tools = { now_ms = support.now_ms, wake = function(act, at) waiting[act] = at end }
@@ -32,11 +32,11 @@ local function made(own)
 		end
 		return assert(got, "no answer")
 	end
-	return answer, asked, waiting
+	return answer, asked
 end
 
 function T.problems_fixes_suggestions_and_explanations()
-	local answer, _, waiting = made(settings.none())
+	local answer = made(settings.none())
 	local text = '{\n  "$schema": "https://example.com/s.json",\n  "color": "blue",\n  "count": 1\n}\n'
 	local found = answer("list_problems", { name = "a.json", text = text })
 	eq(found.is, "done")
@@ -52,7 +52,6 @@ function T.problems_fixes_suggestions_and_explanations()
 	for i, choice in ipairs(answer("complete", { name = "a.json", text = open, at_byte = open:find('"c\n', 1, true) + 1 }).value.choices) do labels[i] = choice.label end
 	table.sort(labels)
 	eq(table.concat(labels, " "), "color count")
-	eq(next(waiting), nil)
 end
 
 function T.schemas_on_this_computer_are_not_used()

@@ -2,24 +2,26 @@
 --
 --   kinds.of(name) -> the id of a kind, "other" if the ending isn't known. kinds.ending(name) -> the ending in small letters, without the dot, or ""
 --   kinds.all: the kinds in the order in which they are listed. label: for people, in the plural
+--   kinds.type_text(name) -> what a file is, for people, such as "PNG image"
 local texts = require("unicode.texts")
 
 local M = {}
 
---: Kind = { id = String, label = String }
+-- one: for one file, after its ending
+--: Kind = { id = String, label = String, one = String }
 
 M.all = {
-	{ id = "folder", label = "Folders" },
-	{ id = "image", label = "Images" },
-	{ id = "video", label = "Videos" },
-	{ id = "audio", label = "Audio" },
-	{ id = "document", label = "Documents" },
-	{ id = "table", label = "Spreadsheets and tables" },
-	{ id = "text", label = "Text and code" },
-	{ id = "archive", label = "Archives" },
-	{ id = "model", label = "3D models" },
-	{ id = "font", label = "Fonts" },
-	{ id = "other", label = "Other files" },
+	{ id = "folder", label = "Folders", one = "folder" },
+	{ id = "image", label = "Images", one = "image" },
+	{ id = "video", label = "Videos", one = "video" },
+	{ id = "audio", label = "Audio", one = "audio" },
+	{ id = "document", label = "Documents", one = "document" },
+	{ id = "table", label = "Spreadsheets and tables", one = "table" },
+	{ id = "text", label = "Text and code", one = "file" },
+	{ id = "archive", label = "Archives", one = "archive" },
+	{ id = "model", label = "3D models", one = "3D model" },
+	{ id = "font", label = "Fonts", one = "font" },
+	{ id = "other", label = "Other files", one = "file" },
 }
 --: is(M.all, List(Kind))
 
@@ -51,5 +53,27 @@ function M.of(name)
 	return by_ending[M.ending(name)] or "other"
 end
 --: is_function(M.of, { String }, { String })
+
+local ones = {} --: is(ones, Map(String, String))
+for _, one in ipairs(M.all) do ones[one.id] = one.one end
+-- string.upper counts bytes, which a page has none of.
+local SMALL, LARGE = "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+local large, capitals = {}, {} --: is(large, Map(String, String)); is(capitals, List(String))
+for letter in LARGE:gmatch("%u") do capitals[#capitals + 1] = letter end
+local at = 0
+for letter in SMALL:gmatch("%l") do
+	at = at + 1
+	large[letter] = capitals[at] or letter
+end
+function M.type_text(name)
+	--: is(name, String)
+	local ending, one = M.ending(name), ones[M.of(name)] or "file"
+	if ending == "" then return "File" end
+	if not ending:find("^%w+$") then return ending .. " " .. one end
+	local out = {} --: is(out, List(String))
+	for letter in ending:gmatch("%w") do out[#out + 1] = large[letter] or letter end
+	return table.concat(out) .. " " .. one
+end
+--: is_function(M.type_text, { String }, { String })
 
 return M

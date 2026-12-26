@@ -42,8 +42,7 @@ return function(helper_of, tools)
 			if is_over then return end
 			is_over, count = true, count - 1
 			tools.wake(too_long, nil)
-			-- One that has answered has nothing left to stop.
-			if running and result.is ~= "done" then running.stop() end
+			if running then running.stop() end
 			helper.close(function() end)
 			told(result)
 		end
