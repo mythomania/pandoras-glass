@@ -568,7 +568,7 @@ function M.new(o)
 		local style = dresser.style(ink, el.letters, el.tab, el.hangs)
 		local ed = typing.wear(field, style)
 		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = dresses.selected(ink.color.value, ink.halo), caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = rule.selected and rule.selected.value or dresses.selected(ink.color.value, ink.halo), caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -838,7 +838,7 @@ function M.new(o)
 		local em_of = dresser.style(ink).size
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, ring = true, sides = false, bar = bar, high = not fills_page and LINES * em_of or nil,
 			own = { 0, TABLE * em }, view = view, thumb = thumb_of(el.label, bar, ink, path),
-			across = { size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
+			across = { lies_over = el.plane.frame ~= nil, size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
 	end
 	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
 

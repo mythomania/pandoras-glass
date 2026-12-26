@@ -25,6 +25,10 @@ named. Another impl is one more function there, or one more entry.
 What is open is in `$XDG_STATE_HOME/everything/open.json`: for each window its thing, what is chosen, where it was scrolled to, how large it is and what can be undone; what was open before; and how often what was used. Passwords aren't. It's
 written a second after a change, and at once when something was done. A file that can't be read is left as it is, and `open.new.json` is used.
 
+**`bin/everything PATH...`** opens files and folders in the instance that runs already, or starts with them (`asked.lua`). Every start writes what it wants opened into `asked/` in the state folder before it looks whether there is an instance,
+then `only_one` calls that up, and it takes what is there. So `only_one`, which each system has its own of, carries no content, nothing gets lost when several are started at once, and other users can only call up finding. The token of the desktop that lets
+a window come to the front (`XDG_ACTIVATION_TOKEN`) goes along.
+
 **What is typed** is beside it, in one file for each text (`journal.lua`, `written.lua`): how it was when typing began, then a line for each step. A step is added when the next one begins or after a pause of a second, so typing never writes all of it
 again. If the program is killed, the last word can be missing, and after a power cut also what the disk hadn't stored yet, as nothing waits for the disk.
 

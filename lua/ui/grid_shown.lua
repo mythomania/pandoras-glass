@@ -17,6 +17,7 @@ local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local copied = require("tables.copied")
+local copied_page = require("tables.copied_page")
 local display = require("draw.list")
 local dresses = require("ui.dress")
 local elements = require("ui.elements")
@@ -281,7 +282,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 	local at = side == "end" and x + w - m.gap - layout.width or side == "middle" and x + (w - layout.width) / 2 or x + m.gap
 	if type(value) == "table" then
 		-- Its source, as nobody knows what comes out.
-		if value.is == "formula" then if value.result == nil then color = thin(color, 0.55) end else at = at end
+		if value.is == "formula" then if value.result == nil then color = thin(color, 0.55) end elseif value.is == "null" or value.is == "nested" then color = thin(color, 0.6) else at = at end
 	end
 	local is_old = look ~= nil and look.is_old == true
 	if is_old then color = thin(color, 0.6) end
@@ -981,6 +982,26 @@ function Shown:offered(cut)
 end
 --: is_function(Shown.offered, { Shown, Boolean }, { Optional(selections.Offered) })
 
+-- Whichever says most about the cells.
+function Shown:take(given)
+	--: is(given, selections.Given)
+	local grid = self.grid
+	local function as_text() selections.read_text(given, function(text) if text then grid:paste(text) end end) end
+	--: is_function(as_text, {}, {})
+	if given.types[copied.OWN] then
+		return given.read(copied.OWN, function(text)
+			local rows = text and copied.read(text)
+			if rows then grid:paste_values(rows, nil) else as_text() end
+		end)
+	end
+	if not given.types["text/html"] then return as_text() end
+	given.read("text/html", function(text)
+		local cells = text and copied_page.read(text)
+		if cells then grid:paste_values(cells.rows, cells.typed) else as_text() end
+	end)
+end
+--: is_function(Shown.take, { Shown, selections.Given }, {})
+
 function Shown:point_at(x, y)
 	--: is(x, Number); is(y, Number)
 	local row, column = under(self, x, y)
@@ -1025,13 +1046,7 @@ local function is_of(self)
 		if cut and (text or not self.grid.can_change) then self.grid:empty("cut") end
 		return text
 	end, paste = function(text) self.grid:paste(text) end, offers = function(cut) return offered_of(self, cut) end, takes = function(given)
-		if not given.types[copied.OWN] then return selections.read_text(given, function(text)
-			if text then self.grid:paste(text) end
-		end) end
-		given.read(copied.OWN, function(text)
-			local rows = text and copied.read(text)
-			if rows then self.grid:paste_values(rows) end
-		end)
+		self:take(given)
 	end, context = function(p)
 		local menu = self.menu
 		if not menu then return end

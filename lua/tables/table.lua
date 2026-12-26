@@ -17,17 +17,17 @@
 --   Row: key: which one it is, until something is changed. at: more than that of each row before it, for the same question; nothing else can be known by it. Always there in Rows. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
 --     high: how high it is, in usual rows; is_high_fixed: also if what is in it needs more. is_hidden: not at all. unsaved: what is another one here than in the file (tables.changed)
 --     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
---   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". upright: where a text stands in a higher row; nil: at its bottom. is_wrapped: goes on in the next line where the column ends. format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
+--   Look: text: the value as the format there writes it. typing: what somebody finds there to change, such as 1.0, if it isn't as tables.typing has it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". upright: where a text stands in a higher row; nil: at its bottom. is_wrapped: goes on in the next line where the column ends. format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
 --   Shape: widths: of columns, in letters. rows_in_sight, columns_in_sight: how many of the first ones are frozen. hidden: columns
 --   Extras: merged: areas shown as one cell, that of their first row and column; rows by their number. left_out: what else the file has that isn't shown
 --   Writes: what takes the changes that somebody makes in a table that they see (ui.grid); each call is one step to undo. nil and why, if it can't be
 --     set(what, puts, added): these cells, and these rows at the end. what: what the step is called, such as "typing". add(what, before, rows) -> their keys. before: nil: at the end. remove(what, rows, next_key): with all their columns; next_key: of the row behind them
 --     table(): as it is to be shown now. renew(row): the same row as it is now. called(key): what it's called now, after it was saved; nil: it isn't there any more
---     Put: row, as the table told it. first: the column that its values begin with
+--     Put: row, as the table told it. first: the column that its values begin with. text: what somebody has typed for this value, as they wrote it; nil: it wasn't typed, such as when pasted
 --   Changes: changed: cells: of which column, what it was and what it's to be; one that is to be what it was is only looked at, whether it still is. added: values, from the first column on, and the key of the row that they come before, nil: at the end. removed: with some cells as they were
 --   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes": size: how many there are if they weren't read, and `bytes` is "" then: nobody can write or copy such a value; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
---     "2024-01-31T08:00:00", without a time zone; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
---   All values have an order: nothing, false, true, numbers, moments, texts by their bytes, bytes. A formula counts as its result. A row that has no such column has nothing there
+--     "2024-01-31T08:00:00", without a time zone; "null": written there as null, where a missing one ("nothing") is something else; "nested": a record or a list, which a cell can't change: text: a short look at it, never all of it, so two of them are never known to be the same; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
+--   All values have an order: nothing, null, false, true, numbers, moments, texts by their bytes, bytes, nested. A formula counts as its result. A row that has no such column has nothing there
 --
 -- For any Table:
 --   tables.open_all(tables, told): a list of them, opened
@@ -53,13 +53,15 @@ local M = {}
 --: Bytes = { is = "bytes", bytes = results.Content(String), size = Optional(Number) }
 --: Integer = { is = "integer", digits = results.Content(String) }
 --: Moment = { is = "moment", text = results.Content(String) }
+--: Null = { is = "null" }
+--: Nested = { is = "nested", text = results.Content(String) }
 --: Formula = { is = "formula", source = results.Content(String), result = Optional(Value) }
---: Special = OneOf(Nothing, Bytes, Integer, Moment, Formula)
+--: Special = OneOf(Nothing, Null, Bytes, Integer, Moment, Nested, Formula)
 --: Value = OneOf(results.Content(String), Number, Boolean, Special)
---: Kind = OneOf("text", "number", "boolean", "nothing", "bytes", "integer", "moment", "formula")
+--: Kind = OneOf("text", "number", "boolean", "nothing", "null", "bytes", "integer", "moment", "nested", "formula")
 --: Reads = OneOf("number", "moment")
 --: Column = { id = String, name = String, letter = Optional(String), reads = Optional(Reads), is_fixed = Optional(Boolean), holds = Optional(Kind) }
---: Look = { text = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String), upright = Optional(OneOf("top", "middle")), is_wrapped = Optional(Boolean), format = Optional(String), is_old = Optional(Boolean) }
+--: Look = { text = Optional(String), typing = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String), upright = Optional(OneOf("top", "middle")), is_wrapped = Optional(Boolean), format = Optional(String), is_old = Optional(Boolean) }
 -- columns: those with another value here. others: what somebody else has written there since, by column; it has to be settled before saving.
 --: Unsaved = { is = OneOf("changed", "new", "removed"), columns = Set(Number), others = Map(Number, Value) }
 --: Row = { key = results.Key(String), at = Optional(Number), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean), high = Optional(Number), is_high_fixed = Optional(Boolean), unsaved = Optional(Unsaved) }
@@ -79,7 +81,7 @@ local M = {}
 --: Changes = { table_name = String, changed = List(ChangedRow), added = List(AddedRow), removed = List(ChangedRow) }
 -- added: their keys. moved: rows whose key was a number of at least `from` are called `by` more now, by the last of these that holds. others: rows that are called otherwise
 -- for another reason, such as another value in what says which one it is.
---: Put = { row = Row, first = Number, column = Number, value = Value }
+--: Put = { row = Row, first = Number, column = Number, value = Value, text = Optional(String) }
 --: Writes = { set = Function({ String, List(Put), List(List(Value)) }, { Optional(Boolean), Optional(String) }), add = Function({ String, Optional(Row), List(List(Value)) }, { Optional(List(String)), Optional(String) }), remove = Function({ String, List(Row), Optional(String) }, { Optional(Boolean), Optional(String) }), table = Function({}, { Table }), renew = Function({ Row }, { Row }), called = Function({ String }, { Optional(String) }) }
 --: Moved = { from = Number, by = Number }
 --: Called = { added = List(String), moved = List(Moved), others = Map(String, String) }
@@ -123,12 +125,12 @@ local function inside(value)
 	--: is(value, Value)
 	if type(value) == "string" then return value
 	elseif type(value) == "table" then
-		if value.is == "bytes" then return value.bytes elseif value.is == "moment" then return value.text else return nil end
+		if value.is == "bytes" then return value.bytes elseif value.is == "moment" or value.is == "nested" then return value.text else return nil end
 	else return nil end
 end
 --: is_function(inside, { Value }, { Optional(String) })
 
-local RANKS = { nothing = 1, boolean = 2, number = 3, integer = 3, moment = 4, text = 5, bytes = 6, formula = 0 } --: is(RANKS, Map(Kind, Number))
+local RANKS = { nothing = 1, null = 2, boolean = 3, number = 4, integer = 4, moment = 5, text = 6, bytes = 7, nested = 8, formula = 0 } --: is(RANKS, Map(Kind, Number))
 
 -- Compares numbers by their digits, for those that a Number can't hold.
 local function compare_integers(a, b)
@@ -170,6 +172,7 @@ function M.same(a, b)
 	if first == nil or second == nil or M.kind(first) ~= M.kind(second) then return false end
 	if type(first) == "table" and type(second) == "table" then
 		if first.is == "formula" and second.is == "formula" then return first.source == second.source end
+		if first.is == "nested" then return false end
 		if first.is == "bytes" and second.is == "bytes" then return first.size == second.size and first.bytes == second.bytes end
 	end
 	return M.compare(first, second) == 0
@@ -394,6 +397,8 @@ function M.text(value)
 	elseif type(value) == "number" then return value % 1 == 0 and math.abs(value) < 2 ^ 53 and ("%.0f"):format(value) or ("%.15g"):format(value)
 	elseif type(value) == "boolean" then return tostring(value)
 	elseif value.is == "nothing" then return ""
+	elseif value.is == "null" then return "null"
+	elseif value.is == "nested" then return value.text
 	elseif value.is == "bytes" then return ("%d bytes"):format(value.size or #value.bytes)
 	elseif value.is == "integer" then return value.digits
 	elseif value.is == "moment" then return (value.text:gsub("T00:00:00$", ""):gsub("T", " "))
@@ -466,7 +471,7 @@ function M.typing(value)
 		local short = ("%.15g"):format(value)
 		return tonumber(short) == value and short or ("%.17g"):format(value)
 	elseif type(value) == "table" then
-		if value.is == "bytes" then return nil elseif value.is == "formula" then return "=" .. value.source else return M.text(value) end
+		if value.is == "bytes" or value.is == "nested" then return nil elseif value.is == "formula" then return "=" .. value.source else return M.text(value) end
 	end
 	return M.text(value)
 end
@@ -501,6 +506,7 @@ end
 function M.typed(text, column, kinds, before)
 	--: is(text, String); is(column, Column); is(kinds, List(Kind)); is(before, Value)
 	if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+	if M.kind(before) == "nested" then return nil, "a nested value can't be changed in its cell" end
 	local holds = {}
 	--: is(holds, Set(Kind))
 	for _, kind in ipairs(kinds) do holds[kind] = true end
@@ -514,6 +520,7 @@ function M.typed(text, column, kinds, before)
 	if column.holds == "text" then return text, nil end
 	local meant, plain_text = nil, text:match("^%s*(.-)%s*$") or ""
 	--: is(meant, Optional(Value))
+	if holds.null and plain_text == "null" then return { is = "null" }, nil end
 	local lower = plain_text:lower()
 	if holds.boolean and (lower == "true" or lower == "false") then return lower == "true", nil end
 	meant = number_in(plain_text)

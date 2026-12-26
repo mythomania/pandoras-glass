@@ -623,6 +623,85 @@ tests.the_beginning_and_a_window_that_is_too_low = with_world(function(world, eq
 	grid:room(0.2, 80)
 	eq(grid.changes.version, version, "less room than a row is no change each time")
 end)
+tests.null_nested_and_columns_that_move = with_world(function(world, eq)
+	local results = require("results")
+	local KINDS = { "text", "number", "boolean", "nothing", "null" }
+	local rows, columns, last_put = { { key = "/1", values = { "Pear", 1, { is = "null" } }, looks = { {}, { text = "1.0", typing = "1.0" }, {} } }, { key = "/2", values = { "Fig", NOTHING, { is = "nested", text = "{…}" } } } }, tables.columns({ "name", "n", "more" }, false), nil
+	local names, opened, grid = {}, nil, nil
+	local function made()
+		return { name = "x", columns = columns, kinds = KINDS, removes = false, count_rows = function(_, told) return results.later(world.tools, told, results.done(#rows)) end, read_rows = function(asked, told)
+			local out, is_on = {}, asked.place.is ~= "from"
+			for i, row in ipairs(rows) do
+				is_on = is_on or row.key == asked.place.key
+				local values, looks = {}, {}
+				for k = asked.from_column or 1, asked.to_column or #columns do values[#values + 1], looks[#looks + 1] = row.values[k], row.looks and row.looks[k] or {} end
+				if is_on then out[#out + 1] = { key = row.key, at = i, values = values, looks = looks } end
+			end
+			return results.later(world.tools, told, results.done({ rows = out, from = 0, to = 1, is_first = true, is_last = true }))
+		end }
+	end
+	grid = require("ui.grid").new({ tools = world.tools, table = made(), open = function(key, column) opened = key .. column end, writes = { set = function(_, puts) last_put = puts return true end, add = function() return {} end, remove = function() return true end, table = made, renew = function(row) return row end, called = function(key) return names[key] or key end } })
+	local function idle()
+		local quiet = 0
+		world.run(function()
+			quiet = grid.changing == 0 and not grid.is_busy and #grid.queue == 0 and quiet + 1 or 0
+			world.tools.wake(function() end, world.tools.now_ms() + 1)
+			return quiet > 2
+		end)
+	end
+	grid:room(10, 80) idle()
+	grid:let_change(true)
+	grid:go_to("/1", 2) idle()
+	grid:begin(nil) idle()
+	eq(grid.typed.text, "1.0", "as it's written there")
+	grid:finish("1.50", "away")
+	eq(last_put[1].value .. last_put[1].text, "1.51.50", "and as it was typed")
+	grid:go_to("/1", 3) idle()
+	grid:begin(nil) idle()
+	eq(grid.typed.text, "null", "null isn't nothing")
+	grid:finish("", "away")
+	eq(last_put[1].value.is, "nothing", "emptied")
+	grid:go_to("/2", 2) idle()
+	grid:begin("n") idle()
+	grid:finish("null", "away")
+	eq(last_put[1].value.is, "null", "typed")
+	last_put = nil
+	grid:go_to("/2", 3) idle()
+	grid:begin(nil) idle()
+	eq(tostring(grid.typed) .. opened, "nil/23", "a nested one is opened")
+	grid:empty("clear cells") idle()
+	eq(last_put, nil, "and isn't cleared")
+	assert(grid.hint:find("nested"), grid.hint)
+	local copied = require("tables.copied")
+	eq(copied.read(copied.write({ { { is = "null" }, NOTHING } }))[1][1].is, "null", "copied")
+	-- A row before it is gone, and there is a column before its own.
+	grid:wide(3, 33)
+	names, rows, columns = { ["/2"] = "/1" }, { { key = "/1", values = { 7, "Fig", NOTHING, { is = "nested", text = "{…}" } } } }, tables.columns({ "id", "name", "n", "more" }, false)
+	grid:heard("table") idle()
+	eq(grid.active.key .. grid.active.column .. " " .. grid.by_hand[4], "/14 33", "where one was")
+end)
+tests.cells_from_a_page = with_world(function(_, eq)
+	local page = require("tables.copied_page")
+	local tables = require("tables.table")
+	local function said(html)
+		local found = page.read(html)
+		if not found then return "no cells" end
+		local lines = {}
+		for i, row in ipairs(found.rows) do
+			local cells = {}
+			for k, value in ipairs(row) do cells[k] = (found.typed[i][k] and "~" or "") .. tables.kind(value):sub(1, 2) .. ":" .. tables.text(value) end
+			lines[i] = table.concat(cells, "|")
+		end
+		return table.concat(lines, "/")
+	end
+	-- As LibreOffice, Excel and a browser write them.
+	eq(said('<html><head><title></title><style>td { x: y }</style></head><body><table><colgroup width="85"></colgroup><tr><td sdval="1234.5" sdnum="1033;0;#,##0.00">1,234.50</td><td sdval="7" sdnum="1033;0;@">007</td><td sdval="46027" sdnum="1033;1033;YYYY-MM-DD">2026-01-05</td><td sdval="0.5" sdnum="1033;0;0%">50%</td><td><br></td></tr></table></body></html>'),
+		"nu:1234.5|te:007|~te:2026-01-05|nu:0.5|no:")
+	eq(said('<style><!--td{a:b} .xl65 {mso-number-format:"\\@";}--></style><table><!--StartFragment--><tr><td class=xl65>007</td><td>7</td></tr><!--EndFragment--></table>'), "te:007|~te:7")
+	eq(said("<meta charset=utf-8><table><thead><tr><th rowspan=2>A &amp; B<th colspan=2>  C\n d </tr></thead><tr><td>=WEBSERVICE(1)</td><td>x<br>y<script>z</script><img src=http://x.test></td></tr></table>"), "~te:A & B|~te:C d|no:/no:|te:=WEBSERVICE(1)|~te:x\ny")
+	eq(said("<p>See</p><table><tr><td>1</table>") .. said("<b>x</b>") .. said(""), "no cellsno cellsno cells", "text")
+	eq(said("<table><tr><td rowspan=99999 colspan=99999>1</table>"), "no cells", "too wide")
+end)
 tests.a_file_with_commas = with_world(function(world, eq)
 	local csv = require("tables.csv")
 	local guess = csv.guess("a;b\n1;2\n3;4\n")
